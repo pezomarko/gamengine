@@ -395,11 +395,15 @@ impl UiScript {
             }
             Cmd::Dump => {
                 self.next();
-                Ok(ui
+                let said: Vec<Event> = ui
                     .dump()
                     .lines()
                     .map(|l| Event::Say(format!("dump {l}")))
-                    .collect())
+                    .collect();
+                // The desktop client says what the game draws too (CLIENT.md 9.1).
+                #[cfg(not(target_arch = "wasm32"))]
+                let said = self.game.said(said);
+                Ok(said)
             }
             Cmd::Quit => {
                 self.next();

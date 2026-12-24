@@ -1068,6 +1068,10 @@ one's own, BUILDING.md "A stage per slot"):
 shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
 shots 40 11-firebolt          40 frames presented in a row, the first the one in which the line before
                               took effect: DIR/11-firebolt-01.png to -40.png, DIR/11-firebolt.frames.tsv
+wait stance "Sparring Partner" windup   until that body (`front`, `me`, or the nearest of that name) is
+                              drawn in that stance (VOCABULARY.md 14's names; `recovery` is `recover`)
+wait status front burn 5      until it has that status (MATRIX.md 8's names); given up on after 5 s
+wait bolt                     until an own bolt is drawn in the air (each gives up after 30 s by default)
 wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
@@ -1141,6 +1145,19 @@ dump takes the queue at the start of the next block it renders, so the voice's f
 sample is the one the trace names (a test renders a dump and finds every traced patch
 there, to the sample, the sample before it silent). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
+
+**Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
+the frame before drew: every other body at the render tick (its stance, its statuses, how
+far it is), the own body as drawn (its stance from the prediction, CLIENT.md's own rule)
+and the own bolts in the air (let go and not yet ended on something, nor past their life).
+`front` is the target chosen in the Classic style, else the nearest body within 30 degrees
+of the view and 2,000 units; a name is a body's as a player reads it (`Training Dummy`),
+the nearest of that name. The line after a wait runs in the frame the wait was met in (it
+is not rested before), so that a press or a burst follows the game's moment at once. A
+wait that gives up says where its body stood (its stance, its statuses, how far) and the
+bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
+bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
+`front` after the one in front).
 
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the

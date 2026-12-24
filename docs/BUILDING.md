@@ -899,6 +899,9 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   at most every third frame (each line rests two, and a shot waits for its file). Read
   a beat's time off `fb.frames.tsv`, never off the picture's number: the frame rate
   follows the load.
+- Wait on the game, not on the clock: `wait stance "Sparring Partner" windup` before a
+  Parry, `wait status front burn` before the Burning's picture, `wait bolt` before a
+  bolt's flight. `dump` says every body drawn with its stance and statuses.
 - `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
   after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
 - `click` and `hover` find what is *called* that, or a row that begins with it and two

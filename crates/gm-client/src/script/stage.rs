@@ -75,6 +75,104 @@ pub(super) enum Cmd {
     /// So many frames presented in a row, the first the one in which the line before took
     /// effect: pictures `NAME-01` and on, and a table beside them (`shot::Burst`).
     Burst(u32, String),
+    /// Until a body is drawn in a stance, or has a status; until an own bolt is drawn in
+    /// the air: each given up on after so many seconds.
+    WaitStance(Who, u8, f32),
+    WaitStatus(Who, gm_core::vocab::Status, f32),
+    WaitBolt(f32),
+}
+
+/// The body a line waits on: the own body, the one in front (the target chosen, else the
+/// nearest within 30 degrees of the view and 2,000 units), or the nearest of that name.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Who {
+    Me,
+    Front,
+    Named(String),
+}
+
+/// The stances by their names (VOCABULARY.md 14; `recovery` is `recover`).
+const STANCES: [(&str, u8); 18] = {
+    use gm_core::sim::anim::*;
+    [
+        ("idle", IDLE),
+        ("run", RUN),
+        ("air", AIR),
+        ("windup", WINDUP),
+        ("swing", SWING),
+        ("recover", RECOVER),
+        ("recovery", RECOVER),
+        ("dash", DASH),
+        ("dead", DEAD),
+        ("guard", GUARD),
+        ("parry", PARRY),
+        ("cast", CAST),
+        ("stagger", STAGGER),
+        ("command", COMMAND),
+        ("down", DOWN),
+        ("reload", RELOAD),
+        ("use", USE),
+        ("sit", SIT),
+    ]
+};
+
+fn stance_name(stance: u8) -> &'static str {
+    STANCES.iter().find(|s| s.1 == stance).map_or("?", |s| s.0)
+}
+
+/// A line's words, a quoted one ("Sparring Partner") as one.
+fn words(rest: &str) -> Option<Vec<String>> {
+    let mut out = Vec::new();
+    let mut rest = rest.trim();
+    while !rest.is_empty() {
+        if let Some(r) = rest.strip_prefix('"') {
+            let (word, after) = r.split_once('"')?;
+            out.push(word.to_string());
+            rest = after.trim_start();
+        } else {
+            let (word, after) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            out.push(word.to_string());
+            rest = after.trim_start();
+        }
+    }
+    Some(out)
+}
+
+/// `wait stance WHO STANCE [SECS]`, `wait status WHO STATUS [SECS]`, `wait bolt [SECS]`.
+fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
+    let w = words(more).ok_or("an unclosed quote")?;
+    let patience = |at: usize| match w.get(at) {
+        None => Ok(PATIENCE.as_secs_f32()),
+        Some(s) => s
+            .parse::<f32>()
+            .ok()
+            .filter(|s| s.is_finite() && *s > 0.0)
+            .ok_or("the time to give up after is a number of seconds"),
+    };
+    let who = |name: &str| match name {
+        "me" => Who::Me,
+        "front" => Who::Front,
+        name => Who::Named(name.to_string()),
+    };
+    match (what, w.len()) {
+        ("bolt", 0 | 1) => Ok(Cmd::WaitBolt(patience(0)?)),
+        ("stance", 2 | 3) => {
+            let stance = STANCES
+                .iter()
+                .find(|s| s.0 == w[1])
+                .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit)")?;
+            Ok(Cmd::WaitStance(who(&w[0]), stance.1, patience(2)?))
+        }
+        ("status", 2 | 3) => {
+            let status = gm_core::vocab::Status::parse(&w[1])
+                .ok_or("no such status (MATRIX.md 8: burn, silence, haste, ...)")?;
+            Ok(Cmd::WaitStatus(who(&w[0]), status, patience(2)?))
+        }
+        ("bolt", _) => Err("wait bolt takes no more than a time to give up after"),
+        _ => Err(
+            "wait stance|status needs a body (me, front or a name), what to wait for, and may have a time",
+        ),
+    }
 }
 
 /// A line's number as a failure says it: with the step the script was in.
@@ -114,13 +212,115 @@ pub struct Game {
     /// predicted tick: `None` without a zone.
     pub render_tick: Option<f32>,
     pub predicted_tick: Option<u32>,
+    /// The own body as drawn, and every other body drawn, the nearest first.
+    pub own: Option<Body>,
+    pub others: Vec<Body>,
+    /// The id of the one in front (`Who::Front`).
+    pub front: Option<u32>,
+    /// The own bolts drawn in the air.
+    pub bolts: u32,
+}
+
+/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
+/// how far it is from the own body, in units.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Body {
+    pub id: u32,
+    pub name: String,
+    pub stance: u8,
+    pub statuses: u32,
+    pub distance: f32,
+}
+
+impl Body {
+    fn statuses(&self) -> String {
+        let names: Vec<&str> = gm_core::vocab::Status::ALL
+            .iter()
+            .filter(|s| self.statuses & (1 << s.index()) != 0)
+            .map(|s| s.name())
+            .collect();
+        if names.is_empty() {
+            "none".into()
+        } else {
+            names.join(",")
+        }
+    }
+
+    fn said(&self) -> String {
+        format!(
+            "\"{}\" {} statuses={} {:.0}u",
+            self.name,
+            stance_name(self.stance),
+            self.statuses(),
+            self.distance
+        )
+    }
 }
 
 impl Game {
     /// A frame begins: what the last one showed is no more.
     pub fn new_frame(&mut self) {
-        self.render_tick = None;
-        self.predicted_tick = None;
+        *self = Game::default();
+    }
+
+    fn find(&self, who: &Who) -> Option<&Body> {
+        match who {
+            Who::Me => self.own.as_ref(),
+            Who::Front => self.others.iter().find(|b| Some(b.id) == self.front),
+            Who::Named(name) => self.others.iter().find(|b| &b.name == name),
+        }
+    }
+
+    /// Where a wait stood when it gave up: the body's stance, statuses and distance, and
+    /// the bodies drawn.
+    fn stood(&self, who: &Who, wanted: &str, patience: f32) -> String {
+        let named = match who {
+            Who::Me => "the own body".to_string(),
+            Who::Front => "the body in front".to_string(),
+            Who::Named(n) => format!("{n:?}"),
+        };
+        let at = match self.find(who) {
+            Some(b) => format!(
+                "it stood in {}, {:.0} u away, statuses {}",
+                stance_name(b.stance),
+                b.distance,
+                b.statuses()
+            ),
+            None if self.own.is_none() => "no zone was being played".to_string(),
+            None => "no such body was drawn".to_string(),
+        };
+        let drawn: Vec<String> = self.others.iter().take(8).map(Body::said).collect();
+        format!(
+            "{named} was not {wanted} within {patience} s: {at}; the bodies drawn: [{}]",
+            drawn.join(", ")
+        )
+    }
+
+    /// What `dump` says of the game beside the widgets: the own body, then every body
+    /// drawn (`dump body ID "Name" STANCE statuses=... 208u [front]`).
+    pub(super) fn said(&self, mut said: Vec<Event>) -> Vec<Event> {
+        if let Some(b) = &self.own {
+            said.push(Event::Say(format!(
+                "dump own {} statuses={} bolts={} tick={}",
+                stance_name(b.stance),
+                b.statuses(),
+                self.bolts,
+                self.predicted_tick.unwrap_or(0)
+            )));
+        }
+        for b in &self.others {
+            let front = if Some(b.id) == self.front {
+                " front"
+            } else {
+                ""
+            };
+            said.push(Event::Say(format!(
+                "dump body {} {}{front}",
+                b.id,
+                b.said()
+            )));
+        }
+        said
     }
 }
 
@@ -140,6 +340,7 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             .map_err(|_| "not a number of frames"),
         ("wait", "gone") if argument(more).is_empty() => Err("says nothing"),
         ("wait", "gone") => Ok(Cmd::WaitGone(argument(more).to_string())),
+        ("wait", what @ ("stance" | "status" | "bolt")) => wait_on_game(what, more),
         ("pointer", _) => match numbers(rest).as_deref() {
             Some(&[x, y]) => Ok(Cmd::Pointer(x, y)),
             _ => Err("pointer needs X and Y, in pixels"),
@@ -231,6 +432,35 @@ impl UiScript {
                 self.next();
                 vec![Event::Burst(n, name)]
             }
+            Cmd::WaitStance(who, stance, patience) => {
+                if self.game.find(&who).is_some_and(|b| b.stance == stance) {
+                    self.next();
+                } else if waited.as_secs_f32() > patience {
+                    let wanted = format!("in {}", stance_name(stance));
+                    return Err(self.game.stood(&who, &wanted, patience));
+                }
+                Vec::new()
+            }
+            Cmd::WaitStatus(who, status, patience) => {
+                let bit = 1 << status.index();
+                if self.game.find(&who).is_some_and(|b| b.statuses & bit != 0) {
+                    self.next();
+                } else if waited.as_secs_f32() > patience {
+                    let wanted = format!("under {}", status.name());
+                    return Err(self.game.stood(&who, &wanted, patience));
+                }
+                Vec::new()
+            }
+            Cmd::WaitBolt(patience) => {
+                if self.game.bolts > 0 {
+                    self.next();
+                } else if waited.as_secs_f32() > patience {
+                    return Err(self
+                        .game
+                        .stood(&Who::Me, "with a bolt in the air", patience));
+                }
+                Vec::new()
+            }
         };
         Ok(events)
     }
@@ -265,11 +495,16 @@ impl UiScript {
     /// Whether the line after the one at `ended` (which ended this frame) runs in the same
     /// frame.
     fn chained(&self, ended: usize) -> bool {
+        let stage = |i: usize| match self.cmds.get(i) {
+            Some((_, super::Cmd::Stage(c))) => Some(c),
+            _ => None,
+        };
         ended < self.at
-            && matches!(
-                self.cmds.get(self.at),
-                Some((_, super::Cmd::Stage(Cmd::Burst(..))))
-            )
+            && (matches!(stage(self.at), Some(Cmd::Burst(..)))
+                || matches!(
+                    stage(ended),
+                    Some(Cmd::WaitStance(..) | Cmd::WaitStatus(..) | Cmd::WaitBolt(..))
+                ))
     }
 }
 
@@ -340,5 +575,115 @@ mod tests {
             f,
             [vec![], vec![], vec![], vec![Event::Burst(2, "b".into())]]
         );
+    }
+
+    fn body(id: u32, name: &str, stance: u8, distance: f32) -> Body {
+        Body {
+            id,
+            name: name.into(),
+            stance,
+            statuses: 0,
+            distance,
+        }
+    }
+
+    /// CLIENT.md 9.1: a line waits on what the game draws (a body's stance, a status on
+    /// it, an own bolt in the air), lets the next line run in the frame it is seen, and
+    /// gives up after its time saying where the body stood; `dump` lists the bodies.
+    #[test]
+    fn a_line_waits_on_the_game_and_gives_up_saying_where_it_stood() {
+        use gm_core::sim::anim;
+        use gm_core::vocab::Status;
+        let s = UiScript::parse(
+            "wait stance \"Sparring Partner\" windup\nwait stance front recovery 5\n\
+             wait status me burn 2.5\nwait bolt\nwait bolt 1",
+        )
+        .unwrap();
+        let patience = PATIENCE.as_secs_f32();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::WaitStance(
+                    Who::Named("Sparring Partner".into()),
+                    anim::WINDUP,
+                    patience
+                ),
+                Cmd::WaitStance(Who::Front, anim::RECOVER, 5.0),
+                Cmd::WaitStatus(Who::Me, Status::Burn, 2.5),
+                Cmd::WaitBolt(patience),
+                Cmd::WaitBolt(1.0),
+            ]
+        );
+        for bad in [
+            "wait stance",
+            "wait stance front",
+            "wait stance front lunging",
+            "wait stance \"Sparring windup",
+            "wait status me burning",
+            "wait stance front windup soon",
+            "wait stance front windup 0",
+            "wait bolt now",
+            "wait bolt 1 2",
+        ] {
+            let e = UiScript::parse(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad:?} was accepted"));
+            assert!(e.starts_with("ui-script line 1"), "{e}");
+        }
+        let mut s = UiScript::parse(
+            "wait stance \"Sparring Partner\" windup\nlook 90 0\nwait status front burn 1\nquit",
+        )
+        .unwrap();
+        let ui = UiState::default();
+        let t0 = Instant::now();
+        let mut game = Game {
+            own: Some(body(1, "Sola", anim::IDLE, 0.0)),
+            others: vec![
+                body(7, "Training Dummy", anim::IDLE, 208.0),
+                body(9, "Sparring Partner", anim::RUN, 300.0),
+            ],
+            front: Some(7),
+            ..Game::default()
+        };
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]), "not yet");
+        game.others[1].stance = anim::WINDUP;
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Look(90.0, 0.0)]),
+            "the frame it is seen in runs the next line"
+        );
+        // The dummy in front never burns: given up on after a second, in words.
+        for _ in 0..3 {
+            assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]));
+        }
+        let late = t0 + Duration::from_secs(2);
+        let e = s.run(&ui, &game, late, false).unwrap_err();
+        assert!(
+            e.contains("line 3")
+                && e.contains("the body in front was not under burn within 1 s")
+                && e.contains("it stood in idle, 208 u away, statuses none")
+                && e.contains("\"Sparring Partner\" windup statuses=none 300u"),
+            "{e}"
+        );
+        // Burning now (a bit of its own), and `dump` says it, the one in front marked.
+        game.others[0].statuses = 1 << Status::Burn.index();
+        let mut s = UiScript::parse("wait status front burn\ndump").unwrap();
+        let said = s.run(&ui, &game, t0, false).unwrap();
+        assert!(
+            said.contains(&Event::Say(
+                "dump body 7 \"Training Dummy\" idle statuses=burn 208u front".into()
+            )) && said.contains(&Event::Say(
+                "dump own idle statuses=none bolts=0 tick=0".into()
+            )),
+            "{said:?}"
+        );
+        // A bolt in the air; without a zone a wait says so.
+        let mut s = UiScript::parse("wait bolt 1").unwrap();
+        let e = s.run(&ui, &Game::default(), late, false);
+        assert_eq!(e, Ok(vec![]));
+        let e = s
+            .run(&ui, &Game::default(), late + Duration::from_secs(2), false)
+            .unwrap_err();
+        assert!(e.contains("no zone was being played"), "{e}");
     }
 }
