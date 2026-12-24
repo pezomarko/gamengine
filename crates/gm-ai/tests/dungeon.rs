@@ -308,6 +308,60 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
     );
 }
 
+/// The people gate, 2026-12-24 (the lane's first run with leaders who fight): two people
+/// in one party, each with a squad, both fighting. One of them pulls the Warden off his
+/// post; the other, arriving at the post, must not take it for cleared and walk out of
+/// the fight: nobody calls the raid done while the Warden lives, and the Warden's fall
+/// is both people's.
+#[test]
+fn two_people_who_fight_stay_until_the_warden_falls() {
+    let (bsp, spawn, yaw, posts) = dungeon();
+    let seeds: u64 = std::env::var("GM_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    let mut fell = 0;
+    for seed in 1..=seeds {
+        let o = play(&Setup {
+            world: &bsp,
+            map: "dungeon",
+            spawn,
+            yaw,
+            posts: posts.clone(),
+            squad: &REFERENCE,
+            commander: "blade",
+            fights: true,
+            stands: false,
+            seed,
+            max_secs: 600,
+            boss_health: None,
+            tune: None,
+            split: true,
+            verbose: std::env::var("GM_VERBOSE").is_ok(),
+            ally: Some(common::Ally {
+                commander: "blade",
+                squad: &REFERENCE,
+                party: true,
+            }),
+        });
+        report(&format!("two people, seed {seed}"), &o);
+        assert!(
+            o.left_early.is_empty(),
+            "seed {seed}: a leader called the raid done while the Warden lived: {:?}",
+            o.left_early
+        );
+        if o.cleared_in("warden").is_some() {
+            fell += 1;
+            let passes = o.trials.iter().filter(|(k, ok, _)| k == "warden" && *ok);
+            assert_eq!(passes.count(), 2, "seed {seed}: {:?}", o.trials);
+        }
+    }
+    assert!(
+        fell * 4 >= seeds * 3,
+        "the Warden fell to the two in {fell} of {seeds} runs"
+    );
+}
+
 #[test]
 fn roles_matter() {
     // Without a healer, or with three of the same, the Warden is not beaten in ten minutes

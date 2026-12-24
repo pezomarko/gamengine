@@ -199,9 +199,15 @@ impl Raider {
         };
         // What lives at this post and can be seen, by the raider or through its squad: a
         // creature belongs to the post nearest to it.
+        // (Among the posts still to clear: the creatures of a cleared post are dead, and
+        // a boss that another leader's fight has drawn towards an earlier room is still
+        // this post's. The people gate of 2026-12-24: one of two leaders took the
+        // Warden's post for cleared while the other fought him by the antechamber, and
+        // walked out of the raid.)
+        let ahead = &self.objectives[self.at..];
         let near_post = |b: &Body| {
             let d = (b.pos - objective).length();
-            d < 1400.0 && self.objectives.iter().all(|o| (b.pos - *o).length() >= d)
+            d < 1400.0 && ahead.iter().all(|o| (b.pos - *o).length() >= d)
         };
         // One the fight is on belongs to this post wherever the fight has carried it (a
         // boss that followed a leader who fights toward the last room is not gone).
