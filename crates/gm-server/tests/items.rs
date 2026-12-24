@@ -1393,7 +1393,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
     let refused = hand.ask(ask(&greedy)).await.unwrap_err();
-    assert!(refused.contains("points"), "{refused}");
+    assert!(refused.contains("than you have"), "{refused}");
     assert_eq!(mage.stored_build(&town.db).await, now);
 
     // As often as it wants: back to what it was.

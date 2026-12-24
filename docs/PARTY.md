@@ -364,8 +364,8 @@ A page of the menu (ECONOMY.md 11 is the rule; the hub had the requests since Ph
 the kit (CLIENT.md 3): `ui.window`, each window as large as a dry run of its content says, at
 most 620 by 352 dots; every widget has an id; every word is the table's (`ui.people`,
 `ui.trade`, `ui.tavern`), and **every button that is off says why in a sentence**. No rule of
-this document changed. What the hub and the zone still say in their own words is made the
-table's by `goods::heard` until the servers take their sentences from it (WORDS.md 7).
+this document changed. What the hub and the zone say comes from the same table (WORDS.md 5.4)
+and is shown as it comes.
 
 ### 8.1 People (`P`, or the menu; script name `people`)
 

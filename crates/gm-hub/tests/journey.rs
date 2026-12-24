@@ -771,10 +771,10 @@ async fn an_unbound_character_s_build_is_set_and_a_bound_one_s_is_not() {
     );
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
-    assert!(matches!(
-        set_build(&town, c.id, &greedy).await,
-        Err(HubError::Invalid(why)) if why.contains("points")
-    ));
+    assert_eq!(
+        set_build(&town, c.id, &greedy).await.unwrap_err(),
+        HubError::Invalid("That is 1 point more than you have. Take one back first.".into())
+    );
     assert_eq!(summary(&client, session, c.id).await.build, fps);
 
     // The rite binds: from then on nothing is redone.

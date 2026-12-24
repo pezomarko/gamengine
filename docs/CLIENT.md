@@ -774,8 +774,8 @@ The rules, each held by a test of `notice/tests.rs`:
   moment and is not. The other way round, a line the zone itself says in the chat (an
   answer, a refusal: `ChatFrom` from nobody) is a toast as well (`Notices::echo`: the log
   has it already, as the zone said it).
-- **Words.** A notice is a sentence of the words table or a server's own, the latter in
-  the table's words where the table has them (`goods::heard`); `{k.action}` in either is
+- **Words.** A notice is a sentence of the words table or a server's own, which
+  is one of the table as well (WORDS.md 5.4); `{k.action}` in either is
   filled from the action map for the style played and what the hands are on (`App::toast`,
   the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
 
