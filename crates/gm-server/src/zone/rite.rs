@@ -258,6 +258,9 @@ impl Run {
                 };
                 if tell {
                     s.send_control(FromZone::Rite(Err(why)));
+                } else if why == w(W::SaidRiteNoAnswerText) {
+                    // (Nobody knows whether it was performed: that is what is said.)
+                    zone_line(s, why);
                 } else {
                     zone_line(s, because(W::SaidRiteLateRefusedText, &why));
                 }

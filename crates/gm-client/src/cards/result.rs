@@ -91,8 +91,6 @@ pub(crate) fn why_not(failure: TrialFailure) -> String {
         TrialFailure::NotThere => part::why_not(false).to_string(),
         // (Never told as a verdict: a fight won and not washed off waits for the shrine.)
         TrialFailure::Unwashed => String::new(),
-        // (An honest player never gets it, and the zone says it in a line of its own.)
-        TrialFailure::OutOfTurn { .. } => String::new(),
         TrialFailure::TooSlow { secs: s, limit } => say(
             W::TrialcardTooSlow,
             &[
