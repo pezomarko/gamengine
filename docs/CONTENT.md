@@ -665,13 +665,15 @@ its densest atlas) and put thirteen into the sheets (the bytes are in 8.3).
 
 **The picture** keeps what stands on a head: where a model has something over the frame
 of the picture (the Warden's crest), the picture is taken from further off, 3% of air above
-it. And a face in shadow is still a face: when the head (the middle half of the upper
-three fifths) is darker than 48 of 255 on the mean, the whole picture is brightened to
-that, half as bright again at the most (the cutthroat's hood, the shield-bearer's barbute; the bodies
-but the sorceress are as they were).
+it. It is lit from the front and a little above (`(0.85, 0.4, 0.5)`; the icons' light from
+the top left kept a face in its own shade) and exposed a quarter brighter than the
+half-lambert light gives, because a head stands at 16 to 52 dots on the interface's dark
+ground. A face in shadow is still a face: when the head (the middle half of the upper three
+fifths) is darker than 64 of 255 on the mean after that, the whole picture is exposed for it,
+twice at the most (the cutthroat's hood, the shield-bearer's barbute).
 
-`gm-tools content faces --out DIR` writes every look's portrait beside the body it was
-baked from.
+`gm-tools content faces --out DIR` writes every look of the built bundle as its portrait and
+the body it is of, to look at.
 
 ### 5.4 What is committed
 

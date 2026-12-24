@@ -82,12 +82,12 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
-    /// Every look of the bundle beside its face (CONTENT.md 5.3): `<key>.png`, the portrait
-    /// as the sheets of the densest atlas have it, and `<key>_body.png`, the model it was
-    /// baked from, whole, from the front and from its left.
+    /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
+    /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
+    /// model it is of, whole, from the front and from its left.
     Faces {
-        #[arg(long, default_value = "assets/content")]
-        dir: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
         /// The directory the pictures go to.
         #[arg(long)]
         out: PathBuf,
@@ -187,7 +187,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
             Ok(())
         }
-        ContentCmd::Faces { dir, out } => faces(&build(&dir)?, &out),
+        ContentCmd::Faces { built, out } => faces(&built, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
                 "sword" => gm_ingest::synth::sword_prop(0.85),
@@ -210,35 +210,31 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
     }
 }
 
-/// `gm-tools content faces --out DIR`: every look's face and the body it is of.
-fn faces(b: &Bundle, out: &Path) -> Result<()> {
+/// `gm-tools content faces --out DIR`: every look's face and the body it is of, from the
+/// models the bundle holds.
+fn faces(built: &Path, out: &Path) -> Result<()> {
+    let manifest = Manifest::decode(&read(&built.join("manifest.gmc"))?)?;
     std::fs::create_dir_all(out)?;
-    let side = atlas::ICON as usize * atlas::MAX_DENSITY as usize;
-    let mut n = 0;
-    for (name, model) in &b.avatars {
-        let Some(a) = b.manifest.avatars.iter().find(|a| {
-            a.file
-                .strip_prefix("avatars/")
-                .and_then(|f| f.strip_suffix(".gmm"))
-                == Some(name)
-        }) else {
-            continue;
-        };
-        let face = gm_ingest::raster::portrait(model, side);
+    let side = atlas::ICON as u32 * atlas::MAX_DENSITY as u32;
+    let edge = gm_ingest::raster::PREVIEW_SIDE as u32;
+    for a in &manifest.avatars {
+        let model =
+            Model::decode(&read(&built.join(&a.file))?).map_err(|e| anyhow!("{}: {e}", a.file))?;
+        let face = gm_ingest::raster::portrait(&model, side as usize);
         let height = model.pivot(rig::bone::HEAD).z * 1.05;
-        let body = gm_ingest::raster::preview(model, height);
-        let edge = gm_ingest::raster::PREVIEW_SIDE as u32;
-        std::fs::write(
-            out.join(format!("{}.png", a.key)),
-            gm_ingest::write::png(side as u32, side as u32, &face),
-        )?;
+        let body = gm_ingest::raster::preview(&model, height);
+        let png = |w, h, rgba: &[u8]| gm_ingest::write::png(w, h, rgba);
+        std::fs::write(out.join(format!("{}.png", a.key)), png(side, side, &face))?;
         std::fs::write(
             out.join(format!("{}_body.png", a.key)),
-            gm_ingest::write::png(2 * edge, edge, &body),
+            png(2 * edge, edge, &body),
         )?;
-        n += 1;
     }
-    println!("content: {n} looks and their faces -> {}", out.display());
+    println!(
+        "content: {} looks and their faces -> {}",
+        manifest.avatars.len(),
+        out.display()
+    );
     Ok(())
 }
 

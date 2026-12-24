@@ -210,7 +210,7 @@ Kept: label, button, field, list, check, slider, paragraph. New:
   somebody ask it; none picks a face itself.
 - **A window about somebody** (`Ui::window_of`, 2026-12-24) has their face in its bar
   before the title: a stall's, the smith's, a trade's. **A list of people** (`Ui::row_faces`
-  before the list, `face_list_height` high) begins each row with a head of 18 dots, or the
+  before the list, `face_list_height` high) begins each row with a head of 16 dots, or the
   first letter of the name where the bundle has none: the people's page, the tavern.
 - **Bar** with a track piece and a tinted fill, numbers inside. (The HUD's own bars have
   their label before and their numbers after the track since 2026-12-23: never on the fill.)

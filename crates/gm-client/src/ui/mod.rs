@@ -120,8 +120,9 @@ pub const TURN_DOTS: f32 = 240.0;
 /// The tallest panel any screen draws, in units (the trade window with its three grids;
 /// the inventory with its grid and equip panel is 335, the new character's 283).
 pub const PANEL_HIGH: f32 = 360.0;
-/// A row of people (`Ui::row_faces`) in dots: a head of 18 and a dot round it.
-const FACE_ROW: f32 = 20.0;
+/// A row of people (`Ui::row_faces`) in dots: a head of 16, half the picture's own size, and
+/// a dot round it. (At 20 the tavern was taller than `PANEL_HIGH`.)
+const FACE_ROW: f32 = 18.0;
 
 /// A key the screens act on (text arrives as characters, not as keys).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
