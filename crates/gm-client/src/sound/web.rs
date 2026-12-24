@@ -397,6 +397,13 @@ impl Audio {
         });
     }
 
+    /// The context and the master once the browser plays: the music's nodes go into the
+    /// master as the cues' do (MUSIC.md 15).
+    pub fn context_master(&self) -> Option<(&AudioContext, &GainNode)> {
+        let g = self.graph.as_ref()?;
+        (g.context.state() == AudioContextState::Running).then_some((&g.context, &g.master))
+    }
+
     /// For the report: whether the browser plays, what it took, how many chains are
     /// busy now, the loudest it got.
     pub fn report(&self) -> String {

@@ -603,7 +603,18 @@ What the client's package found open, as built (`gm-client/src/sound/music.rs`):
    (10.4). The old piece's way out is `cos` of a quarter turn over 3 s (7.6); every other fade
    and duck is a straight line in amplitude (a duck from 1 to 0.708 or to 0.355), to nothing
    or back; the ducks of 10.4 multiply, which is to add their decibels.
-6. **Pieces at once**: the place's and two on their way out; a fourth frees the one whose
+6. **In a browser** (`music_web.rs`): the conductor runs on the frame, at the audio context's
+   rate, up to 0.1 s ahead of its clock, its samples the context's time; each voice its
+   `AudioBufferSourceNode` (a buffer a bank note at the note's rate, `playbackRate` the ratio,
+   a held note's loop as `loopStart` and `loopEnd`), started at its sample by the context's
+   clock, into a gain (its gain in both ears as one, and its letting go a `setTargetAtTime`
+   with the release's time constant, `n / 6.9078` samples: the same curve) and a
+   `StereoPannerNode` at its track's place (the panner's law is 5.4's), into its bus's gain,
+   whose points are the native player's at every block's ends. A ledger of 32 stands for the
+   pool: the same rule gives out the same voices (a taken voice dies in half a millisecond
+   there too). What may differ, and is measured in 13.5: the browser's own resampling (not
+   linear) and its ramps between the same points; an order is 0.1 s later in a browser.
+7. **Pieces at once**: the place's and two on their way out; a fourth frees the one whose
    fade ends first. The holy layer's catch-up (8.1) keeps the last 16 held notes it read
    while out; coming in, those whose end is to come start: at their time if it is to come,
    at once from their first sample if it has passed.

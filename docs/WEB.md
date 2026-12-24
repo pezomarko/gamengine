@@ -545,6 +545,20 @@ was built, and nothing was drawn until the last had come; now the first frame wa
 5.5 KB. A page served without the tiles' files draws the town whole in its average
 colours and lightmaps, and says in the log which files did not come.
 
+### 4.2 The music's bank (2026-12-25, MUSIC.md 15)
+
+The music's bank (`assets/music/music.gmb`, 1,950,828 bytes) and its nine streams
+(`assets/built/music/<name>.gms`, 6,885 bytes) are fetched once, by every client, **behind a
+first session's files**: not before the event loop with the map and the content, but on the
+first frame after the person's gesture has made the sound's context (5 of SOUND.md), when
+the map, its tiles' first frames and the content are in; never while "No music" is ticked.
+The music is silent until they have come, and then the place's piece begins at its first
+tick. They become the browser's own audio buffers (the bank's 975,189 samples as `f32`,
+3,900,756 bytes, beside the 1,950,828 fetched, which are let go); the transport's brotli is
+what packs them. A site that does not have them plays without music and says so once in
+the log (`music: none`). **Not yet staged by `scripts/build-web.sh`** (2026-12-25: a file
+the music's package was not given): its two lines are proposed in the package's report.
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas (`role="application"`, labelled with the game's

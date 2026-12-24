@@ -101,7 +101,11 @@ pub fn render(
             match h {
                 Happening::Note(n) => {
                     if let Some(spec) = voice_for(bank, &n, o.rate) {
-                        pending.push(Waiting { spec, bus: 0 });
+                        pending.push(Waiting {
+                            spec,
+                            bus: 0,
+                            pan: n.track.pan,
+                        });
                     }
                 }
                 Happening::Pass { at, .. } => out.passes.push(at),

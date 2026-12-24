@@ -9,6 +9,8 @@ pub mod device;
 mod fight;
 pub mod mixer;
 pub mod music;
+#[cfg(target_arch = "wasm32")]
+pub mod music_web;
 pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
@@ -411,6 +413,7 @@ impl Sound {
         {
             let _ = frame_dt;
             self.web.frame();
+            self.music.web.frame(&self.web);
         }
     }
 

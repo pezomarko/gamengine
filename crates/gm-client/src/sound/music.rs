@@ -837,7 +837,8 @@ impl Conductor {
             spec.start = t;
             spec.hold = spec.hold.map(|_| (n.end - t).max(1) as u64);
         }
-        if !self.waits.push(Waiting { spec, bus }) {
+        let pan = n.track.pan;
+        if !self.waits.push(Waiting { spec, bus, pan }) {
             count(&HEARD.dropped);
         }
     }
@@ -1150,6 +1151,9 @@ pub fn place_of(map: &str, said: &gm_bsp::MapMusic) -> Place {
 /// on the wire).
 pub struct Music {
     queue: super::mixer::Queue,
+    /// The browser's half: the fetch, the conductor on the frame, the nodes.
+    #[cfg(target_arch = "wasm32")]
+    pub web: super::music_web::WebMusic,
     /// Where the installation's set is read from, once the music is on.
     #[cfg(not(target_arch = "wasm32"))]
     assets: Option<std::path::PathBuf>,
@@ -1172,6 +1176,8 @@ impl Music {
     pub fn new(queue: super::mixer::Queue) -> Music {
         Music {
             queue,
+            #[cfg(target_arch = "wasm32")]
+            web: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             assets: None,
             loaded: false,
@@ -1193,7 +1199,18 @@ impl Music {
         #[cfg(not(target_arch = "wasm32"))]
         self.queue.send(super::mixer::Command::Music(o));
         #[cfg(target_arch = "wasm32")]
-        let _ = (o, &self.queue);
+        {
+            let _ = &self.queue;
+            self.web.apply(o);
+        }
+    }
+
+    /// The page's assets, where the bank and the streams are fetched from once the music is on
+    /// and the person's gesture has made the sound's context (WEB.md 4), and the settings.
+    #[cfg(target_arch = "wasm32")]
+    pub fn start(&mut self, assets: &str, music: u8, off: bool) {
+        self.web.start(assets);
+        self.set_volume(music, off);
     }
 
     /// The installation's assets, where the bank and the streams are read from (natively, at
@@ -1217,6 +1234,8 @@ impl Music {
             self.off = off;
             self.send(Order::Off(off));
         }
+        #[cfg(target_arch = "wasm32")]
+        self.web.want(!off);
         if !off && !self.loaded {
             self.fetch();
         }
@@ -1225,6 +1244,10 @@ impl Music {
     /// The bank and the streams: natively read from the installation; without them the game
     /// plays without music, and says so.
     fn fetch(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.loaded = true;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(assets) = &self.assets {
             self.loaded = true;

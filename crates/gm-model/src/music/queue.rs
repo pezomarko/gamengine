@@ -16,6 +16,8 @@ pub const QUEUED: usize = 64;
 pub struct Waiting {
     pub spec: VoiceSpec,
     pub bus: u8,
+    /// Its track's place, in 64ths (a browser's panner takes it as it is: MUSIC.md 6.4).
+    pub pan: i8,
 }
 
 /// The waiting voices, in the order of their start; of two that start on one sample, the one
@@ -124,6 +126,7 @@ mod tests {
                 right: 0.0,
             },
             bus,
+            pan: 0,
         }
     }
 

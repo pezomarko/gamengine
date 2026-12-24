@@ -438,7 +438,9 @@ firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers wh
 its source was, so that an older source's late `ended` cannot free the chain under a
 newer one. No free chain: the quietest is **stolen** (its source stopped). Loops are
 sources that loop, through a gain of their own into the master, faded over a second;
-nothing of the mixer of 4 is compiled into the browser build.
+nothing of the mixer of 4 is compiled into the browser build. The music (since 2026-12-25,
+MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
+sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
 
 - **Autoplay.** A browser lets a page make sound only after a gesture of the person's.
   The first `pointerdown` or `keydown` on the page is remembered (the click that takes
