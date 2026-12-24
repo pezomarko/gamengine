@@ -1,0 +1,13 @@
+[package]
+name = "gm-land"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-3.0-or-later"
+description = "gamengine land: heightfield tiles, their file, and tiles in one frame (docs/WORLD.md)."
+
+[dependencies]
+glam = { workspace = true }
+miniz_oxide = { workspace = true }
+thiserror = { workspace = true }

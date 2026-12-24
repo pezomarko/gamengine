@@ -1589,6 +1589,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gm-land"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "miniz_oxide 0.9.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "gm-model"
 version = "0.1.0"
 dependencies = [

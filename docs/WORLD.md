@@ -54,6 +54,47 @@ The grid's 4 m is the reference game's too (its corner heights are about 3.8 m a
 What is finer than the grid (a terrace's wall, a stair, a kerb, a stream's bank) is a
 solid standing on the land (2.2), not a denser grid.
 
+**As built (2026-12-24, `crates/gm-land`, package WL1).** A tile is `cells` by `cells`
+square cells. Each cell is two triangles, split along the diagonal from its south-west
+corner to its north-east corner, and any cell can be a **hole**, where the land is not (a
+piece stands there). Columns run east, rows north; the tile at column c, row r has its
+south-west corner at (c × side, r × side). Refused with a sentence: a side outside 1 to
+65,536 units or not a whole number of at most 1,024 cells; a height more than 16,777,215
+quarter units from zero, or more than 65,535 (512 m) over the tile's base; a tile reaching
+farther than 4,194,304 units from the origin.
+
+The tile's file is a header of 28 bytes in the clear (`GMLT`, version 1, flags, column,
+row, side, spacing, the sections' inflated length), then tagged sections deflated together
+by `miniz_oxide`. The same tile writes the same bytes, and a test pins them. A section is a
+four-letter tag, a length and its bytes. **A tag that begins with a capital is needed**: a
+reader that does not know it refuses the tile with a sentence. **A tag in small letters is
+not**: the reader skips it and lists it. What changes collision (the hole mask, a ground
+kind that slows, a cell of water) is in capitals, so a zone and a client never read one
+tile two ways; a light texture is in small letters, so last month's tools still read this
+month's tiles. Two sections exist:
+
+- `HGHT`: the base, then every corner's rise over it, coded as what is left after the guess
+  west + south − south-west; the low bytes of all corners first, then the high bytes.
+- `HOLE`: one bit a cell, written only when the tile has a hole.
+
+A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
+from 256 m down to 32 m) is a file of 3,200 bytes, against 8,450 bytes of raw heights, so a
+zone of 144 such tiles is about 0.46 MB; rough land (40 m, five octaves down to 8 m) is
+4,996 bytes. Generators get integer value noise and its fractal sums (`gm_land::noise`:
+integer arithmetic only, the same land from the same seed on every machine), tiles made
+from a function of the frame (so neighbours agree along their edges by construction), holes,
+and the ground's height at a point.
+
+Rejected, with the heights' own bytes once deflated: rows stored as differences from the
+row before (the study's proposal: 5,152 bytes for the rolling tile against 3,161, and 6,050
+for the rough one against 4,956); the guess without splitting the bytes (3,450 and 5,743;
+better only on very gentle land, by 15%); deflate's levels 6 and 10 (within 0.1% of level
+9 where measured); a stream a section (more bytes, nothing gained); skipping every unknown
+tag (a client could ignore a section the zone collides with) and refusing every one (an old
+tool could not read a tile that only gained light); heights as f32 or i32 (twice the bytes,
+and f32 admits heights that are not quarter units); a diagonal that alternates cell by cell
+(one more rule for every reader to agree on, for a look the 4 m grid does not need).
+
 ### 2.2 What stands on it
 
 - **Boxes**: convex solids at any yaw (a house, a length of wall, a tower, a rock, a
@@ -115,6 +156,11 @@ between them by an exact subtraction.
 
 Rejected: a frame per zone inside one process (every blow, bolt and distance across a line
 would convert between frames); f64 in the simulation (all of gm-core).
+
+**As built (2026-12-24).** `gm_land::Ground` holds tiles of one side and one spacing in one
+frame. It refuses a set in which two tiles share a place, or a shared edge differs at any
+corner (a crack would stand as a wall). Every tile corner is a whole number of units, so a
+position near a tile moves into the tile's own coordinates by an exact subtraction.
 
 ## 4. Collision: what a land collider keeps
 
@@ -248,3 +294,9 @@ borders, and what closes the world's edge there.)
   4. the `[land]` budget lines;
   5. how many players at once the first version is built for, in the country and in the
      City.
+- 2026-12-24, package WL1, the tile (team World, coder seat). The tile, its file and its
+  frame built as 2.1 and 3 say, in `crates/gm-land`, used by nothing yet. Chosen by the
+  coder: the diagonal of every cell runs south-west to north-east; the file's rule for
+  unknown tags (capitals needed, small letters skipped); the guess that codes the heights.
+  Open: whether 512 m of rise over a tile's base is enough (a tile that needs more is
+  refused today; half units would double it, as a new version of the file).
