@@ -769,18 +769,15 @@ impl App {
         }
         let began = Instant::now();
         // Why an item's key used nothing (MODES.md 11.3) is a toast, once a press.
-        if let Some((at, why)) = self.online.as_ref().and_then(|o| o.kit_note)
-            && self.hud_kept.noted != Some(at)
+        if let Some(note) = self.online.as_ref().and_then(|o| o.kit_note.as_ref())
+            && self.hud_kept.noted != Some(note.at)
         {
-            self.hud_kept.noted = Some(at);
-            let words = if why == KIT_FULL {
-                gm_words::w(gm_words::W::UiHudAtFullHealth)
-            } else {
-                why
-            };
+            self.hud_kept.noted = Some(note.at);
+            // (By its reason: a press refused for another one is not the same said again.)
+            let id = format!("item.{}", note.word());
             self.screens
                 .notices
-                .toast("item", crate::notice::Tone::Bad, words);
+                .toast(&id, crate::notice::Tone::Bad, note.said());
         }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).

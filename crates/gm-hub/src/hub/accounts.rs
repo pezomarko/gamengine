@@ -4,7 +4,6 @@
 use gm_hub_proto::names::{ADDRESS_MOST, account_key, check_account};
 
 use super::*;
-use crate::words;
 
 /// The end of a bot's account's name (HUB.md 2.1). It makes nobody a bot, the mark on the
 /// account does: these names are kept from everybody outside this machine, and the
@@ -54,20 +53,17 @@ pub(super) async fn register(
     }
     let email = check_account(&email).map_err(|fault| HubError::Invalid(words::account(fault)))?;
     if password.chars().count() < 8 || password.len() > 256 {
-        return Err(HubError::Invalid(
-            gm_words::w(gm_words::W::SaidPasswordLengthText).into(),
-        ));
+        return Err(HubError::Invalid(w(W::SaidPasswordLengthText).into()));
     }
-    // Before anybody is looked up: the answer does not say whose names are taken.
+    // Before anybody is looked up: the answer is one for the whole domain, and does not say
+    // whose names are taken.
     if email.ends_with(BOTS_DOMAIN) && !own_machine(remote.ip()) {
-        return Err(HubError::Credentials);
+        return Err(HubError::Invalid(w(W::SaidAccountKeptText).into()));
     }
     let _permit = hub.hashing.try_acquire().map_err(|_| HubError::Busy)?;
     if !hub.account_allowed(remote.ip()) {
         info!(%remote, "an address made its accounts for today");
-        return Err(HubError::Invalid(
-            gm_words::w(gm_words::W::SaidAccountTooManyText).into(),
-        ));
+        return Err(HubError::Invalid(w(W::SaidAccountTooManyText).into()));
     }
     let made = make_account(hub, &email, password).await;
     if made.is_err() {
@@ -174,7 +170,7 @@ pub(super) async fn logout(hub: &Arc<Hub>, session: SessionId) -> Result<HubResp
             &zone,
             HubNotice::Kick {
                 character,
-                reason: "logged out".into(),
+                reason: w(W::UiLoginErrorSessionOver).into(),
             },
         )
         .await;

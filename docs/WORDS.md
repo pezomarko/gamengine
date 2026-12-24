@@ -6,10 +6,9 @@ developer language off the screen. `docs/VOCABULARY.md` is the engine's vocabula
 units, ticks); this document is the player's. Where the two use different words for one
 thing, the code keeps the engine's and the screen shows the player's.
 
-Status, 2026-12-23: sections 2 to 4 are decided; of section 5 the crate, the table, the
-servers' and tools' use and the content names are built (W1); of section 6 the table's check
-is built and runs in CI. The client does not ask by key yet, and the two nets over what is
-drawn are not built: section 7 says what is missing and in which order it comes.
+Status, 2026-12-24: sections 2 to 4 are decided; 5 and 6 are built (the crate, the table, the
+content's names, the client's and the servers' sentences by key, the check in CI and the two
+nets over what is drawn); section 7 says what is missing and in which order it comes.
 
 ## 1. Decisions
 
@@ -562,8 +561,22 @@ raised. The key is checked when the server is compiled: `W` is generated from th
   `sentence` for a reason that still comes in somebody else's words) and a test that reads
   the files the sweep has been through and fails on any string of three words left in them.
   The list of files only grows: `zone/{market,smithy,social,conduct,step,shrine}.rs` since
-  the first part (2026-12-24); the rest of the zone, the hub, the item words and the
-  client's leftovers follow in their own pull requests (7.4).
+  the first part (2026-12-24); `build`, `arrivals`, `travel`, `practice` and the zone's link
+  to the hub since. `gm-hub/src/words.rs` has the same test over the hub's files.
+
+**The hub** (2026-12-24, S2b). What it says to a player is a row; what only an operator or a
+log reads stays in the code's words and is kept apart by its type: `EconError::Malformed`
+(and `words::malformed`) carries what is wrong with a request that is none, and the asker is
+told `said.not_possible`. No `Display` of an error reaches a player: the zone's link words
+what the hub answers in a code (`hub_link.rs`, `zone/words.rs` `travel`), and a `BuildError`
+is worded once for both servers (`gm_content::words::build_refused`). Where the client says a
+refusal before it asks (a button that is off) and the hub says it after, it is one row,
+whichever section it is in: `ui.inventory.worn_first`, `ui.inventory.wear_part`.
+
+**An item** (2026-12-24, S3) is worded once, by the hub, wherever it is shown: `ItemSummary.
+what` and `.does` are rows of the table filled from the content's numbers
+(`gm-content/src/item_words.rs`), and a screen draws them as they come. The client's parsers of
+the hub's old lines (`goods.rs`) are gone with the lines.
 
 ### 5.5 Plurals
 
@@ -645,10 +658,11 @@ line) is not the game's word and is not judged.
 3. *(Built, W2.)* What the real client drew: section 6. The capture harness can lint a whole
    journey with it.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
-   *(Part 1 built, 2026-12-24: the zone's market, smithy, parties, reports, shrine and the
-   lines of its step. To come: the rest of the zone with its `words.rs` constants, the hub's
-   refusals, the item words the hub makes, the client's leftovers in `app/online.rs`; the
-   client's `goods.rs`, which says the servers' sentences over again, goes with them.)*
+   *(Built, 2026-12-24: the zone, the hub, the item words. To come: the rite's sentences with
+   the rite (`gm-hub/src/rite.rs` and the constants of its `words.rs`), the squad's order
+   refusals (`gm-ai` `director.rs`; no key gives an order today), and the client's leftovers in
+   `app/online.rs`: the reasons of a connection that ended, the answers that only the window's
+   title says.)*
 5. *(The module is built, 2026-12-23; no screen calls it yet.)* `describe.rs` has the rules
    line (3.6), the build's rows with their names, formats and baselines (2.3), `seconds`,
    `cooldown` and coin. The screens' packages switch `character::words_of`,
@@ -676,3 +690,10 @@ line) is not the game's word and is not judged.
   of Steel and Break Armor (the director's names, borrowed with their spelling); four "two
   sentences in a prompt" (two short sentences read better than one long one for a reader whose
   first language is not English: the rule says so now); "Place every point first" as a blame.
+- **Review by Gemini 3.1 Pro of the hub's and the items' sentences (2026-12-24, findings only,
+  11).** Taken: a full trade told "Make room" to whoever accepted last, who may not be the one
+  without it; "The most one can carry is" became "The limit is"; the overfull storage said more
+  plainly. Not taken: "reserved" for "kept for the game" (the character's name says "kept"
+  too); "cell" for "key" (the banned key is a content key; this one is on the keyboard);
+  "locked to you" (a place is open to one character of an account and not to another); "a
+  parrying dagger is called a shield" (it is called "Off hand": the key was read for the word).

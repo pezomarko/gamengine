@@ -292,7 +292,7 @@ impl Economy {
         let (cap, _) = *self
             .stacks
             .get(template)
-            .ok_or_else(|| EconError::Invalid(format!("{template:?} is not a stack")))?;
+            .ok_or_else(|| EconError::Malformed(format!("{template:?} is not a stack")))?;
         let there: Option<(i64, i32)> = sqlx::query_as(
             "select id, quantity from items where holder_id = $1 and template = $2 \
              order by id limit 1",

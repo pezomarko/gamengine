@@ -31,10 +31,16 @@ fn part(id: i64, material: &str) -> ItemSummary {
         fits: true,
         hands: String::new(),
         both_hands: false,
-        what: format!("a {}, for crafting", material.split('/').next().unwrap()),
+        what: goods::layer_name(material.split('/').next().unwrap()).to_string(),
         // (The content's own sentences, ITEMS.md 6.6.)
-        does: vec!["edge 30 of 250".to_string(), "the standard".to_string()],
+        does: content().material_words(material),
     }
+}
+
+/// The items of the game's content, which says what they do.
+fn content() -> gm_content::items::ItemContent {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    gm_content::items::load_items(std::path::Path::new(dir)).expect("the items")
 }
 
 /// The hub as these screens know it: the wares, the templates, an inventory, and
@@ -106,23 +112,24 @@ impl HubApi for Hub {
                 components,
             } => match &shop.refuse_preview {
                 Some(why) => Err(HubError::Invalid(why.clone())),
-                None if components.len() < 2 => Err(HubError::Invalid(
-                    "a craft needs exactly one core and one frame".into(),
-                )),
+                None if components.len() < 2 => {
+                    Err(HubError::Invalid(w(W::SaidForgeNeedsText).into()))
+                }
                 None => {
                     let mut item = part(0, "core/iron");
                     item.template = template;
                     item.place = PLACE_WEAPON;
-                    item.what = "a weapon, 40 of 250".into();
-                    item.does = vec!["slash +2.0%".into()];
+                    item.what = "Weapon".into();
+                    item.does = vec!["Slash damage +2%".into()];
                     if shop.long {
                         item.does.extend([
-                            "burns one blow in five for 2.0 s".to_string(),
-                            "its weakenings last 150% as long".to_string(),
-                            "its exposures last 150% as long".to_string(),
-                            "blows cost 75% of their stamina".to_string(),
+                            "One blow in 5 leaves the target Burning for 2 s".to_string(),
+                            "Weakened from your blows lasts 50% longer".to_string(),
+                            "Exposed from your blows lasts 50% longer".to_string(),
+                            "Blows cost \u{2212}25% stamina".to_string(),
                         ]);
                     }
+                    item.does.push("Quality 40 of 250".into());
                     Ok(PlayerEconReply::CraftView { item, fee: 20 })
                 }
             },
@@ -390,7 +397,7 @@ fn the_forge_fills_slots_by_click_and_asks_what_they_make() {
     run.forge_frame(&mut f, &press, &hub);
     run.forge_frame(&mut f, &UiInput::default(), &hub);
     assert!(
-        run.st.shows("Jerkin takes no Element Stone."),
+        run.st.shows("No Element Stone fits into Jerkin."),
         "{:?}",
         run.st.seen
     );
@@ -399,15 +406,9 @@ fn the_forge_fills_slots_by_click_and_asks_what_they_make() {
 #[test]
 fn both_screens_are_whole_at_every_size() {
     // The most the content has to say of a part and of a craft.
-    let ember = [
-        "edge 30 of 250",
-        "fire: a landing blow burns 20% of the time for 2.0 s; worn, that lasts 60% as long on you",
-    ];
-    let garnet = [
-        "edge 20 of 250",
-        "wards fire",
-        "wards fire: its status lasts half as long on you, half again as long on whom you strike",
-    ];
+    let items = content();
+    let ember = items.material_words("catalyst/ember");
+    let garnet = items.material_words("gem/garnet");
     for size in SIZES {
         let hub = shop();
         hub.0.borrow_mut().long = true;
@@ -418,8 +419,7 @@ fn both_screens_are_whole_at_every_size() {
         run.shop_frame(&mut s, &UiInput::default(), &hub);
         run.shop_frame(&mut s, &UiInput::default(), &hub);
         for (i, w) in s_wares(&mut s).iter_mut().enumerate() {
-            let does: &[&str] = if i % 2 == 0 { &ember } else { &garnet };
-            w.item.does = does.iter().map(|d| d.to_string()).collect();
+            w.item.does = if i % 2 == 0 { &ember } else { &garnet }.clone();
         }
         for part in ["core.core_iron", "catalyst.catalyst_ember", "gem.gem_opal"] {
             let press = run.click(&format!("smithy.shelf.{part}"));
