@@ -34,7 +34,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 BODIES=soldier,huntress,elder; CASES="dasher stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
-usage() { sed -n '2,20p' "$0"; exit 2; }
+usage() { sed -n '2,25p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bodies) BODIES="${2:?--bodies needs body keys}"; shift ;;
@@ -216,10 +216,7 @@ knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (lo
 cost() { [[ -s "$tmp/$1.pid" ]] && kill "$(cat "$tmp/$1.pid")" 2>/dev/null || true; }
 
 # ---- one body's journey ----
-dungeon() { # NAME PORT EXTRA...
-  local name=$1 port=$2; shift 2
-  zone "dungeon-$name" dungeon "$port" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry "$@"
-}
+dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry; }
 
 play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at most
   local body=$1 port=$2 n
@@ -313,7 +310,7 @@ judge_dungeon() {
 }
 
 journey() { # BODY DUNGEON-PORT
-  local body=$1 port=$2 before after
+  local body=$1 port=$2 before after u
   : >"$tmp/$body.steps"
   dungeon "$body" "$port" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   if ! bot "$body" made --register --zone town --secs 0; then
@@ -336,6 +333,13 @@ journey() { # BODY DUNGEON-PORT
   after="$(knock "$body" arena-after)"
   check "$body" "the arena opens" "" "$(is "$after" 1)" "asks for $REQUIRES${after:+: $after}"
   check "$body" "the arena asks for the rite alone" J5 "$(is "$REQUIRES $after" "rite 1")" "asks for $REQUIRES"
+  # And commit: once bound it asks for the tester's changes and is given none of them.
+  local was; was="$(build_of "$body")"
+  bot "$body" commit --zone town --secs 60 --behaviour test || true
+  u="$(plain "$tmp/$body-commit.log" | grep "^build New$body:" | tail -1 || true)"
+  check "$body" "the rite was for good: no change is taken" J5 \
+    "$([[ "$(field "$u" changed)" == - && "$(field "$u" not_changed)" == point:* && "$(build_of "$body")" == "$was" ]] && echo 1 || echo 0)" \
+    "changed $(field "$u" changed), told $(field "$u" not_changed), on the books $(build_of "$body")"
   closed "$body"
 }
 
@@ -391,16 +395,11 @@ dasher() { # DUNGEON-PORT
 # made a tank of it). The squad wins the fight; the Gate is not its, and it is told why.
 # (Offline the same is measured for four manners and all the rooms: gm-ai dungeon.rs.)
 bystander() { # stands | sips, DUNGEON-PORT
-  local body=$1 why kits easy="$tmp/easy-$1"
+  local body=$1 why kits
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
-  # A squad whose commander does nothing loses the Gate's fight as often as not and begins it
-  # again, for minutes: the creatures of this one dungeon have half their health. What is
-  # asked here is whose fight it was, not who wins it.
-  mkdir "$easy"; ln -s "$ROOT"/assets/content/* "$easy"/; rm "$easy/creatures.toml"
-  awk '$1 == "health" { $3 = int($3 / 2) } { print }' assets/content/creatures.toml >"$easy/creatures.toml"
-  dungeon "$body" "$2" --content "$easy" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
+  dungeon "$body" "$2" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
-  # (It leaves when it is judged.)
+  # (It sends its squad in, which is no part of the fight, and leaves when it is judged.)
   enter "$body" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour "$body" --seed "$SEED" || true
   check "$body" "its squad wins the Gate's fight" "" "$(among gate "$(field "$(raid "$body" gate)" cleared)")" "cleared $(field "$(raid "$body" gate)" cleared)"
   check "$body" "the Gate is not its" "" "$(is "$(passes "$body")" yard)" "on the books: $(passes "$body")"
@@ -442,6 +441,10 @@ tester() {
   back="$(plain "$tmp/$body-back.log" | grep "^build New$body:" | tail -1 || true)"
   check "$body" "it comes back as it left" "" "$(is "$(field "$back" came_as)" "$now")" "it came as $(field "$back" came_as)"
   check "$body" "it is not bound by trying" "" "$(is "$(passed "$body" rite)" 0)" "$(passed "$body" rite) rite"
+  # The Warden's fall opens the altar and not the arena: with every fight behind it and no rite.
+  for i in gate hall antechamber warden; do stands_at "$body" "$i"; done
+  i="$(knock "$body" arena-unbound)"
+  check "$body" "with the Warden behind it and no rite the arena is shut" J5 "$(is "$i" 0)" "asks for $REQUIRES: $i"
   closed "$body"
 }
 
@@ -525,8 +528,8 @@ for body in "${BODY[@]}" $CASES; do
   [[ -f "$tmp/$body.steps" ]] || : >"$tmp/$body.steps"
   ended="$(grep -c '^END' "$tmp/$body.steps" || true)"; steps="$(grep -vc '^END' "$tmp/$body.steps" || true)"
   sed -i '/^END/d' "$tmp/$body.steps"
-  [[ "$steps" -gt 0 ]] || check "$body" "it wrote its steps" "" 0 "not one"
-  [[ "$ended" -gt 0 ]] || check "$body" "it came to the end of its steps" "" 0 "it stopped after: $(tail -1 "$tmp/$body.steps" | cut -f2)"
+  if [[ "$steps" == 0 ]]; then check "$body" "it wrote its steps" "" 0 "not one"
+  elif [[ "$ended" == 0 ]]; then check "$body" "it came to the end of its steps" "" 0 "it stopped after: $(tail -1 "$tmp/$body.steps" | cut -f2)"; fi
   echo; echo "== $body ($(cat "$tmp/$body.tries" 2>/dev/null || echo 0) of $TRIES tries at the dungeon) =="
   while IFS=$'\t' read -r how step detail; do printf '%-8s %-52s %s\n' "$how" "$step" "$detail"; done <"$tmp/$body.steps"
   first="$(awk -F'\t' '$1 == "FAIL" { print $2; exit }' "$tmp/$body.steps")"

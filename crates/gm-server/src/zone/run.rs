@@ -51,9 +51,9 @@ pub(super) struct Run {
     pub(super) left_fights: HashMap<CharacterId, EntityId>,
     /// The fights a practising body took part in (START.md 3.3): they pass it no trial.
     pub(super) practised: practice::Marks,
-    /// Who pressed at a shrine a few steps before the body was there for the zone, and until
-    /// which tick the press waits for them (`shrine.rs`).
-    pub(super) early_presses: BTreeMap<EntityId, gm_core::tick::Tick>,
+    /// Who pressed `E` a few steps before the body was there for the zone, and until which
+    /// tick the press waits for them (`press.rs`).
+    pub(super) early_presses: BTreeMap<(EntityId, press::Press), gm_core::tick::Tick>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
     /// The content as loaded, and as a game master tuned it (GM.md 3).

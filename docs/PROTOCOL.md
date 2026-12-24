@@ -1134,7 +1134,8 @@ at to wash every harmful status off the body, answered by a line. The word overt
 before it (they wait their turn among the inputs), so one pressed on the run came while the body
 was still short of the shrine for the zone and was answered "Walk up to the shrine first.": since
 2026-12-24 a press from no more than 160 units short waits for the steps, half a second at most
-(`gm-server/src/zone/shrine.rs`, `tests/press.rs`: 116 units off at 306 units a second).
+(`gm-server/src/zone/press.rs`, `tests/press.rs`: 116 units off at 306 units a second). An altar's
+`FromClient::Altar` waits the same way.
 
 
 ## 43. Changes in v37 (the bodies' looks, 2026-10-23)

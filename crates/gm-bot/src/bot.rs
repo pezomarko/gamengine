@@ -418,8 +418,9 @@ impl BotRun {
                 };
                 let mut raid = Raid::of(&world, cfg.seed, one);
                 if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
-                    // (Nor does it order its squad in: that would be something done.)
-                    (raid.fights, raid.silent, raid.stands) = (false, true, true);
+                    // (It orders its squad in: that is no part of a fight, and a squad left
+                    // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
+                    (raid.fights, raid.stands) = (false, true);
                     if cfg.behaviour == Behaviour::Sips {
                         raid.manner = gm_ai::Manner::Sips;
                     }

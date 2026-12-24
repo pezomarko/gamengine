@@ -52,14 +52,15 @@ pub enum Behaviour {
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
     /// Two who must not pass (START.md 5: a step is not cleared for somebody who does
-    /// nothing): the raid brain on that first fight again, walking into it and standing
-    /// there, or standing there and drinking its kits. They leave when the zone has judged
-    /// them.
+    /// nothing): the raid brain on that first fight again, sending the squad in, walking into
+    /// it and standing there, or standing there and drinking its kits. They leave when the
+    /// zone has judged them.
     Stands,
     Sips,
     /// The newcomer who tries things out at the rack (START.md 3.1, "test, then commit"):
     /// between the rack's weapon and the end of the practice it changes a point, its element
-    /// and its style (`tester::Tester`), and goes on as `Journey` does.
+    /// and its style (`tester::Tester`), and goes on as `Journey` does. One that has passed
+    /// the Yard asks for the changes where it stands, and leaves.
     Test,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within

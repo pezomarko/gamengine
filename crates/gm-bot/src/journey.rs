@@ -561,6 +561,10 @@ impl Newcomer {
         if self.raid.is_some() || !self.booked(YARD) {
             return;
         }
+        if self.tester.is_some() {
+            self.step = Step::Change;
+            return;
+        }
         let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
         self.step = if asks { Step::Altar } else { Step::Done };
     }
@@ -744,7 +748,12 @@ impl Newcomer {
         if tester.done() {
             self.report.changed = tester.changed().iter().map(|c| c.to_string()).collect();
             self.report.not_changed = tester.failed.clone().unwrap_or_default();
-            self.step = Step::Lent(self.tick);
+            // (One that came back past the Yard tried it where it stood, with no rack.)
+            self.step = if self.report.lent.is_empty() {
+                Step::Done
+            } else {
+                Step::Lent(self.tick)
+            };
         }
     }
 

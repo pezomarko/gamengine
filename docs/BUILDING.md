@@ -362,11 +362,12 @@ three (`--cases`, and `--bodies none --cases pair` plays one alone), each for so
 |---|---|
 | `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
 | `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). The squad wins it, the Gate is not theirs, and the zone says why |
-| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login |
+| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
 | `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
 
-And of each of the three: the Warden's fall binds nobody, and no `rite` is on the books that it
-did not ask an altar for. A body that wrote no steps, or stopped before its last one, is a
+And of each of the three: the Warden's fall binds nobody (the reading that first has it says
+unbound), no `rite` is on the books that it did not ask an altar for, and once it is bound the
+tester's changes are refused. A body that wrote no steps, or stopped before its last one, is a
 failure. The bot's `build` line has what these read: `came_as` and `left_as` (the style, the five
 attributes, the elements' bits), `changed`, `not_changed`, `warden_bound`, `bound_unasked`,
 `called_back` (the stages whose creatures came back for it).
