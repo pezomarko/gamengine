@@ -883,6 +883,20 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+- 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
+  coder's). The land was read cold on `main` and attacked; the review is
+  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
+  crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
+  the first review"; 15, the pin). Here, what belongs to no other section:
+  1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
+     exactly one of them whichever way their outlines turn: the zone east of the line, or
+     north of it where the line runs level. Before, the tie went by the way each edge ran,
+     so of two outlines turning the same way both held the point (clockwise) or neither
+     did (counter-clockwise: no zone, so no air, for a body standing on the line). The
+     pair's two outlines both turn clockwise, so its line had one answer by the order of
+     the list; it has the same answer by the rule now. Tested with both turnings on an
+     upright line, a level one and one at a slant with a corner on it
+     (`a_point_on_the_line_two_zones_share_is_in_one_of_them_whichever_way_they_turn`).
 
 ## 14. The land on disk
 
