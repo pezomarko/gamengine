@@ -412,7 +412,9 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let f = facts(&pack, &result("gate", false), Some(600));
     assert_eq!(f.title, "The Gate: not yet");
     assert_eq!(f.why, w(W::StagecardNotCounted));
-    assert_eq!(f.how.len(), 3, "{:?}", f.how);
+    assert_eq!(f.how.len(), 4, "{:?}", f.how);
+    assert!(!f.soon, "ten minutes are not waited for");
+    assert!(facts(&pack, &result("yard", false), Some(5)).soon);
     assert_eq!(f.how[0], w(W::StagecardNotCountedHow));
     assert!(
         f.how[1].contains("1%"),

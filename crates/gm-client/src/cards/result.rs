@@ -12,6 +12,10 @@ use crate::keys::{self, Action};
 use crate::notice::Frame;
 use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
 
+/// Foes that are back within this can be waited for; for longer the card says so, and that
+/// one may go on (a stage may be passed out of its order: START.md 5).
+const SOON_SECS: u32 = 60;
+
 /// The template a stage's kits are of.
 const KIT: &str = "kit";
 
@@ -38,6 +42,8 @@ pub(crate) struct Facts {
     pub why: String,
     /// Not passed: what to do, a line each.
     pub how: Vec<String>,
+    /// Not passed, and the foes stand up again while one waits: the button is "Try again".
+    pub soon: bool,
     /// What the pass opened (told a moment after the verdict).
     pub unlock: Option<super::unlock::Facts>,
     /// What it paid and what it leads to, a line each.
@@ -219,11 +225,15 @@ impl Facts {
                 ));
             }
         }
+        self.soon = around.again.is_none_or(|secs| secs <= SOON_SECS);
         if let Some(secs) = around.again {
             self.how.push(say(
                 W::StagecardReturns,
                 &[("secs", num::secs(secs.saturating_mul(1000)).as_str().into())],
             ));
+            if !self.soon {
+                self.how.push(w(W::StagecardMeanwhile).to_string());
+            }
         }
     }
 }
@@ -304,10 +314,10 @@ fn buttons<C: Canvas>(
 ) -> CardAction {
     let off = unarmed(armed);
     let go = id!("result.go");
-    let words = if facts.passed {
-        W::StagecardGoOn
-    } else {
+    let words = if facts.soon {
         W::StagecardAgain
+    } else {
+        W::StagecardGoOn
     };
     let mut action = CardAction::None;
     if lead(ui, &go, foot, w(words), off) {
@@ -355,8 +365,9 @@ fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     let gap = 6.0 * s;
     let n = facts.tiles.len().max(1) as f32;
     let wide = ((r.w - gap * (n - 1.0)) / n).floor();
-    let pad = 4.0 * s;
-    let high = 2.0 * pad + ui.line_of(Style::Head) + ui.line_of(Style::Small);
+    // (A line of a face has its air under its letters: more is kept over them.)
+    let pad = 6.0 * s;
+    let high = pad + 3.0 * s + ui.line_of(Style::Head) + ui.line_of(Style::Small);
     for (i, (value, of)) in facts.tiles.iter().enumerate() {
         let t = Rect::new((r.x + i as f32 * (wide + gap)).round(), y, wide, high);
         ui.inset(t);
@@ -382,6 +393,8 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     };
     if !facts.how.is_empty() {
         y = rule(ui, r, y);
+        ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathTryHead));
+        y += ui.line_of(Style::Text);
         for how in &facts.how {
             y += line(ui, Ink::Bone, y, how);
         }

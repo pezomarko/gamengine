@@ -302,7 +302,7 @@ impl Facts {
 }
 
 /// The red over the dimmed world (mock.css `.shade.red`).
-const RED: [f32; 4] = [0.10, 0.004, 0.002, 0.45];
+const RED: [f32; 4] = [0.13, 0.004, 0.002, 0.35];
 
 pub(super) fn draw<C: Canvas>(
     facts: &mut Facts,

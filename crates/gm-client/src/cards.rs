@@ -36,6 +36,9 @@ const PAD: (f32, f32) = (18.0, 12.0);
 const LEAD_H: f32 = 30.0;
 const PLAIN_H: f32 = 24.0;
 
+/// What makes the lanes' 45% of dimming the 72% behind a card.
+const DEEPER: [f32; 4] = [0.0037, 0.0024, 0.0018, 0.49];
+
 /// What a card asks of the client.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CardAction {
@@ -156,6 +159,12 @@ impl Cards {
         let Some(held) = self.held.iter_mut().find(|h| h.card == card) else {
             return CardAction::Done;
         };
+        // Behind a card the world is darker than behind a window (the skin's `shade_deep`,
+        // laid over the lanes' own dimming): the HUD's plates are not what is read now.
+        let (w, h) = ui.size();
+        ui.canvas.layer(ui::LAYER_PLATES);
+        ui.canvas.rect(0.0, 0.0, w, h, DEEPER);
+        ui.canvas.layer(ui::LAYER_INK);
         let since = *held.since.get_or_insert(f.time);
         let armed = f.time - since >= ARM_SECS;
         match &mut held.body {

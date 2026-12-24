@@ -106,7 +106,11 @@ impl Facts {
             line: self.line.clone(),
             icon: Some((self.icon.0.clone(), self.icon.1.to_string())),
             cap: self.action.map(|action| (action, String::new())),
-            said: [self.over.as_str(), said.as_str()].join(w(W::RulesJoin)),
+            said: [self.over.as_str(), said.as_str(), done.as_str()]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(w(W::RulesJoin)),
             done,
             next,
             ..Banner::default()
