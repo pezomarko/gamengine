@@ -217,9 +217,10 @@ impl Run {
     }
 
     /// `DirectorEvent::Trial`: a trial judged its candidate. The client is told the
-    /// verdict as facts (`TrialResult`, START.md 5) beside the sentence its old handler
-    /// prints (`Trial`); a pass is reported to the hub, which records it and pays the
-    /// stage's reward at the first one.
+    /// verdict as facts (`TrialResult`, START.md 5) and, right after it, the sentence
+    /// its old handler prints (`Trial`). A failure is told at once. A pass of a hub's
+    /// character is told once the hub has it (`on_trial_answered`): the hub records it,
+    /// pays the stage's reward at the first one and says whether it was the first.
     pub(super) fn directed_trial(&mut self, human: EntityId, judged: Judged) {
         let Judged {
             key,
@@ -242,68 +243,114 @@ impl Run {
         if passed {
             self.report.trials_passed += 1;
         }
-        if let Some(s) = self.sessions.get(&human) {
-            // Not passed before, as far as the hub's last reading says: what the stage
-            // pays and opens follows (`Unlocked`, and the reading with the coin).
-            let first = passed
-                && self
-                    .hub_slots
-                    .get(&human)
-                    .is_some_and(|slot| !slot.journey.has(&key));
-            let reward = self
-                .pack
-                .stage_of(&key)
-                .filter(|_| first)
-                .map_or_else(Default::default, |(_, stage)| stage.reward);
-            let pm = |v: u32| v.min(1000) as u16;
-            let helpers = helpers
-                .iter()
-                .take(control::MAX_HELPERS)
-                .map(|h| control::Helper {
-                    name: self.name_of(h.id),
-                    companion: !h.human,
-                    damage: pm(h.damage),
-                    healing: pm(h.healing),
-                })
-                .collect();
-            s.send_control(FromZone::TrialResult(control::TrialResult {
-                key: key.clone(),
-                passed,
-                first,
-                secs,
-                own_damage: pm(standing.own),
-                last_blow: standing.last_blow,
-                party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
-                helpers,
-                reward,
-                failure: verdict.err().map(Into::into),
-            }));
-            s.send_control(FromZone::Trial {
-                key: key.clone(),
-                name,
-                passed,
-                // Why not; or, for a pass, what the ledger said.
-                detail: verdict
-                    .err()
-                    .map_or_else(|| standing.to_string(), |f| f.to_string()),
-                secs,
-            });
-        }
-        if passed {
-            self.report_pass(human, key, secs);
+        let pm = |v: u32| v.min(1000) as u16;
+        let helpers = helpers
+            .iter()
+            .take(control::MAX_HELPERS)
+            .map(|h| control::Helper {
+                name: self.name_of(h.id),
+                companion: !h.human,
+                damage: pm(h.damage),
+                healing: pm(h.healing),
+            })
+            .collect();
+        let result = control::TrialResult {
+            key: key.clone(),
+            passed,
+            // The hub's to say, with what it paid.
+            first: false,
+            secs,
+            own_damage: pm(standing.own),
+            last_blow: standing.last_blow,
+            party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
+            helpers,
+            reward: Default::default(),
+            failure: verdict.err().map(Into::into),
+        };
+        // Why not; or, for a pass, what the ledger said.
+        let detail = verdict
+            .err()
+            .map_or_else(|| standing.to_string(), |f| f.to_string());
+        let card = Box::new((result, name, detail));
+        let reported = passed && self.report_pass(human, key.clone(), secs, Some(card.clone()));
+        if !reported && let Some(s) = self.sessions.get(&human) {
+            tell_verdict(s, *card);
         }
     }
 
-    /// A character passed `trial`: the hub is told (it records the pass, pays a stage's
-    /// reward at the first one, and answers with a reading the zone takes).
-    pub(super) fn report_pass(&mut self, human: EntityId, trial: String, secs: u32) {
-        if let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&human)) {
-            let character = slot.character;
-            tokio::spawn(async move {
-                if let Err(e) = link.trial(character, trial, secs).await {
-                    warn!(character, "recording a trial: {e}");
+    /// A character passed `trial`: the hub is told, again and again until it answers
+    /// (`HubLink::trial`), and its answer comes back as `ClientEvent::TrialAnswered`.
+    /// False: no hub, or the body is no character of one.
+    pub(super) fn report_pass(
+        &mut self,
+        id: EntityId,
+        trial: String,
+        secs: u32,
+        card: Option<Box<(control::TrialResult, String, String)>>,
+    ) -> bool {
+        let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&id)) else {
+            return false;
+        };
+        let character = slot.character;
+        let tx = self.event_tx.clone();
+        tokio::spawn(async move {
+            let result = link.trial(character, trial.clone(), secs).await;
+            let answered = ClientEvent::TrialAnswered {
+                character,
+                trial,
+                card,
+                result,
+            };
+            let _ = tx.send(answered).await;
+        });
+        true
+    }
+
+    /// `ClientEvent::TrialAnswered`: the hub has the pass, or could not be given it.
+    /// With it on the books the candidate is told its verdict (`first` and the reward
+    /// are the hub's), and then the reading that came with the answer is taken: the
+    /// journey, the kit and what the pass opened follow the verdict, never precede it.
+    pub(super) fn on_trial_answered(
+        &mut self,
+        character: CharacterId,
+        trial: String,
+        card: Option<Box<(control::TrialResult, String, String)>>,
+        result: Result<gm_hub_proto::protocol::TrialPass, String>,
+    ) {
+        // The body the character has now (it may have left, or come back as another).
+        let body = self.body_of(character);
+        let pass = match result {
+            Ok(pass) => pass,
+            Err(why) => {
+                warn!(character, trial = %trial, "a pass was not recorded: {why}");
+                // The first blow is reported again by the next one.
+                if trial == control::ARRIVAL
+                    && let Some(slot) = body.and_then(|b| self.hub_slots.get_mut(&b))
+                {
+                    slot.arrival_reported = false;
                 }
-            });
+                if let (Some(card), Some(s)) = (card, body.and_then(|b| self.sessions.get(&b))) {
+                    zone_line(s, words::pass_not_recorded(&card.1));
+                }
+                return;
+            }
+        };
+        info!(character, trial = %trial, first = pass.first, paid = ?pass.paid, "trial recorded");
+        let Some(body) = body else {
+            return;
+        };
+        if let (Some(mut card), Some(s)) = (card, self.sessions.get(&body)) {
+            card.0.first = pass.first;
+            card.0.reward = pass.paid;
+            tell_verdict(s, *card);
+        }
+        if let Some(reading) = &pass.gear
+            && self
+                .hub_slots
+                .get(&body)
+                .is_some_and(|slot| reading.seq > slot.gear_seq)
+        {
+            self.take_reading(body, character, reading);
         }
     }
 
@@ -317,6 +364,19 @@ impl Run {
             .and_then(|owner| self.director.squad(owner).iter().find(|m| m.id == id))
             .map_or_else(String::new, |m| m.name.clone())
     }
+}
+
+/// A verdict told to its candidate: the facts, then the sentence of before them.
+fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, String, String)) {
+    let (key, passed, secs) = (result.key.clone(), result.passed, result.secs);
+    s.send_control(FromZone::TrialResult(result));
+    s.send_control(FromZone::Trial {
+        key,
+        name,
+        passed,
+        detail,
+        secs,
+    });
 }
 
 /// What a trial said of its candidate (`DirectorEvent::Trial`).

@@ -415,13 +415,21 @@ impl Raider {
                     return (self.stance(s), None);
                 }
                 if self.fights && s.health_frac() > 0.45 {
+                    // A kit that shoots and has no reach of its own (a wand, a bow, a
+                    // musket) fights from where a companion of its kind does.
+                    let plan = &self.fighter.plan;
+                    let range = if plan.shoots() && plan.reach() < 70.0 {
+                        crate::companion::RANGE
+                    } else {
+                        0.0
+                    };
                     let input = self.fighter.fight(
                         s,
                         &Engage {
                             target: t,
                             tether: None,
                             flank: true,
-                            range: 0.0,
+                            range,
                             artillery: None,
                             ally: &ally,
                             hostile: &hostile,

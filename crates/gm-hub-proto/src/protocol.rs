@@ -507,7 +507,10 @@ pub enum HubRequest {
         /// somewhere it can follow its character to.
         web: bool,
     },
-    /// A character playing in this zone passed a trial (COMPANIONS.md 11).
+    /// A character passed a trial in this zone (COMPANIONS.md 11): one that plays in it,
+    /// or that was in it last (it left, or travelled on, in the moment of the pass).
+    /// Answered `Passed`; the same report again is answered `first: false` and pays
+    /// nothing, so a zone repeats it until it is answered. v26.
     Trial {
         character: CharacterId,
         trial: String,
@@ -1341,6 +1344,8 @@ pub enum HubResponse {
     ModQueue(Vec<ModEntry>),
     /// The answer to `NameFree`. v25.
     Name(NameAnswer),
+    /// The answer to a zone's `Trial` (v26).
+    Passed(TrialPass),
 }
 
 /// Hub → zone, on unidirectional streams (HUB.md 3.4).
@@ -1415,11 +1420,27 @@ pub const SESSION_SECS: u64 = 24 * 3600;
 /// used (thirty days), and an account has at most this many at once.
 pub const SESSION_LIFETIMES: u32 = 30;
 pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
+/// What the hub made of a zone's `Trial` (START.md 5): the pass is on its books when
+/// this is answered.
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct TrialPass {
+    /// The character had not passed this trial before: this report wrote the row.
+    pub first: bool,
+    /// What the pass paid: a stage's reward at its first pass, less what found no room
+    /// (kits over the stack's cap, shot with no firearm in hand); else nothing.
+    pub paid: gm_core::build::Reward,
+    /// The character's reading after the pass, when it still plays in the reporting
+    /// zone and the trial is a stage's (the cells it opened, the journey, the coin and
+    /// the stacks). `None`: nothing changed for the zone, or the character plays
+    /// elsewhere by now, and that zone was told.
+    pub gear: Option<GearReading>,
+}
+
 /// The version of the hub's messages (HUB.md 3: `HubRequest`, `HubResponse` and what they
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 25;
+pub const HUB_VERSION: u8 = 26;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

@@ -65,13 +65,15 @@ pub fn locked_by(ladder: &[Step], passed: &[String]) -> u8 {
 }
 
 /// What a pass did (`Economy::pass_trial`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Passed {
     /// The character had not passed this trial before.
     pub first: bool,
     /// What it was paid for it: the stage's reward, less what found no room (kits over
     /// the stack's cap, a stack with no free slot, shot with no firearm in hand).
     pub paid: Reward,
+    /// The form the Essence woke in with this pass, if it did.
+    pub woke: Option<String>,
 }
 
 pub(crate) async fn locked_in(
@@ -157,8 +159,11 @@ impl Economy {
 
     /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time
     /// kept; and at the first pass of a stage's trial the stage's reward is paid (START.md
-    /// 5), in the same transaction, so a pass reported twice pays once. `ammo_of`: the
-    /// stack a weapon template's firearm is loaded from, if it is one.
+    /// 5), in the same transaction, in which the insert was the first or nothing is
+    /// paid: a pass reported twice pays once. `ammo_of`: the stack a weapon template's
+    /// firearm is loaded from, if it is one. `form_of`: the form the Essence wakes in,
+    /// in a weapon of that template, when this pass wakes it (in the weapon in hand,
+    /// once: a character that has one keeps it); the same transaction again.
     pub async fn pass_trial(
         &self,
         character: i64,
@@ -166,6 +171,7 @@ impl Economy {
         zone: &str,
         secs: u32,
         ammo_of: impl Fn(&str) -> Option<String>,
+        form_of: impl Fn(&str) -> Option<String>,
     ) -> Result<Passed, EconError> {
         let secs = secs.min(i32::MAX as u32) as i32;
         let mut tx = self.begin().await?;
@@ -192,15 +198,33 @@ impl Economy {
             .execute(&mut *tx)
             .await
             .map_err(internal)?;
-            tx.commit().await.map_err(internal)?;
-            return Ok(Passed::default());
+        }
+        // The bag before the character's row, as everywhere (`infuse`): one lock order.
+        let inv = character_holder(&mut tx, character).await?;
+        lock_holders(&mut tx, &[inv]).await?;
+        // The Essence (SKILLS.md 4), at every pass that may wake it: a character whose
+        // hand was empty at the first one is woken at a later one.
+        let mut woke = None;
+        if let Some((item, template)) = weapon_in(&mut tx, character).await?
+            && let Some(form) = form_of(&template)
+        {
+            let done = sqlx::query(
+                "update characters set essence_form = $2, essence_item = $3 \
+                 where id = $1 and essence_form is null",
+            )
+            .bind(character)
+            .bind(&form)
+            .bind(item)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?
+            .rows_affected();
+            woke = (done == 1).then_some(form);
         }
         let mut paid = Reward::default();
-        if let Some(at) = self.ladder.iter().position(|s| s.trial == trial) {
+        if first && let Some(at) = self.ladder.iter().position(|s| s.trial == trial) {
             let reward = self.ladder[at].reward;
             let reference = at as i64 + 1;
-            let inv = character_holder(&mut tx, character).await?;
-            lock_holders(&mut tx, &[inv]).await?;
             if reward.coin > 0 {
                 let source = singleton(&mut tx, "source").await?;
                 move_coin(&mut tx, source, inv, reward.coin as i64, JOURNEY, reference).await?;
@@ -218,7 +242,7 @@ impl Economy {
             }
         }
         tx.commit().await.map_err(internal)?;
-        Ok(Passed { first, paid })
+        Ok(Passed { first, paid, woke })
     }
 }
 

@@ -21,7 +21,7 @@ pub const LOST_MS: u32 = 5000;
 /// Targets are chosen again this often, in ticks.
 const PICK_EVERY: Tick = 8;
 /// The distance a shooting kit keeps.
-const RANGE: f32 = 380.0;
+pub(crate) const RANGE: f32 = 380.0;
 /// How long the others wait for the squad's heavy to get onto a target before they go in
 /// anyway.
 const WAIT_FOR_HEAVY_MS: u32 = 8000;

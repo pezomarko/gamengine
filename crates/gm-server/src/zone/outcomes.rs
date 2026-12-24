@@ -146,7 +146,11 @@ impl Run {
     /// The journey's first stage (START.md 5): the first blow a character lands on
     /// another body, in the map of the trial `arrival`, passes it. Whatever it hit and
     /// however (a dummy inside the practice ground, with the open kit: the rule that a
-    /// practising body passes no trial is not this trial's). Reported to the hub once.
+    /// practising body passes no trial is not this trial's). Reported to the hub once a
+    /// body, not once a blow; the report is repeated until the hub answers, and a body
+    /// whose report the hub never took reports its next blow (`on_trial_answered`). In
+    /// another map nothing is sent: the hub takes a trial only from a zone of its map,
+    /// and a first blow in the dungeon leaves the stage for the town.
     fn first_blow(&mut self, attacker: EntityId) {
         let Some(slot) = self.hub_slots.get_mut(&attacker) else {
             return;
@@ -164,7 +168,7 @@ impl Run {
         }
         slot.arrival_reported = true;
         info!(body = attacker, character = slot.character, "the first blow");
-        self.report_pass(attacker, control::ARRIVAL.to_string(), 0);
+        self.report_pass(attacker, control::ARRIVAL.to_string(), 0, None);
     }
 
     /// A bullet's mark (MODES.md 10.2): everyone in the zone may see the wall.
