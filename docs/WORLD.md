@@ -953,7 +953,7 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
 | `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
 | `landmarks.csv` | `drafts/world/test-pair/` | the landmarks' boxes (the castle's and the Arena's chords derived) | `3933dd1b…742ea2a` |
-| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5) | `7039c984…76001c9` |
+| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5); two spawns moved (WG1, below) | `b8ed9daa…7cfc53d4` |
 | `houses.csv` | `drafts/world/test-pair/` | the houses' parts, for the test | `4cf69f16…ab391ff1` |
 | `test-edge.csv` | `drafts/world/test-pair/` | the field wall's chords and its gates', for the test | `a12a031e…79ec080` |
 
@@ -1213,6 +1213,15 @@ the weirs (the brief: the grille's place is the plan's, and the water gates' mov
 wall's line is the designer's correction already decided); a bay's collider down to the
 lower bed alone (the weir would still stand under a grille drawn 55.75 units over that bed:
 a wall a body sees through).
+
+**The spawns in the gate's towers** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). Two of W5's spawns, at (-192, 48,000, 1,128) and (192, 48,000, 1,128), put a
+body's box 16 units into the gate towers' north faces (the piece's local y 448): a body
+spawned there is in a solid and does not move (TW2's F4), and the old check said it was on
+reached ground. They are moved in the land's input, `entities.map.txt`, to the pad's second
+row, local y 480 (world y 48,032), the one hand edit of the inputs since they were copied:
+the check finds each body clear, resting 16 units lower on the pad, on reached ground. **For
+the designer's next correction of `entities.map.txt`:** the two origins above.
 
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass

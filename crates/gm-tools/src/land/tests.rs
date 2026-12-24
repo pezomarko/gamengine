@@ -725,19 +725,9 @@ type Finding = (&'static str, &'static str, Option<[f64; 4]>);
 /// F1, F2 and F4), each as the check names it, until the generator closes it: F1 (the field
 /// wall on the High Moor border, at the north-east corner and at the West Pass gate) closed
 /// by the barrier's rule; F2 (a crouched body under the south water gate's grille) by the
-/// grilles reaching the bed and the weirs moved off them.
-const FOUND: &[Finding] = &[
-    (
-        "F4: a spawn in the gate's west tower",
-        "places: the gm_spawn at -192 48000 1128: its body is in a solid",
-        None,
-    ),
-    (
-        "F4: a spawn in the gate's east tower",
-        "places: the gm_spawn at 192 48000 1128: its body is in a solid",
-        None,
-    ),
-];
+/// grilles reaching the bed and the weirs moved off them; F4 (two spawns in the gate's
+/// towers) by the designer's two spawns moved to the pad's second row. None is open.
+const FOUND: &[Finding] = &[];
 
 fn finding(f: &str, (_, words, at): &Finding) -> bool {
     f.contains(words)
