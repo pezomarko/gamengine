@@ -4,7 +4,7 @@
 //! the picked one's description in the corner it leaves free; a frame of 640 by 360 dots
 //! has them in two rows, the second walked back, and the description under both.
 
-use crate::ui::Rect;
+use crate::ui::{Key, Rect};
 
 /// A medallion is 44 dots across (the skin's `medal_*`), its halo 48.
 pub(super) const MEDAL: f32 = 44.0;
@@ -142,7 +142,8 @@ impl Plan {
         };
         let cols = (n + 1).div_ceil(2).max(1);
         let cell_w = body.w / cols as f32;
-        let row_h = TO_NAME * s + HALO * 0.5 * s + lines.name + lines.small + 2.0 * s;
+        // A place: the box's edge, the medallion, its name, a line, and air to the next.
+        let row_h = (HALO * 0.5 + TO_NAME + 7.0) * s + lines.name + lines.small;
         let place = |i: usize| {
             let (row, col) = (i / cols, i % cols);
             // The second row is walked back: the way turns at the right edge.
@@ -158,9 +159,9 @@ impl Plan {
             (ax - cell_w * 0.5 + 2.0 * s).round(),
             (ay - HALO * 0.5 * s + 3.0 * s).round(),
             (cell_w - 6.0 * s).round(),
-            row_h - 8.0 * s,
+            row_h - 9.0 * s,
         );
-        let top = body.y + 2.0 * row_h + 2.0 * s;
+        let top = body.y + 2.0 * row_h;
         let detail = Rect::new(body.x, top, body.w, body.y + body.h - top);
         Plan {
             wide: false,
@@ -186,31 +187,24 @@ impl Plan {
         self.at.get(i).copied().unwrap_or(self.after.centre())
     }
 
-    /// The place an arrow leads to from `i`, of the `n` stages and what comes after them:
-    /// the neighbour along the way that lies the arrow's way; where neither does, down
-    /// goes on and up goes back.
-    pub fn step(&self, i: usize, (dx, dy): (f32, f32)) -> usize {
-        let last = self.at.len();
-        let from = self.middle(i);
-        let toward = |j: usize| {
-            let to = self.middle(j);
-            let (x, y) = (to.0 - from.0, to.1 - from.1);
-            (x * dx + y * dy) / (x * x + y * y).sqrt().max(1.0)
+    /// The place an arrow leads to from `i`: down and up go on and back along the way;
+    /// right and left too in the one descent, and in rows to the neighbour on that side
+    /// (the second row is walked back).
+    pub fn step(&self, i: usize, arrow: Key) -> usize {
+        let next = (i + 1).min(self.at.len());
+        let before = i.saturating_sub(1);
+        let side = match arrow {
+            Key::Down => return next,
+            Key::Up => return before,
+            Key::Right if self.wide => return next,
+            Key::Left if self.wide => return before,
+            Key::Right => 1.0,
+            _ => -1.0,
         };
-        let next = (i < last).then_some(i + 1);
-        let before = i.checked_sub(1);
-        let best = [next, before]
+        let here = self.middle(i);
+        [next, before]
             .into_iter()
-            .flatten()
-            .map(|j| (j, toward(j)))
-            .filter(|(_, along)| *along > 0.2)
-            .max_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(j, _)| j);
-        match best {
-            Some(j) => j,
-            None if dy > 0.0 => next.unwrap_or(i),
-            None if dy < 0.0 => before.unwrap_or(i),
-            None => i,
-        }
+            .find(|j| (self.middle(*j).0 - here.0) * side > 0.0)
+            .unwrap_or(i)
     }
 }

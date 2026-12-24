@@ -1117,7 +1117,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `gear` | O | O |  | O | O |  | O | O |  |
 | `skills` | K | K |  | K | K |  | K | K |  |
 | `bag` | I | I |  | I | I |  | I | I |  |
-| `journey` | J | J |  | J | J |  | J | J |  |
+| `journey` | J | J | journey | J | J | journey | J | J | journey |
 | `people` | P | P |  | P | P |  | P | P |  |
 | `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |

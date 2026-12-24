@@ -110,14 +110,9 @@ impl JourneyMap {
         let plan = Plan::of(ui.size(), s, n, lines);
         let mut picked = self.pick(&v.walk);
         // The arrows walk the way, whatever has the keyboard: no widget here takes them.
-        for (key, way) in [
-            (Key::Left, (-1.0, 0.0)),
-            (Key::Right, (1.0, 0.0)),
-            (Key::Up, (0.0, -1.0)),
-            (Key::Down, (0.0, 1.0)),
-        ] {
-            while ui.key(key) {
-                picked = plan.step(picked, way);
+        for arrow in [Key::Left, Key::Right, Key::Up, Key::Down] {
+            while ui.key(arrow) {
+                picked = plan.step(picked, arrow);
                 self.picked = Some(picked);
             }
         }
