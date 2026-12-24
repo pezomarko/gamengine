@@ -73,7 +73,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 
 | Flag | Effect |
 |---|---|
-| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`) |
+| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`; behind a person's front screens the title scene, CLIENT.md 2) |
 | `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`): for a map that carries its own pixels (`test_room`) |
 | `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
 | `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
@@ -299,6 +299,37 @@ cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --
 the load of sixteen leaders); `scripts/check-dungeon.sh --online` plays the whole story
 through the hub against `GM_TEST_DATABASE_URL`: recruits first, then three avatars hired with
 the coin of the first kill, then the gated zone.
+
+### A newcomer, played by a bot (2026-12-24)
+
+`gm-bot --body KEY` makes a character as the creation screen does (`BuildChoice::Body`: the
+body's suggested spread, element and control style, no actives; `--mode action|rpg|fps` for
+another style); `--builds` stays for the arena's and the town's bots, which are presets.
+`--behaviour journey` plays it (`crates/gm-bot/src/journey.rs`): in the town a blow on a dummy,
+the rack, a sparring master nobody else is fighting; when the hub has the pass it asks to
+travel to `--travel-to` (`--travel-after` is the most it may take); in a dungeon the posts with
+the lent squad (the raid brain), then the altar. An ask the zone refuses is written down and
+walked past.
+
+```sh
+gm-bot --hub ADDR --hub-cert hub.der --user new@example.test --password '...' --register \
+    --character Novak --body elder --behaviour journey --zone town --travel-to dungeon --secs 900
+```
+
+At the end it prints a `journey` line a zone and a `stage` line a stage: `passed`, `secs` (the
+fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `opened` (the
+cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits`, `shot`
+(what it was paid), `booked` (the hub has it), `why`.
+
+`scripts/check-journey.sh` is the gate. It starts a hub, the town, the arena with the door
+`play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
+side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
+and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
+minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
+then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
+top of the script lists them, and whoever merges one takes its word out. A budget missed on a
+machine with more than two runnable threads a core is printed as LATE and fails nothing.
 
 ## Avatar models and the town (Phase 6)
 
@@ -653,6 +684,7 @@ scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, R
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
 scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
 scripts/check-anticheat.sh --online   # also through the hub: flags, replays, a report upheld, a ban, a trust-gated zone (needs a database)
@@ -770,10 +802,12 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
 - Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
   drawn is clicked. `key Escape` closes whatever is up.
-- The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
-  are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
-  corner's hint (`Town · Esc`), which is how a script knows which zone it stands in (the
-  zone is named once the body is in it).
+- The HUD's own lines (the objective, a name over a head, the bars) are drawn, not
+  *seen*: `expect` finds the screens' widgets, the chat's lines and what the game says in
+  its lanes (CLIENT.md 4.7: `#notice.prompt`, `#notice.toast.0`, `#notice.banner`).
+  `expect #game.zone says "Town"` is how a script knows which zone it stands in (the zone
+  is on the record once the body is in it; until 2026-12-24 the corner's words, `Town ·
+  Esc`, which a frame of 1280×720 no longer draws).
 - A character is where it quit (the zone saves it then: end with `quit`), and
   `place` moves it only while it is offline. The view starts the way it was placed (since
   2026-12-24, CLIENT.md 4.4; until then at the map's start angle): `look YAW [PITCH]` after
@@ -854,8 +888,8 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
-| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
-| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stages()`) | where a shown body stands |
+| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
+| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
 | `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire |
 | `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
 
@@ -961,6 +995,55 @@ first stood, and never a way that comes within a fighting creature's sight and 6
 more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
 elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
+
+### The title scene (2026-12-24)
+
+`title.rs` builds what the front screens stand in front of: the road north to the Yard's
+south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays there.
+
+| Mark | Where | For |
+|---|---|---|
+| `gm_camera title` | (56, -960, 62) to (24, -540, 72) in 40 s, looking 94.5, 6 up, zoom 1.3 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
+| `gm_stage creation` | (-250, -60, 0), facing 273 | the body being made or chosen, three quarters to the eye, by the camp's fire |
+| `gm_camera creation`, `creation_style`, `creation_name` | 201, 333 and 165 units from the stage, zoom 2.5; `creation_name` looks 11 degrees past it | a body 72 high stands where each screen draws it: in the middle, two thirds of the frame; low and small under the styles' cards; large and left of the name's window. Behind it the open gate |
+
+- **Whoever stands a body on the stage** takes `Bsp::stage("creation")` for its feet and
+  facing and leaves the camera alone: the backdrop looks through the
+  view `front::Screen::view` names for each screen. A test holds the framing (`app/backdrop.rs`). The
+  lens is the paperdoll's (`DOLL_ZOOM`), so a body drawn by either pass has one perspective.
+- **The sun** is low behind the viewer's left (from 225, 10 degrees up): it lights the gate
+  and the stage's face, and leaves the ground to the blue dome. Behind the gate it would be
+  a disc under the game's name, and the wall a black shape.
+- **It is small on purpose**: a browser fetches it before its first frame. Far ground is
+  drawn eight times as large (`Map::box_scaled`: fewer faces, coarser light), and what is
+  behind the wall is only what shows over it.
+
+### The arena (2026-12-24)
+
+`arena.rs`: what the rite opens, and the first place a bound character walks into. A court of
+sand under an evening sky, team 1's blue to the west, team 2's red to the east (the town's
+Arena Gate wears the two), and a fire over the middle.
+
+- **What stops a body or a bolt is `solids` and does not change** without a look at the
+  balance: the matrix gate, the counter-pick and the bots' matches (`gm-bot/tests/arena.rs`)
+  are fought on it. Everything else is dress and has no collision: cloths are
+  `func_detail_illusionary`; props hang on walls or stand on tops nobody walks on, and are
+  written without the solid boxes of their rows; the few on the ground (a bucket, a sack, at
+  the back wall) are models that never block.
+- **The roof is open, and shut.** The point hull does not call a sky face solid, so a bolt
+  shot at an open sky flies on where it used to stop at a ceiling. An unseen pane (`skip`,
+  one unit, `func_detail_wall`) stands in the opening at the old ceiling's height: solid to
+  every hull, no bar to the eye or the sun. Above it nothing is ever touched: the galleries
+  and the pennants there cost no thought.
+- **The sun shines along the middle line** (yaw 90), so neither team has it in its eyes, and
+  the two halves mirror each other.
+
+Checked against the map before it, hull by hull: the same 4,586 nav nodes in the same places,
+the same spawns; of 3,000,000 random traces through four hulls 137 ended elsewhere, 131 of
+them ties at an edge (a path a fourteenth of a unit to the side ends alike on both maps) and
+six shallow paths that met the same ceiling 0.03 higher or lower. The matches of
+`gm-bot/tests/arena.rs`, old map and new: ironclad over blade 2.76 and 2.94, frostweaver over
+ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95 and 0.87.
 
 ### `gm-tools map check <bsp>...`
 

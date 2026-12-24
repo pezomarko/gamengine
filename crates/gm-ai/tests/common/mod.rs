@@ -48,6 +48,9 @@ pub struct Outcome {
     pub orders: u32,
     /// The raider cleared every objective.
     pub done: bool,
+    /// Leaders that called the raid done while the last post's creature lived, with the
+    /// second it happened at: a raider that walks off in the middle of the last fight.
+    pub left_early: Vec<(EntityId, f32)>,
     /// Per mille of the party's damage dealt under the leader's orders in the last kill.
     pub command: u32,
     /// Minds run (companions and creatures) and the mean time they took per tick, all of
@@ -458,6 +461,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 hp(commander),
                 squad_hp.join(" ")
             );
+        }
+        let boss_lives = zone.player(boss).is_some_and(|p| p.alive);
+        for (leader, raider) in &leaders {
+            if raider.done() && boss_lives && !out.left_early.iter().any(|(id, _)| id == leader) {
+                out.left_early.push((*leader, now));
+            }
         }
         out.secs = now;
         out.ticks = t + 1;

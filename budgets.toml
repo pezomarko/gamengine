@@ -198,7 +198,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room"]
+maps_not_in_first_session = ["arena", "test_room", "vocab"]  # (vocab is the tests' court: nobody is ever sent it)
 # The world's textures.
 max_textures = 48                     # names in the pack
 max_zone_textures = 32                # one map's array; the pack's build
@@ -225,3 +225,14 @@ max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
 max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.7 before the art; with the air and the tiles the town is what main's is by difference (24.8 and 23.4 ms turn about on a machine at load 30: CONTENT.md 15.6)
+
+[journey]
+# START.md 2 and 5 (scripts/check-journey.sh): the start phase played by a bot that has just
+# made its character. In the game's own seconds, but for the two limits (the wall's).
+max_first_blow_s = 60       # from the arrival to the first blow (START.md 2, goal 3)
+max_yard_s = 300            # from the arrival to the Yard's pass: the first unlock (goal 3)
+town_limit_s = 300          # the most a try may take in the town
+dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try takes 216-308 s
+                            # (median) and 88-100 of 100 are done by then; one that is not has
+                            # wiped, and a fresh dungeon serves it better than more time
+dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 9 of 100

@@ -178,6 +178,8 @@ impl App {
                 _ => {}
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        self.title_arrived();
         if let Some((bsp, hash)) = self.world.pending_map.take() {
             self.switch_map(bsp, hash);
         }
@@ -267,8 +269,8 @@ impl App {
     }
 
     /// The scene of this frame and the camera `(position, yaw, pitch)`: a replay being
-    /// watched, the zone being played, the map turning slowly behind a screen with no
-    /// zone (CLIENT.md 2), or the local walk. `None` when the frame ends here.
+    /// watched, the zone being played, the title scene behind a screen with no
+    /// zone (`backdrop.rs`), or the local walk. `None` when the frame ends here.
     fn scene_frame(
         &mut self,
         frame_dt: f32,
@@ -295,15 +297,17 @@ impl App {
             if let Some(why) = self.session.zone_ended.take() {
                 self.leave_zone(&why);
             }
+            // On the way in, and back out, the screens are up and so is what they stand in
+            // front of.
+            if self.screens.front_up {
+                return Some(self.backdrop_frame());
+            }
             return Some(camera);
         }
         if self.screens.front_up || self.screens.title.is_some() {
-            self.scene.entities.clear();
-            self.scene.bodies.clear();
-            let yaw = self.view.bench_yaw0
-                + BACKDROP_DEG_PER_S * self.clock.started.elapsed().as_secs_f32();
-            return Some((self.sim.eye(), yaw.rem_euclid(360.0), 0.0));
+            return Some(self.backdrop_frame());
         }
+        self.view.zoom = 1.0;
         Some(self.offline_frame(frame_dt, bench))
     }
 
@@ -483,7 +487,7 @@ impl App {
                 let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
                     (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
                 });
-                let use_in_reach = self.use_hint().is_some();
+                let use_in_reach = self.use_prompt().is_some();
                 touch_controls(
                     size,
                     self.ui_scale(),
@@ -555,6 +559,10 @@ impl App {
     /// props and the official avatars that arrived, the view model, the bodies with the
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
+        // The air is the room's the eye is in (LOOK.md 14.7).
+        if let Some(a) = &mut self.active {
+            a.renderer.air_at(camera, frame_dt);
+        }
         let Some(a) = &mut self.active else {
             return Mat4::IDENTITY;
         };
