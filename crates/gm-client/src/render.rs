@@ -11,7 +11,7 @@ use crate::world::{FaceRange, Surface, TEXTURE_SIZE, Vertex, WorldMesh};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const FOV_Y_DEG: f32 = 75.0;
-const NEAR: f32 = 4.0;
+pub(crate) const NEAR: f32 = 4.0;
 const FAR: f32 = 8192.0;
 /// The world's textures' anisotropy on a GPU.
 const ANISOTROPY: u16 = 8;
@@ -452,6 +452,12 @@ pub fn view_proj_zoomed(eye: Vec3, yaw_deg: f32, pitch_deg: f32, aspect: f32, zo
     let fov = (FOV_Y_DEG / zoom.max(1.0)).to_radians();
     let proj = glam::camera::rh::proj::directx::perspective(fov, aspect, NEAR, FAR);
     proj * glam::camera::rh::view::look_to_mat4(eye, forward, Vec3::Z)
+}
+
+/// Half the near plane of an unzoomed view, across and up, units.
+pub fn near_half(aspect: f32) -> glam::Vec2 {
+    let up = NEAR * (FOV_Y_DEG.to_radians() * 0.5).tan();
+    glam::Vec2::new(up * aspect, up)
 }
 
 /// The vertical field of view in degrees, for what the HUD draws in angles.

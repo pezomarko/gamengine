@@ -57,7 +57,7 @@ from it; the zone reads it from the same build for the rules of sections 3 and 5
 | | Gun | Action | RPG |
 |---|---|---|---|
 | Root | Counter-Strike 1.6 | MapleStory 2, Blade & Soul | Ether Saga, Tales of Pirates |
-| Camera | first person, the view model (LOOK.md 6.4) | over the shoulder, as today (110 u back) | orbit, far and high (240 u back, 90 up); right drag turns it, wheel zooms |
+| Camera (at a wall: 14) | first person, the view model (LOOK.md 6.4) | over the shoulder, as today (110 u back) | orbit, far and high (240 u back, 90 up); right drag turns it, wheel zooms |
 | The body faces | the view | where it goes; the camera at a swing | where it goes, or its target |
 | Aim | the eye ray, through the cone of 3.4 | the camera ray re-aimed from the eyes (today's), plus the magnet of 4.2 | the zone's, at the target (5.3) |
 | Movement | WASD, crouch, jump; walk is quiet | WASD, crouch, dodge | WASD about the camera, or a click on the ground; crouch |
@@ -616,7 +616,7 @@ Built as section 5 says, with these readings:
   target out of range or unseen leaves the action as it would be without one. The
   statistics of ANTICHEAT.md 4 skip a body in this mode: the replay's roster carries the
   mode (replay format 2).
-- **The camera** orbits the body's centre (`orbit_camera`: 240 u back and 90 up, the
+- **The camera** orbits the body's centre (`camera.rs`, 14: 240 u back and 90 up, the
   wheel from 120 to 400, pitched between 5° and 80° down, 20° at an entry since
   2026-12-24), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
@@ -1190,3 +1190,92 @@ gamepad; the squad's commands (the wire has the command stance, `buttons::COMMAN
 no key of the client ever set it); a crouch, a reload and the chat under a finger (5.6);
 the corner's hints and the `E` prompts still spell their keys themselves
 (`app/screens.rs`).
+
+## 14. The eye of the third person (2026-12-24)
+
+"The camera goes into the own back near a wall" (the seventh and eighth deploy, at the
+shrine of the Antechamber; the same in every corner). Both third-person cameras were one
+line from the body to the place the style wants, cut at the first wall and brought 6 u back
+along it. The line starts in the body, so a wall at the back put the eye into the back, and
+the frame was the inside of it. `crates/gm-client/src/camera.rs` is the one camera of both
+styles now, on every platform. It is the client's alone: nothing of it is on the wire or in
+the simulation, and the FPS style never asks it.
+
+### 14.1 Where the eye stands
+
+- **A boom from a post.** The boom begins at a post beside the head and not in the body:
+  over the right shoulder in the action style (24 u to the right, 12 over the eyes), over the
+  crown in the RPG one (10 u over it), and runs to where the style has always had the eye.
+  In the open the eye is where it was, to a hundredth of a unit, but for the two large bodies
+  (the Brute, the Veteran): 16 u over their eyes and not 12, so that it clears their crown.
+- **With no room behind**, the boom is short, down to nothing, and the eye is at the post,
+  looking where it looked: beside the head in the action style, over it in the RPG one. The
+  body is then mostly or wholly out of the frame, as it is beside or under the eye, until
+  there is room behind it again.
+- **A post slides along a wall it meets**, and where the eye would still end in the body
+  another is taken: the style's own, the other of the two, the left shoulder, before the
+  face, behind. The first with room now, in 0.1 s and in 0.2 s; back to the style's own once
+  that has had room for a quarter of a second. The eye goes from one to the next round the
+  head and not through it. Where none has room (a cell hardly larger than the body) the eye
+  is in the head and the body is not drawn: none of the places tried on the maps (14.4) is
+  such a one.
+- **What is swept is the lens**, the eye and the corners of the near plane, not a point: the
+  near plane is 4 u ahead and 7.4 u from the eye at its corners, and a point 6 u from a wall
+  let it cut the wall open.
+- **Always**: outside the body's box (the hull's sides, the hitbox's height), a clear line to
+  the body's own eyes, nothing before the near plane.
+- **And both shoulders in sight** where the boom's length can give it: a door's jamb or a
+  pillar beside the boom hid half of the body, with the line to the head just clear of it.
+- The aim of the action style (4.1) is taken from the same rig as the frame
+  (`Rig::eye`): a shot goes where the middle of the picture is, in a corner too.
+
+### 14.2 How it moves
+
+- **In before the wall.** The turn and the walk of the last frames are carried on for 0.2 s,
+  in four steps, and the boom is drawn in at the pace that has it short when the wall is
+  there (the whole of it in 0.2 s). A pillar passing behind the body used to take the eye
+  85 u nearer at once (253 in the RPG style). What is so now is held whatever the pace:
+  after a jerk of the mouse the eye does jump rather than look out of a wall.
+- **Out slowly** (a time constant of 0.22 s), and never in again on the way.
+- A body the zone puts elsewhere (more than 96 u in a frame) takes the eye along at once.
+
+### 14.3 What it sees through
+
+- **The own body thins** as the eye comes nearer to it than 46 u, to an eighth of its pixels
+  at 22 u: an even 4 by 4 pattern in the characters' shader (`characters::Veil`), its weapon
+  and armour with it. It costs no blending, no order of drawing and no uniform: the share
+  goes in two numbers of the block that were always 1.
+- **No body is drawn nearer than 8 u of depth**, and all of it from 16: the near plane at 4
+  can cut none open. This is every body's, not the own one's alone: a companion standing
+  where the eye is was seen from inside too. In the FPS style neither applies.
+
+### 14.4 The numbers
+
+`camera/tests.rs` builds its scenes and finds its places on the maps by what they are; the
+two sweeps marked `ignored` print these. Fourteen scenes (a wall behind and ahead, corners,
+ceilings of 94 and 58, a pillar, a thin one, a passage, a crawl hole, their dead ends), every
+hitbox, every yaw, pitches from straight up to straight down, at rest and turning at 180
+degrees a second:
+
+| | until now | now |
+|---|---|---|
+| eyes in the body, behind a wall, or with a wall in the near plane | 41% (86,282 of 208,320) | 0 of 610,736 |
+| the same on the six built maps, at rest, at the walls round every spawn, goal and shrine | 15% (35,961 of 242,352) | 0 of 242,352 |
+| a wall behind, action: the frame the own body takes, one view in ten over / the most | 42% / 98% | 5% / 14% |
+| a corner, action | 56% / 98% | 5% / 14% |
+| a corner, RPG | 53% / 98% | 2% / 5% |
+| frames in which the near plane cuts the own body, of 576 (a corner, action) | 94 | 0 |
+| the eye's largest step in the picture between two frames of that turn, in a corner, action / RPG | 35 u / 105 u | 13 u / 24 u |
+| the same, a pillar passing behind | 85 u / 253 u | 9 u / 24 u |
+
+**Known limits.** Looking up more than 50 degrees the eye is at the body's knees, and a wall
+that closes in behind takes it over the head with the body in the way: up to 72 u in one
+frame. In places narrower than any of the game's (a passage 40 wide and 64 high, the dead
+end of a crawl hole) a turn takes it from one post to another by up to 55 u in a frame.
+
+**Rejected.** Fading alone, with the eye left in the back (one sees through it, and the
+crosshair is still behind it); the first person at a wall (the style is not the player's to
+lose, and 5's clicks need the body); widening every line of the old camera (it still ends in
+the body); a wider hull of the map's for the sweep (32 u across: it stops 16 u from every
+wall, and invisible walls for bodies stop it too); easing the eye's place in the world (the
+picture swims behind the mouse; the boom and the post are eased, in the view's own frame).
