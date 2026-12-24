@@ -1458,10 +1458,26 @@
 }
 {
 "classname" "gm_camera"
-"origin" "-335 -242 30"
+"origin" "-334.9375 -242.1875 30"
 "name" "creation"
 "angle" "65"
-"pitch" "0"
+"pitch" "1.4"
+"zoom" "2.5"
+}
+{
+"classname" "gm_camera"
+"origin" "-390.75 -361.8125 30"
+"name" "creation_style"
+"angle" "65"
+"pitch" "-5.5"
+"zoom" "2.5"
+}
+{
+"classname" "gm_camera"
+"origin" "-319.75 -209.5625 30"
+"name" "creation_name"
+"angle" "53.7"
+"pitch" "-1.1"
 "zoom" "2.5"
 }
 {

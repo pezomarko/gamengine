@@ -221,31 +221,46 @@ mod tests {
         assert_eq!(backdrop(Vec::new()).shot("title", 1.0), None);
     }
 
-    /// The seam for whoever stands a body on the stage (UI-08, CH-06): 72 units on
-    /// `gm_stage creation`, through `gm_camera creation`, fill about two thirds of the
-    /// frame's height, in its middle, the front turned towards the eye.
+    /// The seam for whoever stands a body on the stage (CH-06): 72 units on `gm_stage
+    /// creation` stand, through each screen's camera, where that screen draws its
+    /// paperdoll (`front`'s rectangles): (the camera, the feet across and down the frame,
+    /// the body's height), in fractions of the frame.
     #[test]
-    fn a_body_on_the_stage_fills_two_thirds_of_the_creation_view() {
+    fn a_body_on_the_stage_stands_where_each_screen_draws_it() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../assets/maps/built/title.bsp"
         );
         let bsp = Bsp::load(std::path::Path::new(path)).expect("title.bsp is built");
         let stage = bsp.stage("creation").expect("the stage");
-        let shot = Backdrop::of(&bsp).shot("creation", 0.0).expect("its view");
-        for aspect in [16.0 / 9.0, 4.0 / 3.0] {
-            let vp =
-                crate::render::view_proj_zoomed(shot.eye, shot.yaw, shot.pitch, aspect, shot.zoom);
-            let at = |z: f32| vp.project_point3(stage.origin + Vec3::Z * z);
+        for (view, across, down, tall) in [
+            ("creation", 0.50, 0.73, 0.67),
+            ("creation_style", 0.50, 0.85, 0.40),
+            ("creation_name", 0.29, 0.88, 0.82),
+        ] {
+            let shot = Backdrop::of(&bsp).shot(view, 0.0).expect(view);
+            let vp = crate::render::view_proj_zoomed(
+                shot.eye,
+                shot.yaw,
+                shot.pitch,
+                16.0 / 9.0,
+                shot.zoom,
+            );
+            let at = |z: f32| {
+                let p = vp.project_point3(stage.origin + Vec3::Z * z);
+                (0.5 + p.x * 0.5, 0.5 - p.y * 0.5)
+            };
             let (feet, head) = (at(0.0), at(72.0));
-            let tall = (head.y - feet.y) * 0.5;
-            assert!((0.6..0.72).contains(&tall), "{tall}");
-            assert!(feet.x.abs() < 0.02, "{}", feet.x);
-            // Room under the feet for a row of buttons, and over the head.
-            assert!(feet.y > -0.65 && head.y < 0.85, "{} {}", feet.y, head.y);
+            assert!((feet.0 - across).abs() < 0.02, "{view}: across {}", feet.0);
+            assert!((feet.1 - down).abs() < 0.03, "{view}: down {}", feet.1);
+            assert!(
+                (feet.1 - head.1 - tall).abs() < 0.04,
+                "{view}: {feet:?} {head:?}"
+            );
+            // Three quarters: the front is turned towards the eye.
+            let (sin, cos) = stage.yaw.to_radians().sin_cos();
+            let to_eye = (shot.eye - stage.origin).truncate().normalize();
+            assert!(to_eye.dot(glam::Vec2::new(cos, sin)) > 0.8);
         }
-        let (sin, cos) = stage.yaw.to_radians().sin_cos();
-        let to_eye = (shot.eye - stage.origin).truncate().normalize();
-        assert!(to_eye.dot(glam::Vec2::new(cos, sin)) > 0.8);
     }
 }

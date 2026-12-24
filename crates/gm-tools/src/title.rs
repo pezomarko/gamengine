@@ -62,8 +62,29 @@ const COURT: f32 = 864.0;
 const STAGE: [f32; 3] = [-250.0, -60.0, 0.0];
 const STAGE_YAW: i32 = 273;
 const FIRE: [f32; 3] = [-238.0, 76.0, 0.0];
-/// The view of it: 201 units off through a long lens, straight at the gate's mouth beyond.
-const CREATION: ([f32; 3], f32, f32) = ([-335.0, -242.0, 30.0], 65.0, 2.5);
+/// The views of it, through a long lens (the paperdoll's), the gate's mouth beyond: the
+/// name, how far off, how far to the right of the stage it looks and how far down (degrees).
+/// Each puts the stage where its screen draws the body: in the middle; low and small under
+/// the three styles' cards; large, left of the name's window (`app/backdrop.rs` holds them).
+const VIEWS: [(&str, f32, f32, f32); 3] = [
+    ("creation", 201.0, 0.0, 1.4),
+    ("creation_style", 333.0, 0.0, -5.5),
+    ("creation_name", 165.0, 11.3, -1.1),
+];
+const VIEW_YAW: f32 = 65.0;
+const VIEW_EYE: f32 = 30.0;
+const VIEW_ZOOM: f32 = 2.5;
+
+/// The eye of a view `off` units from the stage, to a sixteenth of a unit.
+fn view_eye(off: f32) -> [f32; 3] {
+    let (sin, cos) = VIEW_YAW.to_radians().sin_cos();
+    let snap = |v: f32| (v * 16.0).round() / 16.0;
+    [
+        snap(STAGE[0] - off * cos),
+        snap(STAGE[1] - off * sin),
+        STAGE[2] + VIEW_EYE,
+    ]
+}
 
 /// The walk up the road: from, to, in how many seconds; the way it looks (a little left of
 /// the gate, which so stands right of the middle: the game's name has the left, the login
@@ -507,8 +528,9 @@ pub fn generate() -> String {
     let (from, to, secs) = WALK;
     let (yaw, pitch, zoom) = WALK_VIEW;
     m.camera("title", from, yaw, pitch, zoom, Some((to, secs)));
-    let (at, yaw, zoom) = CREATION;
-    m.camera("creation", at, yaw, 0.0, zoom, None);
+    for (name, off, right, down) in VIEWS {
+        m.camera(name, view_eye(off), VIEW_YAW - right, down, VIEW_ZOOM, None);
+    }
     m.stage("creation", STAGE, STAGE_YAW);
     m.finish()
 }
@@ -522,7 +544,7 @@ mod tests {
         let text = generate();
         assert_eq!(text.matches("{\n").count(), text.matches("}\n").count());
         for (key, n) in [
-            ("\"gm_camera\"", 2),
+            ("\"gm_camera\"", 4),
             ("\"name\" \"title\"", 1),
             ("\"name\" \"creation\"", 2),
             ("\"gm_stage\"", 1),
@@ -544,8 +566,8 @@ mod tests {
             let r = 74.0 * k;
             assert!(x.abs() - r > 160.0, "in the road: {x} {y}");
             // The eye to the stage and on to the gate: the line the creation looks along.
-            let ([ex, ey, _], yaw, _) = CREATION;
-            let (sin, cos) = yaw.to_radians().sin_cos();
+            let [ex, ey, _] = view_eye(333.0);
+            let (sin, cos) = VIEW_YAW.to_radians().sin_cos();
             let along = (x - ex) * cos + (y - ey) * sin;
             let beside = (-(x - ex) * sin + (y - ey) * cos).abs();
             assert!(along < 0.0 || beside > r + along * 0.12, "in view: {x} {y}");

@@ -451,7 +451,7 @@ TEXT`, `where TEXT`, `sleep SECS`, `quit`), and fails with the line that waited 
 what the screen showed instead:
 
 ```sh
-printf 'wait screen login\nclick "New account"\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
+printf 'wait screen login\nclick #login.tab.new_account\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
 cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --settings /tmp/s.toml --ui-script walk.ui
 ```
 
@@ -960,7 +960,7 @@ south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays the
 |---|---|---|
 | `gm_camera title` | (56, -960, 62) to (24, -540, 72) in 40 s, looking 94.5, 6 up, zoom 1.3 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
 | `gm_stage creation` | (-250, -60, 0), facing 273 | the body being made or chosen, three quarters to the eye, by the camp's fire |
-| `gm_camera creation` | (-335, -242, 30), looking 65, level, zoom 2.5 | 201 units from the stage: 72 units of height are two thirds of the frame, the feet at 78% of it; behind the body the open gate |
+| `gm_camera creation`, `creation_style`, `creation_name` | 201, 333 and 165 units from the stage, zoom 2.5; `creation_name` looks 11 degrees past it | a body 72 high stands where each screen draws it: in the middle, two thirds of the frame; low and small under the styles' cards; large and left of the name's window. Behind it the open gate |
 
 - **Whoever stands a body on the stage** takes `Bsp::stage("creation")` for its feet and
   facing and leaves the camera alone: the backdrop looks through `creation` on every screen
