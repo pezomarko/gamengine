@@ -666,6 +666,22 @@ taken out: the report line (`report=1`), because
 `check-web.sh` and the other browser gates read their numbers from it in the build that ships;
 the UI script (CLIENT.md 9), for the same reason; and the offline walk, which the page offers.
 
+**The page in the game's faces and words (2026-12-24, section 5).** Measured on the build of
+that day:
+
+| What | Bytes | brotli -q 11 |
+|---|---|---|
+| `assets/fonts/gm-text.ttf` (308 characters, 337 glyphs; the whole face is 457,248) | 21,996 | 11,145 |
+| `assets/fonts/gm-title.ttf` (70 characters, 71 glyphs; the whole face is 147,352) | 13,896 | 8,941 |
+| `assets/page.en.json` (the page's words) | 3,066 | 891 |
+| `boot.js` + `index.html` (in `max_js_bytes`) | 31,695, from 20,789 | |
+
+Three requests more at start (the JSON before anything is shown, a face each when its first
+letter is drawn), 38,958 bytes as they lie. With the glue the JavaScript is 144,061 bytes
+(WebGPU) and 197,245 (WebGL2) of the 262,144 allowed. Hinting kept would have cost the text
+face its `fpgm`, `prep` and `cvt` and the programs in every glyph; the canvas draws the same
+outlines unhinted.
+
 ## 10. Deliberately absent
 
 - The game master's page and its build editor (since 2026-12-23, 9): a game master uses the

@@ -46,7 +46,7 @@
      at 720 and 1080 lines. The game draws three and four dots on taller frames
      (`ui::scale_for`), and so does this. */
   #front { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end;
-           padding: 0 7.3% 8cqh; background: var(--shade-deep); }
+           padding: 24px 7.3% calc(5.5cqh + 60px); background: var(--shade-deep); }
   #title { position: absolute; left: 7.3%; top: 27.8%; }
   #title h1 { font: min(128px, 6.67cqw)/1.06 "GM Title", serif; color: var(--gold); }
   #title p { max-width: min(640px, 33cqw); margin-top: 10px; }
@@ -56,7 +56,7 @@
            box-shadow: inset 0 0 0 2px var(--bronze), inset 0 0 0 4px var(--bronze-lo), inset 0 6px 0 0 var(--oak-rise), 0 6px 0 var(--shade); }
   #tabs { flex: none; height: 56px; padding: 0 20px; display: flex; align-items: flex-end; gap: 4px;
           background: var(--oak-deep); border-bottom: 2px solid var(--bronze-lo); }
-  .tab { height: 44px; padding: 0 20px; color: var(--dim); background: var(--oak); border: 2px solid var(--oak-line); border-bottom: 0; font: inherit; cursor: pointer; }
+  .tab { height: 44px; padding: 0 20px; white-space: nowrap; color: var(--dim); background: var(--oak); border: 2px solid var(--oak-line); border-bottom: 0; font: inherit; cursor: pointer; }
   .tab[aria-selected=true] { height: 48px; color: var(--ink); background: var(--paper); border-color: var(--bronze); }
   #fields { padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
   #fields label { display: block; color: var(--dim); font-size: 18px; line-height: 26px; }
@@ -102,6 +102,9 @@
     #panel { flex: 0 1 auto; min-height: 0; }
     #corner { position: static; flex: none; align-self: flex-end; }
   }
+  @container (max-width: 480px) { #tabs { padding: 0 8px; } .tab { padding: 0 10px; } }
+  /* 720 lines: a new account's three fields fit without a scroll. */
+  @container (max-height: 760px) { #fields { padding: 16px 24px 14px; gap: 8px; } #notice { min-height: 24px; } }
   /* A low frame (a phone on its side, a keyboard over the page): everything closer, and
      the corner's buttons beside the window. */
   @container (max-height: 620px) {
