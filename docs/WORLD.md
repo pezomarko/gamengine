@@ -683,6 +683,30 @@ viewer's row. Inside a piece the piece's own PVS cuts further.
 Rejected: a line of sight traced per pair at run time (PLAN.md 1.2 rejected it for its
 cost and its pop-in); distance alone (everything within 192 m through any wall).
 
+**As built, without the table (2026-12-24, package WS1, `gm_server::sky`).** On land a client
+is sent: its own body; its companions and every body within 128 units of its eye
+(`TOUCH_DIST`), as on a map; every bolt and area within `R_far`; and of the other bodies within
+`R_far` (and within their stealth radius, as on a map), at most `K`: its party, its target and
+whoever it struck or was struck by within the fight lock (the zone's ten seconds of
+`gear_after_fight`) first, then the nearest, ties by entity id, so the same crowd is always the
+same choice. `K` = 96 and `R_far` = 6,144 units unless the zone is told otherwise
+(`gm-server --sky-k N --sky-far UNITS`). The distance bands and the datagram's 1,100 bytes, which
+drop the farthest first, are as before. Squad sight is a map's (the companions' PVS rows); on
+land the companions are sent anyway. On a map the PVS rule is the same code, to the bit. A
+zone's report says, a window at a time, how many other bodies a snapshot carried, how many a
+client was sent that it was not sent the tick before (a second), and how many the count cut;
+with `--sky-probe`, of the bodies sent, the share that no line of sight from the eye reaches
+(the game's own `sees`, to the centre and to the head; one client a tick, in turn). Tests
+(`cargo test -p gm-server --lib sky`, `--test on_land`): of a crowd the nearest `K` and the
+farthest dropped; a party member, a target and a body fought kept before 200 nearer; the
+companions and those within touch besides `K`; the stealthed and the far left out; ties; two
+groups 7,000 units apart, each sent its own and not the other, over real UDP. What it costs and
+what a wall would save: section 11.
+
+Rejected: keeping a body sent for a while after it drops out of the `K` (W2 3's hysteresis):
+not without a number for what the churn costs, which section 11 now gives; the rule as decided
+first.
+
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15

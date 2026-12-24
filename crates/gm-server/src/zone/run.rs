@@ -64,6 +64,11 @@ pub(super) struct Run {
     pub(super) squads_dirty: Vec<EntityId>,
     pub(super) started_unix: u64,
     pub(super) sessions: BTreeMap<EntityId, Session>,
+    /// On land: whom each body struck or was struck by, and the tick of the last blow
+    /// between the two; the open sky sends them first while the fight lock holds (WORLD.md 6).
+    pub(super) fights: HashMap<EntityId, Vec<(EntityId, u64)>>,
+    /// The sky's probe: the bodies looked at, and those no line of sight reached.
+    pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
     pub(super) table: TickTable,
     pub(super) scheduler: TickScheduler,
@@ -162,6 +167,8 @@ impl Run {
             squads_dirty: Vec::new(),
             started_unix: now_secs(),
             sessions: BTreeMap::new(),
+            fights: HashMap::new(),
+            probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
             scheduler: TickScheduler::new(rate, now),

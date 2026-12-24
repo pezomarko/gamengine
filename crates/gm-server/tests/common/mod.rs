@@ -209,6 +209,8 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
                 recruits,
                 arrive_at_entry: false,
                 arrive_at: Vec::new(),
+                sky: Default::default(),
+                sky_probe: false,
                 replay: None,
                 gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
                 gm_names: Vec::new(),

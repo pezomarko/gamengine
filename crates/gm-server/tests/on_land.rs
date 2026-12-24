@@ -289,3 +289,34 @@ async fn walkers_walk_a_way_of_a_land_over_real_udp_and_no_position_is_corrected
     assert_eq!(zone.joins, 4);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_land_a_client_is_sent_nobody_beyond_the_far_radius() {
+    // Three bodies stand at the west's start and three in the east's square, 7,000 units
+    // apart: with a far radius of 3,000 each is sent its own group and nobody of the other
+    // (a map's rule, the PVS of a land, would send all five).
+    let dir = scratch("land-far");
+    small_land(&dir);
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let land = gm_bot::Land::new(world.land().unwrap().clone());
+    let cfg = gm_server::ZoneConfig {
+        arrive_at: vec!["west".into(), "square".into()],
+        sky: gm_server::sky::OpenSky { k: 96, far: 3000.0 },
+        ..Default::default()
+    };
+    let (bots, zone) = on_land(
+        &dir,
+        cfg,
+        std::sync::Arc::new(land),
+        6,
+        gm_bot::Behaviour::Hold,
+        4,
+    )
+    .await;
+    for r in &bots {
+        println!("{}: others seen at most {}", r.name, r.others_seen_max);
+        assert_eq!(r.others_seen_max, 2, "{}", r.name);
+    }
+    assert_eq!(zone.joins, 6);
+    let _ = std::fs::remove_dir_all(&dir);
+}
