@@ -76,13 +76,14 @@ a model nothing reads, and `map check` refuses it.
 - **Places**: `gm_area`, a POINT with `origin`, `size "X Y Z"`, `key`, optionally
   `practice "1"` and `fog_density` / `fog_color`. The corner's label is the words key
   `place.<key>.name`.
-- **The rooms of the journey** (since 2026-12-24, START.md 5, "In order"): an area whose `key` is
-  a fought stage's (`gate`, `hall`, `antechamber`, `warden`), and the one the goal `rite` stands
-  in, is that stage's room. To a character who may not enter yet the box is a wall, so it must
-  close every way into the room (from wall to wall, floor to ceiling), begin where the room
-  begins, hold the room's creature posts, and overlap no other stage's room. Several areas of one key are one
-  room. The creatures of a cleared room come back early for who needs them and stands inside
-  it. `crates/gm-ai/tests/maps.rs` (`the_journey_s_rooms_can_be_shut`) says what is missing.
+- **The rooms of the journey** (since 2026-12-24, START.md 5, "In order"): an area whose `key` is a
+  fought stage's (`gate`, `hall`, `antechamber`, `warden`), and the one the goal `rite` stands in,
+  is that stage's room. To a character who may not enter yet the box is a wall, so it must close
+  every way into the room (from wall to wall, floor to ceiling), begin where the room begins, hold
+  the room's creature posts and, where the stage asks for the wash (the Antechamber), a shrine, and
+  overlap no other stage's room. Several areas of one key are one room. The creatures of a cleared
+  room come back early for who needs them and stands inside it. `crates/gm-ai/tests/maps.rs`
+  (`the_journey_s_rooms_can_be_shut`) says what is missing.
 - **Where to go**: `gm_goal` with `key` = a journey stage's key (`arrival`, `yard`, `gate`,
   `hall`, `antechamber`, `warden`, `rite`), `to:<zone>`, or a place of interest. The HUD's
   tracker and waypoint read these.
