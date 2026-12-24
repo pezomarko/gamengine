@@ -178,8 +178,8 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
 max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
 # The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 751,624 (two maps); planned 8.7 MB: tiles 4.2, scenery 2.7, maps 1.8
-max_world_bytes_phone = 6291456       # 6 MiB; measured the same; planned 4.9 MB: tiles 1.0, scenery 2.1, maps 1.8
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 10,520,891 (2026-12-24: 33 tiles 5,767,608, scenery 2,694,504, maps 2,053,312; the texture pack's pull request, CONTENT.md 15.6)
+max_world_bytes_phone = 6291456       # 6 MiB; measured 6,037,385 (33 tiles 1,441,968, scenery 2,536,638, maps 2,053,312): a quarter of a megabyte left, which is six tiles
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
@@ -204,7 +204,7 @@ max_textures = 48                     # names in the pack
 max_zone_textures = 32                # one map's array; the pack's build
 texture_side_desktop = 512            # a tile's finest level is a file of its own (*.hi.gmt) ...
 texture_side_phone = 256              # ... that a phone never asks for
-max_zone_texture_vram_desktop = 8388608  # 32 x 174,760 = 5.6 MB
+max_zone_texture_vram_desktop = 8388608  # 32 x 174,760 = 5.6 MB; the town wears 23 tiles: 4.0 MB (2026-12-24)
 max_zone_texture_vram_phone = 2097152    # 32 x 43,688 = 1.4 MB
 # Scenery: props that stand in a map. "hero" is for the few marked models.
 max_scenery_models = 64
@@ -217,11 +217,11 @@ max_zone_scenery_instances = 400      # the three of a zone are the map check's
 max_zone_scenery_triangles_desktop = 250000  # over all instances
 max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped
 # Maps.
-max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 471,944 (town)
+max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 1,286,680 (town, 2026-12-24: no pixels in it since the tiles)
 # Memory, the browser's store and frames, for check-art.sh when there is art to run it on: the
 # town with its tier, its scenery and 48 bodies.
-max_rss_bytes_desktop = 335544320     # 320 MiB; measured 121 MB before the art
+max_rss_bytes_desktop = 335544320     # 320 MiB; measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
 max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
-max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.7 before the art
+max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.7 before the art; with the air and the tiles the town is what main's is by difference (24.8 and 23.4 ms turn about on a machine at load 30: CONTENT.md 15.6)

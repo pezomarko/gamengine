@@ -53,9 +53,6 @@ inventory | ward
 inventory | x0.67
 inventory | x0.80
 inventory | x1.20
-keys | fire
-keys | quick items from the bag
-keys | your points and your kit
 login | gamengine
 login | gamengine: a new account
 new build | - (off: the body's floor)
@@ -90,8 +87,6 @@ new character | veteran
 new character | ward 6%
 new character | weapon
 new character | whelp
-settings | mouse sensitivity: 0.07
-settings | volume: 70.00
 sheet | 1000 u/s
 sheet | 14  +10.0/s
 sheet | Bag
@@ -102,9 +97,3 @@ sheet | ward
 sheet | x0.67
 sheet | x0.80
 sheet | x1.20
-title | A hub is named in /home/somebody-with-a-long-name/.config/gamengine/settings.toml (hub = "address:port", hub_cert = "its certificate file"), or with --hub.
-title | No hub is named, so there is nobody to play with yet.
-title | The hub's certificate (/home/somebody-with-a-long-name/games/gamengine/hub-cert.der) cannot be read: No such file or directory (os error 2).
-title | gamengine
-travel | arena
-travel | town

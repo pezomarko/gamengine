@@ -40,12 +40,18 @@ cp "$ROOT/web/boot.js" "$OUT/"
 # and the client draws nothing before it has it. Under assets/, which every way of serving
 # the page copies whole (scripts/dev/play.sh web, scripts/dev/cloud.sh deploy).
 cargo run -q -p gm-tools --locked -- words build --out "$OUT/assets/words.en.gmw"
+# The page's share of the game's data (WEB.md 5): its strings by key (page.en.json) and its
+# two faces, cut to the characters the game's own faces draw (fonts/*.ttf).
+cargo run -q -p gm-tools --locked -- web --out "$OUT/assets"
 # The build's stamp (the wasm's and the loader's hash) on the script's URL, which boot.js
 # carries to the module and the wasm: a browser that cached the last build fetches this one.
 # The page itself is what a browser revalidates on every visit (WEB.md 2.5).
-STAMP="$(cat "$OUT"/gm-client-*_bg.wasm "$OUT"/gm-client-*.js "$OUT/boot.js" "$OUT/assets/words.en.gmw" | sha256sum | cut -c1-12)"
-sed "s|src=\"boot.js\"|src=\"boot.js?v=$STAMP\"|" "$ROOT/web/index.html" >"$OUT/index.html"
+STAMP="$(cat "$OUT"/gm-client-*_bg.wasm "$OUT"/gm-client-*.js "$OUT/boot.js" "$OUT/assets/words.en.gmw" \
+  "$OUT/assets/page.en.json" "$OUT"/assets/fonts/*.ttf "$ROOT/web/index.html" | sha256sum | cut -c1-12)"
+sed -e "s|src=\"boot.js\"|src=\"boot.js?v=$STAMP\"|" -e "s|\(assets/fonts/[a-z-]*\.ttf\)|\1?v=$STAMP|" \
+  "$ROOT/web/index.html" >"$OUT/index.html"
 grep -q "boot.js?v=$STAMP" "$OUT/index.html" || { echo "web: index.html names no boot.js to stamp" >&2; exit 1; }
+[[ "$(grep -c "assets/fonts/[a-z-]*\.ttf?v=$STAMP" "$OUT/index.html")" == 2 ]] || { echo "web: index.html names no two faces to stamp" >&2; exit 1; }
 cp "$ROOT"/assets/maps/built/*.bsp "$ROOT"/assets/maps/built/*.lit "$OUT/assets/maps/"
 cp "$ROOT/assets/textures/palette.lmp" "$OUT/assets/textures/"
 # The content bundle (CONTENT.md 6): the manifest and the atlas are fetched at start, the
@@ -79,3 +85,7 @@ for name in webgpu webgl; do
   echo "web: gm-client-$name wasm_bytes=$(size "$OUT/gm-client-${name}_bg.wasm") wasm_${PACKER}_bytes=$(packed "$OUT/gm-client-${name}_bg.wasm") js_bytes=$(size "$OUT/gm-client-$name.js")"
 done
 echo "web: loader_bytes=$(( $(size "$OUT/boot.js") + $(size "$OUT/index.html") )) assets_bytes=$(du -sb "$OUT/assets" | cut -f1) out=$OUT"
+for face in "$OUT"/assets/fonts/*.ttf; do
+  echo "web: font $(basename "$face") bytes=$(size "$face") ${PACKER}_bytes=$(packed "$face")"
+done
+echo "web: page_words_bytes=$(size "$OUT/assets/page.en.json") page_words_${PACKER}_bytes=$(packed "$OUT/assets/page.en.json")"
