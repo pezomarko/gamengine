@@ -648,10 +648,12 @@ fn the_journey_is_a_record_of_its_stages() {
         assert!(bench.st.shows(name), "{name}");
     }
     assert!(bench.st.shows("Done") && bench.st.shows("Now") && bench.st.shows("Later"));
-    // The Yard is where the character stands: its trial asks 20 per mille.
+    // The Yard is where the character stands: its trial asks a part, in words.
     assert!(bench.st.shows("#sheet.stage.1 picked"));
     assert!(
-        bench.st.shows("2% of your party's work"),
+        bench
+            .st
+            .shows("It is yours when you strike, guard or heal in it yourself."),
         "{}",
         bench.st.dump()
     );
@@ -662,7 +664,7 @@ fn the_journey_is_a_record_of_its_stages() {
     // The Hall asks no part: nothing is said of one. A stage that is done has no way.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(!bench.st.shows("of your party"));
+    assert!(!bench.st.shows("It is yours when"));
     bench.click("sheet.stage.0");
     bench.look();
     assert!(bench.st.shows("#sheet.way off"));

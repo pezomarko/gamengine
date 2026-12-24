@@ -108,6 +108,12 @@ pub struct Setup<'a> {
     pub verbose: bool,
     /// A second human with a squad of its own (PARTY.md 2).
     pub ally: Option<Ally<'a>>,
+    /// The map's shrines (`gm_shrine`).
+    pub shrines: Vec<Vec3>,
+    /// The commander gives no orders, as a player (`Raider::silent`).
+    pub silent: bool,
+    /// It looks on for this long at every post it meets (`Raider::late_ms`).
+    pub late_ms: u32,
 }
 
 /// A second human: its build, its squad, and whether it is of the first one's party.
@@ -222,6 +228,10 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
         director.hold_ms = (gap, sustain);
     }
+    // (A new character's journey is known to the zone; a preset has none.)
+    if worn.is_some() {
+        director.set_passed(commander, &passed);
+    }
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
             &mut zone,
@@ -258,6 +268,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.stands = setup.stands;
     raider.manner = setup.manner;
     raider.split = setup.split;
+    raider.shrines = setup.shrines.clone();
+    raider.silent = setup.silent;
+    raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
         let build = pack.build(ally.commander).expect(ally.commander).clone();
@@ -326,14 +339,26 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     .collect();
                 let s = view.senses(&zone, leader, world, &director.nav).unwrap();
                 let (input, request) = raider.think(&s, &mates);
-                if let Some(Request::Order { slots, order }) = request {
-                    let r = director.order(&zone, leader, slots, order, &|_| true);
-                    if verbose {
-                        println!("[{now:6.1}s] order of {leader} {order:?}: {r:?}");
+                match request {
+                    Some(Request::Order { slots, order }) => {
+                        let r = director.order(&zone, leader, slots, order, &|_| true);
+                        if verbose {
+                            println!("[{now:6.1}s] order of {leader} {order:?}: {r:?}");
+                        }
+                        if r.is_ok() {
+                            out.orders += 1;
+                        }
                     }
-                    if r.is_ok() {
-                        out.orders += 1;
+                    // What the zone does of a press at a shrine (gm-server zone/shrine.rs).
+                    Some(Request::Wash) => {
+                        let body = zone.player_mut(leader).expect("the leader");
+                        let took = body.mover.statuses.cleanse();
+                        let waited = director.washed(&zone, leader, took);
+                        if verbose {
+                            println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
+                        }
                     }
+                    None => {}
                 }
                 input
             };
@@ -400,6 +425,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 live = ledger.standing(commander, 0);
             }
         }
+        let mut now_passed = false;
         for ev in director.events.drain(..) {
             match ev {
                 DirectorEvent::Encounter { name, state, .. } => {
@@ -444,6 +470,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             && !passed.contains(&key)
                         {
                             passed.push(key.clone());
+                            now_passed = true;
                             let bits = locked_after(&pack, &passed);
                             if bits != zone.player(commander).map_or(bits, |p| p.worn.locked) {
                                 zone.set_worn(
@@ -460,6 +487,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 }
                 _ => {}
             }
+        }
+        if now_passed {
+            director.set_passed(commander, &passed);
         }
         if verbose && std::env::var("GM_POS").is_ok() && t % (hz / 2) == 0 {
             let line: Vec<String> = director

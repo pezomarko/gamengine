@@ -63,6 +63,9 @@ fn run(squad: &[&str], commander: &str, fights: bool, seed: u64) -> Outcome {
         split: true,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         ally: None,
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     })
 }
 
