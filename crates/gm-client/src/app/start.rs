@@ -453,6 +453,9 @@ fn run_end(mut app: App) -> Result<(), Error> {
             app.world.faces_total,
             draws,
         );
+        if let Some(a) = &app.active {
+            crate::stats::print_bench_scenery(&a.renderer);
+        }
     } else if report.frames > 0 {
         let (_, peak) = crate::stats::rss_bytes();
         log::info!(

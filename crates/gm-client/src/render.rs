@@ -293,7 +293,7 @@ const SKY_FILL: f32 = 0.2;
 
 /// Where a view-projection's eye is: the point its clip space's `(0, 0, 1, 0)` comes from.
 /// (The origin for a projection without one, an orthographic's.)
-fn eye_of(view_proj: Mat4) -> Vec3 {
+pub(crate) fn eye_of(view_proj: Mat4) -> Vec3 {
     let e = view_proj.inverse() * glam::Vec4::new(0.0, 0.0, 1.0, 0.0);
     if e.w.abs() > 1e-9 && e.is_finite() {
         e.truncate() / e.w
@@ -544,6 +544,8 @@ pub struct Renderer {
     depth_size: (u32, u32),
     /// Models, mannequins and this frame's skinning blocks.
     pub characters: Characters,
+    /// The map's props (LOOK.md 15), drawn after the world and before the bodies.
+    pub scenery: crate::scenery::Scenery,
     /// Text and bars over the frame; filled by the caller before `render`.
     pub hud: Hud,
     pub lightmap_scale: f32,
@@ -1039,6 +1041,7 @@ impl Renderer {
         });
 
         let characters = Characters::new(gpu, color_format, &globals_layout);
+        let scenery = crate::scenery::Scenery::new(gpu, color_format, &globals_layout);
         let hud = Hud::new(gpu, color_format);
         let air = Air::of(&world.air);
         let world = world_gpu(
@@ -1076,6 +1079,7 @@ impl Renderer {
             depth_view: make_depth(device, size),
             depth_size: size,
             characters,
+            scenery,
             hud,
             lightmap_scale: 2.0,
             draw_calls: 0,
@@ -1226,10 +1230,12 @@ impl Renderer {
                 .write_buffer(&self.fx_buf, 0, bytemuck::cast_slice(&self.fx.verts));
         }
         self.fx.clear();
+        self.scenery.prepare(gpu, view_proj);
         self.characters
             .prepare_with_dolls(gpu, characters, doll.map_or(&[][..], |d| d.2));
         self.hud.prepare(gpu);
         self.draw_calls = (self.world.index_count > 0) as usize
+            + self.scenery.drawn.draws
             + (self.fx_drawn > 0) as usize
             + !self.entity_vertices.is_empty() as usize
             + self.characters.drawn
@@ -1276,6 +1282,7 @@ impl Renderer {
                 pass.set_index_buffer(self.world.index_buf.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..self.world.index_count, 0, 0..1);
             }
+            self.scenery.draw(&mut pass, &self.globals_bg);
             self.characters.draw(&mut pass, &self.globals_bg);
             if !self.entity_vertices.is_empty() {
                 pass.set_pipeline(&self.entity_pipeline);

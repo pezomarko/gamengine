@@ -290,12 +290,12 @@ fn faces(x: i32, y: i32) -> Option<usize> {
 /// The scenery table, as this program was built with it: a prop's boxes and tier.
 const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
 
-/// Whether the client draws `gm_prop`s. It does not yet (2026-12-23), and nobody should walk
-/// into a thing nobody sees: until it does, a prop's own collider boxes are written with a
-/// texture instead of `trigger`, and a few small brushes stand for what has no box (the
-/// torches, the beds, the fire). The package that draws scenery turns this on and builds the
-/// map again; collision is the same either way.
-const SCENERY_IS_DRAWN: bool = false;
+/// Whether the client draws `gm_prop`s. It does since 2026-12-24 (LOOK.md 15): a prop's
+/// collider boxes are the unseen brushes of its row (`Map::prop`). While it did not, they
+/// were written with a texture instead, and a few small brushes stood for what has no box
+/// (the torches, the beds, the fire), so that nobody walked into a thing nobody saw. The
+/// boxes are the same brushes either way.
+const SCENERY_IS_DRAWN: bool = true;
 
 /// The models that stand in the dungeon, written with their colliders (`Map::prop`).
 struct Things(Vec<scenery::Row>);
