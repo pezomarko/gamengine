@@ -142,6 +142,77 @@ jobs:
         run: scripts/fetch-web-tools.sh
       - name: Browser builds and their size gate
         run: SIZES_ONLY=1 scripts/check-web.sh
+      # What was built is kept for three days (docs/BUILDING.md, "CI's binaries"): fetched by
+      # scripts/dev/ci-bin.sh. A gate that failed above keeps what it judged; an upload that
+      # fails fails nothing. The artifacts carry the head's name; what a pull request builds
+      # is that head merged with main (github.sha), and BUILT-FROM says both.
+      - name: Say what the binaries were built from
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for d in target/release target/web; do
+            if [[ -d "$d" ]]; then printf 'built %s\nhead %s\n' "$GITHUB_SHA" "$HEAD" >"$d/BUILT-FROM"; fi
+          done
+      - name: Keep the native client
+        if: ${{ !cancelled() && hashFiles('target/release/gm-client') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            target/release/gm-client
+            target/release/BUILT-FROM
+          retention-days: 3
+          overwrite: true
+      - name: Keep the browser builds, the directory as it is served
+        if: ${{ !cancelled() && hashFiles('target/web/index.html') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ github.event.pull_request.head.sha || github.sha }}
+          path: target/web
+          retention-days: 3
+          overwrite: true
+
+  servers:
+    # Not a gate and not one of main's required checks: the rest of a local stage in release
+    # (scripts/dev/stage.sh), built here once a push so that nobody builds it at home.
+    name: release servers and tools, kept for scripts/dev/ci-bin.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+      # The crates the desktop gates compiled on main (gates.yml: the same profile, the same
+      # crates), read and never written: this job adds nothing to the repository's cache.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: gates-release-desktop
+          save-if: false
+      - name: System packages (ALSA's headers)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
+      - name: Build the servers and the tools
+        run: cargo build --release --locked -p gm-hub -p gm-ingest -p gm-server -p gm-bot -p gm-tools
+      - name: Say what the binaries were built from
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: printf 'built %s\nhead %s\n' "$GITHUB_SHA" "$HEAD" >target/release/BUILT-FROM
+      - name: Keep the servers and the tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: servers-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            target/release/gm-hub
+            target/release/gm-ingest-worker
+            target/release/gm-server
+            target/release/gm-bot
+            target/release/gm-tools
+            target/release/BUILT-FROM
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
 
   art:
     name: art tables (sources, people, props, the licences' section)
