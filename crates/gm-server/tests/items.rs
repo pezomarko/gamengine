@@ -2468,3 +2468,75 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
     assert_eq!(left, [0, 0, 1, 0]);
     assert_eq!(direct.audit().await, Ok(0));
 }
+
+/// A kit that was once in a trade is a kit (ECONOMY.md 6): put into the window, taken back
+/// with the trade called off, and used up. The use heals, the cell is empty, and the hub's
+/// next reading does not bring the kit back. (Until 2026-12-24 the trade's row kept the
+/// last unit alive: a kit for ever.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_kit_once_offered_is_gone_after_its_use() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let Town {
+        db,
+        hub_addr,
+        hub_cert,
+        world: _,
+        map,
+        grid,
+    } = stand_up(&url, false).await;
+    let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
+    let owner = Someone::new(hub_addr, &hub_cert, "Owner", "blade").await;
+    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
+    let (sin, cos) = grid.yaw.to_radians().sin_cos();
+    let front = tile + Vec3::new(cos, sin, 0.0) * 52.0;
+    let back = grid.yaw + 180.0;
+    for (who, at, yaw) in [(&smith, tile, grid.yaw), (&owner, front, back)] {
+        let placed = db.place(who.character, "town", (at + up).into(), yaw).await;
+        assert!(placed.unwrap());
+    }
+    // One kit, offered in a trade that came to nothing.
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let direct = Economy::new(db.pool().clone()).with_stacks(&items);
+    let kit = direct.grant_stack(owner.character, "kit", 1).await.unwrap();
+    let trade = direct
+        .trade_open(owner.character, smith.character)
+        .await
+        .unwrap();
+    direct
+        .trade_offer_item(trade, owner.character, kit)
+        .await
+        .unwrap();
+    direct.trade_cancel(trade, owner.character).await.unwrap();
+
+    let smith_hand = Hand::join(&smith.ticket().await, "Smith", grid.yaw, map.clone()).await;
+    let owner_hand = Hand::join(&owner.ticket().await, "Owner", back, map.clone()).await;
+    owner_hand
+        .until("the kit on the first cell", |s| s.bar == [1, 0, 0, 0])
+        .await;
+    let full = owner_hand.health();
+    smith_hand.swing().await;
+    let hurt = owner_hand
+        .until("the blow to land", |s| {
+            (s.health < full).then_some(s.health)
+        })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    owner_hand.press_item(1).await;
+    let left = owner_hand
+        .until("the heal", |s| (s.health > hurt).then_some(s.bar))
+        .await
+        .unwrap();
+    assert_eq!(left, [0; 4], "the one kit is used");
+    // The hub's answer to the use is a reading of what is carried: it has no kit either,
+    // and the zone goes on having none.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(owner_hand.shared.lock().unwrap().bar, [0; 4], "it is back");
+    assert_eq!(carried(&owner, "kit").await, 0);
+    assert_eq!(direct.audit().await, Ok(0));
+}

@@ -4,7 +4,7 @@
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gm_core::build::Build;
 use gm_hub_proto::protocol::{
@@ -21,6 +21,18 @@ use crate::net::ClientEvent;
 /// A kill is reported this many times at most, a quarter of a second apart at first and
 /// twice as long each time (eight seconds in all).
 const KILL_REPORT_TRIES: u32 = 6;
+
+/// The hub's answer to a pass reported for `reporting` long, as this pass's own. The hub
+/// says what the first pass paid and how long ago it was written: one written since the
+/// reporting began was written by it, and the answer that said so was lost; an older one
+/// is another fight's, and this pass is not the first and was paid nothing.
+fn this_pass(mut pass: TrialPass, reporting: Duration) -> TrialPass {
+    pass.first |= u128::from(pass.age_ms) <= reporting.as_millis();
+    if !pass.first {
+        pass.paid = Default::default();
+    }
+    pass
+}
 
 pub struct HubLinkConfig {
     pub addr: SocketAddr,
@@ -523,9 +535,10 @@ impl HubLink {
     /// A character of this zone passed a trial (COMPANIONS.md 11, START.md 5): what the
     /// hub made of it. The report is repeated until the hub answers, as a kill's is (the
     /// hub records a pass once and pays its stage once, whoever asks how often): a pass
-    /// is not lost to a hub that was busy or away for a moment. `Err`: the hub refused
-    /// it (a trial of another map, a character it does not know here), or never
-    /// answered.
+    /// is not lost to a hub that was busy or away for a moment, nor to one error of its
+    /// database. `first` and `paid` are this pass's, also where the hub wrote it at an
+    /// earlier report whose answer was lost. `Err`: the hub refused it (a trial of
+    /// another map, a character it does not know here), or never answered.
     pub async fn trial(
         &self,
         character: CharacterId,
@@ -539,11 +552,14 @@ impl HubLink {
         };
         let mut wait = Duration::from_millis(250);
         let mut last = String::new();
+        let began = Instant::now();
         for _ in 0..KILL_REPORT_TRIES {
             match self.client.request(&request).await {
-                Ok(HubResponse::Passed(pass)) => return Ok(pass),
+                Ok(HubResponse::Passed(pass)) => return Ok(this_pass(pass, began.elapsed())),
                 Ok(other) => return Err(format!("unexpected hub answer {other:?}")),
-                Err(HubClientError::Refused(e)) if e != HubError::Busy => {
+                Err(HubClientError::Refused(e))
+                    if !matches!(e, HubError::Busy | HubError::Internal) =>
+                {
                     return Err(e.to_string());
                 }
                 Err(e) => last = e.to_string(),

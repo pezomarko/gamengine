@@ -276,6 +276,52 @@ impl From<PlayerEcon> for EconOp {
     }
 }
 
+impl EconOp {
+    /// Whether a session may ask it: it is one of `PlayerEcon`'s, in whichever encoding it
+    /// comes (ECONOMY.md 10). The others have no screen, and the hub refuses them to a
+    /// session: a craft with no forge and no fee, a contract no zone reports, a purchase
+    /// order, a guild's chest. One that is given a screen is given a `PlayerEcon` first.
+    pub fn is_a_players(&self) -> bool {
+        match self {
+            EconOp::Inventory
+            | EconOp::Bar
+            | EconOp::SetBar { .. }
+            | EconOp::Storage
+            | EconOp::StorageDeposit { .. }
+            | EconOp::StorageWithdraw { .. }
+            | EconOp::TradeOfferItem { .. }
+            | EconOp::TradeRetractItem { .. }
+            | EconOp::TradeSetCoin { .. }
+            | EconOp::TradeAccept { .. }
+            | EconOp::TradeCancel { .. }
+            | EconOp::TradeView { .. }
+            | EconOp::StallList { .. }
+            | EconOp::StallUnlist { .. }
+            | EconOp::StallView { .. }
+            | EconOp::HireList { .. }
+            | EconOp::Hire { .. }
+            | EconOp::HireUnlist
+            | EconOp::HireListed
+            | EconOp::Tavern
+            | EconOp::Squad
+            | EconOp::Dismiss { .. }
+            | EconOp::Smithy
+            | EconOp::CraftView { .. } => true,
+            EconOp::Craft { .. }
+            | EconOp::Decompose { .. }
+            | EconOp::StallClose
+            | EconOp::BuyOrderPost { .. }
+            | EconOp::BuyOrderFill { .. }
+            | EconOp::BuyOrderCancel { .. }
+            | EconOp::ContractPost { .. }
+            | EconOp::ContractCancel { .. }
+            | EconOp::ContractAccept { .. }
+            | EconOp::ChestDeposit { .. }
+            | EconOp::ChestWithdraw { .. } => false,
+        }
+    }
+}
+
 impl TryFrom<EconReply> for PlayerEconReply {
     type Error = ();
 

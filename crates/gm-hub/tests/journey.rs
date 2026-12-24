@@ -350,10 +350,12 @@ async fn a_reading_carries_the_journey() {
     assert_eq!(after.journey.passed, keys(&["yard"]));
     assert_eq!(after.locked, gm_core::build::locked::SPELL);
     assert_eq!(silver(&stand, c.id).await, purse + 30);
-    // The same report again (an answer that was lost on its way): nothing more.
+    // The same report again (an answer that was lost on its way): nothing more, and the
+    // hub says what the first one paid and that it was a moment ago.
     let again = pass(&town, c.id, "yard").await.unwrap();
     assert!(!again.first);
-    assert_eq!(again.paid, gm_core::build::Reward::default());
+    assert_eq!((yard.age_ms, again.paid), (0, yard.paid));
+    assert!((1..60_000).contains(&again.age_ms), "{} ms", again.age_ms);
     assert_eq!(silver(&stand, c.id).await, purse + 30);
     leave(&town, c.id, &state).await;
     // It left in the moment of a pass: the town's report is still taken (it was there
