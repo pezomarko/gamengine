@@ -81,6 +81,18 @@ impl Run {
             ClientEvent::Practice { id, ask } => self.on_practice(id, ask),
             ClientEvent::Altar { id } => self.on_altar(id),
             ClientEvent::Bind { id, item } => self.on_bind(id, item),
+            ClientEvent::RiteShown {
+                id,
+                character,
+                result,
+            } => self.on_rite_shown(id, character, result),
+            ClientEvent::RiteLate { id } => self.on_rite_late(id),
+            ClientEvent::RiteBound {
+                id,
+                character,
+                result,
+                tell,
+            } => self.on_rite_bound(id, character, result, tell),
             ClientEvent::Infused {
                 id,
                 character,

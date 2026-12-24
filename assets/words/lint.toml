@@ -75,6 +75,7 @@ also = "×·…→−"
 "place.*.line" = 80
 "stage.*.do" = 64
 "stage.*.do_2" = 64
+"stage.*.away" = 64
 "stage.*.teaches" = 48
 "stage.*.gives" = 48
 "stage.*.short" = 26

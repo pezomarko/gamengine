@@ -806,11 +806,11 @@ one has passed.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
-  would refuse; it reads no second source (the journey's table says the arena `needs`
-  the rite, and the hub has opened it on the Warden or the rite since PR 125). A locked
+  would refuse; it reads no second source (the journey's table says what the arena
+  `needs`; the two agree since the rite alone opens it, 2026-12-24). A locked
   row is dim, with a padlock and when it opens, in the stages' names: "Opens after the
-  Rite.", and for two "Opens after the Warden or the Rite." (`ui.travel.lock_stage`,
-  `lock_either`; three would read "a, b or c"). A trial the journey has no stage for is
+  Rite.", and for a zone that asked for either of two "Opens after the Warden or the
+  Rite." (`ui.travel.lock_stage`, the names joined; three would read "a, b or c"). A trial the journey has no stage for is
   "Locked" and never shown as its key. Until the hub has said what the character passed,
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
@@ -951,7 +951,8 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 | `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
 | `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
 | `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
-| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
+| `RiteLate` | the card goes and a toast says that the answer is still to come: "Not yet" could not keep its promise any more. `Bound` raises its banner whenever it comes |
 
 - **A card takes the pointer and the keys**, stands alone over a darker world (windows and
   the chat's plate wait under it) and waits itself while the chat's line is open. It is
@@ -998,7 +999,11 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   takes in which weapon (one of a kind, four at most to choose from), what cannot be
   undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
   by Enter from where the keyboard starts, which is "Not yet"; "Not yet" asks for nothing.
-  A refusal is said on the card and clears the box.
+  A refusal is said on the card and clears the box. The card of one who bound without an
+  Essence and comes to wake it speaks of the weapon alone (its build is fixed: it was
+  asked "I have played this build, and I keep it" again), and one with nothing to wake (a gun)
+  says nothing of a weapon it would stay in. Until then his signature's cell names the altar,
+  not the Rite he has performed.
 
 On the record: the screen's name is `result`, `death` or `rite`, and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,

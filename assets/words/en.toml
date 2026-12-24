@@ -435,7 +435,7 @@ frozen = "Frozen"
 unbound = "Unbound"
 bound = "Bound"
 unbound_line = "Your build is free: points, elements and control style can change until the Rite."
-bound_line = "Your build was fixed at the Rite. Your weapon carries your Essence."
+bound_line = "Your build was fixed at the Rite. Your gear is still yours to change."
 the_act = "the Rite"
 verb = "Bind"
 
@@ -1816,6 +1816,7 @@ line = "A smith's forge in the Smiths' Quarter."
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
+#   away      the objective line outside the stage's own zone, where "In the Dungeon: ..." is not the truth
 # A stage whose place is another area prefixes the HUD line with that area: "In the Dungeon: ..."
 # (place_prefix below), so the line is never an order that cannot be followed where you stand (SN-09).
 
@@ -1873,6 +1874,7 @@ done = "The Warden is dead"
 [stage.rite]
 name = "The Rite"
 do = "Go to the altar and begin the Rite."
+away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
 win = "You choose the weapon your Essence wakes in. Your build is then fixed for good."
@@ -2295,6 +2297,7 @@ wakes_none = "A gun holds no Essence. You can bind without one and wake it later
 after_head = "After the Rite"
 after_1 = "Points, elements and control style can never be changed again."
 after_2 = "Gear you may still change. The Essence stays in this kind of weapon."
+after_2_none = "Gear you may still change."   # none wakes (a gun): after_2 speaks of a weapon there is not
 after_3 = "The Arena opens."
 not_yet = "Not yet"
 not_yet_line = "Walk away, change your build, practise in the Yard. The altar waits."
@@ -2312,11 +2315,12 @@ wakes_in = "The Essence wakes in your {item} as"
 kept = "Your Essence is awake already, as"
 late_lead = "You are bound. Your Essence is still to wake."
 late_once = "It wakes once, and what it becomes is for good."
+late_tick = "This is the weapon I want it in."
+late_not_yet_line = "Walk away and come back with another weapon. The altar waits."
 wake = "Wake it"
 wake_prompt = "Wake your Essence"
 # What the altar says instead of a card, and the banner once it is done.
-not_ready = "The Rite is the end of the journey. Finish {stage} first."
-no_weapon = "Nothing you carry can hold an Essence. Bring a weapon that can."
+no_weapon = "Nothing you carry and can use holds an Essence. Bring a weapon that does."
 done_over = "You are bound · Signature unlocked"
 done_late = "Signature unlocked"
 done_arena = "The Arena is open to you."
@@ -3285,6 +3289,26 @@ text = "That weapon is no longer with you."
 text = "That weapon is up for sale at your stall. Take it back first."
 [said.rite_done]
 text = "You are bound already."
+[said.rite_not_ready]
+text = "The Rite is the end of the journey. Finish {stage} first."  # a stage before the Rite is not passed (the Warden has rite_warden_stands); the altar's word and the client's (gm-words order.rs)
+[said.rite_build_changed]
+text = "Your build changed since the altar showed it. Look at the altar again."
+[said.rite_build_bought]
+text = "This build holds skills nobody may choose. It cannot be bound."   # abilities slotted by hand (a preset's): what a change of build refuses too
+[said.rite_no_form]
+text = "That weapon holds no Essence. Bind without one, or choose one that does."
+[said.rite_offered]
+text = "That weapon is offered in a trade. Take it back first."
+[said.rite_essence_awake]
+text = "Your Essence is awake already. Bind without choosing a weapon."
+[said.rite_no_card]
+text = "Look at the altar before you bind."                       # a Bind no card came before (a client never sends one)
+[said.rite_late]
+text = "No answer yet. You are told when the Rite is done."        # the answer to a Bind is late (FromZone::RiteLate); it is still waited for
+[said.rite_late_refused]
+text = "The Rite was not performed."                              # the late answer was a refusal; its own sentence follows
+[said.rite_no_answer]
+text = "The altar did not answer. Look at it again to see whether you are bound."
 [said.practice_wear]
 text = "Put the practice weapon back on the rack first."
 # The practice ground's refusals (gm-server zone/practice.rs; START.md 3.3) and what a

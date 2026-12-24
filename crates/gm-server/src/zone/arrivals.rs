@@ -232,6 +232,7 @@ impl Run {
                 locked: reading.locked,
                 journey: reading.journey.clone(),
                 arrival_reported: false,
+                rite_card: None,
                 rounds: Vec::new(),
                 practice: None,
                 build_seq: h.build_seq,

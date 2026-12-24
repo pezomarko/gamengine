@@ -985,6 +985,7 @@ impl App {
             FromZone::Death(death) => self.on_death(death),
             FromZone::Rite(answer) => self.on_rite(answer),
             FromZone::Bound { form } => self.on_bound(form),
+            FromZone::RiteLate => self.on_rite_late(),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {

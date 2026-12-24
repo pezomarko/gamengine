@@ -116,8 +116,6 @@ pub struct Passed {
     /// How long ago the first pass was written, in milliseconds by the database's clock;
     /// 0 when it is this one.
     pub age_ms: u64,
-    /// The form the Essence woke in with this pass, if it did.
-    pub woke: Option<String>,
     /// The name of the account's other character that was paid this stage's coin: this
     /// one then is paid none.
     pub coin_went_to: Option<String>,
@@ -127,7 +125,7 @@ pub struct Passed {
 }
 
 /// The trials a character has passed, by key.
-async fn passes_of(tx: &mut Tx<'_>, character: i64) -> Result<Vec<String>, EconError> {
+pub(crate) async fn passes_of(tx: &mut Tx<'_>, character: i64) -> Result<Vec<String>, EconError> {
     sqlx::query_scalar("select trial from trials where character_id = $1")
         .bind(character)
         .fetch_all(&mut **tx)
@@ -319,9 +317,8 @@ impl Economy {
     /// 5), in the same transaction, in which the insert was the first or nothing is
     /// paid: a pass reported twice pays once. Its coin is paid once an account
     /// (`coin_claimed`). `ammo_of`: the stack a weapon template's
-    /// firearm is loaded from, if it is one. `form_of`: the form the Essence wakes in,
-    /// in a weapon of that template, when this pass wakes it (in the weapon in hand,
-    /// once: a character that has one keeps it); the same transaction again.
+    /// firearm is loaded from, if it is one. No pass wakes the Essence: the rite does,
+    /// at an altar (`rite.rs`; until 2026-12-24 the Warden's fall did, here).
     pub async fn pass_trial(
         &self,
         character: i64,
@@ -329,7 +326,6 @@ impl Economy {
         zone: &str,
         secs: u32,
         ammo_of: impl Fn(&str) -> Option<String>,
-        form_of: impl Fn(&str) -> Option<String>,
     ) -> Result<Passed, EconError> {
         let secs = secs.min(i32::MAX as u32) as i32;
         let mut tx = self.begin().await?;
@@ -371,28 +367,8 @@ impl Economy {
             paid = read_paid(books);
             age_ms = age.max(0) as u64;
         }
-        // The bag before the character's row, as everywhere (`infuse`): one lock order.
         let inv = character_holder(&mut tx, character).await?;
         lock_holders(&mut tx, &[inv]).await?;
-        // The Essence (SKILLS.md 4), at every pass that may wake it: a character whose
-        // hand was empty at the first one is woken at a later one.
-        let mut woke = None;
-        if let Some((item, template)) = weapon_in(&mut tx, character).await?
-            && let Some(form) = form_of(&template)
-        {
-            let done = sqlx::query(
-                "update characters set essence_form = $2, essence_item = $3 \
-                 where id = $1 and essence_form is null",
-            )
-            .bind(character)
-            .bind(&form)
-            .bind(item)
-            .execute(&mut *tx)
-            .await
-            .map_err(internal)?
-            .rows_affected();
-            woke = (done == 1).then_some(form);
-        }
         let stage = self.ladder.iter().position(|s| s.trial == trial);
         let mut coin_went_to = None;
         if stage.is_some_and(|at| self.ladder[at].reward.coin > 0) {
@@ -426,7 +402,6 @@ impl Economy {
             first,
             paid,
             age_ms,
-            woke,
             coin_went_to,
             waits_for: None,
         })

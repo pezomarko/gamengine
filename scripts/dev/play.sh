@@ -209,9 +209,8 @@ start() {
   names
   zone town $((P + 2)) --hz 20 --keeper-look "$KEEPER=keeper" --keeper-look "$QUARTERMASTER=quartermaster" \
     --keeper-look "$ARMOURER=armourer" --keeper-look "$WEAPONSMITH=weaponsmith" --keeper-look "$OUTFITTER=outfitter"
-  # The arena is for the bound (the trial `rite`). Until the rite is an act a player can
-  # perform (START.md 3.2), the Warden's fall opens it too: any one of the two.
-  zone arena $((P + 4)) --replay-dir "$D/replays" --requires warden,rite
+  # The arena is for the bound (the trial `rite`: the rite at an altar, START.md 3.2).
+  zone arena $((P + 4)) --replay-dir "$D/replays" --requires rite
   # The dungeon is for who has beaten the Yard's master (START.md 5, "In order"): its first
   # room would be shut to anybody else, and the travel list says so before the walk.
   # (GM_PLAY_DUNGEON_ENTRY set empty: a saved place in the dungeon stands, for a stage that

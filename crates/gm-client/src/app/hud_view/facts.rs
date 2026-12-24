@@ -722,7 +722,10 @@ fn cell_tip(o: &Online, c: &ClientState, pack: &ContentPack, cell: &HotbarCell) 
     if cell.locked() {
         let stage = cell.earned_at.as_deref();
         let at = stage.map(stage_place).unwrap_or_default();
-        let how = stage.and_then(|key| find("stage", key, "do"));
+        let how = match stage {
+            Some(ALTAR) => Some(w(W::RiteLateLead)),
+            _ => stage.and_then(|key| find("stage", key, "do")),
+        };
         lines.push(match how {
             Some(how) if !at.is_empty() => (
                 format!(
