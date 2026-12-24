@@ -510,7 +510,7 @@ pub enum HubRequest {
     /// A character passed a trial in this zone (COMPANIONS.md 11): one that plays in it,
     /// or that was in it last (it left, or travelled on, in the moment of the pass).
     /// Answered `Passed`; the same report again is answered `first: false` and pays
-    /// nothing, so a zone repeats it until it is answered. v26.
+    /// nothing, so a zone repeats it until it is answered. v27.
     Trial {
         character: CharacterId,
         trial: String,
@@ -1347,7 +1347,7 @@ pub enum HubResponse {
     ModQueue(Vec<ModEntry>),
     /// The answer to `NameFree`. v25.
     Name(NameAnswer),
-    /// The answer to a zone's `Trial` (v26).
+    /// The answer to a zone's `Trial` (v27).
     Passed(TrialPass),
 }
 
@@ -1443,7 +1443,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 26;
+pub const HUB_VERSION: u8 = 27;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

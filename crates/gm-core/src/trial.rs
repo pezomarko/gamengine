@@ -31,10 +31,10 @@ pub struct TrialDef {
     /// Humans in the candidate's party; 0 = any number.
     pub max_humans: u8,
     pub lens: Lens,
-    /// The candidate's own share (START.md 5, 2026-12-23), per mille of the damage its
-    /// party dealt to the encounter (`Standing::own`; split among a party's people,
-    /// `Standing::own_asked`): this much, or the last blow, so that a squad cannot pass a
-    /// step for its commander; 0 = not asked.
+    /// The candidate's own part (START.md 5, 2026-12-24), per mille of its party's work
+    /// (`Standing::own`: damage dealt, healing credited, blows taken): this much, or the
+    /// last blow, so that a step is not cleared for somebody who does nothing; 0 = not
+    /// asked. The same number of each of a party's people.
     pub own: u16,
 }
 
@@ -49,21 +49,14 @@ pub struct Standing {
     pub tank: u32,
     pub healing: u32,
     pub command: u32,
-    /// The candidate's own damage, per mille of the damage its **party** dealt to the
-    /// encounter (its companions' and its party's people's with its own): what a step's
-    /// `own` asks of. Another party at the same creatures neither thins it nor feeds it.
+    /// The candidate's own part: its own work (`Entry::work`: the damage it dealt, the
+    /// healing it is credited for, the blows the creatures aimed at it: what the loot's
+    /// split counts), per mille of the work of its whole **party** (itself, its party's
+    /// people, their companions): what a step's `own` asks of. Another party at the
+    /// same creatures neither thins it nor feeds it.
     pub own: u32,
     /// The candidate struck the blow that felled the encounter's last creature.
     pub last_blow: bool,
-}
-
-impl Standing {
-    /// The own share a trial of `own` per mille asks of this candidate: the whole of it
-    /// of one alone with its squad, an equal part of it of each of a party's people (two
-    /// people ask an eighth of the party's damage of each, not a quarter).
-    pub fn own_asked(&self, own: u16) -> u32 {
-        own as u32 / self.humans.max(1)
-    }
 }
 
 impl core::fmt::Display for Standing {
@@ -157,7 +150,7 @@ impl core::fmt::Display for Failure {
             ),
             Failure::OwnShare { have, need } => write!(
                 f,
-                "you dealt {:.1}% of your party's damage and not the last blow: {:.1}%, or the last blow, is asked",
+                "you did {:.1}% of your party's work and not the last blow: {:.1}%, or the last blow, is asked",
                 pc(have),
                 pc(need)
             ),
@@ -187,10 +180,10 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             limit: def.max_humans as u32,
         });
     }
-    if def.own > 0 && s.own < s.own_asked(def.own) && !s.last_blow {
+    if def.own > 0 && s.own < def.own as u32 && !s.last_blow {
         return Err(Failure::OwnShare {
             have: s.own,
-            need: s.own_asked(def.own),
+            need: def.own as u32,
         });
     }
     let l = &def.lens;
@@ -349,8 +342,8 @@ mod tests {
         }
     }
 
-    /// START.md 5: a quarter of its party's damage, or the last blow; a bystander whose
-    /// squad did the work has neither. Of a party's people each is asked an equal part.
+    /// START.md 5: its part of its party's work, or the last blow; a bystander whose
+    /// squad did the work has neither. Each of a party's people is asked the same.
     #[test]
     fn a_candidate_with_its_share_or_the_last_blow_passes_and_a_bystander_does_not() {
         let def = TrialDef {
@@ -392,18 +385,18 @@ mod tests {
                 need: 250
             })
         );
-        // Two people in one party: an eighth of the party's damage of each.
+        // Two people in one party: the same is asked of each.
         let of_two = Standing {
-            own: 125,
+            own: 250,
             humans: 2,
             ..bystander
         };
         assert_eq!(judge(&def, &of_two), Ok(()));
         assert_eq!(
-            judge(&def, &Standing { own: 124, ..of_two }),
+            judge(&def, &Standing { own: 249, ..of_two }),
             Err(Failure::OwnShare {
-                have: 124,
-                need: 125
+                have: 249,
+                need: 250
             })
         );
         // The share of everybody's damage is a role's lens, not the own hand's measure:

@@ -35,15 +35,31 @@ fn dungeon() -> (Bsp, Vec3, f32, Vec<CreatureSpawn>) {
     (bsp, spawn, yaw, posts)
 }
 
+/// What the leader does once its orders are given.
+#[derive(Clone, Copy, PartialEq)]
+enum Leader {
+    /// Keeps out of sight and commands.
+    Back,
+    /// Fights with its own kit.
+    Fights,
+    /// Walks into the fight and does nothing there.
+    Stands,
+}
+
 fn run(squad: &[&str], commander: &str, fights: bool, seed: u64, max_secs: u32) -> Outcome {
+    let leader = if fights { Leader::Fights } else { Leader::Back };
+    run_as(squad, commander, leader, seed, max_secs)
+}
+
+fn run_as(squad: &[&str], commander: &str, leader: Leader, seed: u64, max_secs: u32) -> Outcome {
     let split = std::env::var("GM_FOCUS").is_err();
-    run_tuned(squad, commander, fights, seed, max_secs, None, split)
+    run_tuned(squad, commander, leader, seed, max_secs, None, split)
 }
 
 fn run_tuned(
     squad: &[&str],
     commander: &str,
-    fights: bool,
+    leader: Leader,
     seed: u64,
     max_secs: u32,
     tune: Option<&dyn Fn(&mut ContentPack)>,
@@ -58,7 +74,8 @@ fn run_tuned(
         posts,
         squad,
         commander,
-        fights,
+        fights: leader == Leader::Fights,
+        stands: leader == Leader::Stands,
         seed,
         max_secs,
         boss_health: None,
@@ -89,7 +106,15 @@ fn gate_tuning_matrix() {
             let (mut clean, mut deaths, mut resets, mut secs) = (0, 0, 0, 0);
             let seeds = 24;
             for seed in 1..=seeds {
-                let o = run_tuned(&REFERENCE, "blade", false, seed, 150, Some(&tune), split);
+                let o = run_tuned(
+                    &REFERENCE,
+                    "blade",
+                    Leader::Back,
+                    seed,
+                    150,
+                    Some(&tune),
+                    split,
+                );
                 // The gate alone: what happened before the Warden was engaged.
                 let gate = o.cleared_in("gate");
                 if gate.is_some() && o.resets == 0 {
@@ -110,72 +135,72 @@ fn gate_tuning_matrix() {
 /// The ladder's steps and the Warden, in the order a run meets them.
 const STEPS: [&str; 4] = ["gate", "hall", "antechamber", "warden"];
 
-/// The measure behind `own` (START.md 5, 15): a new character of each body, with the
-/// weapon it was given and no armour, fighting beside the three lent recruits: its share
-/// of the damage and whether the last blow was its own, per step, over seeds. Not a
-/// gate: `GM_BODIES=soldier,elder GM_SEEDS=16 cargo test -p gm-ai --test dungeon --
-/// --ignored --nocapture own_share`.
+/// The eight bodies a new character is one of.
+const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief";
+
+/// The measure behind `own` (START.md 5): a new character of each body, with the weapon
+/// it was given and no armour, beside the three lent recruits: its part of its party's
+/// work (`Standing::own`: damage dealt, healing credited, blows taken) and whether the
+/// last blow was its own, per step, over seeds; and the same of a leader who never acts,
+/// standing back and standing in the fight. Not a gate. Lines that begin with `M` are
+/// for a script: `M <who> <leader> <step> <seed> <part per mille> <last blow 0|1>
+/// <secs>`.
+///
+/// `GM_BODIES=soldier,elder GM_LEADERS=fights,stands,back GM_SEEDS=8 cargo test -p gm-ai
+/// --test dungeon -- --ignored --nocapture own_part`; `preset:blade` among the bodies
+/// is a preset's full kit.
 #[test]
 #[ignore]
-fn own_share_of_a_starter_beside_three_recruits() {
-    let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| "soldier,elder".into());
+fn own_part_of_a_starter_beside_three_recruits() {
+    let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| BODIES.into());
+    let leaders = std::env::var("GM_LEADERS").unwrap_or_else(|_| "fights".into());
     let seeds: u64 = std::env::var("GM_SEEDS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
-    for body in bodies.split(',') {
-        // Per step: runs judged, passes, by share, by the last blow, the shares.
-        let mut rows: [(u32, u32, u32, u32, Vec<u32>); 4] = Default::default();
-        let (mut done, mut deaths) = (0, 0);
-        for seed in 1..=seeds {
-            // `preset:blade`: a preset's full kit in place of a new character's.
+    for how in leaders.split(',') {
+        let leader = match how {
+            "fights" => Leader::Fights,
+            "stands" => Leader::Stands,
+            "back" => Leader::Back,
+            other => panic!("GM_LEADERS: {other:?}"),
+        };
+        for body in bodies.split(',') {
             let who = body
                 .strip_prefix("preset:")
                 .map_or_else(|| format!("body:{body}"), str::to_string);
-            let o = run(&REFERENCE, &who, true, seed, 900);
-            done += o.done as u32;
-            deaths += o.party_deaths;
-            let mut line = format!("{body} seed {seed}:");
-            for (i, step) in STEPS.iter().enumerate() {
-                let Some((_, s)) = o.standings.iter().find(|(k, _)| k == step) else {
-                    line.push_str(&format!(" {step} -"));
-                    continue;
-                };
-                let passed = o.passed(step);
-                let row = &mut rows[i];
-                row.0 += 1;
-                row.1 += passed as u32;
-                row.2 += (s.own >= 250) as u32;
-                row.3 += s.last_blow as u32;
-                row.4.push(s.own);
-                line.push_str(&format!(
-                    " {step} {:.1}%{}{} {}s",
-                    s.own as f32 / 10.0,
-                    if s.last_blow { " last" } else { "" },
-                    if passed { "" } else { " FAILED" },
-                    s.secs
-                ));
+            let (mut done, mut deaths, mut led) = (0, 0, 0);
+            for seed in 1..=seeds {
+                let o = run_as(&REFERENCE, &who, leader, seed, 900);
+                done += o.done as u32;
+                deaths += o.party_deaths;
+                led += o.passed("warden_leader") as u32;
+                let mut line = format!("{body} {how} seed {seed}:");
+                for step in STEPS {
+                    let Some((_, s)) = o.standings.iter().find(|(k, _)| k == step) else {
+                        line.push_str(&format!(" {step} -"));
+                        continue;
+                    };
+                    println!(
+                        "M {body} {how} {step} {seed} {} {} {}",
+                        s.own, s.last_blow as u8, s.secs
+                    );
+                    line.push_str(&format!(
+                        " {step} {:.1}%{} {}s",
+                        s.own as f32 / 10.0,
+                        if s.last_blow { " last" } else { "" },
+                        s.secs
+                    ));
+                }
+                println!(
+                    "{line} | done {} resets {} deaths {}",
+                    o.done, o.resets, o.party_deaths
+                );
             }
             println!(
-                "{line} | done {} resets {} deaths {} leader's trial {}",
-                o.done,
-                o.resets,
-                o.party_deaths,
-                o.passed("warden_leader")
+                "{body} {how}: {done} of {seeds} runs cleared the dungeon, {deaths} party deaths, the leader's trial passed in {led}"
             );
         }
-        for (i, step) in STEPS.iter().enumerate() {
-            let (n, passed, by_share, by_blow, shares) = &mut rows[i];
-            shares.sort_unstable();
-            let mid = shares.get(shares.len() / 2).copied().unwrap_or(0);
-            println!(
-                "{body} {step}: judged {n} of {seeds}, passed {passed}, a quarter or more {by_share}, the last blow {by_blow}, share min {:.1}% median {:.1}% max {:.1}%",
-                shares.first().copied().unwrap_or(0) as f32 / 10.0,
-                mid as f32 / 10.0,
-                shares.last().copied().unwrap_or(0) as f32 / 10.0,
-            );
-        }
-        println!("{body}: {done} of {seeds} runs cleared the dungeon, {deaths} party deaths");
     }
 }
 

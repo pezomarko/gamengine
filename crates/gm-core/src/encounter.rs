@@ -281,7 +281,7 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
-            own: pm(me.damage(), all().filter(mine).map(|e| e.damage()).sum()),
+            own: pm(me.work(), all().filter(mine).map(|e| e.work()).sum()),
             last_blow: self.last_blow() == Some(candidate),
         })
     }
@@ -463,12 +463,29 @@ mod tests {
             "its squad's blow is not its own"
         );
         // The leader's own hand: 10 of the 1000 everybody dealt (a role's lens), 10 of
-        // the 910 its party dealt (what a step's `own` asks of). The rival, alone in its
+        // the 910 its party did (what a step's `own` asks of). The rival, alone in its
         // party, has all of its own.
         let s = l.standing(1, 5).unwrap();
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
         assert_eq!((r.damage, r.own), (90, 1000));
+        // The part is work, as the loot counts it: a leader who dealt nothing and took
+        // the blows, or mended them, has done its part (and one who did neither has not).
+        let mut w = Ledger::new(0);
+        let of_party = |id| Who {
+            id,
+            party: 1,
+            owner: id,
+            human: true,
+        };
+        let (tank, healer, idle) = (of_party(1), of_party(3), of_party(4));
+        let striker = companion(2, 1);
+        w.dealt(&striker, BOSS, 600, true);
+        w.struck(&tank, 300, 300, true);
+        assert_eq!(w.healed(&healer, 1, 100), 100);
+        w.struck(&idle, 0, 0, false);
+        let part = |id| w.standing(id, 5).unwrap().own;
+        assert_eq!((part(1), part(3), part(4)), (300, 100, 0));
         // Who fought beside it: its companion, by its share of the party's damage; the
         // rival is another party.
         assert_eq!(

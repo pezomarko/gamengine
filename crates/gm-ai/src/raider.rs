@@ -114,6 +114,9 @@ pub struct Raider {
     last_order: Tick,
     /// Fight with its own kit after ordering, instead of staying back.
     pub fights: bool,
+    /// Walk into the fight after ordering and do nothing there (for measuring what an
+    /// idle body that is merely hit ends with, START.md 5); `fights` wins.
+    pub stands: bool,
     /// Against two creatures, send the tanks to the second while the rest kill the first
     /// (otherwise everybody on the first).
     pub split: bool,
@@ -134,6 +137,7 @@ impl Raider {
             clear_since: None,
             last_order: 0,
             fights: false,
+            stands: false,
             split: true,
             orders: 0,
         }
@@ -441,6 +445,9 @@ impl Raider {
                         },
                     );
                     return (input, None);
+                }
+                if self.stands {
+                    return (self.fighter.go(s, t.pos, 70.0).0, None);
                 }
                 // The leader's place is out of every creature's sight.
                 let exposed = seen.iter().any(|b| exposed_to(b));

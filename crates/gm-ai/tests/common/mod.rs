@@ -83,6 +83,8 @@ pub struct Setup<'a> {
     pub commander: &'a str,
     /// The commander joins the fight itself instead of leading from the back.
     pub fights: bool,
+    /// The commander walks into the fight and does nothing there (`Raider::stands`).
+    pub stands: bool,
     pub seed: u64,
     pub max_secs: u32,
     /// Override the health of the last post's creature (tuning runs).
@@ -227,6 +229,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         objectives(&director.nav, spawn, &posts),
     );
     raider.fights = setup.fights;
+        raider.stands = setup.stands;
     raider.split = setup.split;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
@@ -255,6 +258,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             objectives(&director.nav, spawn, &posts),
         );
         raider.fights = setup.fights;
+        raider.stands = setup.stands;
         raider.split = setup.split;
         leaders.push((second, raider));
     }

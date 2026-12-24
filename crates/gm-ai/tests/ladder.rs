@@ -112,6 +112,7 @@ fn a_second_master_counts_for_the_yard() {
         squad: &[],
         commander: "body:soldier",
         fights: true,
+        stands: false,
         seed: 3,
         max_secs: 120,
         boss_health: None,

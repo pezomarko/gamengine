@@ -45,6 +45,7 @@ fn run(together: bool, seed: u64) -> Outcome {
         squad: &SQUAD,
         commander: "blade",
         fights: false,
+        stands: false,
         seed,
         max_secs: 300,
         boss_health: None,
