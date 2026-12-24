@@ -10,7 +10,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "town  Esc menu"
+expect "Town · Esc"
 
 step the keeper's stall
 look 90

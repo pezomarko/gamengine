@@ -70,7 +70,7 @@ click Play
 
 step the first frame in the town
 wait screen game
-expect "town  Esc menu"
+expect "Town · Esc"
 shot 18-town-first-frame
 sleep 3
 shot 19-town-after-3s

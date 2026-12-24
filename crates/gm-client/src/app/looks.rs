@@ -58,6 +58,44 @@ pub(super) fn worn_overlay(
     (worn, hide, patches)
 }
 
+/// The official look a body's row names (`Look.body`, CONTENT.md 3.2), on the GPU: loaded
+/// from the bundle when first seen; nothing while it loads, for a look that names none,
+/// or for one the bundle has not.
+pub(super) fn named_look(
+    content: &mut Content,
+    active: Option<&mut Active>,
+    props: &[String],
+    look: Look,
+) -> Option<usize> {
+    let key = props.get(look.body as usize)?;
+    let active = active?;
+    let (gpu, characters, avatars) = (
+        &active.gpu,
+        &mut active.renderer.characters,
+        &mut active.avatars,
+    );
+    content.avatar_by_key(key, |model| {
+        let slot = characters.add_model(gpu, model);
+        avatars.keep_body(slot, key, model);
+        Some(slot)
+    })
+}
+
+/// The body whose cuts a body wears its armour in: that of the look its row names when
+/// that is a body's, else its own.
+pub(super) fn wearing_as(
+    content: &Content,
+    pack: Option<&ContentPack>,
+    props: &[String],
+    look: Look,
+    body: Option<u16>,
+) -> Option<String> {
+    props
+        .get(look.body as usize)
+        .and_then(|key| content.manifest.as_ref()?.avatar_by_key(key)?.body.clone())
+        .or_else(|| body_key(pack, body).map(str::to_string))
+}
+
 /// The key of a body (BODIES.md 3.1) the zone or the hub named by its index into the
 /// pack's bodies; nothing without a pack, or for a body without one.
 pub(super) fn body_key(pack: Option<&ContentPack>, body: Option<u16>) -> Option<&str> {
