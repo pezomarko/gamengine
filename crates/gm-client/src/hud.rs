@@ -45,24 +45,34 @@ struct VsOut { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32>, @
 }
 "#;
 
-pub const WHITE: [f32; 4] = [0.92, 0.92, 0.88, 1.0];
-pub const DIM: [f32; 4] = [0.62, 0.62, 0.60, 1.0];
-pub const SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.55];
-pub const RED: [f32; 4] = [0.80, 0.16, 0.12, 1.0];
-pub const GREEN: [f32; 4] = [0.25, 0.75, 0.30, 1.0];
-pub const YELLOW: [f32; 4] = [0.90, 0.75, 0.20, 1.0];
-pub const BLUE: [f32; 4] = [0.25, 0.50, 0.95, 1.0];
-pub const ORANGE: [f32; 4] = [0.95, 0.55, 0.15, 1.0];
+// The HUD's colours are the palette's (LOOK.md 2.1, `ui::theme`): bone and dim words, the
+// plate under them (nothing informational stands on a see-through ground), and the
+// signals. `RED` is a word's red (a loss, "down"); a health bar's fill is `ui::HEALTH`.
+pub const WHITE: [f32; 4] = crate::ui::palette::BONE;
+pub const DIM: [f32; 4] = crate::ui::palette::DIM;
+pub const SHADE: [f32; 4] = crate::ui::palette::PLATE;
+pub const RED: [f32; 4] = crate::ui::palette::BAD;
+pub const GREEN: [f32; 4] = crate::ui::palette::GOOD;
+pub const YELLOW: [f32; 4] = crate::ui::palette::GOLD;
+pub const ORANGE: [f32; 4] = crate::ui::palette::BAD;
 /// A picture as painted.
 pub const PLAIN: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
-/// The faces (LOOK.md 2.3): the small five-by-seven, the text face, the title face.
+/// The faces of the atlas (LOOK.md 2.3): the built-in five-by-seven (`Small`: what there
+/// is before a bundle), and the skin's six: `Text` (22 px at 1080p), `Title` (the title
+/// face, 35 px, fixed strings only), `Caption` (18 px: `ui::Style::Small`), `Head` (28
+/// px), `Big` (40 px) and `Display` (the title face at 60 px). A screen names a
+/// `ui::Style`, not one of these.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FaceId {
     #[default]
     Small = 0,
     Text = 1,
     Title = 2,
+    Caption = 3,
+    Head = 4,
+    Big = 5,
+    Display = 6,
 }
 
 /// The layers a frame's quads go to (LOOK.md 2.1), drawn in this order.
@@ -547,6 +557,16 @@ impl Hud {
     pub fn words(&self) -> FaceId {
         if self.has_face(FaceId::Text) {
             FaceId::Text
+        } else {
+            FaceId::Small
+        }
+    }
+
+    /// The face of the HUD's small print (a key's cap, a count, a second line): the
+    /// caption face at the whole scale when the atlas has it, else the built-in one.
+    pub fn small(&self) -> FaceId {
+        if self.has_face(FaceId::Caption) {
+            FaceId::Caption
         } else {
             FaceId::Small
         }

@@ -15,25 +15,30 @@ pub(super) fn hud_hurt(hud: &mut Hud, hurt: f32, w: f32, h: f32) {
     }
 }
 
-/// The names over the bodies, under everything else of the HUD: small print, a shade
-/// behind it, the health under it where it is known.
-pub(super) fn hud_tags(hud: &mut Hud, vp: glam::Mat4, tags: &[Tag], s: f32, cap: f32) {
-    let print = (s * 0.5).max(1.0);
+/// The names over the bodies, under everything else of the HUD: small print on a tag
+/// of its own (nothing is read off the world behind it), the health under it where it
+/// is known.
+pub(super) fn hud_tags(hud: &mut Hud, vp: glam::Mat4, tags: &[Tag], s: f32) {
+    let face = hud.small();
+    let (_, cap) = hud.metrics(face);
     for tag in tags {
         let Some((x, y)) = project(vp, hud.size, tag.at) else {
             continue;
         };
-        let tw = hud.width(print, &tag.name);
-        let (tx, ty) = ((x - tw * 0.5).round(), (y - (cap + 3.0) * print).round());
-        hud.print(tx + 1.0, ty + 1.0, print, [0.0, 0.0, 0.0, 0.75], &tag.name);
-        hud.print(tx, ty, print, tag.ink, &tag.name);
+        let tw = hud.width_in(face, s, &tag.name);
+        let (tx, ty) = ((x - tw * 0.5).round(), (y - (cap + 5.0) * s).round());
+        let plate = (tx - 4.0 * s, ty - 3.0 * s, tw + 8.0 * s, (cap + 6.0) * s);
+        if !hud.frame(plate.0, plate.1, plate.2, plate.3, "tag", s, hud::PLAIN) {
+            hud.rect(plate.0, plate.1, plate.2, plate.3, hud::SHADE);
+        }
+        hud.text_in(face, tx, ty, s, tag.ink, &tag.name);
         if let Some(frac) = tag.health {
-            let bw = (40.0 * print).max(tw * 0.8);
+            let bw = (40.0 * s).max(tw + 8.0 * s);
             hud.bar(
                 (x - bw * 0.5).round(),
-                y.round(),
+                (y + 2.0 * s).round(),
                 bw,
-                3.0 * print,
+                2.0 * s,
                 frac,
                 tag.ink,
             );
@@ -41,8 +46,9 @@ pub(super) fn hud_tags(hud: &mut Hud, vp: glam::Mat4, tags: &[Tag], s: f32, cap:
     }
 }
 
-/// The numbers (LOOK.md 13.8): in the title face over the head they belong to, what the
-/// own hand dealt the largest, what others dealt and healed the smallest (13.13); each
+/// The numbers (LOOK.md 13.8): over the head they belong to, what the own hand dealt in
+/// the big face, what it took in the head face, what others dealt and healed and a
+/// block in the text face (13.13), each at the whole scale: a texel is a pixel; each
 /// floats up as it fades, with a shade behind. The own hurts in the first person have no
 /// head in the frame: they fall from under the aim instead, where the eyes are.
 pub(super) fn hud_pops(
@@ -54,12 +60,7 @@ pub(super) fn hud_pops(
 ) {
     use crate::fx::Blow;
     let (w, h) = hud.size;
-    let face = if hud.has_face(hud::FaceId::Title) {
-        hud::FaceId::Title
-    } else {
-        hud.words()
-    };
-    let (_, ascent) = hud.metrics(face);
+    let has = hud.has_face(hud::FaceId::Big);
     for pop in pops {
         let own = matches!(pop.blow, Blow::Taken | Blow::Healed);
         let (x, y) = if own && first_person {
@@ -70,17 +71,21 @@ pub(super) fn hud_pops(
             };
             (x, y - pop.lift * 44.0 * s)
         };
-        let print = match pop.blow {
-            Blow::Dealt | Blow::Mended => s * 1.4,
-            Blow::Taken | Blow::Healed => s,
-            Blow::Blocked => (s * 0.6).max(1.0),
-            Blow::Seen | Blow::SeenHealed => (s * 0.7).max(1.0),
+        let face = match pop.blow {
+            _ if !has => hud.words(),
+            Blow::Dealt | Blow::Mended => hud::FaceId::Big,
+            Blow::Taken | Blow::Healed => hud::FaceId::Head,
+            Blow::Blocked | Blow::Seen | Blow::SeenHealed => hud::FaceId::Text,
         };
-        let tw = hud.width_in(face, print, &pop.text);
-        let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent * print).round());
-        let shade = [0.0, 0.0, 0.0, 0.8 * pop.ink[3]];
-        hud.text_in(face, tx + 1.0, ty + 1.0, print, shade, &pop.text);
-        hud.text_in(face, tx, ty, print, pop.ink, &pop.text);
+        let (_, ascent) = hud.metrics(face);
+        let tw = hud.width_in(face, s, &pop.text);
+        let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent * s).round());
+        // A dark line round it, as far as a dot: read over a bright wall and a dark one.
+        let shade = [0.011, 0.007, 0.005, 0.9 * pop.ink[3]];
+        for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 2.0)] {
+            hud.text_in(face, tx + dx * s, ty + dy * s, s, shade, &pop.text);
+        }
+        hud.text_in(face, tx, ty, s, pop.ink, &pop.text);
     }
 }
 
@@ -110,12 +115,10 @@ pub(super) fn hud_aim(hud: &mut Hud, w: f32, h: f32, s: f32, combo: (u32, f32)) 
 /// is the cone's angle on the screen; the magazine over the reserve bottom right, in
 /// red below half a magazine, "reloading" while the hands are at it; the scope's mask
 /// and its lines.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn hud_gun(
     hud: &mut Hud,
     c: &ClientState,
     s: f32,
-    cap: f32,
     line: f32,
     crouched: bool,
     scoped: bool,
@@ -162,12 +165,28 @@ pub(super) fn hud_gun(
     let low = (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0;
     let ink = if low { hud::RED } else { hud::WHITE };
     let text = format!("{} / {}", g.magazine, g.reserve);
-    let print = s * 2.0;
-    let tw = hud.width(print, &text);
-    // (Above the corner's "Esc menu" line.)
-    let (x, y) = (w - 16.0 - tw, h - 16.0 - line - cap * print);
-    hud.print(x + 1.0, y + 1.0, print, hud::SHADE, &text);
-    hud.print(x, y, print, ink, &text);
+    // In the big face on a plate of its own, above the corner's "Esc menu" line.
+    let face = if hud.has_face(hud::FaceId::Big) {
+        hud::FaceId::Big
+    } else {
+        hud.words()
+    };
+    let (_, big_cap) = hud.metrics(face);
+    let tw = hud.width_in(face, s, &text);
+    let (x, y) = (
+        w - 16.0 - 6.0 * s - tw,
+        h - 16.0 - line - (big_cap + 5.0) * s,
+    );
+    hud.frame(
+        x - 6.0 * s,
+        y - 5.0 * s,
+        tw + 12.0 * s,
+        (big_cap + 10.0) * s,
+        "plate",
+        s,
+        hud::PLAIN,
+    );
+    hud.text_in(face, x, y, s, ink, &text);
     if c.mover.reloading(now) {
         let word = "reloading";
         let tw = hud.width(s, word);

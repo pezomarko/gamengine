@@ -69,8 +69,8 @@ struct Block {
 
 const BLOCK_BYTES: u64 = std::mem::size_of::<Block>() as u64;
 
+/// After `render::GLOBALS_WGSL`.
 const SHADER: &str = r#"
-struct Globals { view_proj: mat4x4<f32>, params: vec4<f32> };
 struct Character {
     bones: array<mat4x4<f32>, 24>,
     scale: vec4<f32>,
@@ -96,6 +96,8 @@ struct VsOut {
     // Whether the triangle is hidden under a worn overlay (LOOK.md 6.6): the provoking
     // vertex's word for the whole triangle, so that nothing is stretched or torn.
     @location(2) @interpolate(flat) hidden: u32,
+    // The share of the map's fog between the eye and the vertex (LOOK.md 14).
+    @location(3) fog: f32,
 };
 
 @vertex fn vs_main(in: VsIn) -> VsOut {
@@ -105,13 +107,22 @@ struct VsOut {
         + character.bones[in.joints.w] * in.weights.w;
     let world = skin * vec4<f32>(in.pos.xyz * character.scale.xyz, 1.0);
     let n = normalize((skin * vec4<f32>(in.normal.xyz, 0.0)).xyz);
-    // Half-lambert against a fixed key light: shape without a lighting pass.
-    let key = normalize(vec3<f32>(0.35, 0.25, 0.9));
-    let wrap = 0.5 + 0.5 * dot(n, key);
+    // Half-lambert against the pass's key light (the map's sun in the world, the doll's
+    // own in its pass): shape without a lighting pass. The side the key does not reach
+    // takes the fill's colour (LOOK.md 14).
+    let wrap = 0.5 + 0.5 * dot(n, globals.key_dir.xyz);
+    let lit = 0.45 * globals.fill_color.rgb + 0.55 * wrap * wrap * globals.key_color.rgb;
     var out: VsOut;
     out.clip = globals.view_proj * world;
     out.uv = in.uv;
-    out.shade = character.tint.rgb * character.light.rgb * (0.45 + 0.55 * wrap * wrap);
+    var shade = character.tint.rgb * character.light.rgb * lit;
+    // A rim, where the pass asks for one: light along the body's edge as the eye sees it.
+    if (globals.rim.w > 0.0) {
+        let to_eye = normalize(globals.eye.xyz - world.xyz);
+        shade += globals.rim.rgb * pow(1.0 - max(dot(n, to_eye), 0.0), globals.rim.w);
+    }
+    out.shade = shade;
+    out.fog = fog_at(world.xyz, globals.eye.xyz, globals.params.y);
     let hide = u32(character.scale.w);
     out.hidden = (hide >> in.joints.x) & 1u;
     return out;
@@ -121,7 +132,7 @@ struct VsOut {
     if (in.hidden != 0u) { discard; }
     let albedo = textureSample(atlas, atlas_sampler, in.uv);
     if (albedo.a < 0.5) { discard; }
-    return vec4<f32>(albedo.rgb * in.shade, 1.0);
+    return vec4<f32>(mix(albedo.rgb * in.shade, globals.fog_color.rgb, in.fog), 1.0);
 }
 "#;
 
@@ -185,7 +196,9 @@ impl Characters {
         let device = &gpu.device;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("characters"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(
+                format!("{}{SHADER}", crate::render::GLOBALS_WGSL).into(),
+            ),
         });
         let block_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("character block"),
