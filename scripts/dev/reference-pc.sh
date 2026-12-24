@@ -14,13 +14,13 @@
 # Options of `run`:
 #   --bin DIR        where gm-client (and gm-tools, for the crowd's avatars) are; default target/release
 #   --tree DIR       the checkout whose assets that client draws (default: this one)
-#   --avatars DIR    the crowd wears the .gmm files of DIR (default: 100 made by gm-tools model synth)
+#   --avatars DIR    the crowd wears the .gmm files of DIR, in turn (default: 100 made by gm-tools model synth)
 #   --extra "ARGS"   more arguments for the client in every scene (a variant: "--air plain",
 #                    "--texture-tier base"), named in the table
 #   --sizes "A B"    sizes to render at; default "1920x1080" and the PC's own screen when it can be read
 #   --runs N         timed runs of each scene (default 3; the table has their medians)
 #   --wait MINUTES   how long to wait for a free GPU in all (default 60)
-#   --only NAME      one scene of the set (as named in the table), for a quick look
+#   --only NAME      the scenes of the set so named (as in the table; a shell pattern: "town, * bodies")
 #   --out DIR        where the logs and the table are kept (default target/reference-pc/TIME)
 #   --gate           exit 1 when a scene misses a budget (default: the table says so and the exit is 0)
 # Environment: GM_REFERENCE_PC (default pezo@192.168.1.41), POLL (seconds between looks at a
@@ -227,7 +227,8 @@ pc_run() { # stamp runs wait_seconds cache_mb only extra sizes...
   for s in "${SCENES[@]}"; do
     n=$((n + 1))
     IFS='|' read -r name map kind start frames <<<"$s"
-    [[ -z "$only" || "$only" == "$name" ]] || continue
+    # shellcheck disable=SC2053
+    [[ -z "$only" || "$name" == $only ]] || continue
     for size in "${sizes[@]}"; do
       while :; do
         busy=""
@@ -321,7 +322,7 @@ for key in order:
     last = timed[-1]
     drawn = []
     if last[16]: drawn.append(f"{last[16]} models, {int(last[17] or 0):,} triangles")
-    if len(last) > 22 and last[21]: drawn.append(f"scenery in the last frame: {last[21]} props, {int(last[22] or 0):,} triangles")
+    if len(last) > 22 and last[21]: drawn.append(f"scenery in the last frame: {last[21]} props drawn, {int(last[22] or 0):,} triangles")
     bodies = f" ({'; '.join(drawn)})" if drawn else ""
     adapters = {r[4] for r in runs}
     bad = []
@@ -398,9 +399,9 @@ run() {
       touch "$avatars/.stamp"
     fi
   fi
-  (($(find "$avatars" -maxdepth 1 -name '*.gmm' | wc -l) >= AVATARS)) || die "fewer than $AVATARS .gmm files in $avatars"
+  (($(find "$avatars" -maxdepth 1 -name '*.gmm' | wc -l) >= 1)) || die "no .gmm file in $avatars"
 
-  echo "copying the client, its assets and $AVATARS avatars to $PC:gm-reference ..."
+  echo "copying the client, its assets and the crowd's avatars to $PC:gm-reference ..."
   send_self
   # Fixed places of ours on the PC; --delete only inside them.
   rsync -a --delete -R assets/built assets/maps/built assets/textures "$PC:gm-reference/build/" || die "rsync of the assets failed"

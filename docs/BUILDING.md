@@ -897,7 +897,106 @@ the lowest of the runs is the nearest to the machine alone. `process_cpu_ms_avg`
 processor time the frames were given, whoever else wanted the processor, and is the figure
 to compare two builds by.
 
-MEASURED-PLACEHOLDER
+### Measured there (2026-12-24, main `aa2c79c8`: the air, the tiles, the 9,000-triangle bodies, the scenery drawn)
+
+The first sitting on a quiet machine (load 0.7 to 1.3 of four threads; the owner's desktop
+held 0.8 to 1.0 GB of the GPU's memory and up to 16 % of the GPU), five timed runs a scene,
+the release client of the scenery's branch as it merged (`f013c8804ca5`, 11,010,776 bytes):
+
+| Scene | Size | fps | Frame ms: mean | median | p99 (the runs' lowest to highest) | max | Peak RSS MB |
+|---|---|---|---|---|---|---|---|
+| town, arrival (35 props drawn) | 1920×1080 | 2,388 | 0.42 | 0.41 | 0.77 (0.54 to 0.79) | 2.45 | 156.6 |
+| | 2560×1440 | 1,502 | 0.67 | 0.62 | 1.10 (0.95 to 1.19) | 2.57 | 156.6 |
+| town, the Square (18 props) | 1920×1080 | 2,349 | 0.43 | 0.41 | 0.69 (0.62 to 0.90) | 2.48 | 156.6 |
+| | 2560×1440 | 1,493 | 0.67 | 0.65 | 1.13 (1.00 to 1.21) | 3.36 | 156.6 |
+| dungeon, the Hall (14 props) | 1920×1080 | 2,494 | 0.40 | 0.38 | 0.66 (0.55 to 0.93) | 2.36 | 152.8 |
+| | 2560×1440 | 1,476 | 0.68 | 0.64 | 1.06 (1.01 to 1.15) | 2.67 | 152.8 |
+| dungeon, the Warden's Chamber (8 props) | 1920×1080 | 2,564 | 0.39 | 0.36 | 0.68 (0.51 to 0.97) | 2.75 | 152.8 |
+| | 2560×1440 | 1,697 | 0.59 | 0.56 | 0.97 (0.77 to 1.27) | 2.48 | 152.8 |
+| town, 48 bodies (401,472 triangles of bodies) | 1920×1080 | 732 | 1.37 | 1.34 | 2.05 (1.98 to 4.93) | 3.39 | 170.0 |
+| | 2560×1440 | 536 | 1.87 | 1.85 | 2.79 (2.51 to 3.34) | 4.97 | 170.7 |
+| town, 100 bodies (836,400 triangles of bodies) | 1920×1080 | 368 | 2.72 | 2.69 | 3.51 (3.31 to 4.73) | 5.74 | 171.9 |
+| | 2560×1440 | 319 | 3.13 | 3.14 | 4.09 (3.84 to 7.37) | 7.32 | 173.5 |
+| **Budget** | | **≥ 60** | (16.7) | | **≤ 16** | | **≤ 209.7** (200 MiB) |
+
+Every scene is inside every budget: the bare maps by forty times, a hundred bodies at the
+triangle ceiling by six in the mean and four in the 99th percentile. The process holds
+200 MiB of the GPU's 6 GB in every scene (the driver gives memory in blocks; the models of
+a hundred bodies are 87.8 MB of it by the client's own count). The budget with the least
+room is memory: 174 MB of 200 MiB with a hundred bodies. (The same town is 124 to 131 MB on
+the build machine's iGPU, LOOK.md 14.4 and `budgets.toml [art]`: NVIDIA's driver maps some
+25 MB more into the process.)
+
+What costs what, on that quiet machine, as the median frame in milliseconds at 1920×1080
+(one variant a sitting, five runs each; the default twice, to show what a sitting varies by):
+
+| | As main | again | `--no-scenery` | `--air plain` | `--texture-tier base` | at 320×180 | at 2560×1440 |
+|---|---|---|---|---|---|---|---|
+| town, arrival | 0.405 | 0.404 | 0.371 | 0.434 | 0.393 | 0.132 | 0.618 |
+| town, the Square | 0.411 | 0.406 | 0.355 | 0.415 | 0.391 | 0.161 | 0.647 |
+| dungeon, the Hall | 0.384 | 0.390 | 0.349 | 0.396 | 0.380 | 0.140 | 0.644 |
+| dungeon, the Warden's Chamber | 0.362 | 0.364 | 0.343 | 0.358 | 0.375 | 0.124 | 0.556 |
+| town, 48 bodies | 1.340 | 1.286 | 1.239 | 1.313 | 1.296 | 1.092 | 1.853 |
+| town, 100 bodies | 2.694 | 2.668 | 2.511 | 2.667 | 2.623 | 2.185 | 3.141 |
+
+- **The size of the picture** is most of a bare frame: 0.13 ms at 320×180, 0.40 at
+  1920×1080, 0.62 at 2560×1440, which is 0.13 ms and then 0.13 ms a million pixels. That
+  part is the GPU filling the screen (the tiles with 8× anisotropy, the lightmap, the fog
+  and the sky by pixel), and at his screens' own size it is three quarters of the frame.
+- **The air** (LOOK.md 14): by pixel or by vertex is within 0.03 ms, in either direction
+  (0.36 to 0.43 both ways). It costs this GPU nothing that can be measured.
+- **The tiles** (LOOK.md 15): 512 or 256 a side is 0.01 to 0.02 ms, in either direction,
+  and 3 MB of process memory (156.6 against 153.6 MB in the town).
+- **The scenery** (LOOK.md 16; 8 to 35 props drawn in these views, 10,269 to 44,723
+  triangles, 3 to 19 draws): 0.02 to 0.06 ms a frame on the bare scenes.
+- **A body** at the ceiling is 20 microseconds whatever the size of the picture (a hundred:
+  2.19 ms at 320×180 against 0.13 bare), and a hundred of them are most of their frame
+  (2.3 of 2.7 ms at 1920×1080).
+
+**The raised ceiling.** A hundred bodies wearing the eight official bodies in turn, the
+bodies of before the campaign (`76f3ba0`: 344,628 triangles in the frame) against today's
+(876,479), the same client, town and sitting, five runs each:
+
+| Median frame, ms (fps of the mean) | Before: 3,446 triangles a body | Today: 8,765 | |
+|---|---|---|---|
+| 100 bodies, 1920×1080 | 2.03 (474) | 2.63 (380) | +0.60 ms |
+| 100 bodies, 320×180 | 1.74 | 2.05 | +0.31 ms |
+| 48 bodies, 1920×1080 | 1.19 (828) | 1.30 (741) | +0.11 ms |
+| 48 bodies, 320×180 | 0.90 | 1.05 | +0.15 ms |
+
+Two and a half times the triangles are three tenths more frame with a hundred bodies in
+view and a tenth more with 48: 0.6 ms of the 16.7 a frame has. The 1060 and the A10 have
+no objection to the ceiling.
+
+SPLIT-PLACEHOLDER
+
+**While he works on it.** Most of the day the machine is not quiet: Maven builds, a
+camera's stream through ffmpeg, a browser, load 4 to 9.6 on four threads. Measured in that
+state the same morning (three runs a scene, main `9f689165` and `aa2c79c8`): the bare
+scenes' median frames 0.38 to 0.71 ms with 99th percentiles of 0.7 to 7 ms; a hundred bodies
+2.9 to 3.5 ms in the median, 3.3 to 4.5 in the mean, and a 99th percentile anywhere from 5
+to 33 ms, with single frames of 76 ms. That is the benches' `nice 19` standing behind his
+compiler, not the renderer: the machine quiet an hour later is the table above. A game he
+plays runs at his own priority and shares the four threads as an equal; what that does to
+a fight is not measured by a bench (see what is not measured, below).
+
+**Not measured**, and what would measure it: the frame of the game as played (the HUD and
+the screens, a zone's effects, the wire, the sound thread, presentation to his 60 Hz
+screens): a bench with a window needs his display. A recorded fight replayed without one
+(`--replay FILE.gmr --headless` draws the bodies, the effects and the replay's HUD) is the
+next scene to add to the set. The old ceiling with a hundred *distinct* models (the gate's
+generator makes only today's 8,364 triangles; the comparison above cycles eight bodies).
+The browser builds on that GPU. Loading: the time from the program's start to the first
+frame, which is where a slow processor shows.
+
+**A nightly run** needs: the PC on at that hour and reachable (nothing wakes it); a timer on
+the build machine or a self-hosted runner there, since GitHub's runners cannot reach the
+PC (`MAX_LOAD=1.5 scripts/dev/reference-pc.sh run --bin … --tree … --wait 120 --gate`,
+with the shared release client of main); a place outside the repository where each night's
+`results.tsv` is kept, and a rule to compare with (the median frame or `process_cpu_ms_avg`
+a fifth over the median of the last seven nights; the 99th percentile against 16 ms only
+means something on a quiet machine, which `MAX_LOAD` waits for and may not get: exit 3 is
+"not measured", not a failure); and the owner's word that his nights are ours.
 
 ## Where the long code went (2026-10-15)
 
