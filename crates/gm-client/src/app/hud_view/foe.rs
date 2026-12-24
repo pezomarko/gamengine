@@ -62,9 +62,14 @@ fn matchup(t: &TargetFacts) -> bool {
 /// of its side's colour, its name, its health as numbers beside the name and a bar under
 /// it; of a foe its elements by picture and name, what it is weak to and (a wide frame)
 /// what it shrugs off, as pictures; of anybody else what it is, in words.
-pub(super) fn hud_target<C: HudCanvas>(ui: &mut Ui<'_, C>, t: &TargetFacts, layout: &HudPlaces) {
+/// `plate`: where (`target_plate`).
+pub(super) fn hud_target<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    t: &TargetFacts,
+    layout: &HudPlaces,
+    plate: Rect,
+) {
     let s = ui.scale;
-    let plate = target_plate(ui, t, layout);
     ui.plate(plate);
     let (face, x, right) = target_words(t, layout);
     if face {

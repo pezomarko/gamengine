@@ -276,7 +276,7 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
             &[
                 ("name", mate.name.as_str().into()),
                 ("role", mate.role.as_str().into()),
-                ("does", does.as_str().into()),
+                ("order", does.as_str().into()),
             ],
         ),
     };

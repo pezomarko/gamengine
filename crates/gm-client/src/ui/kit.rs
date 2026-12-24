@@ -55,7 +55,7 @@ pub struct CellView<'v> {
 }
 
 /// The band under a cell's note: dark enough for small print over any picture.
-const NOTE: [f32; 4] = [0.045, 0.032, 0.024, 0.94];
+const NOTE: [f32; 4] = [0.011, 0.007, 0.005, 0.92];
 
 /// What a kit button looks like, and its pieces by state (at rest, hot, down, off).
 #[derive(Clone, Copy)]

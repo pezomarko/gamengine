@@ -374,7 +374,7 @@ were "at your side" while they fought the Warden a room away. `SquadEntry::doing
 47) carries what the companion's own mind decided this moment, and the row words it, the first
 that holds:
 
-| The zone and the snapshot | The row (`squad.*`, `order.*`) |
+| The zone and the snapshot | The row (`order.*`) |
 |---|---|
 | its health is 0 | "Down", in red |
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |

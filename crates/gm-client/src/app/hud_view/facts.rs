@@ -293,16 +293,16 @@ pub(super) fn does(
 ) -> String {
     let who = |line: W, id: u32| say(line, &[("who", whom(id).as_str().into())]);
     match doing {
-        Doing::Fight(id) => who(W::SquadFights, id),
-        Doing::Heal(id) if Some(id) == me => w(W::SquadHealsYou).to_string(),
-        Doing::Heal(id) if id == seen.id => w(W::SquadHealsSelf).to_string(),
-        Doing::Heal(id) => who(W::SquadHeals, id),
-        Doing::Wait(_) => w(W::SquadWaits).to_string(),
+        Doing::Fight(id) => who(W::OrderFights, id),
+        Doing::Heal(id) if Some(id) == me => w(W::OrderHealsYou).to_string(),
+        Doing::Heal(id) if id == seen.id => w(W::OrderHealsSelf).to_string(),
+        Doing::Heal(id) => who(W::OrderHeals, id),
+        Doing::Wait(_) => w(W::OrderWaits).to_string(),
         Doing::Hold => w(W::OrderHold).to_string(),
         Doing::Move => w(W::OrderMove).to_string(),
         Doing::Follow if seen.beside => w(W::OrderFollow).to_string(),
         Doing::Follow => say(
-            W::SquadFollows,
+            W::OrderFollows,
             &[("dist", num::metres(seen.dist).as_str().into())],
         ),
     }

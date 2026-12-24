@@ -69,6 +69,15 @@ pub(super) fn judge(
 }
 
 impl BodySide {
+    /// The glow round the feet of the Classic style's target (MODES.md 5.5).
+    pub(crate) fn glow(self) -> [f32; 3] {
+        match self {
+            BodySide::Foe => [1.0, 0.3, 0.2],
+            BodySide::Friend => [0.45, 0.70, 1.0],
+            BodySide::Neutral => [0.93, 0.90, 0.82],
+        }
+    }
+
     /// What its health is drawn in, over a head and in the frame of the one fought.
     pub(crate) fn health_ink(self) -> [f32; 4] {
         match self {

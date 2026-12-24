@@ -840,7 +840,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 top: 0.0,
                 over: &toast,
             };
-            let still = plates(&ui, &facts, &layout, &view);
+            let still = plates(&ui, &facts, &layout, &view).all;
             let free = |r: Rect, what: &str| {
                 for p in &still {
                     assert!(apart(r, *p), "{what} {r:?} on {p:?} at {size:?}");

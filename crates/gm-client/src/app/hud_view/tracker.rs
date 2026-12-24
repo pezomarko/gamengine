@@ -8,16 +8,16 @@ const PAD: (f32, f32, f32) = (9.0, 6.0, 7.0);
 /// many it is, what to do, the own part of the trial under way against what the trial
 /// asks, what the pass earns, where it is and how far, and the journey map's key. As
 /// high as its content (`tracker_height`: no dry run, which would compile the toolkit's
-/// drawing a second time for a canvas that draws nothing). Returns its bottom edge.
+/// drawing a second time for a canvas that draws nothing): `plate`, by `tracker_plate`.
+/// Returns its bottom edge.
 pub(super) fn hud_tracker<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     t: &TrackerFacts,
     keys: (gm_core::vocab::Mode, Platform),
-    layout: &HudPlaces,
+    plate: Rect,
 ) -> f32 {
-    let plate = tracker_plate(ui, t, layout);
     ui.paper(plate);
-    let foot = tracker_body(ui, t, keys, layout.touch, plate);
+    let foot = tracker_body(ui, t, keys, ui.touch, plate);
     debug_assert!(
         (foot + PAD.2 * ui.scale - (plate.y + plate.h)).abs() < 1.0,
         "the tracker ends at {foot} on a paper {plate:?}"

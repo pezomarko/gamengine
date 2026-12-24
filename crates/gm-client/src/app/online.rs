@@ -2502,7 +2502,7 @@ impl App {
     }
 
     /// The frame's effects drawn, the RPG mode's marks (MODES.md 5.5: where the body is
-    /// going, and a ring under its target), the numbers over the bodies, and the facings
+    /// going, and a glow round its target's feet in its side's colour), the numbers over the bodies, and the facings
     /// of the bodies no longer in sight forgotten.
     fn marks(&mut self, predicted: &Predicted, seen: &Seen) {
         if let Some(o) = self.online.as_mut() {
@@ -2526,9 +2526,15 @@ impl App {
                 && let Some(e) = seen.others.iter().find(|e| e.id == t)
             {
                 let feet = e.pos + Vec3::Z * Hull::Player.mins().z;
+                let team = match e.spawn {
+                    SpawnInfo::Player { team, .. } => team,
+                    _ => 0,
+                };
+                let side = self.online.as_ref().map(|o| side_of(o, t, team));
+                let [r, g, b] = side.unwrap_or_default().glow();
                 self.scene
                     .fx
-                    .wall(feet, 20.0, 4.0, [1.0, 0.3, 0.2, 0.7], [1.0, 0.3, 0.2, 0.0]);
+                    .wall(feet, 20.0, 4.0, [r, g, b, 0.7], [r, g, b, 0.0]);
             }
         }
         self.scene.effects.end();

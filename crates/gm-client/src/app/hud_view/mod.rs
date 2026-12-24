@@ -193,13 +193,13 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let way = facts
         .goal
         .as_ref()
-        .and_then(|goal| goal_in_frame(ui, vp, goal, &still));
+        .and_then(|goal| goal_in_frame(ui, vp, goal, &still.all));
     let marks = way
         .as_ref()
         .map_or_else(Vec::new, |(mark, words, _)| vec![*mark, *words]);
-    hud_tags(ui, vp, view.tags, &marks, &still);
+    hud_tags(ui, vp, view.tags, &marks, &still.all);
     if let Some(goal) = &facts.goal {
-        hud_goal(ui, vp, goal, way, &still);
+        hud_goal(ui, vp, goal, way, &still.all);
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
@@ -212,10 +212,10 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     hud_own(ui, own, &layout);
     hud_squad(ui, &facts.squad, &layout);
     if let Some(target) = &facts.target {
-        hud_target(ui, target, &layout);
+        hud_target(ui, target, &layout, still.target);
     }
     if let Some(tracker) = &facts.tracker {
-        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), &layout);
+        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), still.tracker);
         layout.under_tracker(bottom);
     }
     if facts.commanding {

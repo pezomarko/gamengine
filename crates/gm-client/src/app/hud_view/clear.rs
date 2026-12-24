@@ -63,6 +63,16 @@ pub(super) fn slid(
     best.map(|(_, to)| to)
 }
 
+/// The plates that stand still this frame, measured once before any is drawn.
+#[derive(Default)]
+pub(super) struct Still {
+    /// The plate of the one fought, and the tracker's paper: as high as what they say.
+    pub target: Rect,
+    pub tracker: Rect,
+    /// All of them.
+    pub all: Vec<Rect>,
+}
+
 /// The plates that stand still this frame (LOOK.md 3.7), before any of them is drawn: the
 /// HUD's own, a finger's buttons, and what the frame before had up of what the game says
 /// (`HudView::over`). What follows the world, the names over the heads and the way's
@@ -72,9 +82,13 @@ pub(super) fn plates<C: HudCanvas>(
     facts: &HudFacts,
     layout: &HudPlaces,
     view: &HudView<'_>,
-) -> Vec<Rect> {
+) -> Still {
     let s = ui.scale;
-    let mut out: Vec<Rect> = view.over.to_vec();
+    let mut still = Still {
+        all: view.over.to_vec(),
+        ..Still::default()
+    };
+    let out = &mut still.all;
     out.extend(
         view.touch
             .buttons
@@ -86,12 +100,18 @@ pub(super) fn plates<C: HudCanvas>(
         out.push(ammo_plate(ui, gun, layout).0);
     }
     if facts.own.is_none() {
-        return out;
+        return still;
     }
     out.push(layout.own);
     out.extend(squad_plate(facts.squad.len(), layout));
-    out.extend(facts.target.as_ref().map(|t| target_plate(ui, t, layout)));
-    out.extend(facts.tracker.as_ref().map(|t| tracker_plate(ui, t, layout)));
+    if let Some(t) = &facts.target {
+        still.target = target_plate(ui, t, layout);
+        out.push(still.target);
+    }
+    if let Some(t) = &facts.tracker {
+        still.tracker = tracker_plate(ui, t, layout);
+        out.push(still.tracker);
+    }
     // The bar with its key caps and its names, as one.
     if let (Some(first), Some(last)) = (layout.cells.first(), layout.cells.last()) {
         let (left, top) = (first.x - 6.0 * s, first.y - 5.0 * s);
@@ -103,7 +123,7 @@ pub(super) fn plates<C: HudCanvas>(
             foot - top,
         ));
     }
-    out
+    still
 }
 
 /// A name's plate clear of the plates that stand still (`still`), and of `others`, by the
