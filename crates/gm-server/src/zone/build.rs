@@ -264,7 +264,8 @@ impl Run {
                 "build set"
             );
             // The reading after the change, unless the body has a newer one (it keeps
-            // what it carries either way: `apply_build` wiped nothing).
+            // what it carries either way: `apply_build` wiped nothing). What the
+            // reading puts into the hands is no reload either.
             if let Some(reading) = reading
                 && self
                     .hub_slots
@@ -272,6 +273,7 @@ impl Run {
                     .is_some_and(|slot| reading.seq > slot.gear_seq)
             {
                 self.take_reading(body, character, &reading);
+                self.keep_rounds(body);
             }
             Ok(())
         });
