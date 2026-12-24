@@ -573,6 +573,10 @@ struct HubSlot {
     /// Its first blow was reported to the hub from here (the trial `arrival`): the
     /// reading that carries the pass is on its way.
     arrival_reported: bool,
+    /// The number of the build the rite's card last showed this body (START.md 3.2):
+    /// what its bind names, so that the hub fixes the build that was shown or nothing.
+    /// None: no card was shown to it here.
+    rite_card: Option<u64>,
     /// The rounds in each firearm this body had in a hand when its build changed, by
     /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
     /// a change of mode takes out of the hands and another brings back has no more rounds

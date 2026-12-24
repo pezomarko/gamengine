@@ -117,7 +117,7 @@ mod tests {
         // client's to word (`said.kicked_bad`).
         let transport = ["malformed datagrams", "character joined again"];
         for file in [
-            "market", "smithy", "social", "conduct", "step", "shrine", "build", "arrivals",
+            "market", "smithy", "social", "conduct", "step", "shrine", "build", "arrivals", "rite",
         ] {
             let source = std::fs::read_to_string(zone.join(format!("{file}.rs"))).unwrap();
             // (A file's own tests say what they like.)

@@ -21,13 +21,12 @@ pub(super) struct Hello {
 /// The rite (START.md 3.2): the trial that binds a build and opens the arena. An act,
 /// never a zone's report.
 const RITE: &str = gm_net::control::RITE;
-/// The Warden's fall: the trial after which the rite may be performed.
-const WARDEN: &str = gm_net::control::WARDEN;
 
 /// `HubRequest::Trial`: a zone reports a pass. The pass is one transaction (the trial's
-/// row; at a stage's first pass its reward; at the Warden's fall, until the rite is an
-/// act, the Essence's waking), and it is on the books when this answers: a zone tells
-/// its player only then, and repeats a report that was not answered.
+/// row; at a stage's first pass its reward), and it is on the books when this answers: a
+/// zone tells its player only then, and repeats a report that was not answered. The
+/// Warden's fall writes `warden` and nothing else: it binds nobody and wakes nothing
+/// (the rite does both, at an altar: `rite.rs`).
 pub(super) async fn trial(
     hub: &Arc<Hub>,
     auth: &ConnAuth,
@@ -64,20 +63,9 @@ pub(super) async fn trial(
             "{trial:?} is not a trial of the map {map:?}"
         )));
     }
-    // Until the rite is an act of its own (START.md 3.2: the altar, the card, the bind),
-    // the Essence still wakes at the Warden's fall, in the weapon in hand (SKILLS.md 4).
-    // The Warden's fall binds nobody. The bind takes the waking away from here.
-    let wakes = trial == WARDEN;
     let passed = hub
         .econ
-        .pass_trial(
-            character,
-            &trial,
-            &zone,
-            secs,
-            |t| super::ammo_of(hub, t),
-            |t| wakes.then(|| super::form_of(hub, t)).flatten(),
-        )
+        .pass_trial(character, &trial, &zone, secs, |t| super::ammo_of(hub, t))
         .await
         .map_err(super::econ_err)?;
     hub.db
@@ -96,17 +84,12 @@ pub(super) async fn trial(
             )
             .await;
     }
-    if let Some(form) = &passed.woke {
-        hub.db
-            .log(&zone, "essence", &format!("{character} {form}"))
-            .await;
-    }
     // A stage of the journey opens a cell of the kit at once (SKILLS.md 5) and moves
     // where the character stands (START.md 5), and its pay is in the bag: the zone that
     // reported it takes the reading with the answer (so its player is told the verdict
     // first and what it opened after); a zone the character has gone on to is told.
     let mut gear = None;
-    if hub.cfg.content.stage_of(&trial).is_some() || passed.woke.is_some() {
+    if hub.cfg.content.stage_of(&trial).is_some() {
         if hub.db.zone_of(character).await?.as_ref() == Some(&zone) {
             gear = hub
                 .econ

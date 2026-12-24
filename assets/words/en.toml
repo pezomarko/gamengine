@@ -3024,6 +3024,26 @@ text = "That weapon is no longer with you."
 text = "That weapon is up for sale at your stall. Take it back first."
 [said.rite_done]
 text = "You are bound already."
+[said.rite_not_ready]
+text = "You are not ready for the Rite. Finish {stage} first."      # a stage before the Rite is not passed (the Warden has rite_warden_stands)
+[said.rite_build_changed]
+text = "Your build changed since the altar showed it. Look at the altar again."
+[said.rite_build_bought]
+text = "This build holds skills nobody may choose. It cannot be bound."   # abilities slotted by hand (a preset's): what a change of build refuses too
+[said.rite_no_form]
+text = "That weapon holds no Essence. Bind without one, or choose one that does."
+[said.rite_offered]
+text = "That weapon is offered in a trade. Take it back first."
+[said.rite_essence_awake]
+text = "Your Essence is awake already. Bind without choosing a weapon."
+[said.rite_no_card]
+text = "Look at the altar before you bind."                       # a Bind no card came before (a client never sends one)
+[said.rite_late]
+text = "No answer yet. You are told when the Rite is done."        # the answer to a Bind is late; it is still waited for
+[said.rite_late_refused]
+text = "The Rite was not performed."                              # the late answer was a refusal; its own sentence follows
+[said.rite_no_answer]
+text = "The altar did not answer. Look at it again to see whether you are bound."
 [said.practice_wear]
 text = "Put the practice weapon back on the rack first."
 # The practice ground's refusals (gm-server zone/practice.rs; START.md 3.3) and what a

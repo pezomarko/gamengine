@@ -3,8 +3,12 @@
 //! and the lint of machine language have one file to read. The zone passes them to the
 //! client as they are.
 
+use gm_core::build::ContentPack;
 use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault};
+use gm_net::control::WARDEN;
 use gm_words::{W, say, w};
+
+use crate::rite::Refused;
 
 /// What is wrong with a new account's name (HUB.md 4), in the words table's sentences.
 pub fn account(fault: AccountFault) -> String {
@@ -24,8 +28,6 @@ pub fn account(fault: AccountFault) -> String {
     }
 }
 
-/// A request of the journey this build of the hub does not do yet.
-pub const NOT_BUILT: &str = "that is not built yet";
 /// `SetBuild` for a character the rite has bound: `HubError::Bound`'s own words.
 pub const BOUND: &str = "your build was bound at the rite and cannot change";
 /// `SetBuild` that would change the body.
@@ -36,19 +38,33 @@ pub const NOTHING_BOUGHT: &str =
     "nothing is bought: a build is its points, its elements and its mode";
 /// `SetBuild` for a character made of a preset (a bot's): it has no body.
 pub const NO_BODY: &str = "this character has no body of its own: its build is a preset's";
-/// The rite, before the Warden has fallen to the character.
-pub const WARDEN_STANDS: &str = "the Warden still stands: the rite is for those who felled it";
-/// The rite, with a weapon that is not in the character's inventory.
-pub const NOT_CARRIED: &str = "that weapon is not with you";
-/// The rite, with a weapon that takes no form.
-pub const NO_FORM: &str =
-    "that weapon holds no Essence: bind without one, or bring a weapon that does";
-/// The rite, with a weapon listed at a stall or offered in a trade.
-pub const LISTED: &str = "it is listed or offered: take it back first";
-/// The rite, performed already.
-pub const RITE_DONE: &str = "the rite is done: nothing is redone";
 /// A zone reporting the rite as a trial it judged.
 pub const RITE_IS_AN_ACT: &str = "the rite is performed at an altar, not reported";
+
+/// Why the rite was not performed (START.md 3.2), as the player reads it, from the
+/// words table: `None` for what is no sentence of the rite's (the character plays
+/// elsewhere by now; a fault of the hub's own). A stage is named as the pack names it.
+pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
+    Some(match why {
+        Refused::Elsewhere | Refused::Other(_) => return None,
+        // The commonest way to be early has its own sentence.
+        Refused::Stage(trial) if trial == WARDEN => w(W::SaidRiteWardenStandsText).into(),
+        Refused::Stage(trial) => {
+            let stage = pack
+                .stage_of(trial)
+                .map_or(trial.as_str(), |(_, stage)| stage.name.as_str());
+            say(W::SaidRiteNotReadyText, &[("stage", stage.into())])
+        }
+        Refused::BuildChanged => w(W::SaidRiteBuildChangedText).into(),
+        Refused::Bought => w(W::SaidRiteBuildBoughtText).into(),
+        Refused::Done => w(W::SaidRiteDoneText).into(),
+        Refused::Awake => w(W::SaidRiteEssenceAwakeText).into(),
+        Refused::NotCarried => w(W::SaidRiteWeaponGoneText).into(),
+        Refused::Listed => w(W::SaidRiteForSaleText).into(),
+        Refused::Offered => w(W::SaidRiteOfferedText).into(),
+        Refused::NoForm => w(W::SaidRiteNoFormText).into(),
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -60,7 +76,7 @@ mod tests {
     fn the_swept_files_say_only_what_the_table_says() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let sql = ["select ", "insert ", "update ", "delete ", "with "];
-        for file in ["party.rs"] {
+        for file in ["party.rs", "rite.rs"] {
             let source = std::fs::read_to_string(src.join(file)).unwrap();
             let code: String = source
                 .lines()
