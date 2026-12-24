@@ -631,7 +631,8 @@ pub enum NameAnswer {
 
 pub type ItemId = i64;
 
-/// What a character may ask of the economy (ECONOMY.md). Every op is one transaction.
+/// What may be asked of the economy for a character (ECONOMY.md). Every op is one
+/// transaction. A session is taken those a player has (`is_a_players`) and no other.
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub enum EconOp {
     Inventory,

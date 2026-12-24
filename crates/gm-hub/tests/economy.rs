@@ -1707,7 +1707,10 @@ async fn a_stage_pays_its_reward_once() {
         .await
         .unwrap();
     assert!(!again.first);
-    assert_eq!(again.paid, yard.paid, "what the first pass paid, not paid again");
+    assert_eq!(
+        again.paid, yard.paid,
+        "what the first pass paid, not paid again"
+    );
     assert_eq!(coin(&econ, me).await, 30);
     let secs: i32 =
         sqlx::query_scalar("select secs from trials where character_id = $1 and trial = 'yard'")
@@ -2090,6 +2093,43 @@ async fn a_changed_count_takes_the_trade_before_the_stack() {
             .unwrap_or_else(|e| panic!("{what} holds the stack and waits for the trade: {e}"));
         changing.rollback().await.unwrap();
         assert_eq!(moving.await.unwrap(), Ok(()), "{what}");
+    }
+    sound(&econ).await;
+}
+
+/// A stack may be in more than one open trade (its last owner's beside its owner's), and
+/// two characters' stacks in the same ones: their counts change at once, and nobody is told
+/// `busy`, for the trades are taken ascending.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn stacks_in_the_same_trades_change_at_once_without_a_deadlock() {
+    let Some(econ) = stacked().await else { return };
+    let mut who = Vec::new();
+    for _ in 0..4 {
+        let c = player(&econ, 0).await;
+        who.push((c, econ.grant_stack(c, "kit", 2).await.unwrap()));
+    }
+    for (i, a) in who.iter().enumerate() {
+        for b in who.iter().skip(i + 1) {
+            for (one, other) in [(a, b), (b, a)] {
+                let t = econ.trade_open(one.0, other.0).await.unwrap();
+                econ.trade_offer_item(t, other.0, other.1).await.unwrap();
+                econ.trade_offer_item(t, one.0, one.1).await.unwrap();
+            }
+        }
+    }
+    let mut tasks = Vec::new();
+    for (me, kits) in who {
+        let e = econ.clone();
+        tasks.push(tokio::spawn(async move {
+            for _ in 0..40 {
+                e.grant_stack(me, "kit", 1).await?;
+                e.consume(me, kits, 1).await?;
+            }
+            Ok::<(), EconError>(())
+        }));
+    }
+    for t in tasks {
+        assert_eq!(t.await.unwrap(), Ok(()));
     }
     sound(&econ).await;
 }

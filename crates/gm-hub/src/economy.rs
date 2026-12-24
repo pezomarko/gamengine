@@ -1096,7 +1096,9 @@ pub(crate) async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), 
 /// or merged. The open trades they are offered in lose their accepts, as at any change of
 /// an offer: an accept was given to a count (ECONOMY.md 6). Called with the holders
 /// locked, which holds those rows and their counts still, and before the lock on an
-/// item's row: trades before items, the lock order of a trade's commit.
+/// item's row: trades before items, the lock order of a trade's commit; and the trades
+/// ascending, for a stack may be in more than one (one its last owner offered, and its
+/// owner's own).
 pub(crate) async fn recount_offers(
     tx: &mut Tx<'_>,
     holders: &[i64],
@@ -1104,8 +1106,9 @@ pub(crate) async fn recount_offers(
 ) -> Result<(), EconError> {
     sqlx::query(
         "update trades set a_accepted = false, b_accepted = false, changed_at = now(), version = version + 1 \
-         where state = 'open' and id in (select t.trade_id from trade_items t \
-         join items i on i.id = t.item_id where i.holder_id = any($1) and i.template = $2)",
+         where id in (select id from trades where state = 'open' and id in (select t.trade_id \
+         from trade_items t join items i on i.id = t.item_id \
+         where i.holder_id = any($1) and i.template = $2) order by id for update)",
     )
     .bind(holders)
     .bind(template)
@@ -1941,10 +1944,9 @@ impl Economy {
             )));
         }
         let last = have.max(0) as u32 == quantity;
+        recount_offers(&mut tx, &[inv], &template).await?;
         if last {
             detach_from_trades(&mut tx, item).await?;
-        } else {
-            recount_offers(&mut tx, &[inv], &template).await?;
         }
         sqlx::query("insert into item_moves (item_id, from_holder, to_holder, reason, ref) values ($1, $2, null, 'consume', $3)")
             .bind(item)

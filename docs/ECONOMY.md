@@ -105,7 +105,8 @@ and the coin's row the character).
 A **worn** item (ITEMS.md 2) is moved by nothing and destroyed by nothing: `move_item` and
 decomposition refuse it in words, an offer refuses it, and the database refuses whatever else
 would try. The lock order with it: the character's row (shared, when a zone changes what a
-character wears), holders, trade rows, the item, the worn row.
+character wears), holders, trade rows (ascending, where a stack is in more than one), the
+item, the worn row.
 
 ## 6. Trade window
 
@@ -220,6 +221,9 @@ state: open → active → paid | refunded        (open → cancelled before any
 - The buyer cannot be kicked from the instance while `active` (zone rule). Every outcome is
   written to the public success ledger (`contracts` rows are never deleted).
 - Outcome reports are idempotent: `update ... where state = 'active'` decides once.
+- A contract has no screen and no zone reports one yet, so no session may post, accept or
+  cancel one (since 2026-12-24, 10): until then a contract nobody reported was a way to move
+  coin between two characters from anywhere.
 
 ## 9. Boss drops (PLAN.md 5.2, corrected split)
 
@@ -293,8 +297,7 @@ not built.
 - **Craft**: a template plus component items for its layers (core and frame mandatory, the rest
   optional, up to 2 gems; nothing of a layer the template has no room for: a cuirass takes no
   catalyst). One transaction: the component items are deleted, the new item is created with
-  their rows. No failure chance. No fee by a test's hand (`Economy::craft`, a function and no
-  request);
+  their rows. No failure chance. No fee by a test's hand (`Economy::craft`, never a request);
   **at the forge** (ITEMS.md 6.6, 2026-10-19: the only way a player crafts) the content's
   fee is burned in the same transaction (`craft_fee` to the sink, `ZoneEconOp::Forge`), and
   the smith's sale of a part burns its price (`smith`), a part made from the source.
