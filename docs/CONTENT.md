@@ -118,6 +118,7 @@ each the key of a file in 2:
 | `[[material]]` | `icon` | for the crafting screens of a later phase; absent: a glyph by layer |
 | | `tint` | `[r, g, b]`, multiplies the worn item's texture when this material is its core: a dragonbone sword is pale (LOOK.md 6) |
 | | `price` | silver, what the smith sells one of it for (ITEMS.md 6.6); absent: not for sale there |
+| `[[forge]]` (items.toml) | `edge`, `fee` | a tier of the forge's fee (ITEMS.md 6.6, 2026-12-24; it was a rule in `gm-content`): a craft whose whole edge is `edge` per mille or less, and above the row before, is forged for `fee` silver. Lowest first; a silver at least and no less than the row before; the last row's `edge` is the cap on a craft, 250, or more. Without a row the content has no forge. The scale the numbers are set against is ECONOMY.md 12.1 |
 | `[[creature]]` | `model` | who it is drawn as (3.2, 2026-12-23): the key of an official look, a row of `avatars.toml` or `models/creatures/<model>.glb`; absent: what stands in for its frame |
 | | `holds`, `off` | the templates in its right and left hand, drawn and nothing more (its blows are its abilities'); without `holds` the prop of its primary, with `""` nothing |
 | | `scale`, `rigid` | how large it is drawn (0.5 to 2, 1 as made; in the manifest, not drawn yet), and `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
@@ -382,15 +383,17 @@ Decided by the director on 2026-12-23, on the journey lead's plan:
 | Stage | Trial | Opens | Pays once |
 |---|---|---|---|
 | Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
-| The Yard | `yard` | the Second move | 30 silver |
+| The Yard | `yard` | the Second move | 1 silver |
 | The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
-| The Hall | `hall` | – | 3 kits, 20 silver, the shot filled |
+| The Hall | `hall` | – | 3 kits, 2 silver, the shot filled |
 | The Antechamber | `antechamber` | – (the cleanse lesson) | – |
 | The Warden | `warden` | the rite may be performed | the Warden's loot |
 | The Rite | `rite` | the Signature, the arena | – |
 
 Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
 is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+The coin is at the owner's scale since 2026-12-24 (ECONOMY.md 12.1: a reward is 1 to 2
+silver); until then the Yard paid 30 silver, the Hall 20, and the purse below was 20.
 
 | Body | Right hand | Left | Element | Offered first |
 |---|---|---|---|---|
@@ -403,14 +406,15 @@ is no longer earned); the spell at the Hall (it would arrive after the fight it 
 | Whelp | `spear` | – | none | action |
 | Thief | `dagger` | – | air | action |
 
-Everyone: 3 `kit`, 20 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+Everyone: 3 `kit`, no coin (`purse = 0` since 2026-12-24: nothing is given in coin for making a character, ECONOMY.md 12.1), every made thing of `core/tin` and `frame/oak`; in the FPS
 mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
 characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
 `legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
 as today. The element is the one the starter weapon's skill needs where it needs one (a
-bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
-the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
-change.
+bow's and a dagger's Air), a caster's first spell, else a defence or none. (Until
+2026-12-24 this paragraph counted a purse of 20 with the Yard's 30 as "one iron weapon of
+another family at the smith (15 + 5 + a fee of 20) and change"; there is no purse now, the
+Yard pays 1 silver, and gear is not bought in the first hour: ECONOMY.md 12.1.)
 
 As built on 2026-12-24 (the ladder, SKILLS.md 5): the hub reads `opens` and `reward` from
 the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fought stage's

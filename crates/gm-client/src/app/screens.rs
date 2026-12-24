@@ -1092,6 +1092,10 @@ impl App {
             self.screens.notices.demo_once();
         }
         let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
+        // The HUD knows where its plates really are (the tracker's foot, the bar).
+        if let Some(places) = &self.hud_kept.layout {
+            places.lanes(&mut at);
+        }
         if self.view.viewport == Viewport::First {
             at = at.first_person();
         }

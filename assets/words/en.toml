@@ -1632,6 +1632,11 @@ name = "Well"
 the = "the well"
 line = "The middle of the Square."
 
+[place.arrival]
+name = "Training Dummies"
+the = "the training dummies"
+line = "Straw and wood in the Yard. They do not hit back."
+
 [place.rack]
 name = "Weapon Rack"
 the = "the weapon rack"
@@ -1653,7 +1658,7 @@ name = "Arrival"
 do = "Strike a training dummy."
 do_2 = "Speak to the Sparring Master in the Yard."
 teaches = "Moving, looking, your attack and your body skill"
-gives = "A weapon, clothes and a small purse"
+gives = "A weapon, clothes and bandages"
 done = "You have arrived"
 
 [stage.yard]
@@ -2520,6 +2525,23 @@ touch_jump = "Jump"
 touch_sit = "Sit"
 view_first = "First person"
 view_third = "Third person"
+# The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
+# the numbers' tags, the squad's rows and a seller's tag.
+stage_of = "Stage {n} of {max}"
+earns = "Earns"
+here = "Here"
+goal = "{place} · {dist}"
+share = "Your part {pct}"                          # the live estimate, from the blows the zone tells of
+share_rule = "{need} of your party's work, or the last blow, makes it yours."
+weak_to = "Weak to"
+shrugs_off = "Shrugs off"
+weak = "Weak!"
+resisted = "Resisted"
+blocked = "Blocked"
+mate = "{name} · {role}"
+away = "Away"
+down = "Down"
+ammo_low = "Low"
 
 # ---------- chat (menu.rs:593-664) ----------
 [ui.chat]

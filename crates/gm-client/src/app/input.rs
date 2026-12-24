@@ -422,7 +422,10 @@ impl App {
             let action = self
                 .online
                 .as_ref()
-                .and_then(|o| hotbar(o).get(i as usize).map(|c| c.action));
+                .and_then(|o| shown_cells(o).get(i as usize).cloned())
+                // A cell not earned yet does nothing under a finger.
+                .filter(|c| !c.locked())
+                .map(|c| c.action);
             if let Some(action) = action {
                 self.hold_action(action, down);
             }
