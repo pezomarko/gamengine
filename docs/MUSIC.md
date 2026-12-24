@@ -480,7 +480,47 @@ its stream, a bank changed without its pin, fail it.
 
 ### 13.3 What the renders showed
 
-Filled in by the package that made them (M1, below in 16).
+Measured 2026-12-24 (package M1): every stream of the set rendered by `gm-tools music render`
+at 44,100 Hz against the composer's model (`seqmodel.py` on the bank, rendered again without
+its reverb, which is not built), sample by sample and voice by voice. The game's voices
+played through the model's own voice code give the game's render to -97 dBFS or better in
+every case (one step of 16 bits is -90): the voices (interpolation, loops, letting go) are
+the model's, and every difference is a number of the schedule. Every voice pairs with the
+model's, and the most voices at once are 6.2's numbers in every case.
+
+| Loop (its second pass) | LUFS, game (model; the composer's file, with its reverb) | Peak, dBFS | Largest difference, dBFS (under the peak) | Why |
+|---|---|---|---|---|
+| valley; with the choir; with the round; with both | -20.84 (-20.84; -20.0); -19.96; -19.78; -19.09 | -7.9; -6.9; -4.6; -4.9 | -58.7 (-50.8); -56.6; -56.9; -55.5 | holds and places only |
+| title | -20.73 (-20.74; -20.0) | -4.7 | -25.6 (-20.9); once through -52.2 | the model's loop keeps 6 s of tail (below) |
+| City; with the round | -20.60 (-20.60; -20.6 dry); -19.80 | -6.4; -3.3 | -42.6 (-36.1) | 14 harp and lute notes on exact halves |
+| dungeon; with the round | -20.73 (-20.76; -20.1); -20.03 | -7.4; -2.3 | -15.2 (-7.7); once through -54.1 | the model's loop keeps 6 s of tail |
+| the rounds alone (6, 8) | -26.4, -26.3 | -7.5 | -62.7 | places only |
+| the stings `unlock`, `trial`, `death` | -17.8, -18.5, -20.2 | -9.6, -7.4, -9.9 | -59.1, -54.3, -59.3 | holds and places only |
+
+The kinds of difference, and which is right by this page:
+
+- **A start on an exact half** (the City's sixteenths at 44,100 Hz: 14 notes): 3.2 says a half
+  goes up; the model rounded seconds with Python's `round`, a half to even, so these notes start
+  a sample early there. The game follows 3.2.
+- **A pass that begins between two samples** (the title's, after its opening at 132): the
+  game's clock runs on through the passes (3.4), so 13 notes of its second pass fall a sample
+  from where a loop rendered alone puts them; each is the nearest sample of its time on the
+  game's clock.
+- **A hold one sample longer** (63 to 127 notes a piece): 5.2 holds a voice to its note's end
+  sample; the model cut `(length + lead) x rate` down to a whole sample.
+- **A place in 64ths** (2.1): up to 0.084 dB in an ear (a track at 0.40 is 26/64, an angle of
+  63.3 degrees for 63.0); the page's estimate was "less than 0.05 dB".
+- **The composer's loop files** (`title-*-preview.wav`, `dungeon-*-preview.wav`, ways (b) and
+  (c)): the model renders a loop round by adding the first 6 s after its end to its beginning,
+  so a held note that starts its lead before the loop's first tick and lasts longer (the title's
+  violins and violas at bar 3, 10.9 s; the dungeon's held fifth) stops 6 s into those files.
+  The game holds it to its end (3.4). Rendered once through, the two agree to -52 and -54 dBFS.
+
+Dry, the loops measure 0.6 to 0.84 dB under -20 LUFS (the levels were found with the
+reverb on): within 14.4's 1 dB. The composer's one dry file, `city-c-preview-dry.wav`, is the
+model rendered again here to -87 dBFS, 16 bits' rounding. A loop's seam steps less than the
+largest step inside it in every case. Native and wasm32 (under Node 24) render the valley
+with its choir and its round, and the title with its changes of tempo, to the same bytes.
 
 ### 13.4 The score
 
@@ -534,5 +574,6 @@ and both browser builds.
 
 ### 16.1 Package M1 (2026-12-24): the player without its mixer
 
-Built from the composer's page; where the page, its model and the code disagreed, what was
-found is in the package's report and in 13.3.
+Built from the composer's page; where the page, its model and the code disagreed, 13.3 says
+which is right by the page. Found by building it: a round read by itself started no note (its
+tracks are on the danger layer, out until engaged): a layer read alone is in at once (11).
