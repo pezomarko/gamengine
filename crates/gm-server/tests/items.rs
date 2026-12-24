@@ -853,7 +853,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         two,
         vec![
             Err(w(W::SaidOneAtATimeText).to_string()),
-            Err("the price changed".to_string())
+            Err(w(W::SaidPriceChangedText).to_string())
         ]
     );
     // Then, a second later each time: the purchase; not twice; not more than the purse
@@ -869,7 +869,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     );
     assert_eq!(
         smith_hand.ask_when_calm(buy(dear, 90_000)).await,
-        Err("that is your own stall".into())
+        Err(w(W::SaidOwnStallText).into())
     );
     let nowhere = FromClient::StallBuy {
         stall: stall + 7,
@@ -971,13 +971,13 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: cuirass })
             .await,
-        Err("that is not in the inventory".into())
+        Err(w(W::SaidWearNotThereText).into())
     );
     assert_eq!(
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: gem })
             .await,
-        Err("that cannot be worn".into())
+        Err(w(W::UiInventoryWearPart).into())
     );
     tokio::time::sleep(Duration::from_millis(1100)).await;
     let mut two = buyer_hand
@@ -990,8 +990,8 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(
         two,
         vec![
+            Err(w(W::UiInventoryWearPart).to_string()),
             Err(gate().to_string()),
-            Err("that cannot be worn".to_string())
         ]
     );
     // The keeper's cuirass takes some of it off again: its edge on the chest (12 of the
@@ -1393,7 +1393,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
     let refused = hand.ask(ask(&greedy)).await.unwrap_err();
-    assert!(refused.contains("points"), "{refused}");
+    assert!(refused.contains("than you have"), "{refused}");
     assert_eq!(mage.stored_build(&town.db).await, now);
 
     // As often as it wants: back to what it was.
@@ -2422,7 +2422,7 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
             assert_eq!((i.quantity, i.cap), (3, 5));
             i.does
                 .iter()
-                .find_map(|d| d.strip_prefix("heals ").and_then(|r| r.split(',').next()))
+                .find_map(|d| d.strip_prefix("Heals ")?.strip_suffix(" health"))
                 .and_then(|n| n.parse::<i32>().ok())
                 .expect("what a kit heals, in its words")
         })

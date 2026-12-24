@@ -70,7 +70,7 @@ impl App {
         let stages = o.pack.as_ref().map_or(&[][..], |pack| &pack.stages);
         if !death::is_a_card(stages, &o.zone_name) {
             let who = match &killer {
-                Some(who) => crate::goods::sentence_start(&who.a),
+                Some(who) => gm_words::capital(&who.a),
                 None => w(W::DeathNobody).to_string(),
             };
             let args = [("who", who.as_str().into()), ("secs", secs.as_str().into())];

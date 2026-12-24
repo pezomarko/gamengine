@@ -91,15 +91,9 @@ impl Pay {
 
     /// All of it as sentences: a banner's, the chat log's.
     pub(crate) fn sentences(&self) -> Vec<String> {
-        let list = match self.things().as_slice() {
-            [] => None,
-            [one] => Some(one.clone()),
-            [a, b, ..] => Some(say(
-                W::StagecardAnd,
-                &[("a", a.as_str().into()), ("b", b.as_str().into())],
-            )),
-        };
-        list.map(|list| say(W::StagecardGets, &[("list", list.as_str().into())]))
+        let list = gm_words::joined(&self.things(), W::ListAnd);
+        (!list.is_empty())
+            .then(|| say(W::StagecardGets, &[("list", list.as_str().into())]))
             .into_iter()
             .chain(self.also.iter().chain(&self.why).cloned())
             .collect()

@@ -214,7 +214,7 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
     let Some(who) = killer else {
         return w(W::DeathByUnknown).to_string();
     };
-    let a = crate::goods::sentence_start(&who.a);
+    let a = gm_words::capital(&who.a);
     match by {
         Some(effect) if over_time => say(
             W::DeathByEffect,

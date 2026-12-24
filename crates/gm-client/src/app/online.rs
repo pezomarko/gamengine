@@ -56,9 +56,8 @@ pub(crate) struct Online {
     /// The travel of a change of build to the zone (START.md 3.1): what my character's
     /// window shows before the zone has answered, and why its controls are off.
     pub(super) build_link: crate::character::BuildLink,
-    /// Why the last press of an item key used nothing, and when (MODES.md 11.3): the HUD
-    /// says it in yellow for `KIT_NOTE_SECS` over the item cells.
-    pub(super) kit_note: Option<(Instant, &'static str)>,
+    /// The last press of an item key that used nothing (MODES.md 11.3): a toast says why.
+    pub(super) kit_note: Option<NotUsed>,
     /// The item bar (LOOK.md 3.2): the template on each cell, as the hub holds it; asked
     /// when the zone's content arrives and whenever the inventory changed it.
     pub(super) bar: Vec<Option<String>>,
@@ -1589,12 +1588,15 @@ impl App {
             {
                 let m = &c.mover;
                 let staggered = m.statuses.staggered() || m.statuses.downed();
-                let why = gm_core::sim::item_refusal(m, cell, c.tick, staggered)
-                    .map(gm_core::sim::ItemRefusal::word)
-                    .or_else(|| (c.own_health >= c.sheet.derived.health).then_some(KIT_FULL));
-                if let Some(why) = why {
-                    log::info!("item {}: {why}", BAR_KEYS[cell]);
-                    o.kit_note = Some((Instant::now(), why));
+                let why = gm_core::sim::item_refusal(m, cell, c.tick, staggered);
+                if why.is_some() || c.own_health >= c.sheet.derived.health {
+                    let note = NotUsed {
+                        at: Instant::now(),
+                        why,
+                        stack: o.bar.get(cell).cloned().flatten(),
+                    };
+                    log::info!("item {}: {}", BAR_KEYS[cell], note.word());
+                    o.kit_note = Some(note);
                 }
             }
             let before = c.mover.mv.origin;

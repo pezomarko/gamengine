@@ -49,7 +49,6 @@ impl App {
         let card = match answer {
             Ok(card) => card,
             Err(why) => {
-                let why = crate::goods::heard(&why);
                 match self.screens.cards.rite() {
                     Some((_, facts)) => facts.refuse(why),
                     None => self.toast("rite", Tone::Bad, why),
@@ -90,12 +89,9 @@ impl App {
         let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
         let stage = pack
             .and_then(|pack| pack.current_stage(self.passed()))
-            .map(|(_, s)| find("stage", &s.key, "name").unwrap_or(&s.name).to_string())
+            .map(|(_, s)| find("stage", &s.key, "name").unwrap_or(&s.name))
+            .map(gm_words::in_sentence)
             .unwrap_or_default();
-        let stage = match stage.strip_prefix("The ") {
-            Some(rest) => format!("the {rest}"),
-            None => stage,
-        };
         say(W::RiteNotReady, &[("stage", stage.as_str().into())])
     }
 

@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::net::ClientEvent;
-use crate::zone::words::{W, w};
+use crate::zone::words::{self, W, w};
 
 /// An answer of the hub's that fits no question: what it was is the log's, and the player
 /// is told the game server had a problem (WORDS.md 5.4).
@@ -138,7 +138,10 @@ impl HubLink {
             .lock()
             .unwrap()
             .accept(&token, now_secs())
-            .map_err(|e: TokenError| e.to_string())
+            .map_err(|e: TokenError| {
+                warn!("a ticket refused: {e}");
+                w(W::SaidJoinNoTicketText).to_string()
+            })
     }
 
     /// Claim the character the token names.
@@ -170,8 +173,15 @@ impl HubLink {
                 build_seq,
             }),
             Ok(other) => Err(unexpected(&other)),
-            Err(HubClientError::Refused(e)) => Err(e.to_string()),
-            Err(e) => Err(e.to_string()),
+            Err(HubClientError::Refused(e)) => Err(match e {
+                // (The ticket itself: spent, or too old.)
+                HubError::Invalid(why) => {
+                    warn!("a claim refused: {why}");
+                    w(W::SaidJoinNoTicketText).to_string()
+                }
+                other => Self::words(&other, "claim"),
+            }),
+            Err(e) => Err(Self::trouble("claim", &e.to_string())),
         }
     }
 
@@ -266,6 +276,7 @@ impl HubLink {
         to_zone: ZoneId,
         web: bool,
     ) -> Result<ZoneTicket, String> {
+        let to = to_zone.clone();
         match self
             .client
             .request(&HubRequest::Handoff {
@@ -278,18 +289,27 @@ impl HubLink {
         {
             Ok(HubResponse::Ticket(t)) => Ok(t),
             Ok(other) => Err(unexpected(&other)),
-            Err(HubClientError::Refused(e)) => Err(e.to_string()),
-            Err(e) => Err(e.to_string()),
+            Err(HubClientError::Refused(e)) => {
+                info!(character, zone = %to, "no way through: {e}");
+                Err(words::travel(&to, &e))
+            }
+            Err(e) => Err(Self::trouble("travel", &e.to_string())),
         }
     }
 
-    /// One economy request of this zone (ECONOMY.md); the error is what the player is told.
-    async fn econ(&self, op: ZoneEconOp) -> Result<EconReply, String> {
+    /// One request about a stall (ECONOMY.md 7); the error is what the player is told.
+    async fn stall(&self, op: ZoneEconOp) -> Result<EconReply, String> {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(r)) => Ok(r),
             Ok(other) => Err(unexpected(&other)),
-            Err(HubClientError::Refused(e)) => Err(e.to_string()),
-            Err(e) => Err(e.to_string()),
+            Err(HubClientError::Refused(e)) => Err(match e {
+                HubError::Taken => w(W::SaidStallTileTakenText).to_string(),
+                HubError::Full => w(W::SaidStallOverfullText).to_string(),
+                HubError::NotFound => w(W::SaidStallNoneText).to_string(),
+                HubError::Invalid(why) => why,
+                other => Self::words(&other, "stall"),
+            }),
+            Err(e) => Err(Self::trouble("stall", &e.to_string())),
         }
     }
 
@@ -301,7 +321,7 @@ impl HubLink {
         tile_y: i32,
     ) -> Result<StallSummary, String> {
         match self
-            .econ(ZoneEconOp::StallOpen {
+            .stall(ZoneEconOp::StallOpen {
                 character,
                 tile_x,
                 tile_y,
@@ -314,7 +334,7 @@ impl HubLink {
     }
 
     pub async fn stall_close(&self, character: CharacterId) -> Result<(), String> {
-        self.econ(ZoneEconOp::StallClose { character })
+        self.stall(ZoneEconOp::StallClose { character })
             .await
             .map(|_| ())
     }
@@ -580,7 +600,7 @@ impl HubLink {
 
     /// Every open stall of this zone.
     pub async fn stalls(&self) -> Result<Vec<StallSummary>, String> {
-        match self.econ(ZoneEconOp::Stalls).await? {
+        match self.stall(ZoneEconOp::Stalls).await? {
             EconReply::Stalls(s) => Ok(s),
             other => Err(unexpected(&other)),
         }
@@ -753,14 +773,11 @@ impl HubLink {
         {
             Ok(HubResponse::ReportOpened { id }) => Ok(id),
             Ok(other) => Err(unexpected(&other)),
-            Err(HubClientError::Refused(gm_hub_proto::protocol::HubError::Taken)) => {
-                Err(w(W::SaidReportTwiceText).into())
-            }
-            Err(HubClientError::Refused(gm_hub_proto::protocol::HubError::Busy)) => {
-                Err(w(W::SaidReportManyText).into())
-            }
-            Err(HubClientError::Refused(e)) => Err(e.to_string()),
-            Err(e) => Err(e.to_string()),
+            Err(HubClientError::Refused(HubError::Taken)) => Err(w(W::SaidReportTwiceText).into()),
+            Err(HubClientError::Refused(HubError::Busy)) => Err(w(W::SaidReportManyText).into()),
+            Err(HubClientError::Refused(HubError::Invalid(why))) => Err(why),
+            Err(HubClientError::Refused(e)) => Err(Self::words(&e, "report")),
+            Err(e) => Err(Self::trouble("report", &e.to_string())),
         }
     }
 

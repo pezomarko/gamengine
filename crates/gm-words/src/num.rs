@@ -84,6 +84,14 @@ pub fn coin(silver: i64) -> String {
     }
 }
 
+/// Coin inside a sentence, where there may be none: `You have 20 silver`, `You have no coin`.
+pub fn coin_in(silver: i64) -> String {
+    match silver {
+        0 => w(W::CoinNoneIn).to_string(),
+        n => coin(n),
+    }
+}
+
 /// How many of a thing after its name: `×3`.
 pub fn times(n: u32) -> String {
     say(W::UnitTimes, &[("n", Arg::Int(n as i64))])
@@ -160,6 +168,7 @@ mod tests {
         assert_eq!(coin(20), "20 silver");
         assert_eq!(coin(100), "1 gold");
         assert_eq!(coin(0), "No coin");
+        assert_eq!((coin_in(0), coin_in(20)), ("no coin".into(), coin(20)));
         assert_eq!(coin(10_000_005), "100,000 gold 5 silver");
         assert_eq!(times(3), "\u{d7}3");
         assert_eq!(paces(1), "1 pace");
