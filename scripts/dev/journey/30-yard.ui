@@ -52,9 +52,9 @@ step the lesson of the body's skill
 expect #notice.teach says "your body's skill"
 wait frames 3
 shot 34b-lesson-skill
-@action hold 1 0.15
-@fps hold 4 0.15
-@rpg hold 3 0.15
+@action hold 1 0.3
+@fps hold 4 0.3
+@rpg hold 3 0.3
 
 step the lesson of what to do next
 expect #notice.teach says "What to do next"

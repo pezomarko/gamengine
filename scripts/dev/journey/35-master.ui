@@ -86,12 +86,14 @@ step the lesson of the second move
 expect #notice.teach says "your second move"
 wait frames 3
 shot 38-lesson-second
-@action hold Mouse2 0.15
-@fps hold 2 0.15
-@fps hold Mouse1 0.15
-@rpg hold 2 0.15
+# (Long enough for the slowest frame: a press between two is lost, and the lesson waits for
+# the hand that never came.)
+@action hold Mouse2 0.3
+@fps hold 2 0.3
+@fps hold Mouse1 0.3
+@rpg hold 2 0.3
 @rpg wait frames 2
-@rpg hold Mouse1 0.05
+@rpg hold Mouse1 0.2
 
 # (He stands again after a moment, and fights whoever is still in his ring: out of it. One
 # who is hurt is told first how to rest.)
