@@ -802,10 +802,12 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
 - Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
   drawn is clicked. `key Escape` closes whatever is up.
-- The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
-  are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
-  corner's hint (`Town · Esc`), which is how a script knows which zone it stands in (the
-  zone is named once the body is in it).
+- The HUD's own lines (the objective, a name over a head, the bars) are drawn, not
+  *seen*: `expect` finds the screens' widgets, the chat's lines and what the game says in
+  its lanes (CLIENT.md 4.7: `#notice.prompt`, `#notice.toast.0`, `#notice.banner`).
+  `expect #game.zone says "Town"` is how a script knows which zone it stands in (the zone
+  is on the record once the body is in it; until 2026-12-24 the corner's words, `Town ·
+  Esc`, which a frame of 1280×720 no longer draws).
 - A character is where it quit (the zone saves it then: end with `quit`), and
   `place` moves it only while it is offline. The view starts the way it was placed (since
   2026-12-24, CLIENT.md 4.4; until then at the map's start angle): `look YAW [PITCH]` after

@@ -563,17 +563,19 @@ is named the button is off and says `Name a price first.`
 
 ### 6.4 A stall
 
-Standing at a stall (in reach by the zone's own rule, 5), the corner of the screen says
-whose it is and the key that looks; of several in reach it is the nearest. The key opens it
-(not in the tactical view, which has its own use for the keys around it): the keeper's name
-in the bar with the buyer's purse, and what is for sale as a grid of twelve cells, each
-with its price under its picture (`3g 20s`: short and whole when it fits the cell, else its
-gold and a `+`, else nothing; never a number cut in the middle). The picked one in words
-as in 6.1, beside what the buyer wears, and under it its price whole (`Price: 1 gold 20
-silver`): that is the price a purchase is made at. **Buy** (`stall.act`) asks the zone for
-that listing at the price shown; the answer is said on the screen, and the stall and the
-purse are asked for again. At one's own stall the button is **Take back**. A thing at a
-stall is bought by its button, never by Enter or a double click.
+Standing at a stall (in reach by the zone's own rule, 5), the prompt under the aim says
+the key and whose it is (`[E] Look at Keeper's stall`, CLIENT.md 4.7; the corner of the
+screen until 2026-12-24); of several in reach it is the nearest. The key opens it (not in
+the tactical view, which has its own use for the keys around it): the keeper's name in the
+bar, the buyer's purse in a line under it (`You have 2 gold 70 silver`), and what is for
+sale as a grid of twelve cells, each with its price under its picture (`3g 20s`: short and
+whole when it fits the cell, else its gold and a `+`, else nothing; never a number cut in
+the middle). The picked one in words as in 6.1, beside what the buyer wears, and under it
+its price whole (`Price: 1 gold 20 silver`): that is the price a purchase is made at.
+**Buy** (`stall.act`) asks the zone for that listing at the price shown; the answer is said
+on the screen (a purchase refused for coin says what it costs and what one has), and the
+stall and the purse are asked for again. At one's own stall the button is **Take back**. A
+thing at a stall is bought by its button, never by Enter or a double click.
 
 ### 6.5 What is not a screen yet
 
@@ -603,8 +605,8 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   120 u) of which the forge is used. The client draws the fire there every frame (the
   coals' flickering glow and embers rising out of the mouth, `fx`, LOOK.md 13.1).
 - **`E`** opens, in this order, the forge in reach, the smith in reach (`TRAINER_REACH`,
-  160 u), the stall in reach; the corner says which (`Forge  E craft`, `Blacksmith  E
-  talk`, `Keeper's stall  E look`). The smith stands out of the forge's reach so that
+  160 u), the stall in reach; the prompt says which (`[E] Forge  Use the forge`, `[E]
+  Smith  Talk to the smith`, `[E] Look at Keeper's stall`: CLIENT.md 4.7). The smith stands out of the forge's reach so that
   each has its spot.
 - **On the new window (2026-12-24)**: both are drawn with the kit (CLIENT.md 3), their words are
   the table's (`ui.smith`, `ui.forge`, `itemfact`; `goods.rs` says the content's sentences over

@@ -12,7 +12,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 
 step the inventory with things in it
 key I
