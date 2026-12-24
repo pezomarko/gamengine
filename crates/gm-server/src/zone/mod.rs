@@ -698,7 +698,11 @@ pub struct ZoneReport {
     pub tick_p99_us: f64,
     pub tick_max_us: f64,
     pub late_max_us: f64,
+    /// Ticks longer than the period by the wall; the most of its own thread's time a tick
+    /// took, and the ticks that took more of that than the period.
     pub overruns: u64,
+    pub own_max_us: f64,
+    pub own_overruns: u64,
     /// Where the tick went, mean microseconds over the window: network events, the
     /// simulation step, snapshot building, datagram sends.
     pub events_us_mean: f64,
@@ -893,13 +897,15 @@ fn fill_report(
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;
+    report.own_max_us = sm.own_max_us;
+    report.own_overruns = sm.own_overruns;
     // Live players' counters (folded into the totals when they leave).
     report.live_executed_frames = zone.players().map(|p| p.executed_frames).sum();
     report.live_starved_ticks = zone.players().map(|p| p.starved_ticks).sum();
 }
 
 /// Where the ticks of a report window went.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Phases {
     ticks: u64,
     events: Duration,
