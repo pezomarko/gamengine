@@ -560,7 +560,7 @@ const GAJ: &str = "čćđšžČĆĐŠŽ";
 /// ‘ ’ “ ” … ‹ › • − → €`). The shorter sets are parts of it. A character the font has
 /// no glyph for is left out of that face rather than baked as its `.notdef` box
 /// (`rasterise`), and the client draws it as `?`.
-fn charset(chars: Chars) -> Vec<char> {
+pub(crate) fn charset(chars: Chars) -> Vec<char> {
     let ascii = (0x20u8..=0x7e).map(char::from);
     let letters = ('A'..='Z').chain('a'..='z').chain('0'..='9');
     match chars {
