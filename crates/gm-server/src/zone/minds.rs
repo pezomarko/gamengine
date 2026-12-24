@@ -27,6 +27,7 @@ impl Run {
                 }
                 DirectorEvent::Trial {
                     human,
+                    encounter,
                     key,
                     name,
                     verdict,
@@ -36,6 +37,9 @@ impl Run {
                 } => self.directed_trial(
                     human,
                     Judged {
+                        // A fight a practising body took part in passes no trial, its
+                        // own or anybody's (START.md 3.3).
+                        practised: self.practised.marked(&encounter),
                         key,
                         name,
                         verdict,
@@ -119,6 +123,11 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
+        // Its fight is over: so are the marks of who practised in it (the trials of a
+        // clearing were judged before this, `directed_trial`).
+        if state != EncounterState::Engaged {
+            self.practised.over(&name);
+        }
         for id in tell {
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::Encounter {
@@ -216,6 +225,7 @@ impl Run {
     /// pays the stage's reward at the first one and says whether it was the first.
     pub(super) fn directed_trial(&mut self, human: EntityId, judged: Judged) {
         let Judged {
+            practised,
             key,
             name,
             verdict,
@@ -223,7 +233,7 @@ impl Run {
             helpers,
             secs,
         } = judged;
-        let passed = verdict.is_ok();
+        let passed = verdict.is_ok() && practised.is_none();
         info!(
             human,
             trial = %key,
@@ -258,12 +268,21 @@ impl Run {
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             helpers,
             reward: Default::default(),
-            failure: verdict.err().map(Into::into),
+            failure: match practised {
+                Some(_) => Some(control::TrialFailure::Practised),
+                None => verdict.err().map(Into::into),
+            },
         };
         // Why not; or, for a pass, what the ledger said.
-        let detail = verdict
-            .err()
-            .map_or_else(|| standing.to_string(), |f| f.to_string());
+        let detail = match practised {
+            Some(who) if who == human => {
+                words::w(words::W::SaidPracticeProvesNothingText).to_string()
+            }
+            Some(_) => words::w(words::W::SaidPracticeHelpedText).to_string(),
+            None => verdict
+                .err()
+                .map_or_else(|| standing.to_string(), |f| f.to_string()),
+        };
         let card = Box::new((result, name, detail));
         let reported = passed && self.report_pass(human, key.clone(), secs, Some(card.clone()));
         if !reported && let Some(s) = self.sessions.get(&human) {
@@ -374,6 +393,9 @@ fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, Stri
 
 /// What a trial said of its candidate (`DirectorEvent::Trial`).
 pub(super) struct Judged {
+    /// Who practised in this fight, the candidate or another: no pass, whatever the
+    /// ledger says.
+    pub practised: Option<EntityId>,
     pub key: String,
     pub name: String,
     pub verdict: Result<(), gm_core::trial::Failure>,
