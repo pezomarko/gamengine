@@ -236,7 +236,7 @@ impl GameMenu {
         let gap = 6.0 * s;
         let h = ui.button_height();
         let boxes = if offers.fullscreen { 4.0 } else { 3.0 };
-        let inner = 3.0 * (ui.field_height() + gap) + boxes * (h + gap) + h;
+        let inner = 4.0 * (ui.field_height() + gap) + boxes * (h + gap) + h;
         let panel = Rect::centred(ui.size(), 240.0 * s, ui.panel_height(inner, true));
         let inner = ui.panel(panel, "settings");
         let mut col = Column::new(inner, gap);
@@ -275,6 +275,18 @@ impl GameMenu {
             &mut size,
         ) {
             settings.ui_scale = size as u8;
+            changed = true;
+        }
+        // How fine the world's surfaces are drawn (CONTENT.md 15.2): from the next place.
+        let mut detail = settings.world_detail.min(2) as usize;
+        if ui.choice(
+            id!("settings.world_detail"),
+            col.take(ui.field_height()),
+            "the world's detail",
+            &["by the device", "low", "high"],
+            &mut detail,
+        ) {
+            settings.world_detail = detail as u8;
             changed = true;
         }
         changed |= ui.checkbox(

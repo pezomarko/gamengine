@@ -427,6 +427,49 @@ the native client):
   thread, **at most one model per frame**.
 - The GPU cap (`vram-mb`) is unchanged.
 
+### 4.1 The world's tiles (2026-12-24)
+
+The faces of a map wear tiles (CONTENT.md 15), and a browser gets them from the site,
+`assets/built/content/world/`, behind the frames (`gm-client` `art.rs`, `web/art_store.rs`):
+
+- **Before a map is built** only the pack's index is fetched (`world.gmw`, 5.5 KB, once a
+  session): which of the map's textures are tiles, and each one's average colour. The
+  first frame is drawn in those colours and waits for no tile.
+- **Then the map's files are streamed**, four in flight: every tile's base chain
+  (`<name>.gmt`, 256 a side, 43,696 bytes) and after all of those, where the device draws
+  it, the level above (`<name>.hi.gmt`, 512 a side, 131,080 bytes). The format is the
+  GPU's: BC1 where it has BC, ETC2 where it has ETC2 and no BC (`.etc.` files), BC1
+  decoded on the CPU where it has neither or is a CPU. A file's address carries the start
+  of its hash (`?v=`), so a browser's own HTTP cache never answers with an older file.
+- **Each file is held to the SHA-256 the index gives it**, whether it came from the site
+  or from the store, before it is read. One that fails is left out: its faces keep their
+  colour and the log says which.
+- **A file goes on the GPU the frame after it comes and is kept nowhere else.** While the
+  level above the base chain is on its way the array is looked at from its second level,
+  a whole 256 array; when every tile of the map has its first level the view moves to it.
+  So a surface is never sharp in the distance and flat at the feet.
+- **The store** is the Cache API's `gm-art-v1`, beside the models' `gm-models-v1`: a file
+  under `https://gm-cache.invalid/art/<file>/<sha256>`. A second visit reads every tile
+  from it and fetches none. There is no cap to keep (the whole pack in both formats is
+  11.5 MB; `[art] max_store_bytes_*` are 24 and 64 MiB); once a session the entries that
+  are no file of this pack are removed. A browser that refuses the cache or a write costs
+  the next visit a fetch and nothing else. Offline pages have this store too (the models'
+  needs a hub).
+- **The tier**: a phone or a tablet (the page's coarse pointer) is never sent the level
+  above, whatever the settings say, because that is what its art budget is counted on
+  (CONTENT.md 4); a CPU adapter is not either unless the player asks ("the world's
+  detail: high"); "low" keeps anything to the base chain. The page's `texture-tier` forces
+  it for the gates.
+- **What an interface shows** is `art::progress()`: files and bytes the map in front
+  asked for and those that are here. The report line carries them (`art_wanted`,
+  `art_here`, `art_hi`, `art_wanted_bytes`, `art_here_bytes`, and `art_net_bytes`, this
+  session's bytes of tiles over the network), and `scripts/check-web.sh` holds them: all
+  of a map's files come; the phone page gets none of the level above; a second visit to
+  the town with the same profile fetches nothing and its first frame is inside the
+  budget.
+
+MEASURED_WEB_ART
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas, a login form (account name, password, "new account", which

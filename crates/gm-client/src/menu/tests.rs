@@ -266,6 +266,25 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
         &mut set,
     );
     assert_eq!((a, set.ui_scale), (MenuAction::Changed, 0));
+    // The world's detail is one of three.
+    let a = click(
+        &mut menu,
+        &mut st,
+        "the world's detail low",
+        None,
+        none,
+        &mut set,
+    );
+    assert_eq!((a, set.world_detail), (MenuAction::Changed, 1));
+    let a = click(
+        &mut menu,
+        &mut st,
+        "the world's detail by the device",
+        None,
+        none,
+        &mut set,
+    );
+    assert_eq!((a, set.world_detail), (MenuAction::Changed, 0));
     click(&mut menu, &mut st, "Back", None, none, &mut set);
     assert_eq!(menu.page, Page::Main);
 }
