@@ -112,7 +112,8 @@ and the coin's row the character).
 A **worn** item (ITEMS.md 2) is moved by nothing and destroyed by nothing: `move_item` and
 decomposition refuse it in words, an offer refuses it, and the database refuses whatever else
 would try. The lock order with it: the character's row (shared, when a zone changes what a
-character wears), holders, trade rows, the item, the worn row.
+character wears), holders, trade rows (ascending, where a stack is in more than one), the
+item, the worn row.
 
 ## 6. Trade window
 
@@ -127,8 +128,25 @@ A trade is between two characters in the same zone. State: `open → committed |
   in its owner's character holder, both sides must have the coin and the capacity for the
   **net** change (incoming − outgoing); all moves happen or none. A failed commit leaves the
   trade open with both flags cleared.
-- An offered item that is destroyed (crafted with, decomposed) leaves every trade it was in,
-  and those trades lose their accepts and get a new version.
+- An offered item that is destroyed (crafted with, decomposed, a stack used up) leaves every
+  trade it was in, and those trades lose their accepts and get a new version.
+- **The count is part of the offer** (2026-12-24). Whatever changes how many a stack holds
+  (one used, a stage's or the starter's put onto it, an operator's grant, another stack
+  merged into it, itself merged into another) clears both accepts of the open trades it is
+  offered in and gives them a new version, as a change of the offer does
+  (`recount_offers`: under the holder's lock, before the item's row is locked, so the one
+  lock order holds). Until then an accept named an offer and not how many were in it: the
+  seller of five kits could use four after the buyer's accept, and a reward could land on
+  an offered stack and go for the price of the smaller one. Rejected: the count written
+  into `trade_items` at the offer and compared at the commit. It would find the same
+  thing later, after both had been shown an accept that no longer held.
+- **Stacks of one kind may cross** (2026-12-24). The commit moves everything first and merges
+  after, so that what one side offers is no stack for the other's to land on; the cap is
+  judged on what each side holds after the whole swap. (Until then 2 kits against 3 left one
+  side with 5 and the other with none.)
+- What a trade wrote down of an item goes with the item (`on delete cascade`, migration 0028).
+  A finished trade keeps its rows, and until 2026-12-24 such a row refused the delete of a
+  stack's last unit: a kit once offered was used and came back for ever.
 - Both characters must be in the same zone when the window opens.
 - The hub is the only writer; clients send intents (`offer`, `retract`, `accept`, `cancel`) and
   read the offers back with `TradeView`.
@@ -157,8 +175,8 @@ alive on a tile and that the tile is free, and asks the hub (`ZoneEconOp::StallO
 character, tile_x, tile_y }`), which checks that the character is playing in that zone and
 lets the unique constraint settle two players racing for one tile (`Taken`). The session-level
 `EconOp::StallOpen` of Phase 5, which let a client name any tile from anywhere, is gone.
-Closing is the owner's `FromClient::StallClose` (or `EconOp::StallClose` from anywhere, or the
-48 h). The zone loads its stalls from the hub when it starts (`ZoneEconOp::Stalls`), tells
+Closing is the owner's `FromClient::StallClose`, or the 48 h (`EconOp::StallClose`, from
+anywhere, has no screen and is refused to a session since 2026-12-24, 10). The zone loads its stalls from the hub when it starts (`ZoneEconOp::Stalls`), tells
 every joiner (`FromZone::Stalls`) and everyone present when one opens or closes; the hub tells
 the zone when a stall closes for any reason (`HubNotice::StallClosed`). A stall is drawn as a
 counter on its tile with its **keeper**: the owner's frame, armour class and avatar model as a
@@ -210,6 +228,9 @@ state: open → active → paid | refunded        (open → cancelled before any
 - The buyer cannot be kicked from the instance while `active` (zone rule). Every outcome is
   written to the public success ledger (`contracts` rows are never deleted).
 - Outcome reports are idempotent: `update ... where state = 'active'` decides once.
+- A contract has no screen and no zone reports one yet, so no session may post, accept or
+  cancel one (since 2026-12-24, 10): until then a contract nobody reported was a way to move
+  coin between two characters from anywhere.
 
 ## 9. Boss drops (PLAN.md 5.2, corrected split)
 
@@ -289,7 +310,7 @@ not built.
 - **Craft**: a template plus component items for its layers (core and frame mandatory, the rest
   optional, up to 2 gems; nothing of a layer the template has no room for: a cuirass takes no
   catalyst). One transaction: the component items are deleted, the new item is created with
-  their rows. No failure chance. No fee by the operator's or a test's hand (`EconOp::Craft`);
+  their rows. No failure chance. No fee by a test's hand (`Economy::craft`, never a request);
   **at the forge** (ITEMS.md 6.6, 2026-10-19: the only way a player crafts) the content's
   fee, by the made thing's tier (`[[forge]]` in `items.toml` since 2026-12-24, 12.1), is
   burned in the same transaction (`craft_fee` to the sink, `ZoneEconOp::Forge`), and
@@ -300,6 +321,16 @@ not built.
   by the crafter, who does not choose the id. Padding a craft with junk never raises the
   salvage above half. One transaction; refused when the holder lacks the slots. A lone
   component cannot be decomposed.
+- **A session takes what a player has** (2026-12-24). The hub reads two encodings on one port
+  from anybody, and a session is all `HubRequest::Econ` asks for; so the economy requests of a
+  session are the ones `PlayerEcon` has, whichever encoding they come in
+  (`EconOp::is_a_players`), and the rest is `Unauthorized`: `Craft` (it made the thing
+  anywhere and burned nothing), `Decompose`, `StallClose`, the buy orders, the contracts (one
+  posted and accepted by two characters who never met moved a collateral of any size between
+  them, since no zone reports a contract), the guild chests. They have no screen; one that
+  gets a screen gets its `PlayerEcon` first, and its place. There is no flag that opens them:
+  the tests that need one call the `Economy` itself, and an operator has the commands of
+  `gm-hub`.
 
 ## 11. Tavern hires and guild halls (PLAN.md 5.6, 5.7)
 
@@ -539,7 +570,7 @@ damage alone: proposed, PARTY.md 11) and made a hire name its price and keep its
 
 **Phase 11 (2026-10-02, ITEMS.md)** added what is worn and moved buying to the zone; its
 proposed numbers and open decisions are ITEMS.md 9 (among them: the storage is reached from
-anywhere, buy orders are still filled from anywhere). The economy's requests of a session are
+anywhere; buy orders were filled from anywhere until 2026-12-24, 10). The economy's requests of a session are
 now limited per account (five a second, twenty in hand).
 
 **2026-10-01, design reviewed by Gemini 3.1 Pro** (before the module was finished):

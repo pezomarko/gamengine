@@ -178,8 +178,9 @@ zones: a zone listener of its own on loopback is not built.
 
 `EconOp` and `ZoneEconOp` are listed in `gm-hub-proto::protocol` and specified by ECONOMY.md:
 every op is one database transaction. `Econ` is refused with `NotFound` unless the character
-belongs to the session's account, and with `Busy` past five requests a second for one account
-(3.9). `ZoneEcon` is refused with `Unauthorized` on any connection
+belongs to the session's account, with `Unauthorized` for a request `PlayerEcon` does not have
+(since 2026-12-24, in either encoding: ECONOMY.md 10), and with `Busy` past five requests a
+second for one account (3.9). `ZoneEcon` is refused with `Unauthorized` on any connection
 that has not said `ZoneHello`; a zone grants only to characters playing in it and decides only
 contracts whose instance it is.
 
@@ -443,7 +444,19 @@ it does not know goes on to the next: one stream, one notice.
   transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any
   other zone is `Unauthorized`. Passes are taken in any order (START.md 5). A zone repeats
   the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
-  any other refusal is final.
+  and since v29 `Internal` too (the write is idempotent, and one error of the database is no
+  reason to lose a pass); any other refusal is final.
+- **A pass answered twice** (`HUB_VERSION` 29, 2026-12-24; review finding S-07). What a pass
+  paid its character is on its own row, written in its transaction (`trials.paid`,
+  migration 0028: `{"coin": 2, "kits": 3, "ammo": true}`, what really went into the bag;
+  null where no stage's pay was reckoned). A report of a pass that is on the books is
+  answered `first: false` with **what the first pass paid** and `age_ms`, how long ago that
+  was. The zone compares: a pass younger than its own reporting is the one it reports, whose
+  first answer was lost, and its card says the first pass and its pay; an older one was
+  another fight's, and the card says not the first, nothing paid. Rejected: a number of the
+  report's own, kept with the row as a kill's is (a column more for what the two clocks say
+  already: the row's age is the database's, the reporting's length the zone's, and neither
+  is compared with the other's time of day).
 
 - **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
   `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
