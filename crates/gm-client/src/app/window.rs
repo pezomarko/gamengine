@@ -343,6 +343,7 @@ impl App {
         self.forges = bsp.forge_posts();
         self.shrines = bsp.points("gm_shrine");
         self.campfires = bsp.points("gm_campfire");
+        self.altars = bsp.points("gm_altar");
         self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;
         log::info!(

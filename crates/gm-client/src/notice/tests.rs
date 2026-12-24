@@ -128,6 +128,21 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
     assert!(ids(&n, Lane::Banner).is_empty());
 }
 
+/// What a card says now is not said by the banner behind it as well.
+#[test]
+fn a_banner_withdrawn_leaves_the_lane_to_the_next() {
+    let mut n = Notices::default();
+    n.banner("result.gate", Banner::line("The Gate is open", ""));
+    n.banner("place.town", Banner::line("Town", ""));
+    n.banner("result.hall", Banner::line("The Hall is clear", ""));
+    n.tick(0.0, all);
+    n.withdraw("result.gate");
+    n.withdraw("result.hall");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
+    assert_eq!(n.waiting(Lane::Banner), 0);
+}
+
 #[test]
 fn the_same_toast_is_counted_and_not_repeated() {
     let mut n = Notices::default();
@@ -431,6 +446,25 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
             state.find_id("notice.corner").is_some(),
             !touch && size.0 >= 760.0 * s && size.1 >= 440.0 * s
         );
+    }
+}
+
+/// The rooms themselves, not only what this test's sample says in them: a longer line of the
+/// zone ran in under the unlock's banner at 1440p.
+#[test]
+fn the_longest_toast_ends_where_the_banners_room_does() {
+    for size in SIZES {
+        let s = scale_for(size, PANEL_HIGH, 0);
+        let at = HudLayout::of(size, s, false);
+        let toasts = at.toasts.unwrap();
+        assert!(
+            apart(&at.banner, &toasts),
+            "{size:?}: banners in {:?}, toasts in {toasts:?}",
+            at.banner
+        );
+        // Still as wide as the tracker over it, and against the same edge.
+        assert!(toasts.w >= 190.0 * s, "{size:?}: {toasts:?}");
+        assert_eq!(toasts.x + toasts.w, size.0 - 10.0 * s, "{size:?}");
     }
 }
 

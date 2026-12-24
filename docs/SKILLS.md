@@ -140,7 +140,8 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   has not passed it lands a hit on any other body in the town, whatever it hit and however.
 - **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a
   cell, the signature or the arena, and `TrialResult` at every verdict (PROTOCOL.md 44).
-  The chat lines of before ("You have earned ...") stay until a client draws them.
+  The client draws both (CLIENT.md 4.8); the chat lines of before ("You have earned ...")
+  are gone since it does (2026-12-24).
 - **Three masters.** A post named `yard#2` is another post of the encounter `yard`: its
   clearing is judged by the trial `yard` (`gm_ai::encounter_base`). A client is never
   sent a name with `#`.

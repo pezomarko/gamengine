@@ -396,7 +396,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let side = (14.0 * s).min(r.h);
         let b = Rect::new(r.x, (r.y + (r.h - side) * 0.5).round(), side, side);
         self.canvas.layer(LAYER_PLATES);
-        let piece = if *value { "check_on" } else { "check_off" };
+        let piece = match (self.ground, *value) {
+            (Ground::Wood, true) => "check_on",
+            (Ground::Wood, false) => "check_off",
+            (Ground::Paper, true) => "check_on_paper",
+            (Ground::Paper, false) => "check_off_paper",
+        };
         if !self.canvas.image(b.x, b.y, b.w, b.h, piece, [1.0; 4]) {
             self.canvas
                 .rect(b.x, b.y, b.w, b.h, if hot { BUTTON_HOT } else { WELL });
@@ -406,7 +411,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 self.canvas.rect(m.x, m.y, m.w, m.h, FOCUS);
             }
         } else if focused {
-            self.outline(b, FOCUS);
+            self.outline(b, theme::ink_of(Ink::Gold, self.ground));
         }
         self.canvas.layer(LAYER_INK);
         self.canvas.text_in(
@@ -414,7 +419,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             b.x + side + 6.0 * s,
             (r.y + (r.h - self.ascent()) * 0.5).round(),
             s,
-            TEXT,
+            theme::ink_of(Ink::Bone, self.ground),
             label,
         );
         let said = format!("{label}: {}", if *value { "on" } else { "off" });
