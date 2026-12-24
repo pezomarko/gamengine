@@ -1,5 +1,6 @@
+use super::facing::Facing;
 use super::*;
-use crate::notice::{Banner, Tone};
+use crate::notice::Tone;
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -18,6 +19,8 @@ pub(crate) struct Online {
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
+    /// The zone's tick the others are shown at (PROTOCOL.md 7.3).
+    pub(super) shown: gm_net::client::Shown,
     pub(super) rate: TickRate,
     /// Everyone in the zone: name, team, avatar model.
     pub(super) names: HashMap<u32, (String, u8, Option<ModelId>)>,
@@ -264,6 +267,7 @@ pub(super) fn online(
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
+        shown: Default::default(),
         rate: TickRate::COMBAT,
         names: HashMap::new(),
         bodies: HashMap::new(),
@@ -324,6 +328,10 @@ struct Seen {
     centre: Vec3,
     eye: Vec3,
     camera: Vec3,
+    /// The render tick, and the whole one it has reached: a sample's state takes effect at
+    /// its own tick, for the picture and for the sound alike, and a single holds a whole
+    /// tick for days where it has no room left for its parts.
+    at: f64,
     t: f32,
     others: Vec<gm_net::client::RenderEntity>,
     my_team: u8,
@@ -350,6 +358,7 @@ impl App {
         self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
+        self.clear_moments();
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -540,6 +549,7 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
+        self.at_the_door();
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
@@ -638,7 +648,7 @@ impl App {
         o.prev_origin = c.mover.mv.origin;
         o.curr_origin = c.mover.mv.origin;
         (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
-        self.view.facings.insert(OWN, yaw);
+        self.view.facings.insert(OWN, Facing::placed(yaw));
         log::info!("placed facing {yaw:.0}");
     }
 
@@ -770,6 +780,10 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
+        o.hud.order = OrderState {
+            map: map.clone(),
+            ..OrderState::default()
+        };
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
         // loaded says its own air now; another map says it as it is switched to
@@ -851,7 +865,10 @@ impl App {
         };
         if let Some(c) = &mut o.client {
             match c.on_snapshot(&self.bsp, bytes) {
-                Ok(()) => o.last_snapshot = Instant::now(),
+                Ok(()) => {
+                    o.last_snapshot = Instant::now();
+                    crate::trace::came(c.snapshots().back());
+                }
                 Err(e) => log::debug!("snapshot dropped: {e}"),
             }
         }
@@ -915,9 +932,18 @@ impl App {
             }
             FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
-            FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
+            // The bar's cell lit, then the banner or the card's word of it.
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                self.hud_unlocked(cell);
+                self.on_unlocked(&stage, cell, ability)
+            }
             FromZone::Part(part) => self.hud_part(part),
-            FromZone::TrialResult(result) => self.stage_not_passed(&result),
+            FromZone::TrialResult(result) => self.on_trial_result(result),
+            FromZone::Returning(news) => self.on_returning(news),
             FromZone::Loot {
                 encounter,
                 items,
@@ -929,10 +955,14 @@ impl App {
                 passed,
                 detail,
                 ..
-            } => self.on_trial(&key, name, passed, detail),
+            } => self.on_trial(&key, &name, passed, &detail),
+            FromZone::Death(death) => self.on_death(death),
+            FromZone::Rite(answer) => self.on_rite(answer),
+            FromZone::Bound { form } => self.on_bound(form),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {
+                self.on_journey_step(&journey);
                 self.on_journey(&journey);
                 self.hud_journey(journey)
             }
@@ -1118,6 +1148,7 @@ impl App {
     /// the log has it, and nothing is drawn.
     fn on_encounter(&mut self, name: String, state: EncounterState) {
         log::info!("encounter {name}: {state:?}");
+        self.fight_told(&name, state);
     }
 
     /// What a fight gave, in one line (the words table's; the trial's card will say more).
@@ -1143,31 +1174,8 @@ impl App {
                 ],
             ),
         };
+        self.fight_gave(&encounter, &text);
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
-    }
-
-    /// A trial's verdict in one sentence, until its card says the whole of it: a banner
-    /// for a pass, a toast for a role trial that was not; the ledger's own words are the
-    /// log's. (A stage not passed has said more by now: `stage_not_passed`.)
-    fn on_trial(&mut self, key: &str, name: String, passed: bool, detail: String) {
-        log::info!("trial {name}: passed {passed}: {detail}");
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        if !passed && pack.is_some_and(|p| p.stage_of(key).is_some()) {
-            return;
-        }
-        let trial = [("trial", name.as_str().into())];
-        if passed {
-            let line = say(W::TrialcardPassed, &trial);
-            self.screens
-                .notices
-                .banner(&format!("trial.{name}"), Banner::line(line, ""));
-        } else {
-            self.toast(
-                &format!("trial.{name}"),
-                Tone::Bad,
-                say(W::TrialcardFailed, &trial),
-            );
-        }
     }
 
     /// The hub revoked a model: nobody wears it from here on, and the renderer lets it
@@ -1305,9 +1313,7 @@ impl App {
             if let Some(c) = &mut o.client {
                 // The zone's body kept each cooldown with its ability (MATRIX.md 25.1):
                 // so does the prediction, as when what is worn changes.
-                let was = c.sheet.kit.clone();
-                c.set_sheet(sheet);
-                c.mover.rearm(&was, &c.sheet, c.tick);
+                c.rearm(sheet);
             }
             o.build_name = name;
             o.respec_note = format!("now {}", o.build_name);
@@ -1335,23 +1341,26 @@ impl App {
         }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
-            let was = c.sheet.kit.clone();
-            c.set_sheet(sheet);
-            c.mover.rearm(&was, &c.sheet, c.tick);
-            let name = |i: Option<u8>| {
-                i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
-                    .map(|a| a.name.clone())
+            // What is in the two hands, in words.
+            let hands = |c: &ClientState| {
+                let kit = &c.sheet.kit;
+                let names: Vec<&str> = [kit.primary, kit.guard]
+                    .into_iter()
+                    .filter_map(|i| Some(kit.abilities.get(i? as usize)?.name.as_str()))
+                    .collect();
+                names.join(w(W::RulesJoin))
             };
-            let hands: Vec<String> = [c.sheet.kit.primary, c.sheet.kit.guard]
-                .into_iter()
-                .filter_map(name)
-                .collect();
-            let hands = hands.join(w(W::RulesJoin));
-            log::info!("worn: {hands}");
-            let lead = w(W::UiControlsWeaponInHand);
-            self.screens
-                .notices
-                .toast_from("worn", Tone::Plain, lead, hands);
+            let before = hands(c);
+            c.rearm(sheet);
+            let now = hands(c);
+            log::info!("worn: {now}");
+            // (A stage's pass changes the kit and not the hands: its banner says it.)
+            if now != before {
+                let lead = w(W::UiControlsWeaponInHand);
+                self.screens
+                    .notices
+                    .toast_from("worn", Tone::Plain, lead, now);
+            }
         }
     }
 
@@ -1629,6 +1638,7 @@ impl App {
         {
             o.build_link.fought(Instant::now());
         }
+        self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
@@ -1735,6 +1745,7 @@ impl App {
                 self.screens.bag = None;
                 self.screens.people = None;
                 self.screens.close_gm();
+                self.clear_moments();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }
@@ -1857,6 +1868,8 @@ impl App {
                     o.kit_note = Some(note);
                 }
             }
+            let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
+            self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
@@ -1948,7 +1961,10 @@ impl App {
         let c = o.client.as_mut().expect("predicted");
         let dt = predicted.dt;
         let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
-        let t = c.render_tick(extra);
+        let t = o
+            .shown
+            .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
+        crate::trace::frame(frame_dt, t);
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
@@ -2015,7 +2031,8 @@ impl App {
             centre,
             eye,
             camera,
-            t,
+            at: t,
+            t: t.floor() as f32,
             others,
             my_team,
             viewport,
@@ -2285,15 +2302,17 @@ impl App {
                 (camera, taller),
             );
         }
-        let yaw = facing(
-            self.view.facings.get(&e.id).copied(),
-            e.yaw,
-            e.vel,
-            e.anim,
-            e.flags & gm_net::snapshot::flags::RPG != 0,
-            frame_dt,
-        );
-        self.view.facings.insert(e.id, yaw);
+        let free = e.flags & gm_net::snapshot::flags::RPG != 0;
+        let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
+        let travel = travel.unwrap_or(e.vel);
+        let facing = self
+            .view
+            .facings
+            .entry(e.id)
+            .or_insert_with(|| Facing::first(e.yaw, travel, e.anim, free));
+        let stance = facing.stance(e.anim, travel, frame_dt);
+        let yaw = facing.turn(e.yaw, travel, stance, free, frame_dt);
+        crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
@@ -2305,8 +2324,8 @@ impl App {
             wearer.as_deref(),
             frame,
         );
-        let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
-        if anim != e.anim
+        let anim = Self::npc_anim(o, clock_now, e.id, stance);
+        if anim != stance
             && let Some(a) = self.active.as_mut()
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
@@ -2478,7 +2497,7 @@ impl App {
             yaw: yaw.to_radians(),
         };
         self.sound.end_frame(frame_dt, listener);
-        c.prune(seen.t);
+        c.prune(seen.at);
     }
 
     /// The market: every stall with its keeper, who never moves and costs no snapshot.
@@ -2932,16 +2951,23 @@ impl App {
         let build = &c.sheet.build;
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
-        let yaw = facing(
-            self.view.facings.get(&OWN).copied(),
-            look,
-            c.mover.mv.velocity,
-            own_anim,
-            rpg && !locked,
-            frame_dt,
-        );
-        self.view.facings.insert(OWN, yaw);
+        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        // (In the air it goes where it jumped, whatever is held.)
+        let wish = if c.mover.mv.on_ground {
+            self.view.wish
+        } else {
+            Vec3::ZERO
+        };
+        let velocity = c.mover.mv.velocity;
+        let travel = self.view.course.travel(wish, velocity, frame_dt);
+        let facing = self
+            .view
+            .facings
+            .entry(OWN)
+            .or_insert_with(|| Facing::first(look, travel, own_anim, free));
+        let stance = facing.stance(own_anim, travel, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
+        crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -2955,7 +2981,7 @@ impl App {
             origin: seen.centre,
             yaw,
             pitch: self.sim.pitch,
-            anim: own_anim,
+            anim: stance,
             body: build.body,
             named: None,
             // The own body squats from the first frame of a crouch under way, as its eye
@@ -3030,6 +3056,19 @@ impl App {
         {
             o.bar = cells.to_vec();
         }
+    }
+}
+
+/// Who a body is in a trace: its name, or what it is and whose.
+fn trace_name(o: &Online, id: u32) -> String {
+    match o.kinds.get(&id) {
+        Some(BodyKind::Creature { def }) => o
+            .pack
+            .as_ref()
+            .and_then(|p| p.creatures.get(*def as usize))
+            .map_or_else(|| format!("creature {def}"), |c| c.key.clone()),
+        Some(BodyKind::Companion { .. }) => format!("companion {}", name_of(o, id)),
+        _ => name_of(o, id),
     }
 }
 

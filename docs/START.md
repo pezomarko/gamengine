@@ -504,13 +504,73 @@ After it the map points at what the world offers next: the arena, the smith, hir
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
   way to the Yard).
-- **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
-  of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
-  cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
-  the Yard), and opens the moment the missing one is passed. The order is asked for once, at
-  the bind: the rite is performed by a character that has passed the six stages before it (J5).
-  Rejected: refusing a pass whose earlier stage is missing (a party's newcomer would fight the
-  Hall for nothing).
+- **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
+  order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
+  through to the warden, especially when some other NPCs are dead upon entering, it unlocks
+  signature early but doesn't resolve the quest." Somebody else had cleared the Hall and the
+  Antechamber; he ran through both from the Gate, beat the Warden, and had the Warden's pass and his
+  Essence while his line still read the Hall. As a test on that commit: 24 seconds from entering to
+  the Warden's pass, two role trials and the Essence (`gm-server/tests/in_order.rs`). The same night
+  the gates showed it twice without anybody dashing: a Huntress whose squad killed the venomers in
+  11 s without her, and one of two partners who missed the Hall, were given the Warden all the same.
+  - **On the books.** A pass is written only when every *fought* stage before its own is behind the
+    character. One that comes early is refused whole: no row, no coin, no cell, no Essence, and the
+    zone says which stage comes first. The role trials of a fight wait with its stage. An act (the
+    first blow, the rite) neither waits nor is waited for by this rule; the rite's own, stricter one
+    stands (3.2). This is the backstop: an honest player does not meet it, because of the next two.
+  - **In the world.** A character goes no further than the room of its own stage. The rooms are the
+    map's `gm_area`s (BUILDING.md, "The vocabulary"): a stage's is the area of the stage's key, else
+    the one its `gm_goal` stands in. The edge of a room that is shut is **a wall to that body
+    alone**, in the mover the zone and the client's prediction share, worked out by both from the
+    journey the hub reads: nothing is drawn back, nobody else is stopped, and no dash, leap, blink or
+    blow carries anybody through. Whoever comes to it sees a pale sheet over the opening and reads
+    "The Hall is shut to you until the Gate is yours." A body the zone finds in a shut room all the
+    same (a saved place) is put back where it last stood outside.
+  - **Held outside, he is not there.** The creatures of a shut room do not see him, neither side can
+    hurt the other, and mending somebody who fights in there makes the fight nobody's of his. His
+    squad stays with him; it is never held for itself.
+  - **A room that is down stands again for whoever needs it.** Somebody whose stage it is stands in
+    a cleared room, or has run through it to the door it opens: its creatures are back five seconds
+    later (twenty after the clearing, so that a result can be read; the result says so), and
+    everybody in the room is told, with a countdown for the one they come for. Not for one who has
+    won the Antechamber and has the wash left: he needs the shrine, which is on this side of the
+    Warden's door. Only what is long in coming back by itself (60 s and more: every room of the
+    dungeon) is called; the Yard's masters keep their own time.
+  - **No farm.** What was called back carries nothing: no parts, no coin. And the ordinary return
+    keeps its own clock beside it, so a Warden who pays never stands sooner than he would have with
+    nobody calling. Measured (`gm-ai/tests/in_order.rs`: an hour of somebody who fells him whenever
+    he stands, alone, and beside one who needs him and never strikes): with a fight of 1 s 30 kills
+    and 30 drops against 173 and 29; of 45 s, 22 and 22 against 55 and 19; of 150 s, 13 and 13
+    against 21 and 11. The price, said when he is called and again as the fight with him begins: a
+    newcomer who comes within two minutes of the Warden's last fall passes his stage on a Warden
+    without a drop.
+  - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
+    behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
+    say whose pass it is.
+  - **A missed stage is made up the same way**, and it is no rare thing. Measured offline with the
+    squads that wait (above), leaders who give no orders, the eight new bodies, 12 seeds each, before /
+    after this rule on the same tree (a run ends at 900 s):
+
+    | | Runs | A later pass over a missing one | Went back for a room | All four stages at the end | Median, nine of ten |
+    |---|---|---|---|---|---|
+    | Alone | 96 | 5 / 0 | 0 / 0 | 91 / 92 | 287, 556 s / 283, 544 s |
+    | Beside a partner who fights | 96 | **35 / 0** | 0 / 52 | **60 / 96** | 266, 310 s / 288, 334 s |
+
+    The partner's is the case that needed it: beside somebody quick (the preset `blade`) the Huntress,
+    the Sorceress, the Elder and the Veteran go back for a room in 8 to 10 runs of 12, and it costs the
+    two of them 22 seconds in the median. Alone it ends something else: the Warden had been woken from
+    up the stair before the Antechamber was passed in 8 of 96 runs (a Huntress: 3 of 24), and is not
+    any more (0 of 96, 0 of 24): the creatures of a room that is shut to him do not see him.
+  - **The dungeon's door**: the play stack opens it to who has passed the Yard (`--requires yard`),
+    since its first room is shut to anybody else; the travel list says so before the walk.
+  - Those who have passed everything, and the bound, walk everywhere.
+  - Rejected: the zone setting a body back to its room with a sentence, without the wall (the client
+    would have run on and been thrown back, at every door, by a round trip); doors in the map that
+    open for all (a door that is open for one is open for the next); a dungeon for each party
+    (ARCH-14: what it needs is no smaller than this and is left for later); a pass that is written
+    early and "counts later" (the Essence, the coin and the arena had been given by then); loot from a
+    called-back Warden for whoever passes him for the first time (ten characters an account, each
+    with a first time).
 - **A pass is said when it is on the books.** The zone reports a pass to the hub until the hub
   answers (as it reports a kill), the hub writes the pass, its pay and what it wakes in one
   transaction, and only then is the player told; `first` and the reward on the result are the
@@ -526,8 +586,8 @@ After it the map points at what the world offers next: the arena, the smith, hir
   advice), `Moment` (parry, guard break, stagger), `Practice`, `Rite`, `Bound`. An unlock that
   brings this weapon nothing says so. Which key a cell is on is the client's.
 - **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can
-  post three masters. The dungeon's creatures stay shared, and parties may queue for them; giving
-  each party its own (ARCH-14) is left for later.
+  post three masters. The dungeon's creatures stay shared; nobody waits ten minutes for them since
+  2026-12-24 ("In order", above). Giving each party its own (ARCH-14) is left for later.
 - `arrival` is passed by the first blow landed. Its time against the character's creation measures
   goal 3, and the trials table shows where newcomers stop.
 
@@ -604,7 +664,7 @@ looks and the text for behaviour.
 | Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
-| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
+| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" (built 2026-12-24: CLIENT.md 4.5.2) | UI-11 |
 | The bag | docked right; an off button says why | UI-10 |
 | Menu, keys, settings, signpost | a locked place says when it opens and is never picked for the player | UI-12 |
 | The rite card | section 3.2 | UI-07 |
@@ -620,6 +680,9 @@ looks and the text for behaviour.
   kind of thing and never by a place of a map, each ended by the thing done.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
+
+The unlock's banner, the stage's result, the death and the rite's card are built (2026-12-24):
+CLIENT.md 4.8 has the rule for each, and what was rejected.
 
 CLIENT.md 3, 4, 6 and 9 and LOOK.md 2 and 3 carry the details, package by package.
 

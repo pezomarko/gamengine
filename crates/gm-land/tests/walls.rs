@@ -616,6 +616,7 @@ fn a_land_world_wrapped_as_the_zone_and_the_client_wrap_it_still_asks_for_the_st
         world: dynamic,
         solids: &bodies,
         own: None,
+        wards: &[],
     };
     let zone = EntityWorld {
         world: dynamic,
@@ -623,6 +624,7 @@ fn a_land_world_wrapped_as_the_zone_and_the_client_wrap_it_still_asks_for_the_st
         ignore: 7,
         passes: &[],
         own: None,
+        wards: &[],
         grid: None,
     };
     // Through the trait's `&W` too, as `step_mover` passes its world on.

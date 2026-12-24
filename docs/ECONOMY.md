@@ -322,7 +322,8 @@ them but that purse and what the Hall gave beyond a third kit.
    character's own row of `trials` is: of two characters of one account that pass in one
    moment one is paid. Another character of the account passes, has what the stage opens and
    the stage's things, and is paid no coin; the sentence of its verdict names the character
-   that was ("The coin for this went to Ana: a stage pays an account once.").
+   that was ("The coin for this went to Ana: a stage pays an account once."), and the
+   client's card or banner of the pass says it where the pay would stand (CLIENT.md 4.8).
 3. **The starter's made things stay with their character**: the weapon, the off hand and the
    firearm carry `items.starter`. They are worn, taken off, carried and remembered by the
    hands as any other. A trade's offer, a stall's listing, the storage, a guild's chest, the

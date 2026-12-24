@@ -58,6 +58,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             menu: None,
             chat: Chat::default(),
             notices: Default::default(),
+            cards: Default::default(),
+            moments: Default::default(),
             lessons: Default::default(),
             bag: None,
             smithy: None,
@@ -66,6 +68,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
             character_page: None,
+            journey: None,
             ui: UiState::default(),
             ui_input: UiInput::default(),
             ui_script: start.ui_script,
@@ -116,6 +119,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
         campfires: bsp.points("gm_campfire"),
+        altars: bsp.points("gm_altar"),
         hud_kept: HudKept {
             marks: HudMarks::of(&bsp),
             ..HudKept::default()
@@ -138,6 +142,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bench_yaw0: sim.yaw,
             last_vp: None,
             facings: HashMap::new(),
+            wish: Vec3::ZERO,
+            course: Default::default(),
         },
         sim,
         online: start.online,

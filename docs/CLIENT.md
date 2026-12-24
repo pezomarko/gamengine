@@ -259,7 +259,10 @@ redesigned screens are made of, on top of the widgets above:
   cooldown, a note on the box's foot under the padlock (where a locked one is earned;
   `ui.cell_note_fits(side, words)` says whether it does), and the name whole on a plate under it (two lines
   at most, locked or not: LOOK.md 3.2 has the rule); `ui.cell_height(side)` is the room it
-  takes.
+  takes. `ui.spot(&id, r, words, picked)` is the pressing half alone of a thing a screen
+  draws itself (a medallion of the journey's map): on the record, reached by the pointer, a
+  finger, Tab and Enter; it draws nothing and says whether it is under the pointer, pressed,
+  or has the keyboard.
 - **Controls.** `ui.stepper(&id, rect, value, minus_off, plus_off) -> -1 | 0 | 1`
   (`<id>.minus`, `<id>.plus`, each off for a reason); `ui.segmented(&id, rect, &[(key,
   words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
@@ -338,8 +341,9 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
 | `smithy/` | `mod.rs` (what the two screens share), `shop.rs`, `forge.rs` (what the forge does), `forge_view.rs` (how it is drawn), `tests.rs` |
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
-| `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
+| `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
+| `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
@@ -549,8 +553,8 @@ The HUD as before, and:
 - **Escape** opens the **menu** (2026-12-24, mockup 16): a window, its rows in groups with
   a rule between. *Resume*; then what the character has, each row with the cap of the key
   that does the same from the game (`keys::cap`: none under fingers): *My character* (what
-  `C` opens, `keys::screen_key`), *Inventory*, *Journey* once the map's screen is behind
-  its key (until then there is no row), *People*, *Travel*, and natively *Game master* for
+  `C` opens, `keys::screen_key`), *Inventory*, *Journey* (the map, 4.5.2), *People*,
+  *Travel*, and natively *Game master* for
   one; then *Settings*, *Controls*, and in a browser *Fullscreen*; then *Change character*
   and, natively, *Quit game*. A row that cannot work is not drawn (a client that joined a
   zone directly has no hub to ask: no character's rows, no travel, nothing to leave to),
@@ -570,8 +574,8 @@ The HUD as before, and:
   keyboard, a browser's keyboard where Shift and Ctrl trade places, or fingers once one
   has been seen), grouped Moving, Fighting, Windows, People, each key drawn as a key cap,
   in two columns where the frame is 620 dots wide (else one); a key that cannot be
-  pressed there is not listed, `G` is listed for a game master only (and never in a
-  browser, which has no such page), and a window that is not built (`J`) is not. The
+  pressed there is not listed, and `G` is listed for a game master only (and never in a
+  browser, which has no such page). The
   window's close button and Escape go back to the menu. (Until 2026-12-23 it was one list
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
 - **Enter** opens the chat line (5).
@@ -584,6 +588,7 @@ The HUD as before, and:
   things: a sheet of sixteen rows beside the equipment (`C`), the equipment's panel
   (`O`), both drawn by the inventory's screen, and a page that read the build and never
   changed it (`K`, MATRIX.md 20); the git history of this bullet has their words.
+- **J** opens the journey's map (4.5.2).
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
   and the tavern. Under the squad the HUD shows the party's other members, with the
@@ -688,18 +693,80 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage what makes
-it one's own, in words and never in the trial's number (`stagecard.part_how`; where the
-trial asks for the wash, `stagecard.wash`), only where the trial asks for a part; "Show the way" (`sheet.way`): the tracker and the waypoint turn
-to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
-journey) and the window closes on the world; and, once the journey map is built, its
-button (`sheet.map`).
+place is (`hud_view::way_now`, past "here"); for the picked stage what makes it one's own, in
+words and never in the trial's number (`stagecard.part_how`; where the trial asks for the
+wash, `stagecard.wash`), only where the trial asks for a part; "Show the way"
+(`sheet.way`): the window closes on the world and
+the game says which marker to follow (`App::lead_to`); and the map's button (`sheet.map`).
+What is said of a stage (done, now or later; what it gives; why the way to it is not shown)
+comes from `journey_map::Walk`, which the map reads too. Changed 2026-12-24 with the map:
+the way is shown to the stage the character stands at and to no other (until then it led to
+any later stage, and the objective's line then named what could not be done yet); a done
+one's button says it is done, a later one's which stage opens it.
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
 3.5: never twice on a screen); "one more: +20%" inline (the table's `build.preview` in a
 tip holds every number a point moves, and a row has room for two); a controls-on page
 that lets the zone refuse in a fight (the brief: never offer what will be refused).
+
+### 4.5.2 The journey's map (2026-12-24)
+
+`J` (`journey_map.rs`, screen name `journey`, mockup 14): a card on paper across the frame,
+the way from the arrival to the Rite as one descent, and the picked stage in words. It is
+opened by its key, the menu's row, the tab above, and by the objective's paper itself: a
+finger on it (`touch::Button::Journey`), or a click on it with the Classic style's free
+pointer. `App::open_journey_map(stage)` is the one way in; a card that names a stage hands it
+the stage's key. `J` again, Escape and *Close* put it away. Every other window gives way to
+it, the HUD's plates and the chat log are not drawn under it, and the world goes on.
+
+**The way.** A medallion a stage (`journey.stage.<key>`), in the pack's order, from their
+number alone: `path.rs` has no position of any stage and the data has none. In a frame of 800
+by 440 dots or more the stages fall from the top left to the bottom right, more gently over
+the description's corner; in a smaller one (1280×720, a phone) they stand in two rows, the
+second walked back. In it the face of whoever is met there (the bundle's portrait of the
+creature: `medal::MET`, a picture's choice and nothing more; a stage without one shows the
+ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
+done, red in a gold halo where the character stands, dark with a padlock over a dimmed face
+when another comes first. Under it the name and what it gives. Between them a green line
+where the way was walked, red dots to the present stage, brown ones from there on. The picked one
+stands in a box, narrow round the medallion on the descent, where the name of the stage
+before reaches in. Where the way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
+the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
+when that is in another place than the character. *After the Rite* (`journey.after`) is a box
+at the end, dim until the build is bound: the pack's `after` rows, in the table's words.
+
+**The picked one** (as it opens: the stage asked for, else the one the character stands at,
+else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the
+Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the ability
+these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
+every body and naming no key; under it, where the trial asks for an own part, the sentence
+the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
+coordinate): the stage's own mark in this map with how far, or "Here"; else the place of the
+world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
+neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
+stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
+left (`HudState::part_of`, `over`) the task is that act (`stage.<key>.do_2`) and the place is
+the shrine, on the map and under the marker as in the objective. Small print goes first where
+a frame has no room for all of it, so what a stage asks for besides its fight is said in how
+it is won and not in the small print.
+
+**Show me the way** (`journey.way`, the lead button, Enter): the map goes, the objective and
+the gold marker are that stage's, and a line says what to follow ("Follow the gold marker to
+the Dungeon."). In a map with no mark for the way it opens the card of the ways out (4.7) on
+that place. It is off for a stage that is done and for one that another comes before, and says
+which; for what comes after the Rite it is *Travel*, off until bound.
+
+**The keyboard alone**: the arrows walk the way, each to the neighbour that lies its way
+(down goes on and up goes back where none does), Enter is the picked one's button, Tab reaches
+every medallion, the box and *Close*, Escape closes.
+
+Rejected: the mockup's glyphs in the medallions (they were placeholders; the faces say whom
+one will meet, which is what a newcomer cannot know); a way shown to a stage that is shut (the
+objective's line would name what cannot be done, and the room is closed to the character);
+"You are here" at the Gate while one stands in the town; positions of the stages in the data
+(a new stage would need a hand to place it); the card over a drawn HUD (at 1080p its plates
+stuck out round the edges).
 
 ### 4.6 Settings
 
@@ -776,7 +843,7 @@ its own life (START.md 13, mockups 05 to 07):
 | Lane | Where | Shows | Life |
 |---|---|---|---|
 | card | the middle, the world dimmed | a card its owner draws in the slot (the trial's result, death, the rite) | until answered |
-| banner | upper middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s |
+| banner | upper middle, in the frame's middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s, an unlock 8 s |
 | teaching | over the hotbar | one lesson, its keys drawn as keys | until done, or 20 s |
 | prompt | under the aim, right of the own body in third person | the thing in reach: its key, its name, what the key does | while in reach |
 | toast | the right edge, under the tracker | three lines: bought, loot, a refusal with its reason, a heal from another | 5 s |
@@ -804,8 +871,9 @@ The rules, each held by a test of `notice/tests.rs`:
   the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
-places them as the mockups do (the banner 75 dots from the top between the own plate and
-the tracker; toasts 150 dots down against the right edge, at most 300 wide; the lesson
+places them as the mockups do (the banner 75 dots from the top, in the frame's middle;
+toasts 150 dots down against the right edge, as wide as the banner's room leaves them (234
+dots at 1080p, 218 at 1440p, never over 300; a longer line wraps); the lesson
 standing 98 dots over the foot; the prompt at 61% across and 59% down, 50% across in first
 person), and the HUD moves an anchor by writing its field. A phone has its buttons at the
 right edge: no toasts there (the chat plate has the line) and no corner plate.
@@ -813,9 +881,9 @@ right edge: no toasts there (the chat plate has the line) and no corner plate.
 **A low frame** (under 760 dots wide or 440 high: 1280×720 is 640 by 360) has no room for
 the mockup's places once everything speaks at once (its 720p proofs have the prompt over
 the lesson), so there the lanes share the frame by rule, and a test holds them clear of
-each other and of the mockups' plates at all seven sizes: the banner hangs under the own
-plate and left of the tracker's column (no room between the two plates under 930 dots),
-with a smaller picture; toasts keep to the tracker's column (190 dots) from 152 dots down
+each other and of the mockups' plates at all eight sizes: the banner hangs under the own
+plate, as near the frame's middle as the tracker's column lets it (between the two plates
+there is no room for the widest under 768 dots); toasts keep to the tracker's column (190 dots) from 152 dots down
 to the lesson's top, and one that would pass that foot is not drawn (the chat plate has its
 line); the chat plate stands over the lesson's strip in the left column, two rows while its
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
@@ -836,13 +904,14 @@ a wearing; a travel only when no card asked for it: 4.6 says it in the card), th
 own lines in the chat, something bought, forged or worn whose window is no longer up, what
 a fight gave (`loot.*`), what is in the hands after a change of gear, an invitation to a
 party and a request to trade (`said.party_invited`, `said.trade_asks`: chat lines with a
-literal `P` until now), the game master's grant. A banner: the name of a zone newly come
-to, and a trial passed (one sentence, until its card is built). The prompt: the shrine,
+literal `P` until now), the game master's grant, a stage passed again, a role's trial. A
+banner: the name of a zone newly come to, the first blow, a skill unlocked. A card: a
+stage's result, the own death, the rite (4.8). The prompt: the shrine,
 the forge, the smith, a signpost or a door (4.6), a stall (`use.*`, `person.*`), a
 campfire with the key that sits. **An encounter's state is not said at all** (`yard:
 engaged` was the most printed line of the old stack and told a player nothing). The
 ledger's own words for a trial (`Standing`'s and `Failure`'s) go to the program's log and
-not to the screen: its card says them in words when it lands. What a window says of its
+not to the screen: its card says them in words (4.8). What a window says of its
 own button (the inventory's, the smith's, the people's notes) stays in the window.
 
 On the record (3): `notice.prompt`, `notice.teach`, `notice.banner`, `notice.toast.0` to
@@ -856,6 +925,97 @@ pressed, and a refusal is never only a toast: START.md 13); a notice that cuts i
 replaced after one second is read by nobody); the lanes on the HUD's own canvas calls (they
 would not be on the record: no script and no words' lint would see them); clocks on the
 wall's time (a banner would run out behind the bag).
+
+**1440p (2026-12-24, the owner's screens).** 2560×1440 is 853 dots at scale 3, between the
+two layouts: the banner hung left of the middle there (its own 460 dots' room, between the
+margin and the tracker, had the middle elsewhere) and the chat's plate stood on the first
+cell's name. The banner is now placed by the frame's middle in every frame and only slid
+where the tracker stands in its way, the chat's plate ends where seven cells begin, and
+2560×1440 is one of the sizes every screen's layout test runs at (`ui::tests::SIZES`).
+
+### 4.8 The cards, and the banner of an unlock (2026-12-24)
+
+What the game says at its moments (START.md 7.3, mockups 07, 08, 09 and 18), on paper.
+`cards.rs` holds the cards that are up or wait for the card lane, `app/moments.rs` makes
+their facts of the zone's messages and carries out what they ask, and each card is a file
+that draws facts and decides nothing: **a number on a card is the zone's** (`TrialResult`,
+`Death`, `RiteCard`), never the HUD's.
+
+| The zone says | The player gets |
+|---|---|
+| `Journey` with `arrival` new in it, after a blow | a banner: "Your first blow", and the way to the Yard (it is no fight and has no verdict) |
+| `TrialResult`, a stage's first pass, fought alone, that opens a cell | the unlock's banner says all of it: the skill, its key, its line, what was paid, what is next (the Yard) |
+| `TrialResult`, any other first pass | the result card, with the unlock on it when one follows |
+| `TrialResult`, a stage passed before | a toast: done again, and that it pays nothing |
+| `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
+| `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
+| `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner |
+
+- **A card takes the pointer and the keys**, stands alone over a darker world (windows and
+  the chat's plate wait under it) and waits itself while the chat's line is open. It is
+  answered by its buttons, by Enter and by Escape, and by nothing in its first half second:
+  the blow that won the fight is not an answer.
+- **A result waits for calm** (`cards/later.rs`). A squad runs on into the next room, and a
+  card that took the keys there killed its reader: it comes when no encounter one is in goes
+  on, the body stands and nothing was struck either way for 2.5 s. While another fight goes on
+  a banner has the news, once, and once more with the skill when the unlock's word comes: it is
+  good for that fight. The card takes the banner's place when it comes, so nothing is said
+  twice in a row; in the moment after a last blow nothing is said that the card says at once.
+- **Every pass says what it paid**, in words and numbers with the things' pictures
+  (`cards/pay.rs`): the coin, the bandages, the shot, from `TrialResult::reward`, which is
+  what went into the inventory. **Where it paid none it says why**: the stage pays no coin,
+  the bandages were full, it was passed before, or the account's coin went to another
+  character, in the zone's own sentence (`Trial::detail`, ECONOMY.md 9.2). What the fight
+  itself gave (`Loot`) stands there too.
+- **What counted** is said without its threshold, in the sentences the tracker and the zone
+  say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
+  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  where the stage asks for that. "Who did what" unfolds who fought
+  beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
+  nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
+- **Not passed says why and what now**, by the zone's facts: the squad had won it before one
+  was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
+  counted for this body's role (`TrialResult::role`), and when its keepers stand again
+  (`TrialResult::back`, counted down while the card is read; never the creatures' own number
+  of the pack). A part under half a per cent is no number: "0%" read as an insult. **"Try
+  again"** is the gold button when they stand there or are back within a minute, else "Go
+  on". A stage that is won and waits for its wash has no card: the tracker says what is left,
+  and the card comes with the pass, at the shrine.
+- **The death card**: how one died in a sentence, up to three last blows (a log the client
+  keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
+  `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
+  up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  dead; Close puts the card away before. "Change my build" is there while unbound. The zone
+  does not say which ability a blow was of: it is one the zone's snapshots had its body
+  acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a
+  render delay and a frame behind), and for the killing blow the one that can have dealt what
+  the zone says it was (how it was delivered and its kind of damage). Where none fits no name
+  is given. The list is filled as a `Hit` comes, whenever its spark and number are drawn: the
+  `Death` may be the next word.
+- **The rite's card**: the hub's copy of the build in plain words, the form the Essence
+  takes in which weapon (one of a kind, four at most to choose from), what cannot be
+  undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
+  by Enter from where the keyboard starts, which is "Not yet"; "Not yet" asks for nothing.
+  A refusal is said on the card and clears the box.
+
+On the record: the screen's name is `result`, `death` or `rite`, and the ids are
+`result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
+`.tick`, `.weapon.<template>`.
+
+Rejected: the mockups' "a quarter of the damage" (the rule is that one took part); a card
+for the Yard (nobody fought beside one: a banner says it while one plays on); a number for
+the threshold on the card of a fight that did not count (it read as an insult: "0% of your
+party's work"); the ability last seen as the one that killed (a slow frame saw a cutthroat
+at the stab after the cut that killed: "Rising Stab, 4 Slash damage").
+
+Read by Gemini 3.1 Pro (2026-12-24, the code alone): five findings, three taken: a stage
+fought again and passed before its first result was shown kept the failure's card and hung
+the skill on it (`Later::wait`, `raise_result`: the last result of a stage is the one that
+stands); an Essence awake already could have been asked into another weapon
+(`rite::Facts::choice`). Not taken: that leaving a zone should clear the banners too (they
+are of the player, not of the zone: 4.7), and that a refill's size may pass a stack's cap
+(the hub caps it).
 
 ### 4.10 The lessons (2026-12-24)
 
@@ -1318,6 +1478,19 @@ frame drawn a second time into a texture of its own (the effects of a frame are 
 and forgotten by the first draw: the second would not be the frame shown); a `shot` that
 waits a fixed time (what the old captures did); conditionals in scripts (a journey that
 meets a refusal should fail, with the refusal in its words).
+
+### 9.2 How a walk looks, in numbers (2026-12-24)
+
+A twitch of two degrees is not on a picture, and whoever says a walk is smooth should be able
+to show it. A build with the `trace` feature (`cargo build --release -p gm-client --features
+trace`) writes to the file `GM_TRACE_BODIES` names, frame by frame, where every body is drawn,
+the yaw the zone told and the yaw drawn, its stance, its stride's phase and speed, and every
+snapshot's record of it as it came (`trace.rs`). `scripts/dev/walks.py FILE` reads from it, a
+line a body: **twitches a minute** (a turn of more than half a degree taken back within
+300 ms, drawn and as told), **breaks of the stride a minute** (the phase more than a tenth off
+the pace round it), **changes of stance a minute at one steady speed**, and how far the drawn
+speed strays from the true one. A client that is shipped has none of it: the functions are
+empty there, compiled and checked all the same.
 
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 

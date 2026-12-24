@@ -1245,6 +1245,24 @@ impl ContentPack {
             .find(|(_, s)| !passed.contains(&s.trial))
     }
 
+    /// Whether a stage is passed by a fight (START.md 5): the clearing of an encounter. The
+    /// first blow and the rite are acts, and hold nothing back.
+    pub fn fought(&self, stage: &StageDef) -> bool {
+        self.trials
+            .iter()
+            .any(|t| t.key == stage.trial && !t.encounter.is_empty())
+    }
+
+    /// What stands between a character that has passed `passed` and the stage at `at`
+    /// (START.md 5, "In order"): the first fought stage before it that it has not passed.
+    /// `None`: the stage is open to it.
+    pub fn shut_by(&self, at: usize, passed: &[String]) -> Option<&StageDef> {
+        self.stages
+            .iter()
+            .take(at)
+            .find(|s| self.fought(s) && !passed.contains(&s.trial))
+    }
+
     /// A creature definition and its index (what `Roster` entries name).
     pub fn creature(&self, key: &str) -> Option<(u16, &CreatureDef)> {
         self.creatures

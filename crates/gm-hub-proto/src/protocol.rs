@@ -1472,13 +1472,17 @@ pub struct TrialPass {
     /// the stacks). `None`: nothing changed for the zone, or the character plays
     /// elsewhere by now, and that zone was told.
     pub gear: Option<GearReading>,
+    /// The pass came before its turn (START.md 5, "In order"): nothing of it was written,
+    /// and this is the trial of the stage that comes first (`gear` is then the reading as
+    /// it is). `None`: it is on the books. v31.
+    pub waits_for: Option<String>,
 }
 
 /// The version of the hub's messages (HUB.md 3: `HubRequest`, `HubResponse` and what they
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 30;
+pub const HUB_VERSION: u8 = 31;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

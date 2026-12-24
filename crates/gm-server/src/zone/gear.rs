@@ -324,6 +324,7 @@ impl Run {
         // What the reading opens that the body did not have (START.md 5), bits of
         // `opens`: told as facts once the kit is fitted, below.
         let mut opened = 0u8;
+        let mut moved = false;
         // What the body plays of the reading: in the practice ground the rack's weapon
         // stays in the hand and has no make (START.md 3.3).
         let mut played = (reading.gear, reading.templates.clone());
@@ -342,24 +343,13 @@ impl Run {
             if !slot.journey.bound && reading.journey.bound {
                 opened |= opens::ARENA;
             }
-            if slot.essence.is_none()
-                && let Some(e) = &reading.essence
-                && let Some(s) = self.sessions.get(&body)
-            {
-                let name = self.pack.find(&e.form).map_or(e.form.as_str(), |i| {
-                    self.pack.abilities[i as usize].ability.name.as_str()
-                });
-                s.send_control(FromZone::ChatFrom {
-                    from: 0,
-                    text: words::said(W::SaidEssenceWakesText, &[("ability", name.into())]),
-                });
-            }
             slot.essence = reading.essence.clone();
             // Where it stands on its journey (START.md 5): told when
             // the reading changed it.
             if slot.journey != reading.journey {
                 slot.journey = reading.journey.clone();
                 self.director.set_passed(body, &slot.journey.passed);
+                moved = true;
                 if let Some(s) = self.sessions.get(&body) {
                     s.send_control(FromZone::Journey(reading.journey.clone()));
                 }
@@ -367,14 +357,9 @@ impl Run {
             let cells = slot.locked & !reading.locked;
             opened |= cells & (opens::SECOND | opens::SPELL);
             slot.locked = reading.locked;
-            if cells != 0
-                && let Some(s) = self.sessions.get(&body)
-            {
-                s.send_control(FromZone::ChatFrom {
-                    from: 0,
-                    text: opened_words(cells).into(),
-                });
-            }
+        }
+        if moved {
+            self.keep_order(body);
         }
         self.zone.set_gear(body, played.0);
         // The kit first, then the stacks: a gun's reserve is the stack of the gun the body
@@ -460,16 +445,5 @@ impl Run {
                 result: result.map(|_| ()),
             });
         }
-    }
-}
-
-/// What a step of the ladder opened (SKILLS.md 5), in words: the chat line of before
-/// `Unlocked`, kept until a client draws that (START.md 6; the names are the screen's).
-fn opened_words(cells: u8) -> &'static str {
-    use gm_core::build::locked;
-    if cells & locked::SPELL != 0 {
-        w(W::SaidEarnedWeaponSkillText)
-    } else {
-        w(W::SaidEarnedSecondText)
     }
 }

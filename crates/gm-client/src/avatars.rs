@@ -703,6 +703,7 @@ impl Avatars {
             0.0,
             &motion,
         );
+        crate::trace::drawn(body, &track.animator);
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.

@@ -501,10 +501,17 @@ pub const PIECES: &[&str] = &[
     // Marks.
     "lock",
     "mark_done",
+    "card_done",
+    "card_dead",
     "mark_here",
     "mark_new",
     "mark_taken",
     "mark_worn",
+    // The journey's map (white, tinted by the client).
+    "tick",
+    "medal_cut",
+    "medal_ring",
+    "medal_halo",
     "waypoint",
     "edge_arrow",
     "edge_arrow_down",

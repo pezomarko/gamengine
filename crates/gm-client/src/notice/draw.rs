@@ -28,14 +28,14 @@ pub(crate) struct Frame<'f> {
 }
 
 /// A sentence in pieces: its words, and the key caps that stood in it as `{k.action}`.
-enum Piece {
+pub(crate) enum Piece {
     Words(String),
     Cap(String),
 }
 
 /// `text` cut at its key caps, each filled from the action map for this style and
 /// platform. A token nobody knows stays in the words, for the lint to find.
-fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<Piece> {
+pub(crate) fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<Piece> {
     let mut out = Vec::new();
     let mut words = String::new();
     let mut rest = text;
@@ -95,7 +95,8 @@ impl Notices {
             let place = crate::words::place(f.here).0;
             saw(ui, id!("game.zone"), place, Rect::default(), Style::Small);
         }
-        let card = self.card_up();
+        // A card has the keys and the pointer: it waits for the chat line to be sent.
+        let card = self.card_up().filter(|_| !f.typing);
         // A window covers the lanes, and a card stands alone: what is not drawn waits.
         let open = !f.covered && card.is_none();
         self.tick(dt, |lane| {
@@ -163,7 +164,7 @@ impl Notices {
 
 /// How far the top of a line of `style` lies under the top of a row `h` high for its
 /// letters to stand in the row's middle.
-fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
+pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
     let style = if ui.touch && style == Style::Small {
         Style::Text
     } else {
@@ -178,7 +179,8 @@ fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
     ((h - ascent * (ui.scale * part).max(1.0)) * 0.5).round()
 }
 
-fn cap_width<C: Canvas>(ui: &Ui<'_, C>, cap: &str) -> f32 {
+/// How wide the cap of a key is drawn (`Ui::keycap`).
+pub(crate) fn cap_width<C: Canvas>(ui: &Ui<'_, C>, cap: &str) -> f32 {
     (ui.measure(Style::Small, cap) + 8.0 * ui.scale).max(CAP_DOTS * ui.scale)
 }
 
@@ -406,156 +408,180 @@ fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
     saw(ui, id!("notice.corner"), &said, r, Style::Small);
 }
 
+/// The widest a banner with a picture, a key or a foot gets, in dots, and its picture's
+/// side. (It comes while one plays: the mockup's 460 dots and 64 were a third of a 1080p
+/// frame's width and a fifth of its height, and two thirds of a 720p one's; the director's
+/// review of 2026-12-24.)
+pub(super) const BANNER_WIDE: f32 = 300.0;
+const BANNER_ICON: f32 = 40.0;
+
 /// What a banner is laid out from: its parts' sizes in a room of a width.
 struct BannerPlan {
-    rich: bool,
     icon: f32,
     cap_w: f32,
     text_w: f32,
     name: Style,
+    /// What the kind of news, the sentence and the foot are set in: small print beside a
+    /// picture, the text of a plain banner.
+    words: Style,
     lines: Vec<String>,
     /// Under the rule: what is done and what is next, in rows of (ink, words).
     foot: Vec<Vec<(Ink, String)>>,
+    /// The room inside the banner's edge that all of it takes.
+    inner: f32,
 }
 
-/// `low`: the lane's room is the low frames' (a smaller picture).
-fn plan<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, inner: f32, low: bool, f: &Frame<'_>) -> BannerPlan {
+/// `room`: the most there is inside the banner's edge.
+fn plan<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, room: f32, f: &Frame<'_>) -> BannerPlan {
     let s = ui.scale;
     let rich = b.icon.is_some() || b.cap.is_some() || !b.done.is_empty() || !b.next.is_empty();
     let name = if b.fixed { Style::Title } else { Style::Head };
-    let icon = match &b.icon {
-        Some(_) if low => 48.0 * s,
-        Some(_) => 64.0 * s,
-        None => 0.0,
+    let words = if rich { Style::Small } else { Style::Text };
+    let icon = if b.icon.is_some() {
+        BANNER_ICON * s
+    } else {
+        0.0
     };
     let cap_w = b.cap.as_ref().map_or(0.0, |(action, note)| {
-        let cap = keys::cap(*action, f.keys, f.platform);
-        cap_width(ui, cap).max(ui.measure(Style::Small, note))
+        match keys::cap(*action, f.keys, f.platform) {
+            // A finger has the cell itself: no cap is drawn for one.
+            cap if cap.is_empty() || ui.touch => 0.0,
+            cap => cap_width(ui, cap).max(ui.measure(Style::Small, note)),
+        }
     });
-    let gap = 12.0 * s;
-    let mut text_w = inner;
-    if icon > 0.0 {
-        text_w -= icon + gap;
-    }
-    if cap_w > 0.0 {
-        text_w -= cap_w + gap;
-    }
-    let mut lines = ui::wrap_measured(&b.line, text_w, |t| ui.measure(Style::Text, t));
+    let gap = BANNER_GAP * s;
+    let room = if rich {
+        room.min((BANNER_WIDE - 2.0 * BANNER_PAD.0) * s)
+    } else {
+        room
+    };
+    let beside = [icon, cap_w]
+        .into_iter()
+        .filter(|w| *w > 0.0)
+        .map(|w| w + gap)
+        .sum::<f32>();
+    let mut lines = ui::wrap_measured(&b.line, room - beside, |t| ui.measure(words, t));
     if b.line.is_empty() {
         lines.clear();
     }
-    lines.truncate(2);
-    if !rich {
-        // A plain banner is as wide as its words.
-        let widest = lines
-            .iter()
-            .map(|l| ui.measure(Style::Text, l))
-            .fold(ui.measure(name, &b.name), f32::max)
-            .max(ui.measure(Style::Text, &b.over));
-        text_w = widest.max(120.0 * s).min(inner);
-    }
+    // As wide as its words ask, within its room.
+    let widest = lines
+        .iter()
+        .map(|l| ui.measure(words, l))
+        .fold(ui.measure(name, &b.name), f32::max)
+        .max(ui.measure(words, &b.over));
+    let foot = foot(ui, b, words, room);
+    let foot_w = foot
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|(_, t)| ui.measure(words, t) + 4.0 * s)
+                .sum::<f32>()
+        })
+        .fold(0.0, f32::max);
+    let least = if rich { 0.0 } else { 120.0 * s };
+    let text_w = widest.max(least).max(foot_w - beside).min(room - beside);
     BannerPlan {
-        rich,
         icon,
         cap_w,
         text_w,
         name,
+        words,
         lines,
-        foot: foot(ui, b, inner),
+        foot,
+        inner: text_w + beside,
     }
 }
 
 /// A banner's foot: what is done and what is next on one row where they fit, else what
 /// is next wrapped under what is done.
-fn foot<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, inner: f32) -> Vec<Vec<(Ink, String)>> {
-    let mut first = Vec::new();
-    if !b.done.is_empty() {
-        first.push((Ink::Bone, b.done.clone()));
+fn foot<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, style: Style, room: f32) -> Vec<Vec<(Ink, String)>> {
+    let parts: Vec<(Ink, &str)> = [(Ink::Bone, b.done.as_str()), (Ink::Dim, b.next.as_str())]
+        .into_iter()
+        .filter(|(_, text)| !text.is_empty())
+        .collect();
+    let gap = 4.0 * ui.scale;
+    let wide: f32 = parts.iter().map(|(_, t)| ui.measure(style, t) + gap).sum();
+    if parts.is_empty() {
+        return Vec::new();
     }
-    let done_w = ui.measure(Style::Text, &b.done) + 4.0 * ui.scale;
-    if b.next.is_empty() || done_w + ui.measure(Style::Text, &b.next) <= inner {
-        if !b.next.is_empty() {
-            first.push((Ink::Dim, b.next.clone()));
-        }
-        return if first.is_empty() {
-            Vec::new()
-        } else {
-            vec![first]
-        };
+    if wide <= room {
+        return vec![parts.iter().map(|(ink, t)| (*ink, t.to_string())).collect()];
     }
-    let mut rows = if first.is_empty() {
-        Vec::new()
-    } else {
-        vec![first]
-    };
-    let next = ui::wrap_measured(&b.next, inner, |t| ui.measure(Style::Text, t));
-    rows.extend(next.into_iter().take(2).map(|line| vec![(Ink::Dim, line)]));
-    rows
+    parts
+        .iter()
+        .flat_map(|(ink, text)| {
+            ui::wrap_measured(text, room, |t| ui.measure(style, t))
+                .into_iter()
+                .map(|line| vec![(*ink, line)])
+        })
+        .collect()
 }
+
+/// What a banner keeps clear inside its edge, and between its parts, in dots.
+const BANNER_PAD: (f32, f32) = (12.0, 7.0);
+const BANNER_GAP: f32 = 9.0;
 
 /// A banner on paper, hung from the top of the lane's room (mockup 07): the picture, the
 /// kind of news, the name, a sentence, the key; under a rule what is done and what is next.
+/// As large as what it says, no larger than `BANNER_WIDE`.
 fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'_>) {
     let s = ui.scale;
-    let (pad_x, pad_y, gap) = (14.0 * s, 9.0 * s, 12.0 * s);
+    let (pad_x, pad_y, gap) = (BANNER_PAD.0 * s, BANNER_PAD.1 * s, BANNER_GAP * s);
     let room = at.banner;
-    let p = plan(ui, b, room.w - 2.0 * pad_x, room.h < 120.0 * s, f);
-    let text_line = ui.line_of(Style::Text);
+    let p = plan(ui, b, room.w - 2.0 * pad_x, f);
+    let line = ui.line_of(p.words);
     let name_line = ui.line_of(p.name);
-    let over_h = if b.over.is_empty() { 0.0 } else { text_line };
-    let text_h = over_h + name_line + p.lines.len() as f32 * text_line;
+    let over_h = if b.over.is_empty() { 0.0 } else { line };
+    let text_h = over_h + name_line + p.lines.len() as f32 * line;
     let body_h = text_h.max(p.icon);
     let foot_h = if p.foot.is_empty() {
         0.0
     } else {
-        9.0 * s + p.foot.len() as f32 * text_line
-    };
-    let w = if p.rich {
-        room.w
-    } else {
-        p.text_w + 2.0 * pad_x
+        6.0 * s + p.foot.len() as f32 * line
     };
     let h = 2.0 * pad_y + body_h + foot_h;
-    let sides = (10.0 * s, at.size.0 - 10.0 * s);
-    let r = held(room.x + room.w * 0.5, room.y, w, h, sides.0, sides.1);
+    let w = p.inner + 2.0 * pad_x;
+    let middle = at.size.0 * 0.5;
+    let r = held(middle, room.y, w, h, room.x, room.x + room.w);
     ui.paper(r);
     let mut x = r.x + pad_x;
     let top = r.y + pad_y;
     if let Some((key, kind)) = &b.icon {
         let side = p.icon;
+        let iy = top + ((body_h - side) * 0.5).round();
         let state = ui::IconState::Ready;
-        ui.icon(Rect::new(x, top, side, side), key.as_deref(), kind, state);
+        ui.icon(Rect::new(x, iy, side, side), key.as_deref(), kind, state);
         x += side + gap;
     }
-    // The words: against the left in a rich banner, in the middle of a plain one.
+    // The words: against the left beside a picture, in the middle of a banner without.
     let mid = |ui: &Ui<'_, C>, style: Style, text: &str| {
-        if p.rich {
+        if p.icon > 0.0 || p.cap_w > 0.0 {
             x
         } else {
             (x + (p.text_w - ui.measure(style, text)) * 0.5).round()
         }
     };
-    let mut y = top + ((body_h - text_h) * 0.5).round();
+    // (A line has its air under its letters: the block of them stands in the middle, not
+    // the block of lines.)
+    let last = if p.lines.is_empty() { p.name } else { p.words };
+    let sink = drop_in(ui, last, ui.line_of(last)).max(0.0);
+    let mut y = top + ((body_h - text_h) * 0.5 + sink).round();
     if !b.over.is_empty() {
-        ui.text(
-            Style::Text,
-            Ink::Gold,
-            mid(ui, Style::Text, &b.over),
-            y,
-            &b.over,
-        );
-        y += text_line;
+        ui.text(p.words, Ink::Gold, mid(ui, p.words, &b.over), y, &b.over);
+        y += line;
     }
     ui.text(p.name, Ink::Bone, mid(ui, p.name, &b.name), y, &b.name);
     y += name_line;
-    for line in &p.lines {
-        ui.text(Style::Text, Ink::Dim, mid(ui, Style::Text, line), y, line);
-        y += text_line;
+    for text in &p.lines {
+        ui.text(p.words, Ink::Dim, mid(ui, p.words, text), y, text);
+        y += line;
     }
-    if let Some((action, note)) = &b.cap {
+    if let Some((action, note)) = b.cap.as_ref().filter(|_| p.cap_w > 0.0) {
         let cap = keys::cap(*action, f.keys, f.platform);
         let cx = r.x + r.w - pad_x - p.cap_w * 0.5;
-        let cy = top + ((body_h - (CAP_DOTS + 14.0) * s) * 0.5).round();
+        let under = if note.is_empty() { 0.0 } else { 14.0 };
+        let cy = top + ((body_h - (CAP_DOTS + under) * s) * 0.5).round();
         ui.keycap((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
         if !note.is_empty() {
             let nx = (cx - ui.measure(Style::Small, note) * 0.5).round();
@@ -563,13 +589,13 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         }
     }
     if !p.foot.is_empty() {
-        let rule = top + body_h + 6.0 * s;
+        let rule = top + body_h + 3.0 * s;
         ui.rule(Rect::new(r.x + pad_x, rule, r.w - 2.0 * pad_x, s));
         for (i, row) in p.foot.iter().enumerate() {
             let mut x = r.x + pad_x;
             for (ink, words) in row {
-                let y = rule + 3.0 * s + i as f32 * text_line;
-                x += ui.text(Style::Text, *ink, x, y, words) + 4.0 * s;
+                let y = rule + 4.0 * s + i as f32 * line;
+                x += ui.text(p.words, *ink, x, y, words) + 4.0 * s;
             }
         }
     }

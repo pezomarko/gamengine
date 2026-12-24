@@ -389,7 +389,9 @@ layout's test. **In the RPG mode a tap beside an enemy is at it** (`Rpg::near`):
 of its body on the glass, or on its name over its head, and in sight; a body across the Yard is
 ten dots wide on a phone, and a tap at it was a walk to the ground behind it. Friends are left
 out: near them one walks. **A long press has been drawn four times**, not only held 0.45 s:
-over a frame that takes half a second the quickest tap was heard of as one, and did nothing.)
+over a frame that takes half a second the quickest tap was heard of as one, and did nothing. The
+objective's paper is a control too: a finger on it opens the journey's map, CLIENT.md 4.5.2,
+which has no key on the glass.)
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
@@ -1130,7 +1132,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `gear` | O | O |  | O | O |  | O | O |  |
 | `skills` | K | K |  | K | K |  | K | K |  |
 | `bag` | I | I |  | I | I |  | I | I |  |
-| `journey` | J | J |  | J | J |  | J | J |  |
+| `journey` | J | J | journey | J | J | journey | J | J | journey |
 | `people` | P | P |  | P | P |  | P | P |  |
 | `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
@@ -1164,10 +1166,10 @@ without `Action::OpenGm`, has no row for it.)
 
 **New** (leads/ui.md Q4, decided): `C` is "my character", `O` its gear, `K` its skills,
 `I` the bag, `J` the journey map, `P` people, `G` the game master's page for a game
-master (natively: a browser build has neither the page nor the key). The one window and the map are not built, so `screen_key` sends `C` to the stats
-sheet, `O` to the equipment, `K` to the character's page, `I` to the inventory, `P` to the
-people (each what it opened before), and `J` to nothing: it is in the table, on no row of
-the Keys page, and does nothing when pressed, as before.
+master (natively: a browser build has neither the page nor the key). `C`, `O` and `K` are
+one window's tabs since 2026-12-24 (CLIENT.md 4.5.1), and `J` opens the journey's map since
+the same day (4.5.2), as a finger on the objective's paper does (`Button::Journey`: with it
+the fingers have one control more than the 64 pairs above).
 
 **What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
 field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and

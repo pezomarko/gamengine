@@ -118,6 +118,7 @@ fn fight() -> HudFacts {
             title: "The Gate".to_string(),
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
+            notes: Vec::new(),
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]).into(),
                 part: Some(310),
@@ -151,6 +152,7 @@ fn arrival() -> HudFacts {
         title: "The Yard".to_string(),
         count: Some((2, 7)),
         task: "Beat the Sparring Master.".to_string(),
+        notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Training Yard".to_string(), Some(1024.0))),
@@ -161,6 +163,18 @@ fn arrival() -> HudFacts {
         name: "Training Yard".to_string(),
         dist: 1024.0,
     });
+    facts
+}
+
+/// Somebody who ran through the emptied Hall to the door it opens (START.md 5, "In
+/// order"): the tracker says what shuts it and when the Hall's enemies are back.
+fn held() -> HudFacts {
+    use gm_words::order;
+    let mut facts = arrival();
+    let tracker = facts.tracker.as_mut().expect("a tracker");
+    tracker.title = "The Hall".to_string();
+    tracker.task = "Kill the cutthroats in the Hall.".to_string();
+    tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
     facts
 }
 
@@ -290,7 +304,7 @@ fn apart(a: Rect, b: Rect) -> bool {
 fn the_hud_is_whole_and_legible_at_every_size() {
     // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
     for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival())] {
+        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
@@ -537,6 +551,11 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             assert_eq!(*r, cells[*i as usize]);
             continue;
         }
+        // The objective's paper is its own button: the journey's map.
+        if *button == TouchButton::Journey {
+            assert_eq!(*r, tracker);
+            continue;
+        }
         assert!(apart(*r, tracker), "{button:?} {r:?} on the tracker");
         assert!(
             r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= size.0 && r.y + r.h <= size.1,
@@ -637,6 +656,10 @@ fn what_was_fought_and_what_was_earned_fade() {
     assert_eq!(hud.fresh_cells(), 4);
     hud.fresh = Some((4, ago(NEW_SECS + 0.1)));
     assert_eq!(hud.fresh_cells(), 0);
+    // Two cells told of in one breath are both lit, and what is long lit is not brought back.
+    hud.light(1);
+    hud.light(8);
+    assert_eq!(hud.fresh_cells(), 1 | 8);
 }
 
 /// LOOK.md 3.2: one rule for every cell not earned yet: named as it will be (two lines

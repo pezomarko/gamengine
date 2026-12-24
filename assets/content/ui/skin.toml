@@ -294,8 +294,26 @@ file = "lock.png"
 [piece.mark_done]
 file = "mark_done.png"
 
+[piece.card_done]
+file = "card_done.png"
+
+[piece.card_dead]
+file = "card_dead.png"
+
 [piece.mark_here]
 file = "mark_here.png"
+
+[piece.tick]
+file = "tick.png"
+
+[piece.medal_cut]
+file = "medal_cut.png"
+
+[piece.medal_ring]
+file = "medal_ring.png"
+
+[piece.medal_halo]
+file = "medal_halo.png"
 
 [piece.mark_new]
 file = "mark_new.png"

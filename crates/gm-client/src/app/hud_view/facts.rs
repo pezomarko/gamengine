@@ -122,6 +122,8 @@ pub(crate) struct TrackerFacts {
     /// Which stage of how many, counted from one.
     pub count: Option<(usize, usize)>,
     pub task: String,
+    /// What stands in the way of it here and now, a line each (`OrderState::notes`).
+    pub notes: Vec<String>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -579,7 +581,7 @@ fn stage_now<'p>(
 /// Where a stage is in this map (START.md 5): the goal of its own key, else the way to
 /// its zone. (The first creature of its encounter, the third place to look, is not
 /// known to a client: the zone does not say which creature is of which encounter.)
-fn goal_of(
+pub(crate) fn goal_of(
     o: &Online,
     c: &ClientState,
     stage: &gm_core::build::StageDef,
@@ -666,6 +668,7 @@ fn tracker_facts(
             .map(str::to_string)
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
+        notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
         share: part.filter(|part| !part.over).map(ShareFacts::of),
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
