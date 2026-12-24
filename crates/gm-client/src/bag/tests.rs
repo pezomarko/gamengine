@@ -691,10 +691,12 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
 }
 
 /// My character's window and the inventory's stand together (CLIENT.md 4.5.1): the
-/// inventory docked at the frame's right edge, the gear's places in sight left of it
-/// (in a frame of 640 dots the window is cut at the inventory's edge); a wearable thing
-/// dragged out of the grid while the gear is not shown asks for it, and lands on its
-/// hand once it is.
+/// inventory docked at the frame's right edge, the gear's places in sight left of it. A
+/// frame of 640 dots has room for one of them whole: beside the inventory the window is
+/// the gear's places alone, whole and with its close button; another of its tabs puts the
+/// inventory away, and the inventory opened over another tab turns it to the gear. Where
+/// both fit, a wearable thing dragged out of the grid while the gear is not shown asks for
+/// it, and lands on its hand once it is.
 #[test]
 fn the_gear_stands_beside_the_inventory() {
     let hub = shop();
@@ -713,19 +715,31 @@ fn the_gear_stands_beside_the_inventory() {
             .rect;
         assert!(at.x + at.w < docked.x, "{place} is under the inventory");
     }
-    // What the inventory covers is not there to press.
-    assert!(run.st.find_id("sheet.close").is_none());
+    // Nothing of the window is under the inventory, and none of it is cut.
+    let left = run.st.find_id("bag").map_or(docked.x, |b| b.rect.x);
+    for id in ["sheet.close", "sheet.tab.journey"] {
+        let at = run.st.find_id(id).expect("the window is whole").rect;
+        assert!(at.x + at.w < left, "{id} {at:?}");
+    }
+    assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
     assert_eq!(
         run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    // Another tab puts the inventory away, and is whole the frame after.
+    run.click(&mut bag, "#sheet.tab.me", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.shows("#sheet.points.str.plus"));
+    // The inventory opened over it brings the gear's places back.
+    bag.show_grid = true;
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#sheet.place.weapon") && run.st.find_id("bag.close").is_some());
+    // The window opened on a tab of its own over the inventory: that is what was asked for.
     run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
-    run.asked.clear();
-    run.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub);
-    assert!(run.asked.contains(&BagAction::Gear), "{:?}", run.asked);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.shows("#sheet.skill.0"));
     // In a frame wide enough the two stand side by side, whole.
     let mut wide = Run::beside(Tab::Gear);
     wide.size = (1920.0, 1080.0);
@@ -738,6 +752,11 @@ fn the_gear_stands_beside_the_inventory() {
         .expect("the window beside it")
         .rect;
     assert!(close.x + close.w < docked.x - 270.0 * 2.0 + 22.0 * 2.0);
+    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    wide.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
+    wide.asked.clear();
+    wide.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub);
+    assert!(wide.asked.contains(&BagAction::Gear), "{:?}", wide.asked);
 }
 
 #[test]
@@ -1521,8 +1540,8 @@ fn every_page_is_whole_at_every_size() {
 }
 
 /// My character's window beside the inventory's, every tab at every size, with the
-/// bundle's faces: whole where the frame holds both, cut clean at the inventory's edge
-/// where it does not; no id twice, nothing outside its window, every text readable.
+/// bundle's faces: whole where the frame holds both, and where it does not the gear's
+/// places beside the inventory or the tab alone, whole too; no id twice, nothing outside its window, every text readable.
 #[test]
 fn the_window_and_the_inventory_are_whole_together_at_every_size() {
     for size in SIZES {
