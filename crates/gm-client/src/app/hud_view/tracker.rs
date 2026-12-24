@@ -15,21 +15,27 @@ pub(super) fn hud_tracker<C: HudCanvas>(
     keys: (gm_core::vocab::Mode, Platform),
     layout: &HudPlaces,
 ) -> f32 {
-    let s = ui.scale;
-    let w = layout.tracker.w;
-    let touch = layout.touch;
-    let h = tracker_height(ui, t, w);
-    let plate = Rect::new(layout.tracker.x, layout.tracker.y, w, h + PAD.2 * s);
+    let plate = tracker_plate(ui, t, layout);
     ui.paper(plate);
-    let foot = tracker_body(ui, t, keys, touch, plate);
+    let foot = tracker_body(ui, t, keys, layout.touch, plate);
     debug_assert!(
-        (foot - (plate.y + h)).abs() < 1.0,
-        "the tracker is {} high and was measured {h}",
-        foot - plate.y
+        (foot + PAD.2 * ui.scale - (plate.y + plate.h)).abs() < 1.0,
+        "the tracker ends at {foot} on a paper {plate:?}"
     );
     ui.set_ground(ui::Ground::Wood);
     saw(ui, Id::lit("hud.tracker"), &t.title, plate);
     plate.y + plate.h
+}
+
+/// The tracker's paper this frame.
+pub(super) fn tracker_plate<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    t: &TrackerFacts,
+    layout: &HudPlaces,
+) -> Rect {
+    let at = layout.tracker;
+    let h = tracker_height(ui, t, at.w) + PAD.2 * ui.scale;
+    Rect::new(at.x, at.y, at.w, h)
 }
 
 /// How many lines `text` takes in `style` across `room`.
@@ -268,12 +274,14 @@ fn tracker_foot<C: ui::Canvas>(
 }
 
 /// Where the way's mark and its words stand while the objective is in the frame: the
-/// mark, the plate over it, and the words. `None` while it is out of the frame or
-/// within three metres.
+/// mark, the plate over it, and the words, clear of the plates that stand still
+/// (`still`). `None` while it is out of the frame, within three metres, or behind plates
+/// with no room beside them.
 pub(super) fn goal_in_frame<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
+    still: &[Rect],
 ) -> Option<(Rect, Rect, String)> {
     if goal.dist <= HERE_UNITS {
         return None;
@@ -299,26 +307,56 @@ pub(super) fn goal_in_frame<C: ui::Canvas>(
     let h = 13.0 * s;
     let px = (x - tw * 0.5 - 5.0 * s).clamp(0.0, (fw - tw - 10.0 * s).max(0.0));
     let plate = Rect::new(px.round(), mark.y - h - 2.0 * s, tw + 10.0 * s, h);
+    let (mark, plate) = way_clear((mark, plate), still, s, (fw, fh))?;
     Some((mark, plate, words))
 }
 
+/// The chevron on the way's plate at the frame's edge, in dots.
+const GOAL_ARROW: f32 = 16.0;
+
+/// The way's plate while the objective is not in the frame: on the edge of the side it is
+/// on (whether that is the right one), a little over the middle, where the prompt's and
+/// the bar's rows stay clear; beside a finger's buttons, under a long squad's plate or a
+/// toast, and over none of them.
+pub(super) fn goal_at_edge<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    vp: glam::Mat4,
+    goal: &GoalFacts,
+    still: &[Rect],
+) -> (Rect, bool) {
+    let s = ui.scale;
+    let (fw, fh) = ui.size();
+    let to_right = (vp * (goal.at + Vec3::Z * 40.0).extend(1.0)).x > 0.0;
+    let nw = ui.measure(Style::Text, &goal.name);
+    let dw = ui.measure(Style::Small, &num::metres(goal.dist));
+    let w = nw.max(dw) + (8.0 + GOAL_ARROW + 10.0) * s;
+    let x = if to_right {
+        fw - MARGIN * s - w
+    } else {
+        MARGIN * s
+    };
+    let plate = Rect::new(x.round(), (fh * 0.43).round(), w.round(), 32.0 * s);
+    let clear = slid(plate, still, 4.0 * s, fw + fh, (fw, fh));
+    (clear.unwrap_or(plate), to_right)
+}
+
 /// The way to the objective (LOOK.md 3.5): a gold mark over the place with its name and
-/// how far while it is in the frame, a plate with a chevron at the nearer edge while it
-/// is not (behind the camera: the side it is on). Nothing within three metres.
+/// how far while it is in the frame (`way`: `goal_in_frame`), a plate with a chevron at
+/// the nearer edge while it is not (behind the camera: the side it is on), clear of the
+/// plates that stand still. Nothing within three metres.
 pub(super) fn hud_goal<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
-    layout: &HudPlaces,
+    way: Option<(Rect, Rect, String)>,
+    still: &[Rect],
 ) {
     if goal.dist <= HERE_UNITS {
         return;
     }
     let s = ui.scale;
-    let (fw, fh) = layout.size;
     let dist = num::metres(goal.dist);
-    let clip = vp * (goal.at + Vec3::Z * 40.0).extend(1.0);
-    if let Some((at, plate, words)) = goal_in_frame(ui, vp, goal) {
+    if let Some((at, plate, words)) = way {
         if !ui
             .canvas
             .image(at.x, at.y, at.w, at.h, "waypoint", [1.0; 4])
@@ -343,20 +381,10 @@ pub(super) fn hud_goal<C: HudCanvas>(
         saw(ui, Id::lit("hud.goal"), &words, plate);
         return;
     }
-    // Out of the frame: on the edge of the side it is on, a little over the middle (the
-    // prompt's and the bar's rows stay clear).
-    let to_right = clip.x > 0.0;
+    let (plate, to_right) = goal_at_edge(ui, vp, goal, still);
     let nw = ui.measure(Style::Text, &goal.name);
     let dw = ui.measure(Style::Small, &dist);
-    let arrow = 16.0 * s;
-    let w = nw.max(dw) + 8.0 * s + arrow + 10.0 * s;
-    let h = 32.0 * s;
-    let x = if to_right {
-        fw - MARGIN * s - w
-    } else {
-        MARGIN * s
-    };
-    let plate = Rect::new(x.round(), (fh * 0.43).round(), w.round(), h);
+    let arrow = GOAL_ARROW * s;
     ui.plate(plate);
     let (piece, ax, tx) = if to_right {
         (

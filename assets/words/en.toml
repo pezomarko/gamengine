@@ -1466,9 +1466,17 @@ line = "A hammer, thorns and vines. Her briars heal her own side."
 [squad]
 lent_title = "A squad for the dungeon"
 lent_line = "Three fighters are lent to you at the door. They follow you and fight what you fight."
-row = "{name}, {role}, {order}"
+row = "{name}, {role}, {does}"
 down = "{name} is down"
 away = "{name} is away"
+# What a companion does now (LOOK.md 3.1), after its name: with nothing to do it is
+# order.follow at the player's side, or follows from as far as it is.
+fights = "fights {who}"
+heals = "heals {who}"
+heals_you = "heals you"
+heals_self = "heals itself"
+waits = "waits for your first blow"
+follows = "follows you, {dist}"
 
 # ---------- roles (hud_view.rs:5-8: heal tank scout dps) ----------
 [role]

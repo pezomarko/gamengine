@@ -30,13 +30,18 @@ pub(super) fn text_mid<C: ui::Canvas>(
     ui.text(style, ink, x, ty, text)
 }
 
-/// A face in its frame: the portrait where the bundle has it, the frame alone where not.
-pub(super) fn portrait<C: ui::Canvas>(ui: &mut Ui<'_, C>, r: Rect, key: Option<&str>, foe: bool) {
+/// A face in its frame, red round a foe's and bronze round anybody else's: the portrait
+/// where the bundle has it, the frame alone where not.
+pub(super) fn portrait<C: ui::Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    key: Option<&str>,
+    side: BodySide,
+) {
     let s = ui.scale;
-    let piece = if foe {
-        "portrait_foe"
-    } else {
-        "portrait_frame"
+    let piece = match side {
+        BodySide::Foe => "portrait_foe",
+        BodySide::Friend | BodySide::Neutral => "portrait_frame",
     };
     if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
         ui.canvas.rect(r.x, r.y, r.w, r.h, ui::WELL);
@@ -49,8 +54,8 @@ pub(super) fn portrait<C: ui::Canvas>(ui: &mut Ui<'_, C>, r: Rect, key: Option<&
 
 /// The own body, top left (LOOK.md 3.1): one plate with the portrait, the name, the
 /// body, whether the build is bound, and each pool as a bar with its label before it and
-/// its numbers after it, never on the fill. Returns where the squad's plate begins.
-pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: &HudPlaces) -> f32 {
+/// its numbers after it, never on the fill.
+pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: &HudPlaces) {
     let s = ui.scale;
     let r = layout.own;
     ui.plate(r);
@@ -61,7 +66,7 @@ pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: 
         side,
         side,
     );
-    portrait(ui, at, own.portrait.as_deref(), false);
+    portrait(ui, at, own.portrait.as_deref(), BodySide::Friend);
     let col = Rect::new(
         at.x + side + 6.0 * s,
         r.y + 5.0 * s,
@@ -111,7 +116,6 @@ pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: 
         );
         saw(ui, Id::lit(id), value, bar);
     }
-    r.y + r.h
 }
 
 /// The name in the largest of head, text and small print that leaves the binding's mark
@@ -174,27 +178,27 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
     }
 }
 
+/// How high a row of the squad's plate is, in dots.
+fn mate_row_dots(layout: &HudPlaces) -> f32 {
+    if layout.narrow { 23.0 } else { 30.0 }
+}
+
+/// The squad's plate this frame, under the own one; none with nobody in it.
+pub(super) fn squad_plate(rows: usize, layout: &HudPlaces) -> Option<Rect> {
+    let h = (mate_row_dots(layout) * rows as f32 + 8.0) * layout.scale;
+    (rows > 0).then(|| Rect::new(layout.squad.x, layout.squad.y, layout.squad.w, h))
+}
+
 /// The squad and the party, under the own plate (LOOK.md 3.1): a row each in words, its
-/// name, what it is, how it stands, and its health as a thin bar where the wire has it.
-/// No digit stands in a row: a number there read as a key.
-pub(super) fn hud_squad<C: HudCanvas>(
-    ui: &mut Ui<'_, C>,
-    mates: &[MateFacts],
-    layout: &HudPlaces,
-    top: f32,
-) {
-    if mates.is_empty() {
+/// name and what it is, what it does now, and its health as a thin bar where the wire has
+/// it. No digit stands before a name: a number there read as a key.
+pub(super) fn hud_squad<C: HudCanvas>(ui: &mut Ui<'_, C>, mates: &[MateFacts], layout: &HudPlaces) {
+    let Some(plate) = squad_plate(mates.len(), layout) else {
         return;
-    }
+    };
     let s = ui.scale;
     let faces = !layout.narrow;
-    let row_h = if faces { 30.0 } else { 23.0 } * s;
-    let plate = Rect::new(
-        layout.squad.x,
-        top,
-        layout.squad.w,
-        row_h * mates.len() as f32 + 8.0 * s,
-    );
+    let row_h = mate_row_dots(layout) * s;
     ui.plate(plate);
     for (i, mate) in mates.iter().enumerate() {
         let row = Rect::new(
@@ -213,18 +217,27 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     if faces {
         let side = 28.0 * s;
         let at = Rect::new(x, row.y + ((row.h - side) * 0.5).round(), side, side);
-        portrait(ui, at, mate.portrait.as_deref(), false);
+        portrait(ui, at, mate.portrait.as_deref(), BodySide::Friend);
         x += side + 4.0 * s;
     }
     let right = row.x + row.w;
-    let words = Rect::new(x, row.y + s, right - x, row.h - 9.0 * s);
     let (state, ink) = match &mate.state {
-        MateState::Here(order) => (order.as_str(), Ink::Dim),
+        MateState::Here(does) => (does.as_str(), Ink::Dim),
         MateState::Down => (w(W::UiHudDown), Ink::Bad),
         MateState::Away => (w(W::UiHudAway), Ink::Dim),
     };
+    // Beside a face there is the height for two lines: what it does stands under the name
+    // and has the row's width. Without one it is at the row's end.
     let sw = ui.measure(Style::Small, state);
-    let room = words.w - sw - 6.0 * s;
+    let (name_h, room) = match faces {
+        true => (11.0 * s, right - x),
+        false => (row.h - 9.0 * s, right - x - sw - 6.0 * s),
+    };
+    let name_at = (row.y + s, name_h);
+    let (state_x, state_at) = match faces {
+        true => (x, (row.y + 12.0 * s, 10.0 * s)),
+        false => (right - sw, name_at),
+    };
     // The name whole, in the text face where it fits there and in small print where not.
     let style = if ui.measure(Style::Text, &mate.name) <= room {
         Style::Text
@@ -236,34 +249,34 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     } else {
         Ink::Bone
     };
-    let nw = text_mid(ui, style, name_ink, x, (words.y, words.h), &mate.name);
+    let nw = text_mid(ui, style, name_ink, x, name_at, &mate.name);
     if !mate.role.is_empty() && nw + 4.0 * s + ui.measure(Style::Small, &mate.role) <= room {
         text_mid(
             ui,
             Style::Small,
             Ink::Dim,
             x + nw + 4.0 * s,
-            (words.y, words.h),
+            name_at,
             &mate.role,
         );
     }
     if !state.is_empty() {
-        text_mid(ui, Style::Small, ink, right - sw, (words.y, words.h), state);
+        text_mid(ui, Style::Small, ink, state_x, state_at, state);
     }
     if let Some(part) = mate.health {
-        let bar = Rect::new(x, row.y + row.h - 8.0 * s, right - x, 5.0 * s);
+        let bar = Rect::new(x, row.y + row.h - 7.0 * s, right - x, 5.0 * s);
         ui.meter(bar, "", part, "", ui::HEALTH, None);
     }
     let said = match (&mate.state, mate.role.is_empty()) {
         (MateState::Down, _) => say(W::SquadDown, &[("name", mate.name.as_str().into())]),
         (MateState::Away, _) => say(W::SquadAway, &[("name", mate.name.as_str().into())]),
-        (MateState::Here(_), true) => mate.name.clone(),
-        (MateState::Here(order), false) => say(
+        (MateState::Here(does), role) if role || does.is_empty() => mate.name.clone(),
+        (MateState::Here(does), _) => say(
             W::SquadRow,
             &[
                 ("name", mate.name.as_str().into()),
                 ("role", mate.role.as_str().into()),
-                ("order", order.as_str().into()),
+                ("does", does.as_str().into()),
             ],
         ),
     };

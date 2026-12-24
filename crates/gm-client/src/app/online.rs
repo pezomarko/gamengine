@@ -769,7 +769,8 @@ impl App {
                 amount,
                 absorbed,
                 at,
-            } => self.on_hit(attacker, target, amount, absorbed, at),
+                matchup,
+            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
             FromZone::Healed {
                 source,
                 target,
@@ -1376,7 +1377,13 @@ impl App {
     /// (LOOK.md 13.11), not over the head (a headshot reads as one), and the combo
     /// counter (MODES.md 4.6). Another's on another: a small number there (13.13). One
     /// on the own body: nothing, the own health draws it.
-    fn on_hit(&mut self, attacker: u32, target: u32, amount: u16, absorbed: u16, at: [f32; 3]) {
+    fn on_hit(
+        &mut self,
+        (attacker, target): (u32, u32),
+        (amount, absorbed): (u16, u16),
+        at: [f32; 3],
+        matchup: Option<bool>,
+    ) {
         let me = self
             .online
             .as_ref()
@@ -1389,7 +1396,7 @@ impl App {
         {
             o.build_link.fought(Instant::now());
         }
-        let matchup = self.hud_hit(attacker, target, amount);
+        self.hud_hit(attacker, target, amount);
         if me == Some(target) {
             return;
         }
@@ -1789,12 +1796,21 @@ impl App {
         };
         let Some(c) = o.client.as_ref() else { return };
         let others = &seen.others;
+        let before = std::mem::take(&mut self.scene.squad_view);
         self.scene.squad_view = o
             .squad
             .iter()
             .map(|m| {
                 let e = others.iter().find(|e| e.id == m.id);
-                (e.and_then(|e| e.health), e.is_some_and(|e| e.alive()))
+                let dist = e.map_or(0.0, |e| (e.pos - seen.centre).length());
+                let was = before.iter().any(|b| b.id == m.id && b.beside);
+                MateSeen {
+                    id: m.id,
+                    health: e.and_then(|e| e.health),
+                    alive: e.map(|e| e.alive()),
+                    dist,
+                    beside: beside(dist, was),
+                }
             })
             .collect();
         // And of the party: the other members, each with the health the wire carries for
@@ -1829,12 +1845,13 @@ impl App {
             .or(o.hud.fought_now());
         self.scene.target_view = chosen.and_then(|id| {
             let e = others.iter().find(|e| e.id == id && e.alive())?;
-            let aspects = match e.spawn {
-                SpawnInfo::Player { aspects, .. } => aspects,
-                _ => 0,
+            let (aspects, team) = match e.spawn {
+                SpawnInfo::Player { aspects, team, .. } => (aspects, team),
+                _ => (0, 0),
             };
             Some(TargetSeen {
                 id,
+                side: side_of(o, id, team),
                 health: e.health,
                 aspects,
             })
@@ -1878,25 +1895,23 @@ impl App {
             return;
         };
         let camera = seen.camera;
-        let my_team = seen.my_team;
         let feet_under = Vec3::Z * Hull::Player.mins().z;
         // Health the zone sends (the own party's and creatures') under the name.
         let mate = o.squad.iter().position(|m| m.id == e.id);
         let max_health = match (mate, o.kinds.get(&e.id), &o.pack) {
             (Some(i), _, _) => Some(o.squad[i].max_health),
-            (None, Some(BodyKind::Creature { def }), Some(pack)) => {
-                pack.creatures.get(*def as usize).map(|d| d.health)
-            }
+            // (One that cannot be hurt has none to show.)
+            (None, Some(BodyKind::Creature { def }), Some(pack)) => pack
+                .creatures
+                .get(*def as usize)
+                .filter(|d| !d.npc)
+                .map(|d| d.health),
             _ => None,
         };
-        // Whose side it is on: the own team's, the own squad's and the own party's are
-        // friends; a creature and another team's are foes.
-        let name = o.names.get(&e.id).map(|n| n.0.as_str()).unwrap_or("");
+        let side = side_of(o, e.id, team);
+        // Of one of the town nothing is weighed: no health, and no element either.
         let creature = matches!(o.kinds.get(&e.id), Some(BodyKind::Creature { .. }));
-        let friend = (my_team != 0 && team == my_team)
-            || mate.is_some()
-            || (!name.is_empty() && self.scene.party_view.iter().any(|(n, _)| n == name));
-        let foe = !friend && (creature || (my_team != 0 && team != 0));
+        let weighed = !(creature && side == BodySide::Neutral);
         // A boss is drawn larger (CONTENT.md 3.2): its body, and what stands round it.
         let size = super::looks::drawn_scale(o.pack.as_ref(), o.kinds.get(&e.id));
         let taller = (size - 1.0) * gm_model::rig::FRAMES[(frame as usize).min(3)].capsule().1;
@@ -1924,7 +1939,8 @@ impl App {
                     yaw: e.yaw,
                     anim: e.anim,
                     swing,
-                    side: if friend {
+                    // (A stranger's swing hurts whom it meets, as a foe's does.)
+                    side: if side == BodySide::Friend {
                         crate::fx::Side::Friend
                     } else {
                         crate::fx::Side::Foe
@@ -1950,8 +1966,8 @@ impl App {
                 &mut self.scene.tags,
                 &e,
                 &shown,
-                (friend, creature, foe),
-                max_health,
+                side,
+                (max_health, if weighed { aspects } else { 0 }),
                 (camera, taller),
             );
         }
@@ -2005,39 +2021,28 @@ impl App {
         });
     }
 
-    /// Its name over its head, when the head is in sight and near: whose side it is on
-    /// (`friend`, `creature`, `foe`), its element, its health where known. `seen`: the
-    /// camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
+    /// Its name over its head, when the head is in sight and near: whose side it is on,
+    /// its health where the whole of it is known and its element (`known`). `seen`: the camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
     fn other_tag(
         bsp: &Bsp,
         tags: &mut Vec<Tag>,
         e: &gm_net::client::RenderEntity,
         name: &str,
-        side: (bool, bool, bool),
-        max_health: Option<u16>,
+        side: BodySide,
+        known: (Option<u16>, u8),
         seen: (Vec3, f32),
     ) {
-        let (friend, creature, foe) = side;
         let (camera, taller) = seen;
+        let (max_health, aspects) = known;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
         if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
             return;
         }
-        let aspects = match e.spawn {
-            SpawnInfo::Player { aspects, .. } => aspects,
-            _ => 0,
-        };
         tags.push(Tag {
             at: head,
             name: name.to_string(),
-            side: if friend {
-                TagSide::Friend
-            } else if foe || creature {
-                TagSide::Foe
-            } else {
-                TagSide::Other
-            },
+            side: TagSide::Body(side),
             dist,
             element: gm_core::matrix::Aspects(aspects & gm_core::matrix::Element::MASK)
                 .iter()

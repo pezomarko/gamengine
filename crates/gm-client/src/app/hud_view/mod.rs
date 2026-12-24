@@ -16,6 +16,10 @@ mod state;
 pub(crate) use state::*;
 mod facts;
 pub(crate) use facts::*;
+mod side;
+pub(crate) use side::*;
+mod clear;
+use clear::*;
 mod world;
 pub(crate) use world::mark_tags;
 use world::*;
@@ -91,6 +95,9 @@ pub(crate) struct HudView<'a> {
     /// Pixels at the top of the frame that something of the page's lies over (a phone's
     /// "fullscreen" bar): the HUD begins under them.
     pub top: f32,
+    /// What the screens drew over the HUD in the frame before and may still be there: the
+    /// plates of what the game says, the chat's.
+    pub over: &'a [Rect],
 }
 
 #[derive(Default)]
@@ -100,16 +107,11 @@ pub(crate) struct TouchHud<'a> {
     pub stick: Option<((f32, f32), (f32, f32))>,
 }
 
-/// Whose side a tag's body is on: the plate's line and the mark before the name say it,
-/// not a colour alone (START.md 7.1).
+/// What a tag is of: a body, by whose side it is on (`side_of`), or a thing of the map.
+/// The plate's line and the mark before the name say it, not a colour alone (START.md 7.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TagSide {
-    /// The own squad, the own party, the own team.
-    Friend,
-    /// A creature that fights, another team's body.
-    Foe,
-    /// Anybody else: a stranger in the town, somebody of the town.
-    Other,
+    Body(BodySide),
     /// A stall and who keeps it.
     Seller,
     /// A board of the world (`Bsp::signs`): a place's name.
@@ -185,15 +187,19 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()), view.top);
     hud_touch(ui, &view.touch, facts);
     hud_hurt(ui, view.hurt);
-    // The way's mark and its words are where they are: the names keep clear of them.
-    let way: Vec<Rect> = facts
+    // What follows the world keeps clear of the plates that stand still, and the names of
+    // the way's mark and its words.
+    let still = plates(ui, facts, &layout, view);
+    let way = facts
         .goal
         .as_ref()
-        .and_then(|goal| goal_in_frame(ui, vp, goal))
-        .map_or_else(Vec::new, |(mark, plate, _)| vec![mark, plate]);
-    hud_tags(ui, vp, view.tags, &way);
+        .and_then(|goal| goal_in_frame(ui, vp, goal, &still));
+    let marks = way
+        .as_ref()
+        .map_or_else(Vec::new, |(mark, words, _)| vec![*mark, *words]);
+    hud_tags(ui, vp, view.tags, &marks, &still);
     if let Some(goal) = &facts.goal {
-        hud_goal(ui, vp, goal, &layout);
+        hud_goal(ui, vp, goal, way, &still);
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
@@ -203,8 +209,8 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let Some(own) = &facts.own else {
         return layout;
     };
-    let under = hud_own(ui, own, &layout);
-    hud_squad(ui, &facts.squad, &layout, under);
+    hud_own(ui, own, &layout);
+    hud_squad(ui, &facts.squad, &layout);
     if let Some(target) = &facts.target {
         hud_target(ui, target, &layout);
     }

@@ -340,7 +340,8 @@ when it was a ninth of the frame.
 
 The frame's margin is 10 dots. A frame under 760 dots wide (1280 x 720 at scale 2) is
 **narrow**: no portraits on the squad and the one fought, no "shrugs off", no corner plate,
-the cells 52 dots apart in place of 60, the one fought between the own plate and the tracker
+the cells 56 dots apart in place of 60 (as wide as a cell's name plate: at 52, until
+2026-12-24, "Flame Burst" lost its last letter under the next plate), the one fought between the own plate and the tracker
 in place of the middle. A finger's frame has no key caps, small print in the text face
 (the toolkit's rule), and round buttons (MODES.md 5.6).
 
@@ -359,12 +360,34 @@ a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after 
 column, never on the fill. Mana shows from the first second.
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
-the preset's look), its name from the table (`companion.<preset>.name`), its role in a word
-(`role.*`: Vanguard, Healer, Striker, Scout), how it stands at the row's end (`order.*`: "at
-your side"; "Down" in red), and its health as a thin bar. **No digit stands in a row**: "1
+the preset's look), its name from the table (`companion.<preset>.name`) and its role in a word
+(`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
+thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
+the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
 name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
-On the record a row says the table's sentence (`squad.row`: "Mender, Healer, at your side").
+On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
+
+**What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
+row's end was the word of its standing order, which is "follow" whatever happens, so all three
+were "at your side" while they fought the Warden a room away. `SquadEntry::doing` (PROTOCOL.md
+47) carries what the companion's own mind decided this moment, and the row words it, the first
+that holds:
+
+| The zone and the snapshot | The row (`squad.*`, `order.*`) |
+|---|---|
+| its health is 0 | "Down", in red |
+| `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
+| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Hold`, `Move` | "holding here", "on the way" |
+| `Follow`, within 8 m (once there, until 10) | "at your side" |
+| `Follow`, further | "follows you, 23 m" |
+
+Before the first snapshot that has it, a row says nothing of what it does. *Rejected:* a client
+that reads it from the blows it sees (`Hit`): it cannot tell a companion that holds back from
+one with nothing to do, and one on its way to a fight says nothing until its first blow lands;
+"coming, 23 m" for a follower: in a passage its place is 11 m behind, and it stands there.
 
 ### 3.2 Bottom centre: the hotbar
 
@@ -388,13 +411,24 @@ shaded from the top by what is left, the seconds in the middle when more than on
 **Locked cells are on the bar, in their places** (START.md 7.3). The second move while
 `Worn.locked` has `SECOND`, the weapon's spell while it has `SPELL` (where the weapon in hand
 brings one), the signature until the Essence has woken, and until the ladder gives the
-body's skill from the start (J4) that one too: each under a padlock (`IconState::Locked`),
-off, with the stage that opens it under the name ("the Yard", "the Gate", "the Rite":
-`journey.toml`'s `opens`, worded by `place.<stage>.the`), and the first of them on the
-journey lit (`cell_next`, the stage in gold). The skills not earned stand after the ones
-that are, with the keys they will have. A locked cell says the ability's name where it fits
-one line beside the stage, else the cell's own (`cell.secondary.name`, "Second move"): the
-kit's cell keeps one line of a name beside a note, and no name is cut. `--report` has them
+body's skill from the start (J4) that one too. The skills not earned stand after the ones
+that are, with the keys they will have. **One rule for all of them** (2026-12-24, HUD-2):
+
+- the **name plate** says what any cell's says, in the dim ink: the ability that will sit
+  there, whole, in two lines where it needs them ("Shield Bash", "Illusion Slash"); the
+  cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
+  signature, whose form is chosen at the Rite). Earning it changes no word of it;
+- the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
+  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
+  does not fit the box; nothing where neither does, and the tip has it);
+- the first of them on the journey is lit (`cell_next`, the place in gold).
+
+(Until then the place took the second line of the name plate, so a name of two lines gave way
+to the cell's own name, and that, a dot too wide itself, to "Locked": "Shield Bash / the
+Yard" beside "Locked / the Gate" though the hub had named the spell. *Rejected:* a third line
+on the plate: the bar would stand 12 dots higher in every frame for three cells.)
+`--report` has them
 too (`2:kick:locked:0.00`). For four seconds after `FromZone::Unlocked` the cell it names is
 lit (`cell_new`). With a free pointer resting on a cell (the Classic style, a finger held)
 a tip stands over it: the name, what it is, the table's line, its rules in plain numbers
@@ -424,6 +458,11 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 (a creature's whole is the pack's; a stranger's health is not on the wire and has no bar),
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
+
+**One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
+"Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
+person's body, a companion's role with its health in green. One that cannot be hurt has no
+health there or over its head.
 
 ### 3.5 Top right: the tracker, and the way
 
@@ -473,6 +512,33 @@ The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and 
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
+
+### 3.7 Whose side a body is on, and what keeps clear of what (2026-12-24, HUD-2)
+
+**One function says friend, foe or neither** (`hud_view/side.rs`, `side_of`), and the plate
+over a head, the frame and the bar of the one fought and the ring at its feet are all coloured
+by it:
+
+| Side | Who | Plate and frame | Bar | Ring when chosen |
+|---|---|---|---|---|
+| friend | the own squad, party and team, the party's companions | blue line; bronze frame | green | the squad's, dashed blue |
+| foe | a creature that fights (a dummy too: it is there to be hit), another team's, and whoever the own body has exchanged a blow with in the last 8 s | dark; red frame | red | double red |
+| neither | the smith and everybody else the content marks `npc`, a stranger, a stranger's companion | dark; bronze frame | none: nobody's health is known, or there is none to lose | one thin pale line |
+
+(Until then the plate, the frame and the ring each had a rule of its own: a creature was a foe on
+the plate whoever it was, so the smith had the red rule of an enemy, and a stranger one clicked
+had the red frame.)
+
+**A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
+squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
+moved off it by the least that will do (it stops at the plate's edge), and one that would have to
+go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
+body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
+that they are the plate at the frame's edge, which itself stands beside whatever is at that
+edge: a finger's *Menu* and *Sit*, a toast, a long squad. The numbers in the air are not moved:
+they last a second and belong to a wound.
 
 ## 4. The screens as grids
 
@@ -1132,11 +1198,11 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
   (MODELS.md 9), which stays.
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
-  "Resisted" after it in small print where the blow's element met its match in a creature's
-  own (`Aspects::mult_against`). The zone's `Hit` does not say which ability a blow was of:
-  the client takes the element of the ability the own body was last seen acting, for three
-  seconds (`HudState::cast`), so a bolt still in the air when another spell begins is read
-  as that one. "Blocked" and the minus sign are the table's.
+  "Resisted" after it in small print where the blow's element met its match in the body it
+  landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 47; until 2026-12-24
+  the client guessed it from the element of the ability the own body was last seen acting,
+  so a bolt still in the air when another spell began was read as that one, and a sword's
+  blow a second after a spell was "Weak!"). "Blocked" and the minus sign are the table's.
 
 `--report` has `hud_ms`: the mean time a frame the client spent reading the HUD's facts and
 laying it out since the last report (the CPU's part of `[look].max_hud_ms`).

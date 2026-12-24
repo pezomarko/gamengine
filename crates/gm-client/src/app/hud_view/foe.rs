@@ -10,30 +10,67 @@ fn element_words(e: Element) -> (String, &'static str) {
     )
 }
 
-/// The one fought, top middle (LOOK.md 3.4): its face (a wide frame), its name, its
-/// health as numbers beside the name and a bar under it, its elements by picture and
-/// name, what it is weak to and (a wide frame) what it shrugs off, as pictures.
+/// The side of the face on the plate of the one fought, in dots, and what it takes of the
+/// plate's width with its margins.
+const FACE: f32 = 36.0;
+
+/// Whether the plate has the face (a wide frame), and where its words begin and end.
+fn target_words(t: &TargetFacts, layout: &HudPlaces) -> (bool, f32, f32) {
+    let (s, at) = (layout.scale, layout.target);
+    let face = !layout.narrow && t.portrait.is_some();
+    let left = at.x + if face { 5.0 + FACE + 6.0 } else { 7.0 } * s;
+    (face, left, at.x + at.w - 7.0 * s)
+}
+
+/// What one that is no foe is, in lines of small print under its name.
+fn target_lines<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    t: &TargetFacts,
+    (left, right): (f32, f32),
+) -> Vec<String> {
+    t.line.as_ref().map_or_else(Vec::new, |line| {
+        ui::wrap_measured(line, right - left, |t| ui.measure(Style::Small, t))
+    })
+}
+
+/// The plate of the one fought this frame: as high as what is known of it.
+pub(super) fn target_plate<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    t: &TargetFacts,
+    layout: &HudPlaces,
+) -> Rect {
+    let s = ui.scale;
+    let (face, left, right) = target_words(t, layout);
+    let mut h = 16.0 * s;
+    if t.health.is_some() {
+        h += 11.0 * s;
+    }
+    h += target_lines(ui, t, (left, right)).len() as f32 * ui.line_of(Style::Small);
+    if matchup(t) {
+        h += 18.0 * s;
+    }
+    let h = h.max(if face { FACE * s } else { 0.0 }) + 10.0 * s;
+    Rect::new(layout.target.x, layout.target.y, layout.target.w, h)
+}
+
+/// Whether the plate tells the elements: of a foe, whom one chooses the blow for.
+fn matchup(t: &TargetFacts) -> bool {
+    t.side == BodySide::Foe && !t.elements.is_empty()
+}
+
+/// The one fought or chosen, top middle (LOOK.md 3.4): its face (a wide frame) in a frame
+/// of its side's colour, its name, its health as numbers beside the name and a bar under
+/// it; of a foe its elements by picture and name, what it is weak to and (a wide frame)
+/// what it shrugs off, as pictures; of anybody else what it is, in words.
 pub(super) fn hud_target<C: HudCanvas>(ui: &mut Ui<'_, C>, t: &TargetFacts, layout: &HudPlaces) {
     let s = ui.scale;
-    let matchup = !t.elements.is_empty();
-    let face = !layout.narrow && t.portrait.is_some();
-    let inner_h: f32 =
-        16.0 + if t.health.is_some() { 11.0 } else { 0.0 } + if matchup { 18.0 } else { 0.0 };
-    let h = (inner_h.max(if face { 36.0 } else { 0.0 }) + 10.0) * s;
-    let plate = Rect::new(layout.target.x, layout.target.y, layout.target.w, h);
+    let plate = target_plate(ui, t, layout);
     ui.plate(plate);
-    let mut x = plate.x + 5.0 * s;
+    let (face, x, right) = target_words(t, layout);
     if face {
-        let side = 36.0 * s;
-        portrait(
-            ui,
-            Rect::new(x, plate.y + 5.0 * s, side, side),
-            t.portrait.as_deref(),
-            t.foe,
-        );
-        x += side + 6.0 * s;
+        let at = Rect::new(plate.x + 5.0 * s, plate.y + 5.0 * s, FACE * s, FACE * s);
+        portrait(ui, at, t.portrait.as_deref(), t.side);
     }
-    let right = plate.x + plate.w - 7.0 * s;
     let mut y = plate.y + 5.0 * s;
     // The name, and the numbers after it on the plate: never on the fill.
     let numbers = t.health.map(|(have, max)| {
@@ -69,12 +106,16 @@ pub(super) fn hud_target<C: HudCanvas>(ui: &mut Ui<'_, C>, t: &TargetFacts, layo
             "",
             part,
             "",
-            ui::HEALTH,
+            t.side.health_ink(),
             None,
         );
         y += 11.0 * s;
     }
-    if matchup {
+    for line in target_lines(ui, t, (x, right)) {
+        ui.text(Style::Small, Ink::Dim, x, y, &line);
+        y += ui.line_of(Style::Small);
+    }
+    if matchup(t) {
         target_matchup(ui, t, Rect::new(x, y, right - x, 16.0 * s), !layout.narrow);
     }
     saw(ui, Id::lit("hud.target"), &t.name, plate);

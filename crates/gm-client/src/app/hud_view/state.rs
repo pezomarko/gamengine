@@ -4,8 +4,6 @@ use super::*;
 pub(crate) const NEW_SECS: f32 = 4.0;
 /// How long the one fought keeps its plate after the last blow either way (LOOK.md 3.4).
 pub(crate) const FOUGHT_SECS: f32 = 8.0;
-/// How long after the own body was seen acting an ability a blow is still read as its.
-const CAST_SECS: f32 = 3.0;
 
 /// What the HUD keeps of a zone between frames (LOOK.md 3): where the character stands on
 /// its journey, the cell a stage just opened, whom the own body last fought, the own part
@@ -24,9 +22,6 @@ pub(crate) struct HudState {
     /// The stage whose goal the waypoint leads to in place of the current one's (the
     /// journey map's "Show me the way"); gone once that stage is passed.
     pub way_to: Option<String>,
-    /// The element of the ability the own body last acted, and when it was seen acting
-    /// it: what a number's "Weak!" is judged by.
-    pub cast: Option<(gm_core::matrix::Element, Instant)>,
     /// The own hand has landed a blow in this zone: the journey's first stage is done
     /// by that (START.md 5), whether or not the zone has said so yet.
     pub struck: bool,
@@ -73,23 +68,6 @@ impl HudState {
 /// The zone's words to the HUD (the handlers of `app/online.rs` call these and nothing of
 /// the HUD's is decided there).
 impl App {
-    /// Whether a body is of the own side: the own squad, the own party's people and
-    /// their companions.
-    pub(crate) fn of_own_side(o: &Online, me: u32, id: u32) -> bool {
-        let of_party = |id: u32| {
-            o.names.get(&id).is_some_and(|n| {
-                o.kinds.get(&id) == Some(&BodyKind::Human) && o.social.party.contains(&n.0)
-            })
-        };
-        id == me
-            || o.squad.iter().any(|m| m.id == id)
-            || match o.kinds.get(&id) {
-                Some(BodyKind::Companion { owner }) => *owner == me || of_party(*owner),
-                Some(BodyKind::Human) => of_party(id),
-                _ => false,
-            }
-    }
-
     /// `FromZone::Journey`: where the character stands.
     pub(in crate::app) fn hud_journey(&mut self, journey: gm_net::control::Journey) {
         if let Some(o) = self.online.as_mut() {
@@ -118,64 +96,28 @@ impl App {
         }
     }
 
-    /// `FromZone::Hit`: whom the own body fights. Returns how the own hand's blow met the
-    /// body it landed on (`fx::Pop::matchup`).
-    pub(in crate::app) fn hud_hit(
-        &mut self,
-        attacker: u32,
-        target: u32,
-        amount: u16,
-    ) -> Option<bool> {
-        let o = self.online.as_mut()?;
-        let me = o.client.as_ref().map(|c| c.my_id)?;
+    /// `FromZone::Hit`: whom the own body fights.
+    pub(in crate::app) fn hud_hit(&mut self, attacker: u32, target: u32, amount: u16) {
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(me) = o.client.as_ref().map(|c| c.my_id) else {
+            return;
+        };
+        // (A blow that met one of the own side is an accident: nobody is fought.)
+        let friend = |id: u32| side_of(o, id, 0) == BodySide::Friend;
         if attacker == me && target != me {
+            let missed = friend(target);
             o.hud.struck |= amount > 0;
-            o.hud.fought = Some((target, Instant::now()));
+            if !missed {
+                o.hud.fought = Some((target, Instant::now()));
+            }
         } else if target == me && attacker != 0 && attacker != me {
             // The one the own hand is at keeps its plate while it is fought.
             let mine = o.hud.fought_now().filter(|id| *id != attacker);
             if mine.is_none() {
                 o.hud.fought = Some((attacker, Instant::now()));
             }
-        }
-        if attacker != me || amount == 0 {
-            return None;
-        }
-        // The element of what the own hand last cast, into a creature's own elements
-        // (the matrix's word: MATRIX.md 5). The zone does not say which ability a blow
-        // was of: a bolt still in the air when the next spell begins is read as that one.
-        let element = o
-            .hud
-            .cast
-            .filter(|(_, at)| at.elapsed().as_secs_f32() < CAST_SECS)?
-            .0;
-        let def = match o.kinds.get(&target) {
-            Some(BodyKind::Creature { def }) => o.pack.as_ref()?.creatures.get(*def as usize)?,
-            _ => return None,
-        };
-        let mult = def.build.aspects.mult_against(element);
-        (mult != 1.0).then_some(mult > 1.0)
-    }
-
-    /// Once a frame: the element of the ability the own body acts, while it acts one.
-    pub(in crate::app) fn hud_note_cast(&mut self) {
-        let Some(o) = self.online.as_mut() else {
-            return;
-        };
-        let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
-            return;
-        };
-        let Some(script) = &c.mover.script else {
-            return;
-        };
-        let def = c
-            .sheet
-            .kit
-            .abilities
-            .get(script.ability as usize)
-            .and_then(|a| pack.abilities.get(a.id.0.saturating_sub(1) as usize));
-        if let Some(def) = def {
-            o.hud.cast = def.aspect.map(|e| (e, Instant::now()));
         }
     }
 }

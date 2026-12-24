@@ -43,7 +43,8 @@ pub struct CellView<'v> {
     /// The key that fires it, as its cap says (empty: none drawn, as on a touch screen).
     pub cap: &'v str,
     pub name: &'v str,
-    /// A second line under the name (where a locked one is earned).
+    /// A few words on the box's foot, under the padlock (where a locked one is earned).
+    /// Whoever calls sees to it that they fit the box (`Ui::cell_note_fits`).
     pub note: &'v str,
     pub state: IconState,
     /// It is the next to be earned: lit.
@@ -52,6 +53,9 @@ pub struct CellView<'v> {
     pub cooling: Option<(f32, &'v str)>,
     pub count: Option<u32>,
 }
+
+/// The band under a cell's note: dark enough for small print over any picture.
+const NOTE: [f32; 4] = [0.045, 0.032, 0.024, 0.94];
 
 /// What a kit button looks like, and its pieces by state (at rest, hot, down, off).
 #[derive(Clone, Copy)]
@@ -367,8 +371,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// A cell of the hotbar: a box `side` square at `(x, y)` with the icon, the key's cap
-    /// on its corner, the count, the cooldown, and under it the name on a plate (two lines
-    /// at most, never cut inside a word) and a note. Returns whether it was pressed (a
+    /// on its corner, the count, the cooldown, the note on its foot, and under it the name on
+    /// a plate (two lines at most, never cut inside a word). Returns whether it was pressed (a
     /// click, a tap, Enter); a locked or off one is not.
     pub fn cell(&mut self, id: &Id, x: f32, y: f32, side: f32, v: &CellView<'_>) -> bool {
         let s = self.scale;
@@ -405,21 +409,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if !v.cap.is_empty() {
             self.keycap_on(r.x - 4.0 * s, r.y - 5.0 * s, v.cap, LAYER_OVER);
         }
+        if !v.note.is_empty() {
+            self.cell_note(r, v);
+        }
         // The name, whole: two lines at most, on a plate of its own under the box.
         let line = self.line_of(Style::Small);
         let wide = side + 12.0 * s;
         let mut lines = wrap_measured(v.name, wide - 4.0 * s, |t| self.measure(Style::Small, t));
         lines.truncate(2);
-        if !v.note.is_empty() {
-            lines.truncate(1);
-        }
-        let rows = lines.len() + usize::from(!v.note.is_empty());
         // A dot of the plate's own above and below the words.
         let plate = Rect::new(
             r.x - 6.0 * s,
             r.y + r.h + 2.0 * s,
             wide,
-            line * rows as f32 + 2.0 * s,
+            line * lines.len() as f32 + 2.0 * s,
         );
         self.canvas.layer(LAYER_PLATES);
         self.piece(plate, &["plate"], PLATE, None);
@@ -432,22 +435,36 @@ impl<'a, C: Canvas> Ui<'a, C> {
             // picture there), the box below as the thing pressed.
             self.note_in(SeenKind::Label, l, at, Style::Small);
         }
-        if !v.note.is_empty() {
-            let y = plate.y + s + line * lines.len() as f32;
-            let at = Rect::new(plate.x, y, plate.w, line);
-            self.put(
-                Style::Small,
-                if v.next { Ink::Gold } else { Ink::Dim },
-                at,
-                v.note,
-            );
-            self.note_in(SeenKind::Label, v.note, at, Style::Small);
-        }
         // (An off cell's box has no words of its own for a script to find it by.)
         let kind = if off { SeenKind::Off } else { SeenKind::Cell };
         self.note_widget(kind, id, v.name, r, off, false);
         self.ground = was;
         pressed && !off
+    }
+
+    /// Whether `words` fit a cell of `side` as its note: in small print's own face, a
+    /// finger's frame too (the box is what it is).
+    pub fn cell_note_fits(&self, side: f32, words: &str) -> bool {
+        let has_text = self.canvas.has_face(crate::ui::FaceId::Text);
+        let (face, part) = theme::face_of(Style::Small, has_text, has_text);
+        let wide = self
+            .canvas
+            .width_in(face, (self.scale * part).max(1.0), words);
+        wide <= side - 6.0 * self.scale
+    }
+
+    /// A cell's note on a dark band along the foot of its box `r`, clear of the padlock.
+    fn cell_note(&mut self, r: Rect, v: &CellView<'_>) {
+        let s = self.scale;
+        let finger = std::mem::replace(&mut self.touch, false);
+        let h = 11.0 * s;
+        let at = Rect::new(r.x + 3.0 * s, r.y + r.h - 3.0 * s - h, r.w - 6.0 * s, h);
+        self.canvas.layer(LAYER_INK);
+        self.canvas.rect(at.x, at.y, at.w, at.h, NOTE);
+        let ink = if v.next { Ink::Gold } else { Ink::Dim };
+        self.put(Style::Small, ink, at, v.note);
+        self.note_in(SeenKind::Label, v.note, at, Style::Small);
+        self.touch = finger;
     }
 
     /// A value between a minus and a plus (`<id>.minus`, `<id>.plus`), each off for a

@@ -946,7 +946,8 @@ Protocol version byte **3** (PROTOCOL.md 14):
   it that is not a boon: what its look says). A commander's own companions are always sent;
   in the stance, squad sight (5.2).
 - Control: `Order`, `OrderRefused`, `Squad(Vec<SquadEntry>)` (to the commander, on change:
-  id, name, role, order, maximum health, recruit or hire), `Encounter`, `Loot`, `Trial`;
+  id, name, role, order, maximum health, recruit or hire; since v41 what it does now, as its
+  mind has it: `Companion::doing`, PROTOCOL.md 47, LOOK.md 3.1), `Encounter`, `Loot`, `Trial`;
   `PlayerEntry` and `PlayerInfo` carry `kind`: human, companion of an owner, or creature of a
   definition.
 - Content pack: `creatures`, `trials`; abilities carry `squad` and `creature`.

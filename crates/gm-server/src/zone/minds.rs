@@ -51,16 +51,39 @@ impl Run {
             }
         }
         self.tell_parts();
-        // Squads that changed: their commanders are told, once, what the squad is now.
-        for commander in self.squads_dirty.drain(..) {
+        self.tell_squads();
+    }
+
+    /// `FromZone::Squad`: the commanders of the squads that changed are told, once, what
+    /// the squad is now. Who is in it and what they were ordered goes out at once; what
+    /// they do (`SquadEntry::doing`) four times a second at most: it is read, not played by.
+    fn tell_squads(&mut self) {
+        let doing_too = self
+            .zone
+            .tick
+            .is_multiple_of((self.zone.rate.hz() / 4).max(1));
+        self.squads_dirty.retain(|&commander| {
+            let Some(s) = self.sessions.get_mut(&commander) else {
+                return false;
+            };
             let entries = squad_entries(&self.director, &self.zone, commander);
-            if let Some(s) = self.sessions.get_mut(&commander)
-                && s.squad_told != entries
-            {
+            let same_but_doing = s.squad_told.len() == entries.len()
+                && s.squad_told.iter().zip(&entries).all(|(told, now)| {
+                    *told
+                        == SquadEntry {
+                            doing: told.doing,
+                            ..now.clone()
+                        }
+                });
+            if same_but_doing && !doing_too {
+                return s.squad_told != entries;
+            }
+            if s.squad_told != entries {
                 s.squad_told = entries.clone();
                 s.send_control(FromZone::Squad(entries));
             }
-        }
+            false
+        });
     }
 
     /// `FromZone::Part` (START.md 5, COMPANIONS.md 11): every body on the ledger of an

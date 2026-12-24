@@ -100,7 +100,7 @@ pub enum DirectorEvent {
     Removed {
         id: EntityId,
     },
-    /// A commander's squad changed: its members or their orders.
+    /// A commander's squad changed: its members, their orders or what they do.
     Squad {
         commander: EntityId,
     },
@@ -751,6 +751,8 @@ impl Director {
                 .filter(|(p, _, _)| *p == party)
                 .map(|(_, f, _)| *f)
                 .collect();
+            // Whom the squad would fight and holds back from (`Doing::Wait`).
+            let mut held: Vec<EntityId> = Vec::new();
             for c in creatures.iter() {
                 if c.mind
                     .table()
@@ -773,6 +775,8 @@ impl Director {
                             })
                     }) {
                         party_foes.push(c.id);
+                    } else {
+                        held.push(c.id);
                     }
                 }
             }
@@ -788,20 +792,21 @@ impl Director {
                 let Some(s) = view.senses(zone, m.id, world, nav) else {
                     continue;
                 };
-                let before = m.mind.order();
+                let before = (m.mind.order(), m.mind.doing());
                 let input = m.mind.think(
                     &s,
                     &Squad {
                         commander: commander_body,
                         foes: &party_foes,
+                        held: &held,
                         taken: &taken,
                     },
                 );
                 places[i] = m.mind.place();
                 frames.push((m.id, input));
                 // An order that ended by itself (its target fell, or was lost) is news to
-                // the commander as much as one it gave.
-                changed |= m.mind.order() != before;
+                // the commander as much as one it gave, and so is what it does.
+                changed |= (m.mind.order(), m.mind.doing()) != before;
             }
             if changed {
                 events.push(DirectorEvent::Squad { commander });
