@@ -232,7 +232,7 @@ A line (`<beat> = { patch = "...", ... }`):
 | `vary` | plus or minus this share of the pitch by whose it is and how many have started (3.1's spread; today's blows and hits vary by 0.08) | 0 | now |
 | `gain` | over 0 to 1, times the distance's (3.1) | 1 | now |
 | `at` | where it is heard from: `body`, a point of the pose (`head`, `tip`, `palm_l`, `palm_r`, `spawn`, `feet`, `chest`, `over`), `aim`, `impact`, `hit`, `contact`, `listener` | its beat's place | read and kept; each beat is heard where its rule puts it (3) until the effects hand the pose's points to the sound (P8); a voice that follows its source is later still |
-| `stop` | the beats that stop it, with a short fade | none: it runs out | read and kept; with a voice the mixer can stop (P6) |
+| `stop` | the beats that stop it, with a short fade (8 ms, 4 and 5), each of the same body's same ability (the scene remembers which voice a body's beat started) | none: it runs out | now (since 2026-12-24, AP6a) |
 | `most` | at most this many of it start in one frame, the nearest | the frame's 8 | now |
 | `layer` | a second patch started with it from its place: `{ patch, pitch, gain }` | none | now |
 
@@ -407,7 +407,11 @@ scales what it measured to 512 frames. It renders from:
 - **The master**: the sum times the master gain, then a **soft clip**: as it is up to a
   knee of 0.7, past the knee bent toward 1 and never over it (a lone sound is not bent at
   all; a sum of thirty-two is not cut).
-- **Commands** (`Cue`, `Loop`, `Master`, `Quiet`) travel from the frame thread in a
+- **A voice can be stopped** (since 2026-12-24, AP6a): a `Cue` carries the voice's name
+  when a later beat may stop it (its line's `stop`, 2.1), and `Stop` fades that voice to
+  nothing over 8 ms, a step an output sample, and ends it (a voice never stopped is mixed as
+  before, to the bit); a stop of a name no voice has touches nothing (a test holds both).
+- **Commands** (`Cue`, `Stop`, `Loop`, `Master`, `Quiet`) travel from the frame thread in a
   `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64: if the
   frame thread holds the lock at that instant, the commands wait one block (never the
   callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
@@ -433,7 +437,9 @@ it, and started. A chain is free when its latest source has **ended** (the sourc
 `ended` event, which fires on a stop as well, through a closure that frees itself after
 firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers which start
 its source was, so that an older source's late `ended` cannot free the chain under a
-newer one. No free chain: the quietest is **stolen** (its source stopped). Loops are
+newer one. No free chain: the quietest is **stolen** (its source stopped). A `Stop` ramps
+the chain whose source plays that voice to nothing over 8 ms (`move_param`) and stops the
+source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
 sources that loop, through a gain of their own into the master, faded over a second;
 nothing of the mixer of 4 is compiled into the browser build.
 

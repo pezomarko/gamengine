@@ -131,6 +131,9 @@ pub struct Heard {
     pub group: u16,
     pub most: u8,
     pub layer: bool,
+    /// The voice's name, when a later beat may stop it (its line's `stop`, SOUND.md 2.1):
+    /// what `Sound` starts it by; 0: it runs out.
+    pub voice: u32,
     /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub rule: Rule,
@@ -237,6 +240,8 @@ struct Seen {
     /// and its blows' words are heard by. A projectile's or an area's ability.
     acting: u16,
     of: Of,
+    /// A projectile's or an area's maker: whose its beats are.
+    owner: u32,
 }
 
 impl Seen {
@@ -256,6 +261,7 @@ impl Seen {
             predicted,
             acting: s.acting,
             of,
+            owner: s.owner,
         }
     }
 }
@@ -294,9 +300,29 @@ pub struct Scene {
     acted: Option<u8>,
     shot: Option<u8>,
     heard: Vec<Heard>,
+    /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
+    /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
+    kept: Vec<Kept>,
+    asked: Vec<Kept>,
+    stopping: Vec<(u32, Cue, bool)>,
+    voices: u32,
     /// What each ability's beats play (SOUND.md 2.1).
     pub(crate) book: Book,
 }
+
+/// A voice a later beat of the same body's same ability may stop: whose and of what
+/// ability it is, the beats that stop it (a bit each), its name and its patch.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Kept {
+    whose: u32,
+    of: Of,
+    stops: u32,
+    voice: u32,
+    cue: Cue,
+}
+
+/// The voices remembered for a stop: far more than are in the air at once.
+const KEPT: usize = 64;
 
 /// The own shots remembered: far more than are in the air in a round trip.
 const SHOTS_KEPT: usize = 32;
@@ -315,6 +341,10 @@ impl Scene {
             acted: None,
             shot: None,
             heard: Vec::new(),
+            kept: Vec::new(),
+            asked: Vec::new(),
+            stopping: Vec::new(),
+            voices: 0,
             book: Book::default(),
         }
     }
@@ -331,6 +361,9 @@ impl Scene {
         self.acted = None;
         self.shot = None;
         self.heard.clear();
+        self.kept.clear();
+        self.asked.clear();
+        self.stopping.clear();
     }
 
     /// A body's own sound or a screen's: the patch named, its pitch spread as SOUND.md 3.1
@@ -352,18 +385,55 @@ impl Scene {
             group: 0,
             most: 0,
             layer: false,
+            voice: 0,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         });
     }
 
     /// An ability's beat: the line of its set (SOUND.md 2.1), and its layer; nothing when
-    /// the set has no line for the beat.
-    fn beat(&mut self, rule: Rule, beat: Beat, of: Of, maker: Maker, at: Option<Vec3>, key: u32) {
+    /// the set has no line for the beat. `whose`: the body whose ability it is (a bolt's and
+    /// an area's maker): the beat first stops what that body's same ability started that
+    /// it stops (its line's `stop`), whether or not it plays anything itself.
+    #[allow(clippy::too_many_arguments)]
+    fn beat(
+        &mut self,
+        rule: Rule,
+        beat: Beat,
+        of: Of,
+        maker: Maker,
+        at: Option<Vec3>,
+        key: u32,
+        whose: u32,
+    ) {
         #[cfg(target_arch = "wasm32")]
         let _ = rule;
+        let bit = 1 << beat as u32;
+        for (k, started) in
+            (self.kept.iter().map(|k| (k, true))).chain(self.asked.iter().map(|k| (k, false)))
+        {
+            if k.whose == whose && k.of == of && k.stops & bit != 0 {
+                self.stopping.push((k.voice, k.cue, started));
+            }
+        }
+        let stops = |k: &Kept| !(k.whose == whose && k.of == of && k.stops & bit != 0);
+        self.kept.retain(stops);
+        self.asked.retain(stops);
         let Some(line) = self.book.line(of, beat, maker, self.dt) else {
             return;
+        };
+        let voice = if line.stop != 0 {
+            self.voices = self.voices.wrapping_add(1).max(1);
+            self.asked.push(Kept {
+                whose,
+                of,
+                stops: line.stop,
+                voice: self.voices,
+                cue: line.cue,
+            });
+            self.voices
+        } else {
+            0
         };
         let heard = Heard {
             cue: line.cue,
@@ -375,6 +445,7 @@ impl Scene {
             group: line.group,
             most: line.most,
             layer: false,
+            voice,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         };
@@ -386,9 +457,17 @@ impl Scene {
                 vary: 0.0,
                 gain,
                 layer: true,
+                voice: 0,
                 ..heard
             });
         }
+    }
+
+    /// The voices to stop this frame, with their patches (for the trace): those a beat of
+    /// their own stopped, of the voices started.
+    pub fn stops(&mut self) -> Vec<(u32, Cue)> {
+        let stopping = std::mem::take(&mut self.stopping);
+        stopping.into_iter().map(|(v, c, _)| (v, c)).collect()
     }
 
     /// Whose ability a body's thing is (a bolt, an area): the own body's by its kit's slot,
@@ -430,7 +509,15 @@ impl Scene {
                 Kind::Projectile => {
                     if let Some(from) = self.launched_by(&s) {
                         let maker = Maker::Verb(PROJECTILE);
-                        self.beat(Rule::BoltMade, Beat::Release, of, maker, from, s.id);
+                        self.beat(
+                            Rule::BoltMade,
+                            Beat::Release,
+                            of,
+                            maker,
+                            from,
+                            s.id,
+                            s.owner,
+                        );
                     }
                 }
                 // An area is a spell's release where it lands; one a bolt makes where it
@@ -442,7 +529,7 @@ impl Scene {
                         Beat::Release
                     };
                     let maker = Maker::Verb(AREA);
-                    self.beat(Rule::AreaMade, beat, of, maker, Some(s.pos), s.id);
+                    self.beat(Rule::AreaMade, beat, of, maker, Some(s.pos), s.id, s.owner);
                 }
                 _ => {}
             }
@@ -522,17 +609,25 @@ impl Scene {
                 // be sampled: the blow's strike.
                 (_, anim::SWING) | (anim::WINDUP, anim::RECOVER) => {
                     let maker = Maker::Verb(MELEE);
-                    self.beat(Rule::Stance, Beat::Strike, acted, maker, here, s.id)
+                    self.beat(Rule::Stance, Beat::Strike, acted, maker, here, s.id, s.id)
                 }
                 (_, anim::STAGGER) => self.cue(Rule::Stance, Cue::Stagger, here, s.id),
                 (_, anim::CAST) => {
                     let maker = Maker::First(PROJECTILE);
-                    self.beat(Rule::Stance, Beat::Cast, acted, maker, here, s.id)
+                    self.beat(Rule::Stance, Beat::Cast, acted, maker, here, s.id, s.id)
                 }
                 // (No ability goes with a dash on the wire: the move's set.)
                 (_, anim::DASH) => {
                     let maker = Maker::Verb(MOVE);
-                    self.beat(Rule::Stance, Beat::Release, Of::Unknown, maker, here, s.id)
+                    self.beat(
+                        Rule::Stance,
+                        Beat::Release,
+                        Of::Unknown,
+                        maker,
+                        here,
+                        s.id,
+                        s.id,
+                    )
                 }
                 (_, anim::DEAD) => self.cue(Rule::Stance, Cue::Death, here, s.id),
                 _ => {}
@@ -550,6 +645,7 @@ impl Scene {
                     Of::Unknown,
                     maker,
                     here,
+                    s.id,
                     s.id,
                 );
             }
@@ -617,7 +713,15 @@ impl Scene {
                 Beat::Impact
             };
             let maker = Maker::Verb(PROJECTILE);
-            self.beat(Rule::BoltGone, beat, seen.of, maker, Some(seen.pos), id);
+            self.beat(
+                Rule::BoltGone,
+                beat,
+                seen.of,
+                maker,
+                Some(seen.pos),
+                id,
+                seen.owner,
+            );
         }
     }
 
@@ -667,6 +771,7 @@ impl Scene {
                         maker,
                         None,
                         o.id,
+                        o.id,
                     );
                 }
                 Action::Area { ability, .. } => {
@@ -678,6 +783,7 @@ impl Scene {
                         Of::Kit(ability),
                         maker,
                         None,
+                        o.id,
                         o.id,
                     );
                 }
@@ -747,7 +853,7 @@ impl Scene {
         if let Some(ability) = struck {
             let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
             let me = self.own_id.unwrap_or(0);
-            self.beat(Rule::OwnStrike, Beat::Strike, of, maker, None, me);
+            self.beat(Rule::OwnStrike, Beat::Strike, of, maker, None, me, me);
         }
     }
 
@@ -784,6 +890,7 @@ impl Scene {
             maker,
             Some(at),
             self.own_id.unwrap_or(0),
+            self.own_id.unwrap_or(0),
         );
     }
 
@@ -801,7 +908,7 @@ impl Scene {
             Struck::Parried => {
                 let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
                 let maker = Maker::Verb(GUARD);
-                return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own);
+                return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own, own);
             }
         };
         let when = tick as f32 * self.dt;
@@ -824,7 +931,7 @@ impl Scene {
                 .get(&by)
                 .map_or(Of::Unknown, |o| Of::acting(o.acting))
         };
-        self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key);
+        self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key, by);
     }
 
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
@@ -885,6 +992,19 @@ impl Scene {
             taken.push(line);
             if let Some(layer) = layer.filter(|_| taken.len() < CUES_PER_FRAME) {
                 taken.push(layer);
+            }
+        }
+        // The voices asked for that start are kept for their stops; a stop of one that does
+        // not start stops nothing.
+        let starts = |v: u32| taken.iter().any(|h| h.voice == v);
+        self.stopping
+            .retain(|&(v, _, started)| started || starts(v));
+        for k in std::mem::take(&mut self.asked) {
+            if starts(k.voice) {
+                if self.kept.len() == KEPT {
+                    self.kept.remove(0);
+                }
+                self.kept.push(k);
             }
         }
         taken

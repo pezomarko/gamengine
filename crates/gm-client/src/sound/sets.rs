@@ -27,6 +27,8 @@ pub struct Line {
     pub most: u8,
     /// The second patch: its patch, pitch and gain.
     pub layer: Option<(Cue, f32, f32)>,
+    /// The beats that stop it, a bit each (`1 << Beat as u32`; 0: it runs out).
+    pub stop: u32,
     /// Which set's which beat it is: what `most` counts by (never 0).
     pub group: u16,
 }
@@ -102,6 +104,11 @@ impl Book {
                         .filter(|c| !c.is_loop())
                         .map(|c| (c, y.pitch, y.gain))
                 });
+                let stop = l
+                    .stop
+                    .iter()
+                    .filter_map(|b| Beat::named(b))
+                    .fold(0, |m, b| m | 1 << b as u32);
                 lines[beat as usize] = Some(Line {
                     cue,
                     pitch: l.pitch,
@@ -110,6 +117,7 @@ impl Book {
                     gain: l.gain,
                     most: l.most,
                     layer,
+                    stop,
                     group: (i * BEATS + beat as usize + 1).min(u16::MAX as usize) as u16,
                 });
             }
@@ -569,6 +577,67 @@ mod tests {
         let v: Vec<&str> = trace.lines().nth(1).expect("a voice").split('\t').collect();
         assert_eq!((v[5], v[6]), ("cast", "4"), "{trace}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 2.1's `stop` (AP6a): the scene remembers which voice a body's beat started
+    /// and stops it on a beat its line names, of the same body's same ability: one caster's
+    /// charge is stopped when its own bolt's first sample is read, another caster's of the
+    /// same ability is not, and a beat that plays nothing still stops (this set has no line
+    /// for an impact).
+    #[test]
+    fn a_line_s_stop_stops_the_voice_its_body_s_beat_started() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let firebolt = pack.find("firebolt").unwrap() as u16 + 1;
+        let mut m = own_sets();
+        m.sounds
+            .iter_mut()
+            .find(|s| s.key == "test/bolt")
+            .unwrap()
+            .lines[0]
+            .stop = vec!["release".into(), "cut".into()];
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&m), Some(&pack));
+        for (id, x) in [(4, 0.0), (5, 600.0)] {
+            s.sample(body(id, 1, x, anim::IDLE, 0));
+            s.sample(body(id, 2, x, anim::CAST, firebolt));
+        }
+        let charges: Vec<(u32, u32)> = s
+            .take(Vec3::ZERO)
+            .iter()
+            .map(|h| (h.key, h.voice))
+            .collect();
+        assert_eq!(charges.len(), 2);
+        assert!(charges.iter().all(|&(_, v)| v != 0), "{charges:?}");
+        assert!(s.stops().is_empty());
+        // Body 4's bolt leaves: its charge stops, and its release plays.
+        s.sample(body(4, 15, 0.0, anim::IDLE, 0));
+        s.sample(Sample {
+            kind: Kind::Projectile,
+            owner: 4,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(40, 15, 300.0, 0, 0)
+        });
+        let heard = s.take(Vec3::ZERO);
+        assert_eq!(
+            heard.iter().map(|h| h.cue).collect::<Vec<_>>(),
+            [Cue::Chime, Cue::Dash]
+        );
+        assert_eq!(
+            s.stops(),
+            [(charges[0].1, Cue::Cast)],
+            "body 4's charge, not body 5's"
+        );
+        // Once stopped it is forgotten: a second release stops nothing.
+        s.sample(Sample {
+            kind: Kind::Projectile,
+            owner: 4,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(41, 16, 300.0, 0, 0)
+        });
+        s.take(Vec3::ZERO);
+        assert!(s.stops().is_empty());
     }
 
     /// Review RA1, finding M1 (its test `ra1_a_layer_is_heard_without_its_line`, made to

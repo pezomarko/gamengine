@@ -338,6 +338,7 @@ impl Sound {
             left,
             right,
             pitch,
+            id: heard.voice,
         });
         #[cfg(not(target_arch = "wasm32"))]
         self.traced(&heard, left, right, pitch);
@@ -390,6 +391,15 @@ impl Sound {
         for h in heard {
             self.start(listener, h);
         }
+        // After the starts: a voice begun and stopped in one frame (a cast of a tick) is
+        // started, then faded.
+        for (voice, cue) in self.scene.stops() {
+            self.send(Command::Stop { id: voice });
+            #[cfg(not(target_arch = "wasm32"))]
+            self.traced_stop(voice, cue);
+            #[cfg(target_arch = "wasm32")]
+            let _ = cue;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
             self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
@@ -425,6 +435,7 @@ impl Sound {
                 group: 0,
                 most: 0,
                 layer: false,
+                voice: 0,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -568,7 +579,7 @@ impl Sound {
         let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
         writeln!(
             out,
-            "frame\trun_s\tsample\twav_s\trule\tpatch\tpitch\tleft\tright\twhose\tid\tx\ty\tz"
+            "frame\trun_s\tsample\twav_s\trule\tpatch\tpitch\tleft\tright\twhose\tid\tx\ty\tz\tvoice"
         )?;
         self.trace = Some(out);
         Ok(())
@@ -608,15 +619,44 @@ impl Sound {
             || "-\t-\t-".to_string(),
             |p| format!("{:.1}\t{:.1}\t{:.1}", p.x, p.y, p.z),
         );
+        let voice = match heard.voice {
+            0 => "-".to_string(),
+            v => v.to_string(),
+        };
         let _ = writeln!(
             out,
-            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}",
+            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}\t{voice}",
             self.frame.0,
             self.frame.1,
             heard.rule.name(),
             heard.cue.patch().name,
             heard.rule.whose(),
             heard.key,
+        );
+    }
+
+    /// A voice stopped, in the trace: `stop`, its patch and its name, at the sample the
+    /// fade begins at (SOUND.md 4: `mixer::STOP_SECS`).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_stop(&mut self, voice: u32, cue: Cue) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\tstop\t{}\t-\t-\t-\t-\t-\t-\t-\t-\t{voice}",
+            self.frame.0,
+            self.frame.1,
+            cue.patch().name,
         );
     }
 
@@ -638,7 +678,7 @@ impl Sound {
         if let Some(out) = &mut self.trace {
             let _ = writeln!(
                 out,
-                "{}\t{:.4}\t{sample}\t{wav}\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-",
+                "{}\t{:.4}\t{sample}\t{wav}\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-",
                 self.frame.0, self.frame.1
             );
         }
@@ -813,7 +853,7 @@ mod tests {
         let q = Queue::default();
         q.send(Command::Master(1.0));
         let mut out = vec![0.0_f32; 2 * frames];
-        let (mut at, mut voices, mut quiets) = (0, 0, 0);
+        let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
         for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
             let f: Vec<&str> = line.split('\t').collect();
             let Ok(sample) = f[2].parse::<usize>() else {
@@ -828,12 +868,20 @@ mod tests {
                 quiets += 1;
                 continue;
             }
+            // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
+            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
+            if f[4] == "stop" {
+                q.send(Command::Stop { id });
+                stops += 1;
+                continue;
+            }
             let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
             q.send(Command::Cue {
                 cue,
                 pitch: f[6].parse().unwrap(),
                 left: f[7].parse().unwrap(),
                 right: f[8].parse().unwrap(),
+                id,
             });
             voices += 1;
         }
@@ -844,7 +892,7 @@ mod tests {
             .collect();
         let differ = again.iter().zip(&pcm).filter(|(a, b)| a != b).count();
         let said = format!(
-            "trace check: {voices} voices, {quiets} quiet, {frames} samples, {differ} differ\n"
+            "trace check: {voices} voices, {stops} stopped, {quiets} quiet, {frames} samples, {differ} differ\n"
         );
         // (Past the test's capture of `println!`, so that the documented line shows it.)
         let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());

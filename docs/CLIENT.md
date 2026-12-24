@@ -1412,9 +1412,11 @@ without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stanc
 `own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown,
 `screen`, and `quiet`: every voice stopped, a zone entered or left, so that a voice sent
 before it and not yet rendered never sounds; its `sample` and `wav_s` are where it falls),
+`stop`: a voice a beat of its own stopped (SOUND.md 2.1), faded from that sample over 8 ms,
 `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
 they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
-(the entity), and where (`x y z`, `-` at the listener). With a dump the place is exact: the
+(the entity), where (`x y z`, `-` at the listener), and `voice` (its name, which a `stop`
+line gives: `-` for a voice no beat stops; since 2026-12-24). With a dump the place is exact: the
 dump takes the queue at the start of the next block it renders, so the voice's first
 sample is the one the trace names (a test renders a dump and finds every traced patch
 there, to the sample, the sample before it silent). On a run's own files, `GM_TRACE_CHECK=FILE.wav,FILE.tsv
