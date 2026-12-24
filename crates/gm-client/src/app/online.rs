@@ -2200,6 +2200,7 @@ impl App {
     /// A word about a blow on the own body, as it comes (F2): the own pose and the view model
     /// held, the own body's flinch (FEEL.md 3.6).
     fn own_struck(&mut self, w: &crate::fx::Word) {
+        let frame = self.frame_no();
         let Some(o) = self.online.as_mut() else {
             return;
         };
@@ -2226,6 +2227,33 @@ impl App {
                 a.avatars.flinch(OWN, heavy);
             }
         }
+        Self::feel_line(
+            frame,
+            format_args!("own struck as the word comes: hold {hold:?} flinch {flinch:?}"),
+        );
+    }
+
+    /// The number of the frame being made (CLIENT.md 9.1: the frames presented before it),
+    /// for the feel's debug lines.
+    fn frame_no(&self) -> u64 {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.clock.presented
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            0
+        }
+    }
+
+    /// A line of what a frame felt (FEEL.md 3.6), at `GM_LOG=debug`: what the reel's proof
+    /// reads beside a burst's table.
+    fn feel_line(frame: u64, what: std::fmt::Arguments<'_>) {
+        log::debug!("feel: frame {frame} {what}");
+    }
+
+    fn feel_note(&self, what: std::fmt::Arguments<'_>) {
+        Self::feel_line(self.frame_no(), what);
     }
 
     fn on_killed(&mut self, victim: u32, killer: u32) {
@@ -2728,6 +2756,7 @@ impl App {
     /// forms (`show_hit`), a healing over its body's head when the frame finds it, the own
     /// parry's sound.
     fn told(&mut self, seen: &Seen) {
+        let frame = self.frame_no();
         let Some(o) = self.online.as_mut() else {
             return;
         };
@@ -2770,6 +2799,7 @@ impl App {
                 if let Some(a) = self.active.as_mut() {
                     a.avatars.hold(key, secs);
                 }
+                Self::feel_line(frame, format_args!("hold {key} {secs:.4} on the word"));
             }
             // And who flinches, how hard (FEEL.md 3.6).
             let me_at = (seen.centre, c.mover.yaw);
@@ -2785,6 +2815,7 @@ impl App {
             .filter(|(key, _)| *key != OWN || !mine);
             if let (Some((key, heavy)), Some(a)) = (felt, self.active.as_mut()) {
                 a.avatars.flinch(key, heavy);
+                Self::feel_line(frame, format_args!("flinch {key} heavy {heavy}"));
             }
             self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
@@ -3208,6 +3239,7 @@ impl App {
         if !OWN_HOLD_ON_TEST || predicted.own_contact.is_none() {
             return;
         }
+        let frame = self.frame_no();
         let Some(o) = self.online.as_mut() else {
             return;
         };
@@ -3225,6 +3257,7 @@ impl App {
             if let Some(a) = self.active.as_mut() {
                 a.avatars.hold(OWN, span);
             }
+            Self::feel_line(frame, format_args!("hold own {span:.4} on its own test"));
         }
         // A heavy blow of the own hand jolts the view as it lands, with its hold.
         let heavy = o
@@ -3524,6 +3557,9 @@ impl App {
             None => (0.0, 0.0),
         };
         let jolt = if self.settings.jolt { jolt } else { (0.0, 0.0) };
+        if jolt != (0.0, 0.0) {
+            self.feel_note(format_args!("jolt yaw {:.3} pitch {:.3}", jolt.0, jolt.1));
+        }
         match seen.viewport {
             Viewport::First => {
                 self.own_view_model(frame_dt, moving, jolt, predicted, seen, own_anim)
