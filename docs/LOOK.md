@@ -1224,6 +1224,9 @@ health the frame knew showed a second spark and its light when its health droppe
   head and the chest, over whatever it was doing, for a third of a second, harder (the set's
   `hit_heavy`, when it has one) under a heavy blow or a shove from in front; nothing under a
   blow its guard took part of, on a thing, on the ground.
+- **The camera jolts** for heavy blows given and taken (FEEL.md 3.6): a turn of the view by
+  a degree or two that falls back in a tenth of a second, never of its place; the box on
+  the settings page turns it off.
 
 ### 13.4 Names over bodies
 

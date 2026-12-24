@@ -921,7 +921,7 @@ fn zone_case(
     moves: Moves,
     secs: f32,
     holds: bool,
-) -> (Vec<Swung>, Vec<String>) {
+) -> (Vec<Swung>, Vec<String>, f32) {
     use gm_core::rng::Rng;
     use gm_core::sim::{HitKind, Zone, ZoneEvent};
     let world = BoxWorld::floor();
@@ -997,6 +997,14 @@ fn zone_case(
     let mut target_tick = 0u32;
     let mut blow_state: Option<OwnBlow> = None;
     let mut animator = Animator::new(anim::IDLE);
+    // The camera's jolts, and the largest the view took (FEEL.md 3.6).
+    let mut impulse = Impulse::default();
+    let mut jolted = 0.0f32;
+    let heavy = weight_of(
+        &pack.abilities[pack.find(blow).unwrap() as usize].ability,
+        dt,
+    )
+    .heavy;
     let mut swung: Vec<Swung> = Vec::new();
     let mut sent_bits: Vec<String> = Vec::new();
     let mut last_press = -10.0f32;
@@ -1084,6 +1092,7 @@ fn zone_case(
         } else {
             let now = next_frame;
             next_frame += frame_dt;
+            impulse.step(frame_dt);
             to_client.sort_by(|a, b| a.0.total_cmp(&b.0));
             let due = to_client.iter().take_while(|(at, _)| *at <= now).count();
             for (at, bytes) in to_client.drain(..due) {
@@ -1152,7 +1161,14 @@ fn zone_case(
             let own_anim = own_anim_of(&c);
             if holds && contact.is_some() && own_anim == anim::SWING {
                 animator.hold(0.05);
+                if heavy {
+                    impulse.add(JOLT_GIVEN);
+                }
             }
+            // The camera of the frame: the aim turned by the jolt, after the frame's ticks
+            // were sent with the aim alone (`App::own_view`).
+            let (dy, dp) = impulse.angles();
+            jolted = jolted.max((dy * dy + dp * dp).sqrt());
             animator.advance_motion(
                 own_anim,
                 false,
@@ -1167,7 +1183,7 @@ fn zone_case(
     }
     // A blow pressed too late for the zone to have run it is not counted.
     swung.retain(|s| s.at + 1.0 < secs);
-    (swung, sent_bits)
+    (swung, sent_bits, jolted)
 }
 
 /// What a case of the own hand's hit found: the frames of the own strike, of the word's
@@ -1786,7 +1802,7 @@ fn the_own_hold_and_the_zone_s_word() {
         ] {
             let mut all = Vec::new();
             for seed in 0..seeds {
-                let (swung, _) = zone_case(rate, 11 + seed, blow, moves, secs, true);
+                let (swung, _, _) = zone_case(rate, 11 + seed, blow, moves, secs, true);
                 all.extend(swung);
             }
             let n = all.len();
@@ -1829,17 +1845,26 @@ fn the_own_hold_and_the_zone_s_word() {
         worst <= 1.0 / 20.0,
         "the own hold's constant stands against what the scenes measure, scene by scene"
     );
-    // The same bits with holds and without.
+    // The same bits with holds and the camera's jolts and without them: the frames carry
+    // the aim made before the jolt (FEEL.md 3.6).
     for rate in [TickRate::COMBAT, TickRate::TOWN] {
-        let (a, bits_held) = zone_case(rate, 3, "sword", Moves::Fighter, 10.0, true);
-        let (b, bits_free) = zone_case(rate, 3, "sword", Moves::Fighter, 10.0, false);
-        assert!(a.iter().any(|s| s.held), "some blow held");
-        assert_eq!(a.len(), b.len());
-        assert!(
-            bits_held == bits_free,
-            "the bits differ with holds at {} Hz",
-            rate.hz()
-        );
+        for (blow, moves) in [("sword", Moves::Fighter), ("overhead", Moves::Still)] {
+            let (a, bits_held, jolted) = zone_case(rate, 3, blow, moves, 10.0, true);
+            let (b, bits_free, none) = zone_case(rate, 3, blow, moves, 10.0, false);
+            assert!(a.iter().any(|s| s.held), "{blow}: some blow held");
+            assert_eq!(a.len(), b.len());
+            assert!(
+                bits_held == bits_free,
+                "{blow}: the bits differ at {} Hz",
+                rate.hz()
+            );
+            if blow == "overhead" {
+                assert!(
+                    jolted > 1.0 && none == 0.0,
+                    "the heavy blow jolted {jolted}"
+                );
+            }
+        }
     }
 }
 
@@ -2091,6 +2116,87 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
         own_struck_of(&parry, None, Some(&pack), (Vec3::ZERO, 0.0), rate),
         (Some(rate.ms_to_ticks(60) as f32 * dt), None)
     );
+}
+
+/// FEEL.md 3.6, SOLDIER-KIT.md 2.5: the camera's jolts are instant and fall to a third in
+/// their own time, summed while they last and held to 3 degrees; a heavy blow taken jolts up
+/// and away from the side it came from, a shove up a little, a light or blocked blow not.
+#[test]
+fn the_camera_jolts_for_heavy_blows_given_and_taken() {
+    let mut i = Impulse::default();
+    i.add(JOLT_GIVEN);
+    assert_eq!(i.angles(), (0.0, 1.2), "whole in its frame");
+    i.step(0.08);
+    assert!(
+        (i.angles().1 - 1.2 / std::f32::consts::E).abs() < 1e-4,
+        "a third in 0.08 s"
+    );
+    for _ in 0..4 {
+        i.add(JOLT_DOWN);
+    }
+    let (y, p) = i.angles();
+    assert!(
+        ((y * y + p * p).sqrt() - 3.0).abs() < 1e-4,
+        "held to 3 degrees"
+    );
+    for _ in 0..100 {
+        i.step(0.05);
+    }
+    assert_eq!(i.angles(), (0.0, 0.0));
+    assert!(i.jolts.is_empty(), "let go");
+    let rate = TickRate::COMBAT;
+    let pack = test_content::pack(rate);
+    let word = |absorbed: u32| Word {
+        stamp: 10,
+        by: 7,
+        said: Said::Hit {
+            on: OWN_ID,
+            at: Vec3::ZERO,
+            amount: AMOUNT as u32,
+            absorbed,
+            matchup: None,
+            killed: false,
+        },
+    };
+    let striker = |key: &str, y: f32| EntityState {
+        acting: pack.find(key).unwrap() as u16 + 1,
+        pos: quant::quantize_pos3([50.0, y, 24.0]),
+        ..record(7, 2, 50.0, anim::SWING, 0)
+    };
+    // Facing +X: a striker at -Y is on the right, and the view turns left, away from it.
+    let taken = |w: &Word, s: &EntityState| {
+        jolt_taken(
+            w,
+            Some(s),
+            Some(&pack),
+            (Vec3::new(0.0, 0.0, 24.0), 0.0),
+            rate,
+        )
+    };
+    assert_eq!(
+        taken(&word(0), &striker("overhead", -30.0)),
+        Some((0.8, -1.4, 0.09))
+    );
+    assert_eq!(
+        taken(&word(0), &striker("overhead", 30.0)),
+        Some((-0.8, -1.4, 0.09))
+    );
+    assert_eq!(
+        taken(&word(0), &striker("sword", 30.0)),
+        None,
+        "a light blow"
+    );
+    assert_eq!(taken(&word(5), &striker("overhead", 30.0)), None, "blocked");
+    let dt = rate.dt();
+    if let Some(d) = pack.abilities.iter().find(|d| {
+        weight_of(&d.ability, dt)
+            == Weight {
+                heavy: false,
+                shove: true,
+            }
+    }) {
+        assert_eq!(taken(&word(0), &striker(&d.key, 0.0)), Some(JOLT_SHOVED));
+    }
 }
 
 /// The test pack's sword holds 30 ms: whole ticks of the rate.

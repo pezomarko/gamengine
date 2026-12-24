@@ -82,6 +82,68 @@ pub(crate) struct Online {
     pub(super) own_blow: Option<OwnBlow>,
     /// The first person's view model held with the own body (FEEL.md 3.6).
     pub(super) view_hold: gm_model::anim::Hold,
+    /// The camera's jolts for heavy blows given and taken (FEEL.md 3.6), and whether the
+    /// own body was drawn knocked down in the frame before (its fall jolts it).
+    pub(super) impulse: Impulse,
+    pub(super) was_down: bool,
+}
+
+/// The camera's jolts (FEEL.md 3.6; SOLDIER-KIT.md 2.5): angles only, added to the view's
+/// yaw and pitch after the camera's place is made, never to what the frames carry. Each is
+/// an instant jolt and an exponential return (`PUNCH_DECAY_SECS`'s form, its own time to a
+/// third); one added while another decays is summed with what is left of it, the total held
+/// to `JOLT_MOST` degrees.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Impulse {
+    /// Each jolt: yaw and pitch in degrees (pitch down positive, as the view's), and its time
+    /// to a third.
+    jolts: Vec<(f32, f32, f32)>,
+}
+
+/// The largest jolt the view takes, in degrees, however many are summed.
+const JOLT_MOST: f32 = 3.0;
+
+/// The jolts by what made them (SOLDIER-KIT.md 2.5): (yaw to the left, pitch down, the time
+/// to a third). A heavy blow of the own hand nods the view down with the blade; a heavy blow
+/// taken snaps it up and away from the side it came from; a shove, a small one up; a
+/// knockdown, a large one up (the eye stays at standing height: the zone's body does not
+/// fall).
+const JOLT_GIVEN: (f32, f32, f32) = (0.0, 1.2, 0.08);
+const JOLT_TAKEN: (f32, f32, f32) = (0.8, -1.4, 0.09);
+const JOLT_SHOVED: (f32, f32, f32) = (0.0, -0.6, 0.08);
+const JOLT_DOWN: (f32, f32, f32) = (0.0, -2.5, 0.12);
+
+impl Impulse {
+    /// A jolt of `yaw` and `pitch` degrees, falling to a third in `third` seconds.
+    pub(super) fn add(&mut self, (yaw, pitch, third): (f32, f32, f32)) {
+        self.jolts.push((yaw, pitch, third.max(1e-3)));
+    }
+
+    /// A frame of `dt` seconds has gone: every jolt returns by its own time, and one that is
+    /// nothing any more is let go.
+    pub(super) fn step(&mut self, dt: f32) {
+        for (yaw, pitch, third) in &mut self.jolts {
+            let k = (-dt.max(0.0) / *third).exp();
+            *yaw *= k;
+            *pitch *= k;
+        }
+        self.jolts.retain(|(y, p, _)| y.abs() + p.abs() > 1e-3);
+    }
+
+    /// The view's turn this frame, `(yaw, pitch)` degrees: the jolts summed, no larger than
+    /// `JOLT_MOST`.
+    pub(super) fn angles(&self) -> (f32, f32) {
+        let (y, p) = self
+            .jolts
+            .iter()
+            .fold((0.0, 0.0), |(y, p), j| (y + j.0, p + j.1));
+        let size = (y * y + p * p).sqrt();
+        if size > JOLT_MOST {
+            (y * JOLT_MOST / size, p * JOLT_MOST / size)
+        } else {
+            (y, p)
+        }
+    }
 }
 
 /// Where the own striker's hold is taken (FEEL.md 3.6, the architect's of 2026-12-24): on
@@ -323,6 +385,50 @@ pub(super) fn about_own(w: &crate::fx::Word, me: u32) -> bool {
     }
 }
 
+/// The blow a striker's newest record names: the ability it acts, when its script begins
+/// with a blow (it winds up, swings or recovers as the word of its blow comes).
+fn newest_blow<'a>(
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&'a ContentPack>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    striker
+        .filter(|e| gm_core::sim::anim::acts(e.anim))
+        .and_then(|e| (e.acting as usize).checked_sub(1))
+        .and_then(|i| pack?.abilities.get(i))
+        .map(|d| &d.ability)
+        .filter(|a| blow_arc(a).is_some())
+}
+
+/// The camera's jolt for a blow taken (FEEL.md 3.6, SOLDIER-KIT.md 2.5), as its word comes:
+/// a heavy blow's up and away from the side it came from (`striker_at` against the view
+/// facing `view_yaw` from `me_at`), a shove's small one up; none for a light blow, a blow a
+/// guard took part of, or a word of no blow.
+pub(super) fn jolt_taken(
+    w: &crate::fx::Word,
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&ContentPack>,
+    (me_at, view_yaw): (Vec3, f32),
+    rate: TickRate,
+) -> Option<(f32, f32, f32)> {
+    let crate::fx::Said::Hit {
+        amount, absorbed, ..
+    } = w.said
+    else {
+        return None;
+    };
+    let blow = newest_blow(striker, pack).filter(|_| amount > 0 && absorbed == 0)?;
+    let weight = weight_of(blow, rate.dt());
+    if weight.heavy {
+        let from = Vec3::from(gm_net::quant::dequantize_pos3(striker?.pos));
+        let (_, right) = gm_core::movement::yaw_vectors(view_yaw);
+        let on_right = (from - me_at).dot(right) > 0.0;
+        let (yaw, pitch, third) = JOLT_TAKEN;
+        Some((if on_right { yaw } else { -yaw }, pitch, third))
+    } else {
+        weight.shove.then_some(JOLT_SHOVED)
+    }
+}
+
 /// What a word about a blow on the own body does to the own body as it comes (F2; FEEL.md
 /// 3.6): how long its pose and the view model are held, and whether it flinches and how hard
 /// (`flinch_of`'s rule). The blow is the striker's as its newest record says (`striker`: it
@@ -336,12 +442,7 @@ pub(super) fn own_struck_of(
     rate: TickRate,
 ) -> (Option<f32>, Option<bool>) {
     let dt = rate.dt();
-    let blow = striker
-        .filter(|e| gm_core::sim::anim::acts(e.anim))
-        .and_then(|e| (e.acting as usize).checked_sub(1))
-        .and_then(|i| pack?.abilities.get(i))
-        .map(|d| &d.ability)
-        .filter(|a| blow_arc(a).is_some());
+    let blow = newest_blow(striker, pack);
     match w.said {
         crate::fx::Said::Hit {
             amount, absorbed, ..
@@ -699,6 +800,8 @@ pub(super) fn online(
         hud: HudState::default(),
         own_blow: None,
         view_hold: Default::default(),
+        impulse: Impulse::default(),
+        was_down: false,
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
@@ -941,6 +1044,10 @@ impl App {
         self.respec_hotkeys();
         self.viewport_of_mode();
         let o = self.online.as_mut()?;
+        // The camera's jolts of the frames before return; one made in this frame (a word as
+        // it comes, a word shown, the own contact) is whole in this frame's camera, which
+        // `own_view` turns at the frame's end (FEEL.md 3.6).
+        o.impulse.step(frame_dt);
         o.backlog.extend(o.net.poll());
         #[cfg(target_arch = "wasm32")]
         if let Err(cut) = self.await_zone_map(event_loop) {
@@ -2102,10 +2209,14 @@ impl App {
         }
         let striker = c.tracks().get(&w.by).and_then(|t| t.samples.back());
         let me_at = (c.mover.mv.origin, c.mover.yaw);
-        let (hold, flinch) =
-            own_struck_of(w, striker.map(|(_, e)| e), o.pack.as_ref(), me_at, o.rate);
+        let striker = striker.map(|(_, e)| e);
+        let (hold, flinch) = own_struck_of(w, striker, o.pack.as_ref(), me_at, o.rate);
         if let Some(secs) = hold {
             o.view_hold.tell(secs);
+        }
+        let view = (c.mover.mv.origin, self.sim.yaw);
+        if let Some(jolt) = jolt_taken(w, striker, o.pack.as_ref(), view, o.rate) {
+            o.impulse.add(jolt);
         }
         if let Some(a) = self.active.as_mut() {
             if let Some(secs) = hold {
@@ -2653,6 +2764,9 @@ impl App {
                 if key == OWN {
                     o.view_hold.tell(secs);
                 }
+                if key == OWN && w.by == me {
+                    o.impulse.add(JOLT_GIVEN);
+                }
                 if let Some(a) = self.active.as_mut() {
                     a.avatars.hold(key, secs);
                 }
@@ -3112,6 +3226,15 @@ impl App {
                 a.avatars.hold(OWN, span);
             }
         }
+        // A heavy blow of the own hand jolts the view as it lands, with its hold.
+        let heavy = o
+            .own_blow
+            .as_ref()
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize))
+            .is_some_and(|a| weight_of(a, predicted.dt).heavy);
+        if heavy {
+            o.impulse.add(JOLT_GIVEN);
+        }
     }
 
     /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
@@ -3386,9 +3509,26 @@ impl App {
             .online
             .as_mut()
             .map_or(frame_dt, |o| o.view_hold.eat(frame_dt, own_anim));
+        // The camera's jolt (FEEL.md 3.6): a knockdown's on its first frame drawn, then all
+        // that is made by now, as angles turned after the camera's place is made; the frames
+        // sent carry the aim made before it (`App::predict`).
+        let jolt = match self.online.as_mut() {
+            Some(o) => {
+                let down = own_anim == gm_core::sim::anim::DOWN;
+                if down && !o.was_down {
+                    o.impulse.add(JOLT_DOWN);
+                }
+                o.was_down = down;
+                o.impulse.angles()
+            }
+            None => (0.0, 0.0),
+        };
+        let jolt = if self.settings.jolt { jolt } else { (0.0, 0.0) };
         match seen.viewport {
-            Viewport::First => self.own_view_model(frame_dt, moving, predicted, seen, own_anim),
-            _ => self.own_body(frame_dt, seen, own_anim),
+            Viewport::First => {
+                self.own_view_model(frame_dt, moving, jolt, predicted, seen, own_anim)
+            }
+            _ => self.own_body(frame_dt, jolt, seen, own_anim),
         }
     }
 
@@ -3400,6 +3540,7 @@ impl App {
         &mut self,
         frame_dt: f32,
         moving: f32,
+        jolt: (f32, f32),
         predicted: &Predicted,
         seen: &Seen,
         own_anim: u8,
@@ -3452,8 +3593,8 @@ impl App {
             slot,
             fit,
             eye,
-            yaw: self.sim.yaw + self.view.punch.0,
-            pitch: self.sim.pitch - self.view.punch.1,
+            yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
+            pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
             stride: if c.mover.mv.on_ground {
                 self.view.stride
             } else {
@@ -3466,8 +3607,8 @@ impl App {
         });
         (
             eye,
-            self.sim.yaw + self.view.punch.0,
-            (self.sim.pitch - self.view.punch.1).clamp(-89.0, 89.0),
+            self.sim.yaw + self.view.punch.0 + jolt.0,
+            (self.sim.pitch - self.view.punch.1 + jolt.1).clamp(-89.0, 89.0),
         )
     }
 
@@ -3476,8 +3617,19 @@ impl App {
     /// the magnet's turn, 4.2) and the camera's way otherwise; an RPG body is free of the
     /// camera between actions (MODES.md 5.1): it stands the way it last went or was
     /// turned, where until 2026-10-08 it swung round with the orbit (the director).
-    fn own_body(&mut self, frame_dt: f32, seen: &Seen, own_anim: u8) -> (Vec3, f32, f32) {
-        let camera = (seen.camera, self.sim.yaw, self.sim.pitch);
+    fn own_body(
+        &mut self,
+        frame_dt: f32,
+        jolt: (f32, f32),
+        seen: &Seen,
+        own_anim: u8,
+    ) -> (Vec3, f32, f32) {
+        // (The jolt turns the camera about its own place: FEEL.md 3.6.)
+        let camera = (
+            seen.camera,
+            self.sim.yaw + jolt.0,
+            (self.sim.pitch + jolt.1).clamp(-89.0, 89.0),
+        );
         let Some(o) = self.online.as_ref() else {
             return camera;
         };

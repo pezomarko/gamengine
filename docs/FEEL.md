@@ -120,8 +120,15 @@ A picture and a sound belong together when they are made from the same moment. T
    another's hand, the own parry) is felt **as it comes** (the architect's F2, 2026-12-24:
    the own stagger, the bar and the knock-back come with the snapshot already): the own
    body's hold, its flinch and the camera's jolt are made then, by the striker's newest
-   record; the striker's hold still waits for its drawn strike. Nothing of the simulation,
-   of the prediction or of the frames sent reads a hold or a flinch.
+   record; the striker's hold still waits for its drawn strike. **The camera jolts** for a
+   heavy blow given and taken: angles only, added to the view's yaw and pitch after the
+   camera's place is made, in all three styles (SOLDIER-KIT.md 2.5: the own heavy blow nods
+   the view 1.2 degrees down as it lands, with its hold; a heavy blow taken snaps it 1.4 up
+   and 0.8 away from the side it came from; a shove taken, 0.6 up; a knockdown, 2.5 up on its
+   first frame drawn; each falls to a third in 0.08 to 0.12 s, summed while they last and held
+   to 3 degrees). On by default, small, with a box on the settings page to turn it off
+   (CLIENT.md 8, `jolt`). Nothing of the simulation, of the prediction or of the frames sent
+   reads a hold, a flinch or a jolt: the frames carry the aim made before it.
 
 ## 4. Where a look and a sound come from
 
@@ -664,6 +671,28 @@ that is not marked "by design, because".
   Rejected: a hold of the simulation or of the prediction; a hold of the camera; testing the
   bodies at the drawn strike (the zone tests them where they stood at the press's view tick,
   `Swing::view_tick`; at the strike they had moved by the wind-up).
+- 2026-12-24. Rule 6's camera jolt and its setting (AP10; the architect's decisions on A1 and
+  A6: angles only, in the picture only, on by default with a box to turn it off; the owner's
+  item 5 below so decided). `Impulse` in the zone's connection (`Online`): each jolt is whole
+  in the frame it is made in and falls to a third in its own time (`PUNCH_DECAY_SECS`'s
+  form). The order of a frame (the reviewer's point 6, RA1): the camera's place is made in
+  `seen`, before the frame's words are shown, but its angles are turned at the frame's end,
+  in `own_view`, after the jolts of the frame are made (a word about the own body as it comes,
+  in the zone's events at the frame's start; a word shown, in `told`; the own contact, in
+  `own_held`), and the jolts of the frames before are let go at the frame's start: a jolt
+  begun in a frame is whole in that frame's camera. Tested: a jolt's size, return and
+  bound; the jolt taken by weight and side; the setting kept natively and in the text a
+  browser stores; the settings page shows the box at all eight sizes, under a mouse and
+  under fingers, ticked while on; a scene with the zone's own simulation and a heavy blow
+  (jolts of more than a degree) runs and sends the same bits with jolts and without. Decided
+  by the coder, for the architect to confirm:
+  1. One jolt for every heavy blow given, Mighty Strike's (1.2 degrees down, none sideways):
+     the kit gives the Downcut 0.9 down and 0.5 to the left, and no row says which way a
+     blow's blade falls; a field of the effect recipe (`fx.toml`, the effects' track) can give
+     a blow its own.
+  2. A click of the Classic style during a jolt is read through the view as drawn (what is
+     under the pointer is where it lands); the aim of every style is the mouse's, as sent.
+  3. No jolt for a blow a guard took part of, given or taken.
 - 2026-12-24. Rule 6's flinch (AP10). `Animator::flinch` lays the clip's motion since its
   first frame over the pose the stance gives (a clip's or the procedural one), bone by bone,
   whole for 60% of the clip and let go over the rest, so that it ends where it began (the
@@ -716,4 +745,5 @@ that is not marked "by design, because".
      sound);
   4. one's own melee hit shown at the drawn strike by the client's own test, or on the
      zone's word a round trip later;
-  5. the camera impulse on or off by default.
+  5. (the camera impulse on or off by default: on, the architect for the owner, 2026-12-24;
+     the box turns it off, above).
