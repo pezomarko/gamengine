@@ -715,9 +715,13 @@ impl App {
         }
         // The frame's effects go to the renderer, which draws them after the bodies.
         a.renderer.fx.verts.append(&mut self.scene.fx.verts);
+        // (A frame's number is the frames counted: a bench's do not move while its crowd's
+        // models load.)
+        let counted = self.clock.stats.frames() as u64;
         #[cfg(not(target_arch = "wasm32"))]
         a.avatars.push_crowd(
             self.clock.started.elapsed().as_secs_f32(),
+            counted,
             frame_dt,
             camera,
             &self.bsp,
@@ -729,6 +733,9 @@ impl App {
         let mut shadows = crate::fx::FxMesh::default();
         crate::fx::blobs(&self.bsp, &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
+        // The offline crowd's fight over them, and what the frame's effects come to
+        // (LOOK.md 13.6).
+        a.avatars.effects_made(counted, &mut a.renderer.fx);
         let vp =
             crate::render::view_proj_zoomed(camera, cam_yaw, cam_pitch, aspect, self.view.zoom);
         self.view.last_vp = Some((
