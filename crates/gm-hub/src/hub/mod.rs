@@ -786,8 +786,13 @@ impl Hub {
         b.take(now, NAMES_PER_SEC, NAMES_BURST)
     }
 
-    /// A preset name or a full build, validated against the hub's content (MATRIX.md 9).
+    /// The build a new character is made with: a body's own with the points, the elements
+    /// and the mode chosen (nothing bought, as in `SetBuild`: MATRIX.md 20 and 25), or a
+    /// preset by its name. A whole build of the asker's making is nobody's to send. (The
+    /// presets are the bots'. Nothing the hub can trust tells a bot's account from a
+    /// player's, so a preset is made for whoever names one.)
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
+        let bought = || HubError::Invalid(crate::words::NOTHING_BOUGHT.into());
         let build = match choice {
             BuildChoice::Preset(name) => self
                 .cfg
@@ -795,7 +800,8 @@ impl Hub {
                 .build(&name)
                 .cloned()
                 .ok_or_else(|| HubError::Invalid(format!("unknown preset {name:?}")))?,
-            BuildChoice::Custom(b) => b,
+            BuildChoice::Custom(_) => return Err(bought()),
+            BuildChoice::Body(choice) if !choice.actives.is_empty() => return Err(bought()),
             BuildChoice::Body(choice) => {
                 choice.build(&self.cfg.content).map_err(HubError::Invalid)?
             }

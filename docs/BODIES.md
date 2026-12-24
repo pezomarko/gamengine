@@ -130,6 +130,11 @@ K page stops offering them to a player with a body. `PROTOCOL_VERSION` +1 for th
   the hub's `SetBuild` keeps the body, whatever it is sent, and a team zone's preset is a
   costume that is never saved, so the body is for keeps there too.)
 
+  Nothing is bought at creation either (2026-12-24): the hub makes a new character of a
+  body with no actives or of a preset's name, and refuses a whole build (`Custom`) in the
+  words `SetBuild` has for it. Presets stay open to whoever names one: they are the bots',
+  and a bot's account registers itself as a player's does.
+
 ### 3.6 The caster weapon's two moves (step 3, a day)
 
 An ability row may say `secondary_of = "staff"` as a primary says `prop`; `worn_of` picks

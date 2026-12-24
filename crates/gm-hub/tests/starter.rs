@@ -12,11 +12,11 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::economy::Economy;
 use gm_hub::protocol::{
-    BodyChoice, BuildChoice, CharacterId, CharacterSummary, EconReply, GearReading, HubRequest,
-    HubResponse, SessionId,
+    BodyChoice, BuildChoice, CharacterId, CharacterSummary, EconReply, GearReading, HubError,
+    HubRequest, HubResponse, SessionId,
 };
 use gm_hub::starter::{Granted, Starter};
-use gm_hub::{Db, HubClient, HubConfig, HubKey};
+use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::RITE;
 use gm_net::transport::{Identity, hub_server_config};
 
@@ -504,6 +504,44 @@ async fn a_preset_character_gets_nothing() {
     let given = econ.sweep_starters(&Starter::of(&cfg)).await.unwrap();
     assert_eq!(given, 0);
     assert_eq!(econ.supply().await.unwrap().created, 0);
+}
+
+/// Nothing is bought at creation, as nothing is by `SetBuild` (MATRIX.md 20): a whole
+/// build of a body with an ability slotted on it is refused, in the players' encoding as
+/// in the hub's, and so is a body asked for with one; neither leaves a character behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn nothing_is_bought_at_creation() {
+    use gm_hub::player::PlayerRequest;
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let pack = config().content;
+    let (client, session) = account(&stand, "buyer").await;
+    let with_one = BodyChoice {
+        actives: vec![pack.find("haste").unwrap()],
+        ..choice(&pack, "soldier", Mode::Action)
+    };
+    let whole = with_one.build(&pack).unwrap();
+    whole.validate(&pack).expect("legal but for being bought");
+    let plain = choice(&pack, "soldier", Mode::Action).build(&pack).unwrap();
+    for build in [
+        BuildChoice::Custom(whole),
+        BuildChoice::Custom(plain),
+        BuildChoice::Body(with_one),
+    ] {
+        let asked = PlayerRequest::CreateCharacter {
+            session,
+            name: "Bran".into(),
+            build,
+        };
+        let refused = client.request(&HubRequest::from(asked)).await;
+        assert!(
+            matches!(&refused, Err(HubClientError::Refused(HubError::Invalid(why)))
+                if why == gm_hub::words::NOTHING_BOUGHT),
+            "{refused:?}"
+        );
+    }
+    assert!(db.character_by_name("Bran").await.unwrap().is_none());
 }
 
 /// START.md 4: the first switch to the FPS mode brings the musket and its shot, in the

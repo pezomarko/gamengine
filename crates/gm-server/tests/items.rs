@@ -1255,6 +1255,13 @@ async fn the_mode_changes_live_and_the_client_is_told() {
     hand.leave().await;
     let hand = Hand::join(&bran.ticket().await, "Bran", 0.0, town.map.clone()).await;
     assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&rpg));
+
+    // It arrived with the musket in a hand that does not fire it, and thirty balls: the
+    // switch back has all of them behind the gun.
+    assert_eq!(hand.shared.lock().unwrap().reserve, 0);
+    assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
+    hand.until("the shot after the switch", |s| s.reserve == 30)
+        .await;
 }
 
 /// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the
