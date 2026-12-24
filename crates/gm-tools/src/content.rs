@@ -644,6 +644,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         .map_err(|e| anyhow!("{e}"))
         .context("the tables")?;
     let looks = Looks::load_dir(dir).map_err(|e| anyhow!("{e}"))?;
+    // The sound sets (CONTENT.md 3, SOUND.md 2.1): every set a row names, and the verbs'.
+    let sounds = gm_content::sounds::SoundSets::load_dir(dir, &looks.abilities);
     let content_version: u32 = std::fs::read_to_string(dir.join("VERSION"))
         .with_context(|| {
             format!(
@@ -665,6 +667,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let mut props: BTreeMap<String, Model> = BTreeMap::new();
 
     let licensed = |file: &str| licenses.contains(file);
+    let sounds = sounds.unwrap_or_else(|p| {
+        problems.extend(p);
+        Default::default()
+    });
 
     // Props, from the templates (with their fits) and the abilities (bare, no fit). An
     // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
@@ -1086,6 +1092,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let mut manifest = Manifest {
         format: MANIFEST_VERSION,
         content_version,
+        sounds: sounds.entries(),
         ..Default::default()
     };
     // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
@@ -2197,11 +2204,12 @@ fn print_summary(b: &Bundle) {
         );
     }
     println!(
-        "content: version {}, {} templates, {} materials, {} abilities, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
+        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
         b.manifest.content_version,
         b.manifest.templates.len(),
         b.manifest.materials.len(),
         b.manifest.abilities.len(),
+        b.manifest.sounds.len(),
         b.manifest.creatures.len(),
         b.manifest.props.len(),
         b.manifest.avatars.len(),
@@ -2357,6 +2365,41 @@ fn report(b: &Bundle) {
             a.prop.as_deref().unwrap_or("-"),
             a.sound.as_deref().unwrap_or("- (by verb)")
         );
+    }
+    println!();
+    // The sound sets (SOUND.md 2.1): a line a beat, its patch and how it is played.
+    println!("{:<20} {:<12} {:<8} line", "sound set", "beat", "patch");
+    for set in &b.manifest.sounds {
+        for l in &set.lines {
+            let mut how = vec![if l.charge {
+                "pitch charge".to_string()
+            } else {
+                format!("pitch {}", l.pitch)
+            }];
+            if l.vary > 0.0 {
+                how.push(format!("vary {}", l.vary));
+            }
+            how.push(format!("gain {}", l.gain));
+            how.extend(l.at.as_ref().map(|a| format!("at {a}")));
+            if !l.stop.is_empty() {
+                how.push(format!("stop {}", l.stop.join(" ")));
+            }
+            if l.most > 0 {
+                how.push(format!("most {}", l.most));
+            }
+            how.extend(
+                l.layer
+                    .as_ref()
+                    .map(|y| format!("layer {} pitch {} gain {}", y.patch, y.pitch, y.gain)),
+            );
+            println!(
+                "{:<20} {:<12} {:<8} {}",
+                set.key,
+                l.beat,
+                l.patch,
+                how.join(", ")
+            );
+        }
     }
     println!();
     let thin = &b.atlases[0];
@@ -2726,6 +2769,55 @@ mod tests {
                 "{skill} has no picture"
             );
         }
+    }
+
+    /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
+    /// has them, a set for every verb, each line's patch one of the synthesiser's; the rows
+    /// name none of them yet (each is heard by its verbs' sets: today's sound, as data).
+    #[test]
+    fn the_sound_sets_are_in_the_manifest() {
+        use gm_model::sound::{Beat, Cue, VERBS};
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for verb in VERBS {
+            let set = m
+                .sound_set(&format!("verb/{verb}"))
+                .unwrap_or_else(|| panic!("no set of {verb}"));
+            for l in &set.lines {
+                assert!(Beat::named(&l.beat).is_some(), "{verb}: {}", l.beat);
+                assert!(Cue::named(&l.patch).is_some(), "{verb}: {}", l.patch);
+            }
+        }
+        let strike = &m.sound_set("verb/melee_arc").unwrap().lines[0];
+        assert_eq!(
+            (strike.beat.as_str(), strike.patch.as_str(), strike.vary),
+            ("strike", "swing", 0.08)
+        );
+        assert!(m.abilities.iter().all(|a| a.sound.is_none()));
+        let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
+        assert_eq!(file.sounds, m.sounds);
+    }
+
+    /// CONTENT.md 5.1: a sound set that names what does not exist fails the build (the
+    /// sentences that name the rows are gm-content's, and its tests hold each).
+    #[cfg(unix)]
+    #[test]
+    fn a_sound_set_s_unknown_name_fails_the_build() {
+        let dir = std::env::temp_dir().join(format!("gm-sounds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(sources()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name() != "sounds.toml" {
+                std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
+            }
+        }
+        let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
+            + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"fire_charge\" }\n";
+        std::fs::write(dir.join("sounds.toml"), table).unwrap();
+        let err = build(&dir).err().expect("refused");
+        assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A piece's finer picture is the piece's own size times the density, or refused; one

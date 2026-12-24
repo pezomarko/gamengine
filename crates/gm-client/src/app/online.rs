@@ -228,9 +228,35 @@ fn show_hit(
     let known = others.iter().any(|e| e.id == on && e.health.is_some());
     (heard && known).then_some(Struck::Body {
         id: on,
+        by: w.by,
         at,
         tick: w.stamp,
     })
+}
+
+/// The combo counter (MODES.md 4.6) as a word of the zone's is shown (FEEL.md 3.5, `App::told`):
+/// a blow of the own hand on another body counts, and one within `COMBO_SECS` of the one
+/// before goes on with the chain. The counter is a form the word takes, so it is shown when
+/// the picture reaches the word, with the spark and the number; until 2026-12-24 (AP5) it was
+/// counted as the word came, and a bolt's "2 hits" was drawn while the bolt was in the air.
+fn combo_counted(
+    combo: (u32, Option<Instant>),
+    w: &crate::fx::Word,
+    me: u32,
+    now: Instant,
+) -> (u32, Option<Instant>) {
+    let crate::fx::Said::Hit { on, .. } = w.said else {
+        return combo;
+    };
+    if w.by != me || on == me {
+        return combo;
+    }
+    match combo {
+        (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
+            (n + 1, Some(now))
+        }
+        _ => (1, Some(now)),
+    }
 }
 
 /// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
@@ -1272,6 +1298,9 @@ impl App {
         }
         o.pack = Some(pack);
         o.bar_wanted = true;
+        // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
+        self.sound
+            .know(self.content.manifest.as_ref(), o.pack.as_ref());
     }
 
     /// What the zone says to its game master (GM.md).
@@ -1616,9 +1645,9 @@ impl App {
 
     /// A blow landed, the zone says, with its matchup (the zone's word on the blow: "Weak!").
     /// What the HUD keeps of it is kept now: whom the own body fights, the fight my
-    /// character's window waits out, the combo counter of the own hand's blows (MODES.md
-    /// 4.6). What is seen and heard of it waits for the picture (FEEL.md 3.5): the word is
-    /// kept with its stamp, and `told` shows it when it is due (`show_hit` says how).
+    /// character's window waits out. What is seen and heard of it waits for the picture
+    /// (FEEL.md 3.5): the word is kept with its stamp, and `told` shows it when it is due
+    /// (`show_hit` says how), the combo counter with it (`combo_counted`).
     fn on_hit(
         &mut self,
         (attacker, target): (u32, u32),
@@ -1656,16 +1685,6 @@ impl App {
                 },
             });
         }
-        if me != Some(attacker) || me == Some(target) {
-            return;
-        }
-        let now = Instant::now();
-        self.scene.combo = match self.scene.combo {
-            (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
-                (n + 1, Some(now))
-            }
-            _ => (1, Some(now)),
-        };
     }
 
     fn on_killed(&mut self, victim: u32, killer: u32) {
@@ -2174,6 +2193,7 @@ impl App {
             c.mover.crouched,
         );
         for w in due {
+            self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
                 crate::fx::Said::Hit { .. } => {
                     if let Some(s) = show_hit(w, me, own, &seen.others, effects) {
@@ -2463,6 +2483,7 @@ impl App {
             use gm_core::trace::CollisionWorld;
             bsp.trace(Hull::Point, from, to).fraction < 1.0
         };
+        self.sound.kit(&c.sheet.kit);
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {
