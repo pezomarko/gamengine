@@ -31,6 +31,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
     crate::art::set_phone(opts.touch);
     crate::art::set_quality(crate::art::Quality::of(start.settings.world_detail));
     let mesh = world::build(&bsp, &palette);
+    crate::marks::mark("mesh");
     let faces_total = mesh
         .face_ranges
         .iter()
@@ -112,6 +113,10 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
         campfires: bsp.points("gm_campfire"),
+        hud_kept: HudKept {
+            marks: HudMarks::of(&bsp),
+            ..HudKept::default()
+        },
         bsp,
         active: None,
         view: View {
@@ -711,8 +716,10 @@ pub async fn run_web() -> Result<(), String> {
         return Err(format!("not a map name: {map:?}"));
     }
 
+    crate::marks::mark("wasm");
     tell_page("status", "loading the map");
     let (bsp, map_hash) = fetch_map(&opts.assets, &map, None).await?;
+    crate::marks::mark("map");
     let palette = world::palette_from_bytes(
         crate::web::fetch_bytes(&format!("{}/textures/palette.lmp", opts.assets))
             .await?
@@ -722,6 +729,7 @@ pub async fn run_web() -> Result<(), String> {
     let settings = Settings::load();
     let ui_script = opts.ui_script.as_deref().map(UiScript::parse).transpose()?;
     let content = Content::fetch(&opts.assets).await;
+    crate::marks::mark("content");
     let start = web_start(&mut opts, &sim, map_hash, settings, ui_script, content)?;
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     // Frames come from `requestAnimationFrame`: each redraw asks for the next.

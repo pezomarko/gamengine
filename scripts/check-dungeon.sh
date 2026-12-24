@@ -96,13 +96,22 @@ zone_checks() {
   windows="$(plain "$log" | grep -E "zone report .* players=$players " || true)"
   [[ -n "$windows" ]] || { fail "no zone report with $players players"; return; }
   echo "$windows" | tail -1 | sed 's/^.*zone report/zone report/' | cut -c1-260
-  local p99 per_mind overruns
+  local p99 per_mind overruns own_overruns own_max
   p99="$(echo "$windows" | sed -n 's/.* tick_us_p99=\([0-9.]*\).*/\1/p' | sort -g | tail -1)"
   per_mind="$(echo "$windows" | sed -n 's/.* minds=\([0-9]*\) minds_us=\([0-9]*\).*/\1 \2/p' | awk '$1 > 0 {v = $2 / $1; if (v > m) m = v} END {printf "%.1f", m}')"
-  overruns="$(echo "$windows" | sed -n 's/.* overruns=\([0-9]*\).*/\1/p' | sort -g | tail -1)"
+  overruns="$(echo "$windows" | sed -n 's/.* overruns=\([0-9]*\).*/\1/p' | awk '{s += $1} END {print s + 0}')"
+  own_overruns="$(echo "$windows" | sed -n 's/.* own_overruns=\([0-9]*\).*/\1/p' | awk '{s += $1; n++} END {print n ? s : "nothing"}')"
+  own_max="$(echo "$windows" | sed -n 's/.* own_us_max=\([0-9.]*\).*/\1/p' | sort -g | tail -1)"
   atmost "$p99" "$MAX_TICK_P99" "zone tick p99 microseconds with $players players"
   atmost "$per_mind" "$MAX_MIND_US" "microseconds per mind per tick"
-  equal "$overruns" 0 "zone tick overruns"
+  # The zone's own claim: no tick needs more of the processor than a tick has (15.6 ms at
+  # 64 Hz), however rarely. What the runner does is another matter: it took the processor away
+  # in the middle of one tick in 78 legs (some 760,000 ticks, 39 nights to 2026-12-24) and the
+  # old line, no overrun by the wall, was red for it. One a leg is let pass, with the zone's
+  # word on which tick it was and where it went; two are not chance.
+  equal "$own_overruns" 0 "ticks whose own work was longer than a tick (the most: ${own_max:-?} us)"
+  atmost "$overruns" 1 "ticks longer than a tick by the wall"
+  plain "$log" | grep -a "a tick overran" | sed 's/^.*a tick overran/  the zone: a tick overran/' | head -5 || true
   atmost "$(plain "$log" | sed -n 's/.* nav_ms=\([0-9.]*\).*/\1/p' | head -1)" "$MAX_NAV_MS" "nav grid build, ms"
 }
 

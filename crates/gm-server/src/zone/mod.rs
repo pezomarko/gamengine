@@ -20,6 +20,7 @@ mod social;
 mod step;
 mod travel;
 pub mod words;
+use words::{W, w};
 
 use run::Run;
 
@@ -575,7 +576,6 @@ pub const HUB_PATIENCE: Duration = Duration::from_secs(10);
 /// dealt nor taken damage for this long.
 pub const GEAR_AFTER_FIGHT: Duration = Duration::from_secs(10);
 /// What a player is told when the hub did not answer in `HUB_PATIENCE`.
-const HUB_SILENT: &str = "the hub did not answer: try again";
 use gm_net::control::NPC_REACH;
 
 /// A line of the zone itself to one client (a refusal, a notice): it is not lost.
@@ -621,9 +621,12 @@ fn party_news(
         let names = parties.names(character);
         let before = was.iter().any(|(c, in_one)| *c == character && *in_one);
         match (before, names.is_empty()) {
-            (false, false) => zone_line(s, format!("you are in a party: {}", names.join(", "))),
-            (true, true) if news.party.members.is_empty() => zone_line(s, "the party is no more"),
-            (true, true) => zone_line(s, "you are out of the party"),
+            (false, false) => zone_line(
+                s,
+                words::said(W::SaidPartyNowText, &[("who", (&names.join(", ")).into())]),
+            ),
+            (true, true) if news.party.members.is_empty() => zone_line(s, w(W::SaidPartyOverText)),
+            (true, true) => zone_line(s, w(W::SaidPartyOutText)),
             _ => {}
         }
         s.send_control(FromZone::Party(names));
@@ -695,7 +698,11 @@ pub struct ZoneReport {
     pub tick_p99_us: f64,
     pub tick_max_us: f64,
     pub late_max_us: f64,
+    /// Ticks longer than the period by the wall; the most of its own thread's time a tick
+    /// took, and the ticks that took more of that than the period.
     pub overruns: u64,
+    pub own_max_us: f64,
+    pub own_overruns: u64,
     /// Where the tick went, mean microseconds over the window: network events, the
     /// simulation step, snapshot building, datagram sends.
     pub events_us_mean: f64,
@@ -890,13 +897,15 @@ fn fill_report(
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;
+    report.own_max_us = sm.own_max_us;
+    report.own_overruns = sm.own_overruns;
     // Live players' counters (folded into the totals when they leave).
     report.live_executed_frames = zone.players().map(|p| p.executed_frames).sum();
     report.live_starved_ticks = zone.players().map(|p| p.starved_ticks).sum();
 }
 
 /// Where the ticks of a report window went.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Phases {
     ticks: u64,
     events: Duration,

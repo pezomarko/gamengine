@@ -565,7 +565,10 @@ async fn what_the_screens_lean_on() {
     .await
     .unwrap();
     let why = format!("{:#}", squeezed.expect_err("the zone is full"));
-    assert!(why.contains("zone full"), "{why}");
+    assert!(
+        why.contains(gm_words::w(gm_words::W::SaidPlaceFullText)),
+        "{why}"
+    );
     let late = HubClient::connect_with_cert(hub_addr, hub_cert.clone())
         .await
         .unwrap();

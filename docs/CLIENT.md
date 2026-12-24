@@ -323,7 +323,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
 | `smithy/` | `mod.rs` (what the two screens share), `shop.rs`, `forge.rs` (what the forge does), `forge_view.rs` (how it is drawn), `tests.rs` |
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
-| `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (the target), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
+| `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
@@ -1030,6 +1030,22 @@ wait). Chromium's software GPU paints WebGL into such a picture and leaves a Web
 canvas white: the WebGPU build is pictured on the machine's GPU. The desktop client
 grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
 `Options::shots` and `Screens::shot` are the only state.
+
+**The record beside a picture (2026-12-24).** A `shot NAME` also leaves `NAME.seen.tsv`: the
+frame's record as a table, a line for everything the interface drew (`kind id x y w h style
+ground off picked text`, pixels, tabs between, the text last). Two tools read a picture by
+it. `scripts/dev/contrast-probe.py SHOT.png...` takes, inside each rectangle that holds
+words, the commonest colour for the ground and the colour furthest from it that enough
+pixels have for the ink, and gives WCAG's contrast of the two: a line for every text under
+4.5 to 1 and an error if there is one. It sees what the layout tests' own measure cannot
+(`ui/tests.rs` judges a text against the piece under it): words over the world, over a
+picture, a piece drawn in a colour nobody meant, a glyph too thin to read (a minus sign of
+eight pixels was found so). `scripts/dev/screens-run.sh --slot S --out DIR` runs the journey
+at 1920x1080 and 1280x720, lays every mockup of the plan beside the picture that shows its
+screen (`scripts/dev/screens/map.conf` says which; `DIR/side/`, a sheet a size) and runs
+the probe over those pictures; `--strict` fails while a mockup has no picture or a text is
+under 4.5 to 1. Whoever builds a screen adds its `shot` to the journey and its name to the
+map in the same pull request.
 
 Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
 frame drawn a second time into a texture of its own (the effects of a frame are uploaded

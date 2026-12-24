@@ -1,0 +1,640 @@
+use super::*;
+use gm_core::matrix::{Aspects, Element};
+use gm_words::{W, find, num, say, w};
+
+/// What the HUD shows of a zone this frame, in a player's words (LOOK.md 3): read from
+/// the connection's state by `HudFacts::read`, drawn by pieces that know only this.
+#[derive(Clone, Debug)]
+pub(crate) struct HudFacts {
+    /// The control style the keys' caps are of, and whose keys they are.
+    pub style: gm_core::vocab::Mode,
+    pub platform: Platform,
+    pub own: Option<OwnFacts>,
+    pub squad: Vec<MateFacts>,
+    pub statuses: Vec<StatusFacts>,
+    /// The bar's cells that are shown, in its order.
+    pub cells: Vec<HotbarCell>,
+    /// The cells a pass just opened (bits of `opens`): lit.
+    pub fresh: u8,
+    /// The tip of the cell under the pointer: its number in `cells`, and its lines.
+    pub tip: Option<(usize, ui::TipLines)>,
+    pub target: Option<TargetFacts>,
+    pub tracker: Option<TrackerFacts>,
+    pub goal: Option<GoalFacts>,
+    pub gun: Option<GunFacts>,
+    /// The squad is being commanded: the line that says how.
+    pub commanding: bool,
+}
+
+impl Default for HudFacts {
+    /// Nothing of a zone: what an offline look and a frame before the content have.
+    fn default() -> HudFacts {
+        HudFacts {
+            style: gm_core::vocab::Mode::Action,
+            platform: Platform::HERE,
+            own: None,
+            squad: Vec::new(),
+            statuses: Vec::new(),
+            cells: Vec::new(),
+            fresh: 0,
+            tip: None,
+            target: None,
+            tracker: None,
+            goal: None,
+            gun: None,
+            commanding: false,
+        }
+    }
+}
+
+/// The own body: the player's plate.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct OwnFacts {
+    pub name: String,
+    /// The body's name (`Elder`); empty for a build without one.
+    pub body: String,
+    /// Whether the rite has bound the build; `None` where nothing says (a preset).
+    pub bound: Option<bool>,
+    pub portrait: Option<String>,
+    /// Health, stamina and mana: what there is and the whole.
+    pub pools: [(f32, f32); 3],
+}
+
+/// How a companion or a party's member stands.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum MateState {
+    /// What it is doing, in the order's words (`at your side`); none for a person.
+    Here(String),
+    Down,
+    Away,
+}
+
+/// One row under the own plate: a companion of the squad, or somebody of the party.
+#[derive(Clone, Debug)]
+pub(crate) struct MateFacts {
+    /// The row's id (`hud.squad.1`, `hud.party.2`).
+    pub id: Id,
+    pub name: String,
+    /// Its role in words (`Healer`); empty for a person.
+    pub role: String,
+    pub state: MateState,
+    /// Its health as a part of the whole, when the wire carries both.
+    pub health: Option<f32>,
+    pub portrait: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct StatusFacts {
+    pub key: &'static str,
+    pub name: String,
+    pub icon: Option<String>,
+    pub harm: bool,
+    /// How long it still lasts, as a player reads it (`6 s`).
+    pub left: String,
+    pub stacks: u8,
+}
+
+/// The one fought: a target the player chose, or a body the own hand hit or that hit
+/// the own body a moment ago.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TargetFacts {
+    pub name: String,
+    /// Its health and the whole, when the frame knows both.
+    pub health: Option<(u16, u16)>,
+    pub portrait: Option<String>,
+    pub foe: bool,
+    /// Its elements, what hurts it more and what it shrugs off (the matrix's own word).
+    pub elements: Vec<Element>,
+    pub weak: Vec<Element>,
+    pub shrugs: Vec<Element>,
+}
+
+/// The objective's paper: the stage, what to do, the own part of the trial under way,
+/// what it earns, and where.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TrackerFacts {
+    /// The stage's name (a fixed string of the table).
+    pub title: String,
+    /// Which stage of how many, counted from one.
+    pub count: Option<(usize, usize)>,
+    pub task: String,
+    /// The own part of the fight under way and what the trial asks, per mille.
+    pub share: Option<(u16, u16)>,
+    /// What the pass gives: the picture's key, its kind, and the line.
+    pub earns: Option<(Option<String>, &'static str, String)>,
+    /// Where to: the place's name, and how far in the engine's units (`None`: here).
+    pub place: Option<(String, Option<f32>)>,
+}
+
+/// Where the tracker's objective is in this map.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GoalFacts {
+    pub at: Vec3,
+    pub name: String,
+    /// How far from the own body, in the engine's units.
+    pub dist: f32,
+}
+
+/// The firearm in hand (MODES.md 3.8).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct GunFacts {
+    /// The cone's angle in degrees, and the degrees the frame is high.
+    pub cone: f32,
+    pub fov: f32,
+    pub magazine: u8,
+    pub reserve: u16,
+    pub low: bool,
+    pub reloading: bool,
+}
+
+/// The marks of a map the HUD shows (`Bsp::goals`, `Bsp::signs`), read once a map.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HudMarks {
+    pub goals: Vec<gm_bsp::Goal>,
+    pub signs: Vec<gm_bsp::Sign>,
+}
+
+impl HudMarks {
+    pub(crate) fn of(bsp: &Bsp) -> HudMarks {
+        HudMarks {
+            goals: bsp.goals(),
+            signs: bsp.signs(),
+        }
+    }
+}
+
+/// What the HUD keeps beside the zone's own state: the toolkit's memory of its frame,
+/// where the last frame put everything, and the map's marks.
+#[derive(Default)]
+pub(crate) struct HudKept {
+    pub ui: ui::UiState,
+    pub layout: Option<HudPlaces>,
+    pub marks: HudMarks,
+    /// What the HUD has cost on the CPU since `--report` last asked: seconds spent
+    /// reading its facts and laying it out, and the frames that was over.
+    pub cost: (f32, u32),
+    /// The refusal of an item's key that was last said as a toast: when it was noted.
+    pub noted: Option<Instant>,
+}
+
+impl HudKept {
+    /// The HUD's mean cost a frame in milliseconds since this was last asked (0 with no
+    /// frame drawn), and the count starts over.
+    pub(crate) fn take_cost_ms(&mut self) -> f32 {
+        let (secs, frames) = std::mem::take(&mut self.cost);
+        if frames == 0 {
+            0.0
+        } else {
+            secs * 1000.0 / frames as f32
+        }
+    }
+}
+
+/// What a frame knows beside the connection: the bodies' health as the scene read it,
+/// the camera's side of the gun, the pointer.
+pub(crate) struct FrameSeen<'a> {
+    pub manifest: Option<&'a gm_model::manifest::Manifest>,
+    pub marks: &'a HudMarks,
+    pub squad: &'a [(Option<u16>, bool)],
+    pub party: &'a [(String, Option<Option<u16>>)],
+    pub target: Option<TargetSeen>,
+    pub own_name: &'a str,
+    pub scoped: bool,
+    pub fingers: bool,
+    /// The cell under a free pointer, as the last frame laid the bar out.
+    pub hovered: Option<usize>,
+}
+
+/// The body whose plate the HUD shows, as the scene found it this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TargetSeen {
+    pub id: u32,
+    pub health: Option<u16>,
+    /// Its elements, bits by `Element`'s order.
+    pub aspects: u8,
+}
+
+/// A body's name as a player reads it: a creature's and a townsman's from the table by
+/// its key, a companion's by its preset, anybody else's own.
+pub(crate) fn name_of(o: &Online, id: u32) -> String {
+    let said = o.names.get(&id).map_or("", |n| n.0.as_str());
+    match (o.kinds.get(&id), &o.pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => pack
+            .creatures
+            .get(*def as usize)
+            .and_then(|d| {
+                find("creature", &d.key, "name").or_else(|| find("person", &d.role, "name"))
+            })
+            .map_or_else(|| said.to_string(), str::to_string),
+        (Some(BodyKind::Companion { .. }), _) => companion_name(said),
+        _ => said.to_string(),
+    }
+}
+
+/// A companion's name: the table's for its preset, else what the zone called it.
+fn companion_name(said: &str) -> String {
+    find("companion", &said.to_lowercase(), "name")
+        .unwrap_or(said)
+        .to_string()
+}
+
+fn role_word(role: u8) -> &'static str {
+    w(match role {
+        0 => W::RoleHeal,
+        1 => W::RoleTank,
+        2 => W::RoleScout,
+        _ => W::RoleDps,
+    })
+}
+
+fn order_word(order: &Order) -> &'static str {
+    w(match order {
+        Order::Follow => W::OrderFollow,
+        Order::Hold => W::OrderHold,
+        Order::MoveTo(_) => W::OrderMove,
+        Order::Attack(_) => W::OrderAttack,
+    })
+}
+
+impl HudFacts {
+    /// The frame's facts from the zone's state. Nothing of the own body before the zone
+    /// has sent its content.
+    pub(crate) fn read(o: &Online, seen: &FrameSeen<'_>) -> HudFacts {
+        let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
+            return HudFacts::default();
+        };
+        let mut cells = shown_cells(o);
+        // The pictures: asked of the manifest by the ability's or the item's key.
+        if let Some(m) = seen.manifest {
+            for cell in &mut cells {
+                cell.icon = match cell.count {
+                    Some(_) => m.template(&cell.ability).and_then(|t| t.icon.clone()),
+                    None => m.ability(&cell.ability).and_then(|a| a.icon.clone()),
+                };
+            }
+        }
+        let tip = seen
+            .hovered
+            .and_then(|i| cells.get(i).map(|cell| (i, cell_tip(o, c, pack, cell))));
+        let stage = stage_now(o, pack);
+        let goal = stage.and_then(|(_, s)| goal_of(o, c, s, seen.marks));
+        HudFacts {
+            style: c.sheet.kit.mode,
+            platform: if seen.fingers {
+                Platform::Touch
+            } else {
+                Platform::HERE
+            },
+            own: Some(own_facts(o, c, pack, seen)),
+            squad: mates(o, pack, seen),
+            statuses: statuses(c, seen.manifest),
+            fresh: o.hud.fresh_cells(),
+            tip,
+            target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
+            tracker: tracker_facts(o, pack, stage, goal.as_ref()),
+            goal,
+            gun: gun_facts(c, seen.scoped),
+            commanding: c.mover.commanding(c.tick),
+            cells,
+        }
+    }
+}
+
+fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'_>) -> OwnFacts {
+    let build = &c.sheet.build;
+    // The name the zone announced the own body by, else what the command line said.
+    let name = o
+        .names
+        .get(&c.my_id)
+        .map(|n| n.0.as_str())
+        .filter(|n| !n.is_empty())
+        .unwrap_or(seen.own_name);
+    let body = build.body_def(pack);
+    let d = &c.sheet.derived;
+    OwnFacts {
+        name: name.to_string(),
+        body: body.map_or_else(String::new, |b| {
+            find("body", &b.key, "name").unwrap_or(&b.name).to_string()
+        }),
+        bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
+        portrait: seen
+            .manifest
+            .and_then(|m| portrait_key(m, Some(pack), build))
+            .map(str::to_string),
+        pools: [
+            (c.own_health.max(0) as f32, d.health.max(1) as f32),
+            (c.mover.stamina, d.stamina.max(1.0)),
+            (c.mover.focus, d.focus.max(1.0)),
+        ],
+    }
+}
+
+/// The squad's rows, then the party's other people.
+fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
+    let mut out = Vec::new();
+    for (i, m) in o.squad.iter().enumerate() {
+        let (health, alive) = seen.squad.get(i).copied().unwrap_or((None, false));
+        // A companion is a preset by its name: the face of that build's look.
+        let portrait = seen.manifest.and_then(|manifest| {
+            let build = pack
+                .builds
+                .iter()
+                .find(|b| b.name.eq_ignore_ascii_case(&m.name))?;
+            portrait_key(manifest, Some(pack), &build.build).map(str::to_string)
+        });
+        out.push(MateFacts {
+            id: Id::n("hud.squad", i + 1),
+            name: companion_name(&m.name),
+            role: role_word(m.role).to_string(),
+            state: if alive {
+                MateState::Here(order_word(&m.order).to_string())
+            } else {
+                MateState::Down
+            },
+            health: health.map(|h| h as f32 / m.max_health.max(1) as f32),
+            portrait,
+        });
+    }
+    for (i, (name, here)) in seen.party.iter().enumerate() {
+        out.push(MateFacts {
+            id: Id::n("hud.party", i + 1),
+            name: name.clone(),
+            role: String::new(),
+            state: match here {
+                Some(Some(0)) => MateState::Down,
+                Some(_) => MateState::Here(String::new()),
+                None => MateState::Away,
+            },
+            health: None,
+            portrait: None,
+        });
+    }
+    out
+}
+
+fn statuses(c: &ClientState, manifest: Option<&gm_model::manifest::Manifest>) -> Vec<StatusFacts> {
+    c.mover
+        .statuses
+        .active()
+        .filter_map(|slot| {
+            let status = slot.status?;
+            let key = status.name();
+            let ticks = gm_core::sim::tick_delta(slot.until, c.tick).max(0) as u32;
+            Some(StatusFacts {
+                key,
+                name: find("status", key, "name").unwrap_or(key).to_string(),
+                icon: manifest.and_then(|m| m.status_icon(key).map(str::to_string)),
+                harm: !status.is_boon(),
+                left: num::secs((c.rate.ticks_to_ms(ticks) / 1000).max(1) * 1000),
+                stacks: slot.stacks.min(99),
+            })
+        })
+        .collect()
+}
+
+fn target_facts(
+    o: &Online,
+    pack: &ContentPack,
+    manifest: Option<&gm_model::manifest::Manifest>,
+    t: TargetSeen,
+) -> TargetFacts {
+    let def = match o.kinds.get(&t.id) {
+        Some(BodyKind::Creature { def }) => pack.creatures.get(*def as usize),
+        _ => None,
+    };
+    let aspects = Aspects(t.aspects & Element::MASK);
+    let against = |want: fn(f32) -> bool| -> Vec<Element> {
+        Element::ALL
+            .into_iter()
+            .filter(|e| aspects.count() > 0 && want(aspects.mult_against(*e)))
+            .collect()
+    };
+    let mine = o.client.as_ref().map_or(0, |c| c.my_id);
+    let friend = App::of_own_side(o, mine, t.id);
+    TargetFacts {
+        name: name_of(o, t.id),
+        health: t.health.zip(def.map(|d| d.health)),
+        portrait: def
+            .zip(manifest)
+            .and_then(|(d, m)| portrait_key(m, Some(pack), &d.build))
+            .map(str::to_string),
+        foe: !friend && def.is_none_or(|d| !d.npc),
+        elements: aspects.iter().collect(),
+        weak: against(|m| m > 1.0),
+        shrugs: against(|m| m < 1.0),
+    }
+}
+
+/// The stage the character stands at: by what the zone said of its journey; before it
+/// has, by the locks of its kit, as the objective line read them (the yard while the
+/// second move is locked, the gate, the hall, then the Warden).
+fn stage_now<'p>(
+    o: &Online,
+    pack: &'p ContentPack,
+) -> Option<(usize, &'p gm_core::build::StageDef)> {
+    if let Some(way) = &o.hud.way_to
+        && let Some(found) = pack.stages.iter().enumerate().find(|(_, s)| &s.key == way)
+    {
+        return Some(found);
+    }
+    if let Some(journey) = &o.hud.journey {
+        // The first blow landed passes the arrival: the zone's word of it may be a
+        // round trip behind the blow (and a zone older than the ladder never says it).
+        let arrived =
+            |s: &gm_core::build::StageDef| o.hud.struck && s.trial == gm_net::control::ARRIVAL;
+        return pack
+            .stages
+            .iter()
+            .enumerate()
+            .find(|(_, s)| !journey.passed.contains(&s.trial) && !arrived(s));
+    }
+    use gm_core::build::locked;
+    let l = o.worn.locked;
+    let key = if l & locked::SECOND != 0 {
+        "yard"
+    } else if l & locked::TRICK != 0 {
+        "gate"
+    } else if l & locked::SPELL != 0 {
+        "hall"
+    } else if o.worn.essence.is_none() {
+        "warden"
+    } else {
+        return None;
+    };
+    pack.stages.iter().enumerate().find(|(_, s)| s.key == key)
+}
+
+/// Where a stage is in this map (START.md 5): the goal of its own key, else the way to
+/// its zone. (The first creature of its encounter, the third place to look, is not
+/// known to a client: the zone does not say which creature is of which encounter.)
+fn goal_of(
+    o: &Online,
+    c: &ClientState,
+    stage: &gm_core::build::StageDef,
+    marks: &HudMarks,
+) -> Option<GoalFacts> {
+    let way = format!("to:{}", stage.zone);
+    let own = marks.goals.iter().find(|g| g.key == stage.key);
+    let (goal, place) = match own {
+        Some(goal) => (goal, stage.key.as_str()),
+        None if stage.zone != o.zone_name => (
+            marks.goals.iter().find(|g| g.key == way)?,
+            stage.zone.as_str(),
+        ),
+        None => return None,
+    };
+    let name = find("place", place, "name")
+        .or_else(|| find("stage", &stage.key, "name"))
+        .unwrap_or(&stage.name);
+    Some(GoalFacts {
+        at: goal.origin,
+        name: name.to_string(),
+        dist: (goal.origin - c.mover.mv.origin).length(),
+    })
+}
+
+/// Nearer than this the tracker says "Here" and no waypoint is drawn: 3 m.
+pub(crate) const HERE_UNITS: f32 = 96.0;
+
+fn tracker_facts(
+    o: &Online,
+    pack: &ContentPack,
+    stage: Option<(usize, &gm_core::build::StageDef)>,
+    goal: Option<&GoalFacts>,
+) -> Option<TrackerFacts> {
+    if pack.stages.is_empty() {
+        return None;
+    }
+    let Some((index, stage)) = stage else {
+        // The journey is walked: what the world offers now.
+        return Some(TrackerFacts {
+            title: find("stage", "after", "name")?.to_string(),
+            task: find("stage", "after", "do")?.to_string(),
+            ..TrackerFacts::default()
+        });
+    };
+    let trial = pack.trials.iter().find(|t| t.key == stage.trial);
+    // The own part: the zone's number for this stage's trial (its last fight's verdict,
+    // until the zone says it while a fight runs), where the trial asks for one.
+    let share = trial
+        .filter(|t| t.own > 0)
+        .and_then(|t| Some((o.hud.part_of(&t.key)?, t.own)));
+    Some(TrackerFacts {
+        title: find("stage", &stage.key, "name")
+            .unwrap_or(&stage.name)
+            .to_string(),
+        count: Some((index + 1, pack.stages.len())),
+        task: crate::words::objective(&stage.key, &stage.zone, &o.zone_name)
+            .unwrap_or_else(|| stage.task.clone()),
+        share,
+        earns: earns(o, pack, stage),
+        place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
+    })
+}
+
+/// What a stage's pass gives, as the table words it (`stage.<key>.gives`), with the
+/// ability it opens for this body and this weapon where that is known.
+fn earns(
+    o: &Online,
+    pack: &ContentPack,
+    stage: &gm_core::build::StageDef,
+) -> Option<(Option<String>, &'static str, String)> {
+    use gm_core::build::opens;
+    let gives = find("stage", &stage.key, "gives")?;
+    let build = &o.client.as_ref()?.sheet.build;
+    let (kind, index) = if stage.opens & opens::SECOND != 0 {
+        ("second", Some(o.worn.secondary.unwrap_or(build.secondary)))
+    } else if stage.opens & opens::SPELL != 0 {
+        ("spell", o.worn.spell)
+    } else if stage.opens & opens::SIGNATURE != 0 {
+        ("signature", o.worn.essence)
+    } else {
+        return Some((None, "item", gives.to_string()));
+    };
+    let cell = cell_name(kind);
+    let Some(def) = index.and_then(|i| pack.abilities.get(i as usize)) else {
+        // Nothing to name yet (the Essence's form is chosen at the rite; this weapon
+        // brings no spell): the cell alone.
+        return Some((None, kind, cell.to_string()));
+    };
+    let name = crate::words::ability_name(&def.key, &def.ability.name);
+    Some((
+        Some(def.key.clone()),
+        kind,
+        gm_words::fill(
+            gives,
+            &[("unlock", name.as_str().into()), ("cell", cell.into())],
+        ),
+    ))
+}
+
+fn gun_facts(c: &ClientState, scoped: bool) -> Option<GunFacts> {
+    let (f, g) = c.mover.gun_in_hand(&c.sheet.kit)?;
+    let cone = gm_core::sim::cone_deg(
+        f,
+        c.sheet.derived.max_speed,
+        &c.mover,
+        g,
+        c.mover.crouched,
+        scoped,
+        g.spray,
+        c.tick,
+    );
+    Some(GunFacts {
+        cone,
+        fov: crate::render::fov_y_deg(),
+        magazine: g.magazine,
+        reserve: g.reserve,
+        low: (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0,
+        reloading: c.mover.reloading(c.tick),
+    })
+}
+
+/// The lines of a cell's tip: its name; what it is and when it is back; what it does;
+/// its rules in plain numbers. A locked one: where it is earned, and how.
+fn cell_tip(o: &Online, c: &ClientState, pack: &ContentPack, cell: &HotbarCell) -> ui::TipLines {
+    let mut lines = vec![(cell.name.clone(), ui::TEXT)];
+    if cell.locked() {
+        let stage = cell.earned_at.as_deref();
+        let at = stage.map(stage_place).unwrap_or_default();
+        let how = stage.and_then(|key| find("stage", key, "do"));
+        lines.push(match how {
+            Some(how) if !at.is_empty() => (
+                format!(
+                    "{}: {how}",
+                    say(W::CellstateLockedAt, &[("stage", at.as_str().into())])
+                ),
+                ui::FAINT,
+            ),
+            _ => (w(W::CellstateLocked).to_string(), ui::FAINT),
+        });
+        return lines;
+    }
+    if cell.count.is_some() {
+        if let Some(line) = find("item", &cell.ability, "line") {
+            lines.push((line.to_string(), ui::FAINT));
+        }
+        return lines;
+    }
+    lines.push((cell_name(cell.kind).to_string(), ui::FAINT));
+    if let Some(line) = find("ability", &cell.ability, "line") {
+        lines.push((line.to_string(), ui::TEXT));
+    }
+    if let Some(def) = pack.abilities.iter().find(|d| d.key == cell.ability) {
+        let rules = crate::describe::rules_line(def, c.rate);
+        if !rules.is_empty() {
+            lines.push((rules, ui::FAINT));
+        }
+    }
+    let _ = o;
+    lines
+}
+
+/// Where a stage is earned, inside a sentence: `the Yard`, `the Rite`.
+pub(crate) fn stage_place(stage: &str) -> String {
+    find("place", stage, "the")
+        .map(str::to_string)
+        .or_else(|| (stage == gm_net::control::RITE).then(|| w(W::BindingTheAct).to_string()))
+        .or_else(|| find("stage", stage, "name").map(str::to_string))
+        .unwrap_or_default()
+}

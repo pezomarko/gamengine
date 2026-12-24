@@ -273,7 +273,7 @@ else
   # (Whoever of the two the hub has leading by now.)
   if { shown "$tmp/bojan.log" " party name=Bojan party=Ana,Bojan" $bojan_pid 15 \
        || plain "$tmp/bojan.log" | /usr/bin/grep -aqF " party name=Bojan party=Bojan,Ana"; } \
-     && shown "$tmp/bojan.log" "the party is no more" $bojan_pid $((AWAY + 25)); then
+     && shown "$tmp/bojan.log" "The party is no more." $bojan_pid $((AWAY + 25)); then
     ok "somebody who stays away is let go of: the one who is left is in no party"
   else
     show "$tmp/bojan.log"; fail "the hub did not let go of the member that stayed away"
