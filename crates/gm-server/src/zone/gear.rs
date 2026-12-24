@@ -142,28 +142,25 @@ impl Run {
             return;
         }
         if !session.begin_gear_request() {
-            refuse(session, "one thing at a time: try again in a moment");
+            refuse(session, w(W::SaidOneAtATimeText));
             return;
         }
         // What a body wears changes while it stands alive and in person, and
         // not in a fight (ITEMS.md 5): only the zone knows either.
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("nothing is worn in this zone")?;
-            let slot = self
-                .hub_slots
-                .get(&id)
-                .ok_or("nothing is worn in this zone")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidWearNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidWearNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("not now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             let fight = self
                 .zone
                 .rate
                 .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
             if p.fought_within(self.zone.tick, fight) {
-                return Err("not in a fight: wait a moment");
+                return Err(w(W::SaidNotInFightText));
             }
             Ok((link, slot.character))
         })();
@@ -188,7 +185,7 @@ impl Run {
                             // The player is told and may ask again; what the
                             // hub answers in the end is still what the
                             // character wears, and is applied when it comes.
-                            let silent = Err(HUB_SILENT.to_string());
+                            let silent = Err(w(W::SaidNoAnswerText).to_string());
                             let _ = tx.send(worn(silent, true)).await;
                             let late = asked.await;
                             if late.is_ok() {
@@ -354,7 +351,7 @@ impl Run {
                 });
                 s.send_control(FromZone::ChatFrom {
                     from: 0,
-                    text: format!("The Essence wakes in your weapon: {name}."),
+                    text: words::said(W::SaidEssenceWakesText, &[("ability", name.into())]),
                 });
             }
             slot.essence = reading.essence.clone();
@@ -470,8 +467,8 @@ impl Run {
 fn opened_words(cells: u8) -> &'static str {
     use gm_core::build::locked;
     if cells & locked::SPELL != 0 {
-        "You have earned your Weapon skill: its key is next to your Body skill's."
+        w(W::SaidEarnedWeaponSkillText)
     } else {
-        "You have earned your Second move: the right button, or 2."
+        w(W::SaidEarnedSecondText)
     }
 }

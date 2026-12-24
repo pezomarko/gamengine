@@ -20,6 +20,7 @@ mod social;
 mod step;
 mod travel;
 pub mod words;
+use words::{W, w};
 
 use run::Run;
 
@@ -579,7 +580,6 @@ pub const HUB_PATIENCE: Duration = Duration::from_secs(10);
 /// dealt nor taken damage for this long.
 pub const GEAR_AFTER_FIGHT: Duration = Duration::from_secs(10);
 /// What a player is told when the hub did not answer in `HUB_PATIENCE`.
-const HUB_SILENT: &str = "the hub did not answer: try again";
 use gm_net::control::NPC_REACH;
 
 /// A line of the zone itself to one client (a refusal, a notice): it is not lost.
@@ -625,9 +625,12 @@ fn party_news(
         let names = parties.names(character);
         let before = was.iter().any(|(c, in_one)| *c == character && *in_one);
         match (before, names.is_empty()) {
-            (false, false) => zone_line(s, format!("you are in a party: {}", names.join(", "))),
-            (true, true) if news.party.members.is_empty() => zone_line(s, "the party is no more"),
-            (true, true) => zone_line(s, "you are out of the party"),
+            (false, false) => zone_line(
+                s,
+                words::said(W::SaidPartyNowText, &[("who", (&names.join(", ")).into())]),
+            ),
+            (true, true) if news.party.members.is_empty() => zone_line(s, w(W::SaidPartyOverText)),
+            (true, true) => zone_line(s, w(W::SaidPartyOutText)),
             _ => {}
         }
         s.send_control(FromZone::Party(names));

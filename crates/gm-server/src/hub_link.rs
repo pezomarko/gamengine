@@ -17,6 +17,14 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::net::ClientEvent;
+use crate::zone::words::{W, w};
+
+/// An answer of the hub's that fits no question: what it was is the log's, and the player
+/// is told the game server had a problem (WORDS.md 5.4).
+fn unexpected(other: &impl std::fmt::Debug) -> String {
+    warn!("unexpected hub answer {other:?}");
+    w(W::SaidServerTroubleText).to_string()
+}
 
 /// A kill is reported this many times at most, a quarter of a second apart at first and
 /// twice as long each time (eight seconds in all).
@@ -113,7 +121,7 @@ impl HubLink {
     /// Verify a `Hello` token offline (HUB.md 3.1).
     pub fn verify(&self, token_bytes: &[u8]) -> Result<TokenPayload, String> {
         let token: SessionToken =
-            bitcode::decode(token_bytes).map_err(|_| "malformed token".to_string())?;
+            bitcode::decode(token_bytes).map_err(|_| w(W::SaidJoinNoTicketText).to_string())?;
         self.verifier
             .lock()
             .unwrap()
@@ -124,7 +132,7 @@ impl HubLink {
     /// Claim the character the token names.
     pub async fn claim(&self, token_bytes: &[u8]) -> Result<Claimed, String> {
         let token: SessionToken =
-            bitcode::decode(token_bytes).map_err(|_| "malformed token".to_string())?;
+            bitcode::decode(token_bytes).map_err(|_| w(W::SaidJoinNoTicketText).to_string())?;
         match self.client.request(&HubRequest::Claim { token }).await {
             Ok(HubResponse::Claimed {
                 character,
@@ -149,7 +157,7 @@ impl HubLink {
                 gm,
                 build_seq,
             }),
-            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
+            Ok(other) => Err(unexpected(&other)),
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
             Err(e) => Err(e.to_string()),
         }
@@ -204,8 +212,8 @@ impl HubLink {
                 reading,
             }),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::Bound => crate::zone::words::BOUND.to_string(),
-                HubError::Full => crate::zone::words::NO_ROOM.to_string(),
+                HubError::Bound => w(W::SaidBuildBoundText).to_string(),
+                HubError::Full => w(W::SaidBuildNoRoomText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "build"),
             }),
@@ -227,7 +235,7 @@ impl HubLink {
                 reading,
             }),
             Err(e) => Err(e.to_string()),
-            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
+            Ok(other) => Err(unexpected(&other)),
         }
     }
 
@@ -257,7 +265,7 @@ impl HubLink {
             .await
         {
             Ok(HubResponse::Ticket(t)) => Ok(t),
-            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
+            Ok(other) => Err(unexpected(&other)),
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
             Err(e) => Err(e.to_string()),
         }
@@ -267,7 +275,7 @@ impl HubLink {
     async fn econ(&self, op: ZoneEconOp) -> Result<EconReply, String> {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(r)) => Ok(r),
-            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
+            Ok(other) => Err(unexpected(&other)),
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
             Err(e) => Err(e.to_string()),
         }
@@ -289,7 +297,7 @@ impl HubLink {
             .await?
         {
             EconReply::Stall(s) => Ok(s),
-            other => Err(format!("unexpected hub answer {other:?}")),
+            other => Err(unexpected(&other)),
         }
     }
 
@@ -317,9 +325,9 @@ impl HubLink {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::NotFound => "it is no longer for sale here".to_string(),
-                HubError::Insufficient => "not enough coin".to_string(),
-                HubError::Full => "the inventory is full".to_string(),
+                HubError::NotFound => w(W::SaidNotForSaleText).to_string(),
+                HubError::Insufficient => w(W::SaidNoCoinPlainText).to_string(),
+                HubError::Full => w(W::SaidBagFullText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "buy"),
             }),
@@ -343,8 +351,8 @@ impl HubLink {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(EconReply::Id(id))) => Ok(id),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::Insufficient => "not enough coin".to_string(),
-                HubError::Full => "the inventory is full".to_string(),
+                HubError::Insufficient => w(W::SaidNoCoinPlainText).to_string(),
+                HubError::Full => w(W::SaidBagFullText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "buy"),
             }),
@@ -359,7 +367,7 @@ impl HubLink {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::Insufficient => "not enough coin".to_string(),
+                HubError::Insufficient => w(W::SaidNoCoinPlainText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "infuse"),
             }),
@@ -385,8 +393,8 @@ impl HubLink {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(EconReply::Id(id))) => Ok(id),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::NotFound => "a part is no longer in the inventory".to_string(),
-                HubError::Insufficient => "not enough coin for the fee".to_string(),
+                HubError::NotFound => w(W::SaidForgePartGoneText).to_string(),
+                HubError::Insufficient => w(W::SaidNoCoinFeePlainText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "craft"),
             }),
@@ -400,15 +408,15 @@ impl HubLink {
         match e {
             // The hub does not have the character in this zone: it is on its way
             // somewhere, or its ghost has only just come back.
-            HubError::Unauthorized => "you are between zones: try again in a moment".to_string(),
-            HubError::Busy => "the hub is busy: try again".to_string(),
+            HubError::Unauthorized => w(W::SaidBetweenPlacesText).to_string(),
+            HubError::Busy => w(W::SaidTryAgainText).to_string(),
             other => Self::trouble(what, &other.to_string()),
         }
     }
 
     fn trouble(what: &str, detail: &str) -> String {
         warn!("the hub on a {what}: {detail}");
-        "the hub could not be asked: try again".to_string()
+        w(W::SaidNoAnswerText).to_string()
     }
 
     /// Put an item on (`on`) or take it off for a character playing here (ITEMS.md 2):
@@ -432,7 +440,7 @@ impl HubLink {
         match self.client.request(&HubRequest::ZoneEcon(op)).await {
             Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
             Err(HubClientError::Refused(e)) => Err(match e {
-                HubError::NotFound => "there is no such item".to_string(),
+                HubError::NotFound => w(W::SaidWearNotThereText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "wear"),
             }),
@@ -506,7 +514,7 @@ impl HubLink {
             match self.client.request(&HubRequest::ZoneEcon(op.clone())).await {
                 Ok(HubResponse::Econ(EconReply::Ids(_))) => return Ok(true),
                 Ok(HubResponse::Econ(EconReply::Done)) => return Ok(false),
-                Ok(other) => return Err(format!("unexpected hub answer {other:?}")),
+                Ok(other) => return Err(unexpected(&other)),
                 // Busy is the database asking for a repeat; a lost answer is why the report
                 // may be repeated at all. Any other refusal will not change by asking again.
                 Err(HubClientError::Refused(e)) if e != gm_hub_proto::protocol::HubError::Busy => {
@@ -542,7 +550,7 @@ impl HubLink {
         for _ in 0..KILL_REPORT_TRIES {
             match self.client.request(&request).await {
                 Ok(HubResponse::Passed(pass)) => return Ok(pass),
-                Ok(other) => return Err(format!("unexpected hub answer {other:?}")),
+                Ok(other) => return Err(unexpected(&other)),
                 Err(HubClientError::Refused(e)) if e != HubError::Busy => {
                     return Err(e.to_string());
                 }
@@ -558,7 +566,7 @@ impl HubLink {
     pub async fn stalls(&self) -> Result<Vec<StallSummary>, String> {
         match self.econ(ZoneEconOp::Stalls).await? {
             EconReply::Stalls(s) => Ok(s),
-            other => Err(format!("unexpected hub answer {other:?}")),
+            other => Err(unexpected(&other)),
         }
     }
 
@@ -728,12 +736,12 @@ impl HubLink {
             .await
         {
             Ok(HubResponse::ReportOpened { id }) => Ok(id),
-            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
+            Ok(other) => Err(unexpected(&other)),
             Err(HubClientError::Refused(gm_hub_proto::protocol::HubError::Taken)) => {
-                Err("you have already reported this player".into())
+                Err(w(W::SaidReportTwiceText).into())
             }
             Err(HubClientError::Refused(gm_hub_proto::protocol::HubError::Busy)) => {
-                Err("you have too many open reports".into())
+                Err(w(W::SaidReportManyText).into())
             }
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
             Err(e) => Err(e.to_string()),

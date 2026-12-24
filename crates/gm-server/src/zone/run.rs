@@ -194,7 +194,7 @@ impl Run {
         self.save_everyone().await;
         self.last_replays().await;
         for s in self.sessions.values() {
-            s.send_control(FromZone::Kick("zone stopped".into()));
+            s.send_control(FromZone::Kick(w(W::SaidKickedStoppedText).into()));
             s.conn.close(0, b"zone stopped");
         }
         // Fold the live sessions' counters into the totals.

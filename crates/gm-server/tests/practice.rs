@@ -32,7 +32,6 @@ use gm_net::control::{
     TrialResult,
 };
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
-use gm_server::zone::words;
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
 use gm_words::{W, w};
 use quinn::rustls::pki_types::CertificateDer;
@@ -306,7 +305,7 @@ impl Hand {
                 })
                 .await;
             match answer {
-                Err(why) if why == words::BUSY || why == w(W::SaidOneAtATimeText) => {
+                Err(why) if why == w(W::SaidOneAtATimeText) => {
                     assert!(started.elapsed() < Duration::from_secs(20), "{why}");
                     tokio::time::sleep(Duration::from_millis(400)).await;
                 }
@@ -1691,6 +1690,9 @@ async fn a_bound_character_practises_weapons_and_forms_only() {
     let mut spread = hana.choice.clone();
     spread.attributes.agi -= 2;
     spread.attributes.str_ += 2;
-    assert_eq!(hand.respec(&spread).await, Err(words::BOUND.to_string()));
+    assert_eq!(
+        hand.respec(&spread).await,
+        Err(w(W::SaidBuildBoundText).to_string())
+    );
     assert_eq!(hand.kit().primary, hand.ability("greatsword"));
 }
