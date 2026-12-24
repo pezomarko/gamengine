@@ -95,7 +95,6 @@ pub(crate) fn read_tracks(
                 pos: Vec3::from(dequantize_pos3(e.pos)),
                 anim: e.anim,
                 on_ground: e.flags & flags::ON_GROUND != 0,
-                health: e.health,
                 owner,
                 harmful,
                 dir: if kind == cues::Kind::Projectile {
@@ -301,6 +300,17 @@ impl Sound {
     /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
         self.scene.predicted(tick, script);
+    }
+
+    /// A blow the zone told of, shown this frame (FEEL.md 3.5): `Scene::struck`.
+    pub fn struck(&mut self, s: cues::Struck) {
+        self.scene.struck(s);
+    }
+
+    /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// `Scene::landed`.
+    pub fn landed(&mut self, at: Vec3) {
+        self.scene.landed(at);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,
