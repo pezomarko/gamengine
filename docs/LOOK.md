@@ -1851,6 +1851,22 @@ priced by the gate's own pair. Without a manifest the fight draws its rings alon
 kinds is sixteen bits wide and says so when it is outgrown (it was eight: an eighth kind
 would have made `all` none in a release build).
 
+Measured on 2026-12-25 (main c957f651 and the package's dddbc554; the reference iGPU by
+`WGPU_POWER_PREF=low`, 48 bodies, the town at 1920×1080, 1,200 frames a run, the code before
+and the recipes turn about in every round; the medians of the rounds' differences). At a load
+of 4 to 7, six rounds: the effects cost 0.81 ms a frame drawn by the code before and 0.83 ms
+by the recipes (0.80 and 0.81 by the frames' medians; 0.22 and 0.23 of it on the CPU), with
+the same 17,647 triangles a frame (18,124 at most) and the same 1,482,365 bytes of vertices:
+the same cost, within what the rounds differ by (0.6 to 1.1 ms). The gate read 0.827. With
+the first two kits' drafts in a bundle of their own and all 48 acting them (not in the
+repository): the Sorceress's staff, Fireball and its burst 0.79 ms (17,346 triangles); the
+Soldier's downcut and heavy hit with her Firebolt and Seal of Silence 1.04 ms (16,818
+triangles: fewer than today's and dearer, by what they cover: the Seal's walls stand 96
+units high round its whole disc). The same five runs at a load of 34 to 81, five rounds:
+1.09 and 1.03 ms, and 1.19 and 1.83 ms for the kits: the second over the line, on a machine
+no frame time is worth much on. A kit's recipes are held by the line only when the gate's
+fight acts them: the kinds' recipes are the gate's to name when a kit goes live.
+
 **What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
 its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,
 anchor (and one the beat's thing has not), curve, unit (and one the beat's row has not), field

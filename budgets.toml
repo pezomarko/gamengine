@@ -173,7 +173,7 @@ max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,079,939 (1,208,6
 # The look (docs/LOOK.md 8; scripts/check-look.sh): props in hands and the skin's screens.
 [look]
 max_prop_draw_ms = 0.5                # a frame's cost of 48 held props over the same crowd bare, offline
-max_fx_draw_ms = 1.5                  # a frame's cost of the effects of 48 bodies in a fight over the same bodies with none (--crowd-fx all against none), offline, the town at 1920x1080, on the reference iGPU (--gate-fps; on the build machine WGPU_POWER_PREF=low, its default adapter being the GTX 1070 Ti): measured 0.84 there on 2026-12-24, the rest room for the first kit's recipes (LOOK.md 13.6)
+max_fx_draw_ms = 1.5                  # a frame's cost of the effects of 48 bodies in a fight over the same bodies with none (--crowd-fx all against none), offline, the town at 1920x1080, on the reference iGPU (--gate-fps; on the build machine WGPU_POWER_PREF=low, its default adapter being the GTX 1070 Ti): measured 0.84 there on 2026-12-24, the rest room for the first kit's recipes (LOOK.md 13.6); drawn by the recipes since 2026-12-25 (LOOK.md 13.14): the same 17,647 triangles a frame, 0.83 against 0.81 by the code before, turn about at load 4 to 7 (1.03 against 1.09 at load 34 to 81; 0.827 by the gate); with the first two kits' drafts acted by all 48 it read 0.79 and 1.04 (1.19 and 1.83 at the high load)
 min_fps = 60                          # the armed crowd on the reference iGPU (--gate-fps)
 max_page_ms = 0.8                     # the inventory with its paperdoll, a frame on the iGPU
 max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party frames, a frame on the iGPU

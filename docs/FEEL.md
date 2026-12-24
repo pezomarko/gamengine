@@ -596,7 +596,7 @@ that is not marked "by design, because".
        tables are most of it (3,851 raw).
 - 2026-12-24. Effect recipes as content (package AP8, coder seat; 4, LOOK.md 13.14,
   CONTENT.md 3 and 5). `fx.toml` holds the inks and the recipes; a row's `fx` is read and
-  checked; the manifest carries them (format 11, 3,294 bytes for today's look); the client's
+  checked; the manifest carries them (format 11, 3,295 bytes for today's look); the client's
   effects are drawn by an interpreter over the shapes of `fx.rs`, and the verbs' recipes draw
   what the code drew, to the bit (the pin of 854,502 vertices, committed before the code was
   touched, and the crowd's captures on the commit before and after: the same bytes). Decided
@@ -628,9 +628,16 @@ that is not marked "by design, because".
      so that they stay what they were; `side`, `intent` and `aspect` choose among them, and go
      when no recipe names them. The identity's inks are written in sRGB (5).
   8. The crowd's fight draws by the recipes (review RA1, B2), and a kind may name one.
+  9. A `release` is an area landing at its place or a bolt leaving a body: its layers may
+     stand on either (found by writing the two kits' pages in the format). Nothing makes a
+     body's release yet, nor a bolt's `impact`, a `caught`, a mark's beats, `cut`, `refused`,
+     `open`, `parried` or `whiff`: the format writes them and the check reads them; the
+     moments are the next package's, with the kits' recipes going live (LOOK.md 13.14).
   Files beyond the brief's list: `crates/gm-model/src/fx.rs` (new) and one line of its
   `lib.rs`; `crates/gm-client/src/fx/` (new: `recipes.rs`, `pin.rs`); one directory line of
-  CONTENT.md 2.
+  CONTENT.md 2; one literal of a test in `crates/gm-client/src/sound/sets.rs` (a `Shot`'s
+  ink is what it is drawn by, not a colour); `scripts/check-look.sh` (review RA1, B1: a
+  failed bench run fails the gate).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
