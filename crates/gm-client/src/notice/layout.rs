@@ -55,10 +55,6 @@ impl HudLayout {
         // the toasts keep to the tracker's column there, the chat plate to the left
         // column over the lesson, and the prompt to what is between them.
         let toast_top = if narrow { 152.0 * s } else { 150.0 * s };
-        let toast_w = if narrow { 190.0 * s } else { 300.0 * s }
-            .min(w * 0.5)
-            .round();
-        let toast_x = w - margin - toast_w;
         // (Beside the hotbar: seven cells reach 213 dots left of the frame's middle. At 1440p,
         // 853 dots across, the plate stood on the first cell's name.)
         let beside_bar = w * 0.5 - 219.0 * s - margin;
@@ -90,6 +86,13 @@ impl HudLayout {
         } else {
             Rect::new(margin, 84.0 * s, column - margin, 98.0 * s)
         };
+        // The toasts have what the banner's room leaves of the right side: a long line of the
+        // zone wraps there. (At 300 dots whatever the frame, one ran in under the unlock's
+        // banner at 1440p.) In a narrow frame that is the tracker's column.
+        let toast_x = (w - margin - 300.0 * s)
+            .max(banner.x + banner.w + 6.0 * s)
+            .round();
+        let toast_w = w - margin - toast_x;
         let between = low && !touch;
         HudLayout {
             size,

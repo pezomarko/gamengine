@@ -789,7 +789,8 @@ The rules, each held by a test of `notice/tests.rs`:
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
 places them as the mockups do (the banner 75 dots from the top, in the frame's middle;
-toasts 150 dots down against the right edge, at most 300 wide; the lesson
+toasts 150 dots down against the right edge, as wide as the banner's room leaves them (234
+dots at 1080p, 218 at 1440p, never over 300; a longer line wraps); the lesson
 standing 98 dots over the foot; the prompt at 61% across and 59% down, 50% across in first
 person), and the HUD moves an anchor by writing its field. A phone has its buttons at the
 right edge: no toasts there (the chat plate has the line) and no corner plate.

@@ -451,6 +451,25 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
     }
 }
 
+/// The rooms themselves, not only what this test's sample says in them: a longer line of the
+/// zone ran in under the unlock's banner at 1440p.
+#[test]
+fn the_longest_toast_ends_where_the_banners_room_does() {
+    for size in SIZES {
+        let s = scale_for(size, PANEL_HIGH, 0);
+        let at = HudLayout::of(size, s, false);
+        let toasts = at.toasts.unwrap();
+        assert!(
+            apart(&at.banner, &toasts),
+            "{size:?}: banners in {:?}, toasts in {toasts:?}",
+            at.banner
+        );
+        // Still as wide as the tracker over it, and against the same edge.
+        assert!(toasts.w >= 190.0 * s, "{size:?}: {toasts:?}");
+        assert_eq!(toasts.x + toasts.w, size.0 - 10.0 * s, "{size:?}");
+    }
+}
+
 #[test]
 fn a_prompt_says_the_key_the_name_and_what_it_does() {
     let mut n = Notices::default();
