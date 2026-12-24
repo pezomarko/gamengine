@@ -169,6 +169,24 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let mut process_ms_before = 0.0;
     let mut leaf = None;
     let mut boxes: Vec<EntityDraw> = Vec::new();
+    // `--stalls N`: stalls open on the market's first tiles, as a zone would tell them.
+    let stalls: Vec<gm_net::control::StallEntry> = match bsp.stall_grids().first() {
+        Some(g) => (0..opts.stalls as i32)
+            .filter_map(|i| g.centre(g.base_x + i % g.cols, g.base_y + i / g.cols))
+            .enumerate()
+            .map(|(i, at)| gm_net::control::StallEntry {
+                id: i as i64 + 1,
+                pos: at.into(),
+                yaw: g.yaw,
+                owner: String::new(),
+                frame: 0,
+                model: None,
+                body: None,
+                look: gm_net::control::Look::EMPTY,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     let warm_up = Instant::now();
     let mut counted = 0;
     while counted < frames {
@@ -220,6 +238,18 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             avatars.push(body, dt, &bsp, &renderer.characters, &mut boxes);
         }
         avatars.push_crowd(time, dt, camera, &bsp, &renderer.characters, &mut boxes);
+        // A stall is the pack's model where the adapter draws it, else its boxes.
+        renderer.scenery.extras.clear();
+        for stall in &stalls {
+            let stand = crate::avatars::stall_stand(stall);
+            let scenery = &mut renderer.scenery;
+            let model = !opts.stall_boxes;
+            if model && scenery.shows(stand.model, stand.at, stand.scale, camera) {
+                scenery.extras.push(stand);
+            } else {
+                crate::avatars::stall_boxes(stall, &mut boxes);
+            }
+        }
         // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
         crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
         // A still picture is in its room's air at once (LOOK.md 14.7).
@@ -288,6 +318,8 @@ fn clone_for_replay(o: &Options) -> Options {
         headless: o.headless,
         software: o.software,
         no_scenery: o.no_scenery,
+        stalls: o.stalls,
+        stall_boxes: o.stall_boxes,
         width: o.width,
         height: o.height,
         screenshot: o.screenshot.clone(),

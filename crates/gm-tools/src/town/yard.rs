@@ -2,6 +2,7 @@
 //! new character arrives in, the dummies, the racks, the crouch course, and the range,
 //! whose lane runs on north along the east wall. The north one has the masters' three rings.
 
+use super::props::core_texture as unseen;
 use super::{ARCH, ARCH_TOP, DEEP, MARK, block, surf};
 use crate::mapgen::{Fire, Map};
 
@@ -11,9 +12,11 @@ pub const LANES: [[f32; 2]; 3] = [[496.0, -1344.0], [576.0, -1088.0], [656.0, -8
 /// The Yard's wall.
 const WALL: f32 = 192.0;
 /// The fence between the range and the rings, and where it begins: the way in is south of it.
-const FENCE: f32 = 448.0;
-const FENCE_FROM: f32 = -1536.0;
-const BUTTS: f32 = -704.0;
+pub const FENCE: f32 = 448.0;
+pub const FENCE_FROM: f32 = -1536.0;
+pub const BUTTS: f32 = -704.0;
+/// The long rack: its ends along X, and where it stands.
+pub const RACK: [f32; 3] = [194.0, 374.0, -1300.0];
 
 /// The crouch course (MODES.md 12), in the south-west corner: a little court behind a
 /// wall `COURSE_WALL` high, with a crawl hole 40 high that only a crouch (28) goes through,
@@ -106,13 +109,15 @@ fn rings(m: &mut Map) {
 fn range(m: &mut Map) {
     m.detail(|m| {
         block(m, [456.0, -1572.0, 0.0], [696.0, -1564.0, 2.0], surf::KERB);
+        // The fence: eight lengths of `fence` are drawn over these posts and rails.
+        let wood = unseen(surf::WOOD);
         let mut y = FENCE_FROM;
         while y <= BUTTS {
             block(
                 m,
                 [FENCE - 4.0, y - 4.0, 0.0],
                 [FENCE + 4.0, y + 4.0, 44.0],
-                surf::WOOD,
+                wood,
             );
             y += 64.0;
         }
@@ -121,7 +126,7 @@ fn range(m: &mut Map) {
                 m,
                 [FENCE - 2.0, FENCE_FROM, z],
                 [FENCE + 2.0, BUTTS, z + 6.0],
-                surf::WOOD,
+                wood,
             );
         }
         for [x, y] in LANES.map(|[x, y]| [x, y + 44.0]) {
@@ -162,18 +167,20 @@ fn range(m: &mut Map) {
 
 /// The weapons to try: a long rack of blades and staves, against two rails.
 fn racks(m: &mut Map) {
-    let (x0, x1, y) = (194.0, 374.0, -1300.0);
+    // (`rack_long` is drawn over all of it.)
+    let [x0, x1, y] = RACK;
+    let (wood, beam, iron) = (unseen(surf::WOOD), unseen(surf::BEAM), unseen(surf::IRON));
     m.detail(|m| {
-        block(m, [x0, y - 4.0, 0.0], [x1, y + 4.0, 12.0], surf::WOOD);
+        block(m, [x0, y - 4.0, 0.0], [x1, y + 4.0, 12.0], wood);
         for x in [x0, 284.0, x1 - 8.0] {
-            block(m, [x, y - 4.0, 12.0], [x + 8.0, y + 4.0, 84.0], surf::WOOD);
+            block(m, [x, y - 4.0, 12.0], [x + 8.0, y + 4.0, 84.0], wood);
         }
         for z in [36.0, 64.0] {
-            block(m, [x0, y - 1.0, z], [x1, y + 3.0, z + 6.0], surf::BEAM);
+            block(m, [x0, y - 1.0, z], [x1, y + 3.0, z + 6.0], beam);
         }
         for i in 0..12 {
             let x = x0 + 18.0 + i as f32 * 13.0;
-            let (top, tex) = [(74.0, surf::IRON), (88.0, surf::WOOD), (66.0, surf::IRON)][i % 3];
+            let (top, tex) = [(74.0, iron), (88.0, wood), (66.0, iron)][i % 3];
             if (280.0..294.0).contains(&x) {
                 continue;
             }

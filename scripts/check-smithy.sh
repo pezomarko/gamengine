@@ -262,6 +262,7 @@ wait screen game
 key I
 wait screen inventory
 wait #bag.item.sword.2
+expect "Sword  Slash damage +4%"
 say shot inventory
 sleep 2
 quit
