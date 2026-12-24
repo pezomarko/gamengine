@@ -49,6 +49,13 @@ source = "quaternius-medieval-village"
 short = "sn"
 source = "quaternius-stylized-nature"
 
+# Not a kit: this project's generated models (CONTENT.md 7.8). `gen:<key>` is the row of
+# scripts/art/gen3d/pieces.toml the model is made from; scripts/art/gen3d/finish.py writes
+# its .glb, not scenery.py.
+[[kit]]
+short = "gen"
+source = "ours:scripts/art/gen3d"
+
 [barrel]
 source = ["fp:Barrel"]
 licence = "CC0-1.0"
@@ -826,3 +833,91 @@ maxs = [23, 27, 20]
 blocks = false
 boxes = []
 
+[bread_basket]
+source = ["gen:bread_basket"]
+licence = "CC-BY-SA-4.0"
+place = "a market stall's counter: the baker's; its front (+X) to the buyer, its back is plain"
+tier = "detail"
+triangles = 1378
+texture = 256
+bytes = 59877
+etc_bytes = 61109
+cutout = false
+mins = [-7, -7, 0]
+maxs = [7, 7, 12]
+blocks = false
+boxes = []
+
+[fish_crate]
+source = ["gen:fish_crate"]
+licence = "CC-BY-SA-4.0"
+place = "a market stall's counter or the ground before it: the fishmonger's; its front to the buyer"
+tier = "detail"
+triangles = 1378
+texture = 256
+bytes = 54829
+etc_bytes = 54870
+cutout = false
+mins = [-8, -8, 0]
+maxs = [8, 8, 5]
+blocks = false
+boxes = []
+
+[cloth_bolts]
+source = ["gen:cloth_bolts"]
+licence = "CC-BY-SA-4.0"
+place = "a market stall's counter: the draper's; its front to the buyer, its back is plain"
+tier = "detail"
+triangles = 1182
+texture = 256
+bytes = 55910
+etc_bytes = 55204
+cutout = false
+mins = [-8, -9, 0]
+maxs = [8, 9, 9]
+blocks = false
+boxes = []
+
+[pots]
+source = ["gen:pots"]
+licence = "CC-BY-SA-4.0"
+place = "a market stall's counter or the ground beside it: the potter's; its front to the buyer"
+tier = "detail"
+triangles = 1378
+texture = 256
+bytes = 57839
+etc_bytes = 57008
+cutout = false
+mins = [-7, -9, 0]
+maxs = [7, 9, 15]
+blocks = false
+boxes = []
+
+[cheese]
+source = ["gen:cheese"]
+licence = "CC-BY-SA-4.0"
+place = "a market stall's counter: the cheesemonger's; its front to the buyer"
+tier = "detail"
+triangles = 984
+texture = 256
+bytes = 49981
+etc_bytes = 49013
+cutout = false
+mins = [-7, -7, 0]
+maxs = [7, 7, 8]
+blocks = false
+boxes = []
+
+[bell]
+source = ["gen:bell"]
+licence = "CC-BY-SA-4.0"
+place = "the Bell Tower: hung in the belfry, its beam across the opening (the origin is under the bell's lip)"
+triangles = 1180
+texture = 256
+bytes = 52568
+etc_bytes = 53226
+cutout = false
+mins = [-16, -16, 0]
+maxs = [16, 16, 42]
+blocks = false
+boxes = []

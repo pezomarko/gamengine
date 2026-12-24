@@ -250,8 +250,10 @@ const AIR: Air = Air {
     sun_color: None,
     fog: Some((0.0007, [5, 5, 8])),
 };
-/// The Antechamber's own air: a green haze.
-const HAZE: (f32, [u8; 3]) = (0.002, [14, 30, 12]);
+/// The Antechamber's own air: a green haze, thin enough that the way on reads through
+/// it: half of what stands at the Chamber's door, 600 units off, is left (at 0.002 three
+/// tenths were, and the room beyond the door was veiled: LOOK.md 14.7).
+const HAZE: (f32, [u8; 3]) = (0.0012, [14, 30, 12]);
 
 const WARM: [u8; 3] = [255, 170, 90];
 const EMBER: [u8; 3] = [255, 140, 60];
