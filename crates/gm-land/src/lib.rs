@@ -12,6 +12,7 @@
 //!   with the lookups: a point's zone, ground and water.
 //! - [`regions`]: zones and bodies of water, outlines of the land's frame (WORLD.md 2.3, 2.4).
 //! - [`land`]: the land on disk, a manifest, its tiles and its pieces (WORLD.md 14).
+//! - [`shape`]: a solid as it is drawn, its faces as polygons of its corners (WORLD.md 8).
 #![forbid(unsafe_code)]
 
 pub mod file;
@@ -21,6 +22,7 @@ pub mod make;
 pub mod noise;
 pub mod piece;
 pub mod regions;
+pub mod shape;
 pub mod solid;
 pub mod tile;
 pub mod trace;
