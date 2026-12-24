@@ -201,8 +201,8 @@ that is not marked "by design, because".
   on the dummy with its number, and starts the impact's sound and the hit's at one sample:
   the zone's word of the hit is shown on the drawn bolt's end, as the strike test says, also
   with the control stream read beside the snapshots (main, 2026-12-24). The HUD's combo
-  counter ("2 hits") is drawn 3 frames (32 ms) before that frame: the HUD keeps the word as it
-  comes (9, AP4).
+  counter ("2 hits") was drawn 3 frames (32 ms) before that frame: the HUD kept the word as it
+  came (9, AP4); since AP5 it counts on the frame the word is shown (9).
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
   (`--sound-dump`), with its onsets traced to the frames that show them.
 
@@ -439,6 +439,19 @@ that is not marked "by design, because".
   stops. Not built, for a later package (A1 10.3): a camera free of the body, a click on a
   point of the world or on a body by name, a fixed clock for a frame-by-frame reel of an
   online fight.
+- 2026-12-24. The combo counter is a form of the word (package AP5, coder seat; decided by
+  the architect on AP1's proof, rule 5's "in every form it takes"). The HUD's counter of the
+  own hand's blows (MODES.md 4.6) counts a `Hit` of the own hand on another body on the frame
+  `App::told` shows it (`combo_counted`), with its spark, its number and its sound; it counted
+  as the word came (`App::on_hit`). What moved, by the strike test: the own bolt's word comes
+  2 to 12 frames (66.7 to 100 ms) before the drawn bolt ends on its body, in all 42 cases of a
+  bolt on a body, so the counter said "2 hits" that much early, the bolt still in the air
+  (AP1's proof on the real client: 3 frames, 32 ms); the own blade's word is shown as it comes
+  (above), so its counter does not move. The test holds it: in the own bolt's 168 cases the
+  counter counts once, on the frame the drawn bolt ends on the body, and not at all where no
+  hit is told (a wall, the air, an end this client does not draw); in the own hand's 42 on the
+  frame its word comes; in another body's 3,276 never. Rejected: the counter at the word's
+  coming (it is drawn over a bolt in flight).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
