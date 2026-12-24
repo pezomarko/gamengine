@@ -487,7 +487,7 @@ impl Tracer {
     fn until(&self, at: Vec3) -> Option<f32> {
         let there = self.time_to(at);
         let on_its_way = (at - self.at(there)).length() < 24.0;
-        (!self.over && on_its_way && there > self.age).then(|| there - self.age)
+        (!self.over && on_its_way && there > self.age).then_some(there - self.age)
     }
 
     /// `dt` on: along its way until the first wall or body that stops it, where it is drawn
