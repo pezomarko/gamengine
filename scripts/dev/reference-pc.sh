@@ -13,6 +13,10 @@
 #
 # Options of `run`:
 #   --bin DIR        where gm-client (and gm-tools, for the crowd's avatars) are; default target/release
+#   --tree DIR       the checkout whose assets that client draws (default: this one)
+#   --avatars DIR    the crowd wears the .gmm files of DIR (default: 100 made by gm-tools model synth)
+#   --extra "ARGS"   more arguments for the client in every scene (a variant: "--air plain",
+#                    "--texture-tier base"), named in the table
 #   --sizes "A B"    sizes to render at; default "1920x1080" and the PC's own screen when it can be read
 #   --runs N         timed runs of each scene (default 3; the table has their medians)
 #   --wait MINUTES   how long to wait for a free GPU in all (default 60)
@@ -20,7 +24,9 @@
 #   --out DIR        where the logs and the table are kept (default target/reference-pc/TIME)
 #   --gate           exit 1 when a scene misses a budget (default: the table says so and the exit is 0)
 # Environment: GM_REFERENCE_PC (default pezo@192.168.1.41), POLL (seconds between looks at a
-# busy GPU, default 180), MAX_UTIL (default 40, per cent), MIN_FREE_MIB (default 3072).
+# busy GPU, default 180), MAX_UTIL (default 40, per cent), MIN_FREE_MIB (default 3072), MAX_LOAD
+# (not set: the processor's load is written beside each scene and never waited for; set, e.g.
+# 1.5 for a nightly run: a scene also waits until the one-minute load average is under it).
 #
 # The owner uses that machine. So: before every scene the GPU is looked at (the busiest of five
 # readings); above MAX_UTIL per cent busy, or with less than MIN_FREE_MIB of its memory free, he
@@ -29,17 +35,19 @@
 # ~/gm-reference/gpu.lock (`flock`), held for one scene at a time. Everything runs at nice 19,
 # never with a DISPLAY, and nothing is left running.
 set -uo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 ROOT="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"   # (on the PC: unused)
 PC="${GM_REFERENCE_PC:-pezo@192.168.1.41}"
-POLL="${POLL:-180}"; MAX_UTIL="${MAX_UTIL:-40}"; MIN_FREE_MIB="${MIN_FREE_MIB:-3072}"
+POLL="${POLL:-180}"; MAX_UTIL="${MAX_UTIL:-40}"; MIN_FREE_MIB="${MIN_FREE_MIB:-3072}"; MAX_LOAD="${MAX_LOAD:-}"
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 
-# The standard set: NAME | map | sweep or crowd N | start (empty: the map's own arrival) | frames.
-# A sweep turns the camera 20 degrees a second: 1,080 frames are once round. The crowd scenes are
-# the avatars gate's (scripts/check-avatars.sh): distinct generated avatars at the triangle
-# ceiling, fetched through a 32 MiB cache.
+# The standard set: NAME | map | sweep or crowd N | start (empty: the map's own start) | frames.
+# A sweep turns the camera 20 degrees a second: 1,080 frames are once round. The arrival is where
+# a newcomer first stands, in the Yard. The crowd scenes are the avatars gate's
+# (scripts/check-avatars.sh): distinct generated avatars at the triangle ceiling in front of the
+# map's start, fetched through a 32 MiB cache.
 SCENES=(
-  "town, arrival|town|sweep||1080"
+  "town, arrival|town|sweep|0,-1632,40,90|1080"
   "town, the Square|town|sweep|0,-420,40,90|1080"
   "dungeon, the Hall|dungeon|sweep|-520,0,-120,0|1080"
   "dungeon, the Warden's Chamber|dungeon|sweep|1152,-380,-344,270|1080"
@@ -103,7 +111,8 @@ pc_cleanup() {
 }
 
 # One run of the client: LOG SAMPLE(0|1) ARGS... Sets `peak_gpu` (MiB of the GPU's memory the
-# process held at its most, read once a second when SAMPLE is 1) and returns the client's status.
+# process held at its most, read five times a second when SAMPLE is 1: what the driver gave it,
+# in the blocks it asks for, not what it filled) and returns the client's status.
 peak_gpu=0
 client() {
   local log="$1" sample="$2" began=$SECONDS m rc; shift 2
@@ -115,7 +124,7 @@ client() {
     if ((sample)); then
       m="$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits | awk -F', ' -v p="$pid" '$1==p {print $2}')"
       [[ "$m" =~ ^[0-9]+$ ]] && ((m > peak_gpu)) && peak_gpu=$m
-      sleep 1
+      sleep 0.2
     else
       sleep 0.25
     fi
@@ -145,8 +154,13 @@ pc_scene() { # index name map kind start frames size picture(0|1)
     flock -u 8; return 76
   fi
   load="$(cut -d' ' -f1 /proc/loadavg)"
+  if [[ -n "$MAX_LOAD" ]] && awk -v l="$load" -v m="$MAX_LOAD" 'BEGIN {exit !(l > m)}'; then
+    busy="the processor's load is $load, over $MAX_LOAD"
+    flock -u 8; return 76
+  fi
   args=(--headless --map "assets/maps/built/$map.bsp" --bench "$frames" --size "$size")
   [[ -n "$start" ]] && args+=(--start "$start")
+  args+=("${EXTRA[@]}")
   if [[ "$kind" == crowd* ]]; then
     args+=(--crowd "${kind#crowd }" --crowd-dir "$REF/avatars/$AVATARS" --cache-dir "$REF/tmp/cache" --cache-mb "$CACHE_MB")
   fi
@@ -175,10 +189,11 @@ pc_scene() { # index name map kind start frames size picture(0|1)
   return 0
 }
 
-pc_run() { # stamp runs wait_seconds cache_mb only sizes...
+pc_run() { # stamp runs wait_seconds cache_mb only extra sizes...
   REF="$HOME/gm-reference"
   [[ -n "${HOME:-}" && -x "$REF/build/gm-client" ]] || { echo "REF-ERROR no client in ~/gm-reference/build"; exit 2; }
-  local stamp="$1" wait_s="$3" only="$5"; RUNS="$2"; CACHE_MB="$4"; shift 5
+  local stamp="$1" wait_s="$3" only="$5"; RUNS="$2"; CACHE_MB="$4"
+  read -r -a EXTRA <<<"$6"; shift 6
   OUT="$REF/results/$stamp"
   mkdir -p "$OUT" "$REF/tmp/cache" "$REF/xdg/cache" "$REF/xdg/config" "$REF/xdg/data" || exit 2
   # Never his session: no display of any kind, and what a driver or a library would write to
@@ -190,7 +205,7 @@ pc_run() { # stamp runs wait_seconds cache_mb only sizes...
   trap pc_cleanup EXIT
   trap 'exit 130' INT TERM HUP PIPE
   local sizes=("$@") waited=0 deadline=$((SECONDS + wait_s)) n=0 s size name map kind start frames rc nap why
-  echo "REF-MACHINE $(uname -n): $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), $(nproc) threads; $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader); screen $(pc_screen || echo "not known"); build $(cat LABEL 2>/dev/null)"
+  echo "REF-MACHINE $(uname -n): $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), $(nproc) threads; $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader); screen $(pc_screen || echo "not known"); build $(cat LABEL 2>/dev/null)${EXTRA[*]:+; every scene with ${EXTRA[*]}}"
   for s in "${SCENES[@]}"; do
     n=$((n + 1))
     IFS='|' read -r name map kind start frames <<<"$s"
@@ -202,7 +217,7 @@ pc_run() { # stamp runs wait_seconds cache_mb only sizes...
         case $rc in
           0) break ;;
           75) why="another campaign job holds the GPU lock"; nap=20 ;;
-          76) why="the GPU is in use ($busy)"; nap=$POLL ;;
+          76) why="the machine is in use ($busy)"; nap=$POLL ;;
           *) exit 2 ;;
         esac
         if ((SECONDS + nap > deadline)); then
@@ -277,7 +292,7 @@ for key in order:
         continue
     p99s = [num(r[8]) for r in timed]
     cpu, wait = med(timed, 10), med(timed, 12)
-    rss = max(num(r[14]) or 0 for r in runs)
+    rss = max(num(r[14]) or 0 for r in timed)
     gpu = num(cold[0][15]) if cold else None
     bodies = f" ({cold[0][16]} models, {int(cold[0][17]):,} triangles)" if cold and cold[0][16] else ""
     adapters = {r[4] for r in runs}
@@ -292,8 +307,10 @@ for key in order:
 print()
 adapters = sorted({r[4] for runs in rows.values() for r in runs})
 print("Adapter: " + "; ".join(adapters) + f". Each figure is the median of {max((len([r for r in v if r[2] != '0']) for v in rows.values()), default=0)} timed runs"
-      " (p99 with the runs' lowest and highest); RSS is the highest of all runs; GPU MiB is the process's share of the"
-      " GPU's memory, read during a first run that is not timed.")
+      " (p99 with the runs' lowest and highest); RSS is the highest of them; GPU MiB is the process's share of the"
+      " GPU's memory, read during a first run that is not timed (it also writes the picture). \"GPU before, load\" is"
+      " what the owner's own programs held when the scene began: with the load near the machine's threads the"
+      " processor was shared, and p99 and max are upper bounds (the benches run at nice 19).")
 for n in notes:
     print(n)
 sys.exit(1 if missed else 0)
@@ -303,16 +320,19 @@ PY
 # This file on the PC, where its other half runs.
 send_self() {
   "${SSH[@]}" "$PC" 'mkdir -p ~/gm-reference/build ~/gm-reference/avatars && : >>~/gm-reference/gpu.lock' || die "cannot reach $PC"
-  rsync -a "$0" "$PC:gm-reference/reference-pc.sh" || die "rsync of this script failed"
+  rsync -a "$SELF" "$PC:gm-reference/reference-pc.sh" || die "rsync of this script failed"
 }
 
 status() { send_self; "${SSH[@]}" "$PC" 'bash ~/gm-reference/reference-pc.sh pc-status'; }
 
 run() {
-  local bin="$ROOT/target/release" sizes="" runs=3 wait_min=60 only="" out="" gate=0
+  local bin="$ROOT/target/release" tree="$ROOT" avatars="" extra="" sizes="" runs=3 wait_min=60 only="" out="" gate=0
   while (($#)); do
     case "$1" in
       --bin) bin="$(cd "$2" && pwd)" || die "--bin $2"; shift ;;
+      --tree) tree="$(cd "$2" && pwd)" || die "--tree $2"; shift ;;
+      --avatars) avatars="$(cd "$2" && pwd)" || die "--avatars $2"; shift ;;
+      --extra) extra="$2"; shift ;;
       --sizes) sizes="$2"; shift ;;
       --runs) runs="$2"; shift ;;
       --wait) wait_min="$2"; shift ;;
@@ -328,18 +348,23 @@ run() {
   # One run from this machine at a time: two would empty each other's cache directory.
   exec 9>"${TMPDIR:-/tmp}/gm-reference-pc.lock"
   flock -n 9 || die "another reference-pc.sh runs on this machine"
-  cd "$ROOT" || exit 2
+  [[ -d "$tree/assets/maps/built" ]] || die "no assets/maps/built in $tree"
+  cd "$tree" || exit 2
   local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
   out="${out:-$ROOT/target/reference-pc/$stamp}"; mkdir -p "$out" || exit 2
 
   # The crowd's avatars, as scripts/check-avatars.sh makes and keeps them.
-  local avatars="$ROOT/target/avatars/$AVATARS"
-  if [[ ! -f "$avatars/.stamp" ]]; then
-    [[ -x "$bin/gm-tools" ]] || die "no gm-tools in $bin to make the crowd's avatars"
-    mkdir -p "$avatars"
-    "$bin/gm-tools" model synth --count "$AVATARS" --out "$avatars" --ingest >"$out/synth.log" 2>&1 || { tail -5 "$out/synth.log"; die "gm-tools model synth failed"; }
-    touch "$avatars/.stamp"
+  if [[ -z "$avatars" ]]; then
+    avatars="$ROOT/target/avatars/$AVATARS"
+    if [[ ! -f "$avatars/.stamp" ]]; then
+      [[ -x "$bin/gm-tools" ]] || die "no gm-tools in $bin to make the crowd's avatars"
+      echo "making $AVATARS avatars at the triangle ceiling (minutes on a busy machine) ..."
+      mkdir -p "$avatars"
+      "$bin/gm-tools" model synth --count "$AVATARS" --out "$avatars" --ingest >"$out/synth.log" 2>&1 || { tail -5 "$out/synth.log"; die "gm-tools model synth failed"; }
+      touch "$avatars/.stamp"
+    fi
   fi
+  (($(find "$avatars" -maxdepth 1 -name '*.gmm' | wc -l) >= AVATARS)) || die "fewer than $AVATARS .gmm files in $avatars"
 
   echo "copying the client, its assets and $AVATARS avatars to $PC:gm-reference ..."
   send_self
@@ -347,7 +372,7 @@ run() {
   rsync -a --delete -R assets/built assets/maps/built assets/textures "$PC:gm-reference/build/" || die "rsync of the assets failed"
   rsync -a "$bin/gm-client" "$PC:gm-reference/build/gm-client" || die "rsync of the client failed"
   rsync -a --delete --include='*.gmm' --exclude='*' "$avatars/" "$PC:gm-reference/avatars/$AVATARS/" || die "rsync of the avatars failed"
-  local label; label="$(git -C "$ROOT" describe --always --dirty 2>/dev/null) client $(sha256sum "$bin/gm-client" | cut -c1-12) $(stat -c %s "$bin/gm-client") bytes"
+  local label; label="$(git -C "$tree" describe --always --dirty 2>/dev/null) client $(sha256sum "$bin/gm-client" | cut -c1-12) $(stat -c %s "$bin/gm-client") bytes"
   "${SSH[@]}" "$PC" "cat > ~/gm-reference/build/LABEL" <<<"$label"
 
   if [[ -z "$sizes" ]]; then
@@ -357,7 +382,7 @@ run() {
   fi
   echo "measuring on $PC at $sizes ($runs timed runs a scene; waiting up to $wait_min min for a free GPU) ..."
   # shellcheck disable=SC2086,SC2029
-  "${SSH[@]}" "$PC" "POLL=$POLL MAX_UTIL=$MAX_UTIL MIN_FREE_MIB=$MIN_FREE_MIB bash ~/gm-reference/reference-pc.sh on-pc $stamp $runs $((wait_min * 60)) $(budget avatars cache_cap_mb) $(printf '%q' "$only") $sizes" \
+  "${SSH[@]}" "$PC" "POLL=$POLL MAX_UTIL=$MAX_UTIL MIN_FREE_MIB=$MIN_FREE_MIB MAX_LOAD=$MAX_LOAD bash ~/gm-reference/reference-pc.sh on-pc $stamp $runs $((wait_min * 60)) $(budget avatars cache_cap_mb) $(printf '%q' "$only") $(printf '%q' "$extra") $sizes" \
     | tee "$out/results.tsv" | awk '!/^REF\t/ {print; fflush()}'
   local rc=${PIPESTATUS[0]}
   rsync -a --exclude='*.ppm' "$PC:gm-reference/results/$stamp/" "$out/logs/" 2>/dev/null
@@ -375,7 +400,7 @@ PY
   table "$out" | tee "$out/table.md"
   local missed=${PIPESTATUS[0]}
   echo; echo "kept in $out (results.tsv, table.md, logs/, pictures/ of each scene's last frame)"
-  ((rc == 3)) && { echo "NOT MEASURED in full: the GPU was never free (see REF-GAVE-UP above)"; exit 3; }
+  ((rc == 3)) && { echo "NOT MEASURED in full: the machine was never free (see REF-GAVE-UP above)"; exit 3; }
   ((rc != 0)) && { echo "the run on the PC failed with status $rc"; exit 2; }
   ((gate && missed)) && exit 1
   exit 0
@@ -388,5 +413,5 @@ case "${1:-}" in
   on-pc) shift; pc_run "$@" ;;
   pc-status) pc_status ;;
   pc-screen) pc_screen ;;
-  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,36p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
