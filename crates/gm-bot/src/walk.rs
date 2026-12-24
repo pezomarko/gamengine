@@ -25,6 +25,9 @@ const LOOK_ON: usize = 40;
 const IN_THE_WAY: f32 = 112.0;
 const ABREAST: f32 = 40.0;
 const ROUND: f32 = 72.0;
+/// It keeps to its lane only while somebody is within this ahead of it, near its line; else
+/// it walks the way's line itself (a lane along an empty road rubs the road's walls).
+const MEETING: f32 = 480.0;
 /// Within this of the way's end, somebody within `BESIDE` is somebody standing at the end:
 /// the walker has arrived beside them (and coasts some 40 units on, short of them).
 const AT_THE_END: f32 = 192.0;
@@ -189,7 +192,13 @@ impl Walker {
         );
         let along = (there - here).normalize_or_zero();
         let right = Vec2::new(along.y, -along.x);
-        let mut aim = there + right * self.lane - p;
+        let meeting = others.iter().any(|o| {
+            let d = o.truncate() - p;
+            let ahead = d.dot(along);
+            ahead > 0.0 && ahead < MEETING && d.perp_dot(along).abs() < 2.0 * ABREAST + self.lane
+        });
+        let lane = if meeting { self.lane } else { 0.0 };
+        let mut aim = there + right * lane - p;
         // Somebody in the way: round them, to the right.
         for _ in 0..2 {
             let go = aim.normalize_or_zero();
@@ -393,8 +402,12 @@ mod tests {
         // In a lane 48 right of the line (east-going: right is south), and round a body
         // standing in it.
         let mut lane = Walker::new(&way, Vec3::new(100.0, -48.0, 0.0), false, false, 48.0);
-        let (yaw, _) = lane.step(Vec3::new(100.0, -48.0, 0.0), &[]);
+        let coming = [Vec3::new(400.0, 30.0, 0.0)];
+        let (yaw, _) = lane.step(Vec3::new(100.0, -48.0, 0.0), &coming);
         assert!(yaw.abs() < 0.01 || (yaw - 360.0).abs() < 0.01, "{yaw}");
+        // Nobody about: back to the line (it aims up at it).
+        let (yaw, _) = lane.step(Vec3::new(100.0, -48.0, 0.0), &[]);
+        assert!(yaw > 5.0 && yaw < 45.0, "{yaw}");
         let (yaw, _) = lane.step(
             Vec3::new(100.0, -48.0, 0.0),
             &[Vec3::new(160.0, -48.0, 0.0)],
