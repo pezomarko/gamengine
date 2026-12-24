@@ -74,6 +74,9 @@ pub(super) async fn set_build(
             &format!("{character} {}", rebuilt.mode.name()),
         )
         .await;
+    // The first switch to the FPS mode brings its firearm and shot (START.md 4), in the
+    // reading this answers with.
+    characters::give_starter(hub, character).await;
     hub.econ
         .gear(character, &hub.cfg.items)
         .await

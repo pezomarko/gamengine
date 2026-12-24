@@ -32,7 +32,29 @@ pub(super) async fn create_character(
         .db
         .create_character(account, &name, &key, &build)
         .await?;
+    // A body arrives with its starter kit (START.md 4). The character stands either way:
+    // what was not given now is given when it first enters. Read again, so that the list
+    // shows what it holds.
+    let row = if give_starter(hub, row.id).await {
+        hub.db.character(row.id).await?.unwrap_or(row)
+    } else {
+        row
+    };
     Ok(HubResponse::Character(row.summary()))
+}
+
+/// Whatever a character is still owed of the starter kit (START.md 4: `starter.rs`);
+/// whether anything was given. A failure is logged and stops nothing: the next entry
+/// asks again.
+pub(super) async fn give_starter(hub: &Arc<Hub>, character: CharacterId) -> bool {
+    let starter = crate::starter::Starter::of(&hub.cfg);
+    match hub.econ.grant_starter(character, &starter).await {
+        Ok(given) => given != crate::starter::Granted::default(),
+        Err(e) => {
+            warn!(character, "the starter kit was not granted: {e}");
+            false
+        }
+    }
 }
 
 /// `HubRequest::NameFree`: what `create_character` would say of the name, without making
@@ -162,6 +184,8 @@ pub(super) async fn enter(
         zone
     };
     hub.db.begin_enter(account, character, &zone).await?;
+    // Before the ticket is out: the zone's claim reads what the character wears.
+    give_starter(hub, character).await;
     Ok(HubResponse::Ticket(
         hub.ticket_for(&zone, account, character)?,
     ))

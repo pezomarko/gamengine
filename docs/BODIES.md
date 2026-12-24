@@ -419,6 +419,27 @@ Not done here: the soldier's file is still `striker_mail` (the name is pinned in
 of four crates other packages were editing); no portrait is rendered by the pipeline (the
 bundle bakes each body's face from its model, CONTENT.md 5.3).
 
+### 6.9 The bodies armed (2026-12-24)
+
+A new character no longer arrives with bare hands: the hub gives it what its row's `start`
+names (START.md 4; how, ECONOMY.md 9.1), of tin and oak, worn.
+
+| Body | Action and RPG: right, left | FPS: right, left | FPS: in the bag |
+|---|---|---|---|
+| Brute | greataxe | musket | greataxe |
+| Veteran | crossbow | crossbow | musket |
+| Soldier | sword, shield | musket, shield | sword |
+| Huntress | bow | bow | musket |
+| Sorceress | staff | staff | musket |
+| Elder | wand, focus | wand, focus | musket |
+| Whelp | spear | musket | spear |
+| Thief | dagger | musket | dagger |
+
+Everyone has three kits and 20 silver besides, in FPS 30 balls too. A later change of mode
+moves nothing between the hands and the bag: whoever goes back to the action or the RPG mode
+with the musket in hand fights as with empty hands until the body's own weapon is worn again
+(the first switch to FPS alone, which brings the musket, also puts it on).
+
 ## 7. The groups, the weapons' spells and the stacking (v2, 2026-10-20)
 
 The director, after the skills overview (MATRIX.md 20): "we should change character

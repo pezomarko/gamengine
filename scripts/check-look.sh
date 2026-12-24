@@ -233,7 +233,8 @@ provide() { # character
 # What the character does once it stands in the game: the inventory as a grid, the sword
 # dragged onto the weapon slot, the tooltip, the equip panel. (An edge of 40 is 40 / 1100 =
 # 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
-# before.)
+# before. The slot holds the soldier's own tin sword from its first second, START.md 4,
+# 2026-12-24: the iron one takes its place, which the row says.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -242,7 +243,7 @@ key I
 wait screen inventory
 expect image item/sword
 click Equipment
-expect "weapon: nothing"
+expect "weapon: sword"
 say inventory
 drag "sword  slash +3.6%" weapon
 expect "weapon: sword"

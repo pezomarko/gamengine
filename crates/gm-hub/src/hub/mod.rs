@@ -264,6 +264,15 @@ pub async fn run_with_web(
     let mut parties = Parties::new(db.pool().clone());
     parties.away = cfg.party_away;
     let econ = Economy::new(db.pool().clone()).with_stacks(&cfg.items);
+    // The characters of before the starter kit (START.md 4), before anybody is let in.
+    match econ
+        .sweep_starters(&crate::starter::Starter::of(&cfg))
+        .await
+    {
+        Ok(0) => {}
+        Ok(n) => info!(characters = n, "the starter kit was given to those without"),
+        Err(e) => warn!("starter sweep: {e}"),
+    }
     let hub = Arc::new(Hub {
         conduct,
         decoy_hash,
