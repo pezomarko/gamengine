@@ -193,6 +193,8 @@ pub struct Companion {
     /// What the last frame did ([`Companion::doing`]), and whom it last healed and when.
     doing: Doing,
     healed: Option<(EntityId, Tick)>,
+    /// Whom it waited for when that fight was opened, until it next chooses its target.
+    opened: Option<EntityId>,
 }
 
 impl Companion {
@@ -211,6 +213,7 @@ impl Companion {
             waited: 0,
             doing: Doing::Follow,
             healed: None,
+            opened: None,
         }
     }
 
@@ -224,14 +227,19 @@ impl Companion {
     }
 
     /// What the frame does but for a patient: its target, else whom it waits to be led
-    /// against, else what its order says.
-    fn doing_now(&self, s: &Senses<'_>, held: &[EntityId]) -> Doing {
-        if let Some(id) = self
-            .target
-            .filter(|id| s.body(*id).is_some_and(|b| b.alive))
+    /// against, else what its order says. The one it waited for is the one it fights from
+    /// the frame that fight is open, though it chooses its target a few frames later.
+    fn doing_now(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Doing {
+        if let Doing::Wait(id) = self.doing
+            && squad.foes.contains(&id)
         {
+            self.opened = Some(id);
+        }
+        let up = |id: &EntityId| s.body(*id).is_some_and(|b| b.alive);
+        if let Some(id) = self.target.or(self.opened).filter(up) {
             return Doing::Fight(id);
         }
+        let held = squad.held;
         match (self.order, self.post) {
             (Order::MoveTo(_), None) => Doing::Move,
             (Order::Hold | Order::MoveTo(_), _) => Doing::Hold,
@@ -408,6 +416,7 @@ impl Companion {
         // Choose what to fight (and for a healer, whom to mend), a few times a second.
         if tick_delta(s.tick, self.next_pick) >= 0 {
             self.next_pick = s.tick.wrapping_add(PICK_EVERY);
+            self.opened = None;
             if let Some(id) = ordered {
                 self.target = Some(id);
             } else {
@@ -460,7 +469,7 @@ impl Companion {
             Some((id, at)) if tick_delta(s.tick, at) < s.ticks(HEALS_FOR_MS) as i32 => {
                 Doing::Heal(id)
             }
-            _ => self.doing_now(s, squad.held),
+            _ => self.doing_now(s, squad),
         };
 
         // The healer's first duty, while anyone of the party is hurt and in reach; its own
@@ -781,12 +790,13 @@ mod tests {
         let foe = zone.add_player_at(build, 0, at(500.0), 180.0);
         let sheet = zone.player(me).unwrap().sheet.clone();
         let nav = NavGrid::build(&world, &[at(0.0)]);
+        let looked = std::cell::Cell::new(true);
         let doing = |mind: &mut Companion, foes: &[EntityId], held: &[EntityId]| {
             let view = ZoneView::of(&zone, &|_| None);
             let s = view.senses(&zone, me, &world, &nav).unwrap();
             let commander = s.body(leader).copied();
-            // (Whom it fights is chosen again every few ticks: a new mind chooses now.)
-            mind.next_pick = s.tick;
+            // (Whom it fights is chosen again every few ticks: now, or not in this frame.)
+            mind.next_pick = s.tick + if looked.get() { 0 } else { PICK_EVERY };
             let taken = &[];
             let squad = Squad {
                 commander: commander.as_ref(),
@@ -800,6 +810,11 @@ mod tests {
         let mut mind = Companion::new(1, &sheet, 0.0);
         assert_eq!(doing(&mut mind, &[], &[]), Doing::Follow);
         assert_eq!(doing(&mut mind, &[], &[foe]), Doing::Wait(foe));
+        // (The fight is open, and it chooses whom to fight a few frames later.)
+        looked.set(false);
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        looked.set(true);
         assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
         assert_eq!(doing(&mut mind, &[], &[]), Doing::Follow);
         mind.set_order(Order::Hold, at(-90.0), 0);
