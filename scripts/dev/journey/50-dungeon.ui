@@ -10,7 +10,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 
 step travel to the dungeon
 key Escape
@@ -23,7 +23,7 @@ wait frames 3
 shot 50-travel-dungeon
 click Go
 wait screen game
-expect "Dungeon · Esc"
+expect #game.zone says "Dungeon"
 
 step the entry, with the squad
 sleep 2

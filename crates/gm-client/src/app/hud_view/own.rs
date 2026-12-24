@@ -340,3 +340,30 @@ pub(super) fn hud_statuses<C: HudCanvas>(
         x += w + 3.0 * s;
     }
 }
+
+/// The line that says how a squad is commanded, while it is: on a plate in the statuses'
+/// row, which goes on above it (and the lesson's strip with it).
+pub(super) fn hud_command<C: HudCanvas>(ui: &mut Ui<'_, C>, layout: &mut HudPlaces) {
+    let s = ui.scale;
+    let words = w(W::UiHudCommand);
+    let h = 22.0 * s;
+    let (x, y) = layout.statuses;
+    let room = layout.size.0 - x - MARGIN * s - 12.0 * s;
+    let style = if ui.measure(Style::Small, words) <= room {
+        Style::Small
+    } else {
+        return;
+    };
+    let plate = Rect::new(x.round(), y.round(), ui.measure(style, words) + 12.0 * s, h);
+    ui.plate(plate);
+    text_mid(
+        ui,
+        style,
+        Ink::Gold,
+        plate.x + 6.0 * s,
+        (plate.y, plate.h),
+        words,
+    );
+    layout.statuses.1 -= h + 3.0 * s;
+    layout.teaching.1 -= h + 3.0 * s;
+}

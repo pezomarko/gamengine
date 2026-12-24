@@ -144,6 +144,32 @@ impl HudPlaces {
     }
 }
 
+impl HudPlaces {
+    /// The lanes of what the game says (`notice.rs`), moved to where this frame's HUD
+    /// leaves them room: the toasts hang under the tracker's foot, the lesson's strip
+    /// stands over the statuses' row, the chat's plate keeps left of the bar, and the
+    /// corner's plate goes where the bar reaches it.
+    pub(crate) fn lanes(&self, at: &mut crate::notice::HudLayout) {
+        let s = self.scale;
+        if let Some(toasts) = &mut at.toasts {
+            let foot = toasts.y + toasts.h;
+            toasts.y = self.toast.1;
+            toasts.h = (foot - toasts.y).max(0.0);
+        }
+        at.teach.h = (self.teaching.1 - at.teach.y).max(0.0);
+        if self.corner.is_none() {
+            at.corner = None;
+        }
+        if let Some(first) = self.cells.first() {
+            let room = first.x - 12.0 * s - at.chat.x;
+            // Beside the bar while there is room for it there; else it stands over it.
+            if at.chat.y + at.chat.h > first.y - 8.0 * s && room < at.chat.w {
+                at.chat.h = (first.y - 8.0 * s - at.chat.y).max(0.0);
+            }
+        }
+    }
+}
+
 /// The hotbar's cells (LOOK.md 3.2): `n` squares of 44 dots, 60 apart (52 in a narrow
 /// frame), bottom centre, the last `items` of them (the item cells) a wider gap after the
 /// abilities; each stands `cell_h` (the box and its name plate) over the margin.

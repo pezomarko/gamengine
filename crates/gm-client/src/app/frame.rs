@@ -486,7 +486,7 @@ impl App {
                 let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
                     (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
                 });
-                let use_in_reach = self.use_hint().is_some();
+                let use_in_reach = self.use_prompt().is_some();
                 touch_controls(
                     size,
                     self.ui_scale(),
@@ -735,6 +735,20 @@ impl App {
             return;
         }
         let began = Instant::now();
+        // Why an item's key used nothing (MODES.md 11.3) is a toast, once a press.
+        if let Some((at, why)) = self.online.as_ref().and_then(|o| o.kit_note)
+            && self.hud_kept.noted != Some(at)
+        {
+            self.hud_kept.noted = Some(at);
+            let words = if why == KIT_FULL {
+                gm_words::w(gm_words::W::UiHudAtFullHealth)
+            } else {
+                why
+            };
+            self.screens
+                .notices
+                .toast("item", crate::notice::Tone::Bad, words);
+        }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).
         let fingers = self.pointer.fingers.seen;

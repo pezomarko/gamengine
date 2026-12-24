@@ -255,7 +255,9 @@ impl App {
             Self::whose_side(o, me, attacker),
             Self::whose_side(o, me, target),
         );
-        o.hud.tally.hit(a, (target, t), amount, absorbed);
+        o.hud
+            .tally
+            .hit((attacker, a), (target, t), amount, absorbed);
         if attacker != me || amount == 0 {
             return None;
         }

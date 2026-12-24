@@ -18,16 +18,12 @@ pub(crate) struct HudFacts {
     pub fresh: u8,
     /// The tip of the cell under the pointer: its number in `cells`, and its lines.
     pub tip: Option<(usize, ui::TipLines)>,
-    /// Why the last press of an item's key used nothing, for a second.
-    pub kit_note: Option<String>,
     pub target: Option<TargetFacts>,
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
     pub gun: Option<GunFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
-    /// Lines of the zone's, until the lanes of `notice.rs` say them: words and ink.
-    pub messages: Vec<(String, Ink)>,
 }
 
 impl Default for HudFacts {
@@ -42,13 +38,11 @@ impl Default for HudFacts {
             cells: Vec::new(),
             fresh: 0,
             tip: None,
-            kit_note: None,
             target: None,
             tracker: None,
             goal: None,
             gun: None,
             commanding: false,
-            messages: Vec::new(),
         }
     }
 }
@@ -179,6 +173,8 @@ pub(crate) struct HudKept {
     /// What the HUD has cost on the CPU since `--report` last asked: seconds spent
     /// reading its facts and laying it out, and the frames that was over.
     pub cost: (f32, u32),
+    /// The refusal of an item's key that was last said as a toast: when it was noted.
+    pub noted: Option<Instant>,
 }
 
 impl HudKept {
@@ -260,17 +256,6 @@ fn order_word(order: &Order) -> &'static str {
     })
 }
 
-/// The ink a line of the zone's is said in, by the colour its handler gave it.
-fn ink_of(colour: [f32; 4]) -> Ink {
-    match colour {
-        c if c == hud::GREEN => Ink::Good,
-        c if c == hud::RED => Ink::Bad,
-        c if c == hud::YELLOW => Ink::Gold,
-        c if c == hud::DIM => Ink::Dim,
-        _ => Ink::Bone,
-    }
-}
-
 impl HudFacts {
     /// The frame's facts from the zone's state. Nothing of the own body before the zone
     /// has sent its content.
@@ -305,24 +290,11 @@ impl HudFacts {
             statuses: statuses(c, seen.manifest),
             fresh: o.hud.fresh_cells(),
             tip,
-            kit_note: kit_note_of(o.kit_note).map(|why| {
-                if why == KIT_FULL {
-                    w(W::UiHudAtFullHealth).to_string()
-                } else {
-                    why.to_string()
-                }
-            }),
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: tracker_facts(o, pack, stage, goal.as_ref()),
             goal,
             gun: gun_facts(c, seen.scoped),
             commanding: c.mover.commanding(c.tick),
-            messages: o
-                .messages
-                .iter()
-                .filter(|(at, ..)| at.elapsed().as_secs_f32() <= MESSAGE_SECS)
-                .map(|(_, text, colour)| (text.clone(), ink_of(*colour)))
-                .collect(),
             cells,
         }
     }

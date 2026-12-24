@@ -41,12 +41,11 @@ pub(super) fn cell_words<'c, C: ui::Canvas>(ui: &Ui<'_, C>, cell: &'c HotbarCell
 /// The hotbar, bottom centre (LOOK.md 3.2): every cell of the kit with its picture (the
 /// kind's glyph until it has one), the cap of its key, its name whole under it; a cell
 /// not earned yet in its place under a padlock, with where it is earned, the next one
-/// lit; the item cells that hold something after them; why the last item key used
-/// nothing.
+/// lit; the item cells that hold something after them. (Why an item's key used nothing
+/// is a toast: `App::hud_frame` says it.)
 pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudPlaces) {
     let s = ui.scale;
     let side = CELL * s;
-    let mut first_item: Option<Rect> = None;
     // Under a finger small print is the text face; where a name of this bar would be cut
     // in it, the bar's names are all in small print's own face: no name is ever cut.
     let was_touch = ui.touch;
@@ -99,9 +98,6 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
             },
         );
         cell_marks(ui, cell, *r, !layout.touch);
-        if cell.count.is_some() && first_item.is_none() {
-            first_item = Some(*r);
-        }
         if let Some((at, lines)) = &facts.tip
             && *at == i
         {
@@ -109,23 +105,6 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
         }
     }
     ui.touch = was_touch;
-    // Why the last press of an item key used nothing (MODES.md 11.3): over the item
-    // cells for a second.
-    if let (Some(why), Some(first)) = (&facts.kit_note, first_item) {
-        let tw = ui.measure(Style::Small, why);
-        let h = 14.0 * s;
-        let x = (first.x - 4.0 * s).min(layout.size.0 - MARGIN * s - tw - 8.0 * s);
-        let plate = Rect::new(x.round(), first.y - 7.0 * s - h, tw + 8.0 * s, h);
-        ui.plate(plate);
-        text_mid(
-            ui,
-            Style::Small,
-            Ink::Gold,
-            plate.x + 4.0 * s,
-            (plate.y, plate.h),
-            why,
-        );
-    }
 }
 
 /// What a cell's state adds over its picture: the rim of one in use, the bar across a

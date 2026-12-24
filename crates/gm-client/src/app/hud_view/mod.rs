@@ -27,8 +27,6 @@ mod foe;
 use foe::*;
 mod tracker;
 use tracker::*;
-mod target;
-use target::*;
 mod fingers;
 use fingers::*;
 
@@ -251,7 +249,9 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), &layout);
         layout.under_tracker(bottom);
     }
-    hud_messages(ui, facts, &layout);
+    if facts.commanding {
+        hud_command(ui, &mut layout);
+    }
     hud_statuses(ui, &facts.statuses, &layout);
     hud_hotbar(ui, facts, &layout);
     layout

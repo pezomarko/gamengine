@@ -199,35 +199,19 @@ impl Chat {
         None
     }
 
-    /// One frame of the chat, bottom left above the own bars: the log, and the line when it
-    /// is open. Returns what the line that was sent asks for.
-    pub fn frame<C: Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        ignored: &mut Vec<String>,
-    ) -> Option<Said> {
-        let s = ui.scale;
-        let (w, h) = ui.size();
-        let line = ui.line();
-        let width = (w * 0.45).min(120.0 * crate::font::ADVANCE * s);
-        // Above the three bars of the HUD and the command stance line.
-        let bottom = h - 16.0 - line * 5.0;
-        let show = if self.open {
-            CHAT_SHOWN_OPEN
-        } else {
-            CHAT_SHOWN
-        };
-        let fit = ui.fit(width).max(8);
+    /// The log's rows as they are drawn, the newest first: at most `show`, each with its
+    /// ink. A message older than its time is not shown while the line is closed.
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>, width: f32, show: usize) -> Vec<(String, [f32; 4])> {
         let mut lines: Vec<(String, [f32; 4])> = Vec::new();
         for (at, voice, who, text) in self.log.iter().rev() {
             if !self.open && at.elapsed().as_secs_f32() > CHAT_SECS {
                 break;
             }
-            // The zone's own lines, the party's and the whispers are marked with what no
+            // The game's own lines, the party's and the whispers are marked with what no
             // name can begin with (a star, a bracket), and drawn in colours of their own:
             // nothing somebody says aloud can look like one of them.
             let (said, ink) = match voice {
-                Voice::Zone => (format!("* {text}"), ui::WARN),
+                Voice::Zone => (format!("* {text}"), ui::FAINT),
                 Voice::Say => (format!("{who}: {text}"), ui::TEXT),
                 Voice::Party => (format!("[party] {who}: {text}"), PARTY_INK),
                 Voice::Whisper => (format!("[whisper] {who}: {text}"), WHISPER_INK),
@@ -236,7 +220,8 @@ impl Chat {
             // A long line wraps (runs of spaces are one space): at most `CHAT_ROWS` rows,
             // and every row after the first is indented, so that nothing a person types
             // can begin a row the way somebody else's line would.
-            let mut rows = ui::wrap(&said, fit.saturating_sub(2).max(6));
+            let indent = ui.small_size("  ...").0;
+            let mut rows = ui::wrap_measured(&said, width - indent, |t| ui.small_size(t).0);
             if rows.len() > CHAT_ROWS {
                 rows.truncate(CHAT_ROWS);
                 if let Some(last) = rows.last_mut() {
@@ -253,37 +238,64 @@ impl Chat {
             }
         }
         lines.truncate(show);
+        lines
+    }
+
+    /// One frame of the chat, on its plate bottom left (mockup 05): the log, and the line
+    /// when it is open. Returns what the line that was sent asks for.
+    pub fn frame<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        ignored: &mut Vec<String>,
+    ) -> Option<Said> {
+        let room = crate::notice::HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
+        self.frame_in(ui, ignored, room)
+    }
+
+    /// The same, the plate standing on the foot of `room` and as wide as it (the HUD's
+    /// layout says where: `HudLayout::chat`).
+    pub fn frame_in<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        ignored: &mut Vec<String>,
+        room: Rect,
+    ) -> Option<Said> {
+        let s = ui.scale;
+        let (row, pad) = (13.0 * s, 5.0 * s);
         let field_h = if self.open {
             ui.button_height() + 4.0 * s
         } else {
             0.0
         };
+        let show = if self.open {
+            CHAT_SHOWN_OPEN
+        } else {
+            CHAT_SHOWN
+        };
+        // No more rows than the room holds over the line.
+        let most = (((room.h - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
+        let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
+        let foot = room.y + room.h;
+        if !lines.is_empty() {
+            let high = lines.len() as f32 * row + 2.0 * pad - 3.0 * s;
+            ui.plate(Rect::new(room.x, foot - field_h - high, room.w, high));
+        }
         for (i, (text, ink)) in lines.iter().enumerate() {
-            let y = bottom - field_h - line * (i as f32 + 1.0);
-            if y < 0.0 {
-                break;
-            }
-            let tw = ui.text_width(text);
-            ui.canvas
-                .rect(14.0, y - 2.0 * s, tw + 4.0 * s, line, ui::PLATE);
-            ui.label(16.0, y, 0.0, *ink, text);
+            let y = foot - field_h - pad - row * (i as f32 + 1.0) + 3.0 * s;
+            let right = room.x + pad + ui.small_size(text).0;
+            ui.small(right, y, *ink, text);
         }
         if !self.open {
             return None;
         }
-        // The line: a field without its label row.
+        // The line: a field without its label row, under the log.
         let label = ui.line();
-        let field = Rect::new(
-            16.0,
-            bottom - field_h - label + 2.0 * s,
-            width,
-            field_h + label - 4.0 * s,
-        );
+        let field = Rect::new(room.x, foot - field_h - label, room.w, field_h + label);
         ui.canvas.rect(
-            field.x - 2.0,
-            field.y + label - 2.0 * s,
-            field.w + 4.0,
-            field.h - label + 4.0 * s,
+            field.x,
+            field.y + label,
+            field.w,
+            field.h - label,
             ui::PLATE,
         );
         ui.focus(&id!("chat.line"));

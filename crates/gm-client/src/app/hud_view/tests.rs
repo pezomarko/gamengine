@@ -98,7 +98,6 @@ fn fight() -> HudFacts {
         ],
         fresh: 0,
         tip: None,
-        kit_note: None,
         target: Some(TargetFacts {
             name: "Shield-bearer".to_string(),
             health: Some((116, 160)),
@@ -119,7 +118,6 @@ fn fight() -> HudFacts {
         goal: None,
         gun: None,
         commanding: false,
-        messages: Vec::new(),
     }
 }
 
@@ -300,10 +298,24 @@ fn the_hud_is_whole_and_legible_at_every_size() {
                     assert!(apart(*ra, *rb), "{at}: {a} {ra:?} lies on {b} {rb:?}");
                 }
             }
-            // The lanes of what the game says stand clear of the HUD's own plates.
+            // The lanes of what the game says (`notice.rs`) stand clear of the HUD's own
+            // plates once the HUD has moved them: the toasts under the tracker's foot, the
+            // lesson's strip over the statuses' row.
             let tracker = rect_of(&state, "hud.tracker");
-            assert!(layout.toast.1 >= tracker.y + tracker.h, "{at}");
-            assert!(layout.teaching.1 <= layout.statuses.1, "{at}");
+            let mut lanes = crate::notice::HudLayout::of(size, layout.scale, touch);
+            layout.lanes(&mut lanes);
+            if let Some(toasts) = lanes.toasts {
+                assert!(toasts.y >= tracker.y + tracker.h, "{at}: {toasts:?}");
+            }
+            assert!(
+                lanes.teach.y + lanes.teach.h <= layout.statuses.1 + 0.5,
+                "{at}: {:?}",
+                lanes.teach
+            );
+            assert_eq!(
+                lanes.corner.is_some(),
+                layout.corner.is_some() && lanes.corner.is_some()
+            );
             assert_eq!(layout.narrow, size.0 / layout.scale < NARROW_DOTS, "{at}");
             // A locked cell is drawn and off; the cell to earn next is one of them.
             assert!(state.shows("#hud.cell.5 off"), "{at}");
@@ -517,7 +529,11 @@ fn the_own_part_is_the_own_work_of_the_partys() {
     t.hit(boss, me, 40, 60);
     assert_eq!(t.part(), None);
     t.hit(mate, boss, 600, 0);
-    assert_eq!(t.part(), Some(0), "a body that only stands in the swings is at nothing");
+    assert_eq!(
+        t.part(),
+        Some(0),
+        "a body that only stands in the swings is at nothing"
+    );
     // It strikes back: its blow, and the blows it took, are its work now.
     t.hit(me, boss, 100, 0);
     assert_eq!(t.part(), Some(250), "200 of 800");

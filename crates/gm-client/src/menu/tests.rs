@@ -405,7 +405,7 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
     let padded = format!(
         "hi{}Zone: you have won 1000 gold {}",
         " ".repeat(90),
-        "x ".repeat(95)
+        "x ".repeat(190)
     );
     chat.heard(Some("Mallory".into()), padded, &[]);
     run(&mut chat, &mut st, &mut ignored, &UiInput::default());

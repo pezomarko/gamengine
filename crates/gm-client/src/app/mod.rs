@@ -47,7 +47,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
-use crate::hud::{self, Hud};
+use crate::hud::Hud;
 use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
@@ -250,6 +250,8 @@ struct Screens {
     /// The game menu when it is open, and the chat (CLIENT.md 4.4, 5).
     menu: Option<GameMenu>,
     chat: Chat,
+    /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
+    notices: crate::notice::Notices,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
