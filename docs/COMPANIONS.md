@@ -545,67 +545,92 @@ member share both read it (`Entry::part` of that morning is gone):
 
 What the client is told of it: `FromZone::Part` and `TrialResult.mix` (PROTOCOL.md 46).
 
-**Measured** (2026-12-24, the offline harness on the real dungeon, 8 seeds, a new character
-with the weapon it was given beside ironclad, mender and frostweaver; `own` is 10 per mille at
-the Gate and the Warden; logs `m3-*.log` and `w-*.log` of the package, the measure
-`own_part_of_a_starter_beside_three_recruits` with `GM_LEADERS`). The raider brain got manners
-that take part without attacking (`gm_ai::Manner`): **tanks** (goes in first, keeps its guard
-up, uses its body skill when that is no blow: the Veteran's bellow; orders its squad in after
-four seconds), **mends** (the Elder: her focus's mend and her Purify on whoever of the squad is
-hurt), **once** (one press of the guard when it first stands before the foe, then nothing),
-beside **stands** (in the fight, nothing) and **back** (out of sight, nothing).
+**Measured** (2026-12-24, main 38b3f0b with this package; the offline harness on the real
+dungeon, 8 seeds, a new character with the weapon it was given beside ironclad, mender and
+frostweaver; `own` is 10 per mille at the Gate and the Warden; the measure is
+`own_part_of_a_starter_beside_three_recruits` with `GM_LEADERS`, its logs `m5-*.log`,
+`p5-*.log` and `x5-*.log` of the package). The raider brain got manners that take part
+without attacking (`gm_ai::Manner`): **tanks** (goes in first, keeps its guard up, uses its
+body skill when that is no blow: the Veteran's bellow; never attacks; its squad is ordered in
+four seconds later), **mends** (the Elder: her focus's mending dart at whoever of the squad
+has a wound, her Purify when one beside her carries something it takes off; never attacks),
+**once** (one press of the guard when it first stands before the foe, then nothing), beside
+**stands** (in the fight, nothing) and **back** (out of sight, nothing).
 
-| Who | Gate: passes of 8, median part (range) | Warden |
+One person and the lent squad:
+
+| Who | The Gate: passes of 8; median part (range) | The Warden |
 |---|---|---|
-| Soldier, tanks | **8**; 6.3% (2.1–25.8), all of it guarded; 76% of the blows aimed at him counted | 1 of 1 judged (8.9%); 7 fights not won in 900 s |
-| Veteran, tanks | **7**; 7.3% (0–21.0); 87% guarded, 13% his bellow and a blow or two it drew | 0 judged; 7 fights not won |
-| Elder, mends | **3**; 0% (0–14.5): in five runs nothing was left for her to mend | **8**; 5.3% (4.3–6.6), 99% mended |
-| Soldier, once | **0**; 0% in 8 of 8 | never reached (0% in the 4 last fights seen) |
-| Soldier, stands | **0**; 0% in 8 of 8 | never reached (0% in 8) |
-| Soldier, back | **0**; 0% in 8 of 8 | **0**; 0% in 8 of 8 |
+| Soldier, tanks | **8**; 6.3% (2.1–25.8), all of it guarded; 76% of the blows aimed at him counted | 1 of 1 judged (8.9%); in 7 runs the fight is never won |
+| Veteran, tanks | **7**; 7.3% (0–21.0), nearly all of it guarded, a hundredth his bellow | none judged; in 8 runs the fight is never won |
+| Elder, mends | **8**; 18.6% (16.4–20.0), all of it mended | **8**; 9.0% (5.3–11.4); 98% mended, 2% helped |
+| Soldier, once | **0**; 0% in 8 | never reached; 0% in each of 39 fights lost |
+| Veteran, once | **0**; 0% in 8 | never reached; 0% in 35 |
+| Soldier, stands | **0**; 0% in 8 | never reached; 0% in 39 |
+| Soldier, back | **0**; 0% in 8 | **0**; 0% in 8 (the squad wins it without him) |
 
-And the eight bodies fighting, as before (passes of 8 at the Gate / the Warden; what their
-work was made of at the Gate): Brute 8 / 6 of 6 (63% fought, 35% guarded, 2% helped), Soldier
-8 / 7 of 7 (57, 40, 3), Thief 8 / 7 of 7 (46, 52, 1), Whelp 8 / 8 (72, 27, 1), Sorceress 8 / 8
-(all fought), Huntress 8 / 7 of 7 (all fought), Veteran 7 / 8 (all fought), Elder 8 / 8 (all
-fought; at the Warden 5% of her work is mending). Nobody who passed before fails now.
+Two people of one party, each with that squad: the one measured, and a blade (the preset)
+who fights:
 
-What the table says, and what it does not:
+| Who | The Gate | The Warden |
+|---|---|---|
+| Soldier, tanks | **5**; 1.4% (0–3.9) | **6 of 6** judged; 6.9% (5.2–7.3); 2 runs not won |
+| Veteran, tanks | **7**; 8.5% (0–35.1) | **8**; 5.7% (2.5–7.6) |
+| Elder, mends | **7**; 5.4% (0.7–9.7) | **8**; 4.2% (1.6–5.9) |
+| Soldier, once | **0**; 0% in 8 | **0**; 0% in 8 |
+| Soldier, stands | **0**; 0% in 7 | never judged; 0% in 12 fights lost |
+| Soldier, back | **0**; 0% in 8 | **0**; 0% in 8 |
+
+And the eight bodies fighting, alone with the squad (passes of 8 at the Gate / the Warden;
+what their work was made of at the Gate: fought, guarded, mended, helped): Brute 8 / 8 (63,
+35, 0, 2%), Soldier 8 / 8 (57, 40, 0, 3), Thief 8 / 7 of 7 (46, 52, 0, 1), Whelp 8 / 8 (72,
+27, 0, 1), Sorceress 8 / 8 (95, 5, 0, 0), Huntress 8 / 8 (all fought), Veteran 8 / 8 (99, 0,
+0, 1), Elder 8 / 8 (80, 0, 19, 1). Their lowest parts are 2.5% at the Gate (the Elder) and
+7.0% at the Warden (the Huntress); the Warden falls in 106 to 163 s (medians by body).
+
+What the tables say, and what they do not:
 
 - **A body that does not act earns nothing**, in the fight or out of it, and one press earns
-  nothing: 0 in every one of 80 fights judged.
-- **A tank that only guards passes the Gate** (8 and 7 of 8). The Veteran's one miss: a Gate
-  where the shield-bearer never turned on him.
-- **At the Warden the pure tanks' fights are not won.** A new character who only guards, in
-  front of the Warden, costs its squad the fight: in the runs watched the lent mender's
-  healing goes to the commander too, the ironclad dies after three to five minutes, and the
-  Warden is left with a few per cent of his health. That is the fight and the squad's minds,
-  not the measure: at the end of those fourteen unfinished fights the tank's part of its
-  party's work was at or above 1% in eleven (the Soldier 0 to 23.6%, the Veteran 0 to 5.4%),
-  and the one that was won passed. So the criterion "a pure tank passes the Warden in 7 of
-  8" is **not shown**: 1 of 1, and 14 without a verdict.
-- **A healer that only heals passes where there is something to heal**: the Warden, 8 of 8.
-  At the Gate, 3 of 8: the fight lasts about twenty seconds, the shield-bearer's blows are
-  mostly blocked, and what is left the lent mender has mended before her dart lands; healing
-  that was not needed is not counted, as decided. The criterion "a pure healer passes the
-  Gate in 7 of 8" is **not met** by this bot beside this squad.
+  nothing: 0 in 185 of the 186 fights judged of those manners (all four rooms, both tables)
+  and in every one of the 133 lost. The one: a Veteran whose single press parried a blow in
+  the Hall, and the parry struck back (1.3%, four fifths of it fought: damage dealt is a part
+  under any rule; the Hall asks nothing).
+- **A healer that only heals passes**: 8 and 8 of 8 beside her squad, 7 and 8 beside another
+  person as well.
+- **A tank that only guards passes the Gate beside its squad** (8 and 7 of 8), and **the
+  Warden where the fight is won** (the Veteran 8 of 8 and the Soldier 6 of 6 beside a second
+  person who fights).
+- **Alone with the lent squad, a pure tank's Warden is not won**: a new character who never
+  strikes leaves the squad a fighter short, the ironclad falls after three to five minutes
+  and the Warden stands with a few per cent of his health. That is the fight, whose numbers
+  are frozen, and the squad's minds, not the measure: when those fights were lost the tank's
+  part was at or above 1% in 23 of 27 (the Soldier) and 26 of 31 (the Veteran); the rest
+  ended before the Warden had turned on him. So "a pure tank passes the Warden in 7 of 8"
+  is shown beside a person who fights and **not shown** for one person and the lent squad
+  (1 of 1).
+- **The Soldier who only guards, beside a person who fights, misses the Gate in 3 of 8**:
+  the shield-bearer never turns on him. He has no taunt; a creature's eye is held by damage,
+  by a taunt and by a shield its blows have already landed on (`gm-ai/src/creature.rs`), and
+  blows nobody aimed at him are not his. The Veteran, who has the bellow, is at 7 of 8 in the
+  same place. A guard held where nothing swings at it is not counted, by the rule as decided.
 
 **The window** (the Gate alone, 8 seeds, tanks and the one press; the share of the blows aimed
-at the tank that counted, median):
+at the tank that counted, median; the Veteran's Gate was judged within the measure's 150 s in
+7 runs):
 
 | Gap | Sustain | Soldier (holds a shield) | Veteran (parries, and bellows) | One press |
 |---|---|---|---|---|
-| 1 s | 2 s | 83% | 0% (1 of 7 passes) | 0 |
+| 1 s | 2 s | 83% | 0% (passes 1 of 7) | 0 |
 | 2 s | 2 s | 83% | 71% (6 of 7) | 0 |
 | **4 s** | **2 s** | 83% | 82% (6 of 7) | 0 |
-| 8 s | 2 s | 83% | 82% | 0 |
-| 4 s | 0.5, 1 and 4 s | 83% | 82% | 0 |
+| 8 s | 2 s | 83% | 82% (5 of 7: the squad's guarded blows grow too) | 0 |
+| 4 s | 0.5 and 4 s | 83% | 82% | 0 |
 
 A gap of 1 s drops a tank that parries (a press every 0.7 s, a missed parry's recovery
 between); 2 s keeps most of him, 4 s all that 8 s keeps. The sustain made no difference
 between half a second and four for these bots: one press is a parry's window, a third of a
-second; 2 s is above one skill's script as well. The sixth that never counts are the blows
-that land before the streak has begun or in the seconds a body lies dead.
+second; 2 s is above one skill's script as well. The blows that never count are those that
+land before the streak has begun.
 
 **The loot's share** reads the same measure. For one person and a squad nothing moves: there
 is one member, and it is given everything. Among people, the blows aimed at a member who did

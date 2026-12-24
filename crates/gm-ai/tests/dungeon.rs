@@ -379,13 +379,14 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
             commander: "blade",
             fights: true,
             stands: false,
+            manner: Default::default(),
             seed,
             max_secs: 600,
             boss_health: None,
             tune: None,
             split: true,
             verbose: std::env::var("GM_VERBOSE").is_ok(),
-            ally: Some(common::Ally {
+            ally: Some(Ally {
                 commander: "blade",
                 squad: &REFERENCE,
                 party: true,

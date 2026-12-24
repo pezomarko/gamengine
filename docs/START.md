@@ -262,6 +262,23 @@ After it the map points at what the world offers next: the arena, the smith, hir
     (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
     guard counts right now), and what the part was made of on the result. A client does not
     work it out from the hits it sees.
+  - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
+    COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
+    of 8 at the Gate and at the Warden:
+
+    | Who | Beside the lent squad | Beside a second person who fights, and both squads |
+    |---|---|---|
+    | The Elder, mending and cleansing only | 8 and 8 | 7 and 8 |
+    | The Veteran, guarding and bellowing only | 7; the Warden's fight is never won | 7 and 8 |
+    | The Soldier, guarding only | 8; the Warden 1 of 1, 7 runs never won | 5; the Warden 6 of 6 |
+    | One press of the guard, then nothing | 0; never reaches the Warden | 0 and 0 |
+    | Standing in the fight | 0; never reaches the Warden | 0; never judged at the Warden |
+    | Standing back | 0 and 0 | 0 and 0 |
+
+    A new character that never strikes loses the Warden with the lent squad alone: the squad is
+    a fighter short. Where that fight was lost the tank's part was above what is asked in 49 of
+    58. The Soldier has no taunt, and beside a person who fights the Gate's shield-bearer does
+    not always turn on him: a guard nothing swings at is not counted.
   - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
     at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
     "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
