@@ -1060,7 +1060,7 @@ async fn the_weapon_switched_to_is_what_everyone_sees_in_the_hand() {
     let gunner = Someone::new(town.hub_addr, &town.hub_cert, "Gunner", "musketeer").await;
     let watcher = Someone::new(town.hub_addr, &town.hub_cert, "Watcher", "blade").await;
     // The pistol is the musketeer's second move, the ladder's to open (SKILLS.md 5).
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(gunner.character, step, &zone, 0)
@@ -1148,7 +1148,7 @@ async fn carry_a_musket(town: &Town, who: &Someone) -> i64 {
                 .unwrap();
         }
     }
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(who.character, step, &zone, 0)
@@ -1733,8 +1733,8 @@ async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing
     let _one_at_a_time = DATABASE.lock().await;
     let town = stand_up(&url, true).await;
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
-    // (The body's trick is the ladder's to open, SKILLS.md 5.)
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    // (The Second move and the Weapon skill are the ladder's to open, SKILLS.md 5.)
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(mage.character, step, &zone, 0)

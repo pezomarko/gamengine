@@ -1,41 +1,44 @@
-//! The screens between starting the client and playing (CLIENT.md 4.1 to 4.3): log in, pick
-//! or make a character, enter. One state machine asks the hub and waits for its answers; a
-//! command line that already named the account and the character is the same machine with
-//! nobody clicking (`Auto`), so a gate that enters by command line runs what a person
-//! clicks through.
+//! The screens between starting the client and playing (CLIENT.md 4.1 to 4.4): the title
+//! and the login, creation in three steps (who are you, how do you play, your name), the
+//! account's characters, entering. One state machine asks the hub and waits for its
+//! answers; a command line that already named the account and the character is the same
+//! machine with nobody clicking (`Auto`), so a gate that enters by command line runs what
+//! a person clicks through.
 
 use crate::id;
 use gm_core::build::{Build, ContentPack};
-use gm_core::tick::TickRate;
-use gm_core::vocab::ArchetypeFrame;
+use gm_core::vocab::{ArchetypeFrame, Mode};
 use gm_hub_proto::player::{PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
-    BuildChoice, CharacterId, CharacterSummary, HubError, LocationSummary,
-    MAX_CHARACTERS_PER_ACCOUNT, PLACES, SessionId, ZoneTicket,
+    BodyChoice, BuildChoice, CharacterId, CharacterSummary, HubError, LocationSummary,
+    MAX_CHARACTERS_PER_ACCOUNT, NameAnswer, PLACES, SessionId, ZoneTicket,
 };
 use gm_model::ModelId;
+use gm_words::{W, say, w};
 use web_time::{Duration, Instant};
 
-use crate::character::{creation_editor, editor_height, panel_width, verdict};
 use crate::hub::{Account, Answer, HubApi, Pending, RpcError};
-use crate::showcase::{self, Shown};
-use crate::ui::{self, Canvas, Column, Field, Key, Rect, Ui};
-use gm_core::matrix::Attributes;
-use gm_core::vocab::Mode;
-use gm_hub_proto::protocol::BodyChoice;
+use crate::ui::{self, Canvas, Field, Id, Ink, Key, Rect, Style, Ui};
 
 mod words;
 pub use words::*;
 mod create;
 mod login;
+mod name;
 mod roster;
 mod session;
+mod stage;
+mod style;
+pub use stage::Looks;
 
 /// A zone takes a moment to put a character away after it left (its last save): an entry
 /// the hub refuses as `Busy`, and a list that still shows the character in its zone, are
 /// asked for again this often, this many times.
 const RETRY_EVERY: Duration = Duration::from_millis(if cfg!(test) { 5 } else { 1000 });
 const RETRIES: u32 = 20;
+
+/// A name is asked about this long after its last letter was typed (leads/ui.md 3.3).
+const NAME_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 400 });
 
 /// The widest panel of these screens, in units (pixels at scale 1).
 pub const PANEL_UNITS: f32 = 340.0;
@@ -55,24 +58,43 @@ pub struct Auto {
     pub zone: String,
 }
 
+/// A step of creation (START.md 3): what a newcomer can judge, in the order asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CreateStep {
+    Body,
+    Style,
+    Name,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Login,
     Characters,
-    NewCharacter,
-    /// The new character's points, elements and spells (BODIES.md 3.5), after its body.
-    NewBuild,
+    /// A new character: one state, three steps; what was chosen is kept between them.
+    Create(CreateStep),
     Entering,
 }
 
 impl Screen {
+    /// The backdrop's camera behind it (`gm_camera`'s `name`, BUILDING.md "Maps"): the
+    /// title's road, and the view of the stage a shown body stands on. (The seam with
+    /// the title scene, `app/backdrop.rs`, which reads it once that scene is in.)
+    #[allow(dead_code)]
+    pub fn view(self) -> &'static str {
+        match self {
+            Screen::Login => "title",
+            Screen::Characters | Screen::Create(_) | Screen::Entering => "creation",
+        }
+    }
+
     /// The name a UI script waits for (CLIENT.md 9).
     pub fn name(self) -> &'static str {
         match self {
             Screen::Login => "login",
             Screen::Characters => "characters",
-            Screen::NewCharacter => "new character",
-            Screen::NewBuild => "new build",
+            Screen::Create(CreateStep::Body) => "create body",
+            Screen::Create(CreateStep::Style) => "create style",
+            Screen::Create(CreateStep::Name) => "create name",
             Screen::Entering => "entering",
         }
     }
@@ -107,6 +129,21 @@ pub enum Action {
     Failed(String),
 }
 
+/// What is known of the name being typed: the hub's word on it, and the question that is
+/// on its way.
+#[derive(Default)]
+struct NameCheck {
+    /// The name as it stood last frame, and when it last changed.
+    seen: String,
+    changed: Option<Instant>,
+    /// The name the hub answered about, and its answer.
+    answered: Option<(String, NameAnswer)>,
+    /// The name being asked about.
+    asking: Option<(String, Pending<Answer>)>,
+    /// A name the hub would not be asked about again (it was busy, or did not answer).
+    unasked: String,
+}
+
 pub struct Front {
     hub: Box<dyn HubApi>,
     pub screen: Screen,
@@ -119,11 +156,11 @@ pub struct Front {
     notice: String,
     /// What it says instead while the hub is being asked something a person waits for.
     busy: &'static str,
-    // The login form.
+    // The login form: which tab (0 log in, 1 a new account), and what was typed.
     email: String,
     password: String,
     again: String,
-    registering: bool,
+    tab: usize,
     /// The passwords are shown as typed (a long one cannot be typed blind twice).
     show: bool,
     // The account's characters and the one picked.
@@ -132,23 +169,27 @@ pub struct Front {
     /// The character to pick once the list is here: the one played last.
     prefer: String,
     content: Option<ContentPack>,
-    /// What each preset is, in the content's order.
-    blurbs: Vec<String>,
     /// When the content was last asked for: it is asked again while it is missing.
     content_asked: Option<Instant>,
-    // The new character's form: its name, the body picked (an index into the
-    // content's bodies) and the build drafted on it (BODIES.md 3.5).
+    // The new character: the body picked (an index into the content's bodies), the style
+    // picked (`None`: the body's own suggestion), its name.
+    body: usize,
+    style: Option<Mode>,
     name: String,
-    archetype: usize,
+    check: NameCheck,
+    /// The body on the stage (CLIENT.md 4.3): the picked body's suggested build in the
+    /// picked style, what it starts with in its hands, and what both were made for.
     draft: Option<Build>,
-    /// The kit's row picked in the selector, whose words are read (CLIENT.md 4.2).
-    ability_at: usize,
+    wears: [String; PLACES],
+    dressed: Option<(usize, Mode)>,
+    /// Fingers were seen (WEB.md 3.5): Classic is offered first.
+    touch: bool,
     /// The zone being entered, for the screen that says so.
     entering: String,
 }
 
-/// What the selector draws (CLIENT.md 4.2): the build, the model worn and the templates
-/// worn in the three places (`None` for an archetype: nothing yet).
+/// What the stage draws (CLIENT.md 4.2): the build, the model worn and the templates
+/// worn in the places.
 pub type Doll<'a> = (&'a Build, Option<ModelId>, Option<&'a [String; PLACES]>);
 
 impl Front {
@@ -167,18 +208,21 @@ impl Front {
             email,
             password: String::new(),
             again: String::new(),
-            registering: false,
+            tab: 0,
             show: false,
             characters: Vec::new(),
             picked: 0,
             prefer,
             content: None,
-            blurbs: Vec::new(),
             content_asked: None,
+            body: 0,
+            style: None,
             name: String::new(),
-            archetype: 0,
+            check: NameCheck::default(),
             draft: None,
-            ability_at: 0,
+            wears: Default::default(),
+            dressed: None,
+            touch: false,
             entering: String::new(),
         };
         if let Some(auto) = auto {
@@ -209,21 +253,25 @@ impl Front {
     /// One frame: the hub's answer if it came, then the screen (drawn in every frame: a
     /// click that falls into the frame of an answer is not lost). `ui` was begun for
     /// `self.screen.name()`. What the answer asks of the app, then what the screen does.
-    pub fn frame<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> [Action; 2] {
+    pub fn frame<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, looks: Looks<'_>) -> [Action; 2] {
         let answered = self.poll();
+        self.touch = ui.touch;
         // Nobody is clicking: say what is being waited for and draw no form.
         if self.auto.is_some() && self.screen != Screen::Entering {
-            let s = ui.scale;
-            let panel = Rect::centred(ui.size(), 200.0 * s, ui.panel_height(ui.line(), true));
-            let inner = ui.panel(panel, "gamengine");
-            ui.label(inner.x, inner.y, 0.0, ui::FAINT, self.busy);
+            let words = if self.busy.is_empty() {
+                w(W::UiLoginConnecting)
+            } else {
+                self.busy
+            };
+            said(ui, words);
             return [answered, Action::None];
         }
         let clicked = match self.screen {
             Screen::Login => self.login(ui),
-            Screen::Characters => self.characters(ui),
-            Screen::NewCharacter => self.new_character(ui),
-            Screen::NewBuild => self.new_build(ui),
+            Screen::Characters => self.characters(ui, looks),
+            Screen::Create(CreateStep::Body) => self.create_body(ui, looks),
+            Screen::Create(CreateStep::Style) => self.create_style(ui, looks),
+            Screen::Create(CreateStep::Name) => self.create_name(ui, looks),
             Screen::Entering => self.entering(ui),
         };
         [answered, clicked]
@@ -234,15 +282,16 @@ impl Front {
         self.content.as_ref()
     }
 
-    /// The build the selector shows this frame (CLIENT.md 4.2), for the body the app
-    /// draws into it: a character's, with the model it wears, or an archetype's.
+    /// The build the stage shows this frame (CLIENT.md 4.2), for the body the app draws
+    /// into it: a character's, with the model and the things it wears, or the body being
+    /// made, with what it will arrive holding.
     pub fn shown(&self) -> Option<Doll<'_>> {
         match self.screen {
             Screen::Characters => self
                 .characters
                 .get(self.picked)
                 .map(|c| (&c.build, c.model, Some(&c.worn))),
-            Screen::NewCharacter | Screen::NewBuild => self.draft.as_ref().map(|b| (b, None, None)),
+            Screen::Create(_) => self.draft.as_ref().map(|b| (b, None, Some(&self.wears))),
             _ => None,
         }
     }
@@ -255,34 +304,73 @@ impl Front {
             Some((Step::Characters, _)) => {
                 matches!(self.retry, Some((_, Step::Characters, _, _)))
             }
-            // The archetypes are fetched behind the characters' screen as well.
+            // The bodies are fetched behind the characters' screen as well.
             Some((Step::Content, _)) => true,
             _ => false,
         };
         (self.wait.is_some() && !behind) || matches!(self.retry, Some((_, Step::Enter, _, _)))
     }
 
-    /// The line under a screen's fields: what is being asked, else the last refusal.
-    /// Drawn after the screen's buttons were handled, so that it is never a frame late.
-    fn notice_line<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
+    /// Why a button that asks the hub is off just now, if it is.
+    fn busy_reason(&self) -> Option<&'static str> {
+        self.waiting().then_some(if self.busy.is_empty() {
+            w(W::UiLoginAsking)
+        } else {
+            self.busy
+        })
+    }
+
+    /// The line under a screen's fields: what is being asked, else the last refusal, as
+    /// a sentence in `r` (CLIENT.md 4.1: never a toast). Drawn after the screen's buttons
+    /// were handled, so that it is never a frame late. Returns its height.
+    fn notice_line<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
         if self.waiting() && !self.busy.is_empty() {
-            ui.paragraph(r, ui::FAINT, self.busy);
+            stage::para(ui, Style::Text, Ink::Dim, r, self.busy)
         } else if !self.notice.is_empty() {
-            ui.paragraph(r, ui::WARN, &self.notice);
+            stage::para(ui, Style::Text, Ink::Bad, r, &self.notice)
+        } else {
+            0.0
+        }
+    }
+
+    /// The control style a new character would play in: the one picked, else the body's
+    /// own suggestion; on a touch device Classic, which fingers can play (START.md 4).
+    fn style_now(&self) -> Mode {
+        let suggested = || {
+            self.content
+                .as_ref()
+                .and_then(|p| p.bodies.get(self.body))
+                .map_or(Mode::Action, |b| b.mode)
+        };
+        match self.style {
+            Some(mode) => mode,
+            None if self.touch => Mode::Rpg,
+            None => suggested(),
         }
     }
 
     fn entering<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
         let s = ui.scale;
-        let gap = 6.0 * s;
-        let inner = ui.line() + gap + ui.button_height();
-        let panel = Rect::centred(ui.size(), 200.0 * s, ui.panel_height(inner, true));
-        let inner = ui.panel(panel, &format!("entering {}", self.entering));
-        let mut col = Column::new(inner, gap);
-        let line = col.take(ui.line());
-        ui.label(line.x, line.y, line.w, ui::FAINT, "waiting for the zone");
-        let row = ui.buttons(col.take(ui.button_height()), &["Cancel"]);
-        if ui.button(id!("front.cancel"), row[0], "Cancel") || ui.key(Key::Escape) {
+        // Where to, once the hub has said: a new character is on its way before that.
+        let words = if self.entering.is_empty() {
+            w(W::UiLoginWayIn).to_string()
+        } else {
+            let (_, the) = crate::words::place(&self.entering);
+            say(W::UiLoginEntering, &[("the", the.into())])
+        };
+        let cancel = w(W::UiLoginCancel);
+        let wide = (ui.measure(Style::Head, &words) + 32.0 * s).max(200.0 * s);
+        let high = ui.line_of(Style::Head) + ui.button_height() + 30.0 * s;
+        let inner = ui.plate(Rect::centred(ui.size(), wide, high));
+        stage::centred(ui, Style::Head, Ink::Bone, inner, &words);
+        let bw = ui.measure(Style::Text, cancel) + 24.0 * s;
+        let at = Rect::new(
+            (inner.x + (inner.w - bw) * 0.5).round(),
+            inner.y + inner.h - ui.button_height(),
+            bw,
+            ui.button_height(),
+        );
+        if ui.button(id!("front.cancel"), at, cancel) || ui.key(Key::Escape) {
             // Whoever cancels is a person: from here they choose.
             self.auto = None;
             self.back_to_characters("");
@@ -290,6 +378,18 @@ impl Front {
         }
         Action::None
     }
+}
+
+/// One line on a plate in the middle of the frame: what is being waited for.
+fn said<C: Canvas>(ui: &mut Ui<'_, C>, words: &str) {
+    let s = ui.scale;
+    let wide = (ui.measure(Style::Text, words) + 32.0 * s).max(200.0 * s);
+    let inner = ui.plate(Rect::centred(
+        ui.size(),
+        wide,
+        ui.line_of(Style::Text) + 18.0 * s,
+    ));
+    stage::centred(ui, Style::Text, Ink::Dim, inner, words);
 }
 
 #[cfg(test)]

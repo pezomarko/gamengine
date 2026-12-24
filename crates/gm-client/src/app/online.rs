@@ -701,12 +701,9 @@ impl App {
                 }
             }
             FromZone::OrderRefused(why) => self.refused("order", &why),
-            FromZone::Encounter { name, state } => {
-                self.hud_encounter(&name, state);
-                self.on_encounter(name, state)
-            }
-            FromZone::Journey(journey) => self.hud_journey(journey),
+            FromZone::Encounter { name, state } => self.on_encounter(name, state),
             FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
+            FromZone::TrialResult(result) => self.hud_trial_result(&result),
             FromZone::Loot {
                 encounter,
                 items,
@@ -719,6 +716,11 @@ impl App {
                 ..
             } => self.on_trial(name, passed, detail),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
+            // What the world shows of it (the arena's gate), then what the HUD does.
+            FromZone::Journey(journey) => {
+                self.on_journey(&journey);
+                self.hud_journey(journey)
+            }
             FromZone::Stalls(stalls) => {
                 if let Some(o) = self.online.as_mut() {
                     o.stalls = stalls;
@@ -762,7 +764,6 @@ impl App {
                 target,
                 amount,
             } => {
-                self.hud_healed(source, target, amount);
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
@@ -781,6 +782,20 @@ impl App {
             // (Not printed: the words for every message of the zone's would be
             // carried by every browser for this one line.)
             _ => log::debug!("a message of the zone's this client has no use for"),
+        }
+    }
+
+    /// Where the character stands on its journey, as the zone says on arrival and after
+    /// each change (START.md 5). What the world shows of it (LOOK.md 16: a prop's `when`):
+    /// the arena asks for the rite, so its gate stands open to the bound and chained to
+    /// everybody else.
+    fn on_journey(&mut self, journey: &gm_net::control::Journey) {
+        if let Some(a) = &mut self.active {
+            a.renderer.scenery.open = if journey.bound {
+                vec!["arena".to_string()]
+            } else {
+                Vec::new()
+            };
         }
     }
 
@@ -1331,7 +1346,7 @@ impl App {
             .as_ref()
             .and_then(|o| o.client.as_ref())
             .map(|c| c.my_id);
-        let matchup = self.hud_hit(attacker, target, amount, absorbed);
+        let matchup = self.hud_hit(attacker, target, amount);
         if me == Some(target) {
             return;
         }

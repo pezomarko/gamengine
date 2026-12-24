@@ -5,14 +5,14 @@ step log in
 wait screen login
 field #login.account
 type {EMAIL}
-field password
+field #login.password
 type {PASSWORD}
-click "Log in"
+click #login.submit
 wait screen characters
 pointer 4 4
 wait frames 3
 shot 70-characters-after-the-rite
-click Play
+click #roster.play
 wait screen game
 expect #game.zone says "Town"
 sleep 1

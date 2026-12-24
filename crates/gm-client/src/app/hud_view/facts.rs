@@ -410,7 +410,7 @@ fn target_facts(
             .collect()
     };
     let mine = o.client.as_ref().map_or(0, |c| c.my_id);
-    let friend = matches!(App::whose_side(o, mine, t.id), Whose::Own | Whose::Party);
+    let friend = App::of_own_side(o, mine, t.id);
     TargetFacts {
         name: name_of(o, t.id),
         health: t.health.zip(def.map(|d| d.health)),
@@ -514,9 +514,11 @@ fn tracker_facts(
         });
     };
     let trial = pack.trials.iter().find(|t| t.key == stage.trial);
+    // The own part: the zone's number for this stage's trial (its last fight's verdict,
+    // until the zone says it while a fight runs), where the trial asks for one.
     let share = trial
-        .filter(|t| t.own > 0 && o.hud.tally.encounter.as_deref() == Some(t.encounter.as_str()))
-        .map(|t| (o.hud.tally.part().unwrap_or(0), t.own));
+        .filter(|t| t.own > 0)
+        .and_then(|t| Some((o.hud.part_of(&t.key)?, t.own)));
     Some(TrackerFacts {
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)

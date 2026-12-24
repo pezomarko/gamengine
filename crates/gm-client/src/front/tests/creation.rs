@@ -1,0 +1,579 @@
+//! Creation in three steps (CLIENT.md 4.3): what each step says and asks, and what Begin
+//! sends.
+
+use super::*;
+
+/// A person with a new account, at the first step of creation.
+fn newcomer(then: Vec<Answer>) -> Run {
+    Run::logged_in(Vec::new(), then)
+}
+
+fn made(id: i64, name: &str) -> Answer {
+    Ok(PlayerResponse::Character(character(id, name, None)))
+}
+
+#[test]
+fn every_step_opens_with_its_lead_button_lit() {
+    let mut run = newcomer(vec![free()]);
+    // Who are you? A body is picked as the screen opens, and Next leads on.
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.on("create.next"), "{}", run.state.dump());
+    assert!(run.says("#create.body.brute picked"));
+    assert_eq!(run.state.focus(), Some("create.next"));
+    run.tidy();
+    // How do you play? The body's own style is picked, and Next leads on.
+    assert_eq!(run.key(Key::Enter), Action::None);
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Style));
+    assert!(run.on("create.next"), "{}", run.state.dump());
+    assert!(run.says("#create.style.action picked"));
+    run.tidy();
+    // Your name: the field has the keyboard, and Begin is lit; pressed without a name
+    // it says what is missing.
+    run.key(Key::Enter);
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Name));
+    assert!(run.on("create.begin"), "{}", run.state.dump());
+    assert_eq!(run.state.focus(), Some("create.name"));
+    run.tidy();
+    run.click("#create.begin");
+    assert!(run.says("Type a name first."), "{:?}", run.said());
+    assert!(
+        run.hub
+            .asked()
+            .iter()
+            .all(|r| !matches!(r, PlayerRequest::CreateCharacter { .. }))
+    );
+}
+
+#[test]
+fn back_and_next_keep_what_was_chosen_and_escape_is_back() {
+    let mut run = newcomer(vec![free()]);
+    run.click("#create.body.elder");
+    assert!(run.says("#create.body.elder picked"));
+    // (A click on a face gives the keyboard back to Next: Enter leads on.)
+    assert_eq!(run.state.focus(), Some("create.next"));
+    run.key(Key::Enter);
+    // The elder's own style is Classic; another is picked.
+    assert!(run.says("#create.style.rpg picked"), "{}", run.state.dump());
+    run.click("#create.style.fps");
+    assert!(run.says("#create.style.fps picked"));
+    run.click("#create.next");
+    run.field("#create.name", "Vesna");
+    run.settle();
+    // Back twice, by the button and by Escape: everything is as it was left.
+    run.click("#create.back");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Style));
+    assert!(run.says("#create.style.fps picked"));
+    run.key(Key::Escape);
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.says("#create.body.elder picked"));
+    run.click("#create.next");
+    run.click("#create.next");
+    assert!(run.says("Name: Vesna"), "{:?}", run.said());
+    // An account with no character has nowhere to go back to from the first step but
+    // out: Escape does nothing there, and the button logs out.
+    run.key(Key::Escape);
+    run.key(Key::Escape);
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    run.key(Key::Escape);
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.says("no #create.back"));
+    run.hub.then(Ok(PlayerResponse::Ok));
+    assert_eq!(run.click("#create.log_out"), Action::Session(None));
+    assert_eq!(run.front.screen, Screen::Login);
+}
+
+#[test]
+fn the_body_step_says_who_in_words_and_no_number() {
+    let mut run = newcomer(vec![]);
+    let pack = pack();
+    for (i, body) in pack.bodies.iter().enumerate() {
+        if i > 0 {
+            run.key(Key::Right);
+        }
+        assert!(
+            run.says(&format!("#create.body.{} picked", body.key)),
+            "{}",
+            run.state.dump()
+        );
+        // Its name, what it holds by the table's names, its own skill.
+        let weapon = crate::words::item_name(&body.start.weapon);
+        let skill = &pack.abilities[body.skill as usize];
+        let skill = crate::words::ability_name(&skill.key, &skill.ability.name);
+        for says in [body.name.clone(), weapon, format!("Body skill: {skill}")] {
+            assert!(
+                run.says(&says),
+                "{}: {says:?} not in {:?}",
+                body.key,
+                run.said()
+            );
+        }
+        if !body.start.off.is_empty() {
+            let off = crate::words::item_name(&body.start.off);
+            assert!(run.says(&off), "{}: {off:?}", body.key);
+        }
+        // Five attributes by their names, each with its pips from the floor.
+        for (key, floor) in ["str", "agi", "con", "int", "spr"]
+            .iter()
+            .zip(body.floors.as_array())
+        {
+            let name = gm_words::find("attribute", key, "name").unwrap();
+            assert!(run.says(name), "{name}");
+            let pips = format!("pips/{}/5", stage::pips_of(floor));
+            assert!(run.state.shows_image(&pips), "{}: {pips}", body.key);
+        }
+        // No number of the engine, no frame, no group, no style on this step.
+        for seen in &run.state.seen {
+            let text = seen.text.as_str();
+            // (The steps at the top are numbered, and a picture's key is no word.)
+            let step = seen
+                .id
+                .as_ref()
+                .is_some_and(|id| id.as_str().starts_with("create.steps"));
+            let bare = step || text.starts_with("pips/");
+            assert!(
+                bare || !text.chars().any(|c| c.is_ascii_digit()),
+                "{}: a number on the body step: {text:?}",
+                body.key
+            );
+            for word in ["colossus", "infiltrator", "melee", "Action", "Classic"] {
+                assert!(!text.contains(word), "{}: {text:?}", body.key);
+            }
+        }
+        run.tidy();
+    }
+    // Round the end, and back by the other arrow.
+    run.key(Key::Right);
+    assert!(run.says("#create.body.brute picked"));
+    run.key(Key::Left);
+    assert!(run.says("#create.body.thief picked"));
+}
+
+#[test]
+fn pips_follow_the_floors() {
+    let lit: Vec<usize> = (3..=9).map(stage::pips_of).collect();
+    assert_eq!(lit, [1, 2, 3, 3, 4, 4, 5]);
+    assert_eq!(stage::level(1), "Weak");
+    assert_eq!(stage::level(5), "Great");
+}
+
+/// What a new character wears and carries, as the hub's grant gives it
+/// (`gm-hub/tests/starter.rs`, `TABLE`, whose rows these are): in the plain styles the
+/// body's own things in its hands; in First Person its own weapon where that shoots,
+/// else the musket, and the other one carried.
+const GRANTED: [Granted; 8] = [
+    ("brute", &["greataxe"], &["musket"], &["greataxe"]),
+    ("veteran", &["crossbow"], &["crossbow"], &["musket"]),
+    (
+        "soldier",
+        &["sword", "shield"],
+        &["musket", "shield"],
+        &["sword"],
+    ),
+    ("huntress", &["bow"], &["bow"], &["musket"]),
+    ("sorceress", &["staff"], &["staff"], &["musket"]),
+    ("elder", &["wand", "focus"], &["wand", "focus"], &["musket"]),
+    ("whelp", &["spear"], &["musket"], &["spear"]),
+    ("thief", &["dagger"], &["musket"], &["dagger"]),
+];
+
+/// A body's key, what it holds in the plain styles, what it holds in First Person, and
+/// what it then carries and does not hold.
+type Granted = (
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+#[test]
+fn what_a_body_arrives_with_is_what_the_hub_grants() {
+    let pack = pack();
+    assert_eq!(pack.bodies.len(), GRANTED.len());
+    for (key, plain, gun, carried) in GRANTED {
+        let body = &pack.bodies[pack.body(key).expect(key) as usize];
+        for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            let a = MANIFEST.with(|m| Arrival::of(&pack, body, mode, Looks(Some(m))));
+            let held: Vec<&str> = [a.hand.as_str(), a.off.as_str()]
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .collect();
+            let fps = mode == Mode::Fps;
+            assert_eq!(held, if fps { gun } else { plain }, "{key} in {mode:?}");
+            let none: &[&str] = &[];
+            assert_eq!(
+                a.carried,
+                if fps { carried } else { none },
+                "{key} in {mode:?}"
+            );
+            assert_eq!(a.kits, Some(("kit".into(), 3)));
+            assert_eq!(
+                a.shot,
+                fps.then(|| ("ball".into(), 30)),
+                "{key} in {mode:?}"
+            );
+            assert_eq!(a.purse, 20);
+        }
+    }
+}
+
+/// The cards say what `BodyDef::start` and the pack's `start` say, by the table's names:
+/// another purse, another count of bandages and of shot are another card.
+#[test]
+fn the_cards_read_the_start_from_the_pack() {
+    let mut served = pack();
+    served.start.purse = 55;
+    served.start.kits = 4;
+    served.start.fps_rounds = 12;
+    let mut run = Run::new(
+        None,
+        vec![
+            session(),
+            Ok(PlayerResponse::Characters(Vec::new())),
+            Ok(PlayerResponse::Content {
+                pack: served,
+                blurbs: Vec::new(),
+            }),
+            free(),
+        ],
+    );
+    run.log_in();
+    run.click("#create.body.soldier");
+    run.click("#create.next");
+    // The three cards: what is in hand in each style, and where the other thing is.
+    for says in [
+        "In hand: Sword and Shield.",
+        "In hand: Musket and Shield.",
+        "These hands take only what shoots: your Sword waits in your inventory, with Musket Ball ×12.",
+    ] {
+        assert!(run.reads(says), "{says:?} not in {:?}", run.said());
+    }
+    run.click("#create.style.fps");
+    run.click("#create.next");
+    for says in [
+        "Musket",
+        "Shield",
+        "Sword",
+        "Bandage ×4",
+        "Musket Ball ×12",
+        "55 silver",
+    ] {
+        assert!(run.says(says), "{says:?} not in {:?}", run.said());
+    }
+    run.tidy();
+    // In a plain style: no firearm, no shot.
+    run.click("#create.back");
+    run.click("#create.style.rpg");
+    run.click("#create.next");
+    assert!(!run.says("Musket"), "{:?}", run.said());
+    assert!(run.says("Bandage ×4") && run.says("55 silver"));
+}
+
+#[test]
+fn the_body_on_the_stage_wears_what_the_picked_body_and_style_start_with() {
+    let mut run = newcomer(vec![]);
+    let hands = |run: &Run| {
+        let (build, _, worn) = run.front.shown().expect("a body is shown");
+        let worn = worn.expect("with what it wears");
+        (build.body, build.mode, worn[0].clone(), worn[1].clone())
+    };
+    run.click("#create.body.soldier");
+    let soldier = pack().body("soldier");
+    assert_eq!(
+        hands(&run),
+        (soldier, Mode::Action, "sword".into(), "shield".into())
+    );
+    // First Person puts the musket in the hand; going back takes it out again.
+    run.click("#create.next");
+    run.click("#create.style.fps");
+    run.click("#create.back");
+    assert_eq!(
+        hands(&run),
+        (soldier, Mode::Fps, "musket".into(), "shield".into())
+    );
+    run.click("#create.next");
+    run.click("#create.style.action");
+    run.click("#create.back");
+    assert_eq!(
+        hands(&run),
+        (soldier, Mode::Action, "sword".into(), "shield".into())
+    );
+    // Another body: its own things, and nothing of the soldier's.
+    run.click("#create.body.whelp");
+    let whelp = pack().body("whelp");
+    assert_eq!(
+        hands(&run),
+        (whelp, Mode::Action, "spear".into(), String::new())
+    );
+}
+
+#[test]
+fn a_touch_device_is_offered_classic_first_and_the_others_say_why() {
+    let mut run = newcomer(vec![]);
+    run.touch = true;
+    run.frame(&UiInput::default());
+    run.click("#create.next");
+    assert!(run.says("#create.style.rpg picked"), "{}", run.state.dump());
+    let order: Vec<&str> = run
+        .state
+        .seen
+        .iter()
+        .filter_map(|s| s.id.as_ref().map(|i| i.as_str()))
+        .filter(|id| id.starts_with("create.style."))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "create.style.rpg",
+            "create.style.action",
+            "create.style.fps"
+        ]
+    );
+    let why = w(W::UiCreateStyleTouch);
+    let times = run.said().iter().filter(|t| *t == why).count();
+    assert_eq!(times, 2, "{:?}", run.said());
+    run.tidy();
+}
+
+#[test]
+fn the_name_is_checked_as_it_is_typed() {
+    let mut run = newcomer(vec![]);
+    run.click("#create.next");
+    run.click("#create.next");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Name));
+    // What the hub's own rule refuses is said at once, and the hub is not asked.
+    run.field("#create.name", "A");
+    assert!(
+        run.says("A name needs at least 2 letters."),
+        "{:?}",
+        run.said()
+    );
+    run.field("#create.name", "ldric!");
+    let fault = "Letters, digits, and single spaces, hyphens or apostrophes between them.";
+    assert!(run.reads(fault), "{:?}", run.said());
+    assert!(
+        run.hub
+            .asked()
+            .iter()
+            .all(|r| !matches!(r, PlayerRequest::NameFree { .. }))
+    );
+    // A sound name is asked about, by the name the hub would take.
+    run.hub.then(Ok(PlayerResponse::Name(NameAnswer::Taken)));
+    run.key(Key::Backspace);
+    run.settle();
+    assert!(matches!(
+        run.hub.asked().last(),
+        Some(PlayerRequest::NameFree { session: S, name }) if name == "Aldric"
+    ));
+    assert!(run.says("That name is taken."), "{:?}", run.said());
+    // Begin does not send a name the hub has called taken.
+    run.click("#create.begin");
+    assert!(
+        run.hub
+            .asked()
+            .iter()
+            .all(|r| !matches!(r, PlayerRequest::CreateCharacter { .. }))
+    );
+    // Another letter is another name: asked again, and free.
+    run.hub.then(free());
+    run.field("#create.name", "a");
+    run.settle();
+    assert!(run.says("Aldrica is free."), "{:?}", run.said());
+    let asks = |run: &Run| {
+        run.hub
+            .asked()
+            .iter()
+            .filter(|r| matches!(r, PlayerRequest::NameFree { .. }))
+            .count()
+    };
+    assert_eq!(asks(&run), 2);
+    // The same name is not asked about twice.
+    for _ in 0..5 {
+        run.frame(&UiInput::default());
+    }
+    assert_eq!(asks(&run), 2);
+    run.tidy();
+}
+
+#[test]
+fn an_answer_about_an_older_name_is_dropped_and_a_busy_hub_is_left_alone() {
+    let mut run = newcomer(vec![]);
+    run.click("#create.next");
+    run.click("#create.next");
+    run.hub.slow.set(true);
+    run.field("#create.name", "Brena");
+    assert!(run.says("Checking..."), "{:?}", run.said());
+    // The name changes while the question is on its way: its answer is about another.
+    run.field("#create.name", "x");
+    run.hub.answer(Ok(PlayerResponse::Name(NameAnswer::Taken)));
+    run.frame(&UiInput::default());
+    run.frame(&UiInput::default());
+    assert!(!run.says("That name is taken."), "{:?}", run.said());
+    // The new name is asked about; the hub is busy: nothing is said, nothing is asked
+    // again, and Begin asks in earnest.
+    run.hub.answer(refused(HubError::Busy));
+    for _ in 0..5 {
+        run.frame(&UiInput::default());
+    }
+    let asked = run.hub.asked();
+    let about: Vec<&str> = asked
+        .iter()
+        .filter_map(|r| match r {
+            PlayerRequest::NameFree { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(about, ["Brena", "Brenax"]);
+    assert!(!run.says("Checking..."), "{:?}", run.said());
+    assert!(run.on("create.begin"));
+    run.click("#create.begin");
+    assert!(matches!(
+        run.hub.asked().last(),
+        Some(PlayerRequest::CreateCharacter { name, .. }) if name == "Brenax"
+    ));
+}
+
+#[test]
+fn begin_makes_the_character_with_the_bodys_own_build_and_enters_at_once() {
+    let mut run = newcomer(vec![
+        free(),
+        made(9, "Vesna"),
+        Ok(PlayerResponse::Ticket(ticket("town", 9))),
+    ]);
+    run.click("#create.body.elder");
+    run.click("#create.next");
+    run.click("#create.next");
+    run.field("#create.name", "  Vesna ");
+    run.settle();
+    assert!(run.says("Vesna is free."), "{:?}", run.said());
+    // What she begins as, in the names a player reads.
+    assert!(run.says("Elder, Classic"), "{:?}", run.said());
+    assert_eq!(run.click("#create.begin"), Action::None);
+    let actions = run.settle();
+    assert!(
+        matches!(&actions[..], [Action::Enter { name, ticket }] if name == "Vesna" && ticket.zone == "town"),
+        "{actions:?}"
+    );
+    // The list of characters was never shown: Begin leads into the world.
+    assert_eq!(run.front.screen, Screen::Entering);
+    let pack = pack();
+    let elder = &pack.bodies[pack.body("elder").unwrap() as usize];
+    let asked = run.hub.asked();
+    let [
+        ..,
+        PlayerRequest::CreateCharacter {
+            session: S,
+            name,
+            build,
+        },
+        PlayerRequest::Enter {
+            character: 9, zone, ..
+        },
+    ] = &asked[..]
+    else {
+        panic!("{asked:?}");
+    };
+    assert_eq!((name.as_str(), zone.as_str()), ("Vesna", ""));
+    // The body's suggestion and nothing chosen here: no custom build, no skill slotted
+    // (the hub refuses both at creation).
+    let BuildChoice::Body(choice) = build else {
+        panic!("{build:?}");
+    };
+    assert_eq!(choice.body, "elder");
+    assert_eq!(choice.mode, elder.mode);
+    assert_eq!(choice.attributes, elder.suggested);
+    assert_eq!(
+        choice.aspects.iter().collect::<Vec<_>>(),
+        elder.element.into_iter().collect::<Vec<_>>()
+    );
+    assert!(choice.actives.is_empty());
+}
+
+#[test]
+fn nothing_of_the_list_shows_between_begin_and_the_world() {
+    let mut run = newcomer(vec![free()]);
+    run.click("#create.next");
+    run.click("#create.next");
+    run.field("#create.name", "Brena");
+    run.settle();
+    // On a slow line: every frame from Begin to the ticket is the name's step, then
+    // the screen that says a way in is looked for; never the characters.
+    run.hub.slow.set(true);
+    run.click("#create.begin");
+    run.frame(&UiInput::default());
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Name));
+    assert!(!run.on("create.begin"), "one character at a time");
+    run.hub.answer(made(9, "Brena"));
+    run.frame(&UiInput::default());
+    assert_eq!(run.front.screen, Screen::Entering);
+    run.frame(&UiInput::default());
+    assert!(run.says("Looking for a way in..."), "{:?}", run.said());
+    run.tidy();
+    run.hub
+        .answer(Ok(PlayerResponse::Ticket(ticket("town", 9))));
+    let a = run.frame(&UiInput::default());
+    assert!(matches!(a, Action::Enter { .. }), "{a:?}");
+    assert_eq!(run.front.screen, Screen::Entering);
+    run.frame(&UiInput::default());
+    assert!(run.says("Entering the Town..."), "{:?}", run.said());
+}
+
+#[test]
+fn a_refusal_at_begin_is_said_where_it_can_be_mended() {
+    // The hub would not have the name after all (somebody was quicker).
+    let mut run = newcomer(vec![free(), refused(HubError::Taken)]);
+    run.click("#create.next");
+    run.click("#create.next");
+    run.field("#create.name", "Brena");
+    run.settle();
+    run.click("#create.begin");
+    run.settle();
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Name));
+    assert!(run.says("That name is taken."), "{:?}", run.said());
+    // Typing mends it: the refusal goes with the name it was about.
+    run.hub.then(free());
+    run.field("#create.name", "x");
+    run.settle();
+    assert!(run.says("Brenax is free."), "{:?}", run.said());
+    // No zone is up: the character is made, and stands in the list with the reason.
+    run.hub
+        .then(made(9, "Brenax"))
+        .then(refused(HubError::NotFound));
+    run.click("#create.begin");
+    run.settle();
+    assert_eq!(run.front.screen, Screen::Characters);
+    assert!(
+        run.reads("Nowhere is open to enter right now."),
+        "{:?}",
+        run.said()
+    );
+    assert!(run.says("#roster.character.brenax picked"));
+    // It holds what the hub's answer said it wears, with no second request.
+    assert!(run.reads("In hand: Sword and Shield."), "{:?}", run.said());
+}
+
+#[test]
+fn the_bodies_are_asked_for_again_while_they_are_missing() {
+    // The content is lost on its way once (the hub does not answer), then comes.
+    let mut run = Run::new(
+        None,
+        vec![
+            session(),
+            Ok(PlayerResponse::Characters(Vec::new())),
+            Err(RpcError::Other("the hub does not answer".into())),
+            content(),
+        ],
+    );
+    run.log_in();
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.says("Asking for the bodies..."), "{:?}", run.said());
+    assert!(run.says("#create.next off"));
+    run.tidy();
+    for _ in 0..500 {
+        run.frame(&UiInput::default());
+        if run.says("#create.body.brute") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(run.on("create.next"), "{}", run.state.dump());
+}

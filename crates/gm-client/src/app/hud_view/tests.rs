@@ -510,51 +510,31 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
     );
 }
 
-/// START.md 5: the own part of a fight, as the client counts it from what every client is
-/// told: the damage the own hand dealt, the healing that mended what the creatures did,
-/// and, for a body that did either, the blows the creatures aimed at it; per mille of the
-/// same of the whole party. The ledger's own rule (`gm_core::encounter::Entry::part`).
+/// START.md 5: the own part on the tracker is the zone's number for the stage's own
+/// trial and nothing the client counted: none before the zone has said one, the last
+/// one said of that trial after, and another trial's is not this one's.
 #[test]
-fn the_own_part_is_the_own_work_of_the_partys() {
-    let (me, mate, boss) = ((1, Whose::Own), (2, Whose::Party), (9, Whose::Creature));
-    let mut t = Tally::default();
-    // Out of an encounter nothing is counted.
-    t.hit(me, boss, 50, 0);
-    assert_eq!(t.part(), None);
-    t.engaged("gate#2");
-    assert_eq!(t.encounter.as_deref(), Some("gate"));
-    assert_eq!(t.part(), None, "nothing done yet");
-    // The creature swings at the own body, which has done nothing yet: no part, whatever
-    // was aimed at it.
-    t.hit(boss, me, 40, 60);
-    assert_eq!(t.part(), None);
-    t.hit(mate, boss, 600, 0);
+fn the_own_part_is_the_zones_word() {
+    let mut hud = HudState::default();
+    assert_eq!(hud.part_of("gate"), None);
+    hud.set_part("gate", 4);
+    assert_eq!(hud.part_of("gate"), Some(4));
+    assert_eq!(hud.part_of("yard"), None);
+    hud.set_part("yard", 310);
     assert_eq!(
-        t.part(),
-        Some(0),
-        "a body that only stands in the swings is at nothing"
+        (hud.part_of("yard"), hud.part_of("gate")),
+        (Some(310), None)
     );
-    // It strikes back: its blow, and the blows it took, are its work now.
-    t.hit(me, boss, 100, 0);
-    assert_eq!(t.part(), Some(250), "200 of 800");
-    // The own hand's healing counts as far as it mends what the creature did (40); a
-    // stranger's blows and a blow on a stranger count for nobody.
-    t.healed(me, 1, 100);
-    assert_eq!(t.part(), Some(285), "240 of 840");
-    t.healed(me, 1, 100);
-    t.hit((7, Whose::Other), boss, 500, 0);
-    t.hit(boss, (7, Whose::Other), 500, 0);
-    assert_eq!(t.part(), Some(285));
-    // A companion that is only hit has no part either: the whole is the work of those
-    // who acted.
-    t.hit(boss, (3, Whose::Party), 300, 0);
-    assert_eq!(t.part(), Some(285));
-    // Cleared: the count stands until the next fight starts it over.
-    t.over();
-    t.hit(me, boss, 500, 0);
-    assert_eq!(t.part(), Some(285));
-    t.engaged("hall");
-    assert_eq!(t.part(), None);
+    // Drawn with the trial's own number from the data in the table's sentence.
+    let mut facts = fight();
+    facts.tracker.as_mut().unwrap().share = Some((4, 10));
+    let (_, state, _) = draw((1920.0, 1080.0), &facts, false);
+    assert!(state.shows("Your part 0%"), "{}", state.dump());
+    assert!(state.shows("1% of your party's work"), "{}", state.dump());
+    // A trial that asks for nothing, and a stage nothing was said of: no part, no rule.
+    facts.tracker.as_mut().unwrap().share = None;
+    let (_, state, _) = draw((1920.0, 1080.0), &facts, false);
+    assert!(!state.shows("Your part") && !state.shows("makes it yours"));
 }
 
 /// LOOK.md 3.4: the one fought keeps its plate for eight seconds; a cell a pass opened

@@ -18,7 +18,9 @@ pub(crate) struct HudState {
     pub fresh: Option<(u8, Instant)>,
     /// The body the own hand last hit, or that last hit the own body, and when.
     pub fought: Option<(u32, Instant)>,
-    pub tally: Tally,
+    /// The own part of a trial's fight as the zone said it, per mille, by the trial's key:
+    /// what the tracker shows beside the trial's rule (`set_part`).
+    pub part: Option<(String, u16)>,
     /// The stage whose goal the waypoint leads to in place of the current one's (the
     /// journey map's "Show me the way"); gone once that stage is passed.
     pub way_to: Option<String>,
@@ -48,155 +50,44 @@ impl HudState {
     }
 }
 
-/// Whose a body is, for the own part of a fight.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Whose {
-    /// The own body.
-    Own,
-    /// The own party's: its squad, the party's people and their companions.
-    Party,
-    Creature,
-    Other,
-}
-
-/// One body of the own party in the fight under way: what it did and what was done to it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Line {
-    id: u32,
-    own: bool,
-    /// The damage it dealt to creatures and the healing it is credited for.
-    acted: u64,
-    /// What the creatures aimed at it: what landed and what its block took.
-    blows: u64,
-    /// What the creatures took off it, and what was mended of that.
-    taken: u64,
-    mended: u64,
-}
-
-impl Line {
-    /// Its part, as the ledger counts it (`gm_core::encounter::Entry::part`): its work
-    /// when it acted; one that neither dealt damage nor healed has no part, whatever was
-    /// aimed at it.
-    fn part(&self) -> u64 {
-        if self.acted == 0 {
-            0
-        } else {
-            self.acted + self.blows
-        }
-    }
-}
-
-/// The own part of the fight under way, as the client can count it (START.md 5): the
-/// zone's ledger asks that the player's own work (the damage it dealt, the healing it is
-/// credited for, and, once it has done either, the blows the creatures aimed at it) be so
-/// many per mille of its whole party's, and tells the true number only with the verdict
-/// (`TrialResult::own_part`). Until then this is an estimate from what every client is
-/// told (`FromZone::Hit` and `Healed`): it cannot tell a swing from a pool of fire (the
-/// ledger counts the first as a blow aimed at the body and not the second), nor an
-/// encounter's creatures from others that are fought at the same time.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Tally {
-    /// The encounter under way, by the name its trial knows (`yard` for `yard#2`).
-    pub encounter: Option<String>,
-    /// The bodies of the own party that took part, the own among them.
-    lines: Vec<Line>,
-}
-
-impl Tally {
-    /// An encounter was engaged: the count starts over.
-    pub(crate) fn engaged(&mut self, name: &str) {
-        *self = Tally {
-            encounter: Some(name.split('#').next().unwrap_or(name).to_string()),
-            lines: Vec::new(),
-        };
+impl HudState {
+    /// The own part of the fight of `trial`, per mille of the party's work: **the one
+    /// way a number reaches the tracker, and it is the zone's** (START.md 5). The client
+    /// counts nothing itself: what counts (blows blocked, healing that was needed, a
+    /// window after a body last acted) is the zone's ledger's alone to know. Today the
+    /// zone says it with the verdict (`TrialResult::own_part`); when it says it while
+    /// the fight runs, that word comes here too.
+    pub(crate) fn set_part(&mut self, trial: &str, per_mille: u16) {
+        self.part = Some((trial.to_string(), per_mille));
     }
 
-    /// It was cleared or reset: nothing is under way.
-    pub(crate) fn over(&mut self) {
-        self.encounter = None;
-    }
-
-    /// The line of a body of the own party; none for anybody else.
-    fn line(&mut self, (id, whose): (u32, Whose)) -> Option<&mut Line> {
-        if !matches!(whose, Whose::Own | Whose::Party) {
-            return None;
-        }
-        if !self.lines.iter().any(|l| l.id == id) {
-            self.lines.push(Line {
-                id,
-                own: whose == Whose::Own,
-                ..Line::default()
-            });
-        }
-        self.lines.iter_mut().find(|l| l.id == id)
-    }
-
-    /// A blow landed: `amount` came off the target after its block took `absorbed`.
-    pub(crate) fn hit(
-        &mut self,
-        attacker: (u32, Whose),
-        target: (u32, Whose),
-        amount: u16,
-        absorbed: u16,
-    ) {
-        if self.encounter.is_none() {
-            return;
-        }
-        if target.1 == Whose::Creature {
-            if let Some(line) = self.line(attacker) {
-                line.acted += amount as u64;
-            }
-        } else if attacker.1 == Whose::Creature
-            && let Some(line) = self.line(target)
-        {
-            line.blows += amount as u64 + absorbed as u64;
-            line.taken += amount as u64;
-        }
-    }
-
-    /// A healing was given: it counts as far as it mends what the creatures did.
-    pub(crate) fn healed(&mut self, source: (u32, Whose), target: u32, amount: u16) {
-        if self.encounter.is_none() || !matches!(source.1, Whose::Own | Whose::Party) {
-            return;
-        }
-        let Some(hurt) = self.lines.iter_mut().find(|l| l.id == target) else {
-            return;
-        };
-        let credit = hurt.taken.saturating_sub(hurt.mended).min(amount as u64);
-        hurt.mended += credit;
-        if let Some(line) = self.line(source) {
-            line.acted += credit;
-        }
-    }
-
-    /// The own part, per mille of the party's work; `None` while the party has done none.
-    pub(crate) fn part(&self) -> Option<u16> {
-        let party: u64 = self.lines.iter().map(Line::part).sum();
-        let own: u64 = self.lines.iter().filter(|l| l.own).map(Line::part).sum();
-        (party > 0).then(|| (own * 1000 / party) as u16)
+    /// The own part the zone last said of `trial`.
+    pub(crate) fn part_of(&self, trial: &str) -> Option<u16> {
+        self.part
+            .as_ref()
+            .filter(|(key, _)| key == trial)
+            .map(|(_, part)| *part)
     }
 }
 
 /// The zone's words to the HUD (the handlers of `app/online.rs` call these and nothing of
 /// the HUD's is decided there).
 impl App {
-    /// Whose a body is, as the own part of a fight counts it.
-    pub(crate) fn whose_side(o: &Online, me: u32, id: u32) -> Whose {
-        if id == me {
-            return Whose::Own;
-        }
+    /// Whether a body is of the own side: the own squad, the own party's people and
+    /// their companions.
+    pub(crate) fn of_own_side(o: &Online, me: u32, id: u32) -> bool {
         let of_party = |id: u32| {
             o.names.get(&id).is_some_and(|n| {
                 o.kinds.get(&id) == Some(&BodyKind::Human) && o.social.party.contains(&n.0)
             })
         };
-        match o.kinds.get(&id) {
-            Some(BodyKind::Creature { .. }) => Whose::Creature,
-            Some(BodyKind::Companion { owner }) if *owner == me || of_party(*owner) => Whose::Party,
-            Some(BodyKind::Human) if of_party(id) => Whose::Party,
-            _ if o.squad.iter().any(|m| m.id == id) => Whose::Party,
-            _ => Whose::Other,
-        }
+        id == me
+            || o.squad.iter().any(|m| m.id == id)
+            || match o.kinds.get(&id) {
+                Some(BodyKind::Companion { owner }) => *owner == me || of_party(*owner),
+                Some(BodyKind::Human) => of_party(id),
+                _ => false,
+            }
     }
 
     /// `FromZone::Journey`: where the character stands.
@@ -220,24 +111,20 @@ impl App {
         }
     }
 
-    /// `FromZone::Encounter`: a fight began or ended.
-    pub(in crate::app) fn hud_encounter(&mut self, name: &str, state: EncounterState) {
+    /// `FromZone::TrialResult`: the zone's verdict, with the own part of that fight.
+    pub(in crate::app) fn hud_trial_result(&mut self, result: &gm_net::control::TrialResult) {
         if let Some(o) = self.online.as_mut() {
-            match state {
-                EncounterState::Engaged => o.hud.tally.engaged(name),
-                _ => o.hud.tally.over(),
-            }
+            o.hud.set_part(&result.key, result.own_part);
         }
     }
 
-    /// `FromZone::Hit`: whom the own body fights, and the own part of the fight. Returns
-    /// how the own hand's blow met the body it landed on (`fx::Pop::matchup`).
+    /// `FromZone::Hit`: whom the own body fights. Returns how the own hand's blow met the
+    /// body it landed on (`fx::Pop::matchup`).
     pub(in crate::app) fn hud_hit(
         &mut self,
         attacker: u32,
         target: u32,
         amount: u16,
-        absorbed: u16,
     ) -> Option<bool> {
         let o = self.online.as_mut()?;
         let me = o.client.as_ref().map(|c| c.my_id)?;
@@ -251,13 +138,6 @@ impl App {
                 o.hud.fought = Some((attacker, Instant::now()));
             }
         }
-        let (a, t) = (
-            Self::whose_side(o, me, attacker),
-            Self::whose_side(o, me, target),
-        );
-        o.hud
-            .tally
-            .hit((attacker, a), (target, t), amount, absorbed);
         if attacker != me || amount == 0 {
             return None;
         }
@@ -297,17 +177,5 @@ impl App {
         if let Some(def) = def {
             o.hud.cast = def.aspect.map(|e| (e, Instant::now()));
         }
-    }
-
-    /// `FromZone::Healed`: the own part of the fight.
-    pub(in crate::app) fn hud_healed(&mut self, source: u32, target: u32, amount: u16) {
-        let Some(o) = self.online.as_mut() else {
-            return;
-        };
-        let Some(me) = o.client.as_ref().map(|c| c.my_id) else {
-            return;
-        };
-        let whose = Self::whose_side(o, me, source);
-        o.hud.tally.healed((source, whose), target, amount);
     }
 }
