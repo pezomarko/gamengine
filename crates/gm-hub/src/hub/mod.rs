@@ -879,7 +879,8 @@ impl Hub {
         if passed.iter().any(|(t, _)| requires.contains(t)) {
             Ok(())
         } else {
-            Err(HubError::Locked(requires.join(", ")))
+            // Any one of them opens it (COMPANIONS.md 11).
+            Err(HubError::Locked(requires.join(" or ")))
         }
     }
 
