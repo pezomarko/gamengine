@@ -331,6 +331,9 @@ impl Run {
                 s.send_control(FromZone::Look { id: body, look });
             }
         }
+        // And the build, when the reading says the hub holds a newer one than the body
+        // wears (MATRIX.md 25.2).
+        self.catch_up_build(body, character, reading.build_seq);
     }
 
     /// `ClientEvent::Worn`.

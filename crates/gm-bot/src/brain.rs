@@ -254,8 +254,9 @@ impl Brain {
     pub fn think(&mut self, v: &View<'_>) -> Input {
         let (me, tick) = (v.me.mv.origin, v.tick);
         let mut input = self.decide(v);
-        // Against something (see `move_check`); the goal walk keeps its own check.
-        if self.goal.is_none() && v.alive {
+        // Against something (see `move_check`); the goal walk keeps its own check, and a
+        // stroller turns round instead (`stroll::Stroll`): a townsman does not hop.
+        if self.goal.is_none() && self.behaviour != Behaviour::Stroll && v.alive {
             if input.forward > 0.0 {
                 if tick >= self.move_check.0 {
                     if (me - self.move_check.1).truncate().length() < 6.0 {
