@@ -2,8 +2,8 @@
 //! own build, its points, its elements and its mode, as often as it wants until the rite
 //! binds it: alive, in person, out of a fight; the hub holds the build and says whether;
 //! the body takes it where it stands, at once, with the pools it had. In a team zone a
-//! build is worn at the next respawn and is a costume for the visit: nothing of it is
-//! saved, whoever wears it.
+//! preset of the content is worn at the next respawn and is a costume for the visit:
+//! nothing of it is saved, whoever wears it.
 //!
 //! What the hub has taken is the character's build, whenever its answer comes: an answer
 //! that is late is waited for and applied all the same, a body that died meanwhile wears
@@ -23,8 +23,14 @@ impl Run {
     pub(super) fn on_respec(&mut self, id: EntityId, build: BuildChoice) {
         if !self.cfg.wild {
             // The arena's keys, a bot's counter-pick: worn at the next respawn, here.
-            let result = resolve_build(&self.cfg, &self.zone, Some(&build))
-                .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()));
+            // Under a hub one of the content's presets and nothing else: a build sent whole
+            // is any that adds up, with abilities no player's has.
+            let result = if self.cfg.hub.is_some() && !matches!(build, BuildChoice::Preset(_)) {
+                Err(words::w(words::W::SaidBuildArenaText).to_string())
+            } else {
+                resolve_build(&self.cfg, &self.zone, Some(&build))
+                    .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()))
+            };
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::RespecResult(result));
             }

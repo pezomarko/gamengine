@@ -63,8 +63,9 @@ What the mark means, and what is asked for it:
 
 - **A marked account logs in from the hub's own machine only** (a peer on loopback, which the
   stack's bots are on every stack), and a name in the bots' domain is **registered** there
-  only. Any other peer is answered `Credentials`, with the right password as with a wrong
-  one, for a name that is taken as for one that is not, and after the same work.
+  only. Any other peer is answered `Credentials`: at the login with the right password as
+  with a wrong one, and after the same work; at the registration for a name that is taken
+  as for one that is not.
 - **A preset at creation is a marked account's.** Anybody else who names one is told what
   buying an ability is told (`nothing is bought: ...`): a preset is a body with up to three
   abilities that no stage of the journey locks.

@@ -567,7 +567,7 @@ In a UI script the key is `key P`, and the pages are called `people`, `trade` an
 Hetzner Cloud server (cx23, Debian 13), the page at `https://game.nimbus-development.hr/`.
 It is `scripts/dev/play.sh` under another start: `play.sh run --public NAME`, as the user
 `gm` from `/home/gm/gamengine`, the play directory in `/home/gm/.local/share/gamengine/play`
-(the database, the hub's key, the zone secret, the logs). **Every account and character is in
+(the database, the hub's key, the zone secret, the bots' password, the logs). **Every account and character is in
 that directory's Postgres: nothing in the scripts wipes it, and `--fresh` is never passed
 there.**
 
@@ -595,7 +595,9 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   with from outside.
 - **Who gets in.** `--web-origin https://NAME`: sessions from that page only. The hub's own
   login limiter (10 a minute an address; `--lan` and a local stack pass 1000). The zone
-  secret is the stack's random one. `web` serves the page to Caddy on loopback and nothing
+  secret and the bots' password are the stack's random ones (`zone-secret`, `bots-password`
+  in the play directory), and the bots' accounts log in from the server itself only (HUB.md
+  2.1). `web` serves the page to Caddy on loopback and nothing
   else to the network (no page by address, no self-signed certificate). sshd takes keys only.
   A Hetzner Cloud Firewall (`cloud.sh firewall`, free) lets in 22, 80, 443/tcp, 443/udp, the
   game's eight UDP ports (24500 to 24507: the hub's QUIC and WebTransport, two a zone) and
