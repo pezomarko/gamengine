@@ -138,12 +138,15 @@ impl App {
             return;
         };
         let vp = self.stage_scene(frame_dt, camera, cam_yaw, cam_pitch);
-        self.hud_frame(vp, chosen, watching, bench);
+        self.hud_frame(vp, camera, chosen, watching, bench);
         let actions = if bench {
             Actions::default()
         } else {
             self.screens_frame(chosen, returns)
         };
+        // One record of the frame (CLIENT.md 9): the HUD's, then the screens' over it.
+        let hud = self.hud_kept.ui.seen.iter().cloned();
+        self.screens.ui.seen.splice(0..0, hud);
         let doll = self.doll_frame(frame_dt);
         if !self.present(frame, vp, doll, bench) {
             return;
@@ -487,7 +490,7 @@ impl App {
                 touch_controls(
                     size,
                     self.ui_scale(),
-                    self.online.as_ref(),
+                    self.hud_kept.layout.as_ref(),
                     self.rpg_mode(),
                     use_in_reach,
                 )
@@ -640,6 +643,28 @@ impl App {
                 &a.renderer.characters,
                 &mut self.scene.entities,
             );
+            // Whose it is, by the shape of a ring at its feet (LOOK.md 13): the own body,
+            // the squad's, the one fought.
+            let ring = if body.key == OWN {
+                Some(crate::fx::Ring::Own)
+            } else if self.scene.target_view.is_some_and(|t| t.id == body.key) {
+                Some(crate::fx::Ring::Foe)
+            } else if self
+                .online
+                .as_ref()
+                .is_some_and(|o| o.squad.iter().any(|m| m.id == body.key))
+            {
+                Some(crate::fx::Ring::Ally)
+            } else {
+                None
+            };
+            if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
+                crate::fx::side_ring(
+                    &mut self.scene.fx,
+                    body.origin + Vec3::Z * Hull::Player.mins().z,
+                    ring,
+                );
+            }
             // The ring of its aspects at its feet (MODELS.md 9, LOOK.md 13).
             if body.anim != gm_core::sim::anim::DEAD && body.aspects != 0 {
                 crate::fx::aspect_ring(
@@ -678,7 +703,8 @@ impl App {
     /// One scale for the HUD and the screens: what the window gives, or what was chosen;
     /// and the atlas made for that scale (LOOK.md 2.2), from the frame it is here. Then
     /// the HUD of the game (COMPANIONS.md 6), unless a screen or a bench hides it.
-    fn hud_frame(&mut self, vp: Mat4, chosen: u8, watching: bool, bench: bool) {
+    fn hud_frame(&mut self, vp: Mat4, camera: Vec3, chosen: u8, watching: bool, bench: bool) {
+        self.hud_note_cast();
         let Some(a) = &mut self.active else {
             return;
         };
@@ -703,53 +729,102 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        if !watching && !bench && !self.screens.front_up && self.screens.title.is_none() {
-            build_hud(
-                &mut a.renderer.hud,
-                self.online.as_ref(),
-                vp,
-                HudView {
-                    tags: &self.scene.tags,
-                    pops: &self.scene.pops,
-                    first_person: self.view.viewport == Viewport::First,
-                    hurt: self.scene.effects.own_hurt,
+        if watching || bench || self.screens.front_up || self.screens.title.is_some() {
+            self.hud_kept.ui.seen.clear();
+            self.hud_kept.layout = None;
+            return;
+        }
+        // What the zone's state says this frame, in a player's words; nothing of it
+        // without a zone (an offline look has the names and the aim).
+        let fingers = self.pointer.fingers.seen;
+        let up = self.screens.menu.is_some()
+            || self.screens.bag.is_some()
+            || self.screens.smithy.is_some()
+            || self.screens.forge.is_some()
+            || self.screens.people.is_some()
+            || self.screens.gm_up()
+            || self.screens.character_page.is_some();
+        // A free pointer rests on the HUD's cells (the Classic style, a finger): a tip
+        // stands beside the one it is on. Under a screen, and with the pointer the
+        // game's, the HUD has none.
+        let free = !up && (!self.pointer.grabbed || fingers);
+        let cursor = if free {
+            self.pointer.cursor
+        } else {
+            (-1.0e6, -1.0e6)
+        };
+        let hovered = self
+            .hud_kept
+            .layout
+            .as_ref()
+            .and_then(|l| l.cells.iter().position(|r| r.contains(cursor)));
+        let facts = match &self.online {
+            Some(o) => HudFacts::read(
+                o,
+                &FrameSeen {
+                    manifest: self.content.manifest.as_ref(),
+                    marks: &self.hud_kept.marks,
                     squad: &self.scene.squad_view,
                     party: &self.scene.party_view,
-                    target: self.scene.target_view.as_ref(),
-                    scale,
-                    manifest: self.content.manifest.as_ref(),
-                    time: self.clock.started.elapsed().as_secs_f32(),
+                    target: self.scene.target_view,
                     own_name: &self.opts.character,
-                    combo: (
-                        self.scene.combo.0,
-                        self.scene
-                            .combo
-                            .1
-                            .map_or(f32::MAX, |t| t.elapsed().as_secs_f32()),
-                    ),
-                    // The body's posture, not the keys: a crouch takes the duck time, and
-                    // under a low ceiling it lasts past the key (MODES.md 3.5).
-                    crouched: self
-                        .online
-                        .as_ref()
-                        .and_then(|o| o.client.as_ref())
-                        .is_some_and(|c| c.mover.crouched),
-                    zoom: self.view.zoom,
                     scoped: self.input.scoped,
-                    touch: TouchHud {
-                        buttons: &self.pointer.touch_buttons,
-                        held: self
-                            .pointer
-                            .touch_buttons
-                            .iter()
-                            .map(|(b, _)| *b)
-                            .filter(|b| self.pointer.fingers.holds(*b))
-                            .collect(),
-                        stick: self.pointer.fingers.stick_drawn(),
-                    },
+                    fingers,
+                    hovered,
                 },
-            );
-        }
+            ),
+            None => HudFacts::default(),
+        };
+        let mut tags = std::mem::take(&mut self.scene.tags);
+        mark_tags(
+            &self.bsp,
+            &self.hud_kept.marks,
+            self.online.as_ref(),
+            camera,
+            &mut tags,
+        );
+        let input = UiInput {
+            cursor,
+            last_cursor: cursor,
+            time: self.clock.started.elapsed().as_secs_f32(),
+            ..UiInput::default()
+        };
+        let layout = build_hud(
+            &mut a.renderer.hud,
+            &mut self.hud_kept.ui,
+            &input,
+            &facts,
+            vp,
+            HudView {
+                tags: &tags,
+                pops: &self.scene.pops,
+                first_person: self.view.viewport == Viewport::First,
+                hurt: self.scene.effects.own_hurt,
+                chosen,
+                combo: (
+                    self.scene.combo.0,
+                    self.scene
+                        .combo
+                        .1
+                        .map_or(f32::MAX, |t| t.elapsed().as_secs_f32()),
+                ),
+                zoom: self.view.zoom,
+                touch: TouchHud {
+                    buttons: &self.pointer.touch_buttons,
+                    held: self
+                        .pointer
+                        .touch_buttons
+                        .iter()
+                        .map(|(b, _)| *b)
+                        .filter(|b| self.pointer.fingers.holds(*b))
+                        .collect(),
+                    stick: self.pointer.fingers.stick_drawn(),
+                },
+                fingers,
+            },
+        );
+        self.scene.tags = tags;
+        self.hud_kept.layout = Some(layout);
     }
 
     /// The frame rendered and presented. `false` when a bench is still waiting for the

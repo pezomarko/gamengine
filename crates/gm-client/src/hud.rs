@@ -64,8 +64,6 @@ pub const RED: [f32; 4] = crate::ui::palette::BAD;
 pub const GREEN: [f32; 4] = crate::ui::palette::GOOD;
 pub const YELLOW: [f32; 4] = crate::ui::palette::GOLD;
 pub const ORANGE: [f32; 4] = crate::ui::palette::BAD;
-/// A picture as painted.
-pub const PLAIN: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 /// The faces of the atlas (LOOK.md 2.3): the built-in five-by-seven (`Small`: what there
 /// is before a bundle), and the skin's six: `Text` (22 px at 1080p), `Title` (the title
@@ -640,16 +638,6 @@ impl Hud {
         }
     }
 
-    /// The face of the HUD's small print (a key's cap, a count, a second line): the
-    /// caption face at the whole scale when the atlas has it, else the built-in one.
-    pub fn small(&self) -> FaceId {
-        if self.has_face(FaceId::Caption) {
-            FaceId::Caption
-        } else {
-            FaceId::Small
-        }
-    }
-
     /// The height of the capitals of the HUD's words, in dots.
     pub fn cap(&self) -> f32 {
         self.metrics(self.words()).1
@@ -722,12 +710,6 @@ impl Hud {
             SHADE,
         );
         self.print(x, y, scale, color, text)
-    }
-
-    /// A bar filled to `frac` of its width.
-    pub fn bar(&mut self, x: f32, y: f32, w: f32, h: f32, frac: f32, fill: [f32; 4]) {
-        self.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, SHADE);
-        self.rect(x, y, w * frac.clamp(0.0, 1.0), h, fill);
     }
 
     /// Upload the frame's quads.

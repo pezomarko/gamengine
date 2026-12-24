@@ -2366,6 +2366,24 @@ touch_jump = "Jump"
 touch_sit = "Sit"
 view_first = "First person"
 view_third = "Third person"
+# The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
+# the numbers' tags, the squad's rows and a seller's tag.
+stage_of = "Stage {n} of {max}"
+earns = "Earns"
+here = "Here"
+goal = "{place} · {dist}"
+share = "Your part {pct}"                          # the live estimate, from the blows the zone tells of
+share_rule = "{need} of your side's work, or the last blow, makes it yours."
+weak_to = "Weak to"
+shrugs_off = "Shrugs off"
+weak = "Weak!"
+resisted = "Resisted"
+blocked = "Blocked"
+mate = "{name} · {role}"
+seller = "{name} · Seller"
+away = "Away"
+down = "Down"
+ammo_low = "Low"
 
 # ---------- chat (menu.rs:593-664) ----------
 [ui.chat]

@@ -1,44 +1,117 @@
+//! The HUD (LOOK.md 3): what a player looks at every second. A frame of the toolkit of its
+//! own, drawn under the screens: the facts are read from the zone's state in `facts.rs`
+//! and drawn from there on by pieces that know nothing of the connection, so a test
+//! lays the same HUD out on a recorder. Everything a player can read is on the record
+//! (`hud.cell.<n>`, `hud.item.<key>`, `hud.hp`, `hud.tracker`, `hud.target` ...).
+
 use super::*;
+// The toolkit's own (a style here is a text's, not a control style: `gm_core::vocab::Mode`).
+use crate::ui::{FaceId, Id, Ink, Rect, Style};
 
 mod cells;
 pub(crate) use cells::*;
 mod layout;
 pub(crate) use layout::*;
+mod state;
+pub(crate) use state::*;
+mod facts;
+pub(crate) use facts::*;
 mod world;
+pub(crate) use world::mark_tags;
 use world::*;
 mod own;
 use own::*;
 mod bar;
 use bar::*;
+mod foe;
+use foe::*;
+mod tracker;
+use tracker::*;
 mod target;
 use target::*;
 mod fingers;
 use fingers::*;
 
-pub(super) fn role_name(role: u8) -> &'static str {
-    match role {
-        0 => "heal",
-        1 => "tank",
-        2 => "scout",
-        _ => "dps",
+/// What the HUD draws beside what the toolkit's canvas has: a disc or a part of one (a
+/// finger's stick and its round buttons). A canvas without it (a test's recorder) draws
+/// none.
+pub(crate) trait HudCanvas: ui::Canvas {
+    /// A disc, or the part of one between two turns; `false` from a canvas that draws
+    /// none.
+    fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
+        let _ = (centre, radius, from, to, color);
+        false
     }
 }
 
-pub(super) fn order_name(order: &Order) -> &'static str {
-    match order {
-        Order::Follow => "follow",
-        Order::Hold => "hold",
-        Order::MoveTo(_) => "move",
-        Order::Attack(_) => "attack",
+#[cfg(test)]
+impl HudCanvas for crate::ui::tests::Recorder {}
+
+impl HudCanvas for Hud {
+    fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
+        Hud::wedge(self, centre, radius, from, to, color);
+        true
     }
 }
 
-/// The HUD of one frame (COMPANIONS.md 6): the own bars, the squad panel, the creature
-/// being fought and the messages in every viewport.
-/// What the HUD draws besides the own bars: the squad's health, the creature being
-/// fought, and the scale it is all drawn at.
+/// The HUD's canvas: the frame's own, on one layer. The HUD lies under the screens: a
+/// window's plate (the first layer, drawn after) covers every word of it, which words on
+/// the ink's layer would show through.
+pub(crate) struct Flat<'c, C>(pub &'c mut C);
+
+impl<C: ui::Canvas> ui::Canvas for Flat<'_, C> {
+    fn size(&self) -> (f32, f32) {
+        self.0.size()
+    }
+    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        self.0.rect(x, y, w, h, color);
+    }
+    fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        ui::Canvas::text(self.0, x, y, scale, color, text);
+    }
+    fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        ui::Canvas::text_in(self.0, face, x, y, scale, color, text);
+    }
+    fn width_in(&self, face: FaceId, scale: f32, text: &str) -> f32 {
+        ui::Canvas::width_in(self.0, face, scale, text)
+    }
+    fn metrics(&self, face: FaceId) -> (f32, f32) {
+        ui::Canvas::metrics(self.0, face)
+    }
+    fn has_face(&self, face: FaceId) -> bool {
+        ui::Canvas::has_face(self.0, face)
+    }
+    fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, color: [f32; 4]) -> bool {
+        ui::Canvas::image(self.0, x, y, w, h, piece, color)
+    }
+    fn frame(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        piece: &str,
+        scale: f32,
+        color: [f32; 4],
+    ) -> bool {
+        ui::Canvas::frame(self.0, x, y, w, h, piece, scale, color)
+    }
+    fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, color: [f32; 4]) -> bool {
+        ui::Canvas::icon(self.0, x, y, side, key, color)
+    }
+    // One layer: `layer` is nothing here.
+}
+
+impl<C: HudCanvas> HudCanvas for Flat<'_, C> {
+    fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
+        self.0.wedge(centre, radius, from, to, color)
+    }
+}
+
+/// What a frame hands the HUD beside the zone's state (`HudFacts`): what is over the
+/// bodies, the camera's side of things, and a finger's controls.
 pub(crate) struct HudView<'a> {
-    /// The names over the bodies in sight (LOOK.md 13).
+    /// The names over the bodies in sight (LOOK.md 13), and the world's signs.
     pub tags: &'a [Tag],
     /// The numbers floating over the bodies (LOOK.md 13.8).
     pub pops: &'a [crate::fx::Pop],
@@ -47,29 +120,17 @@ pub(crate) struct HudView<'a> {
     pub first_person: bool,
     /// The own body was just hurt: 1 running down to 0, the frame's red edge.
     pub hurt: f32,
-    pub squad: &'a [(Option<u16>, bool)],
-    /// The other members of the party: name; `None` when no body of that name is here,
-    /// else the health the wire carries for it, when it does.
-    pub party: &'a [(String, Option<Option<u16>>)],
-    pub target: Option<&'a (String, u16, u16)>,
-    pub scale: f32,
-    /// The bundle's manifest: where the icons' keys come from (LOOK.md 3).
-    pub manifest: Option<&'a gm_model::manifest::Manifest>,
-    /// Seconds since the client started: the hotbar's flashes run on it.
-    pub time: f32,
-    /// The own name, for the portrait frame.
-    pub own_name: &'a str,
+    /// The scale somebody chose (0: by the frame's size), as the screens are told it.
+    pub chosen: u8,
     /// The combo counter (MODES.md 4.6): hits in the chain, and seconds since the last.
     pub combo: (u32, f32),
-    /// The gun mode (MODES.md 3.8): whether the body crouches (the cone's base), and the
-    /// scope's zoom this frame (1 without).
-    pub crouched: bool,
+    /// The scope's zoom this frame (1 without).
     pub zoom: f32,
-    /// The scope is up: the cone the crosshair shows shrinks with it (MODES.md 10.2).
-    pub scoped: bool,
     /// A finger's controls (MODES.md 5.6): the buttons and which are held, and the
     /// stick's centre and knob while one holds it.
     pub touch: TouchHud<'a>,
+    /// A finger was seen (WEB.md 3.5): no key caps, small print in the text face.
+    pub fingers: bool,
 }
 
 #[derive(Default)]
@@ -79,39 +140,45 @@ pub(crate) struct TouchHud<'a> {
     pub stick: Option<((f32, f32), (f32, f32))>,
 }
 
-/// A name over a body (LOOK.md 13): where its head is, what it is called, the colour of
-/// its side, and its health as a part of the whole when the frame knows both.
+/// Whose side a tag's body is on: the plate's line and the mark before the name say it,
+/// not a colour alone (START.md 7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TagSide {
+    /// The own squad, the own party, the own team.
+    Friend,
+    /// A creature that fights, another team's body.
+    Foe,
+    /// Anybody else: a stranger in the town, somebody of the town.
+    Other,
+    /// A stall and who keeps it.
+    Seller,
+    /// A board of the world (`Bsp::signs`): a place's name.
+    Sign,
+}
+
+/// A name over a body or a board (LOOK.md 13): where it is, what it says, whose side it
+/// is on, how far from the eye, the element's icon before the name where the body has
+/// one, and its health as a part of the whole when the frame knows both.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Tag {
     pub at: Vec3,
     pub name: String,
-    pub ink: [f32; 4],
+    pub side: TagSide,
+    pub dist: f32,
+    pub element: Option<gm_core::matrix::Element>,
     pub health: Option<f32>,
 }
 
-/// One cell of the hotbar (LOOK.md 3.2), as `--report` and the gate read it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct HotbarCell {
-    /// The cap of the key that does it (`keys::cap`), as the cell shows it.
-    pub key: &'static str,
-    /// What the cell does: what its key is bound to, and what a finger on it holds.
-    pub action: keys::Action,
-    /// The ability's key (an item cell: its template): what the report and the icons are
-    /// found by. Never drawn.
-    pub ability: String,
-    /// What the cell says: the ability's or the item's name (WORDS.md 5.6).
-    pub name: String,
-    /// `ready`, `cooling`, `unaffordable`, `silenced`, `active`.
-    pub state: &'static str,
-    /// Of the cooldown, 0 (just used) to 1 (ready).
-    pub ready: f32,
-    /// Seconds until ready, while cooling.
-    pub left_secs: f32,
-    /// The stage a chain's window has reached (MODES.md 4.3): 0 outside one, else 2, 3...
-    pub stage: u8,
-    /// An item cell (LOOK.md 3.2): how many of its stack are carried; `None` for an
-    /// ability's cell.
-    pub count: Option<u16>,
+/// Say of something the HUD drew what a widget says of itself (`Ui::saw`): its id, its
+/// words and where it is, for the scripts, the tests and the words' net.
+pub(super) fn saw<C: ui::Canvas>(ui: &mut Ui<'_, C>, id: Id, text: &str, rect: Rect) {
+    ui.saw(ui::Seen {
+        id: Some(id),
+        text: text.to_string(),
+        rect,
+        style: Style::Small,
+        ..ui::Seen::default()
+    });
 }
 
 /// Where a world point is on a screen of `size` pixels; `None` behind the camera.
@@ -124,91 +191,65 @@ pub(crate) fn project(view_proj: glam::Mat4, size: (f32, f32), point: Vec3) -> O
     Some(((x + 1.0) * 0.5 * size.0, (1.0 - y) * 0.5 * size.1))
 }
 
-/// The HUD of one frame (COMPANIONS.md 6, LOOK.md 3): a finger's controls, the hurt
-/// edge, the names and the numbers over the bodies, the aim and the combo; then, while
-/// a zone is played, the gun's crosshair and magazine, the own portrait and bars, the
-/// hotbar with the statuses over it, the squad and the party, the creature fought and
-/// the messages. All on the first layer, in call order: a screen's plates (the same
-/// layer, drawn after) cover it, as they covered the bars before there were layers.
-pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, view: HudView<'_>) {
-    let HudView {
-        tags,
-        pops,
-        first_person,
-        hurt,
-        squad: squad_view,
-        party,
-        target,
-        scale: s,
-        manifest,
-        time,
-        own_name,
-        combo,
-        crouched,
-        zoom,
-        scoped,
-        touch,
-    } = view;
-    let (w, h) = hud.size;
-    // The HUD's words: the text face of the bundle, the small one without it.
-    let cap = hud.cap();
-    let line = (cap + 5.0) * s;
-    let skinned = hud.skinned;
-    hud_touch(hud, &touch, s, cap);
-    hud.set_layer(ui::LAYER_PLATES);
-    hud_hurt(hud, hurt, w, h);
-    hud_tags(hud, vp, tags, s);
-    hud_pops(hud, vp, pops, s, first_person);
-    hud_aim(hud, w, h, s, combo);
-    let Some(o) = online else { return };
-    let Some(c) = &o.client else { return };
-    hud_gun(hud, c, s, line, crouched, scoped, zoom);
-    let mut y = hud_own(hud, o, c, s, cap, line, skinned, manifest, own_name);
-    if skinned {
-        hud_hotbar(hud, o, c, s, cap, line, manifest);
-    }
-    let _ = time;
-    y = hud_squad(hud, o, squad_view, s, line, y);
-    hud_party(hud, party, s, line, skinned, y);
-    hud_target_and_messages(hud, o, target, s, line, w);
+/// The HUD of one frame (LOOK.md 3): a frame of the toolkit on one layer of `canvas`,
+/// with `state` its memory (the screens have their own). Returns where everything stands,
+/// for the lanes of what the game says (`notice.rs`) and for a finger's controls.
+pub(crate) fn build_hud<C: HudCanvas>(
+    canvas: &mut C,
+    state: &mut ui::UiState,
+    input: &ui::UiInput,
+    facts: &HudFacts,
+    vp: glam::Mat4,
+    view: HudView<'_>,
+) -> HudLayout {
+    let mut flat = Flat(canvas);
+    let mut ui = Ui::begin_at(&mut flat, state, input, "hud", PANEL_UNITS, view.chosen);
+    ui.touch = view.fingers;
+    let layout = draw_hud(&mut ui, facts, vp, &view);
+    ui.end();
+    layout
 }
 
-/// What the ladder asks next (SKILLS.md 5), until the Essence wakes.
-fn next_step(o: &Online) -> Option<String> {
-    use gm_core::build::locked;
-    let l = o.worn.locked;
-    let (stage, zone) = if l & locked::SECOND != 0 {
-        ("yard", "town")
-    } else if l & locked::TRICK != 0 {
-        ("gate", "dungeon")
-    } else if l & locked::SPELL != 0 {
-        ("hall", "dungeon")
-    } else if o.worn.essence.is_none() {
-        ("warden", "dungeon")
-    } else {
-        return None;
+/// Everything of the HUD, in the order it lies: a finger's controls, the hurt edge, the
+/// names and the numbers over the bodies, the way to the goal, the aim; then the plates:
+/// the own body, the squad, the one fought, the tracker, the statuses and the bar.
+pub(crate) fn draw_hud<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    facts: &HudFacts,
+    vp: glam::Mat4,
+    view: &HudView<'_>,
+) -> HudLayout {
+    let mut layout = HudLayout::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
+    hud_touch(ui, &view.touch, facts);
+    hud_hurt(ui, view.hurt);
+    hud_tags(ui, vp, view.tags);
+    if let Some(goal) = &facts.goal {
+        hud_goal(ui, vp, goal, &layout);
+    }
+    hud_pops(ui, vp, view.pops, view.first_person);
+    hud_aim(ui, view.combo);
+    if let Some(gun) = &facts.gun {
+        hud_gun(ui, gun, view.zoom, &layout);
+    }
+    let Some(own) = &facts.own else {
+        return layout;
     };
-    // The stage's own line, and where it is done when that is not here (WORDS.md 2.9).
-    crate::words::objective(stage, zone, &o.zone_name)
-}
-
-/// As much of `text` as fits in `room` pixels.
-fn fit(hud: &Hud, s: f32, text: &str, room: f32) -> String {
-    fit_in(hud, hud.words(), s, text, room)
-}
-
-/// The same in a face.
-fn fit_in(hud: &Hud, face: hud::FaceId, s: f32, text: &str, room: f32) -> String {
-    let mut out = String::new();
-    for c in text.chars() {
-        out.push(c);
-        if hud.width_in(face, s, &out) > room {
-            out.pop();
-            break;
-        }
+    let under = hud_own(ui, own, &layout);
+    hud_squad(ui, &facts.squad, &layout, under);
+    if let Some(target) = &facts.target {
+        hud_target(ui, target, &layout);
     }
-    out
+    if let Some(tracker) = &facts.tracker {
+        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), &layout);
+        layout.under_tracker(bottom);
+    }
+    hud_messages(ui, facts, &layout);
+    hud_statuses(ui, &facts.statuses, &layout);
+    hud_hotbar(ui, facts, &layout);
+    layout
 }
 
 #[cfg(test)]
 mod kit_tests;
+#[cfg(test)]
+mod tests;

@@ -214,8 +214,9 @@ struct Scene {
     combo: (u32, Option<Instant>),
     /// Per squad slot: the companion's health as last sent, and whether it lives.
     squad_view: Vec<(Option<u16>, bool)>,
-    /// The creature being fought: name, health, maximum.
-    target_view: Option<(String, u16, u16)>,
+    /// The one whose plate the HUD shows (LOOK.md 3.4): a target chosen, or the body
+    /// last fought.
+    target_view: Option<TargetSeen>,
     /// The party's other members: `None` when no body of that name is here, else the
     /// health the wire carries for it, when it does.
     party_view: Vec<(String, Option<Option<u16>>)>,
@@ -402,6 +403,9 @@ struct App {
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
     campfires: Vec<Vec3>,
+    /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
+    /// the last frame put everything, and the map's goals and signs.
+    hud_kept: HudKept,
     active: Option<Active>,
     sim: Sim,
     online: Option<Online>,

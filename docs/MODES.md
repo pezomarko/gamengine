@@ -201,6 +201,10 @@ glyph's colour when below a magazine; bottom left health and stamina; the crossh
 no hotbar, the three weapons as a strip that lights the one in hand; the hit marker and
 the numbers of LOOK.md 13.8 as now. Sound: a shot is loud (the reach of the thunderclap),
 the reload and the empty click audible at 400 u.
+(2026-12-24, the HUD of LOOK.md 3: the magazine and the reserve stand on a plate bottom
+right, red under half a magazine, with "Reloading" beside them; the bars are the own
+plate's, top left; the three weapons are the first cells of the bar, the one in hand lit,
+and the pistol's cell is there under a padlock until the second move is earned.)
 
 ## 4. Action: third person, combos (MapleStory 2, Blade & Soul)
 
@@ -258,6 +262,9 @@ active on `Shift` and the actives on `1`–`4`, the dodge on `Space` when the bu
 dash (jump is the dash without one, and Space with Ctrl held), the crouch on Ctrl. The HUD keeps the hotbar with its cooldowns and gets a combo counter at the
 right of the crosshair (hits in the current chain, fading two seconds after the last).
 (The keys as they are now, per platform: the table of section 13.)
+(2026-12-24: every cell says its name under it and shows the cap of its key; the cells not
+earned yet stand in their places with where they are earned; the plate top middle is the
+body the own hand hit or that hit the own body in the last 8 s: LOOK.md 3.2, 3.4.)
 
 ## 5. RPG: third person, mouse driven, target-actions (Ether Saga, Tales of Pirates)
 
@@ -275,7 +282,9 @@ A left click on a body, `Tab` the nearest visible enemy not yet cycled, `Esc` cl
 target frame on the HUD (name, build's frame, health as a bar: a targeted stranger's
 health goes on the wire to the one who targets it, as a creature's does for everybody,
 COMPANIONS.md 8.1). A target is lost when it dies, leaves the zone or has not been seen
-for 5 s.
+for 5 s. (2026-12-24, LOOK.md 3.4: the plate shows the chosen target's name from the table,
+its health as numbers and a bar, its elements and what it is weak to; with no target
+chosen, the body last fought, as in the other styles. A double red ring lies under it.)
 
 ### 5.3 Target-actions
 
@@ -335,7 +344,8 @@ the next attacks, as in Tales of Pirates and Ether Saga: the cursor is a crossha
 target, a hand over another body, the cell while a key waits for its click, 5.3); right
 drag: the camera, a right tap on the target the secondary at it; wheel: 120–400 u; `Tab`, `Esc`; the hotbar on `1`–`6` (the primary on `1` and the secondary on `2` join it: the root's bar is one bar; this line said `1`–`8` until 2026-12-23, which the code never did: `8` is an item cell's); `Shift`
 guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: section 13. A ground marker where the body is going; the target frame top
-centre; a ring under the target (LOOK.md 13).
+centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a
+cell of the bar a tip stands over it, LOOK.md 3.2.)
 
 ### 5.6 On a phone (2026-10-08)
 
@@ -350,6 +360,12 @@ screen plays every mode now, with the RPG mode the one made for it:
 | secondary | a long press on the target, or the `2` button bottom right | the `2` button bottom right, held |
 | jump, guard, abilities | the hotbar's cells, as their keys; Shift's cell guards while held; no jump | `jump` bottom right; the hotbar's cells (`X` guards, `LMB`/`RMB` fire) |
 | menu, Tab | `menu` top right (Escape); no Tab: tap the next body | `menu` top right |
+
+(2026-12-24, LOOK.md 3: a finger's buttons are round plates with their words: `Menu` and
+`Sit` under the tracker's corner top right, the second move and the jump bottom right, over
+the bar's line where the bar reaches under them, `E` above them while something is in reach;
+the cells have no key caps, and `Hot(n)` is the `n`th cell the bar shows: a locked one does
+nothing.)
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
