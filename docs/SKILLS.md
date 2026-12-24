@@ -110,25 +110,29 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
   nothing back, so a character from before 2026-12-24 keeps its cells.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
-  `warden` (dungeon). Each asks for **the player's own hand**: `own = 250` in trials.toml,
-  a quarter of the damage its party dealt to the encounter, or the blow that felled the
-  encounter's last creature (`Ledger::felled`, `Standing.own`, `Standing.last_blow`,
-  `Failure::OwnShare`). The squad's damage is not its commander's. A role trial
-  (`warden_leader` and the three others) asks for its lens instead. Rejected: no own
-  share (the lent squad cleared the ladder for a player who stood still: UX-18, SD-14,
-  PM-11).
-- **Among people.** The share is of the candidate's own party's damage, and a party of
-  people is asked it between them: two people are asked an eighth each
-  (`Standing::own_asked`: `own` divided by the people of the party on the ledger).
-  Rejected: the share of everybody's damage (two friends who are not a party, each with
-  a squad at the Warden, would each have an eighth of it and neither would pass; and
-  any stranger who hits hard could fail a newcomer's step); a quarter of each of a
-  party's people (two people and six recruits cannot both have it). What this leaves
-  open: one who is not of the party can do the work while the candidate lands a blow or
-  two beside its own squad; the squad's share still has to be matched.
-- **Measured** (2026-12-24, the offline harness, `cargo test -p gm-ai --test dungeon --
-  --ignored --nocapture own_share`): see COMPANIONS.md 11 for the table and what `own`
-  is for each trial.
+  `warden` (dungeon). Each asks for **the player's own part**: `own` in trials.toml, per
+  mille: the candidate's own work in that fight (the damage it dealt, the healing it is
+  credited for, the blows the creatures aimed at it: `Entry::work`, what the loot's split
+  counts) against the work of its whole party (itself, its party's people, their
+  companions), or the blow that felled the encounter's last creature (`Ledger::felled`,
+  `Standing.own`, `Standing.last_blow`, `Failure::OwnShare`). The squad's work is not its
+  commander's. A role trial (`warden_leader` and the three others) asks for its lens
+  instead. The rule stops a step being cleared **for** somebody who does nothing; it is
+  not a damage check. Rejected: no own part (the lent squad cleared the ladder for a
+  player who stood still: UX-18, SD-14, PM-11); a quarter of the damage (the first plan:
+  an equal share among four, when the three lent companions are stronger than a new
+  character: half the bodies could not reach it, and an Elder whose work is mending
+  earned nothing).
+- **Among people.** The part is of the candidate's own party's work, and each of a
+  party's people is asked the same number. Rejected: the part of everybody's work (two
+  friends who are not a party, each with a squad at the Warden, would thin each other,
+  and a stranger who hits hard could fail a newcomer's step); splitting the number among
+  a party's people (decided 2026-12-24: with a small number a party of four is no
+  problem).
+- **The number** is data, a trial at a time, set by measurement (COMPANIONS.md 11 has the
+  table). `own = 50` on all five is a stopgap of 2026-12-24: the measure found no number
+  that both keeps out a body that stands in the fight and never acts and lets every
+  starter body through every step.
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
   log): the Yard 30 silver; the Hall 20 silver, 3 kits (to the stack's cap of 5) and the

@@ -447,6 +447,78 @@ and a squad`, PARTY.md 2) rather than after a fight that could not count.
 | `warden_striker` | damage 350‰ | 300 s, at most 1 party death, 1 human |
 | `warden_mender` | healing 500‰ | 300 s, no party death, 1 human |
 
+**The journey's steps** (START.md 5, SKILLS.md 5; 2026-12-24) are trials too: `yard` (town),
+`gate`, `hall`, `antechamber` and `warden` (dungeon), with no limit of time, deaths or people
+and no lens. Each carries `own` (per mille) instead: the candidate's **own part**, its own
+work (`Entry::work`: damage dealt, healing credited, blows the creatures aimed at it) against
+the work of its whole party, or the blow that felled the encounter's last creature. The
+squad's work is not its commander's; each of a party's people is asked the same number. The
+rule is there so that a step is not cleared for somebody who does nothing.
+
+The number comes from measurement. The measure (`cargo test -p gm-ai --test dungeon --
+--ignored --nocapture own_part`, offline, the real dungeon, 8 seeds a body; the script
+`/mnt/nvme/gm-build/campaign/shots/j4/own-part.py` reads its `M` lines): a new character of
+each body with the weapon it was given and no armour, driven by the raider brain with its
+leader fighting, beside the three lent companions (ironclad, mender, frostweaver). Median own
+part of the party's work, lowest to highest, and how often the last blow was its own:
+
+| Body (weapon) | Gate | Hall | Antechamber | Warden |
+|---|---|---|---|---|
+| Brute (greataxe) | 43.6% (10.2–57.3; 3) | 39.3% (21.3–56.8; 4) | 44.8% (19.8–50.8; 5) | 31.7% (25.5–36.1; 0) |
+| Soldier (sword, shield) | 55.9% (25.3–66.2; 7) | 23.3% (13.6–44.3; 6) | 35.6% (26.4–53.5; 4) | 37.8% (20.4–44.4; 0) |
+| Whelp (spear) | 19.5% (7.7–26.8; 1) | 24.1% (18.0–29.8; 3) | 20.3% (12.0–43.8; 3) | 19.3% (18.2–22.3; 3) |
+| Sorceress (staff) | 15.9% (6.4–33.3; 1) | 8.6% (0–15.3; 1) | 18.8% (0–22.8; 2) | 22.5% (19.3–24.3; 3) |
+| Huntress (bow) | 4.8% (2.2–17.2; 0) | 9.5% (2.4–13.5; 1) | 10.7% (0–20.6; 1) | 7.1% (4.8–8.4; 2) |
+| Veteran (crossbow) | 7.9% (2.5–11.0; 2) | 5.9% (0–8.4; 0) | 7.2% (0–24.3; 0) | 5.4% (0–10.0; 1) |
+| Elder (wand, focus) | 4.0% (1.1–6.8; 0) | 4.7% (0.5–6.9; 0) | 2.7% (0–15.4; 0) | 8.4% (7.3–9.7; 0) |
+| Thief (dagger) | 2.2% (0–5.7; 0) | 3.6% (0–7.2; 1) | 2.5% (0–11.0; 2) | 2.9% (0.5–5.4; 2) |
+
+The fights are short beside that squad: the Gate 17 to 58 s (median 25), the Hall 9 to 44
+(18), the Antechamber 6 to 31 (11), the Warden 86 to 200 (143). Passes of 8 seeds (part or
+last blow) at three values of `own`:
+
+| Body | own 20 | own 50 | own 100 |
+|---|---|---|---|
+| Brute | 8 8 8 8 | 8 8 8 8 | 8 8 8 8 |
+| Soldier | 8 8 8 7 of 7 | 8 8 8 7 of 7 | 8 8 8 7 of 7 |
+| Whelp | 8 8 8 8 | 8 8 8 8 | 6 8 8 8 |
+| Sorceress | 8 7 4 8 | 8 5 4 8 | 6 3 4 8 |
+| Huntress | 8 8 7 8 | 2 7 7 7 | 1 3 4 2 |
+| Veteran | 8 6 6 7 | 5 4 5 5 | 2 0 2 1 |
+| Elder | 7 6 4 8 | 2 3 1 8 | 0 0 1 0 |
+| Thief | 5 5 4 5 | 1 1 3 2 | 0 1 3 2 |
+
+A leader who never acts:
+
+- **Standing back** (out of sight, commanding; the Soldier 8 seeds, the Elder 4): 0.0% at
+  every step, in every run. Any number above nothing keeps it out.
+- **Standing in the fight** (it walks up to the creature its squad fights and does nothing;
+  the Brute 8 seeds, the Veteran 7, the Soldier 4): the creatures turn on it, and the blows
+  they aim at it are work as the loot counts it. Its part: at the Gate 1.2 to 29.8% (median
+  15.3), in the Hall 0.4 to 25.8% (4.1), in the Antechamber 0 to 8.0% (0.9). It dies and
+  wipes its party again and again (5 to 20 deaths a run), and none of these runs reached
+  the Warden in 900 s.
+
+**What follows, and what is open.** No value of `own` does both things asked of it. A body
+that only stands in the shield-bearer's swings ends with more of the party's work than five
+of the eight bodies reach by fighting. And in the short fights a ranged starter or a Thief
+sometimes does no work at all before the squad has killed everything (the Sorceress in 4 of
+8 runs at the Antechamber, where the fight lasts 6 to 13 s; the bot spends the first 0.8 s
+of every fight giving its orders). `own = 50` on all five is therefore a stopgap, not the
+measured number: it passes the three melee bodies everywhere and the Sorceress and the Elder
+at the Warden, and it passes a body that is merely hit at the Gate. The decision is the
+director's (asked 2026-12-24); what the measure suggests is in the pull request's text.
+The measure is the bot's play, not a person's: a person finds range and line of sight
+faster than the raider brain, which is a melee leader's brain taught to keep its distance.
+
+The gates' leaders fight since the same day (`gm-bot`'s raid brain, `fights`): a leader
+that never acts is the idle player the rule stops. With the leader fighting the Warden
+falls in 102 to 150 s (the blade preset, 7 seeds) against 149 to 174 s with the leader
+standing back (8 seeds); the budgets of `[companions]` in `budgets.toml` (45 to 300 s) are
+unchanged. A fighting leader does part of the damage itself, so it passes `warden_leader`
+less surely (the blade preset: 5 of 8; a new character, whose own damage is small: 7 or 8
+of 8): the gates ask for the four steps and take whichever role's trial comes with them.
+
 ## 12. The tutorial dungeon
 
 `assets/maps/src/dungeon.map`, generated by `gm-tools map gen-dungeon`

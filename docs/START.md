@@ -234,14 +234,22 @@ After it the map points at what the world offers next: the arena, the smith, hir
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
   Hall it would arrive after the fight it is for.
-- **The player's own share.** A trial of the ladder counts only for a character that dealt at
-  least a quarter of the damage (250 per mille), or struck the last blow. The lent squad used to
-  clear the ladder for a player who stood still (UX-18, SD-14, PM-11). The number is data, a trial
-  at a time (`own`). If fewer than 60% of measured runs pass at the Warden, it is lowered for the
-  Warden alone, before anything is changed in the recruits' minds. As built (2026-12-24,
-  SKILLS.md 5): the quarter is of the damage the character's own party dealt, and a party of
-  people is asked it between them, an equal part each; another party at the same creatures
-  neither thins a share nor feeds it.
+- **The player's own part** (amended 2026-12-24; the first text asked for "a quarter of the
+  damage"). A stage counts for a character that did its part of the fight, or struck the last
+  blow. The part is the character's own work (the damage it dealt, the healing it is credited
+  for, the blows the creatures aimed at it: what the loot's split already counts, one notion of
+  taking part in the whole game) against the work of its whole party: itself, its party's
+  people, their lent companions. Each of a party's people is asked the same. How much is asked
+  is data, a trial at a time (`own` in `trials.toml`, per mille), and it comes from measurement,
+  not from this page: nothing a player reads says a fraction of its own; the tracker and the
+  result card take the number from the data ("at least N% of your party's work, or the last
+  blow"). The rule exists to stop a stage being cleared **for** somebody who does nothing (the
+  lent squad used to clear the ladder for a player who stood still: UX-18, SD-14, PM-11). It
+  is not a damage check: a quarter is an equal share among four, the lent companions are
+  stronger than a new character, half the bodies could not reach it beside them, and an Elder
+  whose work is mending earned nothing. Rejected with it: lowering the number for the Warden
+  alone (the gap was at every step). COMPANIONS.md 11 has the measured table and what the
+  number is today.
 - **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
   of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
   cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
@@ -339,7 +347,7 @@ looks and the text for behaviour.
 | Title and login | the name over a real scene; "Account name"; errors under the fields, in words | UI-08 |
 | Creation, three steps | body (words and five pips, no numbers), style, name checked as it is typed | UI-08 |
 | HUD on arrival and in a fight | the player's plate, a target only when there is one, the squad in words, the objective, the waypoint or an arrow at the edge, a prompt at a usable thing | UI-06 |
-| Unlock banner, stage result | the ability's icon, name, key and one line; own share and whether it counts | UI-07 |
+| Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
 | The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
@@ -600,9 +608,10 @@ Closed the same day by the owner: the Whelp's age (section 1).
   relative: 2.4 times the triangles cost between 0.5 and 2 ms of a frame with 100 bodies.
   MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
   settles it.
-- **A starter character's own share against the Warden**, beside three recruits with full kits. It
-  may be well under a quarter, and then a long fight ends in "not passed". It is measured with
-  scripted newcomers after J3 and J4, before the rule ships.
+- **The own part with people at the keys.** Measured with the harness's bot on 2026-12-24
+  (COMPANIONS.md 11): three melee bodies pass every step, the ranged ones and the Thief do
+  not, and a body that stands in the fight and never acts is given a part by the blows aimed at
+  it. How a person plays those bodies is not measured.
 - **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
   Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
   free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.

@@ -1076,8 +1076,8 @@ key, name, text, zone, needs }`: what the world offers once the rite is done) an
 (`StartDef`: what the starter things are made of, the purse, the kits, the FPS firearm and
 its shot). A body carries `suggested` (a spread of thirty points), `element`, `mode` and
 `start` (`BodyStart`: the templates it holds and wears). A trial carries `own` (per mille of
-the damage its party dealt to the encounter that the candidate itself must have dealt, or
-the last blow; 0: not asked) and may name no encounter (an act: the first blow, the rite). The
+its party's work in the fight that must be the candidate's own, or the last blow; 0: not
+asked) and may name no encounter (an act: the first blow, the rite). The
 shipped pack is 10,947 bytes on the wire (`MAX_MESSAGE_BYTES` is 65,535).
 
 **Where a character stands**: `Journey { passed: Vec<String>, bound: bool }`, the keys of
@@ -1169,8 +1169,7 @@ to the client of the character they are about, and to nobody else.
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
-  had neither the share nor the last blow; `need` is the trial's `own` divided by the
-  people of the candidate's party). `Practised` is never sent yet (the practice
+  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised` is never sent yet (the practice
   state is not built).
 - `Unlocked`: when a reading of the hub taken by a body already in the zone opens
   something it did not have, after the `Worn` that fits the kit (so the ability is on the
