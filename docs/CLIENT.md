@@ -667,9 +667,9 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage the own part its trial
-asks for, in the tracker's own line (`ui.hud.share_rule`, the pack's `TrialDef::own`), only
-where the trial asks one; "Show the way" (`sheet.way`): the tracker and the waypoint turn
+place is (`hud_view::way_now`, past "here"); for the picked stage what makes
+it one's own, in words and never in the trial's number (`stagecard.part_how`; where the
+trial asks for the wash, `stagecard.wash`), only where the trial asks for a part; "Show the way" (`sheet.way`): the tracker and the waypoint turn
 to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
 journey) and the window closes on the world; and, once the journey map is built, its
 button (`sheet.map`).
