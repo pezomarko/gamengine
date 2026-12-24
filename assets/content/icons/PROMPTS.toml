@@ -1,0 +1,650 @@
+# The icons (CONTENT.md 8): one row a picture. `scripts/art/icons-gen.py` reads this table.
+#
+# A row with a `motif` is PAINTED: the image model named here is sent the style below, the six
+# element pictures as references and the row's motif words, with the row's seed; what comes
+# back is trimmed and filed as a 128-pixel master in `src/<key>.png`. A row that misreads at 38
+# dots gets a new seed or other words, and `icons-gen.py paint KEY` makes it again.
+# A row with `shapes` is FLAT: drawn by the script from the paths (a 24-unit square; `fill`,
+# `stroke` with a width, `ring` cx cy r width, `cut` and `cutstroke` in the ground's colour).
+# `icons-gen.py build` writes every row at the four densities beside this file, an element's
+# colour as the rim of a painted one, red (a harm) or green (a boon) as the rim of a status.
+# A hand-drawn `src/<key>.png` of 128 pixels replaces any master; the build does not care.
+#
+# kind: skill (a body's own) | attack | second | guard | spell (a weapon's skill) | signature |
+#       item | status. The key is the icon's: `ab_<ability>`, `it_<template>`, `status_<name>`.
+
+model = "gemini-3.1-flash-image"
+references = ["elem_fire", "elem_water", "elem_grass", "elem_electric", "elem_ground", "elem_air"]
+style = """
+A square icon for an ability in a fantasy role-playing game, hand-painted in the style of the \
+six reference icons. One single bold motif, centred, filling about three quarters of the square, \
+lit from the upper left, with a crisp silhouette and a bright edge, on a plain very dark warm \
+brown ground that fills the whole square to its edges. No text, no letters, no numbers, no \
+border, no frame, no rounded corners. It must read clearly when shrunk to 64 pixels: few large \
+shapes, strong contrast, no fine detail. The motif: """
+
+[[icon]]
+key = "ab_charge"
+kind = "skill"
+motif = "a charging bull's head with lowered horns, seen from the front quarter, speed lines behind it"
+seed = 1
+
+[[icon]]
+key = "ab_bellow"
+kind = "skill"
+motif = "a bearded warrior's head in profile shouting, mouth wide open, three curved sound waves leaving the mouth"
+seed = 1
+
+[[icon]]
+key = "ab_overhead"
+kind = "skill"
+motif = "a heavy blade falling straight down onto cracked ground, a round shock wave where it lands"
+seed = 1
+
+[[icon]]
+key = "ab_leap"
+kind = "skill"
+motif = "a pair of leather boots leaping upward, a curved jump trail under them"
+seed = 1
+
+[[icon]]
+key = "ab_haste"
+kind = "skill"
+motif = "a leather boot with a small white wing at the heel, speed lines"
+seed = 1
+
+[[icon]]
+key = "ab_purify"
+kind = "skill"
+motif = "a single shining drop of clear water with rays of white light, small dark specks washed away below it"
+seed = 1
+
+[[icon]]
+key = "ab_dash"
+kind = "skill"
+motif = "a running figure seen from the side, leaning far forward, two fading afterimages behind"
+seed = 1
+
+[[icon]]
+key = "ab_slip"
+kind = "skill"
+motif = "a hooded figure stepping aside, half of the body dissolving into grey mist"
+seed = 1
+
+[[icon]]
+key = "ab_greataxe"
+kind = "attack"
+motif = "a huge double-bladed battle axe, diagonal, with a pale arc of its swing behind it"
+seed = 1
+
+[[icon]]
+key = "ab_crossbow"
+kind = "attack"
+motif = "a loaded wooden crossbow seen from above at an angle, the bolt pointing up and to the right"
+seed = 1
+
+[[icon]]
+key = "ab_sword"
+kind = "attack"
+motif = "a straight steel longsword, diagonal, with a pale arc of its slash behind it"
+seed = 1
+
+[[icon]]
+key = "ab_thrust"
+kind = "attack"
+motif = "a sword blade thrusting straight to the right, point first, three straight speed lines along it"
+seed = 1
+
+[[icon]]
+key = "ab_bow"
+kind = "attack"
+motif = "a drawn wooden longbow with an arrow on the string, the arrow pointing to the right"
+seed = 1
+
+[[icon]]
+key = "ab_volley"
+kind = "attack"
+motif = "three arrows flying side by side in a fan, up and to the right"
+seed = 1
+
+[[icon]]
+key = "ab_staff"
+kind = "attack"
+motif = "a plain wooden quarterstaff swung in a wide arc, blunt ends, a pale arc of its swing"
+seed = 1
+
+[[icon]]
+key = "ab_wand"
+kind = "attack"
+motif = "a short slender wooden wand, its tip throwing a small star of white light"
+seed = 1
+
+[[icon]]
+key = "ab_spear"
+kind = "attack"
+motif = "a long spear thrust diagonally up and to the right, a leaf-shaped steel head, a short speed trail"
+seed = 1
+
+[[icon]]
+key = "ab_dagger"
+kind = "attack"
+motif = "a short curved dagger in a quick stab, a small sharp slash mark beside it"
+seed = 1
+
+[[icon]]
+key = "ab_musket"
+kind = "attack"
+motif = "an old flintlock musket seen close and large, diagonal across the whole square, firing: a bright flash and a puff of white smoke at the muzzle"
+seed = 2
+
+[[icon]]
+key = "ab_carbine"
+kind = "attack"
+motif = "a short carbine rifle seen close and large, diagonal across the whole square, three bright muzzle flashes in a row at its end"
+seed = 2
+
+[[icon]]
+key = "ab_fists"
+kind = "attack"
+motif = "a clenched bare fist punching straight at the viewer, an impact star behind it"
+seed = 1
+
+[[icon]]
+key = "ab_knife_hands"
+kind = "attack"
+motif = "a bare hand holding a small belt knife point down, in a reverse grip"
+seed = 1
+
+[[icon]]
+key = "ab_force_blow"
+kind = "attack"
+motif = "an open palm pushing forward a ring of pale white force"
+seed = 1
+
+[[icon]]
+key = "ab_fire_blow"
+kind = "attack"
+element = "fire"
+motif = "an open hand seen from the side throwing a small ball of fire"
+seed = 1
+
+[[icon]]
+key = "ab_water_blow"
+kind = "attack"
+element = "water"
+motif = "an open hand seen from the side throwing a small ball of water"
+seed = 1
+
+[[icon]]
+key = "ab_grass_blow"
+kind = "attack"
+element = "grass"
+motif = "an open hand seen from the side throwing a small ball of green leaves and thorns"
+seed = 1
+
+[[icon]]
+key = "ab_electric_blow"
+kind = "attack"
+element = "electric"
+motif = "an open hand seen from the side throwing a small ball of lightning"
+seed = 1
+
+[[icon]]
+key = "ab_ground_blow"
+kind = "attack"
+element = "ground"
+motif = "an open hand seen from the side throwing a small ball of stone"
+seed = 1
+
+[[icon]]
+key = "ab_air_blow"
+kind = "attack"
+element = "air"
+motif = "an open hand seen from the side throwing a small ball of wind"
+seed = 1
+
+[[icon]]
+key = "ab_firebolt"
+kind = "attack"
+element = "fire"
+motif = "a bolt of fire streaking diagonally up and to the right, a flaming comet with a short tail"
+seed = 1
+
+[[icon]]
+key = "ab_ice_shard"
+kind = "attack"
+element = "water"
+motif = "a sharp shard of blue ice flying point first up and to the right, a frosty trail"
+seed = 1
+
+[[icon]]
+key = "ab_stone_throw"
+kind = "attack"
+element = "ground"
+motif = "a jagged grey rock flying up and to the right, small pebbles and dust behind it"
+seed = 1
+
+[[icon]]
+key = "ab_shadow_dart"
+kind = "attack"
+element = "air"
+motif = "a thin dark violet dart of shadow flying up and to the right, a wisp of pale smoke behind it"
+seed = 1
+
+[[icon]]
+key = "ab_spark"
+kind = "attack"
+element = "electric"
+motif = "a small crackling ball of white-violet lightning with forked sparks around it"
+seed = 1
+
+[[icon]]
+key = "ab_thorn"
+kind = "attack"
+element = "grass"
+motif = "a long green thorn flying like a dart up and to the right, two small leaves at its base"
+seed = 1
+
+[[icon]]
+key = "ab_kick"
+kind = "second"
+motif = "a booted leg kicking to the right, seen from the side, an impact burst at the sole"
+seed = 1
+
+[[icon]]
+key = "ab_shield_bash"
+kind = "second"
+motif = "a round wooden shield with an iron boss thrust forward, an impact star at its face"
+seed = 1
+
+[[icon]]
+key = "ab_pommel"
+kind = "second"
+motif = "the pommel and hilt of a sword striking downward like a hammer, a small impact star under the pommel"
+seed = 1
+
+[[icon]]
+key = "ab_throwing_knife"
+kind = "second"
+motif = "a small throwing knife spinning through the air, two curved motion lines"
+seed = 1
+
+[[icon]]
+key = "ab_staff_sweep"
+kind = "second"
+motif = "a wooden staff sweeping low and flat across the ground in a wide half circle, dust rising"
+seed = 1
+
+[[icon]]
+key = "ab_stomp"
+kind = "second"
+element = "ground"
+motif = "a heavy boot stamping down, cracks spreading through the earth around it"
+seed = 1
+
+[[icon]]
+key = "ab_flame_burst"
+kind = "second"
+element = "fire"
+motif = "a ring of flame bursting outward from a centre, seen from above at an angle"
+seed = 1
+
+[[icon]]
+key = "ab_briar_burst"
+kind = "second"
+element = "grass"
+motif = "a ring of thorny briars bursting up out of the ground in a circle"
+seed = 1
+
+[[icon]]
+key = "ab_gust"
+kind = "second"
+element = "air"
+motif = "a strong curling gust of pale wind blowing three leaves to the right"
+seed = 1
+
+[[icon]]
+key = "ab_chill_wave"
+kind = "second"
+element = "water"
+motif = "a cone of freezing pale blue breath spreading to the right across the square, snowflakes and small ice crystals in it"
+seed = 2
+
+[[icon]]
+key = "ab_static"
+kind = "second"
+element = "electric"
+motif = "a ring of small lightning arcs crackling around an empty centre"
+seed = 1
+
+[[icon]]
+key = "ab_dispel"
+kind = "second"
+motif = "a glowing circle of magic runes breaking apart into fragments"
+seed = 1
+
+[[icon]]
+key = "ab_mend"
+kind = "second"
+motif = "a soft green and gold spark of healing light with a gentle trail, a small leaf shape in it"
+seed = 1
+
+[[icon]]
+key = "ab_shield_wall"
+kind = "guard"
+motif = "a tall kite shield of wood and iron standing upright, seen from the front, a bright rim"
+seed = 1
+
+[[icon]]
+key = "ab_parry"
+kind = "guard"
+motif = "two crossed steel blades, one turning the other aside, a single bright spark where they cross"
+seed = 1
+
+[[icon]]
+key = "ab_brace"
+kind = "guard"
+motif = "a forearm raised across the body behind a round dome of pale blue light"
+seed = 1
+
+[[icon]]
+key = "ab_blink"
+kind = "spell"
+element = "air"
+motif = "two bright footprints joined by a short arc of sparkling wind, a jump through the air from one place to another"
+seed = 1
+
+[[icon]]
+key = "ab_fortify"
+kind = "spell"
+element = "ground"
+motif = "a clenched forearm and fist turned to rough grey stone, rock plates on it"
+seed = 1
+
+[[icon]]
+key = "ab_frost_nova"
+kind = "spell"
+element = "water"
+motif = "a ring of sharp ice spikes exploding outward from a centre, seen from above at an angle"
+seed = 1
+
+[[icon]]
+key = "ab_thunderclap"
+kind = "spell"
+element = "electric"
+motif = "a thick lightning bolt striking the ground, a round shock wave around the strike"
+seed = 1
+
+[[icon]]
+key = "ab_fireball"
+kind = "spell"
+element = "fire"
+motif = "a large round ball of fire with a white-hot core, bursting, much rounder and bigger than a bolt"
+seed = 1
+
+[[icon]]
+key = "ab_briar"
+kind = "spell"
+element = "grass"
+motif = "a low patch of tangled thorny vines covering the ground"
+seed = 1
+
+[[icon]]
+key = "ab_vanish"
+kind = "spell"
+element = "air"
+motif = "a dark cloak with an empty hood, its hem fading into smoke"
+seed = 1
+
+[[icon]]
+key = "ab_poison_cloud"
+kind = "spell"
+element = "air"
+motif = "a billowing sickly green cloud with a small skull shape inside it"
+seed = 1
+
+[[icon]]
+key = "ab_war_standard"
+kind = "spell"
+motif = "a war banner on a pole planted in the ground, the red flag flying to the right"
+seed = 1
+
+[[icon]]
+key = "ab_illusion_slash"
+kind = "spell"
+motif = "a sword slash with two ghostly translucent copies of the same blade fanned beside it"
+seed = 1
+
+[[icon]]
+key = "ab_tiger_roar"
+kind = "spell"
+motif = "a roaring tiger's head seen from the front, fangs bared"
+seed = 1
+
+[[icon]]
+key = "ab_deadeye"
+kind = "spell"
+motif = "an eye seen from the front whose pupil is a crosshair"
+seed = 1
+
+[[icon]]
+key = "ab_break_armor"
+kind = "signature"
+motif = "a steel breastplate split by a deep crack from a blow, pieces flying"
+seed = 1
+
+[[icon]]
+key = "ab_primal_rage"
+kind = "signature"
+motif = "a clenched fist raised to the sky, wrapped in a flaring blood-red aura"
+seed = 1
+
+[[icon]]
+key = "ab_tail_wind"
+kind = "signature"
+motif = "a spear flying to the right carried by long streaming ribbons of pale wind"
+seed = 1
+
+[[icon]]
+key = "ab_shadow_slash"
+kind = "signature"
+motif = "a black crescent slash of shadow cutting across the square, a dagger's silhouette inside it"
+seed = 1
+
+[[icon]]
+key = "ab_arrow_rain"
+kind = "signature"
+motif = "many arrows falling steeply from the sky onto the ground"
+seed = 1
+
+[[icon]]
+key = "ab_venom_bolt"
+kind = "signature"
+motif = "a crossbow bolt dripping bright green venom, three green drops falling from its head"
+seed = 1
+
+[[icon]]
+key = "ab_seal_of_silence"
+kind = "signature"
+motif = "a glowing round arcane seal stamped over a pair of closed lips"
+seed = 1
+
+[[icon]]
+key = "ab_sanctuary"
+kind = "signature"
+motif = "a small spring of glowing water bubbling up between stones, soft green and gold light rising from it"
+seed = 1
+
+[[icon]]
+key = "it_kit"
+kind = "item"
+motif = "a rolled linen bandage and a small corked bottle of red tonic side by side"
+seed = 1
+
+[[icon]]
+key = "it_ball"
+kind = "item"
+motif = "a small open leather pouch spilling round lead musket balls"
+seed = 1
+
+[[icon]]
+key = "status_slow"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M6 3h12v2.500l-4.500 6.500 4.500 6.500V21H6v-2.500l4.500-6.500L6 5.500z"],
+]
+
+[[icon]]
+key = "status_haste"
+kind = "status"
+harm = false
+shapes = [
+  ["stroke", "M5 5l7 7-7 7M12 5l7 7-7 7", 3.0],
+]
+
+[[icon]]
+key = "status_root"
+kind = "status"
+harm = true
+shapes = [
+  ["ring", 12, 5, 2.2, 1.8],
+  ["stroke", "M12 7.500V20", 2.4],
+  ["stroke", "M8 11h8", 2.2],
+  ["stroke", "M5 14a7 7 0 0 0 14 0", 2.4],
+]
+
+[[icon]]
+key = "status_bleed"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M10 2c3.500 4.300 5 6.700 5 9.300a5 5 0 0 1-10 0c0-2.600 1.500-5 5-9.300z"],
+  ["fill", "M18 12c1.800 2.200 2.500 3.400 2.500 4.700a2.500 2.500 0 0 1-5 0c0-1.300.700-2.500 2.500-4.700z"],
+  ["fill", "M9 17c1.400 1.700 2 2.700 2 3.700a2 2 0 0 1-4 0c0-1 .600-2 2-3.700z"],
+]
+
+[[icon]]
+key = "status_burn"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M12 1.500c1 4.500 6.500 6.500 6.500 12.500a6.500 6.500 0 0 1-13 0c0-3 1.400-4.600 3-6.200 0 2 .800 3.200 2 3.200 0-3.200-1-5.500 1.500-9.500z"],
+]
+
+[[icon]]
+key = "status_chill"
+kind = "status"
+harm = true
+shapes = [
+  ["stroke", "M12 2.500v19M3.800 7.200l16.400 9.600M3.800 16.800l16.400-9.600", 2.2],
+  ["stroke", "M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500", 1.8],
+]
+
+[[icon]]
+key = "status_shock"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M13.5 1.500L4.500 14h6l-1.500 8.500L19.500 9.500h-6z"],
+]
+
+[[icon]]
+key = "status_silence"
+kind = "status"
+harm = true
+shapes = [
+  ["stroke", "M4 4h16v11h-8l-5 5v-5H4z", 2.2],
+  ["stroke", "M9 7l6 5M15 7l-6 5", 2.2],
+]
+
+[[icon]]
+key = "status_stagger"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M12 1.500l2.300 5.900 6.200-1.300-3.400 5.400 4.400 4.600-6.300.600-.800 6.300L12 18.500l-2.400 4.500-.800-6.300-6.300-.600 4.400-4.600-3.400-5.400 6.200 1.300z"],
+]
+
+[[icon]]
+key = "status_fortify"
+kind = "status"
+harm = false
+shapes = [
+  ["fill", "M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"],
+  ["cut", "M10.8 7h2.4v3.8H17v2.400h-3.800V17h-2.400v-3.800H7v-2.400h3.800z"],
+]
+
+[[icon]]
+key = "status_weaken"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M9 3h6v9.500h4.500L12 21l-7.500-8.500H9z"],
+]
+
+[[icon]]
+key = "status_expose"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"],
+  ["cutstroke", "M13.500 2.500l-3.500 6.500 4.500 3.500-3.500 9", 2.0],
+]
+
+[[icon]]
+key = "status_regen"
+kind = "status"
+harm = false
+shapes = [
+  ["fill", "M12 21.5C4 15.5 2 11.5 2 8.5a5 5 0 0 1 10-1.5 5 5 0 0 1 10 1.5c0 3-2 7-10 13z"],
+  ["cut", "M10.800 6.500h2.400v3.300h3.300v2.400h-3.300v3.300h-2.400v-3.300H7.500V9.800h3.300z"],
+]
+
+[[icon]]
+key = "status_stealth"
+kind = "status"
+harm = false
+shapes = [
+  ["stroke", "M2 12A12.500 12.500 0 0 1 22 12A12.500 12.500 0 0 1 2 12z", 2.0],
+  ["ring", 12, 12, 2.6, 2.0],
+  ["cutstroke", "M4 21L21 4", 5.0],
+  ["stroke", "M4.500 20.500L20.500 4.500", 2.2],
+]
+
+[[icon]]
+key = "status_knockdown"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M9.500 2h5v8h3.500L12 17 6 10h3.500z"],
+  ["stroke", "M4 21h16", 2.6],
+]
+
+[[icon]]
+key = "status_launched"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M12 2l6 7h-3.500v8h-5V9H6z"],
+  ["stroke", "M4 21h16", 2.6],
+]
+
+[[icon]]
+key = "status_taunt"
+kind = "status"
+harm = true
+shapes = [
+  ["fill", "M10.300 3h3.400l-.700 11h-2z"],
+  ["ring", 12, 18.5, 1.0, 2.0],
+  ["stroke", "M6 7L3 5M5.500 12H2M18 7l3-2M18.500 12H22", 2.0],
+]
+
+[[icon]]
+key = "status_fury"
+kind = "status"
+harm = false
+shapes = [
+  ["fill", "M6 8.500h12a2 2 0 0 1 2 2V16a5 5 0 0 1-5 5H9.500A3.500 3.500 0 0 1 6 17.500z"],
+  ["fill", "M7 4h3v4H7zM11 3h3v5h-3zM15 4h3v4h-3z"],
+]
