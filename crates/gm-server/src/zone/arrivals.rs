@@ -102,7 +102,7 @@ impl Run {
 
     /// The old body of a character that joins again: what it wore is kept for the new
     /// one (the claim's reading may be the older of the two), and it leaves.
-    fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
+    pub(super) fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,

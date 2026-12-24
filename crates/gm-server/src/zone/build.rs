@@ -147,23 +147,47 @@ impl Run {
     /// (`pending_build`), which wears it when it stands up (`Zone::respawn`, `revive`) or
     /// comes back (`wear_waiting`); nobody is raised by a change of build.
     pub(super) fn apply_build(&mut self, id: EntityId, build: Build) -> Result<(), String> {
+        if self.put_build(id, build)? {
+            self.settle_hands(id);
+        }
+        Ok(())
+    }
+
+    /// `apply_build` without its second half: the build is in the body and its client
+    /// is told (`BuildApplied`, before the `Worn` and the `Look` that follow from it, so
+    /// that no client compiles the new hands into the old build), and what the worn
+    /// things bring to it is still to be asked (`settle_hands`). `Ok(false)`: nothing
+    /// more to do (the build it has, or a body that is down or away and wears it later).
+    fn put_build(&mut self, id: EntityId, build: Build) -> Result<bool, String> {
         let Some(p) = self.zone.player(id) else {
-            return Ok(());
+            return Ok(false);
         };
         if !p.alive || p.ghost {
-            return self
-                .zone
+            self.zone
                 .request_respec(id, build)
-                .map_err(|e| e.to_string());
+                .map_err(|e| e.to_string())?;
+            return Ok(false);
         }
         self.note_rounds(id);
-        if !self.zone.set_build(id, build).map_err(|e| e.to_string())? {
-            return Ok(());
+        if !self
+            .zone
+            .set_build(id, build.clone())
+            .map_err(|e| e.to_string())?
+        {
+            return Ok(false);
         }
-        // The kit its worn things bring to this build (GEAR.md 2: another mode's hands
-        // hold other things), now and not when the respawn's event is read, so that the
-        // stacks are counted for the guns it ends with, and no gun it held before has
-        // more rounds in it than it had.
+        if let Some(s) = self.sessions.get(&id) {
+            s.send_control(FromZone::BuildApplied(build));
+        }
+        Ok(true)
+    }
+
+    /// After a build went into a living body (`put_build`), and after any reading that
+    /// came with it: the kit its worn things bring to this build (GEAR.md 2: another
+    /// mode's hands hold other things), now and not when the respawn's event is read, so
+    /// that the stacks are counted for the guns it ends with, and no gun it held before
+    /// has more rounds in it than it had.
+    fn settle_hands(&mut self, id: EntityId) {
         let templates = self
             .hub_slots
             .get(&id)
@@ -172,7 +196,6 @@ impl Run {
         self.refit(id, &templates);
         self.restock(id);
         self.keep_rounds(id);
-        Ok(())
     }
 
     /// Before a change of build: the rounds in the firearms the body holds are
@@ -297,17 +320,20 @@ impl Run {
             .player(body)
             .filter(|_| seq > wears)
             .map(|p| (p.sheet.build.mode, build.mode));
+        let mut put = false;
         if seq > wears {
             if let Some(slot) = self.hub_slots.get_mut(&body) {
                 slot.build_seq = seq;
             }
             let mode = build.mode;
-            self.apply_build(body, build)?;
+            put = self.put_build(body, build)?;
             info!(character, body, seq, mode = mode.name(), late, "build set");
         }
         // The reading after the change, unless the body has a newer one (it keeps what
-        // it carries either way: `apply_build` wiped nothing). What the reading puts
-        // into the hands is no reload either.
+        // it carries either way: the change wiped nothing). The hub changes the hands
+        // with the style, so the reading is taken before the kit is asked for: the
+        // client is told one `Worn`, of the hands the body ends with. What the reading
+        // puts into them is no reload either (`settle_hands`).
         let read = reading.is_some();
         if let Some(reading) = reading
             && self
@@ -316,7 +342,11 @@ impl Run {
                 .is_some_and(|slot| reading.seq > slot.gear_seq)
         {
             self.take_reading(body, character, &reading);
-            self.keep_rounds(body);
+        }
+        // (Only after a build went in: the rounds were noted for that, and a reading by
+        // itself rearms as any reading does.)
+        if put {
+            self.settle_hands(body);
         }
         // The hub changed the hands with the style (MATRIX.md 25.2). Where it found
         // nothing to put into them, the player is told what to do about it.
@@ -436,6 +466,13 @@ mod tests {
         };
         let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
         let build = run.zone.content.build("musketeer").unwrap().clone();
+        let id = a_body(&mut run, &build, 0);
+        (run, id, build)
+    }
+
+    /// A body of `WHO` in `build`, as a claim that said the build's number is `seq`
+    /// makes it.
+    fn a_body(run: &mut Run, build: &Build, seq: u64) -> EntityId {
         let spawn = run.world.spawns[0];
         let id = run
             .zone
@@ -456,7 +493,7 @@ mod tests {
                 ghost_since: None,
                 claimed_elsewhere: false,
                 gear_seq: 10,
-                build_seq: 0,
+                build_seq: seq,
                 worn: Default::default(),
                 stacks: vec![stack(1, "ball", 30, None), stack(2, "kit", 3, Some(50))],
                 bar: vec![Some("kit".into()), None, None, None],
@@ -467,7 +504,7 @@ mod tests {
             },
         );
         run.restock(id);
-        (run, id, build)
+        id
     }
 
     /// The hub's answer to a change to `build`: its first (number 1), with a reading or
@@ -584,5 +621,67 @@ mod tests {
         assert_eq!(p.sheet.build, wanted);
         assert_eq!((p.mover.guns, p.mover.bar), carried);
         assert_eq!(run.hub_slots[&id].gear_seq, 10);
+    }
+
+    /// MATRIX.md 25.2, the window a build's number closes: the hub's answer to a change
+    /// comes while the character has no body in the zone (it hung up and is entering
+    /// again), and the body that arrives was claimed before the hub wrote. The answer is
+    /// kept, and the arrival wears it without another claim; a kept build that is no
+    /// newer than the claim's is not worn; and a build is applied once, whatever is
+    /// said twice.
+    #[tokio::test]
+    async fn an_answer_that_found_no_body_is_worn_by_the_one_that_arrives() {
+        let (mut run, old, was) = a_zone();
+        let wanted = sturdier(&was);
+        run.forget_body(old);
+        run.zone.remove_player(old);
+
+        // The answer (the build's number 1) finds nobody.
+        run.build_asks.insert(WHO);
+        run.on_build_set(old, WHO, Ok(the_hub_s(&wanted, None)), false);
+        assert!(run.build_asks.is_empty());
+        // The body of a claim read before the write: the old build, number 0.
+        let id = a_body(&mut run, &was, 0);
+        run.catch_up_build(id, WHO, 0);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(
+            p.sheet.build, wanted,
+            "the hub's build, with no further claim"
+        );
+        assert_eq!(run.hub_slots[&id].build_seq, 1);
+        assert!(run.build_kept.is_empty());
+
+        // Said again, the same number: nothing is applied twice.
+        run.zone.events.clear();
+        run.on_build_set(id, WHO, Ok(the_hub_s(&was, None)), false);
+        assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);
+        assert!(run.zone.events.is_empty());
+
+        // A kept build that the claim already has (number 1 against a claim of 1 or
+        // later) is not worn over it.
+        run.forget_body(id);
+        run.zone.remove_player(id);
+        run.keep_build(WHO, 1, was.clone());
+        let id = a_body(&mut run, &wanted, 1);
+        run.catch_up_build(id, WHO, 1);
+        assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);
+    }
+
+    /// The same window with the old body still there: the answer was given to it, and
+    /// the character joins again with a claim read before the hub wrote. The old body's
+    /// build goes to the new one with its number.
+    #[tokio::test]
+    async fn a_body_that_is_replaced_hands_its_build_on() {
+        let (mut run, old, was) = a_zone();
+        let wanted = sturdier(&was);
+        run.on_build_set(old, WHO, Ok(the_hub_s(&wanted, None)), false);
+        assert_eq!(run.zone.player(old).unwrap().sheet.build, wanted);
+
+        run.drop_rejoined(old, WHO);
+        assert!(run.zone.player(old).is_none());
+        let id = a_body(&mut run, &was, 0);
+        run.catch_up_build(id, WHO, 0);
+        assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);
+        assert_eq!(run.hub_slots[&id].build_seq, 1);
     }
 }
