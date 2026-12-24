@@ -11,7 +11,7 @@ use gm_core::vocab::EntityId;
 
 use crate::companion::Order;
 use crate::fighter::{Engage, Fighter};
-use crate::kit::{KitPlan, Role};
+use crate::kit::{KitPlan, Role, Use};
 use crate::nav::NavGrid;
 use crate::sense::{Body, Senses};
 
@@ -424,10 +424,11 @@ impl Raider {
                     return (self.stance(s), None);
                 }
                 if self.fights && s.health_frac() > 0.45 {
-                    // A kit that shoots and has no reach of its own (a wand, a bow, a
-                    // musket) fights from where a companion of its kind does.
-                    let plan = &self.fighter.plan;
-                    let range = if plan.shoots() && plan.reach() < 70.0 {
+                    // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
+                    // fights from where a companion of its kind does; one that swings
+                    // closes in, whatever it can also throw (a dagger's knife).
+                    let shoots = matches!(self.fighter.plan.primary, Some((_, Use::Shot { .. })));
+                    let range = if shoots {
                         crate::companion::RANGE
                     } else {
                         0.0
