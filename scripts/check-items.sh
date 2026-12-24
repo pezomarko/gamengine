@@ -341,23 +341,23 @@ desktop() {
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
   local login='wait screen login
 expect "Account name: buyer@gm.test"
-field password
+field #login.password
 type a long password
 key Enter
 wait screen characters
-click Play'
+click #roster.play'
 
   # 3. A new account and a character, by script; then the operator's hand.
   { cat <<'EOS'
 wait screen login
-click "New account"
+click #login.tab.new_account
 field #login.account
 type buyer@gm.test
-field password
+field #login.password
 type a long password
-field "password again"
+field #login.password_again
 type a long password
-click "Create account"
+click #login.submit
 EOS
     creation_steps Buyer soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
@@ -482,9 +482,9 @@ browser() {
     quiet "$tmp/browser-$build-new.log" "$build, making its buyer"
     provide "$name" || continue
     if [[ "$mode" == action ]]; then
-      script="$(printf '%s\n' 'wait screen characters' 'click Play'; purchase; echo quit)"
+      script="$(printf '%s\n' 'wait screen characters' 'click #roster.play'; purchase; echo quit)"
     else
-      script="$(printf '%s\n' 'wait screen characters' 'click Play'; purchase_kits; echo quit)"
+      script="$(printf '%s\n' 'wait screen characters' 'click #roster.play'; purchase_kits; echo quit)"
     fi
     if page "$tmp/browser-$build.log" "$script" --screenshot "$tmp/browser-$build.png"; then
       if [[ "$mode" == action ]]; then

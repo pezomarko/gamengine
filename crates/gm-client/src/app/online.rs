@@ -682,11 +682,6 @@ impl App {
             FromZone::BuildApplied(build) => self.on_build_applied(build),
             FromZone::Worn(worn) => self.on_worn(worn),
             FromZone::RespecResult(result) => self.on_respec_result(result),
-            FromZone::Journey(journey) => {
-                if let Some(o) = self.online.as_mut() {
-                    o.journey = Some(journey);
-                }
-            }
             FromZone::TravelTicket {
                 zone,
                 addr,
@@ -739,6 +734,12 @@ impl App {
                 ..
             } => self.on_trial(name, passed, detail),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
+            FromZone::Journey(journey) => {
+                self.on_journey(&journey);
+                if let Some(o) = self.online.as_mut() {
+                    o.journey = Some(journey);
+                }
+            }
             FromZone::Stalls(stalls) => {
                 if let Some(o) = self.online.as_mut() {
                     o.stalls = stalls;
@@ -800,6 +801,20 @@ impl App {
             // (Not printed: the words for every message of the zone's would be
             // carried by every browser for this one line.)
             _ => log::debug!("a message of the zone's this client has no use for"),
+        }
+    }
+
+    /// Where the character stands on its journey, as the zone says on arrival and after
+    /// each change (START.md 5). What the world shows of it (LOOK.md 16: a prop's `when`):
+    /// the arena asks for the rite, so its gate stands open to the bound and chained to
+    /// everybody else.
+    fn on_journey(&mut self, journey: &gm_net::control::Journey) {
+        if let Some(a) = &mut self.active {
+            a.renderer.scenery.open = if journey.bound {
+                vec!["arena".to_string()]
+            } else {
+                Vec::new()
+            };
         }
     }
 

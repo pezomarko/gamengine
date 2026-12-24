@@ -205,7 +205,7 @@ start() {
 hub $host:$P (cert $D/hub.der); zones town (20 Hz), arena, dungeon; logs in $D/log
 settings: $D/settings.toml
 
-  play:     $0 client                    (first run: "New account", a name, Create, Play)
+  play:     $0 client                    (first run: "New account", then a body, a style, a name, Begin)
   coin:     $0 give NAME                 (after the character exists and is logged out)
   browser:  $0 web                       then open http://127.0.0.1:$((P + 10))/
   stop:     $0 stop

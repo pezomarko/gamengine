@@ -412,10 +412,11 @@ bow's and a dagger's Air), a caster's first spell, else a defence or none. The p
 the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
 change.
 
-As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
-`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
-granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
-and `start`.
+As built on 2026-12-24 (the ladder, SKILLS.md 5): the hub reads `opens` and `reward` from
+the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fought stage's
+before it have passed, and its reward is paid once, at the first pass. The fought steps'
+trials carry `own = 250` (trials.toml). `start` is the starter kit's to read (not built
+here).
 
 ## 4. Kinds and budgets
 
@@ -1375,6 +1376,22 @@ not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
+### 14.6a The bare tree, again (2026-12-24)
+
+Seen from close by in the town once the client drew scenery (LOOK.md 16), `tree_bare` at
+1,477 triangles was shards: a collapse turns thin limbs into slivers. It is a `hero`
+model now (2,955 triangles, a 256 atlas, 127,011 bytes), its bark a notch lighter and
+warmer than the kit's charcoal. Its bake found a fault of the pipeline that thin limbs
+show and nothing else did: a face smaller than a texel was black, and a texel the bake
+reached in part was dark by the part it missed, because the bake leaves alpha 1 over the
+whole atlas and the "mean of what is covered" fill never ran. A recipe that says
+`fill='near'` bakes white as well (how much of each texel was reached), divides the colour
+and the occlusion by it and fills what was reached less than half from the nearest texel
+that was. Only the tree says so: the other 44 keep their bytes (their uncovered texels
+are black under a margin of 8 or 16 texels, which no face smaller than a texel reads).
+A new model should say it. The set is six hero models now; desktop **2,739,900 bytes**,
+phone (38 files) **2,267,459**.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
@@ -1447,14 +1464,20 @@ format** (`render::ArrayPlan`):
 | a GPU with ETC2 and no BC | 512 | ETC2 | the `.etc.` pair |
 | a GPU with neither, or `--texture-format rgba` | 256 | RGBA8, decoded on the CPU | `<name>.gmt` |
 | a CPU adapter (the gates' software GPU, a browser's) | 256 | RGBA8, decoded on the CPU (it samples a compressed texel through a decoder: 15.6) | the base chain alone |
-| a browser, today | 256 | BC1 where the GPU takes it, else decoded | `<name>.gmt`, fetched after the map and before it is built |
+| a phone or a tablet (the page's coarse pointer; `--touch`) | 256 | by its GPU, as above | the base chain alone, always: its art budget is counted without the level above |
+| the player's "the world's detail: low" | 256 | by the GPU | the base chain alone |
+
+"The world's detail" in the settings (`world_detail`: by the device, low, high) is the
+player's word and holds from the next map that is built; "high" gives a CPU adapter the
+512 level too, and never a phone. A browser reads the same files by the same rules, from
+the site and behind the frames (WEB.md 4.1): the base chains first, each tile's average
+colour until then, and the array is looked at from its second level until every tile's
+first has come.
 
 Every layer is first its tile's average colour at every level, then each level of its
 files that is there: a file that is missing leaves a flat colour, not a hole.
-`--texture-tier base|hi` forces the side. The browser's row is the whole of its path
-today: fetching by the GPU's format, the level above the base, streaming behind the first
-frame, a store and a tier setting are the package after this one (WEB.md will say; the
-seam is `gm-client` `art.rs`: `fetch_for`, `tier`, `progress`).
+`--texture-tier base|hi` (the page's `texture-tier`) forces the side, for the gates.
+`art::progress()` is what an interface shows of it: files and bytes asked for and here.
 
 ### 15.3 Where the pictures come from
 
@@ -1553,7 +1576,6 @@ above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
 - **The level above the base chain is a file of its own** holding that level alone, so a
   desktop reads two files a tile and a phone one, and nothing is stored twice.
 
-**Not done**: the browser's streaming, formats and tiers (the package after this one);
-a second, larger-scale layer over the big ground planes against repetition (LOOK.md
+**Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
 light to use them with); the arena's own choice of tiles (its package's).

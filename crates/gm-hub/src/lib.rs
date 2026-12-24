@@ -8,6 +8,7 @@ pub mod db;
 pub mod economy;
 pub mod hands;
 pub mod hub;
+pub mod ladder;
 pub mod models;
 pub mod party;
 pub mod rite;
