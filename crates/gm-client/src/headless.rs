@@ -27,7 +27,24 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     } else {
         opts
     };
-    let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+    crate::marks::mark("start");
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let gpu = Gpu::new(&instance, None, opts.software, opts.texture_format)?;
+    // A land in place of a map (WORLD.md 8): as far as this adapter draws it, about the
+    // start, and a map of nothing where the rest of the client expects a map.
+    let mut land = match &opts.land {
+        Some(dir) => {
+            let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+            Some(crate::land::Land::open_for(dir, opts, cpu)?)
+        }
+        None => None,
+    };
+    crate::marks::mark("land");
+    let bsp = match &land {
+        Some(land) => land.bare_map(),
+        None => Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?,
+    };
     let palette = world::load_palette(&opts.palette);
     crate::art::set_root(&crate::install_root().join(&opts.assets));
     let mesh = world::build(&bsp, &palette);
@@ -37,11 +54,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         .filter(|r| r.index_count > 0)
         .count();
 
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-    let gpu = Gpu::new(&instance, None, opts.software, opts.texture_format)?;
     let (w, h) = (opts.width.max(1), opts.height.max(1));
     let mut renderer = Renderer::new(&gpu, FORMAT, &mesh, (w, h));
+    if let Some(land) = &mut land {
+        renderer.set_land(&gpu, FORMAT, land, opts.land_cell);
+    }
+    crate::marks::mark("land_gpu");
     let bundle = crate::install_root()
         .join(&opts.assets)
         .join(crate::content::DIR);
@@ -160,7 +178,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         yaw: sim.yaw,
         ..Default::default()
     };
-    sim.advance(&bsp, &idle, 2.0);
+    match &land {
+        Some(land) => sim.advance(&land.world, &idle, 2.0),
+        None => sim.advance(&bsp, &idle, 2.0),
+    };
     let yaw0 = sim.yaw;
     let frames = opts.bench_frames.unwrap_or(120);
     let dt = 1.0 / 60.0;
@@ -250,7 +271,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             }
         }
         // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
-        crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
+        let ground: &dyn gm_core::trace::CollisionWorld = match &land {
+            Some(land) => &land.world,
+            None => &bsp,
+        };
+        crate::fx::blobs(ground, &avatars.shadows, camera, &mut renderer.fx);
         // The crowd's fight over them (`--crowd-fx`), and what the effects come to (LOOK.md 13.6).
         avatars.effects_made(n, &mut renderer.fx);
         // A still picture is in its room's air at once (LOOK.md 14.7).
@@ -273,6 +298,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             std::thread::sleep(Duration::from_millis(2));
             continue;
         }
+        crate::marks::mark("first_frame");
         stats.frame();
         // (The first counted frame only starts the clock of `stats`: its parts are left
         // out too, so the two lines are of the same frames.)
@@ -302,6 +328,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     }
     crate::stats::print_bench_scenery(&renderer);
     print_bench_avatars(&report, &avatars, &renderer);
+    if let (Some(land), Some(drawn)) = (&land, &renderer.land) {
+        println!("{}", land.bench_line(drawn));
+        println!("bench: marks={}", crate::marks::line());
+    }
     Ok(())
 }
 

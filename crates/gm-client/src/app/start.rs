@@ -125,6 +125,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             ..HudKept::default()
         },
         bsp,
+        #[cfg(not(target_arch = "wasm32"))]
+        land: None,
         active: None,
         view: View {
             kick: 0.0,
@@ -421,22 +423,34 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
             opts.title_scene = true;
         }
     }
-    let map_bytes =
-        std::fs::read(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
-    let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
-    log::info!(
-        "loaded {} ({} faces, {} leaves)",
-        opts.map.display(),
-        bsp.faces.len(),
-        bsp.leaves.len()
-    );
+    // A land in place of a map (WORLD.md 8): a map of nothing stands where the client
+    // expects one, with the land's places.
+    let land = match &opts.land {
+        Some(dir) => Some(crate::land::Land::open_for(dir, &opts, opts.software)?),
+        None => None,
+    };
+    let (bsp, map_hash) = match &land {
+        Some(land) => (land.bare_map(), land.hash),
+        None => {
+            let map_bytes = std::fs::read(&opts.map)
+                .map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+            let bsp =
+                Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+            log::info!(
+                "loaded {} ({} faces, {} leaves)",
+                opts.map.display(),
+                bsp.faces.len(),
+                bsp.leaves.len()
+            );
+            (bsp, fnv1a64(&map_bytes))
+        }
+    };
     let palette = world::load_palette(&opts.palette);
     crate::art::set_root(&crate::install_root().join(&opts.assets));
     let sim = Sim::at(&bsp, opts.start);
     // The command line's password has done its work once the screens have it.
     let auto = auto_of(&opts);
     opts.password.clear();
-    let map_hash = fnv1a64(&map_bytes);
     let ui_script = opts.ui_script.as_deref().map(UiScript::parse).transpose()?;
     let content = Content::load(&crate::install_root().join(&opts.assets));
     let start = start_of(
@@ -460,6 +474,7 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
             .map_err(|e| format!("--sound-trace {}: {e}", path.display()))?;
     }
     app.playback = playback;
+    app.land = land;
     app.screens.title = title;
     app.prefs.path = settings_path;
     event_loop.run_app(&mut app)?;
