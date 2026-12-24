@@ -1675,7 +1675,8 @@ async fn a_stage_pays_its_reward_once() {
     // seven balls: one kit, the balls to thirty.
     econ.grant_stack(me, "kit", 4).await.unwrap();
     econ.grant_stack(me, "ball", 7).await.unwrap();
-    let musket = econ.grant_item(me, "musket", &[], None).await.unwrap();
+    let parts = ["core/iron".to_string(), "frame/oak".to_string()];
+    let musket = econ.grant_item(me, "musket", &parts, None).await.unwrap();
     hold(&econ, me, musket).await;
     let ammo_of = |template: &str| (template == "musket").then(|| "ball".to_string());
     let hall = econ
@@ -1731,7 +1732,6 @@ async fn a_stage_pays_its_reward_once() {
         .await
         .unwrap();
     assert!(warden.first && warden.woke.is_none());
-    let parts = ["core/iron".to_string(), "frame/oak".to_string()];
     let sword = econ.grant_item(me, "sword", &parts, None).await.unwrap();
     hold(&econ, me, sword).await;
     let form_of = |template: &str| (template == "sword").then(|| "break_armor".to_string());

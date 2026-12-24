@@ -128,7 +128,11 @@ fn own_share_of_a_starter_beside_three_recruits() {
         let mut rows: [(u32, u32, u32, u32, Vec<u32>); 4] = Default::default();
         let (mut done, mut deaths) = (0, 0);
         for seed in 1..=seeds {
-            let o = run(&REFERENCE, &format!("body:{body}"), true, seed, 900);
+            // `preset:blade`: a preset's full kit in place of a new character's.
+            let who = body
+                .strip_prefix("preset:")
+                .map_or_else(|| format!("body:{body}"), str::to_string);
+            let o = run(&REFERENCE, &who, true, seed, 900);
             done += o.done as u32;
             deaths += o.party_deaths;
             let mut line = format!("{body} seed {seed}:");
@@ -153,8 +157,11 @@ fn own_share_of_a_starter_beside_three_recruits() {
                 ));
             }
             println!(
-                "{line} | done {} resets {} deaths {}",
-                o.done, o.resets, o.party_deaths
+                "{line} | done {} resets {} deaths {} leader's trial {}",
+                o.done,
+                o.resets,
+                o.party_deaths,
+                o.passed("warden_leader")
             );
         }
         for (i, step) in STEPS.iter().enumerate() {
