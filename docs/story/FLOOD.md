@@ -13,15 +13,25 @@ Status (2026-12-24): v0. Canon by Josip's word; nothing built.
 > the history of the world. What happened there was a global mudflood which drowned and earth
 > the giants and men and wildlife. Gants were massive, on average 50m tall.
 
+And later the same day:
+
+> so God, the Creator created everything that is, even elves, dwarves, dragons, orcs, trolls,
+> everything. Bad and vile, thats the worst a person can be. let it be unkown what it is
+> exactly, but if I go to any npc in town and ask about history, general knowledge is that
+> those giants and men were bad, vile, discusting, evil, wicked, sinful, immoral, they turn
+> they back to God.
+
 ## 2. The canon
 
 - **The Making.** Ten thousand years before the king's last year (about 8900 before Christ)
-  God made men, and made the Giants to help them build the world.
+  God made men, and made the Giants to help them build the world. God, the Creator, made
+  everything that is: elves, dwarves, dragons, orcs, trolls, all of it.
 - **The Giants.** Fifty metres tall on average: a man stood about as high as a Giant's
   ankle. The Giants lifted; men measured and cut. What the two built is the oldest stone in
   the world: walls of blocks no team of oxen moves, roads cut through ridges, harbours, the
   footings every later age built on.
-- **The turning.** The Giants and most men turned bad and vile.
+- **The turning.** The Giants and most men turned bad and vile, which is the worst a person
+  can be. They turned their back to God. What exactly they did is not known, and stays so.
 - **The Mudflood** (*Potop*). God destroyed them: not with water but with earth, a flood of
   mud over the whole world. It drowned and buried Giants, men and beasts alike.
 - **One in a hundred.** Of every hundred men, one lived. They thrived, and everything since
@@ -43,8 +53,8 @@ Status (2026-12-24): v0. Canon by Josip's word; nothing built.
   ten thousand years, or only named for it. The people call anything big a *div*; the Giants
   of the Making are the *stari divovi*, the old giants. A bronze titan is a thing made in a
   Giant's image by those who dug one up.
-- **The elder peoples** each say why they were spared: the Stonefolk were under the stone
-  when the earth fell, the vile were in the Tree, the dragons were asleep. Nobody can check.
+- **Everything else God made went under too.** Elves, dwarves, dragons, orcs, trolls: he
+  made them all, and the mud took most of each. Those alive now come from the few left.
 - **The curse reads against it.** Once the earth took the vile. The worst this people can
   say of an oath-breaker is the opposite: the earth will not take him (COSMOLOGY.md 3).
 - **A hundred.** A captain is a *satnik*, the head of a hundred. The old joke is that he is
@@ -57,19 +67,18 @@ monks' book has a flood of water; the Glagolites gloss it as water that carried 
 The Greeks' books count 6,605 years from the Making to this winter. The stones count more,
 and the stones are right: ten thousand.
 
-What the vileness was, each teller says for himself. The monks say pride. The old women say
-the Giants ate what they were set to guard. The Stonefolk do not say.
+Ask anyone in Pomer and the answer is the same. Those Giants and those men were bad, vile,
+disgusting, evil, wicked, sinful, immoral. They turned their back to God. Nobody can say
+what exactly they did, and nobody thinks it needs saying.
 
 ## 5. Rejected
 
 - **A living Giant as a creature to fight.** The game's fights are a person's size (a body
   is one of four frames, CONTENT.md 3.2). A Giant is terrain: one fights in it or on it.
 - **Water.** Josip's flood is of mud, and that is what makes this world's ground its own.
-- **Saying what the vileness was.** A story the world argues about is worth more than a
-  settled one.
+- **Saying what the vileness was.** Josip: it stays unknown. Everyone knows that they were
+  vile; nobody knows the deed.
 
 ## 6. Open with Josip
 
 - Whether any Giant is still alive under the mud, and whether the game ever shows one whole.
-- What "bad and vile" was, if it should be one thing.
-- Whether the elder peoples were made before the Mudflood, and by whom.

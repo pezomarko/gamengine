@@ -42,6 +42,14 @@ not instead of it.
 A fourth instruction came the same day: the Making, the Giants and the Mudflood. It is
 quoted in full in `docs/story/FLOOD.md` 1 and is canon.
 
+A fifth, later the same day, settles four things. God the Creator made everything that is,
+and what the vileness was stays unknown (`docs/story/FLOOD.md` 1). A borrowed name may be
+used with its letters changed ("Ragnaros can be Rangaros"). Zvonimir "was a traitor of
+croatians, he was the enemy in this story", "because he introduced hungary to craoatia".
+And "the last king is Petar Svačić", on the throne from 1093 to 1097. The chapters are
+being rewritten to it; until that lands, this paragraph wins over anything that says
+otherwise.
+
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
