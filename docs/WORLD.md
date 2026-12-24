@@ -163,6 +163,24 @@ layout) hide their ends inside a turn, but outside it each box's end stands out 
 neighbour's face by up to two units: 29 of the 246 joints hold a body there. The generator
 writes the City's wall mitred (section 13).
 
+**Rings and lattices (2026-12-24, package WL3).** A curtain all round a court (the castle's,
+the Arena's) is a **ring** (`make::ring`): a wall whose last stretch joins its first, every
+joint mitred as a wall's, the closing one too. The parts of one building that meet side by
+side (an L-shaped house's two boxes, a court house's four) are made on one **lattice**
+(`make::Lattice`): every corner is the centre plus a fraction along plus a fraction across,
+each of the three rounded once to quarter units, so two parts that name the same fraction
+have the same numbers there and meet as a mitred joint does, with nothing standing out; each
+part is an exact parallelogram, so a gable on it is level. Measured (`cargo test -p gm-land
+--test walls`): a ring of 36 stretches on an oval turning 10 degrees a joint on average, every
+joint's corners shared exactly, the closing one's too; 144 walks past its joints, both sides,
+both rates, pressing into it: none held, the slowest 312.9 u/s. An L and a court house at
+yaws of 17.3, -146.62 and 61 degrees: every corner named twice is one point; a body walking
+along the L's outer side across the joint of its two parts, pressing into it, at both rates:
+never caught. Rejected: W5's boxes overlapping 1 m past each joint for the castle and the
+Arena (their turns of 10 degrees stand out by more than the City wall's, which hold bodies
+at 29 joints already); a part's corners rounded on their own (two parts' faces then meet a
+quarter unit apart, a notch the slide's step of 1/32 does not free).
+
 Rejected: the plane lists stored as f32 (7 to 20 planes of 16 bytes, where a box is eight
 corner numbers and three heights, and a convex solid cannot be checked from rounded
 planes); the yaw
@@ -795,6 +813,12 @@ borders, and what closes the world's edge there.)
   specifies (2,455 solids made from its tables, none refused), but not a scenery placed by
   rule (W5's 14,085 trees: a section of its own, with the drawing's package) and not a
   house's front side (kept for dressing: a small-letter section when dressing needs it).
+- 2026-12-24, package WL3, what gm-land gains for the generator (team World, coder seat).
+  Built as 2.2 and 14 say: rings and lattices; the land's own solids and scenery given to the
+  writer, which spreads them over the tiles and refuses what no tile would carry; the tile's
+  `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
+  The scenery section comes with the generator (the architect's answer to WL2's point 5),
+  not with the drawing's package.
 
 ## 14. The land on disk
 
@@ -858,6 +882,29 @@ houses across a tile of 8,192 units is a file of 1,144 bytes (72 bare: 30.6 byte
 solids, none refused, carried in 164 tiles (3,102 times, counting each tile a solid touches):
 the densest tile holds 32 of them in 1,169 bytes (34.3 bytes a solid); all 164 tiles' solids
 and paints are 114 KB.
+
+**What a generator gives, and scenery by rule (2026-12-24, package WL3).** A generator
+gives a land's solids and its scenery for the land as a whole (`Source::solids`, `looks`,
+`instances`), not tile by tile: the writer puts each solid into the file of every tile it
+touches and each instance into the file of the tile its origin stands on, and **refuses**
+one that no tile would carry, with a sentence (study TW1 found seven far wall stretches
+dropped without a word when a generator had to do it). Scenery placed by rule (a wood's
+trees) is a tile's section `inst` (not needed: the drawing): each instance a model, its
+origin in the land's frame in quarter units (on the tile: its west and south edges included,
+its east and north not), its yaw in tenths of a degree and its scale in thousandths, 17
+bytes; the manifest's `modl` (not needed) lists the models' keys, which the instances index.
+What of an instance stops a body (a trunk) is an ordinary solid in `SOLD`, made by the
+generator from its model's box, so the collider needs no table of models. Section lengths
+are compared with what is left of the sections, so a damaged length near 4 GiB is refused
+with a sentence on a 32-bit build too (TW1: `k + 8 + len` passed a browser's `usize`).
+Measured (`cargo test -p gm-land --test disk`): a solid across four tiles' corner is in all
+four files and one solid in the world; instances on a tile's east edge go to the tile east
+of it; a solid off every tile, an instance off every tile and paints for one solid of two are
+refused with a sentence; a land without them is written to the same bytes as before.
+Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
+rest; each is a brush entity's worth of text); a table of models in every tile (the same
+keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
+scenery table to collide).
 
 Rejected: a text manifest (TOML or entity text for all of it: several times the bytes for
 1,482 tiles' hashes, and its bytes change with a serializer's version, so its hash would);

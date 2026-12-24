@@ -913,3 +913,177 @@ fn a_body_pushed_straight_at_a_wall_at_a_slant_stands_still() {
     println!("{}", lines.join("\n"));
     assert!(failures.is_empty(), "moved:\n{}", failures.join("\n"));
 }
+
+/// The corners of a solid in quarter units of the land's frame.
+fn absolute(s: &Solid) -> Vec<[i64; 2]> {
+    s.corners
+        .iter()
+        .map(|c| {
+            [
+                i64::from(s.at[0]) * 4 + i64::from(c[0]),
+                i64::from(s.at[1]) * 4 + i64::from(c[1]),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn a_ring_of_mitred_stretches_is_closed_and_holds_nobody_at_its_turns() {
+    // A curtain round a court (the castle's 36 stretches, the Arena's 32: make::ring), on an
+    // oval turning 10 degrees a joint on average and up to 16: every joint, the last's with the
+    // first too, shares its two corners exactly between the stretches either side, and is
+    // walked past on both sides at both rates, pressing into it, without being held.
+    let n = 36;
+    let points: Vec<[f64; 2]> = (0..n)
+        .map(|k| {
+            let t = std::f64::consts::TAU * k as f64 / n as f64;
+            [6400.0 * t.cos(), 4200.0 * t.sin()]
+        })
+        .collect();
+    let h: Vec<(f64, f64)> = (0..n)
+        .map(|k| (-32.0, 320.0 + 16.0 * (k % 2) as f64))
+        .collect();
+    let solids = make::ring(&points, 48.0, &h).unwrap();
+    assert_eq!(solids.len(), n);
+    for k in 0..n {
+        let (a, b) = (absolute(&solids[k]), absolute(&solids[(k + 1) % n]));
+        // A stretch's corners: right at its start, right at its end, left at its end, left at
+        // its start; its end's two are the next one's start's.
+        assert_eq!((a[1], a[2]), (b[0], b[3]), "joint {k}");
+    }
+    let (w, s) = world(flat(0, 2), solids.clone());
+    let (mut walks, mut slowest) = (0, f32::MAX);
+    for joint in 0..n {
+        // The line about the joint, as an open line of five points: two stretches either side.
+        let line: Vec<[f64; 2]> = (0..5).map(|j| points[(joint + n - 2 + j) % n]).collect();
+        for side in [1.0, -1.0] {
+            for dt in RATES {
+                walks += 1;
+                match walk_past(&w, &s, &line, (1, 2), side, dt) {
+                    Ok(least) => {
+                        assert!(least > 150.0, "joint {joint}, side {side}: {least} u/s");
+                        slowest = slowest.min(least);
+                    }
+                    Err(held) => panic!("joint {joint}, side {side}, {dt}: held: {held:?}"),
+                }
+            }
+        }
+    }
+    println!("{walks} walks past the ring's {n} joints: none held; slowest {slowest:.1} u/s");
+}
+
+#[test]
+fn the_parts_of_a_house_share_their_corners_and_a_body_slides_past_where_they_meet() {
+    // An L and a court house at yaws of no right angle (make::Lattice): where two parts meet
+    // they have the same numbers, each part is a parallelogram whose gable is level along its
+    // longer side, and a body walking along the L's outer faces, pressing into them, slides
+    // past the joints between its parts.
+    use make::{Lattice, Ridge};
+    for yaw in [17.3f64, -146.62, 61.0] {
+        let lat = Lattice::new([2000.0, -1500.0], 3000.0, 2000.0, yaw);
+        let l = [[-0.5, 0.5, -0.5, 0.05], [-0.5, -0.08, 0.05, 0.5]];
+        let court = [
+            [-0.5, 0.5, -0.5, -0.225],
+            [-0.5, 0.5, 0.225, 0.5],
+            [-0.5, -0.25, -0.225, 0.225],
+            [0.25, 0.5, -0.225, 0.225],
+        ];
+        for parts in [&l[..], &court[..]] {
+            let solids: Vec<Solid> = parts
+                .iter()
+                .map(|p| {
+                    let along = (p[1] - p[0]) * 3000.0 >= (p[3] - p[2]) * 2000.0;
+                    let ridge = if along { Ridge::Along } else { Ridge::Across };
+                    lat.part(
+                        [p[0], p[1]],
+                        [p[2], p[3]],
+                        -32.0,
+                        288.0,
+                        Some((160.0, ridge)),
+                    )
+                    .unwrap()
+                })
+                .collect();
+            // Every corner two parts name by the same fractions is the same point.
+            let named: Vec<Vec<([f64; 2], [i64; 2])>> = parts
+                .iter()
+                .zip(&solids)
+                .map(|(p, s)| {
+                    let corners = absolute(s);
+                    let fractions = [[p[0], p[2]], [p[1], p[2]], [p[1], p[3]], [p[0], p[3]]];
+                    fractions
+                        .iter()
+                        .map(|f| {
+                            let q = |v: f64| (v * 4.0).round() as i64;
+                            let at = [0, 1].map(|k| {
+                                q(lat.centre[k]) + q(f[0] * lat.along[k]) + q(f[1] * lat.across[k])
+                            });
+                            assert!(corners.contains(&at), "{yaw}: {f:?} not a corner");
+                            (*f, at)
+                        })
+                        .collect()
+                })
+                .collect();
+            for (i, a) in named.iter().enumerate() {
+                for b in &named[i + 1..] {
+                    for (fa, pa) in a {
+                        for (fb, pb) in b {
+                            if fa == fb {
+                                assert_eq!(pa, pb);
+                            }
+                        }
+                    }
+                }
+            }
+            for s in &solids {
+                s.check().unwrap();
+            }
+        }
+        // Along the L's outer faces: its west side (a = -0.5, across both parts) and its
+        // south side (b = -0.5), from one end to the other, pressing at 20 degrees.
+        let solids: Vec<Solid> = l
+            .iter()
+            .map(|p| {
+                lat.part([p[0], p[1]], [p[2], p[3]], -32.0, 288.0, None)
+                    .unwrap()
+            })
+            .collect();
+        let (w, s) = world(flat(0, 1), solids);
+        let u = unit(yaw);
+        let v = unit(yaw - 90.0);
+        let c = Vec3::new(2000.0, -1500.0, 0.0);
+        for dt in RATES {
+            for (from, heading, into) in [
+                // Along the west side (a = -0.5, both parts), from b = -0.45 across the joint at
+                // b = 0.05 to past b = 0.45, its box a few units off the face (an upright box
+                // at a yaw reaches 16 to 23 units towards it).
+                (c - u * 1530.0 - v * 900.0, yaw - 90.0, 1.0),
+                // And back.
+                (c - u * 1530.0 + v * 900.0, yaw + 90.0, -1.0),
+            ] {
+                let mut st = settle(&w, from.x, from.y, 40.0, dt);
+                let mut trail = Vec::new();
+                for _ in 0..(6.0 / dt) as usize {
+                    tick(&w, &s, &mut st, &go(heading + into * 20.0), dt);
+                    trail.push(st.origin);
+                    // Never into the wall's side while beside it (past its end it turns the
+                    // corner, pressed into it).
+                    let rel = st.origin - c;
+                    if rel.dot(v).abs() < 960.0 {
+                        assert!(rel.dot(u) < -1515.0, "{yaw} {dt}: {st:?}");
+                    }
+                }
+                let half = (0.5 / dt) as usize;
+                let along: Vec<usize> = (0..trail.len() - half)
+                    .filter(|&k| (trail[k + half] - c).dot(v).abs() < 900.0)
+                    .collect();
+                assert!(along.len() > half, "{yaw} {dt}: never along the side");
+                let least = along
+                    .iter()
+                    .map(|&k| (trail[k + half] - trail[k]).truncate().length() / 0.5)
+                    .fold(f32::MAX, f32::min);
+                assert!(least > 150.0, "{yaw} {dt} {heading}: caught, {least} u/s");
+            }
+        }
+    }
+}
