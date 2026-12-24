@@ -175,8 +175,37 @@ pub fn wall(
         n >= 2 && heights.len() == n - 1,
         "a wall needs a height a stretch"
     );
+    stretches(points, half_thickness, heights, false)
+}
+
+/// A wall all round a closed line of `points` (units; the last joins the first, which is not
+/// given twice), `half_thickness` either side of it, one solid a stretch, every joint mitred
+/// as [`wall`]'s are, the last stretch's too: a castle's curtain, an arena's ring.
+pub fn ring(
+    points: &[[f64; 2]],
+    half_thickness: f64,
+    heights: &[(f64, f64)],
+) -> Result<Vec<Solid>, SolidError> {
+    let n = points.len();
+    assert!(
+        n >= 3 && heights.len() == n,
+        "a ring needs three points and a height a stretch"
+    );
+    stretches(points, half_thickness, heights, true)
+}
+
+/// The stretches of a wall along `points`, open (square ends) or closed (the last point
+/// joined to the first).
+fn stretches(
+    points: &[[f64; 2]],
+    half_thickness: f64,
+    heights: &[(f64, f64)],
+    closed: bool,
+) -> Result<Vec<Solid>, SolidError> {
+    let n = points.len();
+    let next = |k: usize| (k + 1) % n;
     let along = |k: usize| {
-        let (a, b) = (points[k], points[k + 1]);
+        let (a, b) = (points[k], points[next(k)]);
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let len = (dx * dx + dy * dy).sqrt();
         [dx / len, dy / len]
@@ -184,12 +213,12 @@ pub fn wall(
     // The joint's two corners, left and right of the line, in quarter units of the frame.
     let joint = |k: usize| -> ([i64; 2], [i64; 2]) {
         let left = |d: [f64; 2]| [-d[1], d[0]];
-        let offset = if k == 0 {
+        let offset = if !closed && k == 0 {
             left(along(0))
-        } else if k == n - 1 {
+        } else if !closed && k == n - 1 {
             left(along(n - 2))
         } else {
-            let (a, b) = (left(along(k - 1)), left(along(k)));
+            let (a, b) = (left(along((k + n - 1) % n)), left(along(k)));
             let s = 1.0 + a[0] * b[0] + a[1] * b[1];
             [(a[0] + b[0]) / s, (a[1] + b[1]) / s]
         };
@@ -207,12 +236,13 @@ pub fn wall(
         )
     };
     let joints: Vec<([i64; 2], [i64; 2])> = (0..n).map(joint).collect();
-    (0..n - 1)
+    let count = if closed { n } else { n - 1 };
+    (0..count)
         .map(|k| {
             let (base, top) = heights[k];
             let mid = [
-                (points[k][0] + points[k + 1][0]) / 2.0,
-                (points[k][1] + points[k + 1][1]) / 2.0,
+                (points[k][0] + points[next(k)][0]) / 2.0,
+                (points[k][1] + points[next(k)][1]) / 2.0,
             ];
             let at = origin(mid, base);
             let rel = |p: [i64; 2]| {
@@ -221,7 +251,7 @@ pub fn wall(
                     (p[1] - i64::from(at[1]) * 4) as i32,
                 ]
             };
-            let ((l0, r0), (l1, r1)) = (joints[k], joints[k + 1]);
+            let ((l0, r0), (l1, r1)) = (joints[k], joints[next(k)]);
             let z = f64::from(at[2]);
             let solid = Solid {
                 at,
@@ -235,4 +265,106 @@ pub fn wall(
             Ok(solid)
         })
         .collect()
+}
+
+/// A frame whose solids share their corners exactly: a corner is `centre + a × along + b ×
+/// across` for fractions `a` and `b`, where the centre and each `a × along` and `b ×
+/// across` are rounded once to quarter units, so every solid that names the same `a` or the
+/// same `b` has the same numbers there. The parts of one house (an L's two, a court's four)
+/// meet so, their outer faces with nothing standing out between them, as a wall's stretches
+/// meet at a mitred joint; and each part is an exact parallelogram, so its gable is level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lattice {
+    pub centre: [f64; 2],
+    /// The frame's two axes, in units: the whole of each (a fraction of 1 spans it).
+    pub along: [f64; 2],
+    pub across: [f64; 2],
+}
+
+impl Lattice {
+    /// A frame of a box `length` by `width` at a yaw (units, degrees): `along` runs along the
+    /// yaw, `across` 90 degrees to its right (towards yaw − 90).
+    pub fn new(centre: [f64; 2], length: f64, width: f64, yaw_degrees: f64) -> Lattice {
+        let (sin, cos) = yaw_degrees.to_radians().sin_cos();
+        Lattice {
+            centre,
+            along: [length * cos, length * sin],
+            across: [width * sin, -width * cos],
+        }
+    }
+
+    /// The corner at fractions `a` (along) and `b` (across), in quarter units of the land.
+    fn corner(&self, a: f64, b: f64) -> [i64; 2] {
+        let q = |v: f64| (v * 4.0).round() as i64;
+        [0, 1].map(|k| q(self.centre[k]) + q(a * self.along[k]) + q(b * self.across[k]))
+    }
+
+    /// The part `a[0]..a[1]` along by `b[0]..b[1]` across, from `base` to `top` (units), with
+    /// a gable `rise` units over its top whose ridge runs along or across, or flat.
+    pub fn part(
+        &self,
+        a: [f64; 2],
+        b: [f64; 2],
+        base: f64,
+        top: f64,
+        gable: Option<(f64, Ridge)>,
+    ) -> Result<Solid, SolidError> {
+        let mid = [0, 1].map(|k| {
+            self.centre[k]
+                + (a[0] + a[1]) / 2.0 * self.along[k]
+                + (b[0] + b[1]) / 2.0 * self.across[k]
+        });
+        let at = origin(mid, base);
+        let rel = |p: [i64; 2]| {
+            [
+                (p[0] - i64::from(at[0]) * 4) as i32,
+                (p[1] - i64::from(at[1]) * 4) as i32,
+            ]
+        };
+        let mut corners = vec![
+            rel(self.corner(a[0], b[0])),
+            rel(self.corner(a[1], b[0])),
+            rel(self.corner(a[1], b[1])),
+            rel(self.corner(a[0], b[1])),
+        ];
+        // Counter-clockwise seen from above: the first side runs along, unless the frame is
+        // turned the other way, when the order is turned and the first side runs across.
+        let area = |c: &[[i32; 2]]| {
+            (0..4)
+                .map(|k| {
+                    let (p, q) = (c[k], c[(k + 1) % 4]);
+                    i64::from(p[0]) * i64::from(q[1]) - i64::from(q[0]) * i64::from(p[1])
+                })
+                .sum::<i64>()
+        };
+        let first_along = area(&corners) > 0;
+        if !first_along {
+            corners = vec![corners[0], corners[3], corners[2], corners[1]];
+        }
+        let z = f64::from(at[2]);
+        let roof = match gable {
+            None => Roof::Flat,
+            Some((rise, ridge)) => Roof::Gable {
+                eaves: u8::from((ridge == Ridge::Along) != first_along),
+                rise: quarters(rise),
+            },
+        };
+        let solid = Solid {
+            at,
+            corners,
+            base: quarters(base - z),
+            top: quarters(top - z),
+            roof,
+            clip: false,
+        };
+        solid.check()?;
+        Ok(solid)
+    }
+}
+
+/// Which way a gable's ridge runs on a lattice's part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ridge {
+    Along,
+    Across,
 }

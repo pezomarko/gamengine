@@ -9,6 +9,7 @@ mod gear;
 mod look_tests;
 mod market;
 mod minds;
+mod order;
 mod outcomes;
 mod practice;
 mod rite;

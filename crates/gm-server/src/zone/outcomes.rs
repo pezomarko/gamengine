@@ -75,6 +75,7 @@ impl Run {
                     self.tell_moment(defender, MomentKind::GuardBroke, attacker);
                     self.tell_moment(attacker, MomentKind::BrokeGuard, defender);
                 }
+                ZoneEvent::Shut { attacker, target } => self.happened_shut(attacker, target),
                 ZoneEvent::Staggered(_) => self.report.staggers += 1,
                 ZoneEvent::StatusApplied {
                     target,

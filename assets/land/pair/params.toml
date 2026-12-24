@@ -1,0 +1,199 @@
+# W5: every constant of the test pair's generator, in one place (team World, designer seat, 2026-12-24).
+# The rules are in ../W5-test-pair-spec.md; this file holds their numbers so that the generator in
+# gm-tools reads them and decides none. Units: 32 to a metre (u); heights marked _m are metres above
+# the sea; a yaw is degrees counter-clockwise from east (docs/VOCABULARY.md 2).
+# A reference implementation (JavaScript, for checking only) produced check-heights.csv from these.
+
+[frame]
+units_per_metre = 32
+origin = "the plan's frame: the middle of the Great Square under the Bell Tower; x east, y north"
+tile_side_u = 8192
+cell_u = 128                      # 4 m: 64 cells a tile
+pair_window_tiles = { columns = [-8, 6], rows = [-6, 17] }   # x -65,536..57,344, y -49,152..147,456
+pair_tiles = 301                  # tiles touching Quarry Hills or the City (the bytes of "the pair")
+bare_land = "every other tile whose corners lie within the 64 m grid (x -4,992..4,992 m, y -5,120..4,992 m)"
+height_unit = "quarter units, rounded half away from zero, once, at the end"
+arithmetic = "f64 + - * / and sqrt; floor, round, min, max; no sin, cos, exp in a height; integer noise"
+lines = "every line and outline is the polyline of its 'u' samples in world-curves.json; closed ones join last to first"
+
+[sources]
+plan = "drafts/world/plan/world-plan.json"
+curves = "drafts/world/plan/world-curves.json"
+elevation = "drafts/world/plan/elevation-64m.csv"
+
+[ground.natural]
+grid_step_m = 64
+interpolation = "Catmull-Rom (Keys, a = -0.5), separable bicubic over the 4 x 4 nodes around a point"
+pits_filled_back = "64 m nodes inside quarry.0/1/2's rim (elevation.mjs's scanline rule) and 40 m or more from road.north, road.qhE and road.qhW get 12 m x (1 + inside step1 + inside step2) added"
+
+[ground.relief]
+noise = "gm_land::noise::ValueNoise::new(seed).fractal(x_u, y_u, period_u, octaves) / 65536"
+seed = 0x5755
+period_u = 2048                   # 64 m, 32 m, 16 m
+octaves = 3
+amplitude_m = 1.6
+where = "every node outside the City's wall line"
+wall_fade_m = 24                  # times min(1, distance to the wall line / 24 m)
+
+[ground.banks]                    # where a level formation meets the ground
+fill_run_per_rise = 2.0           # 26.6 deg
+cut_run_per_rise = 1.5            # 33.7 deg
+
+[ground.face]                     # a pit's wall and a notch's wall: the allowed height over the level at distance e outside the line
+toe_height_m = 3.0                # e <= 4.5 m: e / 1.5 (36.9 deg on the grid: walkable)
+toe_run_per_rise = 1.5
+face_rise_per_run = 3.0           # beyond: 3 + 3 (e - 4.5) (71.6 deg: a face)
+face_reach_m = 30
+
+[roads]                           # Quarry Hills; formation = width + 2 shoulders, level across
+"road.north" = { width_m = 8, shoulder_m = 2, profile_m = [34, 64, 118, 168, 205, 232], pad_edge = "the profile is 34.0 from the gate to y 1512 m, then straight to 64 at the next control point" }
+"road.qhE" = { width_m = 6, shoulder_m = 1.5, profile_m = [118, 166, 214, 242, 236, 222, 210, 203], built = "inside Quarry Hills only (to the West Pass gate)" }
+"road.qhW" = { width_m = 6, shoulder_m = 1.5, profile_m = [118, 148, 170, 232, 296], built = "inside Quarry Hills only (to the moor road gate)" }
+profile_rule = "heights at the plan's control points, carried along the line by length"
+nearest_wins = true               # at a junction each node takes the template of the nearest road
+
+[city.streets]
+main_width_m = 20                 # North, South, East, West Street: formed, level across
+ring_width_m = 12                 # lane.ring: ground kind only, not formed
+lane_width_m = 8                  # lane.01..13: ground kind only, not formed
+"street.north" = [34, 31, 28, 25]
+"street.south" = [24, 18, 14, 12]
+"street.east" = [24, 25.5, 27, 26]
+"street.west" = [24, 24, 24, 24]
+level_area_rule = "where a street's centre line meets the square (or North Street the gate pad), that point becomes a control point at the area's level; control points beyond it are dropped"
+not_over_water = "no street formation within 20 m of the river's centre line: the South Bridge carries South Street"
+lanes_stop_at_open_ground = ["city.market", "city.green", "city.gardens"]
+
+[city.levels_m]                   # level areas: inside the outline the level, outside the banks
+"city.square" = 24.0
+"city.market" = 19.0
+"city.fish" = 15.0
+"city.castle" = 70.0
+north_gate_pad = { level_m = 34.0, x_m = [-48, 48], y_m = [1460, 1512] }
+
+[river]                           # river.lower, the whole of it in the window
+half_width_m = 20                 # 40 m between the bank tops
+quay_m = 12                       # inside the City: level strips at the quay height beyond the banks
+depth_m = 0.9                     # under each reach's level: a body wades, its eye above the water
+freeboard_m = 1.5                 # quay height = the designed surface (smooth, by length) + 1.5
+bank_run_per_rise = 1.5
+designed_surface_m = [30, 26.5, 22, 18, 16.5, 15, 13.5, 12, 10.5, 9, 7.5, 5.5, 3.5, 1.5, 0]
+reaches = [ { from = 0, to = 1, level_m = 28.25 }, { from = 1, to = 2, level_m = 24.25 }, { from = 2, to = 3, level_m = 20.0 },
+            { from = 3, to = 4, level_m = 17.25 }, { from = 4, to = 5, level_m = 15.75 }, { from = 5, to = 6, level_m = 14.25 },
+            { from = 6, to = 8, level_m = 12.0 }, { from = 8, to = 9, level_m = 9.75 }, { from = 9, to = 10, level_m = 8.25 },
+            { from = 10, to = 11, level_m = 6.5 }, { from = 11, to = 12, level_m = 4.5 }, { from = 12, to = 13, level_m = 2.5 }, { from = 13, to = 14, level_m = 0.75 } ]
+weirs = "at control points 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13: a vertical fall across the channel, perpendicular to the line"
+
+[quarries]                        # levels inside each drawn line; the face stands outside the line
+"quarry.0" = { name = "Main Quarry", floor_m = 169.5, tier_m = 13, bench2_m = 182.5, bench1_m = 195.5 }
+"quarry.1" = { floor_m = 124.5, tier_m = 9, bench2_m = 133.5, bench1_m = 142.5 }
+"quarry.2" = { floor_m = 113.0, tier_m = 13, bench2_m = 126.0, bench1_m = 139.0 }
+level_rule = "floor = the lowest natural ground on the step-2 line, down to 0.5 m; tier = (highest natural on the rim - floor) / 3, to a whole metre"
+lines = { bench1 = "quarry.k (rim)", bench2 = "quarry.k.step1", floor = "quarry.k.step2" }
+spine = { road = "road.north", half_width_m = 20, side_rise_per_run = 3.0, top = "the road's profile + 1 m" }
+
+[[heaps]]                         # spoil heaps: raise only; top = natural at the centre + h; flat top radius r; sides 1 in 0.7 (35 deg)
+name = "Main Quarry, west"
+at_m = [-470, 2960]
+h_m = 12
+r_m = 14
+[[heaps]]
+name = "Main Quarry, east"
+at_m = [250, 3080]
+h_m = 12
+r_m = 14
+[[heaps]]
+name = "west pit"
+at_m = [-1180, 2105]
+h_m = 9
+r_m = 12
+[[heaps]]
+name = "east pit"
+at_m = [1040, 1860]
+h_m = 10
+r_m = 12
+
+[north_tunnel]
+notch = { x_m = [-8, 8], y_m = [4125, 4177.5], floor_m = 232.0, faces = "as a pit's" }
+
+[city.wall]
+walk_over_ground_u = 384          # 12 m over the ground on the line at the chord's middle
+thickness_u = 128
+parapet = { thickness_u = 32, height_u = 48, side = "outer (away from the City's centroid 20.1, -9.0 m)" }
+chord = { max_length_u = 1536, max_sagitta_u = 16, max_ground_change_u = 48, overlap_u = 32, shortest_u = 128 }
+foot = "the lowest ground under the box (sampled every 2 m) - 32 u"
+gaps = { gate_half_m = 32, water_gate_half_m = 26 }
+towers = { side_u = 320, top_over_ground_u = 576 }
+corner_towers = { side_u = 448, top_over_ground_u = 672 }
+closed_gates = "the North Gate's outline in boxes: towers 12 x 22 m to 24 m, a block 12 x 20 m to 20 m, a gate panel 8 x 0.5 x 9 m standing 10.25 m outward"
+water_gates = { towers = "12 m square to 20 m, 26 m either side of the river", arch = "40 m + 2 u over the river, from the reach + 4 m to the walk", grille = "20 portcullis bays, 2 m apart, from the bed" }
+
+[city.houses]
+storeys = { small = 2, medium = 3, large = 4 }
+storey_u = 96
+extra_storey = "one more when unit(0x57354853, n) < p(r): p = 0.5 within 500 m of the tower, 0.15 beyond 1,300 m, straight between"
+unit = "(SplitMix64 finaliser of (seed ^ n)) >> 11, over 2^53"
+roof_rise_u = { small = 128, medium = 160, large = 192 }
+ridge = "along the part's longer side"
+eaves = "round(ground at the house's centre) + storeys x 96"
+foot = "floor(lowest ground under the footprint) - 32"
+parts = { rect = "1", L = "2: b -0.5..0.05 full width; a -0.5..-0.08 for b 0.05..0.5", court = "4: b -0.5..-0.225 and 0.225..0.5 full width; a -0.5..-0.25 and 0.25..0.5 for b -0.225..0.225" }
+colours = { walls = "bo_wall", red = "bo_roof", dark = "bo_roof_dark", light = "bo_roof_light", slate = "bo_slate" }
+
+[test_edge]                       # the edge of the test: a field wall along every border stretch a body can reach
+height_over_highest_ground_u = 80
+thickness_u = 32
+chord_m = 16
+stretches = [ { line = "border.hm_qh", from_m = 0, to_m = 2988.7 }, { line = "border.qh_mv", from_m = 2770, to_m = 2921.6 }, { line = "border.qh_mv", from_m = 1084, to_m = 1437 } ]
+gates = [ { road = "road.qhW", line = "border.hm_qh", at_m = [-1823.97, 2814.21], line_s_m = 1409.77 }, { road = "road.qhE", line = "border.qh_mv", at_m = [1575, 3000], line_s_m = 1164.57 } ]
+gate = { gap_m = 8, posts = "two, 1 x 1 m, from -2 m to +3.5 m, 4.25 m either side", leaves = "two, 4 m x 10 u x 3 m, shut" }
+
+[scatter]                         # placed by rule: jittered grids in the land frame (metres here), cell (i, j)
+key = "(i as u32 as u64) << 32 | (j as u32 as u64)"
+draw = "h = SplitMix64 finaliser (gm_land::noise's mix) of (seed ^ key); d0 = (h >> 48) & 0xffff, d1 = (h >> 32) & 0xffff, d2 = (h >> 16) & 0xffff, d3 = h & 0xffff, each over 65,536"
+pines_in_woods = { seed = 0x50494e45, cell_m = 10, at = "(10 i + 1 + 8 d0, 10 j + 1 + 8 d1)", scale = "0.75 + 0.5 d2", yaw = "360 d3", keep = "inside wood.01/02/03; 6 m or more off a road's formation; not inside a rim; its cell no steeper than 35 deg", model = "bo_pine", count = 12208 }
+pines_on_open_hills = { seed = 0x4f50454e, cell_m = 80, chance = "d2 < 0.4", group = "1 + floor(5 d3) trees", centre = "(80 i + 12 + 56 d0, 80 j + 12 + 56 d1)", tree_t = "draw with seed + 1 + t: at centre + (24 (d0 - 0.5), 24 (d1 - 0.5)), scale 0.75 + 0.5 d2, yaw 360 d3", keep = "inside Quarry Hills; not in a wood; 12 m or more off a formation; not inside a rim or a heap's base; no steeper than 35 deg", model = "bo_pine", count = 1225 }
+green_trees = { seed = 0x47524e, cell_m = 32, chance = "d2 < 0.7", at = "(32 i + 4 + 24 d0, 32 j + 4 + 24 d1)", yaw = "360 d3", scale = "0.8 + 0.4 d0 of the draw with seed + 1", inside = "city.green", model = "bo_tree", count = 166 }
+garden_trees = { seed = 0x47415244, grid_m = 20, axis = "along the Gardens' first edge (4.57 deg), from its first corner (210, 1305 m)", inset_m = 12, yaw = "360 d0 of the draw at the grid's (u, v) index", scale = "0.9 + 0.2 d1", inside = "city.gardens", model = "bo_tree", count = 486 }
+outcrops = { seed = 0x524f434b, at = "each of the 30 drawn peaks of Quarry Hills (peaks.quarry_hills rows k = 0..29: x, y, half width hw)", count_each = "3 + floor(3 d0) of draw(seed, k, 0)", rock_t = "draw(seed, k, t + 1): at the peak + (0.8 hw (d0 - 0.5), 0.8 hw (d1 - 0.5)); draw(seed + 1, k, t + 1): length 3 + 5 d0 m, width 2 + 3 d1 m, height 1.5 + 2.5 d2 m, yaw 360 d3", keep = "inside Quarry Hills, 12 m off a formation, not inside a rim", colour = "bo_stone", count = 123 }
+quarry_blocks = { seed = "0x424c4f43 + k (k = 0, 1, 2)", per_pit = [30, 12, 16], try_t = "draw(seed, t, 0): at the step-1 line's bounding box min + (d0, d1) x its size; keep inside step 1, on a cell flatter than 20 deg, 14 m off the North Road's formation; draw(seed, t, 1): length 2 + d0 m, width 1.5 + 0.5 d1 m, height 1 + 0.5 d2 m, yaw 360 d3", colour = "bo_quarry", count = 58 }
+boulders = { seed = 0x464f4f54, line = "edge.mountains, its part from x -1,800 to 1,470 m", every_m = 40, boulder_t = "draw(seed, t, 0): at s = 40 t + 40 d0 along the line, moved 20 + 40 d1 m into Quarry Hills (square to the line); draw(seed, t, 1): side 2 + 3 d0 m, width x (0.7 + 0.3 d1), height x (0.6 + 0.4 d2), yaw 360 d3", keep = "inside Quarry Hills, 10 m off a formation, its cell no steeper than 40 deg", colour = "bo_stone", count = 46 }
+rock_heights = "every rock: foot = floor(lowest ground under it) - 32 u; top = round(ground at its centre) + its height"
+
+[air.quarry_hills]
+gm_sky_zenith = "60 110 182"
+gm_sky_horizon = "226 206 172"
+gm_sun_color = "255 232 196"
+gm_fog_density = 0.000012
+gm_fog_color = "190 173 144"
+gm_ambience = "wind"
+[air.city]
+gm_sky_zenith = "58 112 190"
+gm_sky_horizon = "232 200 160"
+gm_sun_color = "255 226 178"
+gm_fog_density = 0.000011
+gm_fog_color = "196 172 142"
+gm_ambience = "murmur,wind"
+[air.bake]                        # one sun for both (and for the gate piece's light)
+_sunlight = 230
+_sunlight_mangle = "20 -38 0"     # from yaw 200, 38 degrees up
+_sunlight_color = "255 236 200"
+_sunlight_penumbra = 3
+_sunlight2 = 80
+_sunlight2_color = "170 195 255"
+light = 18
+_minlight_color = "170 185 220"
+_bounce = 1
+_bouncescale = 1.5
+_dirt = 1
+_dirtdepth = 96
+[air.line]                        # across the wall (the zone line): blend by the eye's signed distance from the line
+blend_band_m = 256                # 128 m either side
+murmur_from_m = -64               # the murmur fades in from 64 m outside the gate to the line
+name_banner = "place.<zone>.name for 3 s when the feet are 64 u past the line"
+far_plane_u = 160000              # the pair needs 134,000 (the tower from the tunnel, 4.12 km)
+
+[walk]
+route = "road.qhE from the West Pass gate (s 1713 m) to the fork; road.north from s 1073 m to the gate; North Street; the square to the tower's north face"
+length_m = 4268
+seconds = { at_290 = 471, at_310 = 441, at_330 = 414 }

@@ -25,6 +25,10 @@ use crate::nav::NavGrid;
 use crate::sense::Body;
 use crate::view::ZoneView;
 
+mod order;
+pub use order::{CALL_MS, DOWN_MS, Returning, Room};
+use order::{Call, InOrder, Lent};
+
 /// A party with no living participant in the leash for this long is out (COMPANIONS.md 9).
 pub const OUT_MS: u32 = 5000;
 /// No creature dealt or took damage for this long: the encounter resets.
@@ -132,6 +136,12 @@ pub enum DirectorEvent {
         /// Who of its party fought beside it, by damage (`Ledger::helpers`).
         helpers: Vec<gm_core::encounter::Helper>,
         secs: u32,
+    },
+    /// A human was found in a room that is shut to it and was put back outside (START.md 5,
+    /// "In order"): the room, its place in what `set_rooms` was given.
+    PutBack {
+        human: EntityId,
+        room: usize,
     },
     /// The fight of a stage that asks for the wash is won, and this candidate lacks nothing
     /// else (`gm_core::trial::owes_the_wash`): its verdict waits (`Director::washed`).
@@ -261,6 +271,8 @@ struct CreatureSlot {
     def: u16,
     name: String,
     encounter: usize,
+    /// The journey's room its encounter is fought in, as a bit (0: none).
+    room: u32,
     home: Vec3,
     yaw: f32,
     mind: Creature,
@@ -294,6 +306,14 @@ struct Encounter {
     /// The humans told that this fight is theirs (`DirectorEvent::Told`): who hears of
     /// its reset or its clearing.
     told: Vec<EntityId>,
+    /// The journey's room it is fought in, as a bit (0: none), and when it was cleared
+    /// last (`order`).
+    room: u32,
+    cleared_at: Tick,
+    /// Cleared: somebody who needs it stands in its room, and it is on its way back.
+    call: Option<Call>,
+    /// It stands before its time and carries nothing.
+    lent: Option<Lent>,
     /// The trial of the journey's stage this encounter is, if it is one's (START.md 5).
     stage: Option<String>,
     /// The commanders whose squads may fight it: they opened it, or it fell upon one of
@@ -332,6 +352,8 @@ pub struct Director {
     foes: Vec<(u32, EntityId, Tick)>,
     /// Orders given in the running second, per commander.
     order_budget: BTreeMap<EntityId, (Tick, u8)>,
+    /// The journey's rooms on this map, and who may be in which (START.md 5).
+    in_order: InOrder,
     view: ZoneView,
     kills: u64,
     seed: u64,
@@ -412,6 +434,7 @@ impl Director {
             encounters: Vec::new(),
             foes: Vec::new(),
             order_budget: BTreeMap::new(),
+            in_order: InOrder::default(),
             view: ZoneView::default(),
             kills: 0,
             seed,
@@ -456,6 +479,10 @@ impl Director {
                         respawn_at: None,
                         quiet: true,
                         told: Vec::new(),
+                        room: 0,
+                        cleared_at: 0,
+                        call: None,
+                        lent: None,
                         stage: stage_trial(zone, map, &sp.encounter),
                         opened: Vec::new(),
                         noticed: Vec::new(),
@@ -472,6 +499,7 @@ impl Director {
                 def: def_index,
                 name: def.name.clone(),
                 encounter,
+                room: 0,
                 home,
                 yaw: sp.yaw,
                 mind: Creature::new(
@@ -579,15 +607,16 @@ impl Director {
         if slot >= cap || spec.build.validate(&zone.content).is_err() {
             return None;
         }
-        let (at, yaw, team, party) = {
+        let (at, yaw, team, party, shut) = {
             let c = zone.player(commander)?;
-            (c.mover.mv.origin, c.mover.yaw, c.team(), c.party)
+            (c.mover.mv.origin, c.mover.yaw, c.team(), c.party, c.shut)
         };
         let sheet = Sheet::new(spec.build, &zone.content, team);
         let spot = spot_beside(zone, world, at, yaw);
         let id = zone.add_body(sheet.clone(), spot, yaw, Driver::Mind);
         zone.set_party(id, party);
         zone.set_commander(id, commander);
+        zone.set_shut(id, shut, Vec::new());
         zone.set_hold(id, true);
         self.owners.insert(id, commander);
         self.squads.entry(commander).or_default().push(Member {
@@ -712,11 +741,15 @@ impl Director {
     }
 
     /// Seconds until the creatures of a cleared encounter stand on their posts again;
-    /// `None` while they stand there, and when they do not come back.
+    /// `None` while they stand there, and when they do not come back. In their own time, or
+    /// sooner, when somebody who needs them has called them (`order`).
     pub fn returns_in(&self, zone: &Zone, encounter: &str) -> Option<u32> {
         let e = self.encounters.iter().find(|e| e.name == encounter)?;
-        let left = tick_delta(e.respawn_at?, zone.tick).max(0) as u32;
-        Some(left.div_ceil(zone.rate.hz().max(1)))
+        let left = |at: Tick| tick_delta(at, zone.tick).max(0) as u32;
+        let itself = e.respawn_at.map(left);
+        let called = e.call.map(|call| left(call.at));
+        let soonest = itself.into_iter().chain(called).min()?;
+        Some(soonest.div_ceil(zone.rate.hz().max(1)))
     }
 
     /// Whether a human has won this encounter's fight and owes only the wash: it does not
@@ -791,6 +824,7 @@ impl Director {
             c.mind.forget(human);
         }
         self.order_budget.remove(&human);
+        self.forget_order(human);
     }
 
     /// An order from `commander` for the squad slots in `slots` (COMPANIONS.md 5.3).
@@ -850,7 +884,7 @@ impl Director {
                 }
             }
             Order::Attack(target) => {
-                let ok = zone.player(target).is_some_and(|t| t.alive)
+                let ok = zone.player(target).is_some_and(|t| t.alive && !t.apart(c))
                     && target != commander
                     && self.owners.get(&target) != Some(&commander)
                     && visible(target);
@@ -921,6 +955,7 @@ impl Director {
                 .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         }
         let mut frames: Vec<(EntityId, gm_core::sim::Input)> = Vec::new();
+        let outsiders = self.outsiders();
         // Which squads wait for their commander, and in whose fight (`held_back`).
         let waiting: Vec<(EntityId, usize)> = self
             .squads
@@ -948,9 +983,14 @@ impl Director {
                 .filter(|(p, _, _)| *p == party)
                 .map(|(_, f, _)| *f)
                 .collect();
+            let shut = zone.player(commander).map_or(0, |p| p.shut);
             // Whom the squad would fight and holds back from (`Doing::Wait`).
             let mut held: Vec<EntityId> = Vec::new();
             for c in creatures.iter() {
+                // (A fight in a room that is shut to its commander is not a squad's.)
+                if c.room & shut != 0 {
+                    continue;
+                }
                 // (In a stage's room the commander has not passed, it opens the fight.)
                 if waiting.contains(&(commander, c.encounter)) {
                     held.push(c.id);
@@ -1060,6 +1100,10 @@ impl Director {
                     c.mind.overlooks.extend(quiet);
                 }
             }
+            // Whom its room is shut to it is not shown.
+            c.mind.shut_out.clear();
+            let out = outsiders.iter().filter(|(_, shut)| shut & c.room != 0);
+            c.mind.shut_out.extend(out.map(|(id, _)| *id));
             let Some(s) = view.senses(zone, c.id, world, nav) else {
                 continue;
             };
@@ -1072,6 +1116,7 @@ impl Director {
 
     /// After the simulation step: the ledgers, the encounters, the dead.
     pub fn post_step(&mut self, zone: &mut Zone, world: &dyn CollisionWorld, events: &[ZoneEvent]) {
+        self.put_back(zone, world);
         if self.squads.is_empty() && self.creatures.is_empty() {
             self.foes.clear();
             return;
@@ -1205,7 +1250,13 @@ impl Director {
                     let Some(who) = self.who(zone, healer) else {
                         continue;
                     };
-                    for e in &mut self.encounters {
+                    for enc in 0..self.encounters.len() {
+                        // (Whoever mends into a room that is shut to it is no part of the
+                        // fight in there.)
+                        if self.shut_out(enc, who.owner) {
+                            continue;
+                        }
+                        let e = &mut self.encounters[enc];
                         if e.phase != Phase::Engaged || !e.ledger.is_participant(target) {
                             continue;
                         }
@@ -1267,7 +1318,7 @@ impl Director {
         self.end_head_starts(now, ticks(HEAD_START_MS));
         self.tell_participants(zone);
         for enc in 0..self.encounters.len() {
-            self.run_encounter(zone, enc, now, hz);
+            self.run_encounter(zone, world, enc, now, hz);
         }
         self.raise_companions(zone, world, now);
     }
@@ -1402,13 +1453,14 @@ impl Director {
         if !ally {
             return;
         }
-        let fight = self.encounters.iter_mut().find(|e| {
+        let fight = self.encounters.iter().position(|e| {
             e.phase == Phase::Engaged
                 && (e.ledger.is_participant(target) || e.ledger.is_participant(source))
         });
-        let Some(e) = fight else {
+        let Some(enc) = fight.filter(|&enc| !self.shut_out(enc, who.owner)) else {
             return;
         };
+        let e = &mut self.encounters[enc];
         match status {
             Status::Cleanse => {
                 e.ledger.helped(&who);
@@ -1432,6 +1484,7 @@ impl Director {
             for p in zone.players() {
                 if !parties.contains(&p.party)
                     || e.told.contains(&p.id)
+                    || p.shut & e.room != 0
                     || self.creature_ids.contains_key(&p.id)
                     || self.owners.contains_key(&p.id)
                 {
@@ -1479,10 +1532,18 @@ impl Director {
         });
     }
 
-    fn run_encounter(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
+    fn run_encounter(
+        &mut self,
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        enc: usize,
+        now: Tick,
+        hz: u32,
+    ) {
         let ticks = |ms: u32| -> Tick { (ms as u64 * hz as u64).div_ceil(1000) as Tick };
         match self.encounters[enc].phase {
             Phase::Idle => {
+                self.settle_lent(enc, now);
                 // A creature that perceived somebody engages the whole encounter.
                 let seen = self.encounters[enc]
                     .creatures
@@ -1551,14 +1612,15 @@ impl Director {
                         .iter()
                         .all(|&c| !self.creatures[c].mind.engaged());
                 if quiet || long || nobody {
-                    self.reset(zone, enc, now, hz);
+                    self.reset(zone, world, enc, now, hz);
                 }
             }
             Phase::Cleared => {
                 let due = self.encounters[enc]
                     .respawn_at
                     .is_some_and(|at| tick_delta(now, at) >= 0);
-                if !due {
+                // (Or before that, for somebody who needs them: `order`.)
+                if !due && !self.called_back(zone, enc, now, hz) {
                     return;
                 }
                 // Not onto a body: a post that is stood on waits.
@@ -1568,10 +1630,9 @@ impl Director {
                         .players()
                         .any(|p| p.alive && (p.mover.mv.origin - home).length() < 64.0)
                 });
-                if free {
-                    self.restore(zone, enc);
-                    self.encounters[enc].phase = Phase::Idle;
-                    self.encounters[enc].respawn_at = None;
+                if free || self.waited_enough(enc, now, hz) {
+                    self.restore(zone, world, enc);
+                    self.stands_again(enc, !due);
                     self.tell_rested(zone, enc);
                 }
             }
@@ -1594,11 +1655,26 @@ impl Director {
         }
     }
 
-    /// Put every creature of an encounter back on its post, whole.
-    fn restore(&mut self, zone: &mut Zone, enc: usize) {
-        for &c in &self.encounters[enc].creatures.clone() {
+    /// Put every creature of an encounter back on its post, whole. One whose post somebody
+    /// stands on is put beside it and walks there when it can: two bodies a hair's breadth
+    /// in each other hold each other for good (`gm_core::collide::sweep_bodies`).
+    fn restore(&mut self, zone: &mut Zone, world: &dyn CollisionWorld, enc: usize) {
+        let creatures = self.encounters[enc].creatures.clone();
+        let own: Vec<EntityId> = creatures.iter().map(|&c| self.creatures[c].id).collect();
+        let stood_on = |&c: &usize| {
+            let post = Aabb::around(self.creatures[c].home, Hull::Player);
+            let mut others = zone.players().filter(|p| p.alive && !own.contains(&p.id));
+            others.any(|p| p.aabb().overlaps(&post))
+        };
+        let (beside, on): (Vec<usize>, Vec<usize>) = creatures.into_iter().partition(stood_on);
+        for &c in on.iter().chain(&beside) {
             let slot = &mut self.creatures[c];
-            zone.revive(slot.id, slot.home, slot.yaw, true);
+            let at = if beside.contains(&c) {
+                zone.spot_near(world, slot.home, Hull::Player)
+            } else {
+                slot.home
+            };
+            zone.revive(slot.id, at, slot.yaw, true);
             slot.mind.reset();
         }
     }
@@ -1671,9 +1747,16 @@ impl Director {
         self.release(zone, enc, Some(party), now, hz);
     }
 
-    fn reset(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
+    fn reset(
+        &mut self,
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        enc: usize,
+        now: Tick,
+        hz: u32,
+    ) {
         let tell = std::mem::take(&mut self.encounters[enc].told);
-        self.restore(zone, enc);
+        self.restore(zone, world, enc);
         self.release(zone, enc, None, now, hz);
         let e = &mut self.encounters[enc];
         e.phase = Phase::Idle;
@@ -1693,8 +1776,11 @@ impl Director {
         let tell = std::mem::take(&mut self.encounters[enc].told);
         let (anchor, leash) = (self.encounters[enc].anchor, self.encounters[enc].leash);
         let secs = (tick_delta(now, self.encounters[enc].ledger.engaged).max(0) as u32) / hz.max(1);
-        // Loot (COMPANIONS.md 10): bosses only.
-        let boss_loot = self.encounters[enc].boss.and_then(|b| {
+        // Loot (COMPANIONS.md 10): bosses only, and nothing from one that was called back
+        // before its time (START.md 5, "In order").
+        let lent = self.encounters[enc].lent.take();
+        let boss = self.encounters[enc].boss.filter(|_| lent.is_none());
+        let boss_loot = boss.and_then(|b| {
             zone.content.creatures[self.creatures[b].def as usize]
                 .loot
                 .clone()
@@ -1832,7 +1918,9 @@ impl Director {
         e.owed.extend(owed);
         e.beaten_by.retain(|h| !winners.contains(h));
         e.beaten_by.extend(winners);
-        e.respawn_at = (respawn > 0).then(|| now.wrapping_add(respawn as Tick * hz));
+        e.cleared_at = now;
+        let ordinary = (respawn > 0).then_some(respawn as Tick * hz);
+        e.respawn_at = Director::returns_at(lent, ordinary, now, hz);
         self.events.push(DirectorEvent::Encounter {
             name,
             state: EncounterState::Cleared { secs },

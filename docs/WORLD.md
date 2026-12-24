@@ -78,7 +78,7 @@ month's tiles. Two sections exist:
   west + south − south-west; the low bytes of all corners first, then the high bytes.
 - `HOLE`: one bit a cell, written only when the tile has a hole.
 
-A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
+(The first generated land's bytes, measured: section 15.) A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
 from 256 m down to 32 m) is a file of 3,200 bytes, against 8,450 bytes of raw heights, so a
 zone of 144 such tiles is about 0.46 MB; rough land (40 m, five octaves down to 8 m) is
 4,996 bytes. Generators get integer value noise and its fractal sums (`gm_land::noise`:
@@ -162,6 +162,24 @@ passes a joint. Stretches as boxes overlapping 32 units past each joint (study W
 layout) hide their ends inside a turn, but outside it each box's end stands out of its
 neighbour's face by up to two units: 29 of the 246 joints hold a body there. The generator
 writes the City's wall mitred (section 13).
+
+**Rings and lattices (2026-12-24, package WL3).** A curtain all round a court (the castle's,
+the Arena's) is a **ring** (`make::ring`): a wall whose last stretch joins its first, every
+joint mitred as a wall's, the closing one too. The parts of one building that meet side by
+side (an L-shaped house's two boxes, a court house's four) are made on one **lattice**
+(`make::Lattice`): every corner is the centre plus a fraction along plus a fraction across,
+each of the three rounded once to quarter units, so two parts that name the same fraction
+have the same numbers there and meet as a mitred joint does, with nothing standing out; each
+part is an exact parallelogram, so a gable on it is level. Measured (`cargo test -p gm-land
+--test walls`): a ring of 36 stretches on an oval turning 10 degrees a joint on average, every
+joint's corners shared exactly, the closing one's too; 144 walks past its joints, both sides,
+both rates, pressing into it: none held, the slowest 312.9 u/s. An L and a court house at
+yaws of 17.3, -146.62 and 61 degrees: every corner named twice is one point; a body walking
+along the L's outer side across the joint of its two parts, pressing into it, at both rates:
+never caught. Rejected: W5's boxes overlapping 1 m past each joint for the castle and the
+Arena (their turns of 10 degrees stand out by more than the City wall's, which hold bodies
+at 29 joints already); a part's corners rounded on their own (two parts' faces then meet a
+quarter unit apart, a notch the slide's step of 1/32 does not free).
 
 Rejected: the plane lists stored as f32 (7 to 20 planes of 16 bytes, where a box is eight
 corner numbers and three heights, and a convex solid cannot be checked from rounded
@@ -698,6 +716,16 @@ the machine and its load.
 valley, the five closed ways out, each with its character, its landmark, its roads and
 borders, and what closes the world's edge there.)
 
+**The plan's data in the repository (2026-12-24, package WL3).** The plan's own files, as
+the designer's package W3 wrote them, are inputs of the land's generator (15), copied
+unchanged into `assets/land/pair/`: `world-plan.json` (every outline, road, river, gate,
+house and landmark of the drawn map, with its control points), `world-curves.json` (every
+line and outline sampled about every 6 m, each sample in metres and in whole units) and
+`elevation-64m.csv` (the elevation concept's heights every 64 m over the sheet). Their
+SHA-256 and the drafts they were copied from are in section 15. They are the whole
+country's, not the pair's: when the next zones come, they move to a directory of their own
+that every zone's inputs share.
+
 ## 13. Decisions and review log
 
 - 2026-12-24. v0 written from two studies of the engine at `main` 01c8fb99 (W1: the land;
@@ -795,6 +823,12 @@ borders, and what closes the world's edge there.)
   specifies (2,455 solids made from its tables, none refused), but not a scenery placed by
   rule (W5's 14,085 trees: a section of its own, with the drawing's package) and not a
   house's front side (kept for dressing: a small-letter section when dressing needs it).
+- 2026-12-24, package WL3, what gm-land gains for the generator (team World, coder seat).
+  Built as 2.2 and 14 say: rings and lattices; the land's own solids and scenery given to the
+  writer, which spreads them over the tiles and refuses what no tile would carry; the tile's
+  `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
+  The scenery section comes with the generator (the architect's answer to WL2's point 5),
+  not with the drawing's package.
 
 ## 14. The land on disk
 
@@ -859,6 +893,29 @@ solids, none refused, carried in 164 tiles (3,102 times, counting each tile a so
 the densest tile holds 32 of them in 1,169 bytes (34.3 bytes a solid); all 164 tiles' solids
 and paints are 114 KB.
 
+**What a generator gives, and scenery by rule (2026-12-24, package WL3).** A generator
+gives a land's solids and its scenery for the land as a whole (`Source::solids`, `looks`,
+`instances`), not tile by tile: the writer puts each solid into the file of every tile it
+touches and each instance into the file of the tile its origin stands on, and **refuses**
+one that no tile would carry, with a sentence (study TW1 found seven far wall stretches
+dropped without a word when a generator had to do it). Scenery placed by rule (a wood's
+trees) is a tile's section `inst` (not needed: the drawing): each instance a model, its
+origin in the land's frame in quarter units (on the tile: its west and south edges included,
+its east and north not), its yaw in tenths of a degree and its scale in thousandths, 17
+bytes; the manifest's `modl` (not needed) lists the models' keys, which the instances index.
+What of an instance stops a body (a trunk) is an ordinary solid in `SOLD`, made by the
+generator from its model's box, so the collider needs no table of models. Section lengths
+are compared with what is left of the sections, so a damaged length near 4 GiB is refused
+with a sentence on a 32-bit build too (TW1: `k + 8 + len` passed a browser's `usize`).
+Measured (`cargo test -p gm-land --test disk`): a solid across four tiles' corner is in all
+four files and one solid in the world; instances on a tile's east edge go to the tile east
+of it; a solid off every tile, an instance off every tile and paints for one solid of two are
+refused with a sentence; a land without them is written to the same bytes as before.
+Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
+rest; each is a brush entity's worth of text); a table of models in every tile (the same
+keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
+scenery table to collide).
+
 Rejected: a text manifest (TOML or entity text for all of it: several times the bytes for
 1,482 tiles' hashes, and its bytes change with a serializer's version, so its hash would);
 the solids in the manifest (a client would fetch every solid of the country to walk one
@@ -868,3 +925,212 @@ identity: two equal solids in one place are one solid); a hash of all the files 
 together (a client fetching tiles one by one could check none of them); the plane lists
 stored (2.2).
 
+
+## 15. The land's generator (`gm-tools land`)
+
+**As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
+`gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
+study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
+its reference implementation), as a land's directory (14). The same inputs give the same
+bytes on every run. The land itself is not committed (the architect's decision of
+2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
+pin are.
+
+**The inputs** (`assets/land/pair/`, copied from the designer's drafts as they are, nothing
+edited by hand afterwards; SHA-256 of 2026-12-24):
+
+| File | From | What | SHA-256 |
+|---|---|---|---|
+| `params.toml` | `drafts/world/test-pair/` | every constant, seed and rule of W5 | `e2efa5ad…3024486` |
+| `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…4dd6f38` |
+| `check-heights.csv` | `drafts/world/test-pair/` | 1,374 heights of the reference, for the test | `c48693b6…74d6` |
+| `world-plan.json` | `drafts/world/plan/` | the plan (12) | `0bf5f09b…9600` |
+| `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…fa378f79` |
+| `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
+| `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
+| `landmarks.csv` | `drafts/world/test-pair/` | the landmarks' boxes (the castle's and the Arena's chords derived) | `3933dd1b…742ea2a` |
+| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5) | `7039c984…76001c9` |
+| `houses.csv` | `drafts/world/test-pair/` | the houses' parts, for the test | `4cf69f16…ab391ff1` |
+| `test-edge.csv` | `drafts/world/test-pair/` | the field wall's chords and its gates', for the test | `a12a031e…79ec080` |
+
+What `params.toml` gives as a number is read from it; what it gives as words (a heap's
+sides "1 in 0.7", a pit filled back "12 m times...", the spine's top "the profile + 1 m")
+is a constant beside the rule in the code, named so.
+
+**The sheet and the pair.** The land is every tile whose corners lie on the concept's grid:
+38 columns (-19 to 18) by 39 rows (-20 to 18), 1,482 tiles of 8,192 units of 64 cells.
+The pair is the 301 of them that touch Quarry Hills or the City (found as the reference
+finds them, a node every 16 m); the rest is bare land (W5 1.2): the natural ground, the
+relief and the river's channel, in one colour a zone. Measured: 35 tiles of the sheet rise
+more than 512 m and are of half units (2.1), 7 of them in the pair's window, the very seven
+W5 2.14 names, all in row 16 under the mountain face.
+
+**The ground** follows W5 section 2 in its order (2.9), rule for rule as the reference's
+`ground.mjs` runs it: the concept's 64 m heights with the pits filled back in, Catmull-Rom
+to every 4 m node, the relief outside the City, the pits with the North Road's spine, the
+spoil heaps, the roads of Quarry Hills, the tunnel's notch, the river's channel along the
+whole lower river, the square, the markets and the castle's court, the four main streets,
+the North Gate's pad; each node rounded once to its tile's step (half units on a tile that
+needs them, its edges included, repeated until no tile changes). Every line is the polyline
+of its whole-unit samples (W5 1.1). The ground kinds are the reference's `kindAt` (W5 3),
+a byte a cell, but for the river's bed: under the water by its reach's level, as the
+specification's table says, where the reference paints bed below its designed surface less
+1.5 m.
+
+Measured against the reference (`cargo test -p gm-tools land`, logs in
+`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+the reference's to the bit at every node probed. Of the 1,374 heights of
+`check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
+each listed in the test with its reason: the reference read the plan's lines at their
+centimetre samples where W5 1.1 says the whole-unit ones (the curve rounded to 1/32 m, up to
+1.6 cm from the centimetres, which a face of 3 in 1 and a bank of 1 in 1.5 turn into 1 to 4
+quarter units: ten pit faces and banks of the Main Quarry and its spine, two nodes of North
+Street's bank), and it pulls the North Road from the pad to 466 m where its control point is
+at 465.64 m (one node). Proof both ways: given the centimetre samples and 466 m, the
+generator gives all 1,374 of the file's heights (the node at the pad's pull to the bit); a
+scratch copy of the reference given the whole-unit samples and the true length gives the
+generator's heights at all 1,374 nodes. Rejected: reading the centimetre samples to match
+the file (W5 1.1 names the whole units, the exact form; the reference is the one to change:
+W8's reference reads the centimetres too, `six-zones/reference/lib.mjs` line 6, so its
+1,575 check heights will show the same kind of difference).
+
+**What stands on it** (W5 sections 4, 6 and 1.3). Derived by W5's rules: the City's wall,
+the houses, the castle's curtain, the Arena's ring, the rocks, the field wall and its two
+gates, the trees. Read from the designer's tables, box for box (`wall.csv`, `landmarks.csv`
+in the inputs): the 20 towers, the shut gates, the water gates, the Bell Tower, the well's
+curb, the castle's towers and keep, the Tavern, the forge and the Storehouse (walls and gable
+roof one solid each, so 4 solids for W5's 7 boxes), the South Bridge, the Great Crane and
+the tunnel's portal. The places are W5's entity text (`entities.map.txt`), written as the
+manifest's `PLAC` (2.5); each prop among them stands on the land with the colliders of its
+model's row (docs/BUILDING.md "Props": a sign post, the well's roof, every portcullis bay of
+the water gates' grilles and the Arena's door), as land solids, clip where the row's box is
+clip. Paints are the palette's (W5 3 and `palette.csv`), and one more key, `unseen`: a solid
+painted so is the collider of a model drawn by its instance or its prop (a trunk, a sign
+post, a portcullis bay), and is not drawn itself (magenta, should a drawing not know it).
+
+Where W5 lays boxes overlapping past their joints, the land has mitred stretches (2.2):
+the City's wall and its parapet (a second wall on the line moved 1.5 m out), the castle's
+curtain and parapet and the Arena's ring (rings), the field wall. A house's parts are made on
+one lattice. **A fault of the specification, mended:** W5's shut gates (East, South and West)
+are towers 12 m long set 12 m either side of the gate's middle, so they reach 18 m from it,
+while the wall's gaps are 32 m either side; each shut gate left two openings 14 m wide in the
+City's wall, which W5's own check missed (`edgecheck.mjs` blocks every cell near the wall's
+line, gaps included). The wall now runs on from each gap's end into the gate's towers, to 2 m
+inside them: a stretch each side of every gate, eight in all; at the North Gate that stretch
+is the gate's stub, which the piece then does not carry (section 15, the gate piece). W8's
+gate pieces, which span the gaps, replace the shut gates and those six stretches.
+
+Measured (`cargo test -p gm-tools land`): every count of W5 10 but the stated ones: 1,552
+house parts on 1,364 houses (each the table's part to 0.77 units, its foot and eaves to the
+unit, its roof's rise the table's); 247 chords of the City's wall and 8 stretches into the
+gates, 255 parapets; 20 towers, 12 boxes of shut gates, 6 of water gates; the castle's 77
+(36 stretches of curtain, each the reference's chord to the unit, 36 of parapet, 4 towers,
+the keep), the Arena's 32; 123 outcrops, 58 quarry blocks, 46 boulders; 219 stretches of
+field wall (each the reference's chord), 8 boxes of its gates; 52 colliders of props;
+13,433 pines (12,208 in the three woods, 1,225 on the open hills) and 652 broadleaves (166 on
+the Green, 486 in the Gardens), each an instance with its trunk a solid: 16,832 solids, all
+distinct, and 14,085 instances. The places: 19 areas, 3 goals, 13 signs, 31 spawns and the
+start, the stall grid and 66 props, as gm-bsp's readers read them. The wall's chords are cut
+from the whole-unit samples, the reference's from the centimetre ones: 80 of the 247 are the
+reference's to a unit and a half, and the other 167 lie a metre or two along the curve from
+its, after the first chord of a run whose rule decides the other way; given the centimetre
+samples, all 247 are the reference's, their feet and walks to the unit (WL3 log 12). The 26
+places' words are in `assets/words/en.toml` (W5's `words-proposed.toml`): the English blob
+the native client compiles in and the browser builds fetch grows from 82,555 to 87,277 bytes.
+
+**The gate piece** (W5 5). The North Gate is a map like the others: written by `gm-tools map
+gen-north-gate` (`crates/gm-tools/src/northgate.rs`) into `assets/maps/src/north_gate.map`,
+built by `gm-tools map build` into `assets/maps/built/north_gate.bsp` and `.lit` (with its
+crouched hull, as every zone's map), and committed as maps are; the land's build reads the
+built files and places them as the piece `north_gate` at land (0, 47,552, 1,088), inner
+bounds x -1,024 to 1,024, y -448 to 576, z -128 to 800, and holes the 128 cells under its
+footprint; round the hole the ground is the pad at 1,088 units, the floor's height. The
+piece is W5 5.2 brush for brush (the floor, the two towers and their parapets, the block and
+its parapets, the sixteen voussoirs, the open leaves and their bands; the four portcullis
+bays raised, six torches with their lights and flames, two banners; the one sun's keys), but
+for two things: W5's two wall stubs are the land's wall (its stretch from 2 m inside each
+tower to the gap's end, above), so the wall's faces are one solid's across the bounds' edge,
+where a body pressing along a stub and a land stretch side by side would meet a step the
+size of their rounding (a piece's solid standing out of a land's face by more than 1/32
+stops a body at the bounds' face); and one `gm_spawn` on the passage's floor, because `map
+check` (CI runs it on every built map) asks every map for one: nothing on land reads a
+piece's spawns, the land's are its places. It is sealed with sky 64 units outside its bounds.
+Measured: 100,744 bytes of `.bsp` and 120,320 of `.lit`, built in 5 s; `map check` passes
+(3,185 nav nodes from its spawn); within `max_map_bytes`. `scripts/build-web.sh` copies
+every built map into the browser build's directory, so it holds these 221,064 bytes more;
+a browser fetches a map only for a zone it goes to, so no download grows today. CI's two
+loops of maps (`ci.yml`, "the generated maps are their generators' output" and "rebuild the
+maps") do not name `north_gate` yet: until they do, CI checks the piece with `map check`
+only (a file this package may not touch).
+
+**The checks** (`gm-tools land check DIR`, `crates/gm-tools/src/land/check.rs`): W5's own
+(its reference's `diag.mjs` and `edgecheck.mjs`) on what a land's directory holds, read from
+the files alone; what the specification fixes (the roads' lines, the fork, the notch, the
+counts of W5 10) from the land's inputs. Every tile read, and of the smallest step that holds
+it; every edge shared alike (`Ground::new`); a flood of the walkable triangles from the fork
+(W5's rule: normals of z 0.7 or more, and a hole is a piece's floor), each step across a
+shared edge open unless gm-land's own collider stops a body's box going from one triangle's
+middle to the edge's middle and on to the other's, at a step's height over the ground (18)
+and at a jump's and a step's (64; it is open if either is clear), traced only where a solid
+or a piece stands within reach; no triangle reached outside Quarry Hills and the City but in
+the tunnel's notch (and within 12 m of a zone's line, see below), the flood stopping at 500
+outside; every spawn, sign post, sign and goal on a reached cell or beside one; the roads'
+grades between their samples more than 3 m apart, at least two cells inside Quarry Hills (a
+cell on the zone's line mixes formed and unformed nodes: W5's own diag finds 20.1% at the
+West Pass gate and 13.0% past the beck there), each within W5 2.4's designed grade, the
+junction's 9.3% within 30 m of the fork; the counts. A test plants a fault of each kind in
+the pair (a tile cut short, a seam, a tile of half units that quarter units hold, a house
+gone; a gap in the field wall; a spawn in the castle's shut court; a bump of 2 m on the North
+Road) and every one is found.
+
+On the pair (`cargo test -p gm-tools land`, and the release build in 3.0 s): 1,482 tiles
+read, 35 of half units; no seam; 1,816,458 triangles reached in the two zones, 62 in the
+notch, 50 within 12 m of the City's line and none anywhere else: the 50 lie in the river
+between the wall's line and the south water gate's grille, which stands 3.6 m outside the
+line (the plan's water gate points are the river's control points, 3.6 and 8.2 m off the
+wall's line, and W5 stands the gates' towers, arch and grille there; the grille closes the
+river, the strip before it is the City's). 51 of 51 places reached; the steepest grades
+9.3% at the fork (the North Road and the road to the West Pass), 8.0% on the moor road.
+**A fault of the reference, mended:** it forms the roads only in a box whose west edge, x
+-1,800 m, stops 24 m short of the moor road's gate at -1,824 m, leaving the road's last
+stretch unformed (11.3% where W5 2.4 designs 7.9%); the generator forms them over Quarry
+Hills' bounds, to the test's edge as W5 2.4 says. The check heights do not move; the two
+field wall stretches and the gate's four boxes there stand 2 to 6 units off the reference's
+table.
+
+**The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
+its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
+gate down to the fork, the North Road to the gate, through the gate piece and North Street to
+the square and across it to the Bell Tower's north face, at 64 and 20 ticks a second:
+4,254 m in 425.4 s (7 min 5 s) at both rates, the body at its full 320 u/s the whole way (its
+slowest half second 314 and 315 u/s), never more than 0.9 m off the roads' lines, never in
+anything, no drop between two ticks on the ground over 5 units. W5's 7 min 51 s is the walk
+at 290 u/s; at 320, over this walk, it is 425.4 s: the land costs the walk nothing.
+
+**The picture** (`gm-tools land picture DIR --out FILE.png [--scale M] [--tiles C0,C1,R0,R1]`,
+`picture.rs`): a plan from the files alone, the ground in its kinds' colours lit by the
+zones' one sun (`_sunlight_mangle`) as W5's reference picture is, the water where its level
+stands over the ground, every solid but the unseen from above in its paints (a roof's planes
+lit as the ground, the taller over the lower), the trees' crowns as dots, the pieces' bounds,
+the spawns red, signs and posts yellow, goals white. The pair at 2 m a pixel, W5's window
+(columns -8 to 6, rows -6 to 17), 1,920 by 3,072 pixels, in 2.3 s.
+
+**The pin** (`assets/land/pair/pin.txt`, written by `gm-tools land build pair --pin`, never by
+hand): the land's hash and each of its 1,485 files' length and FNV-1a 64.
+`land build pair --check` and the generator's test rebuild the land and compare. Built twice
+into two directories, every file is the same bytes (WL3 log 21). Like `disk.rs`'s pin, it
+holds on the machines whose sine rounds as this one's (solids at a yaw, 2.2).
+
+**Measured** (the release build, Ryzen 9 9950X, load 15.3 from the other teams' builds at
+21:45 on 2026-12-24; WL3 logs 18 to 21): the pair's build 2.0 s (1.8 s at load 4.7); 1,485
+files, 5,094,670 bytes: the pair's 301 tiles 1,387,036 bytes packed (5,032,915 raw), the
+bare land's 1,181 tiles 3,432,112 packed (14,873,514 raw), the manifest 54,458, the piece
+221,064. 16,832 solids (2,695 drawn as themselves, 14,085 trunks, 52 colliders of props),
+14,085 instances, 134 places. W5 2.12 estimated 1.0 to 1.5 MB for the pair and 3.5 MB for the
+bare land: measured 1.39 and 3.43. The bare land is under the 4 MB at which the architect
+asked what a coarser spacing would save; for the record, an 8 m grid there would hold a
+quarter of the nodes, about 0.9 MB of its 3.4 (by the heights' share of the bytes, not
+built), and needs what the grid does not have: `Ground` holds tiles of one spacing (it refuses
+a mix), so two spacings must agree along their shared edge, the fine tile's every other
+node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
+and the collider and the drawing must take the edge as the coarse one's.

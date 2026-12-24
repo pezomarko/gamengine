@@ -490,7 +490,7 @@ it does not know goes on to the next: one stream, one notice.
   has gone on to another zone has that zone told instead. The hub takes a `Trial` from
   the zone the character plays in **or was in last** (its place belongs to it, or it is in
   transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any
-  other zone is `Unauthorized`. Passes are taken in any order (START.md 5). A zone repeats
+  other zone is `Unauthorized`. Passes are taken in their order (below). A zone repeats
   the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
   and since v29 `Internal` too (the write is idempotent, and one error of the database is no
   reason to lose a pass); any other refusal is final.
@@ -509,6 +509,16 @@ it does not know goes on to the next: one stream, one notice.
 - **A face for the tavern** (PARTY.md 7; `PLAYER_VERSION` 18, 2026-12-24): `TavernRow` and
   `HireRow` carry `body` and `frame` of the build listed, which the client finds the portrait
   by. Nothing between hub and zone changed.
+- **A pass before its turn** (`HUB_VERSION` 31, 2026-12-24; START.md 5, "In order").
+  `Passed(TrialPass { waits_for: Some(trial), .. })`: a fought stage before this trial's own is
+  not passed, `trial` is the first of them, and nothing was written (no row, no pay, no waking;
+  logged as `out_of_turn` in `zones_log`); `gear` is the reading as the books have it, since a zone
+  that let the character get there had his journey wrong. It is an answer and not a refusal, so that a zone does
+  not repeat it and can say why. Asked first in `Economy::pass_trial`, of every character, a
+  marked bot's too (`play.sh` writes the whole journey for the stack's); not of a pass the
+  character has, and not of one the rite has bound. Rejected: `HubError::Invalid` with a
+  sentence (the words are the zone's to say, and to a client a fact).
+
 - **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
   `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
   the stall, so that a zone shows who minds it and with what. Read when the stall opens

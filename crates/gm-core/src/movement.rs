@@ -609,6 +609,7 @@ mod tests {
                 world,
                 solids: &bodies,
                 own: None,
+                wards: &[],
             };
             let zone = EntityWorld {
                 world,
@@ -616,6 +617,7 @@ mod tests {
                 ignore: 0,
                 passes: &[],
                 own: None,
+                wards: &[],
                 grid: None,
             };
             assert_eq!(world.slide_steps_off(), answer);

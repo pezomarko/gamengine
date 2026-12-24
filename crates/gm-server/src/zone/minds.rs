@@ -27,6 +27,7 @@ impl Run {
                 DirectorEvent::Told { name, human, state } => {
                     self.directed_told(name, human, state)
                 }
+                DirectorEvent::PutBack { human, room } => self.directed_put_back(human, room),
                 DirectorEvent::Trial {
                     human,
                     encounter,
@@ -66,6 +67,7 @@ impl Run {
             }
         }
         self.tell_parts();
+        self.tell_returning();
         self.tell_squads();
     }
 
@@ -257,6 +259,11 @@ impl Run {
                 EncounterState::Cleared { secs } => control::EncounterState::Cleared { secs },
             },
         });
+        // One that came back before its time carries nothing (START.md 5, "In order"): said
+        // to whoever begins the fight, who may not have been there when it was called.
+        if state == EncounterState::Engaged && self.director.bare(&self.zone, &name) {
+            zone_line(s, self.order.bare_words(base));
+        }
         // A fight that has role trials: they are for one player and a squad, and a
         // party of people is told so when it begins, not after the kill. (The ladder's
         // steps have no such condition and pass everyone who did its part: START.md 5.)
@@ -358,7 +365,11 @@ impl Run {
             s.send_control(FromZone::Part(None));
         }
         let trial = self.pack.trials.iter().find(|t| t.key == key);
-        let back = self.director.returns_in(&self.zone, &encounter);
+        let back = match passed {
+            true => self.director.returns_in(&self.zone, &encounter),
+            // (He needs them: they come back for him, START.md 5, "In order".)
+            false => self.director.returns_for(&self.zone, human, &encounter),
+        };
         let pm = |v: u32| v.min(1000) as u16;
         let helpers = helpers
             .iter()
@@ -448,6 +459,7 @@ impl Run {
             return false;
         };
         let character = slot.character;
+        self.passing(character, &trial, true);
         let tx = self.event_tx.clone();
         tokio::spawn(async move {
             let result = link.trial(character, trial.clone(), secs).await;
@@ -473,6 +485,7 @@ impl Run {
         card: Option<Box<(control::TrialResult, String, String)>>,
         result: Result<gm_hub_proto::protocol::TrialPass, String>,
     ) {
+        self.passing(character, &trial, false);
         // The body the character has now (it may have left, or come back as another).
         let body = self.body_of(character);
         let pass = match result {
@@ -491,6 +504,14 @@ impl Run {
                 return;
             }
         };
+        if let Some(first) = &pass.waits_for {
+            warn!(character, trial = %trial, %first, "a pass out of its turn: the hub did not write it");
+            if let Some(body) = body {
+                self.out_of_turn(body, first, card);
+                self.read_with_pass(body, character, &pass.gear);
+            }
+            return;
+        }
         info!(character, trial = %trial, first = pass.first, paid = ?pass.paid, "trial recorded");
         let Some(body) = body else {
             return;
@@ -506,7 +527,18 @@ impl Run {
             }
             tell_verdict(s, *card, self.rests(&trial));
         }
-        if let Some(reading) = &pass.gear
+        self.read_with_pass(body, character, &pass.gear);
+    }
+
+    /// The reading that came with the hub's answer to a pass, when it is newer than what
+    /// the body has.
+    fn read_with_pass(
+        &mut self,
+        body: EntityId,
+        character: CharacterId,
+        reading: &Option<GearReading>,
+    ) {
+        if let Some(reading) = reading
             && self
                 .hub_slots
                 .get(&body)
@@ -530,7 +562,7 @@ impl Run {
 
 /// A verdict told to its candidate: the facts, then the sentence of before them; and after
 /// a pass, when the sparring partner he beat (`rests`: `TrialDef::rest_s`) is up again.
-fn tell_verdict(
+pub(super) fn tell_verdict(
     s: &Session,
     (result, name, detail): (control::TrialResult, String, String),
     rests: bool,

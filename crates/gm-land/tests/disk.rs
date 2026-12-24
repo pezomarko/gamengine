@@ -133,6 +133,7 @@ fn source() -> Source {
                     solids: mine,
                     looks,
                     kinds,
+                    ..TileData::default()
                 },
             )
         })
@@ -197,6 +198,7 @@ fn source() -> Source {
                 rgb: [k * 20, 100, 200 - k * 10],
             })
             .collect(),
+        ..Source::default()
     }
 }
 
@@ -726,4 +728,93 @@ fn a_tile_that_holds_a_street_of_houses_is_small() {
         (houses - bare) as f64 / solids.len() as f64
     );
     assert!(houses - bare < 40 * solids.len(), "{houses} {bare}");
+}
+
+#[test]
+fn the_land_s_own_solids_and_instances_go_to_the_tiles_they_stand_on_and_none_is_dropped() {
+    // A generator gives solids and scenery for the land as a whole (WORLD.md 14): each solid
+    // is written into every tile it touches, each instance into the tile its origin stands on;
+    // one that no tile would carry is refused with a sentence, never dropped (TW1).
+    let mut src = source();
+    let before = src.files().unwrap();
+    let across = make::block([4096.0, 4096.0], [300.0, 300.0], 30.0, 760.0, 1000.0).unwrap();
+    let inside = make::block([1500.0, 6500.0], [40.0, 40.0], 0.0, 760.0, 900.0).unwrap();
+    src.solids = vec![across.clone(), inside.clone()];
+    src.looks = vec![Look { walls: 1, roof: 1 }, Look { walls: 2, roof: 2 }];
+    // Every tile already has paints, or none: the land's own may only be given with paints
+    // where the tile's own are.
+    for (t, d) in &mut src.tiles {
+        if d.looks.is_empty() {
+            d.looks = vec![Look::default(); d.solids.len()];
+        }
+        let _ = t;
+    }
+    src.models = vec!["bo_pine".into(), "bo_tree".into()];
+    src.instances = vec![
+        // On the edge x = 4,096: the east tile's.
+        file::Instance {
+            model: 0,
+            at: [4096 * 4, 1000 * 4, 800 * 4],
+            yaw: 450,
+            scale: 2000,
+        },
+        file::Instance {
+            model: 1,
+            at: [100 * 4, 8191 * 4, 790 * 4],
+            yaw: 0,
+            scale: 1800,
+        },
+    ];
+    let dir = scratch("spread");
+    let hash = src.write(&dir).unwrap();
+    assert_ne!(hash, before.1);
+    let land = LandDir::open(&dir).unwrap();
+    assert_eq!(land.manifest.models, src.models);
+    let mut carried = 0;
+    for at in [[0, 0], [1, 0], [0, 1], [1, 1]] {
+        let read = land.tile(at).unwrap();
+        let has = |s: &Solid| read.data.solids.contains(s);
+        assert!(has(&across), "{at:?}: the solid across the corner");
+        assert_eq!(has(&inside), at == [0, 1], "{at:?}");
+        assert_eq!(read.data.looks.len(), read.data.solids.len());
+        carried += read.data.instances.len();
+        for i in &read.data.instances {
+            let want = if i.model == 0 { [1, 0] } else { [0, 1] };
+            assert_eq!(at, want, "{i:?}");
+        }
+    }
+    assert_eq!(carried, 2);
+    // As one world: the solid across four files is one solid.
+    let w = land.world().unwrap();
+    assert_eq!(w.solids().iter().filter(|s| **s == across).count(), 1);
+    // Off every tile: refused, with a sentence.
+    let mut off = src.clone();
+    off.solids
+        .push(make::block([-9000.0, 3000.0], [100.0, 100.0], 0.0, 0.0, 100.0).unwrap());
+    off.looks.push(Look::default());
+    let e = off.files().unwrap_err();
+    assert_eq!(e, LandError::SolidOff(2));
+    assert!(is_sentence(&e), "{e}");
+    let mut off = src.clone();
+    off.instances.push(file::Instance {
+        at: [8192 * 4, 100, 0],
+        ..src.instances[0]
+    });
+    let e = off.files().unwrap_err();
+    assert_eq!(e, LandError::InstanceOff(2));
+    assert!(is_sentence(&e), "{e}");
+    let mut unpainted = src.clone();
+    unpainted.looks.pop();
+    let e = unpainted.files().unwrap_err();
+    assert!(
+        matches!(
+            e,
+            LandError::Looks {
+                solids: 2,
+                looks: 1
+            }
+        ),
+        "{e}"
+    );
+    assert!(is_sentence(&e), "{e}");
 }

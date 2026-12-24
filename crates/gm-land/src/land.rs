@@ -26,6 +26,9 @@
 //! - `PLAC` (needed): the places, as a map's entity text (docs/BUILDING.md "The vocabulary").
 //! - `pale` (not needed: the drawing): the palette the tiles' kinds and the solids' paints
 //!   index: a count (u16) and each paint's key and colour (3 u8, sRGB).
+//! - `modl` (not needed: the drawing): the scenery models the tiles' instances index
+//!   (`file::Instance::model`): a count (u16) and each model's key (a key of the scenery
+//!   table, `bo_pine`).
 //!
 //! **The land's hash** is the FNV-1a 64 of the manifest's bytes, as a map's is of its
 //! `.bsp`'s (PROTOCOL.md 8). The manifest holds every file's length and hash, so the land's
@@ -37,9 +40,10 @@ use std::path::{Path, PathBuf};
 use gm_bsp::{Bsp, Entity};
 use thiserror::Error;
 
-use crate::file::{self, FileError, TileData};
+use crate::file::{self, FileError, Instance, Look, TileData};
 use crate::piece::{Piece, PieceError};
 use crate::regions::{Water, Zone};
+use crate::solid::Solid;
 use crate::tile::{Tile, TileError, check_grid};
 use crate::world::{LandWorld, Parts, WorldError};
 
@@ -56,6 +60,7 @@ pub const ZONES: [u8; 4] = *b"ZONE";
 pub const WATERS: [u8; 4] = *b"WATR";
 pub const PLACES: [u8; 4] = *b"PLAC";
 pub const PALETTE: [u8; 4] = *b"pale";
+pub const MODELS: [u8; 4] = *b"modl";
 const LEVEL: u8 = 9;
 
 /// FNV-1a 64: a map's hash and a land's (gm-net's `fnv1a64`).
@@ -121,6 +126,23 @@ pub enum LandError {
     Places(String),
     #[error("The manifest's palette has {0} paints; the tiles index at most 256.")]
     Palette(usize),
+    #[error("The manifest lists {0} models; the tiles' instances index at most 256.")]
+    Models(usize),
+    #[error(
+        "The land's solid {0} touches none of its tiles, so no tile's file would carry it; \
+         a land holds only what stands on its tiles."
+    )]
+    SolidOff(usize),
+    #[error(
+        "The land's instance {0} stands on none of its tiles, so no tile's file would carry \
+         it."
+    )]
+    InstanceOff(usize),
+    #[error(
+        "The land gives {solids} solids of its own and paints for {looks}: paints for none \
+         of them, or for each."
+    )]
+    Looks { solids: usize, looks: usize },
     #[error("The land's tile at column {0}, row {1} is refused. {2}")]
     Tile(i32, i32, FileError),
     #[error(
@@ -219,6 +241,8 @@ pub struct Manifest {
     /// The places as entity text.
     pub places: String,
     pub palette: Vec<Paint>,
+    /// The scenery models the tiles' instances index, by their keys.
+    pub models: Vec<String>,
 }
 
 /// Entities as the entity text a land's places are (and a map's entity lump is): each a block
@@ -294,6 +318,9 @@ impl Manifest {
         if self.palette.len() > 256 {
             return Err(LandError::Palette(self.palette.len()));
         }
+        if self.models.len() > 256 {
+            return Err(LandError::Models(self.models.len()));
+        }
         Ok(())
     }
 
@@ -367,6 +394,14 @@ impl Manifest {
             }
             section(&mut body, PALETTE, &b);
         }
+        if !self.models.is_empty() {
+            let mut b = Vec::new();
+            b.extend_from_slice(&(self.models.len() as u16).to_le_bytes());
+            for m in &self.models {
+                put_text(&mut b, m);
+            }
+            section(&mut body, MODELS, &b);
+        }
         let mut out = Vec::with_capacity(HEADER_BYTES + body.len() / 2);
         out.extend_from_slice(&MAGIC);
         out.extend_from_slice(&VERSION.to_le_bytes());
@@ -413,15 +448,19 @@ impl Manifest {
         while k < body.len() {
             let head = body.get(k..k + 8).ok_or(LandError::SectionLength(k))?;
             let tag: [u8; 4] = [head[0], head[1], head[2], head[3]];
-            let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
-            let bytes = body
-                .get(k + 8..k + 8 + len)
+            let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
+            // Compared with what is left, so that no sum passes a 32-bit `usize`.
+            let left = body.len() - (k + 8);
+            let len = usize::try_from(len)
+                .ok()
+                .filter(|&n| n <= left)
                 .ok_or(LandError::SectionLength(k))?;
+            let bytes = &body[k + 8..k + 8 + len];
             if !tag.iter().all(u8::is_ascii_alphanumeric) || !tag[0].is_ascii_alphabetic() {
                 return Err(LandError::Tag(tag));
             }
             match tag {
-                GRID | PIECES | ZONES | WATERS | PLACES | PALETTE => {
+                GRID | PIECES | ZONES | WATERS | PLACES | PALETTE | MODELS => {
                     if found.iter().any(|(t, _)| *t == tag) {
                         return Err(LandError::Twice(name(tag)));
                     }
@@ -504,6 +543,14 @@ impl Manifest {
                 let key = c.text()?;
                 let rgb = [c.u8()?, c.u8()?, c.u8()?];
                 m.palette.push(Paint { key, rgb });
+            }
+            c.end()?;
+        }
+        if let Some(b) = get(MODELS) {
+            let mut c = Reader::new(b, MODELS);
+            let n = usize::from(c.u16()?);
+            for _ in 0..n {
+                m.models.push(c.text()?);
             }
             c.end()?;
         }
@@ -638,16 +685,29 @@ pub struct Source {
     pub spacing: u32,
     /// Each tile with what its file holds (the solids that touch it, each whole).
     pub tiles: Vec<(Tile, TileData)>,
+    /// Solids of the land as a whole: each is written into the file of every tile it touches
+    /// (`Solid::touches`), after that tile's own, and one that touches none is refused.
+    pub solids: Vec<Solid>,
+    /// Their paints: none, or one a solid. The tiles' own paints must then be given too.
+    pub looks: Vec<Look>,
+    /// Scenery placed by rule: each is written into the file of the tile its origin stands on
+    /// (`Instance::on`), after that tile's own, and one that stands on none is refused.
+    pub instances: Vec<Instance>,
     pub pieces: Vec<PieceSource>,
     pub zones: Vec<Zone>,
     pub waters: Vec<Water>,
     /// The places as entity text.
     pub places: String,
     pub palette: Vec<Paint>,
+    /// The scenery models the instances index.
+    pub models: Vec<String>,
 }
 
 /// A land's files: each one's path in the land's directory and its bytes.
 pub type Files = Vec<(String, Vec<u8>)>;
+
+/// For each tile, which of the land's own solids (or instances) its file carries.
+type Spread = Vec<Vec<usize>>;
 
 impl Source {
     /// Every file of the land, the manifest last; and the land's hash. The same land always
@@ -656,14 +716,24 @@ impl Source {
         let mut files = Vec::new();
         let mut tiles: Vec<&(Tile, TileData)> = self.tiles.iter().collect();
         tiles.sort_by_key(|(t, _)| (t.at()[1], t.at()[0]));
+        let (solid_tiles, instance_tiles) = self.spread(&tiles)?;
         let mut entries = Vec::new();
-        for (tile, data) in tiles {
+        for (k, (tile, data)) in tiles.into_iter().enumerate() {
             let at = tile.at();
             if (tile.side(), tile.spacing()) != (self.side, self.spacing) {
                 return Err(LandError::TileGrid(at[0], at[1]));
             }
+            let mut data = data.clone();
+            for &s in &solid_tiles[k] {
+                data.solids.push(self.solids[s].clone());
+                if let Some(&look) = self.looks.get(s) {
+                    data.looks.push(look);
+                }
+            }
+            data.instances
+                .extend(instance_tiles[k].iter().map(|&i| self.instances[i]));
             let bytes =
-                file::write_with(tile, data).map_err(|e| LandError::Tile(at[0], at[1], e))?;
+                file::write_with(tile, &data).map_err(|e| LandError::Tile(at[0], at[1], e))?;
             entries.push(TileEntry {
                 at,
                 file: FileEntry::of(&bytes),
@@ -697,11 +767,61 @@ impl Source {
             waters: self.waters.clone(),
             places: self.places.clone(),
             palette: self.palette.clone(),
+            models: self.models.clone(),
         };
         let bytes = manifest.to_bytes()?;
         let hash = fnv1a64(&bytes);
         files.push((MANIFEST.to_string(), bytes));
         Ok((files, hash))
+    }
+
+    /// Which of the land's own solids each tile (in `tiles`' order) carries, and which of its
+    /// instances; or the first that no tile would carry.
+    fn spread(&self, tiles: &[&(Tile, TileData)]) -> Result<(Spread, Spread), LandError> {
+        if !self.looks.is_empty() && self.looks.len() != self.solids.len() {
+            return Err(LandError::Looks {
+                solids: self.solids.len(),
+                looks: self.looks.len(),
+            });
+        }
+        let index: std::collections::BTreeMap<[i32; 2], usize> = tiles
+            .iter()
+            .enumerate()
+            .map(|(k, (t, _))| (t.at(), k))
+            .collect();
+        let side = i64::from(self.side);
+        let mut solids = vec![Vec::new(); tiles.len()];
+        for (k, s) in self.solids.iter().enumerate() {
+            // The tiles its bounds may reach (one more on the low side, for a solid that ends
+            // on a tile's edge), each kept by the rule a tile's file is checked by.
+            let (lo, hi) = s.bounds_quarters();
+            let first = |q: i64| q.div_euclid(4 * side) - 1;
+            let last = |q: i64| q.div_euclid(4 * side);
+            let mut any = false;
+            for row in first(lo[1])..=last(hi[1]) {
+                for column in first(lo[0])..=last(hi[0]) {
+                    let at = [column as i32, row as i32];
+                    if let Some(&t) = index.get(&at)
+                        && s.touches(tiles[t].0.corner(), self.side)
+                    {
+                        solids[t].push(k);
+                        any = true;
+                    }
+                }
+            }
+            if !any {
+                return Err(LandError::SolidOff(k));
+            }
+        }
+        let mut instances = vec![Vec::new(); tiles.len()];
+        for (k, i) in self.instances.iter().enumerate() {
+            let at = [0, 1].map(|a| i64::from(i.at[a]).div_euclid(4 * side) as i32);
+            match index.get(&at) {
+                Some(&t) => instances[t].push(k),
+                None => return Err(LandError::InstanceOff(k)),
+            }
+        }
+        Ok((solids, instances))
     }
 
     /// Write the land into the directory `dir` (its `tiles` and `pieces` made as needed);

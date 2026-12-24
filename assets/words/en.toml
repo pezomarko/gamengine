@@ -1671,6 +1671,139 @@ name = "Weapon Rack"
 the = "the weapon rack"
 line = "Take any weapon to try it in the Yard."
 
+# The test pair, Quarry Hills and the City (study W5 4.7, its words-proposed.toml): the places
+# its areas, signs and goals name.
+
+[place.city]
+name = "City"
+the = "the City"
+line = "A walled city with a gate on each side and the Bell Tower in its middle."
+
+[place.quarry_hills]
+name = "Quarry Hills"
+the = "Quarry Hills"
+line = "Hills of cut stone and thin pines between the City and the mountains."
+
+[place.main_quarry]
+name = "Main Quarry"
+the = "the Main Quarry"
+line = "The largest pit in the hills. The North Road crosses it on a spine of rock."
+
+[place.great_crane]
+name = "Great Crane"
+the = "the Great Crane"
+line = "A timber crane over the Main Quarry. You see it from the North Road."
+
+[place.north_tunnel]
+name = "North Tunnel"
+the = "the North Tunnel"
+line = "A tunnel into the mountains at the end of the North Road. A rockfall closes it."
+
+[place.west_pass]
+name = "West Pass"
+the = "the West Pass"
+line = "The gap between two ridges where the road crosses into Monastery Valley."
+
+[place.monastery_valley]
+name = "Monastery Valley"
+the = "Monastery Valley"
+line = "A high valley ringed by mountains, beyond the West Pass."
+
+[place.high_moor]
+name = "High Moor"
+the = "High Moor"
+line = "Open heath and wind west of the hills."
+
+[place.lake_country]
+name = "Lake Country"
+the = "Lake Country"
+line = "A long lake under the mountains, east of the City."
+
+[place.river_mouth]
+name = "River Mouth"
+the = "River Mouth"
+line = "Fields and a harbour where the river meets the sea, south of the City."
+
+[place.old_forest]
+name = "Old Forest"
+the = "the Old Forest"
+line = "Dense old trees west of the City."
+
+[place.north_gate]
+name = "North Gate"
+the = "the North Gate"
+line = "The City's gate to Quarry Hills and the North Road."
+
+[place.great_square]
+name = "Great Square"
+the = "the Great Square"
+line = "The middle of the City, under the Bell Tower. A well stands beside it."
+
+[place.bell_tower]
+name = "Bell Tower"
+the = "the Bell Tower"
+line = "The tallest building there is. Every road into the City ends on it."
+
+[place.great_market]
+name = "Great Market"
+the = "the Great Market"
+line = "Open ground for stalls, south-west of the Great Square."
+
+[place.fish_market]
+name = "Fish Market"
+the = "the fish market"
+line = "A paved market by the river, across from the City's middle."
+
+[place.south_bridge]
+name = "South Bridge"
+the = "the South Bridge"
+line = "The one bridge over the river in the City. South Street crosses on it."
+
+[place.castle_hill]
+name = "Castle Hill"
+the = "Castle Hill"
+line = "The City's highest ground, with the castle on top."
+
+[place.castle]
+name = "Castle"
+the = "the Castle"
+line = "Walls, four towers and a keep on Castle Hill. Its gate is shut."
+
+[place.green_city]
+name = "The Green"
+the = "the Green"
+line = "Open grass and trees inside the north-west wall."
+
+[place.gardens]
+name = "Gardens"
+the = "the Gardens"
+line = "Rows of trees north of the Great Square."
+
+[place.smiths_quarter]
+name = "Smiths' Quarter"
+the = "the Smiths' Quarter"
+line = "Streets of workshops round the forge, north-west of the Great Square."
+
+[place.market_quarter]
+name = "Market Quarter"
+the = "the Market Quarter"
+line = "The south-west of the City, round the Great Market and the Storehouse."
+
+[place.river_quays]
+name = "River Quays"
+the = "the River Quays"
+line = "Stone banks and paved quays along the river."
+
+[place.storehouse]
+name = "Storehouse"
+the = "the Storehouse"
+line = "Where the Storekeeper keeps your storage."
+
+[place.forge]
+name = "Forge"
+the = "the forge"
+line = "A smith's forge in the Smiths' Quarter."
+
 # ---------- the stages (data-driven, INTENT 3.4): the journey map and the objective tracker ----------
 #   name      on the journey map (Title Case, with its article where it reads as a place)
 #   where     the place key above
@@ -3113,6 +3246,23 @@ text = "That came with your character. It cannot be traded, sold or stored."   #
 text = "That came with your character. It cannot be taken apart."
 [said.stage_coin_had]
 text = "The coin for this went to {who}: a stage pays an account once."   # the verdict of a stage's first pass by a second character of the account
+
+# ---------- the dungeon is walked in order (START.md 5, "In order"; gm-words order.rs says them) ----------
+# {place} begins the sentence and {stage} stands inside it: a place's `the`.
+[said.room_shut]
+text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
+[said.out_of_turn]
+text = "{stage} comes first. This fight counts for you once that is yours."   # the hub's refusal of a pass that came too early
+[said.room_empty]
+text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
+[said.room_returns_for]
+text = "The enemies of {place} come back for {who}."               # the same, to everybody else who stands there
+[said.room_bare]
+text = "So soon they carry nothing."                              # after either of the two, for the Warden
+[said.room_back_in]
+text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
+[said.room_bare_fight]
+text = "The enemies of {place} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
 
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]
