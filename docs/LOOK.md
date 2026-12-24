@@ -1427,3 +1427,127 @@ a floor too dark to show one.
 - **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
   walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
   same grain goes into the world's fragment.
+
+### 14.6 The plain air: an adapter that is a CPU (2026-12-24)
+
+On a GPU the air costs nothing that can be measured (14.4). On a rasteriser that runs on
+the processor every pixel of every wall pays for a distance, an exponent and a third
+interpolated vector, and every pixel of sky for a sine and three powers. (The night the
+air merged the nightly lane's browser gate read 161 ms a frame where it had read 92, and
+the phone page lost a swipe between frames; the next night's run, with the air in it, read
+92 again: most of that was the runner. What is the air's is measured below, in one tree.)
+
+So the air has two ways of being worked out, chosen when the renderer is made
+(`render::AirChoice`; `--air auto|full|plain`, the page's `air`; the default is by the
+adapter):
+
+| | Full: a GPU | Plain: a CPU adapter |
+|---|---|---|
+| fog on the world | by pixel, from its place | by vertex, blended between (the compiler cuts a face to 240 units at most) |
+| the sky | by pixel: the gradient, a grain against bands, the sun's disc and glow | by pixel: the two colours by height, two roots; no sun, no grain |
+| fog on bodies, props, boxes, effects | by vertex | the same |
+| the bodies' key from the sun, the fill from the sky | yes | the same (by vertex already) |
+| shadows under bodies | yes | the same |
+| anisotropy | 8 | 1 |
+| tiles (CONTENT.md 15) | 512 a side, in the GPU's format | 256 a side, decoded |
+
+A phone has a GPU and gets the full air: it is the adapter's kind that decides, not the
+size of the screen. Measured:
+
+One client, the two ways turn about (`--air full`, `--air plain`; the page's `air`), the
+machine under a dozen other builds, so the differences are what to read:
+
+| | By pixel | By vertex | |
+|---|---|---|---|
+| Chromium's software GL (WebGL2 build, the offline walk, 1280×720), town | 99, 49, 59 ms | 82, 43, 52 | 11 to 17 % less |
+| arena | 79, 59, 42, 43 | 57, 49, 36, 36 | 14 to 28 % |
+| dungeon | 48, 45, 45 | 46, 40, 35 | 4 to 23 % |
+| lavapipe (native, headless, 1280×720), town | 35.8 | 31.7 | 12 % |
+| dungeon, arena, test room | 33.8, 30.0, 15.1 | 33.0, 30.8, 13.5 | nothing |
+| the iGPU, 1920×1080, town | 1.31 | 1.22 | nothing a run does not vary by |
+
+(Each figure a run's mean frame in the browser and its median natively; the browser's
+runs are three sittings at different loads, read across.) About a seventh of a software
+frame in the browser, an eighth on lavapipe in the town: at the edge of what is worth a
+second path, and it is kept because it costs a CPU adapter's picture only the sun's disc
+and the grain.
+
+## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
+
+The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
+a client draws and how it is checked). This section is the look.
+
+### 15.1 One painted family
+
+The bodies are Quaternius's and so are the things that stand in the maps (CONTENT.md 14),
+and the village kit those come from has base-colour sheets of its own: stone courses,
+uneven stones, red brick, plaster, round roof tiles, wood, a trim sheet. They are painted
+with soft strokes, pale edges and flat values, and the kit's props are textured with them.
+So the ground, the wall and the barrel against it are one hand, and they sit with the
+bodies. Twenty-four of the thirty-three tiles are cut from those sheets: graded (cooled
+and darkened for the dungeon, warmed for the town), turned, their low frequencies taken
+out where a tile covers a square and would blotch, or composed (a half-timbered panel is
+the kit's dark wood over its plaster; planks are its grain cut into four boards).
+
+What the kit has no sheet for is bare ground and iron. Those are two photographs of Poly
+Haven's put through a paint filter (a median and a mode filter to lose the grain, an
+unsharp mask to keep the shapes, the colour fuller and then graded): a photograph as it
+is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
+are drawn by the script: coals, three cloths, a pane of warm glass.
+
+### 15.2 Size
+
+A tile is 512 texels a side on a GPU and covers 64 to 256 units (1.6 to 6.5 m): 2 to 8
+texels a unit, where the patterns it replaces had one texel a unit from 64-texel squares.
+At 1080p a wall three metres off shows about six pixels a unit, so the tile is magnified
+by one and a half to three there and is one to one from six to eleven metres, where the
+raised camera looks. Cobbles and their worn way are 128 units a repeat (a stone is a
+foot's length to a forearm's); courses of stone and brick 192; plaster, earth and sand 256.
+
+### 15.3 The maps' choices
+
+The town (`town.rs` `surf`) and the dungeon (`dungeon.rs` `tex`) each have one table of
+which surface wears which tile, and nothing else in a generator names one.
+
+- **The town**: cobbled roads with a worn way down the middle, the Square paved in
+  dressed stone, the Yard packed earth with pale sand in the masters' rings; the Yard's
+  wall and the Bell Tower in the kit's stone with a dressed coping; houses in warm
+  plaster and half-timber on stone plinths with red brick here and there and round red
+  tiles over all; the Dungeon Gate in cooled blocks (the dungeon's own stone, so that it
+  is read as its mouth) and the Arena Gate in brick; cloth cream with a red band.
+- **The dungeon**, by the director's word (2026-12-23): worn flagstones on every floor
+  and tread through the whole descent, and the cracked ground with fire in its joints
+  round the Warden's dais and nowhere else. The rooms differ by their walls: rough
+  courses in the camp and the Chamber, dressed blocks at the Gate, pale ashlar in the
+  Hall, dark green-black courses in the Antechamber and the altar's room.
+- The arena, the vocabulary's court and the test room still say the old names and wear
+  what those stand for (CONTENT.md 15.1, aliases); the arena's own table is its package's.
+
+### 15.4 Looked at (2026-12-24)
+
+On 1080p captures of the release client, main beside this, with the sky and the fog of
+section 14 (`campaign/shots/wld2a/contact-sheet.jpg` on the build machine), and from the
+raised camera in the windowed client:
+
+- **The Yard from where a newcomer arrives**: packed earth, the masters' rings pale on it,
+  the wall in courses of stone with its coping, the gate's banners cream and red, round
+  tiles on the roofs behind. The first version of the earth was a strong brown with dark
+  holes that repeated every 256 units; it was flattened, paled and dulled until the
+  ground is a ground and not a pattern. From the raised camera a few specks still repeat.
+- **The Square**: dressed paving that reads as paving from eye height and from above;
+  the tower's stone and the half-timbered houses round it are one family.
+- **A market street**: the same, with the Arena Gate in brick at its end. Brick and roof
+  tiles are both orange-red and sit close together there: the brick was dulled once and
+  could take more.
+- **The Dungeon Gate**: cooled blocks in a warm town; it reads as the mouth of another
+  place. The road's cobbles were a body's width a stone at 192 units a repeat and are 128.
+- **The Hall**: flagstones, pale ashlar, the pillars in darker courses. Nothing is a
+  checkerboard of 64-unit squares any more, which is most of the difference.
+- **The Warden's Chamber**: rough courses under red light, the far door a glow, and the
+  ground round the dais burning in its joints: an accent, as asked. It is strong; if it
+  fights the Warden for the eye it is the tile's `where` threshold to lower.
+- **Repetition** on the big planes was the known risk. At these spans and with the low
+  frequencies taken out, the paving and the cobbles show none from either camera; the
+  earth shows its specks from above. A second, larger layer is not needed yet.
+- **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
+  feet, the same from three metres.
