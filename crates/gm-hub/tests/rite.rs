@@ -31,6 +31,7 @@ const SIX: [&str; 6] = ["arrival", "yard", "gate", "hall", "antechamber", WARDEN
 const WARDEN_STANDS: &str = "The Warden still lives. The Rite is for those who killed it.";
 const BUILD_CHANGED: &str =
     "Your build changed since the altar showed it. Look at the altar again.";
+const BOUGHT: &str = "This build holds skills nobody may choose. It cannot be bound.";
 const DONE: &str = "You are bound already.";
 const AWAKE: &str = "Your Essence is awake already. Bind without choosing a weapon.";
 const GONE: &str = "That weapon is no longer with you.";
@@ -574,6 +575,45 @@ async fn the_card_shows_the_build_it_fixes() {
     let bound = summary(&p).await;
     assert!(bound.journey.bound);
     assert_eq!(bound.build, saved);
+}
+
+/// The second lock on the one act that cannot be undone: a build with abilities slotted
+/// by hand (a preset's, which no change of build would take) is not bound, whatever
+/// door it came in by.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_build_with_abilities_is_not_bound() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town", &[]).await;
+    let p = newcomer(&stand, "Bran", "soldier").await;
+    passes(&stand, p.id, &SIX).await;
+    enter(&p, &town, "town").await;
+    // As a preset has them (the shade's): written into the row behind the hub's back.
+    let slotted = |actives: &str| {
+        sqlx::query(
+            "update characters set build = jsonb_set(build, '{actives}', $2::jsonb) where id = $1",
+        )
+        .bind(p.id)
+        .bind(actives.to_string())
+    };
+    let blink = stand.content.find("blink").expect("blink ships");
+    slotted(&format!("[{blink}]"))
+        .execute(stand.db.pool())
+        .await
+        .unwrap();
+    let (shown, seq) = card(&town, p.id).await.unwrap();
+    assert_eq!(shown.build.actives, [blink]);
+    assert_eq!(said(bind(&town, p.id, None, seq).await), BOUGHT);
+    let sword = item_of(&stand, p.id, "sword").await;
+    assert_eq!(said(bind(&town, p.id, Some(sword), seq).await), BOUGHT);
+    assert_eq!(books(&stand, p.id).await, (None, None, None, seq as i64));
+    // Without them it binds.
+    slotted("[]").execute(stand.db.pool()).await.unwrap();
+    let (_, seq) = card(&town, p.id).await.unwrap();
+    bind(&town, p.id, None, seq).await.unwrap();
+    assert!(summary(&p).await.journey.bound);
 }
 
 /// The bind and a change of build each hold the character's row. One that waits for

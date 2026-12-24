@@ -102,7 +102,10 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   the rite pending, as the design has it; its Essence stays where it is: the card shows
   it (`essence`) and offers no weapon, a `Bind` that names one is refused in words, and
   `Bind` with none binds. Asked of both live databases right before this was built:
-  none on the LAN, none on the cloud. Rejected: taking the Essence back by a migration
+  none on the LAN, none on the cloud; and by the owner's word of the same day the play
+  databases are emptied at the deploy that brings the rite, so no play produces such a
+  character any more: this is the answer to a state only an operator's hand can make,
+  and nothing is migrated or repaired for it. Rejected: taking the Essence back by a migration
   (taking a signature away is worse than having skipped a choice); letting such a
   character choose again at the rite (a second form where everybody else has one).
 - `GearReading.essence`: the form and whether the weapon in hand holds it. Healing

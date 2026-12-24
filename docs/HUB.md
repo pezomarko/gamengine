@@ -500,7 +500,9 @@ it does not know goes on to the next: one stream, one notice.
       trials, read in a statement of their own after the lock; (4) the checks, in this
       order: bound already (then only the one late waking is left: an item given and no
       Essence awake, the item checked as below; anything else is refused as done), the
-      row's `build_seq` against the request's, the first stage missing, the item (an
+      row's `build_seq` against the request's, a build with abilities slotted by hand
+      (a preset's: what `SetBuild` refuses is not fixed for good either), the first
+      stage missing, the item (an
       Essence awake already takes none; else it must lie in the inventory, not be for
       sale at the own stall, not be offered in an open trade, and its model must have a
       form); (5) `insert into trials .. 'rite'` with no time, the zone that asked as its
@@ -521,8 +523,8 @@ it does not know goes on to the next: one stream, one notice.
       what the zone already holds).
     - Refusals are sentences of the words table (`said.rite_*`, `gm-hub/src/words.rs`
       `rite`), carried as `HubError::Invalid`: a stage missing (named; the Warden has
-      its own sentence), the build changed, done already, an Essence awake already, the
-      weapon not carried, for sale, offered, of no form.
+      its own sentence), the build changed, a build with abilities, done already, an
+      Essence awake already, the weapon not carried, for sale, offered, of no form.
     - Logged in `zones_log`: `rite` (`<character> build <number>`) at the bind, and
       `essence` (`<character> <form>`) when one woke.
     - A zone asks a bind once (`HubLink::bind`): a second one is answered "done", not

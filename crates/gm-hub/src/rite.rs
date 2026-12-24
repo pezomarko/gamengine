@@ -63,6 +63,10 @@ pub enum Refused {
     Stage(String),
     /// The build's number is not the one the card showed: the build changed since.
     BuildChanged,
+    /// The build has abilities slotted by hand (a preset's; MATRIX.md 20: nothing is
+    /// bought). A change of build refuses such a build; the one act that cannot be undone
+    /// does not fix one that slipped in at another door.
+    Bought,
     /// Bound already, and nothing is left to wake.
     Done,
     /// A weapon was chosen and the Essence is awake already.
@@ -239,8 +243,8 @@ impl Economy {
         // row's own columns, so a row that was written while this waited is seen as
         // written.
         let row = sqlx::query(
-            "select build_seq, location_kind, location_zone, essence_form from characters \
-             where id = $1 for no key update",
+            "select build, build_seq, location_kind, location_zone, essence_form \
+             from characters where id = $1 for no key update",
         )
         .bind(character)
         .fetch_optional(&mut *tx)
@@ -276,6 +280,14 @@ impl Economy {
         }
         if now.max(0) as u64 != build_seq {
             return Err(Refused::BuildChanged);
+        }
+        let build: Build = serde_json::from_value(row.try_get("build").map_err(internal)?)
+            .map_err(|e| {
+                error!(character, "stored build does not parse: {e}");
+                EconError::Internal
+            })?;
+        if !build.actives.is_empty() {
+            return Err(Refused::Bought);
         }
         if let Some(trial) = first_missing(&self.ladder, &passed) {
             return Err(Refused::Stage(trial.to_string()));

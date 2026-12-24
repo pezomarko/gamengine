@@ -2815,6 +2815,8 @@ text = "You are bound already."
 text = "You are not ready for the Rite. Finish {stage} first."      # a stage before the Rite is not passed (the Warden has rite_warden_stands)
 [said.rite_build_changed]
 text = "Your build changed since the altar showed it. Look at the altar again."
+[said.rite_build_bought]
+text = "This build holds skills nobody may choose. It cannot be bound."   # abilities slotted by hand (a preset's): what a change of build refuses too
 [said.rite_no_form]
 text = "That weapon holds no Essence. Bind without one, or choose one that does."
 [said.rite_offered]

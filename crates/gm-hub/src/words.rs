@@ -55,6 +55,7 @@ pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
             say(W::SaidRiteNotReadyText, &[("stage", stage.into())])
         }
         Refused::BuildChanged => w(W::SaidRiteBuildChangedText).into(),
+        Refused::Bought => w(W::SaidRiteBuildBoughtText).into(),
         Refused::Done => w(W::SaidRiteDoneText).into(),
         Refused::Awake => w(W::SaidRiteEssenceAwakeText).into(),
         Refused::NotCarried => w(W::SaidRiteWeaponGoneText).into(),

@@ -1222,6 +1222,7 @@ no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 29;
   | `Bind` before any card | `Look at the altar before you bind.` |
   | a stage before the rite is missing | `You are not ready for the Rite. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
   | the build changed since the card | `Your build changed since the altar showed it. Look at the altar again.` |
+  | the build has abilities slotted by hand (a preset's) | `This build holds skills nobody may choose. It cannot be bound.` |
   | bound already, nothing left to wake | `You are bound already.` |
   | a weapon named, and an Essence is awake (unbound) | `Your Essence is awake already. Bind without choosing a weapon.` |
   | the weapon is not in the inventory | `That weapon is no longer with you.` |
