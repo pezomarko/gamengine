@@ -32,6 +32,17 @@ pub struct Window {
     pub escaped: bool,
 }
 
+/// What the pointer and the keyboard do to a thing a screen draws itself (`Ui::spot`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spot {
+    /// The pointer is on it.
+    pub hot: bool,
+    /// A click, a tap, or Enter with the keyboard on it.
+    pub pressed: bool,
+    /// It has the keyboard.
+    pub focused: bool,
+}
+
 /// What a cell of the hotbar shows (`Ui::cell`).
 #[derive(Clone, Copy, Debug)]
 pub struct CellView<'v> {
@@ -141,6 +152,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.state.presses += 1;
         }
         (hot, down, pressed, focused)
+    }
+
+    /// The pressing half of a thing a screen draws itself (a medallion of the journey's
+    /// map): nothing is drawn; `r` is pressed by the pointer, a finger, and Enter once Tab
+    /// has come to it, and is on the record under `id` with `words`, picked or not. Draw
+    /// the thing after it, by what it says.
+    pub fn spot(&mut self, id: &Id, r: Rect, words: &str, picked: bool) -> Spot {
+        let (hot, _, pressed, focused) = self.press(id, r);
+        self.note_widget(SeenKind::Cell, id, words, r, false, picked);
+        Spot {
+            hot,
+            pressed,
+            focused,
+        }
     }
 
     /// A window: its frame, a bar with its title, tabs (`(key, words)`: a tab's id is
@@ -561,6 +586,19 @@ impl<'a, C: Canvas> Ui<'a, C> {
         *picked != before
     }
 
+    /// A press anywhere on `r`, which somebody else drew (a card that picks what its head
+    /// says): nothing is drawn here and the keyboard does not stop at it. `words` is what
+    /// the record says of it.
+    pub fn pressed_on(&mut self, id: &Id, r: Rect, words: &str) -> bool {
+        self.claim(id);
+        let (_, _, click) = self.clicked(id.as_str(), r);
+        if click {
+            self.state.presses += 1;
+        }
+        self.note_widget(SeenKind::Row, id, words, r, false, false);
+        click
+    }
+
     /// `n` of `of` pips lit, from the left of `r` (a pip is 14 by 7 dots, 2 apart: the
     /// skin's picture at its own size).
     pub fn pips(&mut self, r: Rect, n: usize, of: usize) {
@@ -900,7 +938,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
         match inside {
-            Inside::Words => self.put(style, ink, r, words),
+            // (No key does it here: under fingers none has a cap.)
+            Inside::Words | Inside::Cap("") => self.put(style, ink, r, words),
             Inside::Minus | Inside::Plus => {
                 let color = theme::ink_of(ink, self.ground);
                 let (cx, cy) = r.centre();

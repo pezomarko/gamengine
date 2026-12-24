@@ -604,7 +604,7 @@ looks and the text for behaviour.
 | Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
-| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
+| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" (built 2026-12-24: CLIENT.md 4.5.2) | UI-11 |
 | The bag | docked right; an off button says why | UI-10 |
 | Menu, keys, settings, signpost | a locked place says when it opens and is never picked for the player | UI-12 |
 | The rite card | section 3.2 | UI-07 |
@@ -616,7 +616,8 @@ looks and the text for behaviour.
   reset") are not shown at all (UX-19, CA-14).
 - **Lessons come in context**: the first time something matters, one sentence with its key, one at
   a time, then never again. What was seen is remembered by the client, and so are the death card's
-  last hits.
+  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-one lessons, each due by a
+  kind of thing and never by a place of a map, each ended by the thing done.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
 

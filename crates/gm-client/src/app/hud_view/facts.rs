@@ -560,7 +560,7 @@ fn stage_now<'p>(
 /// Where a stage is in this map (START.md 5): the goal of its own key, else the way to
 /// its zone. (The first creature of its encounter, the third place to look, is not
 /// known to a client: the zone does not say which creature is of which encounter.)
-fn goal_of(
+pub(crate) fn goal_of(
     o: &Online,
     c: &ClientState,
     stage: &gm_core::build::StageDef,

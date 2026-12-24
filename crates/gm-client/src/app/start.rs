@@ -58,6 +58,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             menu: None,
             chat: Chat::default(),
             notices: Default::default(),
+            lessons: Default::default(),
             bag: None,
             smithy: None,
             forge: None,
@@ -65,6 +66,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
             character_page: None,
+            journey: None,
             ui: UiState::default(),
             ui_input: UiInput::default(),
             ui_script: start.ui_script,
@@ -72,6 +74,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             ui_drawn: false,
             #[cfg(not(target_arch = "wasm32"))]
             shot: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            burst: None,
         },
         doll: DollSpin::default(),
         session: Session {
@@ -135,6 +139,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bench_yaw0: sim.yaw,
             last_vp: None,
             facings: HashMap::new(),
+            wish: Vec3::ZERO,
+            course: Default::default(),
         },
         sim,
         online: start.online,
@@ -151,6 +157,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             acquire_timeouts: 0,
             adapter_info: None,
             exit_requested: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            presented: 0,
         },
         scene: Scene {
             entities: Vec::new(),
@@ -166,6 +174,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             party_view: Vec::new(),
             script_target: None,
             script_stuck: ScriptStuck::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            script_seen: Default::default(),
         },
         offline: Offline {
             #[cfg(not(target_arch = "wasm32"))]
@@ -198,6 +208,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             tap_fire: None,
             dragged: false,
             rpg_right: None,
+            aimed: None,
+            lifted: false,
         },
     }
 }
@@ -439,6 +451,11 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = app(opts, bsp, palette, sim, start);
+    if let Some(path) = &app.opts.sound_trace {
+        app.sound
+            .trace_into(path)
+            .map_err(|e| format!("--sound-trace {}: {e}", path.display()))?;
+    }
     app.playback = playback;
     app.screens.title = title;
     app.prefs.path = settings_path;

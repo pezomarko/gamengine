@@ -544,6 +544,11 @@ pub const PIECES: &[&str] = &[
     "mark_new",
     "mark_taken",
     "mark_worn",
+    // The journey's map (white, tinted by the client).
+    "tick",
+    "medal_cut",
+    "medal_ring",
+    "medal_halo",
     "waypoint",
     "edge_arrow",
     "edge_arrow_down",

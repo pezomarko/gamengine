@@ -34,9 +34,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let ids = Self::ids_of(&id, rows.len(), |i| keys.get(i).map_or("", String::as_str));
         let id = id.as_str().to_string();
         let focused = self.focusable(&id);
+        // (Under fingers a row is ten dots higher, and fewer are seen at a time.)
+        let more = if self.touch { 10.0 * s } else { 0.0 };
+        let plain = self.line() + 2.0 * s + more;
+        // A row of people is as high as its face, which fills it.
         let (row_h, face) = match faces.is_empty() {
-            true => (self.line() + 2.0 * s, 0.0),
-            false => (self.face_row(), self.face_row() - s),
+            true => (plain, 0.0),
+            false => (plain.max(self.face_row()), plain.max(self.face_row()) - s),
         };
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
         let mut event = ListEvent::None;

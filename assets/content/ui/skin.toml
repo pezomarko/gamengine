@@ -297,6 +297,18 @@ file = "mark_done.png"
 [piece.mark_here]
 file = "mark_here.png"
 
+[piece.tick]
+file = "tick.png"
+
+[piece.medal_cut]
+file = "medal_cut.png"
+
+[piece.medal_ring]
+file = "medal_ring.png"
+
+[piece.medal_halo]
+file = "medal_halo.png"
+
 [piece.mark_new]
 file = "mark_new.png"
 

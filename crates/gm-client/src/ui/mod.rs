@@ -156,6 +156,8 @@ pub enum Key {
     /// And `C`: the character sheet (EQUIPMENT.md 4.6, since 2026-10-22): the equipment
     /// with every stat beside it. (`X` took over what `C` held: the guard, the crouch.)
     Sheet,
+    /// And `J`: the journey's map (CLIENT.md 4.5.2).
+    Journey,
     /// And `G`: the game master's page (GM.md 4), for whom the zone granted it; a browser
     /// has neither.
     #[cfg(not(target_arch = "wasm32"))]
@@ -188,6 +190,7 @@ impl Key {
             "K" => Key::Character,
             "O" => Key::Equipment,
             "C" => Key::Sheet,
+            "J" => Key::Journey,
             #[cfg(not(target_arch = "wasm32"))]
             "G" => Key::Gm,
             "F" => Key::Kit,
@@ -567,8 +570,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.ascent_dots * self.scale
     }
 
+    /// Under fingers a button is seven dots higher: with what a finger reaches beside it
+    /// (`touch::REACH_DOTS`) that is a finger's width.
     pub fn button_height(&self) -> f32 {
-        (self.line_dots + 8.0) * self.scale
+        let more = if self.touch { 15.0 } else { 8.0 };
+        (self.line_dots + more) * self.scale
     }
 
     /// The height of a list that shows `rows` rows.

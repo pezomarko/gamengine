@@ -59,6 +59,24 @@ shot 25-journey
 key Escape
 wait screen game
 
+# The journey's map (CLIENT.md 4.5.2) by its key, on the stage a new character stands at;
+# the arrow walks on, and a stage that is shut says what opens it.
+step the journey's map
+key J
+wait screen journey
+expect #journey.stage.arrival picked
+expect #journey.way on
+pointer 4 4
+wait frames 3
+shot 25-journey-map
+key Down
+expect #journey.stage.yard picked
+expect #journey.way off
+key Up
+expect #journey.stage.arrival picked
+key Escape
+wait screen game
+
 step the people
 key P
 wait screen people

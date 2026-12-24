@@ -305,6 +305,12 @@ pub(super) fn screen_keys(
     keys::actions(keys::Input::Key(code), style, platform).filter_map(keys::screen_key)
 }
 
+/// Whether an id of the frame's record is the HUD's: what is under a window is on the
+/// record too, and takes no press there.
+fn on_the_hud(id: &ui::Id) -> bool {
+    id.as_str().starts_with("hud.")
+}
+
 /// The refusal the report carries (MODES.md 11.3): the last press's word, within
 /// `KIT_NOTE_SECS` of it.
 pub(super) fn kit_note_of(note: Option<&NotUsed>) -> Option<&'static str> {
@@ -329,16 +335,30 @@ impl App {
     }
 
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
-    /// target, or a walk.
-    pub(super) fn rpg_click(&mut self) {
+    /// target, or a walk; on the objective's paper, the journey's map.
+    pub(super) fn rpg_click(&mut self, finger: bool) {
+        if self.on_tracker(self.pointer.cursor) {
+            self.open_journey_map(None);
+            return;
+        }
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
         let Some((from, dir)) = crate::rpg::Rpg::ray(vp, size, self.pointer.cursor) else {
             return;
         };
-        let bodies = self.rpg_bodies();
-        self.rpg.click(&self.bsp, from, dir, &bodies);
+        let on = self.rpg_on(self.pointer.cursor, finger);
+        self.rpg.press_on(&self.bsp, from, dir, on);
+    }
+
+    /// The body a press at a pixel is on: the one under it, or under a finger the enemy
+    /// it landed beside (`Rpg::near`).
+    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<u32> {
+        self.rpg_under(at).or_else(|| {
+            let (vp, size) = self.view.last_vp.filter(|_| finger)?;
+            let glass = (vp, size, self.ui_scale());
+            crate::rpg::Rpg::near(&self.bsp, glass, at, &self.rpg_bodies())
+        })
     }
 
     /// The body under a pixel in the RPG mode, by the last frame's view.
@@ -475,6 +495,55 @@ impl App {
         }
     }
 
+    /// Where a finger that landed at `at` on a screen presses: on the thing to press that
+    /// is nearest, where it landed beside one (`touch::aimed`), by what the last frame drew.
+    fn finger_on(&self, at: (f32, f32)) -> (f32, f32) {
+        let things: Vec<ui::Rect> = self
+            .screens
+            .ui
+            .seen
+            .iter()
+            .filter(|s| s.off || !matches!(s.kind, ui::SeenKind::Label | ui::SeenKind::Image))
+            .filter(|s| s.id.as_ref().is_some_and(|i| !on_the_hud(i)))
+            .map(|s| s.rect)
+            .collect();
+        touch::aimed(at, &things, touch::REACH_DOTS * self.ui_scale())
+    }
+
+    /// Where the finger on a screen is now: where its press counts, until it has moved
+    /// further than a tap moves; a drag is where the finger is.
+    fn finger_at(&mut self, at: (f32, f32)) -> (f32, f32) {
+        let slop = touch::SLOP_DOTS * self.ui_scale();
+        match self.pointer.aimed {
+            Some((landed, on))
+                if (at.0 - landed.0).abs() <= slop && (at.1 - landed.1).abs() <= slop =>
+            {
+                on
+            }
+            _ => {
+                self.pointer.aimed = None;
+                at
+            }
+        }
+    }
+
+    /// The frame after a finger lifted from a screen: nothing is under it any more, so no
+    /// tip stays over what stands beside, nor over the HUD when the tap closed the screen.
+    /// On a thing of the screen that is off it stays until the next touch: the tip there is
+    /// why (CLIENT.md 3).
+    fn lift_pointer(&mut self) {
+        if !std::mem::take(&mut self.pointer.lifted) {
+            return;
+        }
+        let at = self.pointer.cursor;
+        let off = |s: &ui::Seen| {
+            s.off && s.rect.contains(at) && s.id.as_ref().is_some_and(|i| !on_the_hud(i))
+        };
+        if !self.screens.ui.seen.iter().any(off) {
+            self.pointer.cursor = (-1.0e6, -1.0e6);
+        }
+    }
+
     /// What the fingers did since the last frame (MODES.md 5.6), as the mouse and the
     /// keys would have done it: before the look, which turns by a finger's drag.
     pub(super) fn fingers_frame(&mut self, up: bool) {
@@ -492,6 +561,7 @@ impl App {
             .as_ref()
             .map_or(1.0, |a| a.window.scale_factor() as f32)
             .max(0.5);
+        self.lift_pointer();
         let reach = touch::STICK_DOTS * self.ui_scale();
         self.input.stick = self.pointer.fingers.stick(reach);
         for event in self.pointer.fingers.drain() {
@@ -504,11 +574,16 @@ impl App {
                             && (where_.1 - at.1).abs() < DOUBLE_CLICK_PIXELS * dpr
                     });
                     self.pointer.last_press = (!double).then_some((now, at));
-                    self.ui_press(at, double);
+                    let on = self.finger_on(at);
+                    self.pointer.aimed = Some((at, on));
+                    self.pointer.lifted = false;
+                    self.ui_press(on, double);
                 }
-                TouchEvent::Move(Zone::Ui, at) => self.pointer.cursor = at,
+                TouchEvent::Move(Zone::Ui, at) => self.pointer.cursor = self.finger_at(at),
                 TouchEvent::Release(Zone::Ui, at) => {
-                    self.pointer.cursor = at;
+                    self.pointer.cursor = self.finger_at(at);
+                    self.pointer.aimed = None;
+                    self.pointer.lifted = true;
                     if self.screens.ui_input.down {
                         self.ui_release();
                     }
@@ -518,7 +593,7 @@ impl App {
                 TouchEvent::Press(..) | TouchEvent::Move(..) | TouchEvent::Release(..) => {}
                 TouchEvent::Tap(Zone::World, at) if !up => {
                     self.pointer.cursor = at;
-                    self.rpg_click();
+                    self.rpg_click(true);
                 }
                 TouchEvent::Tap(Zone::Look, _) if !up => {
                     self.input.mouse.insert(MouseButton::Left);
@@ -526,7 +601,7 @@ impl App {
                 }
                 TouchEvent::Tap(..) => {}
                 TouchEvent::LongPress(Zone::World, at) if !up => {
-                    if self.rpg.hover(self.rpg_under(at)) == crate::rpg::Hover::Attack {
+                    if self.rpg.hover(self.rpg_on(at, true)) == crate::rpg::Hover::Attack {
                         self.rpg.ask(crate::rpg::Act::Secondary);
                     }
                 }
@@ -553,6 +628,9 @@ impl App {
     /// the arrow elsewhere; the arrow everywhere else.
     pub(super) fn show_cursor(&mut self) {
         let want = if self.rpg_mode() && !self.pointer.grabbed && !self.screen_up() {
+            if self.on_tracker(self.pointer.cursor) {
+                return self.set_cursor(CursorIcon::Pointer);
+            }
             match self.rpg.hover(self.rpg_under(self.pointer.cursor)) {
                 crate::rpg::Hover::Cast => CursorIcon::Cell,
                 crate::rpg::Hover::Attack => CursorIcon::Crosshair,
@@ -562,6 +640,10 @@ impl App {
         } else {
             CursorIcon::Default
         };
+        self.set_cursor(want);
+    }
+
+    fn set_cursor(&mut self, want: CursorIcon) {
         if want != self.pointer.cursor_icon {
             self.pointer.cursor_icon = want;
             if let Some(a) = self.active.as_ref() {
@@ -686,7 +768,7 @@ impl App {
             let platform = self.input.platform();
             let is = |input, action| keys::does(input, action, Style::Rpg, platform);
             if is(keys::Input::Mouse(button), keys::Action::Pick) {
-                self.rpg_click();
+                self.rpg_click(false);
             } else if is(keys::Input::Drag(button), keys::Action::Look) {
                 self.pointer.rpg_right = Some((
                     Instant::now(),
@@ -786,16 +868,22 @@ impl App {
         }
     }
 
-    /// A letter typed with the inventory up (EQUIPMENT.md 4.3 and 4.6): the bag's, the
-    /// gear's and the character's keys are its panels' there, where no field takes letters.
+    /// A letter typed with the inventory, my character's window or the journey's map up
+    /// (CLIENT.md 4.5): the windows' own keys turn from one to another and put them away
+    /// there, where no field takes letters.
     fn panel_key(&self, text: &str) -> Option<Key> {
-        let bag = self.screens.bag.as_ref()?;
-        if bag.page != crate::bag::Page::Inventory || self.screens.menu.is_some() {
+        let up = &self.screens;
+        let inventory = up
+            .bag
+            .as_ref()
+            .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
+        let windows = inventory || up.character_page.is_some() || up.journey.is_some();
+        if !windows || up.menu.is_some() {
             return None;
         }
         let (style, platform) = (self.style(), self.input.platform());
-        use keys::Action::{OpenBag, OpenCharacter, OpenGear};
-        [OpenBag, OpenGear, OpenCharacter]
+        use keys::Action::{OpenBag, OpenCharacter, OpenGear, OpenJourney, OpenSkills};
+        [OpenBag, OpenGear, OpenCharacter, OpenSkills, OpenJourney]
             .into_iter()
             .find(|a| text.eq_ignore_ascii_case(keys::cap(*a, style, platform)))
             .and_then(keys::screen_key)

@@ -287,7 +287,7 @@ pub(super) const BAR: &str = "";
 /// How far a cell of the bar stands under the top of its row when the keys' caps are
 /// drawn over the cells, and when there are none (fingers), in dots.
 const UNDER_CAPS: f32 = 14.0;
-const NO_CAPS: f32 = 5.0;
+const NO_CAPS: f32 = 3.0;
 
 /// What a docked window is filled with: rows from the top down. `rows` says how tall each
 /// is, the window is sized by them, and `body` draws into the rectangles they then are: one
@@ -454,10 +454,14 @@ impl Pack<'_> {
             }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
             // would lie under the picture).
-            let action = Action::Item(cell as u8 + 1);
-            ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            if self.hands.platform != Platform::Touch {
+                let action = Action::Item(cell as u8 + 1);
+                ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            }
         }
-        let h = ui.button_height();
+        // Two on top of each other; under fingers, whose buttons are higher, as high as
+        // the row lets them be.
+        let h = ui.button_height().min((r.h - 3.0 * s) * 0.5);
         let storage = w(W::UiInventoryOpenStorage);
         let gear = w(W::UiGearTitle);
         let cap = keys::cap(Action::OpenGear, self.hands.style, self.hands.platform);

@@ -33,11 +33,62 @@ pub struct Settings {
     pub mute: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
+    /// The lessons each character has had (CLIENT.md 4.10).
+    pub taught: Taught,
     /// Lines with keys this build does not know (a newer build wrote them): kept as they
     /// stand and written back.
     pub unknown: Vec<String>,
     /// The file could not be read as settings: it is left alone, nothing is saved over it.
     pub read_only: bool,
+}
+
+/// How many characters' lessons are remembered: past it the one longest untaught goes.
+const TAUGHT_CHARACTERS: usize = 30;
+
+/// The lessons each character has had, by its name, whoever learned last at the end
+/// (CLIENT.md 4.10): `Ana: look move; Brann: look`. (A name holds neither sign.)
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Taught(Vec<(String, Vec<String>)>);
+
+impl Taught {
+    pub fn had(&self, who: &str, lesson: &str) -> bool {
+        self.0
+            .iter()
+            .any(|(name, had)| name == who && had.iter().any(|l| l == lesson))
+    }
+
+    pub fn learn(&mut self, who: &str, lesson: &str) {
+        if self.had(who, lesson) {
+            return;
+        }
+        let mut had = match self.0.iter().position(|(name, _)| name == who) {
+            Some(i) => self.0.remove(i).1,
+            None => Vec::new(),
+        };
+        had.push(lesson.to_string());
+        self.0.push((who.to_string(), had));
+        if self.0.len() > TAUGHT_CHARACTERS {
+            self.0.remove(0);
+        }
+    }
+
+    pub fn forget(&mut self, who: &str) {
+        self.0.retain(|(name, _)| name != who);
+    }
+
+    fn parse(text: &str) -> Taught {
+        let one = |part: &str| {
+            let (who, had) = part.split_once(':')?;
+            let had: Vec<String> = had.split_whitespace().map(str::to_string).collect();
+            (!had.is_empty()).then(|| (who.trim().to_string(), had))
+        };
+        Taught(text.split(';').filter_map(one).collect())
+    }
+
+    fn to_text(&self) -> String {
+        let one = |(who, had): &(String, Vec<String>)| format!("{who}: {}", had.join(" "));
+        self.0.iter().map(one).collect::<Vec<_>>().join("; ")
+    }
 }
 
 impl Default for Settings {
@@ -55,6 +106,7 @@ impl Default for Settings {
             volume: DEFAULT_VOLUME,
             mute: false,
             ignored: Vec::new(),
+            taught: Taught::default(),
             unknown: Vec::new(),
             read_only: false,
         }
@@ -152,6 +204,7 @@ impl Settings {
                         .map(str::to_string)
                         .collect()
                 }
+                "taught" => s.taught = Taught::parse(&text),
                 _ => s.unknown.push(line.to_string()),
             }
         }
@@ -163,7 +216,7 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             ignored = {}\n",
+             ignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -175,7 +228,8 @@ impl Settings {
             self.world_detail,
             self.volume,
             self.mute,
-            quoted(&self.ignored.join(","))
+            quoted(&self.ignored.join(",")),
+            quoted(&self.taught.to_text())
         );
         for line in &self.unknown {
             text.push_str(line);
@@ -323,11 +377,36 @@ mod tests {
             ui_scale: 3,
             world_detail: 2,
             ignored: vec!["Mallory".into(), "Ana-Marija".into()],
+            taught: Taught::parse("Željko O'Neil: look move; Ana Marija: look"),
             unknown: vec!["music = 0.5".into()],
             read_only: false,
         };
         assert_eq!(Settings::parse(&s.to_text()).unwrap(), s);
         assert_eq!(Settings::parse("").unwrap(), Settings::default());
+    }
+
+    #[test]
+    fn the_lessons_are_each_character_s_own_and_the_oldest_is_forgotten() {
+        let mut t = Taught::default();
+        t.learn("Ana", "look");
+        t.learn("Ana", "look");
+        t.learn("Brann", "look");
+        t.learn("Ana", "move");
+        assert_eq!(t.to_text(), "Brann: look; Ana: look move");
+        assert_eq!(Taught::parse(&t.to_text()), t);
+        assert!(t.had("Ana", "move") && !t.had("Brann", "move"));
+        assert!(!t.had("Vesna", "look"), "a new character has had none");
+        t.forget("Ana");
+        assert!(!t.had("Ana", "look") && t.had("Brann", "look"));
+        for n in 0..TAUGHT_CHARACTERS {
+            t.learn(&format!("Kin{n}"), "look");
+        }
+        assert!(!t.had("Brann", "look") && t.had("Kin0", "look"));
+        // What a hand spoiled is no lesson of anybody's, and no reason to lose the file.
+        assert_eq!(
+            Taught::parse("; Ana ; Brann:  ; Vesna: look"),
+            Taught::parse("Vesna: look")
+        );
     }
 
     #[test]

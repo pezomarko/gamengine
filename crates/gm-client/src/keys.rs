@@ -284,6 +284,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::OpenSkills, ALL, KB, KeyCode::KeyK),
     key(Action::OpenBag, ALL, KB, KeyCode::KeyI),
     key(Action::OpenJourney, ALL, KB, KeyCode::KeyJ),
+    bind(Action::OpenJourney, ALL, T, Input::Button(Button::Journey)),
     key(Action::OpenPeople, ALL, KB, KeyCode::KeyP),
     #[cfg(not(target_arch = "wasm32"))]
     key(Action::OpenGm, ALL, N, KeyCode::KeyG),
@@ -342,7 +343,16 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 /// The short label a key cap shows for `action` ("Shift", "LMB", "F"); empty where
 /// nothing does it.
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
-    first(action, style, platform).map_or("", cap_of)
+    first(action, style, platform).map_or("", |input| cap_in(input, style))
+}
+
+/// The label of one control in a style: the second button on the glass is the sights of
+/// First Person, whose second move it is not.
+pub fn cap_in(input: Input, style: Style) -> &'static str {
+    match (input, style) {
+        (Input::Button(Button::Secondary), Style::Fps) => "sights",
+        _ => cap_of(input),
+    }
 }
 
 /// The label of one control. Every cap the game prints is in this one table.
@@ -365,8 +375,10 @@ pub const fn cap_of(input: Input) -> &'static str {
         Input::Button(Button::Menu) => "menu",
         Input::Button(Button::Jump) => "jump",
         Input::Button(Button::Sit) => "sit",
-        Input::Button(Button::Secondary) => "2",
-        Input::Button(Button::Use) => "E",
+        Input::Button(Button::Secondary) => "second",
+        Input::Button(Button::Use) => "use",
+        // (The objective's paper: its foot says "Journey".)
+        Input::Button(Button::Journey) => "journey",
         Input::Button(Button::Hot(_)) | Input::Cell => "bar",
     }
 }
@@ -424,26 +436,22 @@ const fn key_cap(code: KeyCode) -> &'static str {
 }
 
 /// The key of the screens (`ui::Key`) an action presses when its key is pressed in the
-/// game: what it opens today. The windows of Q4 that are not built open the nearest
-/// page there is, and the journey map nothing: the screens that come rewire a line each.
+/// game: what it opens.
 pub const fn screen_key(action: Action) -> Option<Key> {
     match action {
         Action::Menu => Some(Key::Escape),
         Action::Chat => Some(Key::Enter),
         Action::Use => Some(Key::Use),
         Action::NextTarget => Some(Key::Tab),
-        // `C`: the stats sheet beside the equipment, until "my character" has its Me tab.
+        // `C`, `O`, `K`: my character's window on its build, its gear, its skills.
         Action::OpenCharacter => Some(Key::Sheet),
-        // `O`: the equipment, until the Gear tab.
         Action::OpenGear => Some(Key::Equipment),
-        // `K`: the character's page (points and kit), until the Skills tab.
         Action::OpenSkills => Some(Key::Character),
         Action::OpenBag => Some(Key::Inventory),
         Action::OpenPeople => Some(Key::People),
         #[cfg(not(target_arch = "wasm32"))]
         Action::OpenGm => Some(Key::Gm),
-        // `J`: no journey map yet.
-        Action::OpenJourney => None,
+        Action::OpenJourney => Some(Key::Journey),
         _ => None,
     }
 }
@@ -725,7 +733,7 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
         for action in row.actions {
             let take = if several { 1 } else { usize::MAX };
             for input in inputs(*action, style, platform).take(take) {
-                let cap = cap_of(input);
+                let cap = cap_in(input, style);
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }

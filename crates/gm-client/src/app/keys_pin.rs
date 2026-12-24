@@ -158,8 +158,12 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
     ("ARF", "T", T("cell"), "Item(4)"),
 ];
 
-/// The keys the action map adds (leads/ui.md Q4): pressed, they did nothing before.
-pub(crate) const NEW: &[(&str, &str, In, &str)] = &[("ARF", "NB", K(KeyJ), "OpenJourney")];
+/// What the action map adds (leads/ui.md Q4): pressed, they did nothing before it. `J`
+/// opens the journey's map since 2026-12-24, and so does a finger on the objective.
+pub(crate) const NEW: &[(&str, &str, In, &str)] = &[
+    ("ARF", "NB", K(KeyJ), "OpenJourney"),
+    ("ARF", "T", T("button journey"), "OpenJourney"),
+];
 
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
 pub(crate) const PAIR_COUNT: usize = 355;
@@ -462,6 +466,7 @@ fn probe(mode: Mode, browser: bool, input: In) -> BTreeSet<String> {
                 Key::Sheet => "OpenCharacter",
                 Key::Character => "OpenSkills",
                 Key::People => "OpenPeople",
+                Key::Journey => "OpenJourney",
                 Key::Gm => "OpenGm",
                 Key::Use => "Use",
                 Key::Tab => "NextTarget",
@@ -486,8 +491,9 @@ fn screen_keys_of(code: KeyCode, mode: Mode, browser: bool) -> Vec<Key> {
 
 #[test]
 fn every_key_does_what_it_did() {
-    let pairs = expand(PAIRS);
+    let mut pairs = expand(PAIRS);
     assert_eq!(pairs.len(), PAIR_COUNT);
+    pairs.extend(expand(NEW));
     for (.., input, _) in &pairs {
         if let K(code) = input {
             assert!(UNIVERSE.contains(code), "{code:?} is not probed");
@@ -518,13 +524,8 @@ fn every_key_does_what_it_did() {
     }
     // 82 inputs (79 keys, three mouse buttons) in three styles on two keyboards, and the
     // pairs the code itself answered: 223 of the 291 a keyboard and a mouse have (the
-    // other 68, and the fingers' 64, are `by_reading`).
-    assert_eq!((asked, found), (492, 223));
-    // The keys that are new did nothing, and do nothing yet.
-    for (s, p, input, _) in expand(NEW) {
-        let mode = STYLES.iter().find(|(c, _)| *c == s).expect("a style").1;
-        assert!(probe(mode, p == 'B', input).is_empty(), "{input:?}");
-    }
+    // other 68, and the fingers' 64, are `by_reading`), and `J` in each of the six.
+    assert_eq!((asked, found), (492, 223 + 6));
 }
 
 /// (Before the action map this read the labels of `cell_keys` and the key `cell_press`

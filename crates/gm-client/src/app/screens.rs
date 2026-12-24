@@ -14,6 +14,7 @@ impl App {
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
+            || self.screens.journey.is_some()
             || self.screens.title.is_some()
     }
 
@@ -157,7 +158,7 @@ impl App {
 
     /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
     /// `want` is the zone a door leads to.
-    fn open_ways(&mut self, want: Option<String>) {
+    pub(super) fn open_ways(&mut self, want: Option<String>) {
         if let Some((hub, session, _)) = self.owner() {
             self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
             self.release_keys();
@@ -179,6 +180,7 @@ impl App {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
+            self.screens.lessons.washed();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
@@ -448,6 +450,16 @@ impl App {
             }
             return;
         }
+        // The map's key puts it away again, and opens it from the character's windows.
+        let mapped =
+            inventory || self.screens.character_page.is_some() || self.screens.journey.is_some();
+        if key == Key::Journey && mapped && self.screens.menu.is_none() {
+            match self.screens.journey.take() {
+                Some(_) => {}
+                None => self.open_journey_map(None),
+            }
+            return;
+        }
         if self.capturing() {
             self.screens.ui_input.keys.push(key);
             return;
@@ -471,6 +483,7 @@ impl App {
             Key::Equipment => self.open_equipment(),
             Key::Sheet => self.open_sheet(),
             Key::People => self.open_people(),
+            Key::Journey => self.open_journey_map(None),
             Key::Use => self.open_use(),
             #[cfg(not(target_arch = "wasm32"))]
             Key::Gm => self.open_gm(),
@@ -834,18 +847,39 @@ impl App {
     /// What the script does this frame goes in where a person's events would (CLIENT.md 9).
     /// `false`: the script failed and the program is ending.
     pub(super) fn run_script(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.burst_written(event_loop) {
+            return false;
+        }
         let Some(script) = &mut self.screens.ui_script else {
             return true;
         };
         if !std::mem::take(&mut self.screens.ui_drawn) {
             return true;
         }
-        // A picture asked for and not yet taken: the lines after it wait for it.
+        // A picture asked for and not yet taken (a shot, a burst): the lines after it wait
+        // for it.
         #[cfg(not(target_arch = "wasm32"))]
-        if self.screens.shot.is_some() {
-            return true;
-        }
+        let events = {
+            let busy = self.screens.shot.is_some() || self.screens.burst.is_some();
+            script.run(
+                &self.screens.ui,
+                &self.scene.script_seen,
+                Instant::now(),
+                busy,
+            )
+        };
+        // (The browser's path as it was, to the byte: WEB.md 9.)
+        #[cfg(target_arch = "wasm32")]
         let events = match script.step(&self.screens.ui, Instant::now()) {
+            Ok(events) => events,
+            Err(e) => {
+                self.fail(event_loop, &e);
+                return false;
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let events = match events {
             Ok(events) => events,
             Err(e) => {
                 self.fail(event_loop, &e);
@@ -884,6 +918,14 @@ impl App {
                     }
                     self.screens.shot = Some((name, Instant::now()));
                 }
+                // The frame being made now is the burst's first (`App::present`).
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Burst(n, name) => {
+                    if let Err(e) = self.ask_burst(n, name) {
+                        self.fail(event_loop, &e);
+                        return false;
+                    }
+                }
                 crate::script::Event::Quit => {
                     log::info!("ui-script: ok");
                     #[cfg(not(target_arch = "wasm32"))]
@@ -903,6 +945,58 @@ impl App {
             }
         }
         true
+    }
+
+    /// A burst asked for (CLIENT.md 9.1): refused without `--shots`, or when its frames
+    /// would keep more than `shot::BURST_MOST_BYTES` on the GPU.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ask_burst(&mut self, n: u32, name: String) -> Result<(), String> {
+        if self.opts.shots.is_none() {
+            return Err(format!("shots {n} {name}: no --shots DIR was given"));
+        }
+        let (w, h) = self
+            .active
+            .as_ref()
+            .map_or((0, 0), |a| (a.config.width, a.config.height));
+        let bytes = crate::shot::burst_bytes(n, w, h);
+        if bytes > crate::shot::BURST_MOST_BYTES {
+            return Err(format!(
+                "shots {n} {name}: {n} frames of {w}x{h} would keep {} MiB; a burst keeps {} MiB at most",
+                bytes >> 20,
+                crate::shot::BURST_MOST_BYTES >> 20
+            ));
+        }
+        self.screens.burst = Some(crate::shot::Taking::Keeping(crate::shot::Burst::new(
+            name, n,
+        )));
+        Ok(())
+    }
+
+    /// A burst's pictures written: each is told (`ui-script: shot NAME-01`, as a `shot`'s
+    /// is, so that `stage.sh` packs and checks it) and the script goes on. `false`: one
+    /// could not be written, and the run ends in an error.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn burst_written(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        let Some(crate::shot::Taking::Writing(w)) = &self.screens.burst else {
+            return true;
+        };
+        let Some(written) = w.done() else {
+            return true;
+        };
+        self.screens.burst = None;
+        match written {
+            Ok(names) => {
+                for name in names {
+                    log::info!("shot {name}");
+                    println!("ui-script: shot {name}");
+                }
+                true
+            }
+            Err(e) => {
+                self.fail(event_loop, &format!("shots: {e}"));
+                false
+            }
+        }
     }
 
     /// The scale the HUD and the screens are drawn at this frame (CLIENT.md 3).
@@ -1013,6 +1107,9 @@ impl App {
                 .character_page
                 .as_ref()
                 .map_or("", |p| p.name()),
+            _ if self.screens.journey.is_some() => {
+                self.screens.journey.as_ref().map_or("", |m| m.name())
+            }
             _ if self.screens.chat.open => "chat",
             _ => "game",
         }
@@ -1028,12 +1125,16 @@ impl App {
     ) {
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
-            let ignored = &mut self.settings.ignored;
-            match Self::chat_under_window(&self.screens, ui) {
-                None => actions.said = self.screens.chat.frame(ui, ignored),
-                Some(Some(room)) => actions.said = self.screens.chat.frame_in(ui, ignored, room),
-                // (Not a row of the log is left in sight: nothing of it is drawn.)
-                Some(None) => {}
+            // Where the HUD leaves the log its room; under my character's window what is
+            // left of it; none at all while a lesson needs the height (`chat_folds`).
+            let lanes = self.lanes_at(ui);
+            let room = match Self::chat_under_window(&self.screens, ui, lanes.chat) {
+                None => Some(lanes.chat),
+                Some(part) => part,
+            };
+            if let Some(room) = room.filter(|_| !self.chat_folds(&lanes)) {
+                let ignored = &mut self.settings.ignored;
+                actions.said = self.screens.chat.frame_in(ui, ignored, room);
             }
         } else if self.screens.chat.open {
             // Between two zones nothing is drawn of it: nor does it keep the keys.
@@ -1047,6 +1148,7 @@ impl App {
             self.screens.smithy = None;
             self.screens.forge = None;
             self.screens.people = None;
+            self.screens.journey = None;
             self.screens.close_gm();
         }
         let me = self.opts.name.clone();
@@ -1054,6 +1156,7 @@ impl App {
         self.smithy_screen(ui, actions);
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
+        self.journey_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
         self.notice_lanes(ui);
     }
@@ -1067,11 +1170,15 @@ impl App {
     fn chat_under_window<C: ui::Canvas>(
         screens: &Screens,
         ui: &Ui<'_, C>,
+        room: ui::Rect,
     ) -> Option<Option<ui::Rect>> {
+        // (The journey's map is a card across the frame: nothing of the log is in sight.)
+        if screens.journey.is_some() {
+            return Some(None);
+        }
         if screens.character_page.is_none() || screens.chat.open {
             return None;
         }
-        let room = HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
         let s = ui.scale;
         let (fw, fh) = ui.size();
         let (w, h) = (
@@ -1094,6 +1201,19 @@ impl App {
         Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
+    /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
+    /// where its plates really are (the tracker's foot, the bar).
+    fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
+        let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
+        if let Some(places) = &self.hud_kept.layout {
+            places.lanes(&mut at);
+        }
+        if self.view.viewport == Viewport::First {
+            at = at.first_person();
+        }
+        at
+    }
+
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
     /// thing in reach, toasts, a banner, a lesson and the corner plate while nothing is
     /// over the game; with a window up, only a card. Nothing before the body is in the
@@ -1105,37 +1225,29 @@ impl App {
             || self.screens.forge.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
-            || self.screens.character_page.is_some();
+            || self.screens.character_page.is_some()
+            || self.screens.journey.is_some();
         let playing = self.in_zone();
         let prompt = (playing && !covered)
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         if playing {
             self.screens.notices.arrive(here);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }
-        let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
-        // The HUD knows where its plates really are (the tracker's foot, the bar).
-        if let Some(places) = &self.hud_kept.layout {
-            places.lanes(&mut at);
-        }
-        if self.view.viewport == Viewport::First {
-            at = at.first_person();
-        }
+        let at = self.lanes_at(ui);
         let frame = crate::notice::Frame {
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
-            platform: if self.pointer.fingers.seen {
-                Platform::Touch
-            } else {
-                self.input.platform()
-            },
+            platform: self.hands().platform,
             playing,
             covered,
             typing: self.screens.chat.open,
+            idle: self.screens.lessons.idle(),
             here,
         };
         // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)

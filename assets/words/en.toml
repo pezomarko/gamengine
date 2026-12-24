@@ -277,11 +277,13 @@ you_move = "you move at {pct}"
 [style.action]
 name = "Action"
 line = "The camera sits over your shoulder. You aim with the mouse and fight with its buttons."
+line_touch = "The camera sits over your shoulder. Drag to aim, tap to strike."      # a phone: there is no mouse
 hands = ["Mouse: look and aim", "Left and right button: attack, second move", "Number keys: skills"]
 
 [style.rpg]
 name = "Classic"
 line = "The pointer is free. Click an enemy and your character walks up and fights it."
+line_touch = "Tap an enemy and your character walks up and fights it."
 hands = ["Click: target or walk", "Number keys: attack and skills", "Right drag: turn the camera"]
 
 [style.fps]
@@ -1643,6 +1645,11 @@ name = "Altar Room"
 the = "the Altar Room"
 line = "Behind the Warden's Chamber. The Rite is performed here."
 
+[place.altar]
+name = "Altar"
+the = "the altar"
+line = "The Rite is performed here."
+
 # ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
 [place.shrine]
 name = "Shrine"
@@ -1671,6 +1678,8 @@ line = "Take any weapon to try it in the Yard."
 #             {k.*} = a key from the character's real key map, never a literal key)
 #   teaches   the journey map's "what you learn" (at most 48)
 #   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
+#   short     the same under the stage's medallion on the map, where `gives` is too long for it
+#   win       the journey map's "to win it" (at most 90): how, not how much; true of every body
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
@@ -1682,6 +1691,7 @@ name = "Arrival"
 do = "Strike a training dummy."
 teaches = "Moving, looking, your attack and your body skill"
 gives = ""
+win = "Any blow counts: your Attack, or your body's own skill."
 done = "Your first blow"
 said = "Welcome. Now find the Sparring Master in the Yard and beat him."
 
@@ -1690,6 +1700,7 @@ name = "The Yard"
 do = "Beat the Sparring Master."
 teaches = "The guard and the second move"
 gives = "Second move: {unlock}"
+win = "His swing is slow. Block it, parry it or step out of it, then strike."
 done = "The Yard is behind you"
 
 [stage.gate]
@@ -1697,6 +1708,7 @@ name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
 teaches = "Getting around a guard; fighting with a squad"
 gives = "{cell}: {unlock}"
+win = "His shield covers only his front. Get behind him, or hit him as he swings."
 done = "The Gate is open"
 
 [stage.hall]
@@ -1704,6 +1716,8 @@ name = "The Hall"
 do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
 gives = "Coin, and your bandages and shot refilled"
+short = "Coin, bandages and shot"
+win = "Three at once is too many. Stay with your squad, and drop them one at a time."
 done = "The Hall is clear"
 
 [stage.antechamber]
@@ -1712,6 +1726,7 @@ do = "Kill the venomers. The shrine washes off their venom."
 do_2 = "The venomers are dead. Wash off their venom at the shrine."
 teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
+win = "Bring them down quickly, then wash off their venom at the shrine: the room asks for both."
 done = "The Antechamber is clear"
 
 [stage.warden]
@@ -1719,6 +1734,7 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
+win = "Every heavy blow shows on the ground before it lands. Step out of it."
 done = "The Warden is dead"
 
 [stage.rite]
@@ -1726,6 +1742,7 @@ name = "The Rite"
 do = "Go to the altar and begin the Rite."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
+win = "You choose the weapon your Essence wakes in. Your build is then fixed for good."
 done = "You are bound"
 
 [stage.after]
@@ -1734,6 +1751,17 @@ do = "The Arena is open. The smith and the Tavern have more now."
 teaches = ""
 gives = "The Arena, crafting, hiring"
 done = ""
+# What the world offers after the Rite, by the keys of journey.toml's [[after]]: a line of the
+# box at the end of the journey map (at most 26), who or where it is, and what one does there.
+arena = "The Arena opens to you."
+arena_at = "Arena"
+arena_do = "Fight other bound characters."
+smith = "The smith moves Essences."
+smith_at = "Smith"
+smith_do = "Forge better weapons, and move your Essence into one."
+hire = "Fighters for hire."
+hire_at = "Tavern"
+hire_do = "Hire other players' characters for your squad."
 
 # What a stage gives is data (journey.toml). The lines above follow the ladder decided on
 # 2026-12-23: Yard -> second move, Gate -> weapon skill, Hall -> spoils. The journey map
@@ -1759,6 +1787,11 @@ route_dungeon_to_town = "The Town is back up the road."
 nothing_left = "Every stage is done."
 
 # ---------- the HUD corner (frame.rs:1048: "{zone id}  Esc menu  Enter chat") ----------
+# A mouse button on the key cap inside a sentence (on a cell of the bar it is LMB, RMB).
+[keycap]
+left_click = "Left click"
+right_click = "Right click"
+
 [corner]
 here = "{place}"
 menu = "{k.menu} Menu"
@@ -1766,156 +1799,155 @@ chat = "{k.chat} Chat"
 
 
 # ====================== teaching ======================
-# Teaching prompts: said once, in context, one sentence, with the key (INTENT 3.5).
+# Lessons (CLIENT.md 4.10): said once a character, the first time a thing matters, with its
+# key. When each is due and what ends it is `teach.rs`; what stands here is what it says.
 #
-#
-# A prompt is { text, text_classic?, text_first?, text_touch?, text_touch_classic? }:
+# A lesson is { text, text_classic?, text_first?, text_touch?, text_touch_classic? }:
 #   text          the Action control style on a keyboard and mouse
 #   text_classic  the Classic style, where the hands differ
 #   text_first    First Person, where the hands differ
-#   text_touch    a touch screen in Action or First Person; text_touch_classic for Classic on touch
+#   text_touch    a touch screen; text_touch_classic for Classic on touch
 # {k.NAME} is a key cap drawn from the character's REAL key map for its style and platform
-# (never a literal: Shift and Ctrl swap in a browser, input.rs:9-10): k.move k.look k.jump
-# k.attack k.second k.guard k.body k.weapon k.signature k.item k.sit k.use k.crouch k.reload
-# k.scope k.next k.menu k.chat k.build k.gear k.journey k.inventory k.people k.command k.report.
-# {body_skill} {second} {weapon_skill} {signature} are the character's own abilities' names.
-# Limits: at most 80 characters after the key caps are filled; one sentence where one will
-# do, never more than two short ones. A prompt leaves when its action is done once, or after 20 s; it never returns.
+# (never a literal: Shift and Ctrl swap in a browser): k.move k.look k.zoom k.jump k.attack
+# k.scope k.guard k.item k.sit k.use k.next k.build k.journey; {k.cell} is the key of the cell the
+# lesson is about. A row for a touch screen has none: a finger has no keys.
+# {body_skill} {second} {weapon_skill} {signature} {guard} {item} are the names on the
+# character's own bar, {name} the creature's, {effect} what the body is (Bleeding).
+# Limits: at most 80 characters after everything is filled (a skill's line with its hint
+# too); never more than two short sentences; no stop or comma right after a key cap (it
+# would stand alone). No row names where a thing stands in a map.
 
 # ---------- the first minute, in order ----------
 [teach.look]
 text = "Move the mouse to look around."
-text_classic = "Hold the right button and drag to turn the camera. The wheel zooms."
-text_touch = "Drag on the right side to look around."
-text_touch_classic = "Drag anywhere to turn the camera. Pinch to zoom."
+text_free = "Click once, then move the mouse to look around."
+text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
+text_touch = "Drag on the right side of the screen to look around."
+text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
-text_classic = "Click the ground to walk there, or use {k.move}."
-text_touch = "Drag on the left side to walk."
+text_classic = "Click where you want to go, or hold {k.move} to walk."
+text_touch = "Drag on the left side of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
+# One strikes with a weapon that has to be close, shoots with one that aims, and looks
+# through the scope of a gun that has one (without it a musket spreads wide). text_missed:
+# a blow was struck and met nobody.
 [teach.attack]
-text = "{k.attack} to attack. Hit the dummy."
-text_classic = "Click the dummy to target it, then {k.attack} to attack."
-text_first = "{k.attack} to strike or shoot. Aim at the dummy."
-text_touch = "Tap the right side to attack. Hit the dummy."
-text_touch_classic = "Tap the dummy, then tap it again to attack."
+text = "Walk up to a {name}. {k.attack} to attack it."
+text_classic = "Click a {name} to choose it. Click it again to attack."
+text_missed = "That missed. Go right up to the {name}, then {k.attack} again."
+text_touch = "Walk up to a {name}, then tap the right side to attack."
+text_missed_touch = "That missed. Go right up to the {name}, then tap the right side."
+text_touch_classic = "Tap a {name} to choose it. Tap it again to attack."
 
-[teach.damage_numbers]
-text = "The number is your damage. Smaller, paler numbers are other people's."
-
-[teach.body_skill]
-text = "{k.body} is {body_skill}, your body's own skill. Try it."
-text_touch = "Tap {body_skill} on the bar. It is your body's own skill."
-
-[teach.chain]
-text = "Press {k.attack} again as a blow lands to chain the next one."
-
-[teach.objective]
-text = "The line at the top says what to do next, and the marker shows where."
-
-[teach.journey_map]
-text = "{k.journey} opens the journey map: every stage and what it gives."
-
-# ---------- the Yard ----------
-[teach.guard]
-text = "Hold {k.guard} to guard. Blocked hits cost stamina, not health."
-text_first = "Guns have no guard. Keep your distance, or crouch with {k.crouch}."
-
-[teach.parry]
-text = "Tap {k.guard} just before his blow lands to parry and strike back."
-
-[teach.stamina]
-text = "The yellow bar is stamina (ST). It returns by itself after a moment."
-
-[teach.second]
-text = "{k.second} is {second}, your second move."
-text_touch = "Tap {second} on the bar: your second move."
-
-[teach.rack]
-text = "{k.use} at the rack to try any weapon. What you try here stays in the Yard."
-
-[teach.build]
-text = "{k.build} opens your build. Change points and elements freely until the Rite."
-
-[teach.styles]
-text = "You can change your control style here too. Try each on a dummy."
-
-# ---------- the town ----------
-[teach.purse]
-text = "You have {coin}. {k.use} at a stall to see what it sells."
-
-[teach.smith]
-text = "The smith sells parts and forges them. You can leave this for later."
-
-[teach.inventory]
-text = "{k.inventory} opens your inventory. Drag a weapon onto your hand to wear it."
-
-[teach.item_bar]
-text = "Drag a bandage onto the bar. {k.item} uses one."
-
-[teach.road]
-text = "The Dungeon Road leaves the Square. Follow the marker."
-
-# ---------- the dungeon ----------
-[teach.squad]
-text = "Three fighters go with you. They follow you and fight what you fight."
-
-[teach.mana]
-text = "The blue bar is mana (MP). It returns only while you sit: {k.sit}."
-
-[teach.rest]
-text = "{k.sit} to sit and rest. After a moment health and mana return."
-text_touch = "Tap Sit to rest. After a moment health and mana return."
-
-[teach.weapon_skill]
-text = "{k.weapon} is {weapon_skill}, your weapon's skill."
-
-[teach.harm]
-text = "The red icon by your bars is a harmful effect. Point at it to read what it does."
-text_touch = "The red icon by your bars is a harmful effect. Tap it to read what it does."
-
-[teach.shrine]
-text = "{k.use} at the shrine washes every harmful effect off you."
-
-[teach.boss_ring]
-text = "A ring on the ground is about to burst. Get out of it."
-
-[teach.downed_ally]
-text = "A companion who goes down gets up when the fight is over."
-
-# ---------- the rite ----------
-[teach.altar]
-text = "The altar is behind the Warden. {k.use} there begins the Rite. No hurry."
-
-[teach.signature]
-text = "{k.signature} is {signature}, your signature. It is strong, and slow to return."
-
-# ---------- things said once, whenever they first matter ----------
-[teach.crouch]
-text = "{k.crouch} to crouch. A crouched shot is steadier."
-
-[teach.reload]
-text = "{k.reload} to reload."
+[teach.shoot]
+text = "Aim at a {name}. {k.attack} to shoot it."
+text_touch = "Aim at a {name}, then tap the right side to shoot."
 
 [teach.scope]
-text = "{k.scope} to look through the scope."
+text = "{k.scope} for the scope, then {k.attack} to shoot a {name}."
+text_touch = "The round button by Jump is the scope. Tap the right side to shoot."
+
+[teach.body_skill]
+text = "{k.cell} to try {body_skill}, your body's skill."
+text_touch = "Tap {body_skill} on the bar: your body's skill."
+
+# How a skill reaches what it is for, after its line.
+[teach.hint]
+close = "Use it up close."
+aimed = "Aim it at a foe."
+alone = "It needs no aim."
+chosen = "You walk up by yourself."
+click = "Then click a foe."
+click_anywhere = "Then click the ground."
+tap = "Then tap a foe."
+tap_anywhere = "Then tap the ground."
+
+[teach.reload]
+text = "The gun reloads itself after its last shot. Keep your distance while it does."
+
+[teach.objective]
+text = "What to do next is at the top right. The gold marker shows where."
+
+# (The number over the first blow whose element matters says "Weak!" or "Resisted".)
+[teach.weak]
+text = "\"Weak!\" means your element hurts this foe more. The icons at the top say which."
+text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
+
+# ---------- a fight ----------
+[teach.guard]
+text = "Hold {k.guard} to block, or step out of the red shape before the blow lands."
+text_touch = "Hold {guard} on the bar to block, or step out of the red shape."
+
+[teach.parry]
+text = "Tap {k.guard} just before the blow lands to parry, or leave the red shape."
+text_touch = "Tap {guard} just before the blow lands, or step out of the red shape."
+
+[teach.dodge]
+text = "You have no guard. Step back when a foe raises a weapon."
+
+[teach.kit]
+text = "You are hurt. {k.item} to use a {item}. It gives health (HP) back."
+text_touch = "You are hurt. Tap {item} on the bar to get health (HP) back."
+
+[teach.rest]
+text = "{k.sit} to sit down. Stay seated, and health and mana come back."
+text_touch = "Tap Sit and stay seated. Health and mana come back."
+
+[teach.stamina]
+text = "The yellow bar is stamina (ST). It fills again when you pause."
+
+[teach.mana]
+text = "The blue bar is mana (MP). {k.sit} to sit down: it fills only then."
+text_touch = "The blue bar is mana (MP). It fills only while you sit."
+
+[teach.harm]
+text = "You are {effect}: the red plate over the bar. It runs out by itself."
+
+[teach.cleanse]
+text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
+text_touch = "You are {effect}. Go to the shrine to wash it off."
 
 [teach.next_target]
-text_classic = "{k.next} picks the next enemy in sight."
+text = "{k.next} chooses the next enemy in sight."
 
-[teach.chat]
-text = "{k.chat} to answer."
+# ---------- the journey ----------
+[teach.second]
+text = "{k.cell} to try {second}, your second move."
+text_first = "{k.cell} then {k.attack} to try {second}, your second move."
+text_touch = "Tap {second} on the bar: your second move."
 
-[teach.party]
-text = "{who} invites you to a party. {k.people} to answer."
+[teach.weapon_skill]
+text = "{k.cell} to try {weapon_skill}, your weapon's skill."
+text_touch = "Tap {weapon_skill} on the bar: your weapon's skill."
 
-[teach.death]
-text = "You get up again. Read the card: it says what killed you."
+[teach.signature]
+text = "{k.cell} to try {signature}, your signature."
+text_touch = "Tap {signature} on the bar: your signature."
 
-[teach.locked_cell]
-text = "That cell is locked. It opens at {stage}."
+[teach.squad]
+text = "Your squad follows you. They wait for your first blow, then fight beside you."
+
+[teach.build]
+text = "You are unbound: until the Rite, {k.build} changes your points and elements."
+text_touch = "You are unbound: Menu, then My character, changes your points and elements."
+
+[teach.journey_map]
+text = "{k.journey} opens your journey: every stage and what it gives."
+text_touch = "Tap Journey at the top right: every stage and what it gives."
+
+# ---------- rows that wait for what they teach ----------
+# Nothing says these yet: the rack and the styles of the practice ground, the altar.
+[teach.rack]
+text = "{k.use} at the rack to try any weapon. What you try stays here."
+
+[teach.styles]
+text = "You can change your control style here too. Try each one."
+
+[teach.altar]
+text = "{k.use} at the altar begins the Rite. No hurry."
 
 
 # ====================== cards ======================
@@ -2196,6 +2228,8 @@ no_draw = "This browser cannot draw the game. Use a current Chrome, Edge or Fire
 no_connect = "This browser cannot connect to the game. Use a current Chrome or Edge."
 fullscreen = "Fullscreen"
 tap_fullscreen = "Tap here for fullscreen"
+turn = "Turn your phone on its side."                                 # a phone held upright, over the game
+turn_later = "You play with the phone on its side."                   # the same under the login form
 download_failed = "The game did not finish loading. Reload the page."
 stopped = "The game stopped. Reload the page to play again."
 disconnected = "The connection to the game was lost. Reload the page to play again."
@@ -2263,6 +2297,7 @@ in_hands = "In hand: {a} and {b}."
 gun_too = "In your inventory: {item} and {list}."
 gun_instead = "These hands take only what shoots: your {item} waits in your inventory, with {list}."
 touch = "Best with a mouse and a keyboard."
+easiest = "The easiest on a phone."
 not_sure = "Not sure? Take any. In the Yard you can switch as often as you like, until the Rite."
 
 # ---------- creation, step 3: the name (front.rs:934-944, 1074-1089) ----------
@@ -2334,6 +2369,7 @@ reset_tip = "Every point back in your hand, to place again."
 one_more = "One more point:"
 one_less = "One point less:"
 style_note = "Your keys change with the style. Try it on the training dummies."
+style_note_touch = "Try it on the training dummies."
 changing = "Changing..."
 wait = "Wait for the answer to your last change."
 dead = "Not while you are dead."
@@ -2341,6 +2377,22 @@ dead = "Not while you are dead."
 journey_done = "{n} of {max} done"
 show_way = "Show the way"
 map = "Journey map"
+
+# ---------- the journey map, on J (journey_map.rs) ----------
+[ui.map]
+title = "Your journey"
+gives = "It gives"
+win = "To win it"
+how = "How"
+where = "Where"
+show = "Show me the way"
+in_place = "{place}, in {the}"
+way_there = "The way there is {dist} from here."
+by_travel = "Travel, in the menu, takes you there."
+no_mark = "No marker leads there yet."
+follow = "Follow the gold marker to {the}."
+after = "After the Rite"
+after_do = "What opens to you once you are bound."
 
 # ---------- skills tab (character.rs:1413-1439: "in hand and in the body", "the weapon", ...) ----------
 [ui.skills]
@@ -2532,6 +2584,7 @@ title = "No game server"
 [ui.settings]
 title = "Settings"
 sensitivity = "Mouse speed"
+look_speed = "Look speed"                 # the same number, under a finger
 sensitivity_value = "{n}"                 # 1 to 10, never 0.07
 volume = "Volume"
 volume_value = "{n}%"                     # never 70.00
@@ -2539,6 +2592,7 @@ mute = "No sound"
 text_size = "Text size"
 text_auto = "Fits the window"
 invert = "Invert mouse up and down"
+invert_look = "Invert look up and down"   # the same, under a finger
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -2605,6 +2659,8 @@ command = "Command: pick a companion, then a place or a target"   # hud_view.rs:
 touch_menu = "Menu"
 touch_jump = "Jump"
 touch_sit = "Sit"
+touch_use = "Use"
+touch_sights = "Sights"
 view_first = "First person"
 view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
