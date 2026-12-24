@@ -44,10 +44,10 @@ const RISES: f32 = 60.0;
 /// side and not a slide of a body running ahead; in every other stance where it looks, which
 /// is where its blow lands. The turn is quick, not a snap.
 ///
-/// The two are kept apart: the look, which is exact and is followed at once, and how far
-/// aside of it the travel is, which is measured and is followed calmly. Until 2026-12-24 the
-/// body was turned to the measured travel itself, some degrees another way at every
-/// snapshot (the owner: "erratic micro turning of character").
+/// Whoever goes the way it looks is drawn by its look, which is exact; whoever goes aside of
+/// it by its travel, which is measured; and the body is turned to either calmly. Until
+/// 2026-12-24 it was turned to the measured travel at once, some degrees another way at
+/// every snapshot (the owner: "erratic micro turning of character").
 ///
 /// An RPG body (`free`, MODES.md 5.1) does not turn with its camera: it runs facing its
 /// travel whichever way that is (no backpedal: `S` walks it toward the camera), turns to
@@ -58,7 +58,7 @@ const RISES: f32 = 60.0;
 pub(crate) struct Facing {
     /// Drawn so last frame.
     yaw: f32,
-    /// How far from the look a side-step has it turned.
+    /// How far from the look its travel has it turned.
     aside: f32,
     /// Drawn running last frame, and for how long the zone has said otherwise.
     ran: bool,
@@ -140,13 +140,13 @@ impl Facing {
                 None if running => self.aside,
                 None => 0.0,
             };
-            let off = want - self.aside;
-            self.aside += if running {
+            self.aside = want;
+            let off = between(self.yaw, look + want);
+            if running {
                 calm(off, dt)
             } else {
                 quick(off, dt)
-            };
-            quick(between(self.yaw, look + self.aside), dt)
+            }
         };
         self.yaw = (self.yaw + step).rem_euclid(360.0);
         self.yaw
@@ -200,7 +200,11 @@ mod tests {
         assert!(near(there, 90.0, AHEAD_DEG + 0.5), "{there}");
         // Winding up a blow: back to the aim, where the blow lands, as quickly as a turn
         // goes. In the air, the travel.
-        assert_eq!(after(90.0, 0.0, side, anim::WINDUP, false, 0.13), 0.0);
+        assert!(near(
+            after(90.0, 0.0, side, anim::WINDUP, false, 0.13),
+            0.0,
+            0.1
+        ));
         assert!(near(
             after(90.0, 0.0, side, anim::AIR, false, 1.5),
             90.0,
@@ -208,13 +212,25 @@ mod tests {
         ));
         // Standing still, or guarding: the aim. Backing off: a backpedal, the aim kept.
         for (travel, anim) in [(Vec3::ZERO, anim::RUN), (side, anim::GUARD)] {
-            assert_eq!(Facing::first(30.0, travel, anim, false).yaw, 30.0);
+            assert!(near(
+                Facing::first(30.0, travel, anim, false).yaw,
+                30.0,
+                0.1
+            ));
         }
         let back = Vec3::new(-200.0, 50.0, 0.0);
-        assert_eq!(Facing::first(0.0, back, anim::RUN, false).yaw, 0.0);
+        assert!(near(
+            Facing::first(0.0, back, anim::RUN, false).yaw,
+            0.0,
+            0.1
+        ));
         // Straight ahead is the look, whatever the measure of the travel says.
         let ahead = Vec3::new(60.0, 5.0, 0.0);
-        assert_eq!(after(0.0, 0.0, ahead, anim::RUN, false, 1.0), 0.0);
+        assert!(near(
+            after(0.0, 0.0, ahead, anim::RUN, false, 1.0),
+            0.0,
+            0.1
+        ));
         // The turn takes the short way round.
         let on = after(
             350.0,
@@ -231,18 +247,43 @@ mod tests {
     fn an_rpg_body_stands_as_it_was_left_and_turns_only_for_an_action() {
         let still = Vec3::ZERO;
         // Standing, the camera orbits (the look turns): the body stays where it was drawn.
-        assert_eq!(after(90.0, 0.0, still, anim::IDLE, true, 0.25), 90.0);
-        assert_eq!(after(90.0, 180.0, still, anim::GUARD, true, 0.25), 90.0);
+        assert!(near(
+            after(90.0, 0.0, still, anim::IDLE, true, 0.25),
+            90.0,
+            0.1
+        ));
+        assert!(near(
+            after(90.0, 180.0, still, anim::GUARD, true, 0.25),
+            90.0,
+            0.1
+        ));
         // Never drawn yet: the look, once.
-        assert_eq!(Facing::first(30.0, still, anim::IDLE, true).yaw, 30.0);
+        assert!(near(
+            Facing::first(30.0, still, anim::IDLE, true).yaw,
+            30.0,
+            0.1
+        ));
         // Walking toward the camera (S): a run that way, not a backpedal.
         let back = Vec3::new(-200.0, 0.0, 0.0);
-        assert_eq!(after(180.0, 0.0, back, anim::RUN, true, 0.25), 180.0);
-        assert_eq!(after(180.0, 0.0, back, anim::RUN, false, 0.26), 0.0);
+        assert!(near(
+            after(180.0, 0.0, back, anim::RUN, true, 0.25),
+            180.0,
+            0.1
+        ));
+        let turned = after(180.0, 0.0, back, anim::RUN, false, 1.5);
+        assert!(near(turned, 0.0, 0.5), "{turned}");
         // An action without a target fires the camera's way: the body turns to it.
-        assert_eq!(after(90.0, 0.0, still, anim::CAST, true, 0.25), 0.0);
+        assert!(near(
+            after(90.0, 0.0, still, anim::CAST, true, 0.25),
+            0.0,
+            0.1
+        ));
         // A target-action's turn: the caller passes the mover's yaw and no freedom.
-        assert_eq!(after(90.0, 45.0, still, anim::IDLE, false, 0.25), 45.0);
+        assert!(near(
+            after(90.0, 45.0, still, anim::IDLE, false, 0.25),
+            45.0,
+            0.1
+        ));
     }
 
     #[test]
@@ -290,9 +331,17 @@ mod tests {
             let yaw = f.turn(0.0, travel(i), anim::RUN, false, 0.01);
             assert!((70.0..110.0).contains(&yaw), "{yaw}");
         }
+        // Along a wall it goes the wall's way, whatever its look does before it.
+        let mut last = f.turn(0.0, start, anim::RUN, false, 0.01);
+        for i in 0..400 {
+            let look = (i / 5) as f32;
+            let yaw = f.turn(look, start, anim::RUN, false, 0.01);
+            assert!((yaw - last).abs() < 0.5, "{last} {yaw}");
+            last = yaw;
+        }
         // Backing away and to the side is a backpedal still.
         let back = Vec3::new(-130.0, 130.0, 0.0);
         (0..200).for_each(|_| drop(f.turn(0.0, back, anim::RUN, false, 0.01)));
-        assert_eq!(f.yaw, 0.0);
+        assert!(near(f.yaw, 0.0, 0.5), "{}", f.yaw);
     }
 }

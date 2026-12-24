@@ -322,7 +322,9 @@ impl Companion {
         // the way: it falls in instead of running up and standing still by turns.
         let falls_out = if self.beside { FALLS_OUT } else { near };
         self.beside = marches && place.is_some() && far < falls_out;
-        self.going = self.beside || far > if self.going { arrive } else { near };
+        // (Told on its way that it stands well where it is, it stands.)
+        let on_the_way = self.going && place.is_some();
+        self.going = self.beside || far > if on_the_way { arrive } else { near };
         if self.beside {
             self.looks = c.yaw;
             let wish = (c.vel.truncate() + off * CATCH_UP) / own;
@@ -783,7 +785,8 @@ mod tests {
         let secs = |t: u32| t as f32 / 64.0;
         // (Before 2026-12-24: 1, 2, 39 and 16 twitches at most. There and back the places
         // round him change sides, and a follower turns to its new one and back with him.)
-        let walks: [(&str, u32, fn(f32) -> (f32, f32)); 4] = [
+        type Lead = fn(f32) -> (f32, f32);
+        let walks: [(&str, u32, Lead); 4] = [
             ("straight on", 0, |_| (0.0, 1.0)),
             ("at a walk", 0, |_| (0.0, 0.5)),
             ("in a circle", 0, |s| (s * 40.0 % 360.0, 1.0)),

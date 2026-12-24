@@ -2662,12 +2662,7 @@ impl App {
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
         let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
-        // The velocity is the last tick's, and so is the look it goes by: the view has turned
-        // on since, by another step every frame, and at the next tick the two would meet
-        // again (twenty times a second in a town).
-        let turned = if free { 0.0 } else { look - c.mover.yaw };
-        let travel =
-            Mat4::from_rotation_z(turned.to_radians()).transform_vector3(c.mover.mv.velocity);
+        let travel = c.mover.mv.velocity;
         let facing = self
             .view
             .facings
