@@ -44,6 +44,7 @@ impl App {
         surface: wgpu::Surface<'static>,
         gpu: Gpu,
     ) -> Result<(), Error> {
+        crate::marks::mark("gpu");
         let (config, view_format) = self.configure(&window, &surface, &gpu)?;
         let mesh = self
             .world
@@ -51,11 +52,13 @@ impl App {
             .take()
             .ok_or("world mesh already consumed")?;
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
+        crate::marks::mark("renderer");
         if !self.opts.no_scenery {
             renderer
                 .scenery
                 .set_map(&gpu, &self.bsp, self.content.base());
         }
+        crate::marks::mark("scenery");
         // The bundle's atlas is the HUD's texture from here on (LOOK.md 2.2).
         if let Some(atlas) = self.content.take_atlas() {
             renderer.hud.set_atlas(&gpu, atlas);
@@ -90,6 +93,7 @@ impl App {
         }
         self.screens.was_up = self.screen_up();
         self.apply_settings();
+        crate::marks::mark("window");
         self.clock.last_frame = Instant::now();
         self.clock.started = Instant::now();
         // Offline there is nothing left to wait for; online the status clears at `Welcome`.
@@ -315,6 +319,7 @@ impl App {
             self.sound.air_named(air);
         }
         let mesh = world::build(&bsp, &self.world.palette);
+        crate::marks::mark("zone_mesh");
         self.world.faces_total = mesh
             .face_ranges
             .iter()
@@ -322,11 +327,13 @@ impl App {
             .count();
         if let Some(a) = &mut self.active {
             a.renderer.set_world(&a.gpu, &mesh);
+            crate::marks::mark("zone_world");
             if !self.opts.no_scenery {
                 a.renderer
                     .scenery
                     .set_map(&a.gpu, &bsp, self.content.base());
             }
+            crate::marks::mark("zone_scenery");
             a.drawn_from = vec![usize::MAX];
         } else {
             self.world.mesh = Some(mesh);

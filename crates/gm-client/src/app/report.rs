@@ -156,6 +156,8 @@ impl App {
             art.fraction(),
             art.done() as u8
         ));
+        // Where the time before the first frame went (WEB.md 9.1).
+        line.push_str(&format!(" marks={}", crate::marks::line()));
         #[cfg(target_arch = "wasm32")]
         line.push_str(&format!(
             " wasm_memory_bytes={} first_frame_ms={:.0}",

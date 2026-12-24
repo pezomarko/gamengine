@@ -1485,8 +1485,8 @@ the eye's room that decides, not the body's, and the whole view takes it: a room
 through a door from outside is in the outside's fog. The sky, the sun and the light on
 bodies stay the map's. The first room with such fog that holds the eye wins.
 
-The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.002, in a map
-whose own fog is 5 5 8 at 0.0007.
+The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.0012 (0.002 at
+first: below), in a map whose own fog is 5 5 8 at 0.0007.
 
 Looked at on 1080p captures of the release client beside main's (2026-12-24): from inside
 the Antechamber the far end is in the haze, greener and dimmer, and the room has a depth
@@ -1496,6 +1496,8 @@ to the Warden's Chamber, 600 units off, the door stays a shape and the red room 
 it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
 on should read through it, the room's density is the number to lower (about 0.0012 leaves
 half), in the dungeon's generator (`HAZE`).
+The director's word on it (2026-12-24): the way on must read through the haze. It is
+0.0012 since: HAZE_LOOKED
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
