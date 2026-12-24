@@ -82,7 +82,8 @@ pub struct Track {
     pub removed_at: Option<u32>,
 }
 
-/// An interpolated view of another entity.
+/// An interpolated view of another entity: its place and angles between two samples, the
+/// rest of it as the sample the render tick has reached says (`ClientState::others_at`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RenderEntity {
     pub id: EntityId,
@@ -750,7 +751,12 @@ impl ClientState {
         }
     }
 
-    /// Other entities interpolated at `t` (a value from `render_tick`).
+    /// Other entities interpolated at `t` (a value from `render_tick`). The place and the
+    /// angles glide between the two samples around `t`; everything else (the stance, the
+    /// acted ability, the flags, the statuses, the health) is the sample's at or before
+    /// `t`: a sample's state takes effect when the render tick reaches its tick, for the
+    /// picture as for the sound, which reads it then (FEEL.md 3.1). It took the nearer of
+    /// the two until 2026-12-24, half a band's interval before it was heard.
     pub fn others_at(&self, t: f32) -> Vec<RenderEntity> {
         let mut out = Vec::with_capacity(self.tracks.len());
         for (&id, track) in &self.tracks {
@@ -799,7 +805,8 @@ impl ClientState {
                         ),
                         quant::wire_to_pitch(sa.pitch) * (1.0 - alpha)
                             + quant::wire_to_pitch(sb.pitch) * alpha,
-                        if alpha < 0.5 { sa } else { sb },
+                        // The later sample's state is not reached until `t` is at its tick.
+                        sa,
                     )
                 }
                 (Some(&(_, sa)), None) => (
@@ -1242,6 +1249,57 @@ mod tests {
         assert_eq!(samples, [100, 106, 112, 300, 306]);
         let e = &c.others_at(303.0)[0];
         assert!((e.pos.x - 3150.0).abs() < 0.1, "{}", e.pos.x);
+    }
+
+    /// FEEL.md 3.1: a body's stance, its acted ability and its flags change when the render
+    /// tick reaches the sample that changes them, the tick its sound is read at; only the
+    /// place glides. (The nearer sample was drawn until 2026-12-24: the swing of a far body
+    /// showed three ticks, 47 ms, before it was heard.)
+    #[test]
+    fn a_sample_s_state_takes_effect_at_its_own_tick() {
+        use gm_core::sim::anim;
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let mk = |tick: u32, x: f32, anim: u8, acting: u16, crouched: bool| {
+            let mut other = own_state(Vec3::new(x, 0.0, 24.0), Vec3::ZERO, true, true);
+            (other.id, other.vel, other.health) = (2, None, None);
+            (other.anim, other.acting) = (anim, acting);
+            if crouched {
+                other.flags |= flags::CROUCHED;
+            }
+            snap(
+                tick,
+                0,
+                0,
+                vec![own_state(Vec3::ZERO, Vec3::ZERO, true, true), other],
+            )
+        };
+        // Far (every sixth tick): standing, then winding up as it steps, then crouched.
+        for (tick, x, a, acting, crouched) in [
+            (100, 3000.0, anim::IDLE, 0, false),
+            (106, 3060.0, anim::WINDUP, 7, false),
+            (112, 3120.0, anim::WINDUP, 7, true),
+        ] {
+            c.on_snapshot(&world, &mk(tick, x, a, acting, crouched).encode(None))
+                .unwrap();
+        }
+        let at = |t: f32| c.others_at(t)[0];
+        for t in [100.0, 103.0, 105.5, 105.99] {
+            let e = at(t);
+            assert_eq!((e.anim, e.acting), (anim::IDLE, 0), "at {t}");
+            assert!(
+                (e.pos.x - (3000.0 + (t - 100.0) * 10.0)).abs() < 0.1,
+                "glides"
+            );
+        }
+        let e = at(106.0);
+        assert_eq!((e.anim, e.acting), (anim::WINDUP, 7));
+        assert!(e.flags & flags::CROUCHED == 0);
+        assert!(
+            at(111.9).flags & flags::CROUCHED == 0,
+            "not before its tick"
+        );
+        assert!(at(112.0).flags & flags::CROUCHED != 0);
     }
 
     #[test]

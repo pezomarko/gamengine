@@ -2,7 +2,8 @@
 //! sample of every entity is read once, in tick order, so that a transition is heard
 //! exactly once whatever the frame rate, the render time's jitter or a frame drawn twice.
 //! The own body's swings, casts and shots come from its own predicted actions (they would
-//! be a round trip late from the zone); its staggers, hurts and death from the zone.
+//! be a round trip late from the zone), each at the predicted tick it is drawn at: a swing
+//! at its strike (FEEL.md 3.2, 3.3); its staggers, hurts and death from the zone.
 
 use std::collections::HashMap;
 
@@ -62,6 +63,9 @@ pub struct Sample {
     pub harmful: bool,
     /// A projectile's direction of flight (unit; zero for anything else).
     pub dir: Vec3,
+    /// A projectile's shot: its owner's client tick that fired it (PROTOCOL.md 5
+    /// `input_tick`), by which the own body's prediction of it is known; 0 otherwise.
+    pub shot: u32,
 }
 
 /// The own body this frame.
@@ -150,8 +154,17 @@ pub struct Scene {
     /// The own body's id (it is not among the samples: the zone's word on it is read
     /// through `own`), for what it makes.
     own_id: Option<u32>,
+    /// The own body's blows predicted and not struck yet: the script's ability (its slot
+    /// in the kit) and the predicted tick the blow becomes active on.
+    strikes: Vec<(u8, u32)>,
+    /// The own body's latest shots as it predicted them, by the client tick that fired
+    /// each: heard as they were let go, so their copies from the zone are not heard again.
+    shots: Vec<u32>,
     heard: Vec<Heard>,
 }
+
+/// The own shots remembered: far more than are in the air in a round trip.
+const SHOTS_KEPT: usize = 32;
 
 impl Scene {
     /// `dt`: seconds a tick (the samples' clock).
@@ -161,6 +174,8 @@ impl Scene {
             seen: HashMap::new(),
             own: None,
             own_id: None,
+            strikes: Vec::new(),
+            shots: Vec::new(),
             heard: Vec::new(),
         }
     }
@@ -170,6 +185,8 @@ impl Scene {
         self.seen.clear();
         self.own = None;
         self.own_id = None;
+        self.strikes.clear();
+        self.shots.clear();
         self.heard.clear();
     }
 
@@ -227,10 +244,13 @@ impl Scene {
 
     /// Where a projectile's first sample was launched from, if here: the listener for the
     /// own body's; its owner's body, when that body is behind it on its line of flight
-    /// (`LAUNCH_OFF_LINE`, `LAUNCH_BEHIND`); nothing for one that came into sight.
+    /// (`LAUNCH_OFF_LINE`, `LAUNCH_BEHIND`); nothing for one that came into sight. An own
+    /// shot the prediction made was heard as it was let go (`own`), a round trip and a
+    /// render delay before this copy of it: it is heard once (FEEL.md 3.4), and this copy
+    /// is silent, as it is not drawn either. One the prediction did not make is heard here.
     fn launched_by(&self, s: &Sample) -> Option<Option<Vec3>> {
         if self.own_id == Some(s.owner) {
-            return Some(None);
+            return (!self.shots.contains(&s.shot)).then_some(None);
         }
         let o = self.seen.get(&s.owner).filter(|o| o.kind == Kind::Body)?;
         let to_owner = o.pos - s.pos;
@@ -341,8 +361,8 @@ impl Scene {
 
     /// The own body, once a frame: `anims` the zone's words on it since the last frame,
     /// in order, each with the tick it was said at; `actions` its own predicted actions
-    /// since the last frame.
-    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[Action]) {
+    /// since the last frame, each with the predicted tick it was done on.
+    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.own_id = Some(o.id);
         let Some(mut own) = self.own else {
             let (tick, anim) = anims.last().copied().unwrap_or((0, anim::IDLE));
@@ -359,16 +379,25 @@ impl Scene {
             });
             return;
         };
-        // What it did, as it predicted it: heard at once.
-        let mut swung = false;
-        for a in actions {
+        // What it did, as it predicted it: a cast and a shot are heard as they are let
+        // go (a shot only then: `launched_by`); a blow waits for its strike
+        // (`predicted`), as its slash and its clip do.
+        for &(tick, a) in actions {
             match a {
-                Action::Swing { .. } if !swung => {
-                    swung = true;
-                    self.cue(Cue::Swing, None, o.id);
+                Action::Swing {
+                    ability,
+                    active_from,
+                    ..
+                } => self.strikes.push((ability, active_from)),
+                Action::ParryOpened => {}
+                Action::Fire { .. } => {
+                    if self.shots.len() == SHOTS_KEPT {
+                        self.shots.remove(0);
+                    }
+                    self.shots.push(tick);
+                    self.cue(Cue::Cast, None, o.id);
                 }
-                Action::Swing { .. } | Action::ParryOpened => {}
-                Action::Fire { .. } | Action::Area { .. } => self.cue(Cue::Cast, None, o.id),
+                Action::Area { .. } => self.cue(Cue::Cast, None, o.id),
             }
         }
         // What the zone said of it: a stagger, a death, a parry that met a blow (the
@@ -432,6 +461,25 @@ impl Scene {
         self.own = Some(own);
     }
 
+    /// The own body's prediction this frame: the tick the mover last ran, and the ability
+    /// (its slot in the kit) of the script it runs, if any. A blow is heard on the first
+    /// frame whose predicted tick has reached the tick it becomes active on: the frame its
+    /// swing is drawn, its slash made and its clip at its strike (FEEL.md 3.2, 3.3), not as
+    /// its wind-up begins. One whose script stopped running first (the zone's stagger, a
+    /// refusal, a death) never struck, is not drawn, and is not heard.
+    pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
+        let mut struck = false;
+        self.strikes.retain(|&(ability, from)| {
+            let running = script == Some(ability);
+            let reached = gm_core::sim::tick_delta(tick, from) >= 0;
+            struck |= running && reached;
+            running && !reached
+        });
+        if struck {
+            self.cue(Cue::Swing, None, self.own_id.unwrap_or(0));
+        }
+    }
+
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
     /// sort would cost the browser build kilobytes for eight picks).
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
@@ -480,6 +528,7 @@ mod tests {
             owner: 0,
             harmful: false,
             dir: Vec3::ZERO,
+            shot: 0,
         }
     }
 
@@ -674,6 +723,7 @@ mod tests {
             owner: 1,
             harmful: true,
             dir: Vec3::X,
+            shot: 0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -722,25 +772,47 @@ mod tests {
         });
         assert!(s.take(o).is_empty());
         // The own body's bolt: the own body is not among the samples, and is always here.
-        s.own(
-            0.5,
-            OwnNow {
-                id: 42,
-                pos: Vec3::new(1000.0, 0.0, 24.0),
-                on_ground: true,
-                travel: 0.0,
-                health: 100,
-                alive: true,
-            },
-            &[(32, anim::CAST)],
-            &[],
-        );
+        // A shot the prediction made is heard as it is let go, and the zone's copy of it
+        // (named by the client tick that fired it) is not heard again (FEEL.md 3.4); a
+        // shot the prediction did not make is heard when its copy comes, at the listener.
+        let me = OwnNow {
+            id: 42,
+            pos: Vec3::new(1000.0, 0.0, 24.0),
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        s.own(0.5, me, &[(32, anim::CAST)], &[]);
+        let fire = Action::Fire {
+            ability: 1,
+            step: 0,
+            turn: (0.0, 0.0),
+            kick: (0.0, 0.0),
+            cone_deg: 0.0,
+            headshot: 1.0,
+            target: 0,
+        };
+        s.own(0.6, me, &[], &[(700, fire)]);
+        assert_eq!(cues(&s.take(o)), [Cue::Cast], "at its release");
         s.sample(Sample {
             id: 95,
             owner: 42,
+            shot: 700,
             ..bolt(21, 1900.0)
         });
-        assert_eq!(cues(&s.take(o)), [Cue::Launch]);
+        assert!(s.take(o).is_empty(), "once: not again from the zone's copy");
+        s.sample(Sample {
+            id: 96,
+            owner: 42,
+            shot: 705,
+            ..bolt(21, 1900.0)
+        });
+        assert_eq!(
+            cues(&s.take(o)),
+            [Cue::Launch],
+            "not predicted: heard as it comes"
+        );
         // A harmful area by somebody in sight bursts; a helpful one, or a stranger's, is
         // silent.
         let area = |id: u32, owner: u32, harmful: bool| Sample {
@@ -754,6 +826,7 @@ mod tests {
             owner,
             harmful,
             dir: Vec3::ZERO,
+            shot: 0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));
@@ -775,37 +848,55 @@ mod tests {
         };
         s.own(0.0, me(24.0, true, 0.0, 100), &[(0, anim::IDLE)], &[]);
         assert!(s.take(o).is_empty(), "the first frame reads nothing");
-        // A predicted swing and a shot are heard at once; the zone's stagger as it comes.
-        let swing = Action::Swing {
+        // A predicted swing is heard at its strike (FEEL.md 3.2, 3.3): on the first frame
+        // whose predicted tick has reached the tick it becomes active on, the frame its
+        // slash and its clip strike; not as its wind-up begins, and not again from the
+        // zone's word.
+        let swing = |at: u32| Action::Swing {
             ability: 1,
             step: 0,
-            active_from: 10,
-            active_until: 12,
+            active_from: at,
+            active_until: at + 2,
         };
         s.own(
             0.1,
             me(24.0, true, 0.0, 100),
             &[(6, anim::WINDUP), (7, anim::SWING)],
-            &[swing],
+            &[(4, swing(10))],
         );
-        assert_eq!(
-            cues(&s.take(o)),
-            [Cue::Swing],
-            "once, not again from the zone's word"
-        );
+        s.predicted(4, Some(1));
+        assert!(s.take(o).is_empty(), "the wind-up is not the strike");
+        s.predicted(9, Some(1));
+        assert!(s.take(o).is_empty());
+        // (A frame that ran past the tick hears it then.)
+        s.predicted(11, Some(1));
+        assert_eq!(cues(&s.take(o)), [Cue::Swing], "at the strike");
+        s.predicted(12, Some(1));
+        assert!(s.take(o).is_empty(), "once");
+        // A blow whose script stopped running before its strike (the zone's stagger, a
+        // refusal) never struck: it is not drawn, and not heard.
+        s.own(0.15, me(24.0, true, 0.0, 100), &[], &[(20, swing(30))]);
+        s.predicted(25, Some(1));
+        s.predicted(26, None);
+        s.predicted(31, Some(1));
+        assert!(s.take(o).is_empty(), "cut short: silent");
+        // A shot is heard as it is let go; the zone's stagger as it comes.
         s.own(
             0.2,
             me(24.0, true, 0.0, 100),
             &[(13, anim::RECOVER)],
-            &[Action::Fire {
-                ability: 2,
-                step: 0,
-                turn: (0.0, 0.0),
-                kick: (0.0, 0.0),
-                cone_deg: 0.0,
-                headshot: 1.0,
-                target: 0,
-            }],
+            &[(
+                32,
+                Action::Fire {
+                    ability: 2,
+                    step: 0,
+                    turn: (0.0, 0.0),
+                    kick: (0.0, 0.0),
+                    cone_deg: 0.0,
+                    headshot: 1.0,
+                    target: 0,
+                },
+            )],
         );
         assert_eq!(cues(&s.take(o)), [Cue::Cast]);
         s.own(0.3, me(24.0, true, 0.0, 70), &[(19, anim::STAGGER)], &[]);
@@ -837,14 +928,14 @@ mod tests {
             3.5,
             me(24.0, true, 0.0, 70),
             &[(224, anim::PARRY), (225, anim::IDLE)],
-            &[Action::ParryOpened],
+            &[(224, Action::ParryOpened)],
         );
         assert_eq!(cues(&s.take(o)), [Cue::Parry]);
         s.own(
             3.6,
             me(24.0, true, 0.0, 70),
             &[(230, anim::PARRY)],
-            &[Action::ParryOpened],
+            &[(230, Action::ParryOpened)],
         );
         s.own(3.7, me(24.0, true, 0.0, 70), &[(237, anim::RECOVER)], &[]);
         assert_eq!(cues(&s.take(o)), [Cue::Parry]);
@@ -852,7 +943,7 @@ mod tests {
             3.8,
             me(24.0, true, 0.0, 70),
             &[(243, anim::PARRY)],
-            &[Action::ParryOpened],
+            &[(243, Action::ParryOpened)],
         );
         s.own(3.9, me(24.0, true, 0.0, 70), &[], &[]);
         s.own(4.2, me(24.0, true, 0.0, 70), &[(269, anim::IDLE)], &[]);
@@ -863,7 +954,7 @@ mod tests {
             4.3,
             me(24.0, true, 0.0, 70),
             &[(275, anim::PARRY), (280, anim::PARRY), (295, anim::IDLE)],
-            &[Action::ParryOpened],
+            &[(275, Action::ParryOpened)],
         );
         assert!(s.take(o).is_empty(), "twenty ticks of parrying met nothing");
         // Death is a death, not a hurt.

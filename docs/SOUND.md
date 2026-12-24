@@ -101,7 +101,11 @@ two consecutive samples of one entity**, so that a body standing in a state make
 sound, a frame drawn twice makes none twice, two snapshots that arrived between two
 frames both sound, and nothing depends on the frame rate or the render time's jitter.
 The first sample of an entity reads no transition: nothing is inferred about what was
-not seen (a body that came into sight mid-swing does not swing).
+not seen (a body that came into sight mid-swing does not swing). Since 2026-12-24 the
+picture takes a sample's state at the same tick (FEEL.md 3.1; it took the nearer of two
+samples, half a band's interval earlier): a body's swing is drawn, its slash made and its
+clip at its strike on the frame its `swing` starts, and a blow whose wind-up goes straight
+to its recovery between two frames is a swing for the effects as it is here.
 
 | Change in a body's samples | Cue |
 |---|---|
@@ -121,17 +125,18 @@ correction), not travel.
 | Projectiles and areas | Cue |
 |---|---|
 | a projectile's first sample with its owner's body **behind it on its line of flight** (the bolt's direction is on the wire; the body within **96 units** of the line and no more than **1,500** back): it was launched here. A bolt's first sample is its shooter's lag ahead of the muzzle (PROTOCOL.md 7.4's forward step: hundreds of units), so no distance from the body would do | `launch`, at the owner's body |
-| the own body's projectile's first sample (the own body is not among the samples, and is always here) | `launch`, at the listener |
-| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed | `impact`, where it was last |
+| the own body's projectile's first sample (the own body is not among the samples, and is always here), of a shot its prediction did not make; one it made was heard as it was let go (`cast`, below) and its copy from the zone is not heard again (FEEL.md 3.4, since 2026-12-24): the two are told apart by the client tick that fired it, as the drawing tells them apart | `launch`, at the listener |
+| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed (the own bolt's too, for now: FEEL.md 9) | `impact`, where it was last |
 | a projectile gone otherwise (it went out of sight), or first seen with no owner in sight behind it (it came into sight) | nothing |
 | a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | `burst` |
 
-**The own body** is the predicted one, read once a frame (`Sound::own`):
+**The own body** is the predicted one, read once a frame (`Sound::own`, and
+`Sound::predicted` with the frame's predicted tick and the script the mover runs):
 
 | The own body | Cue |
 |---|---|
-| a predicted `Action::Swing` (at most one a frame) | `swing` |
-| a predicted `Action::Fire` or `Action::Area` | `cast` |
+| a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | `swing` |
+| a predicted `Action::Fire` or `Action::Area`, as it is let go | `cast` |
 | the zone's word on it became `STAGGER` / `DEAD` (`ClientState::own_anims`: every snapshot's state since the last frame, so that none between two snapshots of one frame is missed) | `stagger` / `death` |
 | the zone's word left `PARRY` within 0.25 s of entering it | `parry` |
 | its health fell, not by dying, no oftener than every 0.3 s | `hurt` |
@@ -139,7 +144,10 @@ correction), not travel.
 
 Its swings and casts come from its own actions because the zone's word on them is a
 round trip late; its staggers, death and hurt come from the zone because only the zone
-knows. A predicted swing the zone refuses sounded all the same (the player saw it too).
+knows. A predicted swing the zone refuses is heard when the refusal comes after its
+strike (the player saw it strike), and not when it comes before: the script stops, no
+strike is drawn and none is heard; so for a swing whose script a stagger or a death
+stops first.
 Offline (`--offline`), the own body's steps and landings come from the local mover.
 
 | At the listener | Cue |
