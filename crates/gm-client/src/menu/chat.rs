@@ -291,9 +291,14 @@ impl Chat {
         } else {
             CHAT_SHOWN
         };
-        // No more rows than the room holds; with the line open, than the frame holds.
+        // No more rows than the room holds; with the line open, than there are under the
+        // own plate (84 dots down: the bars stay in sight while the log is read).
         let foot = room.y + room.h;
-        let high = if self.open { foot - 10.0 * s } else { room.h };
+        let high = if self.open {
+            (foot - 84.0 * s).max(room.h)
+        } else {
+            room.h
+        };
         let most = (((high - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
         let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
         if !lines.is_empty() {
