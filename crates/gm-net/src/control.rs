@@ -1106,12 +1106,55 @@ pub async fn send<T: Encode>(stream: &mut quinn::SendStream, msg: &T) -> Result<
     send_any(stream, msg).await
 }
 
-/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream.
+/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream. To be waited for
+/// to its end: a loop that waits for datagrams too reads through a [`Reader`].
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn recv<T: for<'a> Decode<'a>>(
     stream: &mut quinn::RecvStream,
 ) -> Result<Option<T>, ControlError> {
     recv_any(stream).await
+}
+
+/// The receiving half of a control stream, read beside other things. [`Reader::recv`] may be
+/// dropped before it is done, as `tokio::select!` drops what it raced: the bytes that had come
+/// wait here for the next call. [`recv`] loses them, and the stream is out of step for good.
+/// That is any message whose end comes a packet after its beginning, with a snapshot in
+/// between (PROTOCOL.md 1).
+#[cfg(not(target_arch = "wasm32"))]
+pub struct Reader {
+    stream: crate::link::RecvHalf,
+    /// What has come and is no whole message yet, or not taken yet.
+    buf: Vec<u8>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Reader {
+    /// The most taken from the stream at once.
+    const CHUNK: usize = 16 * 1024;
+
+    pub fn new(stream: impl Into<crate::link::RecvHalf>) -> Reader {
+        Reader {
+            stream: stream.into(),
+            buf: Vec::new(),
+        }
+    }
+
+    /// The next message; `Ok(None)` on a clean end of stream.
+    pub async fn recv<T: for<'a> Decode<'a>>(&mut self) -> Result<Option<T>, ControlError> {
+        loop {
+            if let Some((msg, used)) = decode_framed(&self.buf)? {
+                self.buf.drain(..used);
+                return Ok(Some(msg));
+            }
+            // (Dropped here, `read_chunk` has taken nothing: quinn calls it cancel-safe.)
+            match self.stream.read_chunk(Self::CHUNK, true).await {
+                Ok(Some(chunk)) => self.buf.extend_from_slice(&chunk.bytes),
+                Ok(None) if self.buf.is_empty() => return Ok(None),
+                Ok(None) => return Err(quinn::ReadExactError::FinishedEarly(self.buf.len()).into()),
+                Err(e) => return Err(quinn::ReadExactError::from(e).into()),
+            }
+        }
+    }
 }
 
 /// The longest chat line, in characters (PROTOCOL.md 8, CLIENT.md 5).
