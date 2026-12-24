@@ -154,6 +154,18 @@ impl Map {
         self.sink().push_str(&text);
     }
 
+    /// A box as [`Map::boxb`]'s of one texture drawn `scale` times as large: its faces are
+    /// cut into fewer pieces and its light is `scale` times as coarse, so a wide ground far
+    /// off costs a fraction of its bytes.
+    pub fn box_scaled(&mut self, mins: [f32; 3], maxs: [f32; 3], tex: &str, scale: f32) {
+        let mut plain = Map::new();
+        plain.boxb(mins, maxs, tex, tex, tex);
+        let text = plain
+            .world
+            .replace(" 0 0 0 1 1\n", &format!(" 0 0 0 {scale} {scale}\n"));
+        self.sink().push_str(&text);
+    }
+
     /// A box turned about the vertical: its centre on the ground plane of the box is
     /// `centre` (x, y, and the z of its bottom), `half` its half extents along its own x
     /// and y, `height` its height, `yaw` in degrees counter-clockwise from +X. A yaw that
@@ -631,7 +643,8 @@ impl Map {
     }
 
     /// A `gm_camera` the front screens look through: `name` (`title`, `creation`), the
-    /// way it looks (`angle` is the yaw, `pitch` positive looks down), and, with `drift`,
+    /// way it looks (`angle` is the yaw, `pitch` positive looks down), its lens (the game's
+    /// field of view divided by `zoom`; 1 leaves the key out), and, with `drift`,
     /// the point it eases to and back from in that many seconds.
     pub fn camera(
         &mut self,
@@ -639,6 +652,7 @@ impl Map {
         at: [f32; 3],
         angle: f32,
         pitch: f32,
+        zoom: f32,
         drift: Option<([f32; 3], f32)>,
     ) {
         let mut more = vec![
@@ -646,6 +660,9 @@ impl Map {
             ("angle", angle.to_string()),
             ("pitch", pitch.to_string()),
         ];
+        if zoom != 1.0 {
+            more.push(("zoom", zoom.to_string()));
+        }
         if let Some((to, secs)) = drift {
             more.push(("to", format!("{} {} {}", to[0], to[1], to[2])));
             more.push(("secs", secs.to_string()));
@@ -1170,6 +1187,7 @@ mod tests {
             [40.0, -1100.0, 60.0],
             92.0,
             -4.0,
+            1.5,
             Some(([0.0, -420.0, 70.0], 40.0)),
         );
         m.stage("creation", [-200.0, -140.0, 0.0], 330);
@@ -1189,7 +1207,7 @@ mod tests {
             "\"classname\" \"gm_travel\"\n\"origin\" \"0 1184 24\"\n\"to\" \"dungeon\"\n\"radius\" \"96\"",
             "\"classname\" \"gm_altar\"\n\"origin\" \"1152 -1200 -336\"\n}",
             "\"classname\" \"gm_rack\"\n\"origin\" \"288 -1328 0\"\n\"family\" \"bow\"",
-            "\"name\" \"title\"\n\"angle\" \"92\"\n\"pitch\" \"-4\"\n\"to\" \"0 -420 70\"\n\"secs\" \"40\"",
+            "\"name\" \"title\"\n\"angle\" \"92\"\n\"pitch\" \"-4\"\n\"zoom\" \"1.5\"\n\"to\" \"0 -420 70\"\n\"secs\" \"40\"",
             "\"classname\" \"gm_stage\"\n\"origin\" \"-200 -140 0\"\n\"name\" \"creation\"\n\"angle\" \"330\"",
             "\"classname\" \"light\"\n\"origin\" \"0 0 96\"\n\"light\" \"200\"\n\"_color\" \"255 170 90\"",
             "\"classname\" \"gm_flame\"\n\"origin\" \"0 0 96\"\n\"size\" \"1\"",

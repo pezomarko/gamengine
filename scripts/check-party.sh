@@ -177,7 +177,11 @@ party_of() { # log, first | last
   if [[ "$2" == first ]]; then echo "$all" | /usr/bin/grep -a . | head -1
   else echo "$all" | tail -1 | tr ',' '\n' | sort | paste -sd, -; fi
 }
-KILL=30
+# What the Warden drops in coin, the whole party's (creatures.toml; ECONOMY.md 12, the
+# owner's scale of 2026-12-24: a boss's coin is a silver or two, not each one's). It was 30.
+KILL="$(awk '/^key = "warden"/ { w = 1 } w && $1 == "coin" { print $3; exit }' assets/content/creatures.toml)"
+number "$KILL" || { echo "FAIL: creatures.toml names no coin for the Warden"; exit 1; }
+equal "$KILL" 2 "silver the content has the Warden drop"
 books() { # label, coin that moved in trades, hires
   local line; line="$("${hub[@]}" --audit 2>/dev/null | /usr/bin/grep -a "^audit:" || true)"
   [[ -n "$line" ]] || { fail "the hub's audit said nothing"; return; }
@@ -238,7 +242,7 @@ else
   done
   equal "$both" 2 "people told at the pull that a party passes no role trial"
   equal "$drops" 3 "components the Warden dropped, split between the two"
-  equal "$coins" 30 "silver the Warden dropped, split between the two"
+  equal "$coins" "$KILL" "silver the Warden dropped, split between the two"
   secs="$(field "$(plain "$tmp/ana-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" secs)"
   atmost "$secs" "$(budget party max_secs_dungeon_together)" "seconds two people and their squads took for the dungeon"
   books "after the dungeon"

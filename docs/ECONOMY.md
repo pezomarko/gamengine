@@ -4,8 +4,10 @@ Status: v1, Phase 5. The contract for items, coin, trade, stalls, escrow contrac
 crafting, storage, guild halls and tavern hires. PLAN.md 0, 5 and 6 are binding: small currency,
 deterministic drops, no chore sinks, no listing tax, everything trades, and **every coin and item
 movement is one database transaction**. `gm-hub::economy` implements this document; when they
-disagree, the document wins. Section 12 holds the proposed numbers the director has not yet
-confirmed and the review log. What a character wears, what gear does, and the screens for the
+disagree, the document wins. **Section 12.1 is the currency's scale** (the owner, 2026-12-24):
+what a silver is worth, every place coin enters and leaves, and the number at each; it binds
+every later price and reward. The rest of 12 holds the proposed numbers the director has not
+yet confirmed and the review log. What a character wears, what gear does, and the screens for the
 inventory and a stall are ITEMS.md (Phase 11).
 
 ## 1. Principles
@@ -14,8 +16,10 @@ inventory and a stall are ITEMS.md (Phase 11).
    is a single transaction that debits one holder and credits another; there is no state in
    which a thing is in two places or in none.
 2. **The ledger is the truth about coin.** Every coin movement writes a ledger row in the same
-   transaction. Coin enters the world only from the `source` holder (drops) and leaves only to
-   the `sink` holder (the hire burn). Money supply = the coin of every holder outside those two.
+   transaction. Coin enters the world only from the `source` holder (drops, and since then
+   the starter's purse, a stage's pay and an operator's grant) and leaves only to the `sink`
+   holder (the hire burn, and since 2026-10-19 the smith's prices, the forge's fee and the
+   Essence's move): 12.1 lists every one. Money supply = the coin of every holder outside those two.
    Two invariants hold at all times and a test asserts them after every scenario (`audit`):
    created = circulating + burned, and every holder's balance = ledger in − ledger out.
 3. **State machines live in the database.** Escrow and trade states are columns with check
@@ -24,8 +28,11 @@ inventory and a stall are ITEMS.md (Phase 11).
 4. **Rules that protect players are structural** (PLAN.md 6): the trade window clears both
    accepts on any change and enforces a 3 s cooldown; escrow cannot be cancelled mid-run; stall
    tiles cannot overlap; loot rules cannot change in combat.
-5. **No chore sinks.** No fee, tax, durability or upkeep exists in the schema. The only coin
-   sink is the 30% broker burn on tavern hires; the only item sink is 50% decomposition.
+5. **No chore sinks.** No tax, durability or upkeep exists in the schema: nothing is paid
+   for owning, listing, storing, travelling or dying. Coin leaves the world only where a
+   player chose to buy or make something: the 30% broker burn on tavern hires, a part
+   bought of the smith, the forge's fee, the Essence's move (12.1). The only item sink is
+   50% decomposition.
 
 ## 2. Coin
 
@@ -221,8 +228,11 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
    contribution here is its **work**: the damage it and its companions dealt, the healing
    they are credited with and the blows the creatures aimed at them, in points of health
    (PARTY.md 2); between parties, step 1, damage alone counts.
-5. Coin drops are tiny and go the same way (source → holders), scaled by the zone to its active
-   population (PLAN.md 5.4); the hub refuses a single grant above 5 gold (`max_coin_grant`, 500 silver).
+5. Coin drops are tiny and go the same way (source → holders): a boss's `coin` (content) is
+   the whole kill's, split between the people it pays (COMPANIONS.md 10); the Warden's is 2
+   silver (12.1). The hub refuses a single grant above 5 gold (`max_coin_grant`, 500 silver).
+   (This line said "scaled by the zone to its active population (PLAN.md 5.4)": no zone
+   has ever done that, and the split makes a kill pay the same however many came.)
 6. A zone grants only to characters playing in it. A component for a full inventory lands on
    the zone's ground, never nowhere.
 7. **A kill pays once** (Phase 7, COMPANIONS.md 10). The zone reports a kill as one
@@ -238,7 +248,8 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
 ### 9.1 The starter kit (START.md 4; built 2026-12-24)
 
 A character with a body of its own owns, from its first second, its body's weapon (and what
-the left hand holds), three kits and 20 silver; in the FPS mode also a musket and 30 balls.
+the left hand holds) and three kits, and no coin (a purse of 20 until 2026-12-24: 12.1,
+"nothing is given for making a character"); in the FPS mode also a musket and 30 balls.
 What is in it is content (`bodies.toml` `start`, `journey.toml` `[start]`); the hub names
 none of it. `gm-hub/src/starter.rs` gives it:
 
@@ -264,10 +275,12 @@ none of it. `gm-hub/src/starter.rs` gives it:
   What the hands hold after that follows the style at every later change (MATRIX.md 25.2:
   the weapon a switch displaced comes back at the switch back, `hands_kept`).
 
-**This is a faucet, accepted knowingly** (the director, 2026-12-23). An account makes ten
-characters, and each brings 20 silver and gear of tin and oak that can be sold, traded,
-stored or broken down: 200 silver an account, and accounts are free, bounded by
-`--auth-per-minute` alone. `gm-hub --audit` shows the coin of it as `starter=`. The fix for
+**It was a faucet of coin, accepted knowingly** (the director, 2026-12-23), **and is one of
+things still.** An account makes ten characters, and each brought 20 silver: 200 silver an
+account, and accounts are free, bounded by `--auth-per-minute` alone. Since 2026-12-24 the
+purse is nothing (12.1). The things remain: gear of tin and oak, three kits, a musket and
+its shot, that can be sold, traded, stored or broken down; 12.1 says what they are worth,
+and the package that closes it. `gm-hub --audit` shows the coin of it as `starter=`. The fix for
 later is a `starter` mark on items that the stall, the trade and the salvage refuse; it is
 not built.
 
@@ -278,7 +291,8 @@ not built.
   catalyst). One transaction: the component items are deleted, the new item is created with
   their rows. No failure chance. No fee by the operator's or a test's hand (`EconOp::Craft`);
   **at the forge** (ITEMS.md 6.6, 2026-10-19: the only way a player crafts) the content's
-  fee is burned in the same transaction (`craft_fee` to the sink, `ZoneEconOp::Forge`), and
+  fee, by the made thing's tier (`[[forge]]` in `items.toml` since 2026-12-24, 12.1), is
+  burned in the same transaction (`craft_fee` to the sink, `ZoneEconOp::Forge`), and
   the smith's sale of a part burns its price (`smith`), a part made from the source.
 - **Decompose**: an item with k component rows returns **⌊k / 2⌋** of them as component items;
   the rest are destroyed. Which ones is decided by a hash of the item id and the component's
@@ -315,7 +329,188 @@ not built.
 - A guild has members with ranks and a hall with chests (`guild_chest` holders). Depositing is
   open to members; withdrawing needs `rank >= min_rank` of the chest.
 
-## 12. Proposed numbers and review log
+## 12. The scale, proposed numbers and review log
+
+### 12.1 The currency's scale (the owner, 2026-12-24): binding
+
+The owner, on reading what the new journey paid a newcomer (a purse of 20 silver, 30 for
+the Yard, 20 for the Hall, 30 from the Warden: a gold in the first hour):
+
+> "20 silver should be a lot in game, rewards should be more like 1-2 silver, as stated
+> early, we don't want to have players possessing and trading in thousands of gold, like
+> 100g should be buy everything few times over money. Current NPCs selling stuff is just
+> proof of concept, not touched by currency optimizations."
+
+"As stated early" is his scale of 2026-10-03, below. Today's sentence is tighter at the top
+and explicit at the bottom. Together they are the scale every price and every reward is
+set against from now on:
+
+| What | At his scale | Said |
+|---|---|---|
+| The smallest coin; a meal | 1 silver (there is no smaller coin, 2) | 2026-10-03 |
+| One reward for one person: a stage's pay, a task's, a trial's first pass | 1 to 2 silver, never more | 2026-12-24 |
+| A boss's coin | 2 to 3 silver for the whole party that felled it, split; not each one's | 2026-12-24 |
+| A newcomer's first hour, creation to the Warden's fall | 5 to 8 silver in the purse (5 as built) | 2026-12-24 |
+| Making a character | nothing in coin, ever | 2026-12-24 |
+| A lot | 20 silver | 2026-12-24 |
+| Standard gear (iron on oak) | 20 to 50 silver; found, earned or forged from found parts in the first days, not bought in the first hour | 2026-10-03, stands |
+| A gold | a day's good trade | 2026-10-03, stands |
+| Everything: the best there is for every worn place | 100 gold buys it a few times over | 2026-12-24 |
+| What a player holds and trades in | never thousands of gold | 2026-12-24 |
+
+Rules for whoever adds a price or a reward after this:
+
+1. **A faucet gets a row in the table below before it is built**, with its number at this
+   scale and its silver a minute of honest effort. A reward for one person is 1 or 2
+   silver. One that can be earned again and again (a kill, a daily task) says what bounds
+   it in an hour.
+2. **Nothing is given for making a character, and nothing that is given once may pay more
+   a minute of the effort it takes than the repeatable play it leads to** (the director,
+   2026-12-24). An account holds ten characters, none can be deleted, and an account is
+   free and asks for nothing: whatever a new character is handed, or wins in its first
+   minute, is handed ten times an account and leaves by the trade window. A test holds the
+   first half (`gm-hub/tests/journey.rs`: a new character's ledger shows no coin before the
+   fight it won; the journey gate says the same of three bodies). The second half is the
+   column below; two rows do not meet it, and a thing given counts as its worth.
+3. **Numbers are data.** A price, a fee or a reward is a row of the content pack, not a
+   constant of a crate: the table says where each is set, and names the three that are
+   still code.
+4. **Whole silver.** At this scale a percentage of a small price is nothing (30 per cent of
+   3 silver, rounded down, is 0), and a split leaves a remainder. A fee is a number by
+   tier, not a share, where the things are cheap; a split hands its remainder out a silver
+   each, in the split's order.
+5. **The top is open.** The 2026-10-03 scale put one top item at 10 to 30 gold and one
+   fully crafted with top stones near a hundred; today's sentence has a hundred gold buy
+   *everything* a few times over. Both cannot hold. Nothing above the first days was
+   retuned on 2026-12-24 (his word: the shops are a proof of concept); the tables say what
+   each reading would make of every number, and he decides.
+
+#### Every place coin enters the world (out of the `source`)
+
+| Faucet | Was | Is (2026-12-24) | Where it is set | Bound | Silver a minute of honest effort (measured, below) |
+|---|---|---|---|---|---|
+| The starter's purse (9.1; ledger `starter`) | 20 | **nothing** | `assets/content/journey.toml` `[start] purse` | – (it was 200 silver an account, for clicking) | – |
+| The Yard's first pass (`journey`, ref 2) | 30 | **1** | `journey.toml`, stage `yard`, `reward = { coin }` | once a character; ten characters an account | **over the rule**: the master falls 5 to 16 s after a new character arrives: 4 silver a minute of play and more; with a minute to make the character, 0.8 |
+| The Hall's first pass (`journey`, ref 4) | 20, and 3 kits, the shot filled | **2**, and 3 kits, the shot filled | `journey.toml`, stage `hall`, `reward` | once a character | **over the rule**: passed 58 to 76 s after the dungeon's door: 1.6 to 2.1 |
+| Arrival, the Gate, the Antechamber, the Warden's pass, the rite | nothing | nothing | `journey.toml`: no `reward` | – | – |
+| The Warden's coin, a kill (`drop`) | 30, split | **2**, split: all of it to one who felled him alone with a lent squad, 1 and 1 to two | `assets/content/creatures.toml`, `warden`, `[creature.loot] coin` | **every kill**: he stands again 120 s after he falls, so 30 kills an hour at most, 60 silver an hour for the party (9 gold an hour while he dropped 30), while his men stand again only after 600 s. **For the owner; not decided here.** Recommended (the director): his coin once a character a day, his fall as often as people like | **0.50**, the yardstick: a bound leader's whole raid with three recruits takes 242 s (the nightly dungeon gate); a newcomer's 246 to 276 s: 0.43 to 0.49 |
+| Every other creature (sentinel, shield-bearer, cut-throat, venomer, sparring master, dummy) | nothing | nothing | `gm-core` refuses `loot` on a creature that is no boss ("no junk loot") | – | – |
+| The Warden's four role trials (COMPANIONS.md 11), the arena, the Yard's practice | nothing | nothing | – | – | – |
+| A zone's single grant (`ZoneEconOp::GrantCoin`, `drop`) | – | – | no zone sends it; the hub takes it | the cap below | – |
+| The cap on what one report may make for one person | 5 gold | 5 gold (not changed; at this scale 20 silver, "a lot", would do: the owner's) | code: `max_coin_grant: 500`, `crates/gm-hub/src/main.rs` | – | – |
+| The operator's hand (`grant`) | any amount | any amount | `gm-hub --grant-coin NAME SILVER`; `scripts/dev/play.sh give NAME` hands 123 gold 45 silver and three iron things | the operator. More than the whole world costs at today's shop prices (96 gold, below): a tool for testing, to be kept off a stack people play on, or cut to a number of this scale | – |
+
+Nothing else makes coin: no creature but a boss drops, nobody buys from a player but
+another player (the smith only sells), salvage returns parts, and a trade, a stall's sale,
+a hire's 70 per cent and a carry's price move coin between holders without making any.
+
+**The measure behind the last column.** The journey gate (`scripts/check-journey.sh`:
+three new characters played by bots from creation to the Warden, on GitHub's runner, main
+of 2026-12-24, and once on the development machine) and the nightly dungeon gate (a
+preset leader with the zone's three recruits). Seconds are the game's own, from arriving
+in the zone:
+
+| | Soldier | Huntress | Elder |
+|---|---|---|---|
+| The Yard's master beaten, after arriving in the town | 12 (16) | 7 (6) | 12 (5) |
+| The Hall passed, after the dungeon's door | 76 (66) | 63 (65) | 62 (58) |
+| The Warden fallen, after the dungeon's door | 276 (274) | 246 (513, on a machine at load 150) | 263 (262) |
+
+(The development machine's run in brackets.) The bound leader's raid: 242 s, the Warden
+125 s of it. Making the character is a request for a bot and was not timed for a person.
+
+**Where the rule stands.** The repeatable play is the dungeon: 2 silver a raid of four
+minutes, half a silver a minute. Against it a new character wins its 3 silver of stage
+pay in a minute and a half of fighting, and a whole first journey alone pays 5 silver in
+under five minutes of play: twice the rate of a bound character who raids. So the cheapest
+coin in the game is still a fresh character's, ten to an account: less than the purse was
+(that needed no fight), but over the rule. In whole silver nothing between the two holds:
+half a silver a minute, over the Yard's quarter of a minute or the Hall's minute, is less
+than one silver. The numbers of 2026-12-24 stand as decided that day (no purse; the Yard 1,
+the Hall 2, the Warden 2); what bounds them instead is the package ECO-2's
+(`economy/given-once`): a stage's coin once an account and not once a character, and nothing
+leaving a character before the Yard.
+
+#### The starter's things, and what is paid in kind
+
+A reward is worth what it would cost, whether it is coin or a thing, and "no single reward
+above 2 silver for one person" is kept for **coin only** so far:
+
+| Given | In kind | Worth at the scale (a silver a stack: a kit, 10 balls, 16 pistol rounds, 30 carbine rounds) | At the Quartermaster's 10 silver a stack today |
+|---|---|---|---|
+| At creation | a weapon of tin on oak (and a shield or a focus): 11 silver a made thing at the smith and the forge; 3 kits; in the first-person style a musket and 30 balls | 3 for the kits, 3 for the balls, 11 or 22 for the made things | 30 and 30 |
+| The Hall's first pass | 2 silver, the kits topped up to 5 (3 at most), the shot of the firearm in hand filled to its cap (30 balls, 64 pistol rounds or 90 carbine rounds at most) | **up to 8**: 2 in coin, up to 3 in kits, up to 3 (4 for pistol rounds) in shot | up to 2 + 30 + 30 |
+
+So the Hall pays more in things than in coin, and over the 2 of the scale when they are
+counted. Not rescaled on 2026-12-24 (the brief kept the kits and the shot): at the scale it
+would be 2 silver's worth in all, for instance 1 silver and one kit, the shot left as it
+is; the owner's or the director's to say.
+
+Nothing marks a starter's thing. Today each can be put in the account's storage (one
+storage for all ten characters of an account), offered in a trade, listed at a stall,
+dropped, and a made thing broken down for one of its two parts; a worn one once it is
+taken off. The rules that close this (the starter's pieces unable to leave their
+character, a stage's coin once an account, nothing leaving a character before the Yard, a
+limit on registrations) are the package ECO-2's (`economy/given-once`), which follows this
+change.
+
+#### Every place coin leaves the world (into the `sink`)
+
+| Sink | Was | Is (2026-12-24) | Where it is set | At his scale |
+|---|---|---|---|---|
+| The forge's fee (10; ledger `craft_fee`) | a silver per two per mille of the craft's edge, five at least: tin on oak 10, iron on oak **20**, the Warden's parts (85) 43, the best (195) 98 | **by the made thing's tier**: edge to 20 (the starter's make) **1**; to 40 (the standard) **2**; to 60 **5**; to 90 (with an element stone; the Warden's parts) **10**; to 140 **50**; to 250 **100** | `assets/content/items.toml` `[[forge]]` (it was two constants of `gm-content`) | the first four rows are set: about a tenth of the made thing's worth, so found parts are forged out of a first journey's coin. The last two keep the size the old rule gave them and wait with the top prices: a third of them (15, 35) under today's sentence |
+| The smith's cheap parts (`smith`): tin 5, bronze 10, iron 15; oak 5 | the same | not changed | `items.toml` `[[material]] price` | in scale: iron on oak, bought and forged, is 15 + 5 + 2 = 22 silver, "standard gear 20 to 50", and no gear is within a first hour's 5 |
+| The smith's middle parts: yew 30, ash 60; quartz 20 | the same | not changed | the same | iron on ash is 77 silver made: over "standard", under "top". The owner's |
+| The smith's dear parts: steel, ironwood, garnet 150; an element stone 100 (six of them); opal 300; dragonbone, whalebone 500 | the same | **not retuned** (proof of concept) | the same | the best of every worn place, bought and forged once, is **96 gold 10 silver** today (five things at 17 or 18 gold, a ring at 7). "A hundred gold buys everything a few times over" asks for about a third: steel, ironwood, garnet 50; a stone 35; opal 1 gold; dragonbone, whalebone 1 gold 70. Under the 2026-10-03 reading (a top item 10 to 30 gold) they are in scale as they stand. And the two boss parts are in the shop only "so the test shop has them" |
+| The Essence moved into another weapon (SKILLS.md 4; `essence`) | 20 | 20 (not changed) | code: `ESSENCE_FEE`, `crates/gm-hub-proto/src/protocol.rs` (the client shows it and the hub asks for the same: both hold the constant) | it was defined as "a plain sword's forging", which is 2 now. Ten times its own definition, and four first journeys of coin. **Listed, not changed**: the client shows the constant and the hub asks for the same one, so a client and a hub of two builds would disagree; it belongs in the pack, with a hub version, in the rite's package or after it |
+| The tavern's broker burn (11; `hire_burn`) | 30 per cent of the price, rounded down | the same | code: `HIRE_BURN_PER_CENT`, `crates/gm-hub/src/economy.rs`; the price is the lister's | nothing burns under 4 silver a hire. The play stacks' recruits ask 1 gold 50 (`play.sh`, `--list-for-hire 150`: 45 burn); the 2026-10-03 scale had a hire at 50 silver to 2 gold, which is two to ten times "a lot": 5 to 20 silver would be this scale's. The owner's |
+| Travel, repair, storage, a stall's tile, a listing, a trade, death, the rite | nothing | nothing | no such fee exists (1.5) | – |
+
+#### What the play stacks' bots ask (prices between players; proof of concept, not retuned)
+
+Set by `scripts/dev/play.sh`, not by the content; the coin goes to the bot, not to the sink.
+
+| What | Is | At his scale |
+|---|---|---|
+| The Keeper's, the Armourer's, the Weaponsmith's and the Outfitter's stalls: every thing, the plain make (iron on oak) and the fine (dragonbone, whalebone, a stone, opal) alike | 1 gold 20 (`--sell-at 120`) | plain: 20 to 50 silver (its parts and forging are 22). Fine: what its parts come to, 17 gold today, 5 to 6 under "a third" |
+| The Quartermaster's stacks: one kit; 10 balls; 16 pistol rounds; 30 carbine rounds | 10 silver a stack (`--sell-at 10`; a gold until the journey gate's change of 2026-12-24, which counted on the Yard's 30) | **a silver a stack.** This is the one place a healing kit is sold, and the thing a newcomer's coin is for: at 10 silver a kit a first journey's 5 buys none |
+| The trading partner's ask for one thing | 3 gold (`--trade-for 300`) | 20 to 50 silver |
+| A recruit for twelve hours | 1 gold 50 (`--list-for-hire 150`) | 5 to 20 silver |
+
+#### A first journey's purse
+
+Measured twice: by `a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight`
+(`gm-hub/tests/journey.rs`: a new Huntress over the hub's protocol, on the shipped content,
+the zones' reports as a town and a dungeon send them), and by the journey gate
+(`scripts/check-journey.sh`: a Soldier, a Huntress and an Elder played by bots from
+creation to the Warden on a real hub, town and dungeons, each alone with the lent squad;
+it prints the purse after each payment from the hub's ledger). The same for all three:
+
+| After | Purse | Paid there |
+|---|---|---|
+| Creation | 0 | nothing: no coin for making a character |
+| The first blow | 0 | – |
+| The Yard | 1 | 1 |
+| The Gate | 1 | – |
+| The Hall | 3 | 2 (and the kits to 5, the shot filled) |
+| The Antechamber | 3 | – |
+| The Warden's fall | 3 | – |
+| The Warden's drop | **5** | 2, the whole of his coin |
+
+On the books: three payments (`journey` 1, `journey` 2, `drop` 2), five made, nothing
+burned. Two who fell him as a party have 1 each of his 2 and leave with 4
+(`gm-ai/tests/party.rs`, the real dungeon offline); of three, the two first in the split's
+order have 1 and the third none (until 2026-12-24 the whole remainder went to the first:
+2, 0, 0).
+
+**What 5 silver buys today.** At the smith one tin or oak part (5), not a thing (a tin
+thing is 5 + 5 + 1). At the forge the forging of found parts: 1 or 2 for the starter's and
+the standard make, 5 on a better mount; the Warden's three parts (iron, ash, basalt) make
+one thing of 85 for 10, which is three more of his kills away. That is the scale's "gear is
+found, earned or forged from found parts in the first days". A healing kit: none, while the
+one stall that sells them asks 10 silver. There is no meal and no other small thing to buy.
+
+### 12.2 Proposed numbers
 
 **Proposed (director to confirm; PLAN.md 12 lists them as open):** 24 inventory slots, 60
 account storage slots, 12 stall slots, 3 s trade cooldown, the 10% party floor and 40% member
@@ -324,7 +519,9 @@ drop tuning, **in the director's scale of 2026-10-03** ("top gear tens of gold; 
 with top stones, near a hundred"): a meal 1 silver; standard gear 20–50 silver; a boss
 component 1–5 gold; a top item 10–30 gold; one fully crafted with a boss shard and two top
 gems 60–100 gold; a 12 h tavern hire 50 silver – 2 gold; a carry 2–10 gold. (Before Phase
-14, in copper: a meal 5 c, gear 2–5 s, a component 10–40 s, a top item 1–3 g.)
+14, in copper: a meal 5 c, gear 2–5 s, a component 10–40 s, a top item 1–3 g.) **12.1
+(2026-12-24) is tighter and wins where the two differ**: the bottom of this scale stands
+(the meal, standard gear, the gold), its top is open with the owner.
 Death-drop in contested zones and housing remain open and are not in this version.
 
 Also proposed: stacking of materials is **not** in v1 (every component is a row and a slot;
@@ -333,6 +530,8 @@ the 120 min contract timeout; the cap on a single coin grant (1 gold before Phas
 gold** with the new scale, `MAX_GRANT` in the hub); no self-hire; one copy
 of an avatar per squad; a recipient who left the zone before its kill is reported forfeits
 (Phase 7).
+
+### 12.3 Review log
 
 **Phase 12 (2026-10-02, PARTY.md)** made trades something two people ask for standing
 together, gave them ends, changed what a member's contribution to a kill is (work, not

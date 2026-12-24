@@ -215,7 +215,7 @@ KITS_ROW="kit ×5  heals 30, used with F"
 purchase() {
   cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say at the stall
 key E
 wait screen stall
@@ -267,7 +267,7 @@ EOS
 purchase_kits() {
   cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say at the stall
 key E
 wait screen stall
@@ -311,7 +311,9 @@ books() { # swords, kits
   echo "$line"
   equal "$(echo "$line" | sed -n 's/.* unsound=\([0-9-]*\).*/\1/p')" 0 "balances that disagree with the ledger, worn items astray"
   equal "$(echo "$line" | sed -n 's/.* worn=\([0-9]*\).*/\1/p')" "$((2 * $1 + $2 - $1))" "items worn"
-  equal "$(echo "$line" | sed -n 's/.* starter=\([0-9]*\).*/\1/p')" "$(($2 * START_PURSE))" "coin the starter kits brought"
+  # (No purse since 2026-12-24, ECONOMY.md 12.1: the audit then names no `starter` coin.)
+  local brought; brought="$(echo "$line" | sed -n 's/.* starter=\([0-9]*\).*/\1/p')"
+  equal "${brought:-0}" "$(($2 * START_PURSE))" "coin the starter kits brought"
   equal "$(echo "$line" | sed -n 's/.* stall_sale=\([0-9]*\).*/\1/p')" "$((($1 + $2) * PRICE))" "coin the keeper was paid"
   local told; told="$(plain "$tmp/town.log" | /usr/bin/grep -a " gear " | /usr/bin/grep -aEc 'dealt=\[40(, 0)+\]' || true)"
   atleast "$told" "$1" "times the zone applied a sword's edge on its own kind (40 per mille of slash)"
@@ -383,7 +385,7 @@ EOS
   #    hands in. The script only says when the screen is ready.
   { echo "$login"; cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say press e
 wait screen stall
 expect "Keeper's stall"

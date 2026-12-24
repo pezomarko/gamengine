@@ -349,8 +349,10 @@ keeper() {
 
 quartermaster() {
   # The quartermaster (MODES.md 11.4): a second stall on the square, stocked with stacks
-  # of rounds and kits at 10 silver each (100 until 2026-12-24: the Yard pays 30, and is to
-  # buy a newcomer a stack or two), three stacks of each kind for its twelve slots. The
+  # of rounds and kits at 10 silver each (100 until 2026-12-24, lowered when the Yard paid 30
+  # so that it bought a newcomer a stack or two; the Yard pays 1 since the owner's scale of
+  # the same day, ECONOMY.md 12.1, where a stack would be a silver: the owner's to decide,
+  # the stalls being his proof of concept), three stacks of each kind for its twelve slots. The
   # buyer's stack takes them up to its cap (30 balls, 64 pistol rounds, 90 carbine rounds,
   # 5 kits); past the cap the buy is refused in words. Handed again whenever it carries
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in

@@ -426,6 +426,29 @@ def altar_stone():
     return Image.composite(grade(out, bright=1.12), out, ImageChops.subtract(lit, cut))
 
 
+def grass():
+    """Rough grass: short blades leaning every way, painted over dark earth in tufts."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (74, 80, 44)), speckle(81, cell=64), 0.5)
+    r = rng(82)
+    for tone, count in (((58, 66, 36), 1500), ((92, 100, 52), 1700), ((120, 124, 66), 700)):
+        layer = Image.new("RGB", (SIDE, SIDE), (0, 0, 0))
+        mask = Image.new("L", (SIDE, SIDE), 0)
+        inks, marks = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
+        for _ in range(count):
+            x, y = r() * SIDE, r() * SIDE
+            dx, dy = (r() - 0.5) * 22, -(8 + r() * 14)
+            shade = 0.85 + 0.3 * r()
+            ink = tuple(min(255, int(c * shade)) for c in tone)
+            # Drawn at its place and one tile over each way, so that it wraps.
+            for ox in (-SIDE, 0, SIDE):
+                for oy in (-SIDE, 0, SIDE):
+                    line = [(x + ox, y + oy), (x + dx + ox, y + dy + oy)]
+                    inks.line(line, fill=ink, width=5)
+                    marks.line(line, fill=255, width=3)
+        base = Image.composite(layer, base, blur(mask.convert("RGB"), 0.8).convert("L"))
+    return base
+
+
 # name, span, source key, what of the source, recipe
 TILES = [
     ("cobble", 128, "village", "T_UnevenBrick", cobble),
@@ -461,6 +484,7 @@ TILES = [
     ("dng_pillar", 128, "village", "T_Brick on end, dark", dng_pillar),
     ("rune_stone", 128, "village", "T_UnevenBrick, dark, fire drawn in its joints", rune_stone),
     ("altar_stone", 128, "village", "T_Brick, pale, a band drawn across it", altar_stone),
+    ("grass", 256, "ours", "drawn by the script", grass),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in
