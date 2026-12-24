@@ -4,6 +4,7 @@
   cargo build --release -p gm-client --features trace
   GM_TRACE_BODIES=walk.trace target/release/gm-client ...
   scripts/dev/walks.py walk.trace [--name PART] [--from SECS] [--to SECS] [--each]
+  scripts/dev/walks.py --own TRACE...
 
 Of what was drawn, for every body (or, by default, for every name in it):
   twitch   turns of more than half a degree taken back within 300 ms, a minute; and the
@@ -16,6 +17,11 @@ Of what was drawn, for every body (or, by default, for every name in it):
            at one steady speed, a minute
   uneven   how far the drawn speed over 50 ms strays from the speed the zone has it at,
            in hundredths of that speed (root of the mean square), while that is steady
+
+--own splits what the own body did on the run: in the open, and within 300 ms of running
+into something (its velocity under 95 hundredths of its full speed). Two runs meet different
+numbers of walls and shoulders, and a touch turns a body whichever way it is drawn: compare
+the open with the open, and the twitches a touch.
 """
 import argparse, bisect, math, sys
 from collections import defaultdict
@@ -66,6 +72,7 @@ class Body:
         self.name, self.t, self.at, self.told, self.yaw = name, [], [], [], []
         self.anim, self.phase, self.speed = [], [], []
         self.zone = []  # (tick, x, y, yaw, anim)
+        self.vel = []
 
 
 def read(path):
@@ -88,6 +95,7 @@ def read(path):
                 b.name = names.get(i, b.name)
                 b.t.append(now); b.at.append((float(f[2]), float(f[3]))); b.told.append(float(f[5]))
                 b.yaw.append(float(f[6])); b.anim.append(int(f[7])); b.phase.append(float(f[8])); b.speed.append(float(f[9]))
+                b.vel.append(math.hypot(float(f[10]), float(f[11])))
         except (ValueError, IndexError):
             continue  # the last line of a client that was stopped
     for i, b in bodies.items(): b.zone = came.get(i, [])
@@ -148,11 +156,37 @@ def measure(b, hz, lo, hi):
     return out
 
 
+def own(paths):
+    print(f"{'the own body on the run':34s} {'open s':>7s} {'twitches':>9s} {'jerk 50th':>10s} {'95th':>6s} {'touches':>8s} {'twitches':>9s}")
+    for path in paths:
+        b = next((b for b in read(path)[0].values() if b.name == "own"), None)
+        ran = sorted(v for v, a in zip(b.vel, b.anim) if a == 1 and v > 150) if b else []
+        if not ran: print(f"{path}: the own body never ran"); continue
+        full = ran[len(ran) // 2]
+        off = [t for t, v, a in zip(b.t, b.vel, b.anim) if a != 1 or v < 0.95 * full]
+        def is_open(t):
+            i = bisect.bisect_left(off, t - 0.3)
+            return i == len(off) or off[i] > t + 0.3
+        free, ys = [is_open(t) for t in b.t], unwrap(b.yaw)
+        gaps = [y - x for x, y in zip(b.t, b.t[1:])]
+        rate = [(ys[i + 1] - ys[i]) / g if g > 0 else 0.0 for i, g in enumerate(gaps)]
+        jerk = sorted(abs(rate[i] - rate[i - 1]) for i in range(1, len(rate)) if free[i] and free[i + 1]) or [float("nan")]
+        found = twitches(b.t, b.yaw); there = sum(map(is_open, found))
+        touches, last = 0, -9.0
+        for t, v, a in zip(b.t, b.vel, b.anim):
+            if a == 1 and v < 0.95 * full:
+                touches += t - last > 0.3; last = t
+        print(f"{path.split('/')[-1]:34s} {sum(g for g, f in zip(gaps, free) if f and g < 0.5):7.1f} {there:9d} {jerk[len(jerk) // 2]:10.0f} "
+              f"{jerk[int(len(jerk) * 0.95)]:6.0f} {touches:8d} {len(found) - there:9d}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("trace"); p.add_argument("--name", default=""); p.add_argument("--each", action="store_true")
+    p.add_argument("trace", nargs="+"); p.add_argument("--own", action="store_true"); p.add_argument("--name", default=""); p.add_argument("--each", action="store_true")
     p.add_argument("--from", dest="lo", type=float, default=0.0); p.add_argument("--to", dest="hi", type=float, default=1e9)
     a = p.parse_args()
+    if a.own: return own(a.trace)
+    a.trace = a.trace[0]
     bodies, frames, hz = read(a.trace)
     if len(frames) < 2: sys.exit("no frames in it")
     seen = [f for f in frames if a.lo <= f <= a.hi]

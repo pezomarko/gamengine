@@ -1327,9 +1327,9 @@ zone had it turn six times. So:
   which rises, is drawn at once.
 
 - **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
-  once the two have been more than 20° apart for a quarter of a second, which is a slide along a
-  wall. A touch of a corner or a shoulder turns the velocity for a tick or two, and the body was
-  swung to the wall and back; and a side-step is one from the frame the key is down.
+  once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
+  a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
+  and back; and a side-step is one from the frame the key is down.
 
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the

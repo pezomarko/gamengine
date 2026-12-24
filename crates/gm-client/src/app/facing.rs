@@ -189,9 +189,10 @@ impl Facing {
 /// or not yet,
 const OFF_COURSE_DEG: f32 = 20.0;
 /// and is believed once it has been so for this long: a slide along a wall is; a brush with a
-/// corner or a shoulder, a tick or two long, is not, nor is the moment a runner's old way
-/// takes to die down after a key was pressed.
-const OFF_COURSE_SECS: f32 = 0.25;
+/// corner or a shoulder is not (0.1 to 0.3 s as measured in the town: believed after 0.25 it
+/// swung the body round just as it was over), nor is the moment a runner's old way takes to
+/// die down after a key was pressed.
+const OFF_COURSE_SECS: f32 = 0.4;
 
 /// The way the own body goes, for its drawing. Everybody else's is read from where they were;
 /// of the own one the client knows where it is steered, at once and whatever it runs into:
@@ -350,7 +351,7 @@ mod tests {
     fn the_own_body_goes_where_it_is_steered_until_it_slides() {
         let ahead = Vec3::X;
         let on = Vec3::X * 300.0;
-        // Held up by a corner for two ticks of a town's, it is still on its way.
+        // Held up by a corner for a few ticks of a town's, it is still on its way.
         let knocked = Vec3::Y * 200.0;
         let mut c = Course::default();
         let mut go = |wish: Vec3, velocity: Vec3, secs: f32| {
@@ -361,11 +362,11 @@ mod tests {
         };
         assert_eq!(go(ahead, on, 0.5), on);
         for _ in 0..4 {
-            assert_eq!(go(ahead, knocked, 0.1), Vec3::X * 200.0);
+            assert_eq!(go(ahead, knocked, 0.3), Vec3::X * 200.0);
             assert_eq!(go(ahead, on, 0.1), on);
         }
         // Along a wall it goes the wall's way, and its own again once it is past it.
-        assert_eq!(go(ahead, knocked, 0.4), knocked);
+        assert_eq!(go(ahead, knocked, 0.6), knocked);
         assert_eq!(go(ahead, on, 0.02), on);
         // A side-step is one from the frame the key is down, not when the run has died down.
         assert_eq!(go(Vec3::Y, on, 0.01), Vec3::Y * 300.0);
