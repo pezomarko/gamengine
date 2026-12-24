@@ -43,7 +43,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             *selected = (*selected).min(rows.len() - 1);
         }
         let mut first = *self.state.scrolls.get(&id).unwrap_or(&0);
-        let hot = r.contains(self.input.cursor);
+        let hot = self.over(r);
         if self.input.pressed && hot {
             self.state.focus = Some(id.clone());
         }
@@ -132,7 +132,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 r.w - 2.0 * s,
                 row_h,
             );
-            let over = rr.contains(self.input.cursor);
+            let over = self.over(rr);
             if over {
                 self.row_over = Some((id.clone(), i));
             }

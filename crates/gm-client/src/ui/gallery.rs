@@ -118,6 +118,50 @@ fn controls<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id) {
     ui.meter(line[0], "", 0.56, "14", theme::STAMINA, Some(0.24));
     ui.pips(line[1].centre_in(line[1].w, 7.0 * s), 2, 5);
     ui.pips(line[2].centre_in(line[2].w, 7.0 * s), 5, 5);
+    ui.steps(
+        &Id::of(base, "steps"),
+        col.take(18.0 * s),
+        &["Who are you?", "How do you play?", "Name"],
+        1,
+    );
+    let lead = Row::new(col.take(30.0 * s), 8.0 * s).split(3);
+    ui.button_lead(&Id::of(base, "next"), lead[0], "Next", None);
+    ui.button_lead(
+        &Id::of(base, "begin"),
+        lead[1],
+        "Begin",
+        Some("Give your character a name first."),
+    );
+    // Content taller than its place, cut to it: the wheel moves it.
+    let list = ui.inset(lead[2]);
+    let places = [
+        "The Yard",
+        "The Gate",
+        "The Hall",
+        "The Antechamber",
+        "The Warden",
+        "The Rite",
+    ];
+    let row = 14.0 * s;
+    ui.scrolled(
+        &Id::of(base, "scrolled"),
+        list,
+        row * places.len() as f32,
+        |ui, view| {
+            for (i, place) in places.iter().enumerate() {
+                let y = view.y + row * i as f32 + s;
+                ui.text(Style::Text, Ink::Bone, view.x + 4.0 * s, y, place);
+            }
+        },
+    );
+    ui.rule(col.take(3.0 * s));
+    let para = col.take(28.0 * s);
+    ui.words(
+        Style::Text,
+        Ink::Dim,
+        Rect::new(para.x, para.y, 240.0 * s, para.h),
+        "Your body and your name are for good; everything else stays free until the rite.",
+    );
 }
 
 fn pictures<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id, tip: bool) {

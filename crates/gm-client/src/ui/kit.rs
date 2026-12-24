@@ -400,11 +400,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             );
             self.note_in(SeenKind::Label, v.note, at, Style::Small);
         }
-        let kind = if off {
-            SeenKind::Label
-        } else {
-            SeenKind::Button
-        };
+        let kind = if off { SeenKind::Label } else { SeenKind::Cell };
         self.note_widget(kind, id, v.name, r, off, false);
         self.ground = was;
         pressed && !off
@@ -575,7 +571,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let mut first = *self.state.scrolls.get(&key).unwrap_or(&0);
         let mut event = ListEvent::None;
         let before = *selected;
-        let hot = r.contains(self.input.cursor);
+        let hot = self.over(r);
         if hot && self.input.pressed {
             self.state.focus = Some(key.clone());
         }
@@ -613,7 +609,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let mut out = Vec::new();
         for i in first..n.min(first + room) {
             let at = Rect::new(r.x, r.y + (i - first) as f32 * row_h, r.w, row_h);
-            if self.input.pressed && at.contains(self.input.cursor) {
+            if self.input.pressed && self.over(at) {
                 *selected = i;
             }
             let on = *selected == i;
@@ -641,15 +637,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// How far the content of `r`, `content_h` high, is scrolled down, in pixels: moved by
     /// the wheel over `r`, kept under the id, shown by a bar at the right edge when the
-    /// content is taller. The canvas does not clip: draw what lies inside (`Ui::rows` does
-    /// that for rows).
+    /// content is taller. It cuts nothing by itself: `Ui::scrolled` does both, `Ui::rows`
+    /// hands out whole rows only.
     pub fn scroll(&mut self, id: &Id, r: Rect, content_h: f32) -> f32 {
         let s = self.scale;
         self.claim(id);
         let key = id.as_str().to_string();
         let most = (content_h - r.h).max(0.0);
         let mut at = *self.state.scrolls.get(&key).unwrap_or(&0) as f32;
-        if r.contains(self.input.cursor) && self.input.wheel != 0.0 {
+        if self.over(r) && self.input.wheel != 0.0 {
             at -= self.input.wheel * 3.0 * self.line();
         }
         at = at.clamp(0.0, most).round();
@@ -663,6 +659,151 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.piece(knob, &["scroll_knob"], EDGE, None);
         }
         at
+    }
+
+    /// Content taller than its place: scrolled by the wheel over `r` (`Ui::scroll`) and cut
+    /// to `r`. `draw` gets where the content now lies in the frame (its top above `r`'s
+    /// when scrolled down; narrower than `r` by the bar when there is one): draw all of
+    /// it from there, what is out of sight is not shown, not pressed and not on the record.
+    pub fn scrolled(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        content_h: f32,
+        draw: impl FnOnce(&mut Self, Rect),
+    ) {
+        let off = self.scroll(id, r, content_h);
+        let bar = if content_h > r.h {
+            6.0 * self.scale
+        } else {
+            0.0
+        };
+        let view = Rect::new(r.x, r.y, r.w - bar, r.h);
+        self.clipped(view, |ui| {
+            draw(ui, Rect::new(view.x, view.y - off, view.w, content_h))
+        });
+    }
+
+    /// The lead button of a screen (Log in, Next, Begin, Play: one a screen): gold, its
+    /// words in `Style::Head` and in ink, an inner line when it has the keyboard. `off`
+    /// is why it cannot be pressed now, said beside it (`tip_on`: rest, hold or focus).
+    /// 30 dots high in the mockups.
+    pub fn button_lead(&mut self, id: &Id, r: Rect, words: &str, off: Option<&str>) -> bool {
+        let s = self.scale;
+        let (mut pressed, mut focused, mut piece) = (false, false, "button_lead_off");
+        if off.is_none() {
+            let (hot, down, press, focus) = self.press(id, r);
+            (pressed, focused) = (press, focus);
+            piece = match (down, hot) {
+                (true, _) => "button_lead_down",
+                (false, true) => "button_lead_hot",
+                _ => "button_lead",
+            };
+        } else {
+            self.claim(id);
+        }
+        self.canvas.layer(LAYER_PLATES);
+        let ground = self.piece(r, &[piece], BUTTON, Some(EDGE));
+        let was = self.set_ground(ground);
+        if focused {
+            // Gold on gold would not show: the line is the words' ink, two dots in.
+            self.outline(r.inset(2.0 * s), theme::ink_of(Ink::Bone, ground));
+        }
+        self.canvas.layer(LAYER_INK);
+        // The off piece is dull gold: its words stay in ink (the off ink is 2 to 1 on it).
+        self.put(Style::Head, Ink::Bone, r, words);
+        self.ground = was;
+        match off {
+            None => self.note_widget(SeenKind::Button, id, words, r, false, false),
+            Some(why) if !why.is_empty() => {
+                self.tip_on(id, r, Side::Above, || vec![(why.to_string(), TEXT)]);
+                let said = format!("{words} (off: {why})");
+                self.note_widget(SeenKind::Label, id, &said, r, true, false);
+            }
+            Some(_) => self.note_widget(SeenKind::Off, id, words, r, true, false),
+        }
+        pressed
+    }
+
+    /// Words in a style and an ink, wrapped at words into `r`: a sentence on a card, a
+    /// description. Each line is on the record; a line that does not fit `r`'s height is
+    /// not drawn and the text counts as cut (`UiState::clipped`: a layout test fails on
+    /// it). Returns the height used. `r.h` of 0: as tall as it needs.
+    pub fn words(&mut self, style: Style, ink: Ink, r: Rect, text: &str) -> f32 {
+        let lines = wrap_measured(text, r.w, |t| self.measure(style, t));
+        let line = self.line_of(style);
+        for (i, l) in lines.iter().enumerate() {
+            let y = r.y + line * i as f32;
+            if r.h > 0.0 && y + line > r.y + r.h + 0.5 {
+                self.clipped.push(text.to_string());
+                return line * i as f32;
+            }
+            self.text(style, ink, r.x, y, l);
+        }
+        line * lines.len() as f32
+    }
+
+    /// A hairline between the parts of a window or a card, in the ground's own line
+    /// colour: along the top of `r` when it is wider than tall, else down its left.
+    pub fn rule(&mut self, r: Rect) {
+        let s = self.scale;
+        let color = match self.ground {
+            Ground::Wood => EDGE,
+            Ground::Paper => theme::palette::PAPER_EDGE,
+        };
+        self.canvas.layer(LAYER_PLATES);
+        if r.w >= r.h {
+            self.canvas.rect(r.x, r.y, r.w, s, color);
+        } else {
+            self.canvas.rect(r.x, r.y, s, r.h, color);
+        }
+        self.canvas.layer(LAYER_INK);
+    }
+
+    /// The steps of a thing done in order (creation's three), across `r`: those before
+    /// `at` done, `at` lit, the rest to come. Not pressed: Back and Next move between
+    /// them. Each is on the record as `<id>.<n>`, the lit one picked.
+    pub fn steps(&mut self, id: &Id, r: Rect, steps: &[&str], at: usize) {
+        self.claim(id);
+        let s = self.scale;
+        // Each step as wide as its words ask, the room shared out by that; words wider
+        // than their share count as cut (a layout test fails on it).
+        let said: Vec<String> = steps
+            .iter()
+            .enumerate()
+            .map(|(i, words)| format!("{} {words}", i + 1))
+            .collect();
+        let needs: Vec<f32> = said
+            .iter()
+            .map(|w| self.measure(Style::Text, w) + 12.0 * s)
+            .collect();
+        let parts = Row::new(r, 2.0 * s).weights(&needs);
+        for (i, (words, part)) in said.iter().zip(parts).enumerate() {
+            if needs[i] - 8.0 * s > part.w {
+                self.clipped.push(words.clone());
+            }
+            // The lit step is gold and carries ink; the others are wood.
+            let (piece, ground, ink) = match i.cmp(&at) {
+                std::cmp::Ordering::Less => ("step_done", Ground::Wood, Ink::Bone),
+                std::cmp::Ordering::Equal => ("step_on", Ground::Paper, Ink::Bone),
+                std::cmp::Ordering::Greater => ("step", Ground::Wood, Ink::Dim),
+            };
+            self.canvas.layer(LAYER_PLATES);
+            let skinned = self
+                .canvas
+                .frame(part.x, part.y, part.w, part.h, piece, s, [1.0; 4]);
+            if !skinned {
+                self.canvas.rect(part.x, part.y, part.w, part.h, WELL);
+                self.outline(part, if i == at { FOCUS } else { EDGE });
+            }
+            self.canvas.layer(LAYER_INK);
+            let was = self.set_ground(if skinned { ground } else { Ground::Wood });
+            self.put(Style::Text, ink, part, words);
+            let step = id.n_of(i);
+            self.ids.push(step.as_str().to_string());
+            self.note_widget(SeenKind::Label, &step, words, part, false, i == at);
+            self.ground = was;
+        }
     }
 
     /// Dim what is behind a card: draw it before the card.

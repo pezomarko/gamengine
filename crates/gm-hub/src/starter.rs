@@ -32,8 +32,8 @@ const OWED: &str = "jsonb_typeof(c.build->'body') = 'number' and c.build->'activ
 /// What a grant reads of the content: the pack's bodies and `[start]`, the items, and
 /// which weapons each mode's hands take (`economy::fits`).
 pub struct Starter<'a> {
-    pack: &'a ContentPack,
-    items: &'a ItemContent,
+    pub(crate) pack: &'a ContentPack,
+    pub(crate) items: &'a ItemContent,
     firearms: Vec<String>,
     shooters: Vec<String>,
 }
@@ -67,7 +67,7 @@ impl<'a> Starter<'a> {
     }
 
     /// Whether the hands of `mode` take `template` in `place`.
-    fn fits(&self, mode: Mode, template: &str, place: Place) -> bool {
+    pub(crate) fn fits(&self, mode: Mode, template: &str, place: Place) -> bool {
         let holding = Holding {
             mode,
             firearms: &self.firearms,
@@ -150,45 +150,65 @@ impl Economy {
         let mut tx = self.begin().await?;
         // The character's row first (ECONOMY.md 5's order), held to the end: whoever
         // asks at the same time waits here and then finds it given.
-        let row = sqlx::query(
-            "select build, starter_at is null as no_kit, starter_fps from characters \
-             where id = $1 for no key update",
-        )
-        .bind(character)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(internal)?
-        .ok_or(EconError::NotFound)?;
-        // The rite, read with the row in hand (its reading above may have waited).
-        let still: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(asked.as_str()))
+        let row = sqlx::query("select build from characters where id = $1 for no key update")
             .bind(character)
-            .fetch_one(&mut *tx)
+            .fetch_optional(&mut *tx)
             .await
-            .map_err(internal)?;
-        if !still {
-            return Ok(Granted::default());
-        }
+            .map_err(internal)?
+            .ok_or(EconError::NotFound)?;
         let build: Build = serde_json::from_value(row.try_get("build").map_err(internal)?)
             .map_err(|e| {
                 tracing::error!(character, "stored build does not parse: {e}");
                 EconError::Internal
             })?;
+        let owed = self.grant_owed(&mut tx, character, starter, &build).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(owed)
+    }
+
+    /// With the character's row held by `tx` and `build` the build on it: whatever it is
+    /// still owed is given and marked, in that transaction (`grant_starter`; and a change
+    /// of build, which holds the row for its own reasons: `hands.rs`). `Full`: the bag has
+    /// no room, nothing was written, and the caller decides what that means.
+    pub(crate) async fn grant_owed(
+        &self,
+        tx: &mut Tx<'_>,
+        character: i64,
+        starter: &Starter<'_>,
+        build: &Build,
+    ) -> Result<Granted, EconError> {
+        // The rite and the flags, read with the row in hand (a reading before the lock
+        // may have waited behind another grant).
+        let asked = format!(
+            "select c.starter_at is null as no_kit, c.starter_fps from characters c \
+             where c.id = $1 and {OWED}"
+        );
+        let Some(row) = sqlx::query(sqlx::AssertSqlSafe(asked.as_str()))
+            .bind(character)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(internal)?
+        else {
+            return Ok(Granted::default());
+        };
         let owed = Granted {
             kit: row.try_get("no_kit").map_err(internal)?,
             fps: build.mode == Mode::Fps
                 && !row.try_get::<bool, _>("starter_fps").map_err(internal)?,
         };
-        self.give(&mut tx, character, starter, &build, owed).await?;
+        if owed == Granted::default() {
+            return Ok(owed);
+        }
+        self.give(tx, character, starter, build, owed).await?;
         sqlx::query(
             "update characters set starter_at = coalesce(starter_at, now()), \
              starter_fps = starter_fps or $2 where id = $1",
         )
         .bind(character)
         .bind(owed.fps)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(internal)?;
-        tx.commit().await.map_err(internal)?;
         info!(
             character,
             kit = owed.kit,
