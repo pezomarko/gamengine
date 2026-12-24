@@ -1173,7 +1173,7 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     run.look(&mut bag, &hub);
     // Whose it is, what the buyer has, each thing with its price, and the one picked
     // beside what the buyer wears, with its price whole.
-    assert!(run.shows("Smith's stall") && run.shows("2 gold 15 silver"));
+    assert!(run.shows("Smith's stall") && run.shows("You have 2 gold 15 silver"));
     assert!(run.shows("#stall.item.sword says \"1 gold 20 silver\""));
     assert!(run.shows("#stall.item.axe says \"5 silver\""));
     assert!(run.shows("Price: 5 silver"));
@@ -1221,7 +1221,7 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     );
     assert_eq!(bag.bought(&hub, 72, Ok(())), None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("Bought. It is in your inventory.") && run.shows("95 silver"));
+    assert!(run.shows("Bought. It is in your inventory.") && run.shows("You have 95 silver"));
     assert!(run.shows("#stall.item.dagger says \"2 gold\""));
     assert!(run.st.find_id("stall.item.axe").is_none());
     // What was bought is gone from the stall: nothing is picked, and Buy is off until
