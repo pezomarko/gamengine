@@ -166,9 +166,10 @@ pub struct Raider {
     pub manner: Manner,
     /// The objective at which `Manner::Once` has pressed its one button.
     pressed: Option<usize>,
-    /// The map's shrines, and the one it is on its way to.
+    /// The map's shrines, and the one it has still to wash at, with the ticks it may yet
+    /// spend walking there.
     pub shrines: Vec<Vec3>,
-    wash: Option<Vec3>,
+    wash: Option<(Vec3, Tick)>,
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
     /// does what it does by itself.
     pub silent: bool,
@@ -361,9 +362,26 @@ impl Raider {
             self.home = Some(me);
             let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
             let far = |at: &Vec3| (*at - objective).length();
-            self.wash = (self.shrines.iter().copied())
+            let shrine = (self.shrines.iter().copied())
                 .filter(|at| takes_part && far(at) < SHRINE_NEAR)
                 .min_by(|a, b| far(a).total_cmp(&far(b)));
+            // (One that a foe kept it from is still owed.)
+            self.wash = shrine.map(|at| (at, s.ticks(WASH_MS))).or(self.wash);
+        }
+        // To the shrine first, unless something is there to fight.
+        if let Some((at, left)) = self.wash
+            && matches!(self.phase, Phase::Advance | Phase::Rest { .. })
+            && !s
+                .bodies
+                .iter()
+                .any(|b| b.alive && hostile(b) && exposed_to(b))
+        {
+            if (me - at).truncate().length() < SHRINE_REACH {
+                self.wash = None;
+                return (self.fighter.idle(s, None), Some(Request::Wash));
+            }
+            self.wash = left.checked_sub(1).map(|left| (at, left));
+            return (self.fighter.go(s, at, SHRINE_REACH * 0.75).0, None);
         }
 
         // Without orders its squad waits for it, so one that does not go in to strike walks
@@ -403,16 +421,6 @@ impl Raider {
                     .bodies
                     .iter()
                     .any(|b| b.alive && hostile(b) && exposed_to(b));
-                if let Some(at) = self.wash.filter(|_| !threat) {
-                    if (me - at).truncate().length() < SHRINE_REACH {
-                        self.wash = None;
-                        return (self.fighter.idle(s, None), Some(Request::Wash));
-                    }
-                    if rested < s.ticks(WASH_MS) as i32 {
-                        return (self.fighter.go(s, at, SHRINE_REACH * 0.75).0, None);
-                    }
-                    self.wash = None;
-                }
                 if threat
                     || rested >= s.ticks(REST_MAX_MS) as i32
                     || (rested >= s.ticks(REST_MIN_MS) as i32 && !wounded)
