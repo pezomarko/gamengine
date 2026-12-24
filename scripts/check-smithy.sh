@@ -189,25 +189,28 @@ say shot by-the-smith
 sleep 2
 key E
 wait screen smithy
-expect "the smith's wares"
-expect "3 g"
-expect "cores"
-expect "gems"
-click "iron  edge 30 of 250  15 s"
-expect "iron  a core, for crafting"
+expect "You have 3 gold"
+expect "Cores"
+expect "Gems"
+expect #smithy.buy off
+expect #smithy.essence off
+click #smithy.shelf.core.core_iron
+expect "The standard. What most things are made of."
+expect "Price 15 silver"
 say shot shop
 sleep 2
-click Buy
-expect "bought iron: it is in the inventory"
-expect "2 g 85 s"
-click "oak  edge 10 of 250  5 s"
-click Buy
-expect "bought oak: it is in the inventory"
-expect "2 g 80 s"
-hover "opal  edge 30 of 250  3 g"
+click #smithy.buy
+expect "Bought: Iron. It is in your inventory."
+expect "You have 2 gold 85 silver"
+click #smithy.shelf.frame.frame_oak
+expect "Price 5 silver"
+click #smithy.buy
+expect "Bought: Oak. It is in your inventory."
+expect "You have 2 gold 80 silver"
+hover #smithy.shelf.gem.gem_opal
 say shot shop-tooltip
 sleep 2
-click Close
+click #smithy.close
 wait screen game
 quit
 EOS
@@ -224,7 +227,8 @@ EOS
   quiet "$tmp/shop.log" "the desktop client, at the shop"
 
   # 5. The forge: at the hearth, E, the two parts in, what they make and the fee read,
-  #    the sword forged, found in the inventory.
+  #    the sword forged, found in the inventory (the second one there: a new soldier
+  #    arrives with a sword, START.md 4).
   place Crafter "$AT_FORGE" || return
   { echo "$login"; cat <<'EOS'
 wait screen game
@@ -233,29 +237,30 @@ say shot at-the-forge
 sleep 2
 key E
 wait screen forge
-expect "2 parts in the inventory"
-expect "core: nothing"
-expect "put a core and a frame in, from the parts beside"
-click "iron  a core, for crafting"
-expect "core: iron"
-expect "a craft needs exactly one core and one frame"
-click "oak  a frame, for crafting"
-expect "frame: oak"
-expect "makes: sword  a weapon, 40 of 250"
-expect "20 s"
+expect "2 parts in your inventory"
+expect #forge.slot.core says "nothing"
+expect #forge.make off
+click #forge.part.core_iron
+expect #forge.slot.core says "Iron"
+expect "A craft needs one core and one mount."
+click #forge.part.frame_oak
+expect #forge.slot.frame says "Oak"
+expect "Makes: Sword"
+expect "Quality 40 of 250"
+expect "Fee 20 silver"
 say shot forge
 sleep 2
-click Forge
-expect "forged: the sword is in the inventory"
-expect "2 g 60 s"
-expect "core: nothing"
+click #forge.make
+expect "Forged: Sword. It is in your inventory."
+expect "You have 2 gold 60 silver"
+expect #forge.slot.core says "nothing"
 say shot forged
 sleep 2
-click Close
+click #forge.close
 wait screen game
 key I
 wait screen inventory
-expect "sword  slash +3.6%"
+wait #bag.item.sword.2
 say shot inventory
 sleep 2
 quit

@@ -937,7 +937,8 @@ The banners and awnings are plain cloth and a dark band: `base.wad` has no red o
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
 walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
 first stood, and never a way that comes within a fighting creature's sight and 64 units
-more (`stroll.rs`). `play.sh` stands its people in the Square: a character that has never
+more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
+elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
 
 ### `gm-tools map check <bsp>...`

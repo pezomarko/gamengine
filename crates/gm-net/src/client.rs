@@ -147,6 +147,8 @@ pub struct ClientState {
     pub own_anims: Vec<(u32, u8)>,
     pub stats: ClientStats,
     synced: bool,
+    /// The own companions (`FromZone::Squad`): bodies the own one walks through.
+    squad: Vec<EntityId>,
     /// The yaw the zone last put the own body down with, until it is taken.
     placed_yaw: Option<f32>,
     /// Server tick until which corrections count as explained by a hit, death or respawn.
@@ -188,6 +190,7 @@ impl ClientState {
             own_anims: Vec::new(),
             stats: ClientStats::default(),
             synced: false,
+            squad: Vec::new(),
             placed_yaw: None,
             explained_until: 0,
             actions: Vec::new(),
@@ -204,6 +207,12 @@ impl ClientState {
     /// frame was sent before the first snapshot.
     pub fn take_placed_yaw(&mut self) -> Option<f32> {
         self.placed_yaw.take()
+    }
+
+    /// The own squad as the zone last told it: the zone lets a commander and its companions
+    /// walk through each other (PROTOCOL.md 7.5), and the prediction must do the same.
+    pub fn set_squad(&mut self, ids: impl IntoIterator<Item = EntityId>) {
+        self.squad = ids.into_iter().collect();
     }
 
     /// Switch to a new build (a respec took effect at the respawn). Only the sheet changes:
@@ -242,7 +251,7 @@ impl ClientState {
             self.frames.clear();
         }
         let dt = self.rate.dt();
-        let solids = self.latest_boxes();
+        let solids = self.solids();
         let composite = Composite {
             world,
             solids: &solids,
@@ -694,7 +703,7 @@ impl ClientState {
 
     /// Re-run the ring from index `from` starting at state `m`; the result is the new mover.
     fn replay_from(&mut self, world: &dyn CollisionWorld, from: usize, mut m: Mover) {
-        let solids = self.latest_boxes();
+        let solids = self.solids();
         let nearby = self.latest_nearby();
         let dt = self.rate.dt();
         let mut sink = Vec::new();
@@ -833,9 +842,19 @@ impl ClientState {
     /// Boxes of living other players at their newest known positions, for predicting
     /// body-blocks: fresher than the render time by the whole interpolation delay.
     pub fn latest_boxes(&self) -> Vec<Aabb> {
+        self.boxes(|_| true)
+    }
+
+    /// The boxes that hold the own body: everybody's but its companions'.
+    fn solids(&self) -> Vec<Aabb> {
+        self.boxes(|id| !self.squad.contains(&id))
+    }
+
+    fn boxes(&self, of: impl Fn(EntityId) -> bool) -> Vec<Aabb> {
         self.tracks
-            .values()
-            .filter(|t| t.removed_at.is_none())
+            .iter()
+            .filter(|(id, t)| t.removed_at.is_none() && of(**id))
+            .map(|(_, t)| t)
             .filter_map(|t| t.samples.back())
             .filter(|(_, e)| e.spawn.kind() == EntityKind::Player && e.flags & flags::ALIVE != 0)
             .map(|(_, e)| Aabb::around(Vec3::from(quant::dequantize_pos3(e.pos)), hull_of(e.flags)))
