@@ -657,11 +657,9 @@ impl App {
                 &mut self.scene.entities,
             );
             // Whose it is, by the shape of a ring at its feet (LOOK.md 13): the own body,
-            // the squad's, the one fought.
+            // the squad's, the one fought or chosen.
             let ring = if body.key == OWN {
                 Some(crate::fx::Ring::Own)
-            } else if self.scene.target_view.is_some_and(|t| t.id == body.key) {
-                Some(crate::fx::Ring::Foe)
             } else if self
                 .online
                 .as_ref()
@@ -669,7 +667,14 @@ impl App {
             {
                 Some(crate::fx::Ring::Ally)
             } else {
-                None
+                self.scene
+                    .target_view
+                    .filter(|t| t.id == body.key)
+                    .map(|t| match t.side {
+                        BodySide::Foe => crate::fx::Ring::Foe,
+                        BodySide::Friend => crate::fx::Ring::Ally,
+                        BodySide::Neutral => crate::fx::Ring::Chosen,
+                    })
             };
             if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
                 crate::fx::side_ring(
@@ -732,7 +737,6 @@ impl App {
     /// and the atlas made for that scale (LOOK.md 2.2), from the frame it is here. Then
     /// the HUD of the game (COMPANIONS.md 6), unless a screen or a bench hides it.
     fn hud_frame(&mut self, vp: Mat4, camera: Vec3, chosen: u8, watching: bool, bench: bool) {
-        self.hud_note_cast();
         let top = self.hud_top();
         let Some(a) = &mut self.active else {
             return;
@@ -825,6 +829,20 @@ impl App {
             camera,
             &mut tags,
         );
+        // What the game says and the chat's plate, as the screens' last frame had them.
+        let over: Vec<ui::Rect> = self
+            .screens
+            .ui
+            .seen
+            .iter()
+            .filter(|seen| {
+                seen.id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str().starts_with("notice."))
+            })
+            .map(|seen| seen.rect)
+            .chain(self.screens.chat.plate)
+            .collect();
         let input = UiInput {
             cursor,
             last_cursor: cursor,
@@ -864,6 +882,7 @@ impl App {
                 },
                 fingers,
                 top,
+                over: &over,
             },
         );
         tags.truncate(bodies);

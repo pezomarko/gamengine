@@ -22,26 +22,30 @@ pub(super) fn name_is_whole<C: ui::Canvas>(ui: &Ui<'_, C>, name: &str) -> bool {
     lines.len() <= 2 && lines.join(" ") == name
 }
 
-/// The words under a cell: the ability's name. A cell not earned yet has one line for
-/// them beside the stage that opens it: the ability's name where that is one line, else
-/// the cell's own (`Signature`), else the table's "Locked"; the tip has the name.
-pub(super) fn cell_words<'c, C: ui::Canvas>(ui: &Ui<'_, C>, cell: &'c HotbarCell) -> &'c str {
-    let room = NAME_ROOM * ui.scale;
-    if !cell.locked() || ui.measure(Style::Small, &cell.name) <= room {
-        return &cell.name;
+/// The words on the foot of a cell not earned yet: where it is earned (`the Yard`), the
+/// place without its article where that does not fit the box, nothing where neither does
+/// (the padlock stands alone, and the tip says it); "Locked" where no stage earns it.
+pub(super) fn cell_note<C: ui::Canvas>(ui: &Ui<'_, C>, cell: &HotbarCell) -> String {
+    if !cell.locked() {
+        return String::new();
     }
-    let own = cell_name(cell.kind);
-    if !own.is_empty() && ui.measure(Style::Small, own) <= room {
-        own
-    } else {
-        w(W::CellstateLocked)
-    }
+    let Some(stage) = &cell.earned_at else {
+        return w(W::CellstateLocked).to_string();
+    };
+    let place = stage_place(stage);
+    let bare = place.split_once(' ').map_or("", |(_, rest)| rest);
+    [place.as_str(), bare]
+        .into_iter()
+        .find(|words| ui.cell_note_fits(CELL * ui.scale, words))
+        .unwrap_or("")
+        .to_string()
 }
 
 /// The hotbar, bottom centre (LOOK.md 3.2): every cell of the kit with its picture (the
 /// kind's glyph until it has one), the cap of its key, its name whole under it; a cell
-/// not earned yet in its place under a padlock, with where it is earned, the next one
-/// lit; the item cells that hold something after them. (Why an item's key used nothing
+/// not earned yet in its place, dark under a padlock with where it is earned, and named as
+/// any other: the ability that will sit in it where that is known, the cell's own name
+/// where it is not; the next one to earn lit; the item cells that hold something after them. (Why an item's key used nothing
 /// is a toast: `App::hud_frame` says it.)
 pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudPlaces) {
     let s = ui.scale;
@@ -49,12 +53,7 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
     // Under a finger small print is the text face; where a name of this bar would be cut
     // in it, the bar's names are all in small print's own face: no name is ever cut.
     let was_touch = ui.touch;
-    if was_touch
-        && !facts
-            .cells
-            .iter()
-            .all(|c| name_is_whole(ui, cell_words(ui, c)))
-    {
+    if was_touch && !facts.cells.iter().all(|c| name_is_whole(ui, &c.name)) {
         ui.touch = false;
     }
     for (i, (cell, r)) in facts.cells.iter().zip(&layout.cells).enumerate() {
@@ -75,11 +74,7 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
             "cooling" | "using" => Some((1.0 - cell.ready, secs.as_str())),
             _ => None,
         };
-        let note = match (&cell.earned_at, cell.locked()) {
-            (Some(stage), true) => stage_place(stage),
-            (None, true) => w(W::CellstateLocked).to_string(),
-            _ => String::new(),
-        };
+        let note = cell_note(ui, cell);
         ui.cell(
             &id,
             r.x,
@@ -89,7 +84,7 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
                 icon: cell.icon.as_deref(),
                 kind: cell.kind,
                 cap: if layout.touch { "" } else { cell.key },
-                name: cell_words(ui, cell),
+                name: &cell.name,
                 note: &note,
                 state,
                 next: cell.next,
