@@ -559,6 +559,34 @@ begins a comment (directly after a note's letter it is a sharp).
 - Python's rounding is kept: a gain in half decibels, a place in 64ths and a tempo are
   rounded a half to even.
 
+### 13.5 The music heard in a run (2026-12-25, package M2)
+
+The real client on stage slot 34 (muted; windowed on the slot's Xvfb, the software GPU), with
+`--sound-dump` and `--sound-trace` (`music` lines: each voice, its bank note, ratio, gains and
+whose; what began, stopped, came in and went out), by a UI script: the title, the town, a fight
+at the training ground and out of it, the dungeon and its gate's fights. The files are the
+teams' `audio/M2/run.wav` (287 s at 22,050 Hz) and `run.tsv`. What played, from the trace, and
+what this page says should (the seconds are the WAV's):
+
+| s | What played | What the page says |
+|---|---|---|
+| 0.15 | `title` from its first tick | 11: the front screens' piece; 15.5: 150 ms after the order |
+| 10.82 | the welcome: the title fades over a second (7.7, `Sound::quiet`) | 7.7 |
+| 10.97 | `valley` from its first tick (the town says it) | 7.1, 11 |
+| 13.47 | the yard engaged at the entry: the round in, the piece 3 dB down | 8.2: the first bar line at least 150 ms away: 2.5 s, bar 1 |
+| 43.70 | the yard reset: the round out over two bars, 14 more of its notes | 8.2 |
+| 59.17 | the dungeon's welcome: the valley fades; `dungeon` from 59.32, two held notes leading in before it | 7.6, 7.7, 5.3 |
+| 82.66, 139.32, 192.66, 252.66 | the gate engaged: the round in | 8.2: bars 7, 24, 40 and 58 of 3.333 s from the piece's first tick |
+| 112.85, 167.03, 225.72 | the gate cleared: the round out | 8.2 |
+
+781 notes, at most 23 of the music's voices at once, none taken, none dropped. The dump's title
+(0.2 to 10 s, before the first click) is `gm-tools music render title --rate 22050` times the
+music's gain (0.49), through the soft clip and 16 bits, to one step: the largest difference
+-90.3 dBFS, its RMS -143.7, the music's -41.4. **Not heard in a run**: a death (the yard's
+sparring masters stop at 9 of 114 health and the dungeon's squad won its gate three times in
+three runs), a sting (no stage opened and no trial passed in them), the choir (no map has a
+holy place yet): their rules are held by the player's tests (`sound::music::tests`).
+
 ## 14. What a gate checks
 
 1. The reader: `test-vector.gms` gives the events of 2.3 and, driven for one sitting, the

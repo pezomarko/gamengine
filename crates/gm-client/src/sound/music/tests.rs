@@ -439,3 +439,35 @@ fn a_zone_left_fades_everything_and_a_round_alone_plays_while_engaged() {
     assert!(said.iter().any(|(_, s)| *s == Said::Began(n("danger-8"))));
     assert!(said.iter().any(|(_, s)| matches!(s, Said::Voice { .. })));
 }
+
+/// MUSIC.md 10.2: with the "No music" box ticked nothing is read and what sounded fades;
+/// unticked, the place's piece begins at its first tick.
+#[test]
+fn the_no_music_box_reads_nothing_and_unticked_the_piece_begins() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 3.0, 512);
+    p.apply(Order::Off(true));
+    let _ = run(&mut p, 0.5, 512);
+    let _ = said(&mut p);
+    let _ = run(&mut p, 5.0, 512);
+    assert_eq!(p.sounding(), 0);
+    assert!(
+        said(&mut p).is_empty(),
+        "nothing is read while it is ticked"
+    );
+    p.apply(Order::Sting(UNLOCK));
+    p.apply(Order::Place {
+        piece: Some(n("city")),
+        round: None,
+    });
+    let _ = run(&mut p, 1.0, 512);
+    assert!(
+        said(&mut p).is_empty(),
+        "no sting, no piece while it is ticked"
+    );
+    let now = p.now();
+    p.apply(Order::Off(false));
+    let _ = run(&mut p, 1.0, 512);
+    assert!(said(&mut p).contains(&(now + p.conductor.ahead, Said::Began(n("city")))));
+}
