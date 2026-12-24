@@ -966,6 +966,24 @@ that every zone's inputs share.
      the list; it has the same answer by the rule now. Tested with both turnings on an
      upright line, a level one and one at a slant with a corner on it
      (`a_point_on_the_line_two_zones_share_is_in_one_of_them_whichever_way_they_turn`).
+  2. The review's other findings, where they are written: a piece's bounds' face (F1), a
+     sweep to a far place (F3), pieces far from a sweep (F4), the oracle and the point (F8)
+     and the tile that has not come (F6, the architect's decision) in 4; a spire's apex
+     (F2), the manifest's checks on bytes (F7), the indices and the caps (F9) in 14; what
+     the pin rests on (F10) in 15. No fix moved a byte of the built land (the pair's pin
+     holds) or a bit of an answer that was right (`tests/bits.rs`).
+  3. What changed for who builds on gm-land: `LandDir::world_of` tells its world the
+     land's tiles, so a world of some tiles is walled where the others will come; a maker of
+     a `LandWorld` from `Parts` of some of a land's tiles calls `with_listed` with the
+     manifest's. `file::MAX_BODY_BYTES` is `file::max_body_bytes(cells)`;
+     `FileError::BodyLength` carries the tile's cells and cap; a tile read through the
+     manifest, and a land written, name only paints and models the land has.
+  4. Open, for the architect: F11 (the land check's flood steps only between floors) waits
+     for the second tester's walk; F12's notes stand as the review wrote them (a hole's
+     diagonal corner under the pad's level; `&W` does not forward `point_contents`; long
+     sight lines through a wood); pieces want buckets past some fifty (4); a reader that
+     fetches wants the tile's hash in its address (14); the tiles that have not come cost a
+     client's sweep a search (4).
 
 ## 14. The land on disk
 
@@ -1309,6 +1327,18 @@ hand): the land's hash and each of its 1,485 files' length and FNV-1a 64.
 `land build pair --check` and the generator's test rebuild the land and compare. Built twice
 into two directories, every file is the same bytes (WL3 log 21). Like `disk.rs`'s pin, it
 holds on the machines whose sine rounds as this one's (solids at a yaw, 2.2).
+
+**What the pin rests on (2026-12-24, review RW1, F10; accepted by the architect as a known
+condition).** The generator and `gm_land::make` call the platform's f64 `sin`, `cos`,
+`sin_cos`, `atan2`, `atan` and `hypot` and round what they give to quarter units, so the
+land's bytes, and with them the hash a zone tells its clients, are those of this C library
+(glibc on x86-64, which picks a variant of some of them by the processor's features). The
+pin holds on the machines that build the land today, this one and CI's (`land build pair
+--check`); it need not hold on a Mac, on Windows or with another C library, and a pin that
+moves there says so loudly. Nothing else of the machine is on the generator's path (no
+hashed container, thread or clock), and the collider asks none of these functions
+(`tests/exact.rs`; `tests/bits.rs` pins its answers from whole numbers alone). The cure
+when it first bites: the `libm` crate's software functions for these calls.
 
 **Measured** (the release build, Ryzen 9 9950X, load 15.3 from the other teams' builds at
 21:45 on 2026-12-24; WL3 logs 18 to 21): the pair's build 2.0 s (1.8 s at load 4.7); 1,485
