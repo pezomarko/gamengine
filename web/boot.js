@@ -391,6 +391,10 @@ fullscreen.addEventListener("click", enterFullscreen);
 if (!coarse) field("corner").prepend(fullscreen);
 
 (async () => {
+  // The words, the build and the site's settings are asked for at once: the words are one
+  // more file than the page had, and cost the first frame nothing this way.
+  const picking = pickBuild();
+  const settings = config();
   try {
     await readWords();
   } catch (e) {
@@ -404,13 +408,13 @@ if (!coarse) field("corner").prepend(fullscreen);
     // Offline play needs no transport; say what is missing only when it is needed.
     console.log("GM-NOTE no WebTransport in this browser");
   }
-  const build = await pickBuild();
+  const build = await picking;
   if (!build) {
     console.warn("neither WebGPU nor WebGL2");
     say(T("ui.web.no_draw"), true);
     return;
   }
-  const cfg = await config();
+  const cfg = await settings;
   const options = { hub: cfg.hub || "", "hub-cert": cfg.hub_cert_sha256 || "" };
   for (const key of LINK_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
   if (cfg.dev === true) for (const key of DEV_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
