@@ -1001,8 +1001,9 @@ The pictures are this project's (LICENSES.md).
 `abilities.toml` names a picture with `icon = "ab_<key>"`, `items.toml` with `icon =
 "it_<key>"`; a status takes `icons/status_<name>.png` when the file is there.
 
-**The polish of 2026-12-24** (after the first sheets were played): thirteen painted again
-and two statuses drawn again, each judged at 38 dots beside its neighbours.
+**The polish of 2026-12-24** (after the first sheets were played): twelve painted again,
+the bow placed, two statuses drawn again and the six elements unframed, each judged at 38
+dots beside its neighbours.
 
 - *Tail Wind* is a white wing with speed lines (it was a spear in ribbons of wind, mistaken
   for *Gust*'s curl). *Pommel Strike* is a sword with the star of the blow at its pommel (it
