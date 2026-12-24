@@ -41,7 +41,7 @@ const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
 
 /// The scene's edges, where the sky begins.
 const EDGE: f32 = 1408.0;
-const SOUTH: f32 = -1408.0;
+const SOUTH: f32 = -1216.0;
 const NORTH: f32 = 1152.0;
 const SKY: f32 = 1024.0;
 const DEEP: f32 = -16.0;
@@ -72,7 +72,7 @@ const WALK: ([f32; 3], [f32; 3], f32) = ([56.0, -960.0, 62.0], [24.0, -540.0, 72
 const WALK_VIEW: (f32, f32, f32) = (94.5, -6.0, 1.3);
 
 /// The pines: x, y, how large.
-const PINES: [(f32, f32, f32); 12] = [
+const PINES: [(f32, f32, f32); 10] = [
     (-430.0, -430.0, 1.0),
     (430.0, -420.0, 1.1),
     (-400.0, 130.0, 1.0),
@@ -82,8 +82,6 @@ const PINES: [(f32, f32, f32); 12] = [
     (720.0, 280.0, 1.25),
     (930.0, -120.0, 1.3),
     (700.0, -200.0, 1.0),
-    (-1130.0, 300.0, 1.4),
-    (1180.0, 240.0, 1.4),
     (-620.0, -250.0, 0.9),
 ];
 
@@ -136,13 +134,13 @@ fn land(m: &mut Map) {
         block(m, mins, maxs, tex::SKY);
     }
     for (x0, x1, tex, scale) in [
-        (-EDGE, -512.0, tex::GRASS, 6.0),
+        (-EDGE, -512.0, tex::GRASS, 8.0),
         (-512.0, -120.0, tex::GRASS, 2.0),
         (-120.0, -96.0, tex::VERGE, 2.0),
         (-96.0, 96.0, tex::ROAD, 1.5),
         (96.0, 120.0, tex::VERGE, 2.0),
         (120.0, 512.0, tex::GRASS, 2.0),
-        (512.0, EDGE, tex::GRASS, 6.0),
+        (512.0, EDGE, tex::GRASS, 8.0),
     ] {
         m.box_scaled([x0, SOUTH, DEEP], [x1, WALL_Y, 0.0], tex, scale);
     }
@@ -161,7 +159,7 @@ fn gate(m: &mut Map) {
             2.0,
         );
         m.detail(|m| {
-            for i in 0..8 {
+            for i in 0..7 {
                 let (a, b) = span(
                     FLANK + 40.0 + 128.0 * i as f32,
                     FLANK + 104.0 + 128.0 * i as f32,
@@ -343,11 +341,15 @@ fn pines(m: &mut Map, things: &Things) {
         let model = ["pine_a", "pine_b"][i % 2];
         things.put(m, model, [x, y, 0.0], 47.0 * i as f32, k);
         stand_in(m, |m| {
-            for (r, z0, z1) in [
+            // Those far off have two tiers of branches, not three.
+            let tiers = [
                 (74.0, 44.0, 150.0),
                 (56.0, 104.0, 200.0),
                 (38.0, 160.0, 250.0),
-            ] {
+            ];
+            let far = [(78.0, 44.0, 170.0), (50.0, 130.0, 250.0)];
+            let tiers: &[(f32, f32, f32)] = if k >= 1.2 { &far } else { &tiers };
+            for &(r, z0, z1) in tiers {
                 let (r, z0, z1) = ((r * k).round(), (z0 * k).round(), (z1 * k).round());
                 let ([x0, y0], [x1, y1]) = ([x - r, y - r], [x + r, y + r]);
                 m.pyramid([x0, y0], [x1, y1], z0, z1, tex::GRASS, tex::GRASS);

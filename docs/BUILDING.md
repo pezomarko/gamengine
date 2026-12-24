@@ -970,7 +970,7 @@ south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays the
   and the stage's face, and leaves the ground to the blue dome. Behind the gate it would be
   a disc under the game's name, and the wall a black shape.
 - **It is small on purpose**: a browser fetches it before its first frame. Far ground is
-  drawn six times as large (`Map::box_scaled`: fewer faces, coarser light), and what is
+  drawn eight times as large (`Map::box_scaled`: fewer faces, coarser light), and what is
   behind the wall is only what shows over it.
 
 ### `gm-tools map check <bsp>...`
