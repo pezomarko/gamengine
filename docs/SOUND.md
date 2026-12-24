@@ -32,9 +32,10 @@ Code follows this document; a change to either goes in one commit.
    waits for it. In the browser the frame thread only creates source nodes. A sound that
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
-5. **Old-school.** 22,050 Hz, twenty patches, thirty-two voices: what a 1998 engine did,
-   done on purpose. Nothing here is a music system. Which patch an ability's beat plays, at
-   what pitch and gain, is content since 2026-12-24 (2.1); the patches stay code.
+5. **Old-school.** 22,050 Hz, a few dozen patches (twenty in v1, thirty-seven since
+   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing
+   here is a music system. Which patch an ability's beat plays, at what pitch and gain, is
+   content since 2026-12-24 (2.1); the patches stay code.
 
 ## 2. How a sound is made
 
@@ -49,8 +50,14 @@ once at start:
   same every time);
 - a pitch: a frequency, with an optional **sweep** to another frequency over the part's
   length (exponential: a multiply a sample), and an optional vibrato (rate, depth);
-- an envelope: attack, hold, decay to −60 dB, in milliseconds; a patch is as long as its
-  longest part;
+- an envelope: attack, hold, decay to −60 dB, in milliseconds, from the part's **start**
+  (since 2026-12-24, FEEL.md 9's AP7a: when the part begins after the patch does, in
+  milliseconds, 0 when a part does not say; a fire's crackle is short bursts laid over its
+  roar). Everything of a part runs on its own clock from its start, its sweeps, vibrato and
+  filter too, so a part with a start is the same part moved, sample for sample (a test holds
+  it). A one-shot is as long as its latest part's start and envelope, each a whole number
+  of samples; a loop's parts begin with it. Rejected: a patch format of its own for bursts
+  (a start on a part says it in one field);
 - a filter: a two-pole state-variable low-, band- or high-pass with a resonance and a
   cutoff that may sweep too;
 - a gain per part; the sum is normalised to a peak of **0.8 times the patch's level**
@@ -89,10 +96,96 @@ over the whole loop (a gust, a swell) with whole numbers of periods so that they
 | `murmur` (loop) | 0.4 | noise band-passed around 600 Hz, swelling: a crowd | 3.6 s |
 | `drone` (loop) | 0.5 | three saws at 55, 55.5 and 110 Hz, low-passed at 200 Hz | 3.6 s |
 
-Rendered, the patches take **1,228,060 bytes** of memory (the three loops are 952,560 of
-it); a budget of 2 MiB is set (8). A test renders every patch and checks its length,
-that its peak is 0.8 of its level, that it is finite and not silent, that a loop's join
-is no larger a step than any inside it, and the pinned hashes.
+The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a sound set names
+by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
+bane lifting), written part for part, field for field, from their designers' tables (the
+team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). No set names them yet: a kit's sets come
+with the cues that play them.
+
+| Patch | Level | Made of | Length |
+|---|---|---|---|
+| `fire_charge` | 0.6 | a cast gathering: noise band-passed 420 → 1,500 Hz and low-passed 260 → 520 Hz, swelling over 300 ms, a sine 70 → 110 Hz under them, and five crackles of high-passed noise, 9 ms each, at 35, 95, 150, 225 and 290 ms | 340 ms |
+| `fire_release` | 0.8 | a bolt let go, a cone bursting: a sine 150 → 60 Hz, noise band-passed 1,800 → 450 Hz and low-passed 1,200 → 300 Hz, a click, crackles at 60 and 120 ms | 218 ms |
+| `fire_impact` | 0.9 | fire landing: a sine 160 → 45 Hz, noise low-passed 2,400 → 450 Hz and band-passed 900 → 300 Hz, a hiss rising 2,000 → 2,800 Hz, crackles at 25, 70, 130 and 200 ms | 287 ms |
+| `fire_out` | 0.5 | fire put out: noise high-passed 1,800 → 700 Hz and band-passed 1,000 → 350 Hz | 197 ms |
+| `blunt_swing` | 0.45 | a stick through the air: noise band-passed 380 → 1,300 Hz, a sine 92 → 62 Hz | 135 ms |
+| `blunt_hit` | 0.85 | a blunt blow landing: a sine 165 → 70 Hz, noise low-passed 1,400 → 450 Hz, a short band of noise at 1,100 Hz, a triangle 480 → 320 Hz (wood's knock) | 107 ms |
+| `boon_land` | 0.45 | a boon lands (pitched up, a bane lifts): a triangle 520 → 1,040 Hz with a 7 Hz vibrato, a sine 1,040 → 2,080 Hz, a breath of high noise | 315 ms |
+| `boon_end` | 0.35 | a boon ends: a triangle 1,040 → 620 Hz, a sine 2,080 → 1,240 Hz | 233 ms |
+| `silence_land` | 0.7 | a bell with a hand over it: sines at 233, 597 and 1,071 Hz low-passed 2,400 → 260 Hz, a sine 150 → 75 Hz, noise low-passed 700 → 200 Hz | 264 ms |
+| `slash_swing` | 0.5 | a blade through the air: noise band-passed 700 → 4,000 Hz (at the filter's top, 3,675 Hz, for its last 6 ms), a sine 2,200 → 1,400 Hz, a hiss as it starts | 130 ms |
+| `slash_hit` | 0.85 | a blade into a body: a bite of high noise, sines at 2,200 and 3,400 Hz, a sine 140 → 90 Hz, noise low-passed 1,800 → 500 Hz | 122.5 ms |
+| `pierce_hit` | 0.8 | a point into a body: a click, a sine 420 → 260 Hz, noise band-passed 900 → 400 Hz, a sine 120 → 80 Hz | 48.5 ms |
+| `shield_wood` | 0.8 | a shield's planks struck: a triangle 180 → 150 Hz, a sine 410 → 380 Hz, noise band-passed 900 → 500 Hz and low-passed 400 → 300 Hz | 114.5 ms |
+| `shield_iron` | 0.6 | a shield's boss and rim: sines at 920, 1,475 and 2,290 Hz low-passed 3,000 → 1,200 Hz, a click | 142.5 ms |
+| `gunshot` | 1.0 | the musket: a crack of high-passed noise, noise low-passed 1,200 → 200 Hz, a sine 75 → 38 Hz, noise band-passed 600 → 250 Hz | 396 ms |
+| `ram` | 0.5 | a stroke of the ramrod: noise band-passed 2,500 → 1,800 Hz, and from 125 ms a tap of high noise and a sine 1,300 → 1,100 Hz | 167.5 ms |
+| `crack` | 0.55 | armour broken: a snap of high noise, sines at 3,150, 4,470 and 5,800 Hz, a sine 2,400 → 900 Hz | 61.3 ms |
+
+Rendered, the twenty of v1 took **1,228,060 bytes** of memory as floats (the three loops
+952,560 of it), the thirty-seven take **1,517,252** (the seventeen 289,192); a budget of
+2 MiB is set (8). A test renders every patch and checks its length, that its peak is 0.8
+of its level, that it is finite and not silent, that a loop's join is no larger a step
+than any inside it, and the pinned hashes.
+
+**Held in 16 bits natively** (since 2026-12-24, FEEL.md 9's AP7a, decided by the architect:
+it is what lets eight bodies' sounds and the land's air fit the 2 MiB). Rendering stays in
+floats and the pins hash the float render, the same in every build. What the native mixer
+holds is each sample rounded to the nearest of 65,535 steps (−32,767 to 32,767 for −1 to
+1), clipped at the ends, and converted back as it is mixed (`mixer::hold`, `sample_of`):
+**758,626 bytes** for the thirty-seven, half the floats. A browser keeps its floats, which
+are its own audio memory (5). The 16 bits change a sample by at most half a step; under
+each patch's own level the change is (the RMS of the change against the patch's RMS and its
+peak; a test holds every patch 70 dB or more under its RMS, and every sample within half a
+step):
+
+| Patch | Bytes held (16 bits) | RMS (dBFS) | 16 bits under its RMS | under its peak |
+|---|---|---|---|---|
+| `step_a` | 2,646 | −25.6 | 75.5 dB | 91.2 dB |
+| `step_b` | 2,646 | −26.0 | 74.9 dB | 91.0 dB |
+| `land` | 5,292 | −18.8 | 82.3 dB | 94.7 dB |
+| `dash` | 11,026 | −23.8 | 77.3 dB | 93.2 dB |
+| `swing` | 7,056 | −23.9 | 77.2 dB | 93.1 dB |
+| `hit` | 4,896 | −17.6 | 83.7 dB | 97.3 dB |
+| `stagger` | 7,982 | −16.7 | 84.4 dB | 99.2 dB |
+| `parry` | 8,048 | −26.6 | 74.4 dB | 96.0 dB |
+| `cast` | 13,230 | −14.9 | 86.3 dB | 93.2 dB |
+| `launch` | 4,410 | −19.0 | 82.0 dB | 91.1 dB |
+| `impact` | 5,688 | −20.4 | 80.8 dB | 97.3 dB |
+| `burst` | 17,420 | −12.1 | 89.1 dB | 99.2 dB |
+| `hurt` | 6,616 | −18.7 | 82.5 dB | 96.1 dB |
+| `death` | 26,460 | −16.2 | 85.0 dB | 99.2 dB |
+| `click` | 662 | −28.3 | 72.9 dB | 85.3 dB |
+| `blip` | 2,206 | −25.1 | 75.8 dB | 86.9 dB |
+| `chime` | 11,466 | −18.3 | 82.9 dB | 91.3 dB |
+| `wind` | 158,760 | −21.2 | 79.9 dB | 93.1 dB |
+| `murmur` | 158,760 | −24.5 | 76.6 dB | 91.2 dB |
+| `drone` | 158,760 | −18.7 | 82.4 dB | 93.2 dB |
+| `fire_charge` | 14,994 | −21.3 | 79.8 dB | 94.7 dB |
+| `fire_release` | 9,614 | −22.3 | 78.9 dB | 97.3 dB |
+| `fire_impact` | 12,656 | −23.0 | 78.1 dB | 98.3 dB |
+| `fire_out` | 8,688 | −22.9 | 78.1 dB | 93.1 dB |
+| `blunt_swing` | 5,954 | −23.4 | 77.6 dB | 92.2 dB |
+| `blunt_hit` | 4,718 | −20.2 | 80.8 dB | 97.7 dB |
+| `boon_land` | 13,892 | −22.3 | 78.8 dB | 92.2 dB |
+| `boon_end` | 10,276 | −25.0 | 76.1 dB | 90.0 dB |
+| `silence_land` | 11,642 | −21.6 | 79.5 dB | 96.1 dB |
+| `slash_swing` | 5,734 | −25.2 | 75.8 dB | 93.0 dB |
+| `slash_hit` | 5,402 | −24.8 | 76.5 dB | 97.9 dB |
+| `pierce_hit` | 2,138 | −21.0 | 80.1 dB | 97.2 dB |
+| `shield_wood` | 5,050 | −23.2 | 77.8 dB | 97.2 dB |
+| `shield_iron` | 6,284 | −26.6 | 74.6 dB | 94.9 dB |
+| `gunshot` | 17,464 | −23.9 | 77.2 dB | 99.2 dB |
+| `ram` | 7,386 | −28.8 | 72.4 dB | 93.2 dB |
+| `crack` | 2,704 | −28.7 | 72.8 dB | 94.3 dB |
+
+The change is a noise of a step's size: its RMS is −101 dBFS whatever the patch, so a
+quieter patch has it nearer (`ram`, `crack` and `click`, the quietest, 72.4 to 72.9 dB
+under). The designers measured it at 93 to 99 dB under the peak for the Soldier's eight
+(here 93.0 to 99.2) and the land's air at 74 to 85 dB under its own patches. Rejected
+(the architect's): rendering and pinning at 16 bits (the pins would differ between the
+builds that hold floats and those that do not); raising the 2 MiB line (the land's air and
+six more kits are still to come).
 
 ### 2.1 Sound sets: which patch a beat plays (2026-12-24, FEEL.md 4)
 
@@ -181,8 +274,10 @@ Which ability a beat is of:
 - another body's bolt or area: what its owner last acted (its last non-zero `acting`: the
   cast it came from), read when its first sample is; the own body's: its kit's slot (`def`),
   and an area a bolt made (`def` 0) the own body's last shot's;
-- the own body's actions: their kit's slot, exact; its drawn bolt's end, its last shot's
-  (`Effects::fly` does not say which bolt ended); its parry's word, its kit's guard;
+- the own body's actions: their kit's slot, exact; its drawn bolt's end, its own shot's,
+  exact (`Effects::fly` hands each end with the client tick that let its bolt go; until
+  2026-12-24, AP7a, it was the last shot's, wrong when two bolts of two abilities were in
+  the air); its parry's word, its kit's guard;
 - the zone's word of a hit: the striker's, the own hand's last action or another's last
   `acting` (`Hit` names no ability: A1 3.3's W1, not taken).
 
@@ -418,7 +513,7 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 |---|---|---|
 | bytes of WebGPU wasm this phase adds | 40 KiB | of the 71,334 left (1); the measured delta is in 11 |
 | bytes of the native binary this phase adds | 300 KiB | `cpal` with ALSA, and the mixer |
-| rendered patches in memory | 2 MiB | 2 |
+| rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,517,252 bytes today, beside the line) | 2 MiB | 2 (758,626 bytes today) |
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |
@@ -582,3 +677,15 @@ before the gate's click at 3 s are counted and dropped: 114–190), steals a cha
 of them, and the context is `running`; the analyser's loudest RMS 0.076–0.156.
 
 **Tests.** 88 in the client (23 of them the sound's).
+
+**2026-12-24, the first two kits' patches** (FEEL.md 9's AP7a; another machine: AMD Ryzen 9
+9950X, 32 threads, GTX 1070 Ti, other teams' jobs on it, the load beside each number). **37
+patches, 758,626 bytes** held natively in 16 bits (1,517,252 as floats, what a browser
+holds), rendered in 9.6 to 11.0 ms (five runs of the memory test, which builds `gm_model` at
+opt-level 2; load 11) and 11.3 ms (release, load 27 to 33). Their hash, `0xe22d1cdc4c14eeba`,
+is the native build's and both browser builds' (`check-sound.sh --browser`, load 17 to 12):
+WebGPU started 661 cues and WebGL 749, none stolen; the native fight's block 22.0 µs mean a
+512 frames, the walk's 13.3. Sizes, the native client built alone and the browser builds raw
+and packed (brotli 11): from 681b6f0c (11,697,136; 1,968,201 and 656,436; 3,948,458 and
+1,222,217) the package adds 5,168 bytes natively, 4,051 (2,114 packed) to WebGPU and 4,053
+(2,620 packed) to WebGL; the seventeen's tables are 3,858 and 3,851 of it.

@@ -5,12 +5,40 @@
 //! thread never waits for the device, and the device never waits for the frame.
 //!
 //! Rendering allocates nothing: the voices are a fixed array and the patches are read
-//! through a shared slice.
+//! through a shared slice. The patches are held in 16 bits (SOUND.md 2, since 2026-12-24):
+//! half the memory of the floats they are rendered to, converted back as they are mixed.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use super::synth::{Cue, RATE};
+
+/// The steps of a sample held in 16 bits: 65,535 of them, from -32,767 to 32,767, the
+/// float render's -1 to 1.
+const STEPS: f32 = 32_767.0;
+/// A held sample back to the float it stands for.
+const UNSTEP: f32 = 1.0 / STEPS;
+
+/// A patch's samples as the native mixer holds them (SOUND.md 2): each of the float render
+/// rounded to the nearest of the 65,535 steps, clipped at the ends. (The pins hash the float
+/// render, the same in every build; a browser keeps the floats.)
+pub fn hold(render: &[f32]) -> Vec<i16> {
+    render
+        .iter()
+        .map(|s| (s * STEPS).round().clamp(-STEPS, STEPS) as i16)
+        .collect()
+}
+
+/// Every patch held, in `Cue`'s order.
+pub fn hold_all(rendered: &[Vec<f32>]) -> Vec<Vec<i16>> {
+    rendered.iter().map(|p| hold(p)).collect()
+}
+
+/// A held sample, as the mixer plays it at a whole cursor (`sample_of`).
+#[cfg(test)]
+pub fn unheld(s: i16) -> f32 {
+    s as f32 * UNSTEP
+}
 
 pub const VOICES: usize = 32;
 pub const LOOP_SLOTS: usize = 2;
@@ -122,7 +150,7 @@ const EMPTY: LoopSlot = LoopSlot {
 };
 
 pub struct Mixer {
-    patches: Arc<Vec<Vec<f32>>>,
+    patches: Arc<Vec<Vec<i16>>>,
     voices: [Voice; VOICES],
     loops: [LoopSlot; LOOP_SLOTS],
     master: f32,
@@ -133,19 +161,21 @@ pub struct Mixer {
     declick_fall: f32,
 }
 
-/// A voice's sample now, interpolated; `None` when it is over.
-fn sample_of(p: &[f32], cursor: f32) -> Option<f32> {
+/// A voice's sample now, interpolated between two held samples and converted back (at a
+/// whole cursor, the held sample's own float); `None` when it is over.
+fn sample_of(p: &[i16], cursor: f32) -> Option<f32> {
     let i = cursor as usize;
     if i + 1 >= p.len() {
         return None;
     }
     let frac = cursor - i as f32;
-    Some(p[i] * (1.0 - frac) + p[i + 1] * frac)
+    Some((p[i] as f32 * (1.0 - frac) + p[i + 1] as f32 * frac) * UNSTEP)
 }
 
 impl Mixer {
-    /// `patches`: every patch rendered, in `Cue`'s order (`synth::render_all`).
-    pub fn new(patches: Arc<Vec<Vec<f32>>>, out_rate: u32) -> Mixer {
+    /// `patches`: every patch rendered and held, in `Cue`'s order
+    /// (`hold_all(&synth::render_all())`).
+    pub fn new(patches: Arc<Vec<Vec<i16>>>, out_rate: u32) -> Mixer {
         Mixer {
             patches,
             voices: [SILENT; VOICES],
@@ -267,7 +297,7 @@ impl Mixer {
                 let i = slot.cursor as usize % n;
                 let j = (i + 1) % n;
                 let frac = slot.cursor - slot.cursor.floor();
-                let s = p[i] * (1.0 - frac) + p[j] * frac;
+                let s = (p[i] as f32 * (1.0 - frac) + p[j] as f32 * frac) * UNSTEP;
                 l += s * slot.gain;
                 r += s * slot.gain;
                 slot.cursor += self.step;
@@ -341,7 +371,10 @@ mod tests {
     static GLOBAL: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
 
     fn mixer(rate: u32) -> (Mixer, Queue) {
-        (Mixer::new(Arc::new(render_all()), rate), Queue::default())
+        (
+            Mixer::new(Arc::new(hold_all(&render_all())), rate),
+            Queue::default(),
+        )
     }
 
     fn rms(out: &[f32]) -> f32 {

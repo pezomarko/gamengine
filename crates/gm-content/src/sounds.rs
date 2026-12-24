@@ -583,11 +583,12 @@ caught = { patch = "impact", pitch = 1.2, vary = 0.05, gain = 0.6, most = 3 }
 
     #[test]
     fn an_unknown_patch_is_refused_by_its_set_and_beat() {
+        // (`fire_charge` until it was made, AP7a: a name no patch will have.)
         refused(
-            "[[set]]\nkey = \"firebolt\"\ncast = { patch = \"fire_charge\" }\n",
+            "[[set]]\nkey = \"firebolt\"\ncast = { patch = \"not_a_patch\" }\n",
             None,
             "set firebolt, beat cast",
-            "patch `fire_charge` is none of the synthesiser's",
+            "patch `not_a_patch` is none of the synthesiser's",
         );
     }
 
