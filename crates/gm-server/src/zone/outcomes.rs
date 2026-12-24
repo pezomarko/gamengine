@@ -259,7 +259,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             id,
-            None,
         );
         if let Some((name, team, model)) = wears {
             let body = self.zone.player(id).and_then(|p| p.body());

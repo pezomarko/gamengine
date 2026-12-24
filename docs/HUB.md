@@ -436,6 +436,10 @@ it does not know goes on to the next: one stream, one notice.
   the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
   any other refusal is final.
 
+- **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
+  `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
+  the stall, so that a zone shows who minds it and with what. Read when the stall opens
+  and when the zone loads its market, not again while it stands.
 - **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
   migration 0022, 2026-12-23). Decided by the director that day: **a character is bound
   when it has the trial `rite`, and nothing else says so** (no flag: the arena's

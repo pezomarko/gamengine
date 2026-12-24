@@ -298,7 +298,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             body,
-            None,
         );
         // What the reading opens that the body did not have (START.md 5), bits of
         // `opens`: told as facts once the kit is fitted, below.
@@ -365,7 +364,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             body,
-            None,
         );
         if look != before {
             info!(character, body, held = look.held, "look");

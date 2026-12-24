@@ -602,6 +602,8 @@ impl Hud {
         color: [f32; 4],
         text: &str,
     ) -> f32 {
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::words::drew(text);
         let f = self.face(face);
         let unknown = f.glyphs.get(&'?').copied();
         let glyphs: Vec<Glyph> = text

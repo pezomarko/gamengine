@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey};
+use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -3399,11 +3399,14 @@ impl Economy {
             String,
             serde_json::Value,
             Option<(Vec<u8>, i16)>,
+            [String; PLACES],
         )>,
         EconError,
     > {
         let rows = sqlx::query(
-            "select s.id, s.tile_x, s.tile_y, s.owner_character, c.name, c.build, m.hash, m.frame \
+            "select s.id, s.tile_x, s.tile_y, s.owner_character, c.name, c.build, m.hash, m.frame, \
+             (select coalesce(jsonb_object_agg(w.slot, i.template), '{}') from worn w \
+              join items i on i.id = w.item_id where w.character_id = c.id) as worn \
              from stalls s join characters c on c.id = s.owner_character \
              left join models m on m.hash = c.model and m.status = 'active' \
              where s.zone = $1 and ($2::bigint is null or s.id = $2) order by s.id",
@@ -3417,6 +3420,8 @@ impl Economy {
             .map(|r| {
                 let hash: Option<Vec<u8>> = r.try_get("hash").map_err(internal)?;
                 let frame: Option<i16> = r.try_get("frame").map_err(internal)?;
+                let by_place: serde_json::Value = r.try_get("worn").map_err(internal)?;
+                let worn = PLACE_NAMES.map(|p| by_place[p].as_str().unwrap_or("").to_string());
                 Ok((
                     r.try_get("id").map_err(internal)?,
                     r.try_get("tile_x").map_err(internal)?,
@@ -3425,6 +3430,7 @@ impl Economy {
                     r.try_get("name").map_err(internal)?,
                     r.try_get("build").map_err(internal)?,
                     hash.zip(frame),
+                    worn,
                 ))
             })
             .collect()
