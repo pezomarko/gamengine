@@ -6,6 +6,9 @@ use gm_core::vocab::ArchetypeFrame;
 
 use super::*;
 
+#[path = "bodies.rs"]
+mod bodies;
+
 const FEET: f32 = 24.0;
 const FAR: f32 = 2048.0;
 
@@ -136,8 +139,10 @@ fn probe() {
             let mut n = 0;
             let mut bad = std::collections::BTreeMap::new();
             let mut first = String::new();
+            let mut worst = (0.0f32, String::new());
             let mut posts = std::collections::BTreeMap::new();
             let mut steps: Vec<f32> = Vec::new();
+            let mut level = 0.0f32;
             for frame in FRAMES {
                 let mut p = -89.0f32;
                 while p <= 89.0 {
@@ -154,8 +159,21 @@ fn probe() {
                         let o = shot.eye - k.head;
                         let (f, r) = yaw_vectors(k.yaw);
                         let v = Vec3::new(o.dot(f), o.dot(r), o.z);
-                        if let Some(l) = last {
-                            steps.push((v - l).length());
+                        if let Some(l) = last.filter(|_| i > 30) {
+                            let d: f32 = (v - l).length();
+                            if d > worst.0 {
+                                worst = (
+                                    d,
+                                    format!(
+                                        "{frame:?} yaw {} pitch {p:.0} {l:.0} to {v:.0} post {:?} at {:.0} out {:.2}",
+                                        k.yaw, rig.post, rig.at, rig.out
+                                    ),
+                                );
+                            }
+                            steps.push(d);
+                            if (-46.0..61.0).contains(&p) {
+                                level = level.max(d);
+                            }
                         }
                         last = Some(v);
                         n += 1;
@@ -179,12 +197,13 @@ fn probe() {
             steps.sort_by(f32::total_cmp);
             let q = |f: f32| steps[((steps.len() - 1) as f32 * f) as usize];
             println!(
-                "{:16} {:?} n {n} bad {bad:?} {first}\n      posts {posts:?} step p50 {:.2} p99 {:.2} max {:.2}",
+                "{:16} {:?} n {n} bad {bad:?} {first}\n      posts {posts:?} step p50 {:.2} p99 {:.2} max {:.2} level {level:.2} {}",
                 s.name,
                 follow,
                 q(0.5),
                 q(0.99),
-                q(1.0)
+                q(1.0),
+                worst.1
             );
         }
     }

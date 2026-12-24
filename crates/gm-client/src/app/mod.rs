@@ -14,7 +14,7 @@ use glam::{Mat4, Vec2, Vec3};
 use gm_bsp::Bsp;
 use gm_core::build::{ContentPack, Sheet};
 use gm_core::collide::{Aabb, sweep_boxes};
-use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
+use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
 use gm_core::sim::{Input as SimInput, buttons, view_dir};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};

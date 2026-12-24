@@ -34,10 +34,10 @@ const CLEAR_SIDE: f32 = 0.8;
 const CLEAR_TOP: f32 = 5.0;
 /// The whole boom is drawn in within this many seconds of a wall that is coming, and let
 /// out again at the slower pace.
-const IN_SECS: f32 = 0.15;
+const IN_SECS: f32 = 0.2;
 const OUT_SECS: f32 = 0.22;
 /// How far ahead the eye looks along its own turn and the body's walk, seconds.
-const AHEAD_SECS: [f32; 3] = [0.05, 0.10, 0.15];
+const AHEAD_SECS: [f32; 4] = [0.05, 0.10, 0.15, 0.20];
 /// The post moves over to its new place at this pace (a time constant), and goes back to
 /// the style's own once that has had room for `BACK_SECS`.
 const POST_SECS: f32 = 0.06;
@@ -95,27 +95,32 @@ enum Post {
     Over,
     Left,
     Front,
+    Behind,
 }
 
 impl Post {
     /// From the head: ahead, to the right, up.
     fn at(self, crown: f32) -> Vec3 {
+        // Over the shoulder, and over the crown of the tall: the eye may pass there.
+        let rise = RISE.max(crown + 2.0);
         match self {
-            Post::Right => Vec3::new(0.0, SIDE, RISE),
-            Post::Left => Vec3::new(0.0, -SIDE, RISE),
+            Post::Right => Vec3::new(0.0, SIDE, rise),
+            Post::Left => Vec3::new(0.0, -SIDE, rise),
             Post::Over => Vec3::new(0.0, 0.0, crown + OVER),
             Post::Front => Vec3::new(AHEAD, 0.0, 4.0),
+            Post::Behind => Vec3::new(-AHEAD, 0.0, 4.0),
         }
     }
 }
 
 impl Follow {
     /// The posts in the order they are tried.
-    fn posts(self) -> [Post; 4] {
-        match self {
-            Follow::Shoulder => [Post::Right, Post::Over, Post::Left, Post::Front],
-            Follow::Orbit(_) => [Post::Over, Post::Right, Post::Left, Post::Front],
-        }
+    fn posts(self) -> [Post; 5] {
+        let (first, second) = match self {
+            Follow::Shoulder => (Post::Right, Post::Over),
+            Follow::Orbit(_) => (Post::Over, Post::Right),
+        };
+        [first, second, Post::Left, Post::Front, Post::Behind]
     }
 }
 
@@ -190,22 +195,38 @@ struct Rates {
     walk: Vec3,
 }
 
-/// The free length of `by` for the lens swept along it from `from`.
-fn sweep(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> f32 {
+/// The free length of `by` for the lens swept along it from `from`, and the face that
+/// ends it.
+fn sweep(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> (f32, Vec3) {
     let whole = by.length();
-    let mut free = 1.0f32;
+    let (mut free, mut face) = (1.0f32, Vec3::ZERO);
     for p in lens {
         let tr = world.trace(Hull::Point, from + *p, from + *p + by);
         if tr.start_solid {
-            return 0.0;
+            return (0.0, Vec3::ZERO);
         }
-        free = free.min(tr.fraction);
+        if tr.fraction < free {
+            (free, face) = (tr.fraction, tr.plane_normal);
+        }
     }
     if free < 1.0 {
-        (free * whole - SKIN).max(0.0)
+        ((free * whole - SKIN).max(0.0), face)
     } else {
-        whole
+        (whole, face)
     }
+}
+
+/// Where the lens gets to from `from` by `by`, along a wall it meets and not only to it.
+fn slide(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> Vec3 {
+    let dir = by.normalize_or_zero();
+    let (far, face) = sweep(world, lens, from, by);
+    let at = from + dir * far;
+    let rest = by - dir * far;
+    let along = rest - face * rest.dot(face);
+    if face == Vec3::ZERO || along.length_squared() < 0.01 {
+        return at;
+    }
+    at + along.normalize_or_zero() * sweep(world, lens, at, along).0
 }
 
 fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {
@@ -237,8 +258,9 @@ struct Stand {
     foot: Vec3,
     dir: Vec3,
     whole: f32,
-    /// How long the boom may be here.
+    /// How long the boom may be here, and between which lengths it would end in the body.
     free: f32,
+    body: Option<(f32, f32)>,
 }
 
 impl Stand {
@@ -259,27 +281,30 @@ impl Stand {
         // Out to the side, then up: a low ceiling costs height and not the side.
         let (ahead, right) = yaw_vectors(seat.yaw);
         let out = ahead * at.x + right * at.y;
-        let far = sweep(world, &lens, head, out);
-        let mut foot = head + out.normalize_or_zero() * far;
-        foot.z += sweep(world, &lens, foot, Vec3::Z * at.z);
+        let mut foot = slide(world, &lens, head, out);
+        foot.z += sweep(world, &lens, foot, Vec3::Z * at.z).0;
         let boom = seat.boom(at);
         let (whole, dir) = (boom.length(), boom.normalize_or_zero());
-        let mut free = sweep(world, &lens, foot, boom);
-        match through(foot, dir, seat.body(side, top)) {
-            Some((enter, leave)) if free < leave => {
-                if enter < 0.0 {
-                    return None;
-                }
-                free = free.min(enter);
+        let mut free = sweep(world, &lens, foot, boom).0;
+        let body = through(foot, dir, seat.body(side, top));
+        if let Some((enter, leave)) = body
+            && free < leave
+        {
+            if enter < 0.0 {
+                return None;
             }
-            _ => {}
+            free = free.min(enter);
         }
-        // Something thin between the head and the eye, beside the boom: in front of it.
-        if !clear(world, head, foot + dir * free) {
+        // Something thin beside the boom, before the head or in the lens: in front of it.
+        let sees = |far: f32| {
+            let eye = foot + dir * far;
+            clear(world, head, eye) && lens[1..].iter().all(|p| clear(world, eye, eye + *p))
+        };
+        if !sees(free) {
             let (mut near, mut far) = (0.0, free);
             for _ in 0..7 {
                 let mid = (near + far) * 0.5;
-                if clear(world, head, foot + dir * mid) {
+                if sees(mid) {
                     near = mid;
                 } else {
                     far = mid;
@@ -293,6 +318,7 @@ impl Stand {
             dir,
             whole,
             free,
+            body,
         })
     }
 
@@ -301,8 +327,18 @@ impl Stand {
         self.free / self.whole.max(1.0)
     }
 
+    /// The eye with this share of the boom out: before the body or behind it, whichever is
+    /// nearer, where that would be in it.
     fn eye(&self, share: f32) -> Vec3 {
-        self.foot + self.dir * (share * self.whole).min(self.free)
+        let mut far = (share * self.whole).min(self.free);
+        if let Some((enter, leave)) = self.body
+            && far > enter
+            && far < leave
+        {
+            let before = enter > 0.0 && (far - enter < leave - far || self.free < leave);
+            far = if before { enter } else { leave };
+        }
+        self.foot + self.dir * far
     }
 }
 
@@ -389,12 +425,12 @@ impl Rig {
     /// The post: the first of the style's with room now and a moment from now. One that is
     /// in use stays until a better one has had room for a while.
     fn choose(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32, fresh: bool) {
-        let soon = seat.then(world, &self.rates, AHEAD_SECS[1]);
+        let soon = [AHEAD_SECS[1], AHEAD_SECS[3]].map(|s| seat.then(world, &self.rates, s));
         let has = |s: &Seat, p: Post| Stand::new(world, s, p.at(s.crown), GROWN).is_some();
         let posts = seat.follow.posts();
         let first = posts
             .into_iter()
-            .find(|p| has(seat, *p) && has(&soon, *p))
+            .find(|p| has(seat, *p) && soon.iter().all(|s| has(s, *p)))
             .or_else(|| posts.into_iter().find(|p| has(seat, *p)));
         let first = first.unwrap_or(Post::Front);
         let place = |p: Post| posts.iter().position(|q| *q == p);
@@ -467,10 +503,6 @@ impl Rig {
         let good = |eye: Vec3, head: Vec3| !seat.in_body(eye) && clear(world, head, eye);
         if let Some(stand) = Stand::new(world, seat, self.at, (0.0, 0.0)) {
             let eye = stand.eye(self.out);
-            if good(eye, stand.head) {
-                return eye;
-            }
-            let eye = stand.eye(1.0);
             if good(eye, stand.head) {
                 return eye;
             }
