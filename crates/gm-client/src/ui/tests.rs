@@ -7,6 +7,11 @@ pub struct Recorder {
     pub size: (f32, f32),
     pub rects: Vec<(Rect, [f32; 4])>,
     pub texts: Vec<(f32, f32, String)>,
+    /// Every text with its colour and how many rects were drawn before it: what it stands
+    /// on is worked out from those (`contrasts`).
+    pub inks: Vec<(usize, f32, f32, [f32; 4], String)>,
+    /// The bundle's faces (`with_bundle`): the real metrics, not the built-in face's.
+    pub faces: Option<gm_model::atlas::Atlas>,
 }
 
 impl Recorder {
@@ -20,9 +25,13 @@ impl Recorder {
 
 /// The frame sizes a screen must be whole in: a small laptop, the common ones, 4K,
 /// and the gate's own small window.
-pub const SIZES: [(f32, f32); 5] = [
+pub const SIZES: [(f32, f32); 7] = [
     (640.0, 360.0),
     (1024.0, 600.0),
+    // 1280×720: 640×360 dots at scale 2, the smallest frame the redesign is drawn for.
+    (1280.0, 720.0),
+    // A phone at touch scale 3 is 780×360 dots; at scale 2 that is this frame.
+    (1560.0, 720.0),
     (1366.0, 768.0),
     (1920.0, 1080.0),
     (3840.0, 2160.0),
@@ -132,8 +141,143 @@ impl Canvas for Recorder {
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
         self.rects.push((Rect::new(x, y, w, h), color));
     }
-    fn text(&mut self, x: f32, y: f32, _scale: f32, _color: [f32; 4], text: &str) {
+    /// With the bundle, a piece of the skin is there: what the words on it stand on is
+    /// its middle texel (in linear light, as the canvas samples it), tinted.
+    fn frame(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        piece: &str,
+        _scale: f32,
+        color: [f32; 4],
+    ) -> bool {
+        let Some(fill) = self.faces.as_ref().and_then(|a| {
+            let cell = a.piece(piece)?.cell;
+            let (tx, ty) = (cell.x + cell.w / 2, cell.y + cell.h / 2);
+            let at = (ty as usize * a.w as usize + tx as usize) * 4;
+            let t = a.texels.get(at..at + 4)?;
+            let linear = |v: u8| {
+                let v = v as f32 / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            Some([
+                linear(t[0]) * color[0],
+                linear(t[1]) * color[1],
+                linear(t[2]) * color[2],
+                t[3] as f32 / 255.0 * color[3],
+            ])
+        }) else {
+            return false;
+        };
+        self.rects.push((Rect::new(x, y, w, h), fill));
+        true
+    }
+    fn image(&mut self, _x: f32, _y: f32, _w: f32, _h: f32, piece: &str, _c: [f32; 4]) -> bool {
+        self.faces
+            .as_ref()
+            .is_some_and(|a| a.piece(piece).is_some())
+    }
+    fn icon(&mut self, _x: f32, _y: f32, _side: f32, key: &str, _c: [f32; 4]) -> bool {
+        self.faces.as_ref().is_some_and(|a| a.icon(key).is_some())
+    }
+    fn text(&mut self, x: f32, y: f32, _scale: f32, color: [f32; 4], text: &str) {
         self.texts.push((x, y, text.to_string()));
+        self.inks
+            .push((self.rects.len(), x, y, color, text.to_string()));
+    }
+    fn has_face(&self, face: FaceId) -> bool {
+        match &self.faces {
+            Some(a) => a.faces.contains_key(&(face as u8)),
+            None => face == FaceId::Small,
+        }
+    }
+    fn metrics(&self, face: FaceId) -> (f32, f32) {
+        match self.faces.as_ref().and_then(|a| a.faces.get(&(face as u8))) {
+            Some(f) => (f.line_height as f32, f.ascent as f32),
+            None => (GLYPH_H + 2.0, GLYPH_H),
+        }
+    }
+    fn width_in(&self, face: FaceId, scale: f32, text: &str) -> f32 {
+        match self.faces.as_ref().and_then(|a| a.faces.get(&(face as u8))) {
+            Some(f) => {
+                let unknown = f.glyphs.get(&'?');
+                let parts: u32 = text
+                    .chars()
+                    .map(|c| f.glyphs.get(&c).or(unknown).map_or(0, |g| g.advance as u32))
+                    .sum();
+                parts as f32 * scale / gm_model::atlas::ADVANCE_PARTS
+            }
+            None => font::text_width(scale, text),
+        }
+    }
+}
+
+impl Recorder {
+    /// A recorder with the faces of the committed bundle (`assets/built/content/ui.gma`):
+    /// widths and line heights are then the ones a player's client lays out with.
+    pub fn with_bundle(w: f32, h: f32) -> Recorder {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/content/ui.gma"
+        );
+        let bytes = std::fs::read(path).expect("the committed atlas");
+        Recorder {
+            faces: Some(gm_model::atlas::Atlas::decode(&bytes).expect("the atlas reads")),
+            ..Recorder::new(w, h)
+        }
+    }
+}
+
+/// The contrast of two opaque colours (WCAG's ratio, 1 to 21).
+pub fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
+    // The interface's colours are in linear light already (the palette's, the canvas's):
+    // the luminance is their weighted sum, with no curve to undo.
+    let lum = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let (la, lb) = (lum(a), lum(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// The brightest sky the game has, in linear light: what shows through a plate that is
+/// not opaque.
+pub const SKY: [f32; 3] = [0.25, 0.72, 0.92];
+
+/// Every text a frame drew with its contrast against what it stood on: the rects drawn
+/// before it that hold its top left corner, laid over the sky in their order. (Pieces of
+/// the skin are not in a recorder: the fallback's flat plates stand in for them.)
+pub fn contrasts(canvas: &Recorder) -> Vec<(String, f32)> {
+    canvas
+        .inks
+        .iter()
+        .map(|(before, x, y, color, text)| {
+            let mut under = SKY;
+            for (r, c) in &canvas.rects[..*before] {
+                if r.contains((*x, *y)) {
+                    for i in 0..3 {
+                        under[i] = c[i] * c[3] + under[i] * (1.0 - c[3]);
+                    }
+                }
+            }
+            let ink = [0, 1, 2].map(|i| color[i] * color[3] + under[i] * (1.0 - color[3]));
+            (text.clone(), contrast(ink, under))
+        })
+        .collect()
+}
+
+/// No text of the frame, but those `but` names, is under `least` in contrast (4.5 is the
+/// rule for the redesigned screens; a screen in today's colours does not pass yet where
+/// it writes in `OFF`).
+pub fn assert_contrast(canvas: &Recorder, screen: &str, least: f32, but: &[&str]) {
+    for (text, ratio) in contrasts(canvas) {
+        assert!(
+            ratio >= least || but.contains(&text.as_str()),
+            "{screen}: {text:?} has a contrast of {ratio:.2}, under {least}"
+        );
     }
 }
 
@@ -809,4 +953,434 @@ fn the_record_says_id_words_style_ground_and_state() {
     );
     assert!(dump.contains("#t.style.classic Check picked"), "{dump}");
     assert!(state.duplicate_ids.is_empty());
+}
+
+// ---- the kit (CLIENT.md 3, UI-01b) ----
+
+fn press_at(at: (f32, f32)) -> UiInput {
+    UiInput {
+        cursor: at,
+        last_cursor: at,
+        pressed: true,
+        released: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn rows_grids_and_cuts_hand_out_what_they_were_given() {
+    let area = Rect::new(10.0, 20.0, 300.0, 40.0);
+    let mut row = Row::new(area, 10.0);
+    assert_eq!(row.take(50.0), Rect::new(10.0, 20.0, 50.0, 40.0));
+    assert_eq!(row.take_right(40.0), Rect::new(270.0, 20.0, 40.0, 40.0));
+    assert_eq!(row.rest(), Rect::new(70.0, 20.0, 190.0, 40.0));
+    let parts = row.weights(&[2.0, 1.0]);
+    assert_eq!(
+        (parts[0].x, parts[0].w, parts[1].x, parts[1].w),
+        (70.0, 120.0, 200.0, 60.0)
+    );
+    assert_eq!(Row::new(area, 0.0).split(3).len(), 3);
+    let grid = Grid::new(area, 3, (36.0, 36.0), 2.0);
+    assert_eq!(grid.cell(4), Rect::new(48.0, 58.0, 36.0, 36.0));
+    assert_eq!(grid.height(7), 3.0 * 36.0 + 2.0 * 2.0);
+    let mut r = area;
+    assert_eq!(r.cut_top(10.0), Rect::new(10.0, 20.0, 300.0, 10.0));
+    assert_eq!(r.cut_bottom(5.0), Rect::new(10.0, 55.0, 300.0, 5.0));
+    assert_eq!(r.cut_left(100.0).w, 100.0);
+    assert_eq!(r, Rect::new(110.0, 30.0, 200.0, 25.0));
+    assert_eq!(
+        area.centre_in(100.0, 20.0),
+        Rect::new(110.0, 30.0, 100.0, 20.0)
+    );
+    let mut col = Column::new(area, 2.0);
+    assert_eq!(col.take_bottom(10.0), Rect::new(10.0, 50.0, 300.0, 10.0));
+    assert_eq!(col.rows(2, 8.0)[1], Rect::new(10.0, 30.0, 300.0, 8.0));
+}
+
+#[test]
+fn a_dry_run_measures_what_would_be_drawn_and_leaves_no_trace() {
+    let mut state = UiState::default();
+    let input = press_at((20.0, 20.0));
+    let mut pressed_dry = true;
+    let mut reach = (0.0, 0.0);
+    one_frame(&mut state, &input, |ui| {
+        reach = ui.dry_run(|dry| {
+            pressed_dry = dry.button(id!("t.dry"), Rect::new(0.0, 0.0, 120.0, 40.0), "Go");
+            dry.text(Style::Head, Ink::Bone, 0.0, 60.0, "a line under it");
+        });
+    });
+    assert!(!pressed_dry, "no input reaches a dry run");
+    assert!(reach.0 >= 120.0 && reach.1 > 60.0, "{reach:?}");
+    assert!(state.find_id("t.dry").is_none() && !state.shows("a line under it"));
+}
+
+#[test]
+fn a_window_has_tabs_a_close_button_and_takes_escape() {
+    let mut state = UiState::default();
+    let r = Rect::new(100.0, 60.0, 800.0, 500.0);
+    let tabs = [("me", "Me"), ("gear", "Gear")];
+    let mut tab = 0;
+    let mut out = None;
+    one_frame(&mut state, &UiInput::default(), |ui| {
+        out = Some(ui.window(&id!("t.win"), r, (Style::Head, "Vesna"), &tabs, &mut tab));
+    });
+    let win = out.unwrap();
+    assert!(!win.closed && win.inner.y > r.y && win.inner.h > 0.0);
+    assert!(state.shows("#t.win.tab.me picked") && state.shows("#t.win.close on"));
+    let gear = state.find("#t.win.tab.gear").unwrap().rect.centre();
+    one_frame(&mut state, &press_at(gear), |ui| {
+        ui.window(&id!("t.win"), r, (Style::Head, "Vesna"), &tabs, &mut tab);
+    });
+    assert_eq!(tab, 1);
+    one_frame(&mut state, &keys(&[Key::Escape]), |ui| {
+        out = Some(ui.window(&id!("t.win"), r, (Style::Head, "Vesna"), &tabs, &mut tab));
+    });
+    assert!(out.unwrap().closed);
+}
+
+#[test]
+fn a_stepper_steps_and_a_segmented_choice_picks_by_mouse_and_keys() {
+    let mut state = UiState::default();
+    let at = Rect::new(40.0, 40.0, 160.0, 44.0);
+    let seg = Rect::new(40.0, 120.0, 400.0, 44.0);
+    let options = [
+        ("action", "Action"),
+        ("classic", "Classic"),
+        ("first", "First person"),
+    ];
+    let mut step = 0;
+    let mut which = 0;
+    let draw = |state: &mut UiState, input: &UiInput, step: &mut i32, which: &mut usize| {
+        one_frame(state, input, |ui| {
+            *step = ui.stepper(&id!("t.pts"), at, "14", None, Some("every point is placed"));
+            ui.segmented(&id!("t.style"), seg, &options, which);
+        });
+    };
+    draw(&mut state, &UiInput::default(), &mut step, &mut which);
+    assert!(state.shows("#t.pts.plus off") && state.shows("#t.pts says \"14\""));
+    let minus = state.find("#t.pts.minus").unwrap().rect.centre();
+    draw(&mut state, &press_at(minus), &mut step, &mut which);
+    assert_eq!(step, -1);
+    let classic = state.find("#t.style.classic").unwrap().rect.centre();
+    draw(&mut state, &press_at(classic), &mut step, &mut which);
+    assert_eq!((step, which), (0, 1));
+    // By the keyboard: the focus is on Classic after the click; Tab goes on, Enter picks.
+    draw(&mut state, &keys(&[Key::Tab]), &mut step, &mut which);
+    assert_eq!(state.focus(), Some("t.style.first"));
+    draw(&mut state, &keys(&[Key::Enter]), &mut step, &mut which);
+    assert_eq!(which, 2);
+    assert!(state.shows("#t.style.first picked") && state.duplicate_ids.is_empty());
+}
+
+/// The skin's rule (LOOK.md 2): the words on a piece stand on the piece. A key cap is
+/// paper on wood, so its letter is ink; on a card the cap is the dark one and the letter
+/// bone. And a finger's device reads small print in the text face.
+#[test]
+fn a_key_cap_carries_its_own_ink_and_small_print_is_text_on_touch() {
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "caps", 200.0);
+    ui.keycap(100.0, 100.0, "E");
+    let on_paper = ui.paper(Rect::new(300.0, 100.0, 300.0, 200.0));
+    ui.keycap(on_paper.x, on_paper.y, "Q");
+    let (small, text) = (
+        ui.measure(Style::Small, "Guard"),
+        ui.measure(Style::Text, "Guard"),
+    );
+    assert!(small < text, "small print is smaller at a desk");
+    ui.touch = true;
+    assert_eq!(ui.measure(Style::Small, "Guard"), text);
+    assert_eq!(ui.line_of(Style::Small), ui.line_of(Style::Text));
+    ui.end();
+    let ink = |cap: &str| canvas.inks.iter().find(|i| i.4 == cap).expect("the cap").3;
+    assert_eq!(ink("E"), theme::ink_of(Ink::Bone, Ground::Paper));
+    assert_eq!(ink("Q"), theme::ink_of(Ink::Bone, Ground::Wood));
+    assert_contrast(&canvas, "caps", 4.5, &[]);
+    let least = contrasts(&canvas).iter().map(|c| c.1).fold(21.0, f32::min);
+    assert!(
+        least > 4.5 && least < 21.0,
+        "the caps were measured: {least}"
+    );
+}
+
+#[test]
+fn a_cell_says_its_name_whole_and_a_locked_one_is_not_pressed() {
+    let mut state = UiState::default();
+    let ready = CellView {
+        icon: None,
+        kind: "signature",
+        cap: "5",
+        name: "Seal of Silence",
+        note: "",
+        state: IconState::Ready,
+        next: false,
+        cooling: None,
+        count: None,
+    };
+    let locked = CellView {
+        name: "Sweep",
+        note: "the Yard",
+        state: IconState::Locked,
+        next: true,
+        ..ready
+    };
+    let (mut a, mut b) = (false, false);
+    let draw = |state: &mut UiState, input: &UiInput, a: &mut bool, b: &mut bool| {
+        one_frame(state, input, |ui| {
+            *a = ui.cell(&id!("t.cell.0"), 100.0, 100.0, 88.0, &ready);
+            *b = ui.cell(&id!("t.cell.1"), 220.0, 100.0, 88.0, &locked);
+        });
+    };
+    draw(&mut state, &press_at((140.0, 140.0)), &mut a, &mut b);
+    assert!(a && !b);
+    draw(&mut state, &press_at((260.0, 140.0)), &mut a, &mut b);
+    assert!(!a && !b, "a locked cell takes no press");
+    assert!(state.shows("#t.cell.1 off") && state.shows("the Yard"));
+    assert!(
+        state.shows_image("kind/signature"),
+        "no picture: the kind's glyph, not the name"
+    );
+    assert!(state.clipped.is_empty());
+}
+
+#[test]
+fn a_tip_stands_beside_its_subject_and_is_raised_by_rest_and_by_focus() {
+    let mut state = UiState::default();
+    let subject = Rect::new(1100.0, 600.0, 120.0, 40.0);
+    let lines = || {
+        vec![
+            ("Sell".to_string(), TEXT),
+            ("You sell from your own stall.".to_string(), FAINT),
+        ]
+    };
+    let draw = |state: &mut UiState, input: &UiInput| {
+        one_frame(state, input, |ui| {
+            ui.button(id!("t.sell"), subject, "Sell");
+            ui.tip_on(&id!("t.sell"), subject, Side::Right, lines);
+        });
+    };
+    let over = |time: f32| UiInput {
+        cursor: subject.centre(),
+        last_cursor: subject.centre(),
+        time,
+        ..Default::default()
+    };
+    draw(&mut state, &over(1.0));
+    assert!(
+        !state.shows("tooltip:"),
+        "not before the pointer has rested"
+    );
+    draw(&mut state, &over(1.2));
+    let tip = state
+        .seen
+        .iter()
+        .find(|s| s.text.starts_with("tooltip: Sell"))
+        .expect("a tip")
+        .rect;
+    // No room to the right of a subject at the frame's edge: it goes to the other side,
+    // inside the frame, and never over what it explains.
+    assert!(
+        tip.x + tip.w <= subject.x && tip.x >= 0.0 && tip.y + tip.h <= 720.0,
+        "{tip:?}"
+    );
+    // Away, then with the keyboard on it.
+    draw(&mut state, &UiInput::default());
+    assert!(!state.shows("tooltip:"));
+    draw(&mut state, &keys(&[Key::Tab]));
+    draw(&mut state, &UiInput::default());
+    assert!(state.shows("tooltip: Sell"), "the focus raises it too");
+}
+
+#[test]
+fn the_keyboard_reaches_pictures_grids_and_slots() {
+    let mut state = UiState::default();
+    let things: Vec<SlotThing> = (0..5)
+        .map(|i| SlotThing {
+            id: 10 + i,
+            name: format!("thing {i}"),
+            key: format!("k{i}"),
+            ..Default::default()
+        })
+        .collect();
+    let mut picked: Option<i64> = None;
+    let mut fire = false;
+    let mut event = ListEvent::None;
+    let tip = |_: &SlotThing| -> TipLines { vec![("a thing".to_string(), TEXT)] };
+    let draw = |state: &mut UiState,
+                input: &UiInput,
+                picked: &mut Option<i64>,
+                fire: &mut bool,
+                event: &mut ListEvent| {
+        one_frame(state, input, |ui| {
+            if ui.picture_box(
+                id!("t.fire"),
+                Rect::new(20.0, 20.0, 80.0, 110.0),
+                "elem_fire",
+                "Fire",
+                *fire,
+                None,
+                &Vec::new,
+            ) {
+                *fire = !*fire;
+            }
+            *event = ui.grid(
+                id!("t.item"),
+                Rect::new(20.0, 160.0, 240.0, 160.0),
+                "things",
+                3,
+                6,
+                &things,
+                picked,
+                0.0,
+                &tip,
+            );
+            ui.drop_slot(
+                id!("t.slot"),
+                Rect::new(320.0, 160.0, 72.0, 72.0),
+                "weapon",
+                things.first(),
+                &tip,
+            );
+        });
+    };
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(state.focus(), Some("t.fire"));
+    draw(
+        &mut state,
+        &keys(&[Key::Enter]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert!(fire, "Enter picks the picture that has the keyboard");
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(state.focus(), Some("t.item"));
+    draw(
+        &mut state,
+        &keys(&[Key::Right]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(picked, Some(10), "the first arrow picks the first thing");
+    draw(
+        &mut state,
+        &keys(&[Key::Right, Key::Down]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(
+        picked,
+        Some(14),
+        "right to the second, down a row of three to the fifth"
+    );
+    draw(
+        &mut state,
+        &keys(&[Key::Up, Key::Enter]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!((picked, event), (Some(11), ListEvent::Activated));
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(state.focus(), Some("t.slot"));
+    draw(
+        &mut state,
+        &UiInput::default(),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert!(
+        state.shows("tooltip: a thing"),
+        "a slot with the keyboard says what is in it"
+    );
+}
+
+#[test]
+fn rows_of_ones_own_pick_scroll_and_activate() {
+    let mut state = UiState::default();
+    let r = Rect::new(20.0, 20.0, 300.0, 90.0);
+    let mut selected = NONE;
+    let mut out = (Vec::new(), ListEvent::None);
+    let draw = |state: &mut UiState,
+                input: &UiInput,
+                selected: &mut usize,
+                out: &mut (Vec<(usize, Rect)>, ListEvent)| {
+        one_frame(state, input, |ui| {
+            *out = ui.rows(&id!("t.stage"), r, 6, 30.0, selected);
+        });
+    };
+    draw(&mut state, &press_at((40.0, 55.0)), &mut selected, &mut out);
+    assert_eq!((selected, out.0.len(), out.1), (1, 3, ListEvent::Picked));
+    draw(
+        &mut state,
+        &keys(&[Key::Down, Key::Down, Key::Down]),
+        &mut selected,
+        &mut out,
+    );
+    assert_eq!(selected, 4);
+    assert_eq!(
+        out.0.first().map(|(i, _)| *i),
+        Some(2),
+        "the pick is kept in view"
+    );
+    draw(&mut state, &keys(&[Key::Enter]), &mut selected, &mut out);
+    assert_eq!(out.1, ListEvent::Activated);
+    assert!(state.shows("#t.stage.4 picked"));
+}
+
+/// Every piece in every state, on both grounds, at every size: inside the frame, no id
+/// twice, nothing cut, and the words legible by the rule of the redesign (4.5) with the
+/// bundle's real faces. What is written in the ink `Off` waits for the skin's colours.
+#[test]
+fn the_gallery_is_whole_and_legible_at_every_size() {
+    for (w, h) in SIZES {
+        if h < 700.0 {
+            continue; // the gallery is a page for 640×360 dots and up at scale 2
+        }
+        for which in [1, 2] {
+            let mut canvas = Recorder::with_bundle(w, h);
+            let mut state = UiState::default();
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut state, &input, "gallery", 600.0);
+            gallery(&mut ui, which);
+            ui.end();
+            assert!(
+                state.duplicate_ids.is_empty(),
+                "{w}x{h}: {:?}",
+                state.duplicate_ids
+            );
+            assert!(state.clipped.is_empty(), "{w}x{h}: {:?}", state.clipped);
+            for seen in &state.seen {
+                let r = seen.rect;
+                assert!(
+                    r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= w + 0.5 && r.y + r.h <= h + 0.5,
+                    "{w}x{h}: {:?} at {r:?} is outside the frame",
+                    seen.text
+                );
+            }
+            assert_contrast(&canvas, "gallery", 4.5, &[]);
+        }
+    }
 }

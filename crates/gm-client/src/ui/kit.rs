@@ -1,0 +1,696 @@
+//! The pieces the redesigned screens are made of (CLIENT.md 3, since 2026-12-23): a window
+//! with tabs, key caps, icons with their states, the hotbar's cell, a stepper, a segmented
+//! choice, pips, a meter, rows of one's own, a scrolled offset, the dimming behind a card and
+//! a dotted line. Each draws with the skin's piece of its name and, where the bundle has no
+//! such piece yet, with the nearest of today's, else flat.
+
+// The kit's API (CLIENT.md 3): the screens' packages are its users.
+#![allow(dead_code)]
+
+use super::*;
+
+/// How an icon is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconState {
+    Ready,
+    /// It cannot be used now: dimmed.
+    Off,
+    /// Not earned yet: dark, under a padlock.
+    Locked,
+    /// Just earned: in a gold rim.
+    New,
+}
+
+/// What `Ui::window` hands back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    /// The room inside, under the bar.
+    pub inner: Rect,
+    /// The close button or Escape was pressed.
+    pub closed: bool,
+}
+
+/// What a cell of the hotbar shows (`Ui::cell`).
+#[derive(Clone, Copy, Debug)]
+pub struct CellView<'v> {
+    /// The picture's key in the atlas, if the ability has one.
+    pub icon: Option<&'v str>,
+    /// The kind of thing (`attack`, `second`, `guard`, `skill`, `spell`, `signature`,
+    /// `item`): its glyph stands in for a missing picture.
+    pub kind: &'v str,
+    /// The key that fires it, as its cap says (empty: none drawn, as on a touch screen).
+    pub cap: &'v str,
+    pub name: &'v str,
+    /// A second line under the name (where a locked one is earned).
+    pub note: &'v str,
+    pub state: IconState,
+    /// It is the next to be earned: lit.
+    pub next: bool,
+    /// Cooling down: the part still to wait (0 to 1) and the seconds left as words.
+    pub cooling: Option<(f32, &'v str)>,
+    pub count: Option<u32>,
+}
+
+impl<'a, C: Canvas> Ui<'a, C> {
+    /// The first of `pieces` the skin has, as a nine-slice over `r`; else flat. Returns
+    /// the ground the words on it stand on: the piece's own (a key cap is paper wherever it
+    /// stands: `theme::ground_on`), else the ground around; a flat plate is wood.
+    fn piece(
+        &mut self,
+        r: Rect,
+        pieces: &[&str],
+        flat: [f32; 4],
+        edge: Option<[f32; 4]>,
+    ) -> Ground {
+        let s = self.scale;
+        for p in pieces {
+            if self.canvas.frame(r.x, r.y, r.w, r.h, p, s, [1.0; 4]) {
+                return theme::ground_on(p).unwrap_or(self.ground);
+            }
+        }
+        self.canvas.rect(r.x, r.y, r.w, r.h, flat);
+        if let Some(edge) = edge {
+            self.outline(r, edge);
+        }
+        Ground::Wood
+    }
+
+    /// Words in a style, in the middle of `r` (off the record: the widget says them).
+    fn put(&mut self, style: Style, ink: Ink, r: Rect, text: &str) {
+        let (face, scale) = self.face_of(style);
+        let (_, ascent) = self.canvas.metrics(face);
+        let w = self.canvas.width_in(face, scale, text);
+        let color = theme::ink_of(ink, self.ground);
+        self.canvas.text_in(
+            face,
+            (r.x + (r.w - w) * 0.5).round(),
+            (r.y + (r.h - ascent * scale) * 0.5).round(),
+            scale,
+            color,
+            text,
+        );
+    }
+
+    /// The mouse and keyboard half of a widget of one's own: whether the pointer is on
+    /// it, the button is down on it, it was pressed (a click, or Enter with the keyboard
+    /// on it), and it has the keyboard.
+    fn press(&mut self, id: &Id, r: Rect) -> (bool, bool, bool, bool) {
+        self.claim(id);
+        let key = id.as_str().to_string();
+        let focused = self.focusable(&key);
+        let (hot, down, click) = self.clicked(&key, r);
+        let pressed = click || (focused && self.key(Key::Enter));
+        if pressed {
+            self.state.presses += 1;
+        }
+        (hot, down, pressed, focused)
+    }
+
+    /// A window: its frame, a bar with its title, tabs (`(key, words)`: a tab's id is
+    /// `<id>.tab.<key>`) and a close button (`<id>.close`); Escape closes it too. What is
+    /// drawn after it stands on wood.
+    pub fn window(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        title: (Style, &str),
+        tabs: &[(&str, &str)],
+        tab: &mut usize,
+    ) -> Window {
+        let s = self.scale;
+        self.ground = Ground::Wood;
+        self.canvas.layer(LAYER_PLATES);
+        self.piece(r, &["window"], PLATE, Some(EDGE));
+        let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, 28.0 * s);
+        self.piece(bar, &["window_bar"], WELL, None);
+        self.canvas.layer(LAYER_INK);
+        let pad = 10.0 * s;
+        let tw = self.measure(title.0, title.1);
+        let at = Rect::new(bar.x + pad, bar.y, tw, bar.h);
+        self.put(title.0, Ink::Gold, at, title.1);
+        self.note_in(SeenKind::Label, title.1, at, title.0);
+        let side = 22.0 * s;
+        let close = Rect::new(
+            bar.x + bar.w - side - 3.0 * s,
+            (bar.y + (bar.h - side) * 0.5).round(),
+            side,
+            side,
+        );
+        if !tabs.is_empty() {
+            let x = at.x + tw + 12.0 * s;
+            let room = Rect::new(x, bar.y + 4.0 * s, close.x - 6.0 * s - x, bar.h - 4.0 * s);
+            self.tabs(&Id::of(id, "tab"), room, tabs, tab);
+        }
+        let mut closed = self.button(Id::of(id, "close"), close, "×");
+        closed |= self.key(Key::Escape);
+        let top = bar.y + bar.h + 9.0 * s;
+        Window {
+            inner: Rect::new(
+                r.x + 12.0 * s,
+                top,
+                (r.w - 24.0 * s).max(0.0),
+                (r.y + r.h - 12.0 * s - top).max(0.0),
+            ),
+            closed,
+        }
+    }
+
+    /// Tabs from the left of `r`, each as wide as its words (`(key, words)`; a tab's id is
+    /// `<id>.<key>`); the open one is lit. Returns whether another was opened.
+    pub fn tabs(&mut self, id: &Id, r: Rect, tabs: &[(&str, &str)], picked: &mut usize) -> bool {
+        let s = self.scale;
+        let before = *picked;
+        let mut x = r.x;
+        for (i, (key, words)) in tabs.iter().enumerate() {
+            let w = self.measure(Style::Text, words) + 16.0 * s;
+            let at = Rect::new(x.round(), r.y, w.min((r.x + r.w - x).max(0.0)), r.h);
+            x += w + 2.0 * s;
+            let tab_id = Id::of(id, key);
+            let (hot, _, pressed, focused) = self.press(&tab_id, at);
+            if pressed {
+                *picked = i;
+            }
+            let on = i == *picked;
+            self.canvas.layer(LAYER_PLATES);
+            let (pieces, flat): (&[&str], _) = match (on, hot) {
+                (true, _) => (&["tab_on", "button_down"], PICKED),
+                (false, true) => (&["tab", "button_hot"], BUTTON_HOT),
+                _ => (&["tab", "button"], BUTTON),
+            };
+            let ground = self.piece(at, pieces, flat, Some(EDGE));
+            if focused {
+                self.outline(at, FOCUS);
+            }
+            self.canvas.layer(LAYER_INK);
+            // The open tab is paper wherever it stands: its words are ink.
+            let was = self.set_ground(ground);
+            self.put(
+                Style::Text,
+                if on { Ink::Bone } else { Ink::Dim },
+                at,
+                words,
+            );
+            self.note_widget(SeenKind::Check, &tab_id, words, at, false, on);
+            self.ground = was;
+        }
+        *picked != before
+    }
+
+    /// A sunken part of a window or a card; returns the room inside. (On paper it is the
+    /// skin's `paper_inset`.)
+    pub fn inset(&mut self, r: Rect) -> Rect {
+        self.canvas.layer(LAYER_PLATES);
+        let pieces: &[&str] = match self.ground {
+            Ground::Paper => &["paper_inset", "well"],
+            Ground::Wood => &["well"],
+        };
+        self.piece(r, pieces, WELL, Some(EDGE));
+        self.canvas.layer(LAYER_INK);
+        r.inset(6.0 * self.scale)
+    }
+
+    /// A key, drawn as a key, its top left at `(x, y)`; 16 dots high. Returns its width.
+    pub fn keycap(&mut self, x: f32, y: f32, cap: &str) -> f32 {
+        self.keycap_on(x, y, cap, LAYER_PLATES)
+    }
+
+    /// The key cap with its plate on a layer of one's choosing (over a cell's icon).
+    fn keycap_on(&mut self, x: f32, y: f32, cap: &str, layer: usize) -> f32 {
+        let s = self.scale;
+        let w = (self.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+        let r = Rect::new(x.round(), y.round(), w, 16.0 * s);
+        self.canvas.layer(layer);
+        let pieces: &[&str] = match self.ground {
+            Ground::Paper => &["keycap_dark"],
+            Ground::Wood => &["keycap"],
+        };
+        // A cap is paper on wood and wood on paper: its letter stands on the cap.
+        let ground = self.piece(r, pieces, BUTTON, Some(EDGE));
+        self.canvas.layer(layer.max(LAYER_INK));
+        let was = self.set_ground(ground);
+        self.put(Style::Small, Ink::Bone, r, cap);
+        self.canvas.layer(LAYER_INK);
+        self.note_in(SeenKind::Label, cap, r, Style::Small);
+        self.ground = was;
+        w
+    }
+
+    /// The key cap of what does `action` in a control style on a platform (the action
+    /// map's own word for it). Returns its width; nothing is drawn where nothing does it.
+    pub fn keycap_for(
+        &mut self,
+        x: f32,
+        y: f32,
+        action: crate::keys::Action,
+        style: crate::keys::Style,
+        platform: crate::keys::Platform,
+    ) -> f32 {
+        let cap = crate::keys::cap(action, style, platform);
+        if cap.is_empty() {
+            return 0.0;
+        }
+        self.keycap(x, y, cap)
+    }
+
+    /// An icon square in `r`: the picture `key` if the atlas has it, else the glyph of its
+    /// `kind` (the atlas's `kind/<kind>`), else a flat mark; never its name as text.
+    pub fn icon(&mut self, r: Rect, key: Option<&str>, kind: &str, state: IconState) {
+        let s = self.scale;
+        let side = r.w.min(r.h);
+        // A locked picture is dark enough for the padlock to read over it.
+        let tint = match state {
+            IconState::Ready | IconState::New => [1.0; 4],
+            IconState::Off => [0.5, 0.5, 0.5, 1.0],
+            IconState::Locked => [0.22, 0.22, 0.22, 1.0],
+        };
+        // A kind's glyph is a bone mark on nothing: on paper it is drawn in ink, and a
+        // locked one is not drawn at all (the padlock alone says it, and reads).
+        let mark = match (self.ground, state) {
+            (Ground::Wood, _) => tint,
+            (Ground::Paper, IconState::Off) => theme::ink_of(Ink::Off, Ground::Paper),
+            (Ground::Paper, _) => theme::ink_of(Ink::Bone, Ground::Paper),
+        };
+        self.canvas.layer(LAYER_INK);
+        let glyph = format!("kind/{kind}");
+        let mut pictured = true;
+        let shown = match key {
+            Some(k) if self.canvas.icon(r.x, r.y, side, k, tint) => k.to_string(),
+            _ if state == IconState::Locked => {
+                pictured = false;
+                glyph
+            }
+            _ => {
+                if !self.canvas.icon(r.x, r.y, side, &glyph, mark) {
+                    self.canvas.rect(r.x, r.y, side, side, WELL);
+                    let m = (side * 0.3).round();
+                    let mark = [0.45 * tint[0], 0.40 * tint[1], 0.34 * tint[2], 1.0];
+                    self.canvas
+                        .rect(r.x + m, r.y + m, side - 2.0 * m, side - 2.0 * m, mark);
+                }
+                glyph
+            }
+        };
+        self.note(SeenKind::Image, &shown, Rect::new(r.x, r.y, side, side));
+        if state == IconState::Locked {
+            // The skin's padlock is 16 dots: at its own size where the icon has the room.
+            let l = (16.0 * s).min(side);
+            let at = Rect::new(
+                (r.x + (side - l) * 0.5).round(),
+                (r.y + (side - l) * 0.5).round(),
+                l,
+                l,
+            );
+            // The padlock is the off ink of wood: right over a darkened picture anywhere;
+            // alone on paper it takes the paper's ink.
+            let lock = match (self.ground, pictured) {
+                (Ground::Paper, false) => theme::ink_of(Ink::Dim, Ground::Paper),
+                _ => [1.0; 4],
+            };
+            if !self.canvas.image(at.x, at.y, at.w, at.h, "lock", lock) {
+                // A padlock in two strokes: the body, and the shackle over it.
+                let body = Rect::new(at.x, at.y + l * 0.45, l, l * 0.55);
+                self.canvas.rect(body.x, body.y, body.w, body.h, FAINT);
+                self.outline(Rect::new(at.x + l * 0.2, at.y, l * 0.6, l * 0.6), FAINT);
+            }
+        }
+        if state == IconState::New {
+            let rim = Rect::new(r.x, r.y, side, side);
+            self.outline(rim, FOCUS);
+            self.outline(rim.inset(s), FOCUS);
+        }
+    }
+
+    /// The height of a cell with its name plate under it (`Ui::cell`): the box and two
+    /// lines of small print.
+    pub fn cell_height(&self, side: f32) -> f32 {
+        side + 4.0 * self.scale + 2.0 * self.line_of(Style::Small)
+    }
+
+    /// A cell of the hotbar: a box `side` square at `(x, y)` with the icon, the key's cap
+    /// on its corner, the count, the cooldown, and under it the name on a plate (two lines
+    /// at most, never cut inside a word) and a note. Returns whether it was pressed (a
+    /// click, a tap, Enter); a locked or off one is not.
+    pub fn cell(&mut self, id: &Id, x: f32, y: f32, side: f32, v: &CellView<'_>) -> bool {
+        let s = self.scale;
+        let r = Rect::new(x.round(), y.round(), side, side);
+        let (_, down, pressed, focused) = self.press(id, r);
+        let off = matches!(v.state, IconState::Locked | IconState::Off);
+        // A cell and its name plate are wood wherever the bar stands.
+        let was = self.set_ground(Ground::Wood);
+        self.canvas.layer(LAYER_PLATES);
+        let pieces: &[&str] = match (v.state, v.next) {
+            (IconState::New, _) => &["cell_new", "cell"],
+            (_, true) => &["cell_next", "cell"],
+            (IconState::Locked, _) => &["cell_locked", "cell"],
+            _ => &["cell"],
+        };
+        self.piece(r, pieces, WELL, Some(EDGE));
+        if v.next || focused || down {
+            self.outline(r, FOCUS);
+        }
+        self.icon(r.inset(3.0 * s), v.icon, v.kind, v.state);
+        if let Some((part, secs)) = v.cooling {
+            let inner = r.inset(3.0 * s);
+            let h = (inner.h * part.clamp(0.0, 1.0)).round();
+            self.canvas
+                .rect(inner.x, inner.y, inner.w, h, [0.04, 0.03, 0.02, 0.72]);
+            self.put(Style::Head, Ink::Bone, r, secs);
+        }
+        if let Some(n) = v.count.filter(|n| *n > 1) {
+            let words = format!("×{n}");
+            let w = self.measure(Style::Small, &words);
+            let at = Rect::new(r.x + r.w - w - 3.0 * s, r.y + r.h - 11.0 * s, w, 9.0 * s);
+            self.put(Style::Small, Ink::Bone, at, &words);
+        }
+        if !v.cap.is_empty() {
+            self.keycap_on(r.x - 4.0 * s, r.y - 5.0 * s, v.cap, LAYER_OVER);
+        }
+        // The name, whole: two lines at most, on a plate of its own under the box.
+        let line = self.line_of(Style::Small);
+        let wide = side + 12.0 * s;
+        let mut lines = wrap_measured(v.name, wide - 4.0 * s, |t| self.measure(Style::Small, t));
+        lines.truncate(2);
+        if !v.note.is_empty() {
+            lines.truncate(1);
+        }
+        let rows = lines.len() + usize::from(!v.note.is_empty());
+        // A dot of the plate's own above and below the words.
+        let plate = Rect::new(
+            r.x - 6.0 * s,
+            r.y + r.h + 2.0 * s,
+            wide,
+            line * rows as f32 + 2.0 * s,
+        );
+        self.canvas.layer(LAYER_PLATES);
+        self.piece(plate, &["plate"], PLATE, None);
+        self.canvas.layer(LAYER_INK);
+        let ink = if off { Ink::Dim } else { Ink::Bone };
+        for (i, l) in lines.iter().enumerate() {
+            let at = Rect::new(plate.x, plate.y + s + line * i as f32, plate.w, line);
+            self.put(Style::Small, ink, at, l);
+        }
+        if !v.note.is_empty() {
+            let y = plate.y + s + line * lines.len() as f32;
+            let at = Rect::new(plate.x, y, plate.w, line);
+            self.put(
+                Style::Small,
+                if v.next { Ink::Gold } else { Ink::Dim },
+                at,
+                v.note,
+            );
+            self.note_in(SeenKind::Label, v.note, at, Style::Small);
+        }
+        let kind = if off {
+            SeenKind::Label
+        } else {
+            SeenKind::Button
+        };
+        self.note_widget(kind, id, v.name, r, off, false);
+        self.ground = was;
+        pressed && !off
+    }
+
+    /// A value between a minus and a plus (`<id>.minus`, `<id>.plus`), each off for a
+    /// reason or on. Returns -1, 0 or +1.
+    pub fn stepper(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        value: &str,
+        minus_off: Option<&str>,
+        plus_off: Option<&str>,
+    ) -> i32 {
+        let side = r.h;
+        let minus = Rect::new(r.x, r.y, side, side);
+        let plus = Rect::new(r.x + r.w - side, r.y, side, side);
+        let mid = Rect::new(r.x + side, r.y, (r.w - 2.0 * side).max(0.0), r.h);
+        let mut step = 0;
+        if self.button_or(Id::of(id, "minus"), minus, "−", minus_off) {
+            step -= 1;
+        }
+        if self.button_or(Id::of(id, "plus"), plus, "+", plus_off) {
+            step += 1;
+        }
+        self.canvas.layer(LAYER_INK);
+        self.put(Style::Head, Ink::Bone, mid, value);
+        self.claim(id);
+        self.note_widget(SeenKind::Label, id, value, mid, false, false);
+        step
+    }
+
+    /// One of a few, side by side in equal parts (`(key, words)`; an option's id is
+    /// `<id>.<key>`). Returns whether another was picked.
+    pub fn segmented(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        options: &[(&str, &str)],
+        picked: &mut usize,
+    ) -> bool {
+        let before = *picked;
+        let cells = Row::new(r, 0.0).split(options.len());
+        for (i, ((key, words), at)) in options.iter().zip(cells).enumerate() {
+            let option = Id::of(id, key);
+            let (hot, down, pressed, focused) = self.press(&option, at);
+            if pressed {
+                *picked = i;
+            }
+            let on = i == *picked;
+            self.canvas.layer(LAYER_PLATES);
+            let (pieces, flat): (&[&str], _) = match (on, down, hot) {
+                (true, ..) => (&["seg_on", "button_down"], PICKED),
+                (false, true, _) => (&["seg", "button_down"], BUTTON_DOWN),
+                (false, false, true) => (&["seg", "button_hot"], BUTTON_HOT),
+                _ => (&["seg", "button"], BUTTON),
+            };
+            let ground = self.piece(at, pieces, flat, Some(EDGE));
+            if focused {
+                self.outline(at, FOCUS);
+            }
+            self.canvas.layer(LAYER_INK);
+            let was = self.set_ground(ground);
+            self.put(Style::Text, Ink::Bone, at, words);
+            self.note_widget(SeenKind::Check, &option, words, at, false, on);
+            self.ground = was;
+        }
+        *picked != before
+    }
+
+    /// `n` of `of` pips lit, from the left of `r` (a pip is 14 by 7 dots, 2 apart: the
+    /// skin's picture at its own size).
+    pub fn pips(&mut self, r: Rect, n: usize, of: usize) {
+        let s = self.scale;
+        let (w, h) = (14.0 * s, 7.0 * s);
+        let y = (r.y + (r.h - h) * 0.5).round();
+        self.canvas.layer(LAYER_PLATES);
+        for i in 0..of {
+            let on = i < n;
+            let x = r.x + i as f32 * (w + 2.0 * s);
+            let piece = if on { "pip_on" } else { "pip" };
+            if !self.canvas.image(x, y, w, h, piece, [1.0; 4]) {
+                self.canvas.rect(x, y, w, h, if on { FOCUS } else { WELL });
+                self.outline(Rect::new(x, y, w, h), EDGE);
+            }
+        }
+        self.canvas.layer(LAYER_INK);
+        self.note(SeenKind::Image, &format!("pips/{n}/{of}"), r);
+    }
+
+    /// A bar with its label to the left and its value to the right, both on the ground and
+    /// not on the fill (`label` 17 dots wide when there is one); `tick` marks a point on
+    /// the track (the body's base on a points bar).
+    pub fn meter(
+        &mut self,
+        r: Rect,
+        label: &str,
+        part: f32,
+        value: &str,
+        fill: [f32; 4],
+        tick: Option<f32>,
+    ) {
+        let s = self.scale;
+        let mut room = r;
+        let (face, scale) = self.face_of(Style::Small);
+        let (_, ascent) = self.canvas.metrics(face);
+        let ty = (r.y + (r.h - ascent * scale) * 0.5).round();
+        if !label.is_empty() {
+            let at = room.cut_left(17.0 * s);
+            self.text(Style::Small, Ink::Dim, at.x, ty, label);
+        }
+        if !value.is_empty() {
+            let w = self.measure(Style::Small, value);
+            let at = room.cut_right(w + 4.0 * s);
+            self.text(Style::Small, Ink::Bone, at.x + 4.0 * s, ty, value);
+        }
+        let h = (9.0 * s).min(room.h);
+        let track = Rect::new(room.x, (room.y + (room.h - h) * 0.5).round(), room.w, h);
+        self.canvas.layer(LAYER_PLATES);
+        let pieces: &[&str] = match self.ground {
+            Ground::Paper => &["bar_track_paper", "bar_track"],
+            Ground::Wood => &["bar_track"],
+        };
+        self.piece(track, pieces, [0.0, 0.0, 0.0, 0.55], None);
+        let inner = track.inset(s);
+        let w = (inner.w * part.clamp(0.0, 1.0)).round();
+        if w > 0.0
+            && !self
+                .canvas
+                .image(inner.x, inner.y, w, inner.h, "bar_fill", fill)
+        {
+            self.canvas.rect(inner.x, inner.y, w, inner.h, fill);
+        }
+        if w > 0.0 {
+            // The fill's lit upper edge, as every bar of the skin has it.
+            self.canvas.rect(inner.x, inner.y, w, 2.0 * s, theme::SHINE);
+        }
+        if let Some(t) = tick {
+            // The skin's tick at its own size (1 by 4 dots), on the track's upper edge.
+            let x = (inner.x + inner.w * t.clamp(0.0, 1.0)).round();
+            if !self
+                .canvas
+                .image(x, track.y - s, s, 4.0 * s, "bar_tick", [1.0; 4])
+            {
+                self.canvas.rect(x, track.y - s, s, track.h + 2.0 * s, TEXT);
+            }
+        }
+        self.canvas.layer(LAYER_INK);
+    }
+
+    /// Rows of one's own drawing: `n` rows each `row_h` high in `r`, scrolled by the wheel
+    /// and kept in view when the selection moves; a press picks, the arrows move the
+    /// selection while the list has the keyboard, Enter activates. Hands back the rows in
+    /// view (index and rectangle) to draw into; a row's id is `<id>.<n>`.
+    pub fn rows(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        n: usize,
+        row_h: f32,
+        selected: &mut usize,
+    ) -> (Vec<(usize, Rect)>, ListEvent) {
+        self.claim(id);
+        let key = id.as_str().to_string();
+        let focused = self.focusable(&key);
+        let room = ((r.h / row_h.max(1.0)).floor() as usize).max(1);
+        let mut first = *self.state.scrolls.get(&key).unwrap_or(&0);
+        let mut event = ListEvent::None;
+        let before = *selected;
+        let hot = r.contains(self.input.cursor);
+        if hot && self.input.pressed {
+            self.state.focus = Some(key.clone());
+        }
+        if focused && n > 0 {
+            while self.key(Key::Up) {
+                *selected = if *selected == NONE {
+                    n - 1
+                } else {
+                    selected.saturating_sub(1)
+                };
+            }
+            while self.key(Key::Down) {
+                *selected = if *selected == NONE {
+                    0
+                } else {
+                    (*selected + 1).min(n - 1)
+                };
+            }
+            if *selected != NONE && self.key(Key::Enter) {
+                event = ListEvent::Activated;
+            }
+        }
+        if hot && self.input.wheel != 0.0 {
+            let turn = -self.input.wheel.round() as i64;
+            first = (first as i64 + turn).clamp(0, n.saturating_sub(room) as i64) as usize;
+        }
+        if *selected != before && *selected != NONE {
+            if *selected < first {
+                first = *selected;
+            } else if *selected >= first + room {
+                first = *selected + 1 - room;
+            }
+        }
+        first = first.min(n.saturating_sub(room));
+        let mut out = Vec::new();
+        for i in first..n.min(first + room) {
+            let at = Rect::new(r.x, r.y + (i - first) as f32 * row_h, r.w, row_h);
+            if self.input.pressed && at.contains(self.input.cursor) {
+                *selected = i;
+            }
+            let on = *selected == i;
+            if on {
+                self.canvas.layer(LAYER_PLATES);
+                let pieces: &[&str] = match self.ground {
+                    Ground::Paper => &["row_on_paper", "row_on"],
+                    Ground::Wood => &["row_on"],
+                };
+                self.piece(at, pieces, PICKED, None);
+                if focused {
+                    self.outline(at, FOCUS);
+                }
+                self.canvas.layer(LAYER_INK);
+            }
+            self.note_widget(SeenKind::Row, &Id::n(id, i), "", at, false, on);
+            out.push((i, at));
+        }
+        self.state.scrolls.insert(key, first);
+        if *selected != before && event == ListEvent::None {
+            event = ListEvent::Picked;
+        }
+        (out, event)
+    }
+
+    /// How far the content of `r`, `content_h` high, is scrolled down, in pixels: moved by
+    /// the wheel over `r`, kept under the id, shown by a bar at the right edge when the
+    /// content is taller. The canvas does not clip: draw what lies inside (`Ui::rows` does
+    /// that for rows).
+    pub fn scroll(&mut self, id: &Id, r: Rect, content_h: f32) -> f32 {
+        let s = self.scale;
+        self.claim(id);
+        let key = id.as_str().to_string();
+        let most = (content_h - r.h).max(0.0);
+        let mut at = *self.state.scrolls.get(&key).unwrap_or(&0) as f32;
+        if r.contains(self.input.cursor) && self.input.wheel != 0.0 {
+            at -= self.input.wheel * 3.0 * self.line();
+        }
+        at = at.clamp(0.0, most).round();
+        self.state.scrolls.insert(key, at as usize);
+        if most > 0.0 {
+            let rail = Rect::new(r.x + r.w - 5.0 * s, r.y, 4.0 * s, r.h);
+            let knob_h = (r.h * r.h / content_h).max(8.0 * s);
+            let knob = Rect::new(rail.x, r.y + (r.h - knob_h) * at / most, rail.w, knob_h);
+            self.canvas.layer(LAYER_INK);
+            self.piece(rail, &["scroll_rail"], WELL, None);
+            self.piece(knob, &["scroll_knob"], EDGE, None);
+        }
+        at
+    }
+
+    /// Dim what is behind a card: draw it before the card.
+    pub fn dim(&mut self) {
+        let (w, h) = self.size();
+        self.canvas.layer(LAYER_PLATES);
+        self.canvas.rect(0.0, 0.0, w, h, [0.05, 0.03, 0.02, 0.45]);
+        self.canvas.layer(LAYER_INK);
+    }
+
+    /// A dotted line from `a` to `b`: a dot of two dots a side every `step` pixels (the
+    /// journey map's path).
+    pub fn dots(&mut self, a: (f32, f32), b: (f32, f32), step: f32, color: [f32; 4]) {
+        let d = 2.0 * self.scale;
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = (dx * dx + dy * dy).sqrt();
+        let n = (len / step.max(1.0)).floor() as usize;
+        self.canvas.layer(LAYER_PLATES);
+        for i in 0..=n {
+            let t = if len > 0.0 {
+                i as f32 * step / len
+            } else {
+                0.0
+            };
+            let (x, y) = (a.0 + dx * t, a.1 + dy * t);
+            self.canvas
+                .rect((x - d * 0.5).round(), (y - d * 0.5).round(), d, d, color);
+        }
+        self.canvas.layer(LAYER_INK);
+    }
+}

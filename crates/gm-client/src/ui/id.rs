@@ -39,6 +39,11 @@ impl Id {
         Id(format!("{}.{n}", base.as_ref()))
     }
 
+    /// The `n`th under this id (`Id::of(base, "cell").n_of(2)`).
+    pub fn n_of(&self, n: usize) -> Id {
+        Id::n(self, n)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
