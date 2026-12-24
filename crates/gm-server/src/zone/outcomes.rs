@@ -167,7 +167,11 @@ impl Run {
             return;
         }
         slot.arrival_reported = true;
-        info!(body = attacker, character = slot.character, "the first blow");
+        info!(
+            body = attacker,
+            character = slot.character,
+            "the first blow"
+        );
         self.report_pass(attacker, control::ARRIVAL.to_string(), 0, None);
     }
 

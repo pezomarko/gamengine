@@ -420,9 +420,21 @@ it does not know goes on to the next: one stream, one notice.
   trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
   the source under the reason `journey`, the stage's place on the journey as the
   reference; kits onto the `kit` stack up to its cap; the stack of the firearm in hand
-  filled to its cap; a stack that would need a slot the inventory lacks is not paid). A
-  second report of the same pass pays nothing and keeps the faster time. The zone is told
-  the new reading after every pass of a stage's trial.
+  filled to its cap; a stack that would need a slot the inventory lacks is not paid; the
+  Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
+  paid only by the statement that inserted the row: a second report of the same pass pays
+  nothing and keeps the faster time.
+- **A pass answered** (`HUB_VERSION` 26, 2026-12-24; review finding J-03). `Trial` is
+  answered `Passed(TrialPass { first, paid, gear })`: whether this report wrote the row,
+  what it paid, and, for a stage's trial of a character still playing in the reporting
+  zone, the reading after it (the zone takes it from the answer, so its player is told
+  the verdict before what it opened; no separate notice is sent then). A character that
+  has gone on to another zone has that zone told instead. The hub takes a `Trial` from
+  the zone the character plays in **or was in last** (its place belongs to it, or it is in
+  transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any
+  other zone is `Unauthorized`. Passes are taken in any order (START.md 5). A zone repeats
+  the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
+  any other refusal is final.
 
 - **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
   migration 0022, 2026-12-23). Decided by the director that day: **a character is bound

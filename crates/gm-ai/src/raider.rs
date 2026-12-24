@@ -165,7 +165,12 @@ impl Raider {
         let me = s.pos();
         let home = *self.home.get_or_insert(me);
         let kit = &s.sheet.kit;
-        if !self.kit.iter().copied().eq(kit.abilities.iter().map(|a| a.id.0)) {
+        if !self
+            .kit
+            .iter()
+            .copied()
+            .eq(kit.abilities.iter().map(|a| a.id.0))
+        {
             self.kit = kit.abilities.iter().map(|a| a.id.0).collect();
             self.fighter.plan = KitPlan::of(kit);
         }

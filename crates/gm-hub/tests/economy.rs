@@ -1574,10 +1574,7 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
 
 /// The game's tables, as the hub reads them at its start.
 fn tables() -> (gm_content::items::ItemContent, gm_core::build::ContentPack) {
-    let dir = std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/content"
-    ));
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
     (
         gm_content::items::load_items(dir).unwrap(),
         gm_content::load_dir(dir, gm_core::tick::TickRate::COMBAT).unwrap(),
@@ -1594,7 +1591,10 @@ async fn the_ladder_opens_its_cells_in_order() {
     let (content, pack) = tables();
     let econ = econ.with_ladder(&pack);
     let me = player(&econ, 0).await;
-    assert_eq!(econ.gear(me, &content).await.unwrap().locked, SECOND | SPELL);
+    assert_eq!(
+        econ.gear(me, &content).await.unwrap().locked,
+        SECOND | SPELL
+    );
     for (trial, locked) in [
         ("gate", SECOND | SPELL),
         ("hall", SECOND | SPELL),
@@ -1693,13 +1693,15 @@ async fn a_stage_pays_its_reward_once() {
     let (silver, items) = econ.inventory(me).await.unwrap();
     assert_eq!(silver, 50);
     assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
-    let ledger: Vec<(i64, i64)> = sqlx::query_as(
-        "select amount, ref from coin_ledger where reason = 'journey' order by id",
-    )
-    .fetch_all(econ_pool(&econ))
-    .await
-    .unwrap();
-    assert!(ledger.contains(&(30, 2)) && ledger.contains(&(20, 4)), "{ledger:?}");
+    let ledger: Vec<(i64, i64)> =
+        sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
+            .fetch_all(econ_pool(&econ))
+            .await
+            .unwrap();
+    assert!(
+        ledger.contains(&(30, 2)) && ledger.contains(&(20, 4)),
+        "{ledger:?}"
+    );
     // A melee character with nothing: the three kits in a new stack, and no shot.
     let other = player(&econ, 0).await;
     let hall = econ

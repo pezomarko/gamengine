@@ -1120,7 +1120,8 @@ sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs`
 `gm-hub/src/words.rs` until the words table takes them. Rejected for now: refusal codes
 (decided 2026-12-23: the servers keep sentences for this campaign).
 
-The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17).
+The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 26
+since 2026-12-24 for the answer to a zone's `Trial`).
 
 **The map's entities** the journey reads (one vocabulary for the zone, the client and the
 map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
@@ -1145,22 +1146,26 @@ answered `that is not built yet`; `Bound` is not sent yet.
 shape changed, no version byte moved; `gm-server/src/zone/gear.rs`, `minds.rs`). Both go
 to the client of the character they are about, and to nobody else.
 
-- `TrialResult`: once for every trial judged for this client, pass or fail, at the moment
-  its encounter is cleared (a trial is judged for every person on the encounter's ledger;
-  the Warden's fall brings five: `warden` and the four role trials). It comes right before
-  the old `Trial { key, name, passed, detail, secs }`, which is still sent (its sentence is
-  what the client prints today; it goes when a client draws the result). `first`: passed,
-  and the hub's last reading did not have this trial (always false for a failure and for a
-  body without a hub). `own_damage`: the candidate's own damage, per mille of the
+- `TrialResult`: once for every trial judged for this client, pass or fail (a trial is
+  judged for every person on the encounter's ledger when the encounter is cleared; the
+  Warden's fall brings five: `warden` and the four role trials). A failure is sent at
+  once. A pass of a hub's character is sent **when the hub has recorded it** (the zone
+  reports it until the hub answers, some milliseconds as a rule, up to eight seconds
+  against a hub in trouble); if the hub could not be given it, no `TrialResult` is sent
+  and a line of the zone says so in words. A body without a hub is told at once. It comes
+  right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
+  (its sentence is what the client prints today; it goes when a client draws the result).
+  `first`: the hub's answer: this report wrote the pass (always false for a failure and
+  for a body without a hub). `own_damage`: the candidate's own damage, per mille of the
   damage its party dealt to the encounter (its companions' and its party's people's with
   its own; another party's is not counted). `last_blow`:
   its own hand felled the last creature of the encounter to fall. `party_deaths`: deaths
   among it and its companions. `helpers`: the other bodies of its party on the ledger
   (companions, and the people of its party), the most damage first, five at most, each
   with its share of the party's damage and of the party's credited healing (with
-  `own_damage` they are the whole); other parties are not named. `reward`: on a first pass of a stage's trial the stage's reward as the table has
-  it (`journey.toml`); else empty. The hub pays it (to the stack's cap for kits and shot,
-  HUB.md 3.9), and the reading that follows carries the coin and the stacks. `failure`:
+  `own_damage` they are the whole); other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
+  pass, less what found no room (kits over the stack's cap, shot with no firearm in
+  hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
   had neither the share nor the last blow; `need` is the trial's `own` divided by the
   people of the candidate's party). `Practised` is never sent yet (the practice
@@ -1176,10 +1181,13 @@ to the client of the character they are about, and to nobody else.
   reading's `locked` lost the bit. Signature: the character had no Essence and has one.
   Arena: it was not bound and is. Never at a join (the client reads `Journey` and `Worn`
   there), and never for the body skill, which no stage gives. The order with
-  `TrialResult`: the verdict first, then (once the hub has answered, some milliseconds
-  later) `Journey`, the chat line of before, `Worn`, `Unlocked`.
+  `TrialResult` is fixed: the verdict (`TrialResult`, `Trial`), then, from the reading
+  that came with the hub's answer, `Journey`, the chat line of before, `Worn`,
+  `Unlocked`.
 - The first blow: the trial `arrival` has no encounter and no `TrialResult`; the client
-  learns of it from `Journey` (the hub's reading after the zone reported the blow).
+  learns of it from `Journey` (the reading in the hub's answer to the zone's report). It
+  is reported once a body, from the town alone (the hub takes a trial from a zone of its
+  map), whatever was hit and however.
 - `Encounter { name, state }` is sent only to the people of the parties on the
   encounter's ledger (SKILLS.md 5): never to a bystander, never for creatures that only
   stand, and `name` never carries a post's `#` number (nor does `Loot.encounter`).

@@ -72,7 +72,10 @@ fn an_encounters_news_is_for_who_fights_it() {
 
     // A dummy struck: its encounter engages for the books, and nobody is told.
     director.post_step(&mut zone, &world, &[hit(fighter, dummy)]);
-    assert!(director.ledger("dummy").is_some(), "the dummy's ledger runs");
+    assert!(
+        director.ledger("dummy").is_some(),
+        "the dummy's ledger runs"
+    );
     assert_eq!(told(&director), []);
     for e in &director.events {
         if let DirectorEvent::Encounter { name, tell, .. } = e {

@@ -11,10 +11,10 @@ use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, Enc
 use gm_ai::view::ZoneView;
 use gm_ai::{BodyKind, Mate, Raider, Request, objectives};
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
-use gm_core::trial::Standing;
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
+use gm_core::trial::Standing;
 use gm_core::vocab::EntityId;
 
 pub const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
@@ -120,9 +120,10 @@ fn locked_after(pack: &ContentPack, passed: &[String]) -> u8 {
 pub fn starter(pack: &ContentPack, key: &str, passed: &[String]) -> (Build, Worn) {
     let index = pack.body(key).expect(key);
     let body = &pack.bodies[index as usize];
-    let aspects = body
-        .element
-        .map_or(gm_core::matrix::Aspects::NONE, gm_core::matrix::Aspects::one);
+    let aspects = body.element.map_or(
+        gm_core::matrix::Aspects::NONE,
+        gm_core::matrix::Aspects::one,
+    );
     let build = Build::of_body(pack, index, body.mode, body.suggested, aspects, Vec::new())
         .expect("a body's build");
     build.validate(pack).expect("a new character's build");

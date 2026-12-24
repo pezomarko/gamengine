@@ -238,7 +238,22 @@ After it the map points at what the world offers next: the arena, the smith, hir
   least a quarter of the damage (250 per mille), or struck the last blow. The lent squad used to
   clear the ladder for a player who stood still (UX-18, SD-14, PM-11). The number is data, a trial
   at a time (`own`). If fewer than 60% of measured runs pass at the Warden, it is lowered for the
-  Warden alone, before anything is changed in the recruits' minds.
+  Warden alone, before anything is changed in the recruits' minds. As built (2026-12-24,
+  SKILLS.md 5): the quarter is of the damage the character's own party dealt, and a party of
+  people is asked it between them, an equal part each; another party at the same creatures
+  neither thins a share nor feeds it.
+- **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
+  of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
+  cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
+  the Yard), and opens the moment the missing one is passed. The order is asked for once, at
+  the bind: the rite is performed by a character that has passed the six stages before it (J5).
+  Rejected: refusing a pass whose earlier stage is missing (a party's newcomer would fight the
+  Hall for nothing).
+- **A pass is said when it is on the books.** The zone reports a pass to the hub until the hub
+  answers (as it reports a kill), the hub writes the pass, its pay and what it wakes in one
+  transaction, and only then is the player told; `first` and the reward on the result are the
+  hub's. A pass in the moment of leaving a zone still counts. A pass the hub could not be given is
+  said so, in words.
 - **Progress** is `Journey { passed, bound }`: the trials passed, and whether bound. The hub tells
   the zone, the zone the client; the character list has it too.
 - **Goals are in the maps.** A `gm_goal` named after the stage marks it. The client looks for the

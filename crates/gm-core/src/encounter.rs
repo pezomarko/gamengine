@@ -458,7 +458,10 @@ mod tests {
         assert!(!l.standing(9, 5).unwrap().last_blow);
         l.felled(BOSS, 2);
         assert_eq!(l.last_blow(), Some(2));
-        assert!(!l.standing(1, 5).unwrap().last_blow, "its squad's blow is not its own");
+        assert!(
+            !l.standing(1, 5).unwrap().last_blow,
+            "its squad's blow is not its own"
+        );
         // The leader's own hand: 10 of the 1000 everybody dealt (a role's lens), 10 of
         // the 910 its party dealt (what a step's `own` asks of). The rival, alone in its
         // party, has all of its own.
