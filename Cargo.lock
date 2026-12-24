@@ -1457,6 +1457,7 @@ dependencies = [
  "gm-content",
  "gm-core",
  "gm-hub-proto",
+ "gm-land",
  "gm-net",
  "gm-replay",
  "gm-words",

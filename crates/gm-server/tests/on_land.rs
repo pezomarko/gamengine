@@ -24,7 +24,7 @@ fn small_land(dir: &Path) -> u64 {
     let places = r#"
 {
 "classname" "info_player_start"
-"origin" "1000 1000 40"
+"origin" "2000 2000 40"
 "angle" "90"
 }
 {
@@ -87,7 +87,7 @@ fn a_zone_on_land_reads_its_places_and_puts_arrivals_at_its_spawns() {
     assert_eq!(
         at,
         [
-            [1000.0, 1000.0, 40.0],
+            [2000.0, 2000.0, 40.0],
             [6000.0, 6000.0, 40.0],
             [6200.0, 6000.0, 40.0]
         ]
@@ -96,7 +96,7 @@ fn a_zone_on_land_reads_its_places_and_puts_arrivals_at_its_spawns() {
     // A place is a zone of the land or an area, by its name.
     let xs =
         |place: &str| -> Vec<f32> { world.spawns_of(place).iter().map(|s| s.origin.x).collect() };
-    assert_eq!(xs("west"), [1000.0]);
+    assert_eq!(xs("west"), [2000.0]);
     assert_eq!(xs("east"), [6000.0, 6200.0]);
     assert_eq!(xs("square"), [6000.0, 6200.0]);
     assert!(xs("nowhere").is_empty());
@@ -108,7 +108,7 @@ fn a_zone_on_land_reads_its_places_and_puts_arrivals_at_its_spawns() {
     };
     assert_eq!(
         (0..4).map(|n| arrive(&[], n)).collect::<Vec<_>>(),
-        [1000.0; 4]
+        [2000.0; 4]
     );
     assert_eq!(
         (0..3).map(|n| arrive(&["square"], n)).collect::<Vec<_>>(),
@@ -118,16 +118,16 @@ fn a_zone_on_land_reads_its_places_and_puts_arrivals_at_its_spawns() {
         (0..4)
             .map(|n| arrive(&["west", "square"], n))
             .collect::<Vec<_>>(),
-        [1000.0, 6000.0, 1000.0, 6200.0]
+        [2000.0, 6000.0, 2000.0, 6200.0]
     );
     // What bodies move on is the land: open over the ground, solid under it.
     let land = world.collision();
     assert_eq!(
-        land.point_contents(Hull::Player, Vec3::new(1000.0, 1000.0, 40.0)),
+        land.point_contents(Hull::Player, Vec3::new(2000.0, 2000.0, 40.0)),
         Contents::Empty
     );
     assert_eq!(
-        land.point_contents(Hull::Player, Vec3::new(1000.0, 1000.0, -40.0)),
+        land.point_contents(Hull::Player, Vec3::new(2000.0, 2000.0, -40.0)),
         Contents::Solid
     );
     assert!(
@@ -149,4 +149,143 @@ fn a_map_s_arrivals_are_no_land_s() {
     assert!(world.land_arrival(&[], 0).is_none());
     assert!(world.spawns_of("yard").is_empty());
     assert!(!world.collision().slide_steps_off());
+}
+
+/// A bot of the swarm, as `gm-bot` makes them: numbered by its seed's last digits.
+fn bot(i: u64, behaviour: gm_bot::Behaviour, ticks: u32) -> gm_bot::BotConfig {
+    gm_bot::BotConfig {
+        name: format!("land{i}"),
+        seed: 7000 + i,
+        behaviour,
+        rate: gm_core::tick::TickRate::COMBAT,
+        run_ticks: ticks,
+        build: None,
+        team: 0,
+        counter_pick: false,
+        travel_to: None,
+        travel_after_ticks: 0,
+        stall_tile: None,
+        aim: Default::default(),
+        report_after_ticks: 0,
+        say: None,
+        social: Default::default(),
+    }
+}
+
+/// A zone on the small land over real UDP on loopback, `n` bots of `behaviour` on it with
+/// `land` as their world, for `secs` seconds: the bots' reports and the zone's.
+async fn on_land(
+    dir: &Path,
+    cfg: gm_server::ZoneConfig,
+    land: std::sync::Arc<gm_bot::Land>,
+    n: u64,
+    behaviour: gm_bot::Behaviour,
+    secs: u32,
+) -> (Vec<gm_bot::BotReport>, gm_server::ZoneReport) {
+    use gm_net::transport::{Identity, client_config, server_config};
+    let identity = Identity::generate(&["localhost"]).unwrap();
+    let (world, _) = ZoneWorld::load_land(dir).unwrap();
+    let endpoint = quinn::Endpoint::server(
+        server_config(&identity).unwrap(),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .unwrap();
+    let addr = endpoint.local_addr().unwrap();
+    let cfg = gm_server::ZoneConfig {
+        max_ticks: Some(64 * (secs as u64 + 3)),
+        report_every: std::time::Duration::from_secs(1),
+        wild: true,
+        ..cfg
+    };
+    let server = tokio::spawn(gm_server::run(
+        cfg,
+        std::sync::Arc::new(world),
+        endpoint,
+        std::future::pending(),
+    ));
+    let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+    client.set_default_client_config(client_config(std::slice::from_ref(&identity.cert)).unwrap());
+    let mut bots = Vec::new();
+    for i in 0..n {
+        let (client, world) = (client.clone(), gm_bot::World::Land(land.clone()));
+        let cfg = bot(i, behaviour, 64 * secs);
+        bots.push(tokio::spawn(async move {
+            gm_bot::run_bot(&client, addr, cfg, world, std::future::pending()).await
+        }));
+    }
+    let mut reports = Vec::new();
+    for b in bots {
+        reports.push(b.await.unwrap().unwrap());
+    }
+    (reports, server.await.unwrap().unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn walkers_walk_a_way_of_a_land_over_real_udp_and_no_position_is_corrected() {
+    // Four walkers put down at the land's first spawn (the zone stands the later ones in a
+    // ring round it, from due east on), setting out two seconds apart in the order they were
+    // put down, along a way that leaves south, 3,100 units with two bends: each where the way
+    // ends (the first stands on it, the others beside), at the run's pace the whole way,
+    // its position never corrected.
+    let dir = scratch("land-walk");
+    small_land(&dir);
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let mut land = gm_bot::Land::new(world.land().unwrap().clone());
+    land.ways = vec![
+        [
+            [2000.0, 2000.0],
+            [2000.0, 500.0],
+            [3200.0, 500.0],
+            [3500.0, 800.0],
+        ]
+        .map(glam::Vec2::from)
+        .to_vec(),
+    ];
+    land.walk_gap = 2.0;
+    let cfg = gm_server::ZoneConfig::default();
+    let (bots, zone) = on_land(
+        &dir,
+        cfg,
+        std::sync::Arc::new(land),
+        4,
+        gm_bot::Behaviour::Walk,
+        20,
+    )
+    .await;
+    for r in &bots {
+        let w = r.walk.as_ref().expect("a walker's report");
+        println!(
+            "{}: entity {} done {} in {:.1} s, slowest half second {:.0} u/s, off the line \
+             {:.1} u, {:.1} u from the end, corrections {} (unexplained {}, the largest {:.1} \
+             u)",
+            r.name,
+            r.entity,
+            w.done,
+            w.secs,
+            w.slowest,
+            w.off,
+            w.to_end,
+            r.client.corrections,
+            r.client.corrections_unexplained,
+            r.client.max_correction
+        );
+        assert!(w.done, "{}: {:?}", r.name, w);
+        // (The first to arrive stands on the end; the others stop beside it.)
+        assert!(w.to_end < 192.0, "{}: {} from the end", r.name, w.to_end);
+        assert!(w.slowest > 250.0, "{}: a stop: {:?}", r.name, w);
+        // No position is ever put right; a correction of the velocity alone (a contact
+        // resolved a frame apart, PROTOCOL.md 7.2) is counted and said, not failed.
+        assert_eq!(
+            r.client.corrections, r.client.corrections_velocity_only,
+            "{}: a position corrected",
+            r.name
+        );
+        assert_eq!(r.client.corrections_unexplained, 0, "{}", r.name);
+    }
+    println!(
+        "zone: tick mean {:.0} us, p99 {:.0} us, starved {}",
+        zone.tick_mean_us, zone.tick_p99_us, zone.starved_ticks
+    );
+    assert_eq!(zone.joins, 4);
+    let _ = std::fs::remove_dir_all(&dir);
 }
