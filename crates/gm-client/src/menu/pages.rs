@@ -137,19 +137,10 @@ fn menu_row<C: Canvas>(
     (id, words, cap): (Id, W, Option<keys::Action>),
     offers: Offers,
 ) -> bool {
-    let s = ui.scale;
-    let pressed = ui.button(id, r, "");
-    let y = mid(ui, Style::Text, r);
-    ui.text(Style::Text, Ink::Bone, r.x + 10.0 * s, y, w(words));
-    if let Some(action) = cap {
-        let cap = keys::cap(action, offers.style, offers.platform);
-        if !cap.is_empty() {
-            let wide = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
-            let (x, y) = (r.x + r.w - 9.0 * s - wide, r.y + (r.h - 16.0 * s) * 0.5);
-            ui.keycap_for(x, y, action, offers.style, offers.platform);
-        }
-    }
-    pressed
+    let cap = cap
+        .map(|action| keys::cap(action, offers.style, offers.platform))
+        .filter(|cap| !cap.is_empty());
+    ui.button_row(&id, r, w(words), cap, None)
 }
 
 /// The menu's rows from the top of `area`, and the row pressed. (Drawn twice a frame:

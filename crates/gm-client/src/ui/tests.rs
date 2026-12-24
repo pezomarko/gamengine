@@ -1693,3 +1693,20 @@ fn a_stepper_s_marks_are_bars_and_an_off_cell_s_name_is_on_the_record_where_it_i
         .expect("the name's line");
     assert!(name.rect.y >= 200.0 + 88.0);
 }
+
+#[test]
+fn rows_of_ones_own_take_their_ids_from_the_keys_given() {
+    let mut state = UiState::default();
+    let mut selected = NONE;
+    one_frame(&mut state, &UiInput::default(), |ui| {
+        ui.row_keys(["arena", "dungeon", "town"]);
+        let r = Rect::new(20.0, 20.0, 300.0, 120.0);
+        ui.rows(&id!("t.place"), r, 3, 30.0, &mut selected);
+        // The keys are for that list alone: the next one numbers its rows.
+        let r = Rect::new(20.0, 200.0, 300.0, 60.0);
+        ui.rows(&id!("t.other"), r, 2, 30.0, &mut selected);
+    });
+    assert!(state.shows("#t.place.arena") && state.shows("#t.place.town"));
+    assert!(!state.shows("#t.place.0"));
+    assert!(state.shows("#t.other.0") && state.shows("#t.other.1"));
+}
