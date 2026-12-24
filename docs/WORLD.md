@@ -729,6 +729,35 @@ as node numbers (32 bytes a node where 8 name the floor of the neighbouring cell
 height made canonical by rounding (the map's grid would differ from the tiles' then, by
 design).
 
+**As built: the coarse graph and the long way (2026-12-24, `gm_nav::coarse`, package
+WN1).** A long way is found in two levels. The coarse graph's nodes are **areas**: the
+floors of a block of 32 by 32 cells (1,024 units, eight by eight a tile of the pair) that
+are joined within the block, each two neighbours by a link both ways; an area leads to
+another wherever a node of the one links to a node of the other, within a tile or across its
+edge, a drop one way. An area is stood for by its node nearest its middle and an edge costs
+the distance between the two. The graph is made from every tile the land's zones touch,
+each flooded once, in rows, two rows held at a time, and the tiles are dropped. A long way
+is the shortest over the areas from the area of the walker's nearest node to the goal's
+(each found on its own tile by the same rule, so a block that a wall cuts in two gives the
+right half); then the walker walks it **tile by tile**: on the tile it is in, to the way's
+first area beyond that tile, on the fine grid (`TiledNav`), and the next leg when it is in
+the next tile; on the last tile, to the goal. The land's places name no roads (2.5: spawns,
+signs and their arms, goals), so the graph has none and a long way is the shortest; what a
+road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
+there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
+pairs of nodes the graph has a way exactly where the fine grid has (68 of them); four long
+ways walked leg by leg on the fine grid are 1.000, 1.000, 1.079 and 1.013 times the fine
+grid's shortest. On the pair: section 11.
+
+Rejected: areas of whole tiles (the City's streets cross a tile's edge a dozen times, and one
+area of a tile with a river or a wall through it is two places); the cost of an edge found by
+a search within its tile (a search for every pair of a tile's ways in and out, tens of them in
+the City); the graph made from the land's triangles, as the land's check floods them (cheaper,
+but other rules than the fine grid's: a coarse way the fine grid cannot walk); the graph made
+as the walker goes, from the tiles it has built (a way to the North Gate from the west would
+learn the City's wall a tile at a time).
+
+
 ## 8. Drawing
 
 Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light

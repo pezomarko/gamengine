@@ -6,6 +6,9 @@
 //! all need the grid, and the client needs nothing else of the minds.
 #![forbid(unsafe_code)]
 
+pub mod coarse;
+#[cfg(test)]
+mod testland;
 pub mod tiles;
 
 use std::collections::{BinaryHeap, HashMap, VecDeque};

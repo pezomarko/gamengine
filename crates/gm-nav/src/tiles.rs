@@ -424,7 +424,7 @@ impl NavTile {
 
     /// Node `k`'s link in direction `d`: within the tile (`Ok`, with whether it is a drop),
     /// out of it onto a floor of height `z` (`Err(z)`), or none.
-    fn link(&self, k: u32, d: usize) -> Option<Result<(u32, bool), f32>> {
+    pub(crate) fn link(&self, k: u32, d: usize) -> Option<Result<(u32, bool), f32>> {
         let drop = self.drops[k as usize] & (1 << d) != 0;
         match self.links[k as usize][d] {
             NO_LINK => None,
