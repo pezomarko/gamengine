@@ -96,6 +96,24 @@ A picture and a sound belong together when they are made from the same moment. T
    the blow took health from is lit; its sound is heard where the wire carries the
    body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
    a bolt's when the drawn bolt gets there.
+6. **A hit is felt in the picture alone** (2026-12-24, AP10). When a word of a hit is
+   shown, the poses of the body struck and of another body's striker drawn in its swing are
+   held for the blow's `hit_stop` (the row's, in whole ticks of the zone's rate;
+   VOCABULARY.md 5.1): the animator is advanced by nothing from the end of the word's frame
+   for that long, and a change of stance ends a hold at once, so the next stance begins on
+   its own tick (a hold eats drawn motion, never timing; a swing's hold never reaches into
+   its recovery). A blow a guard took part of holds its striker alone; the own parry holds
+   the parrier and the striker it turned, 60 ms. One's own striker is held from its drawn
+   strike, on the frame whose ticks found the blow's contact by the client's own test of it,
+   which is the zone's: the predicted eye and facing of each active tick against the bodies
+   where the zone will have them (at the view tick the press went out with, as the zone
+   clamps that rewind, `MAX_REWIND_TICKS` behind the tick the frame comes on, and as far
+   back as its history still reaches then, `HISTORY_TICKS`); everything that says the blow
+   landed (the number, the spark, the sound, the struck body's hold) waits for the word. In
+   the first person the view model is held with the own body. A heavy blow (the row's
+   `heavy`, or a wind-up of 250 ms or more in the zone's ticks) and a shove (a knockback of
+   200 or more) are told apart by their numbers alone. Nothing of the simulation, of the
+   prediction or of the frames sent reads a hold.
 
 ## 4. Where a look and a sound come from
 
@@ -578,6 +596,66 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. Rule 6's hold (package AP10, coder seat; decided by the architect on A6's
+  report: the own striker held on its own test, everything that says "it landed" on the
+  word; heavy and shove as rule 6 has them). Built: `gm_model::anim::Hold` and
+  `Animator::hold` (the stance's clock, its fade and the stride eat a frame's share of the
+  hold; a new stance ends it), `Avatars::hold`, the words' holds (`held_by`), the own blow's
+  test (`own_test`, `OwnBlow`) run after every predicted tick, the first person's view model
+  held. The strike test holds it: the own striker's pose stands still from its drawn strike
+  for every frame that ends inside the row's ticks and moves after them, its recovery drawn
+  on the frame its tick is (42 cases; without the hold 40 of them fail); every case of a hit
+  of 3,276 holds its striker (unless its swing was never drawn) and the body struck from the
+  word's frame (without the striker's hold 640 of each 1,092 fail, without the struck
+  body's 840); and a scene with the zone's own simulation runs and sends the same bits, the
+  zone's every player every tick the same, with holds and without. Measured, the
+  architect's question (how often the own client holds and the zone's word never comes, and
+  how often the word comes with no hold): the strike test's scenes on the game's network
+  (150 ms round trip, ±10 ms each way, 3% of datagrams lost each way), against the zone's
+  own simulation (`gm_core::sim::Zone`), a body standing 50 u in front and one fighting on
+  its feet (running round the striker at full speed one way and the other, closing and
+  backing off), the sword and the overhead (350 ms), presses when the body is drawn in
+  reach, at both rates; 702 blows:
+
+  | Rate, blow, body | Blows | Held | Hit by the zone | Held, no word | A word, no hold |
+  |---|---|---|---|---|---|
+  | 64 Hz, sword, standing | 19 | 19 | 19 | 0 | 0 |
+  | 64 Hz, sword, fighting | 155 | 131 | 138 | 0 | 7 (4.5%) |
+  | 64 Hz, overhead, fighting | 171 | 32 | 32 | 0 | 0 |
+  | 20 Hz, sword, standing | 19 | 19 | 19 | 0 | 0 |
+  | 20 Hz, sword, fighting | 165 | 126 | 126 | 2 (1.2%) | 2 (1.2%) |
+  | 20 Hz, overhead, fighting | 173 | 10 | 10 | 0 | 0 |
+
+  A hold with no hit came in 2 of 702 blows (0.3%), at most 1.2% in a scene, under the one
+  in twenty that would put the own hold on the word: `OWN_HOLD_ON_TEST` stays `true`, and
+  the test holds the constant to the measurement scene by scene. What made it so: the
+  client's test first rewound the bodies to its view tick alone, and at 64 Hz it held with
+  no word in 10.9% of the fighter's sword blows and missed 28.2% of the zone's hits (the
+  overhead 11.9%): at 150 ms the zone's rewind is clamped (a client's lag is the round trip,
+  its render delay of 6 ticks or more and a tick in the queue, 17 to 20 ticks, where
+  `max_rewind` is 13), so the zone tests the bodies 4 to 7 ticks (63 to 109 ms) later than
+  they were drawn; and a wind-up of 18 ticks or more (281 ms at 64 Hz) outlives the zone's
+  32 ticks of history, whose oldest tick it tests then. Both are the zone's rules
+  (PROTOCOL.md 7.4; gm-core), not
+  this package's: the client's test follows them. Decided by the coder, for the architect
+  to confirm:
+  1. The zone's tick a press runs on is the newest snapshot's tick and the own frames since
+     the last it ran (one a tick, the one before it waiting); the clamp is
+     `MAX_REWIND_TICKS` (13), the zone's bound at the game's standard of 150 ms, where its
+     `half_rtt + 8` is 13 at 64 Hz; on a faster link the bound is smaller and a client
+     drawing 7 ticks late is clamped a tick or two more than it thinks (not measured).
+  2. What is left (7 of 155 at 64 Hz, words with no hold) is the magnet's: the zone turns a
+     swing toward where a body is when the press runs and tests it where it was, the client
+     toward its newest snapshot (`Company` is the zone's present, the rewind its past).
+  3. Heavy by the drawn wind-up: a row's milliseconds are compiled to whole ticks before the
+     client has them, so the spear's 220 ms thrust (5 ticks of 50 ms in the town) is heavy at
+     20 Hz and light at 64 Hz (15 ticks, 234 ms); the rule says what a watcher sees coming.
+  4. A word whose striker is drawn neither in its swing nor its recovery (a bolt's, a
+     pulse's, a striker out of sight) holds nobody; a swing no frame drew holds the body
+     struck and not the striker's recovery.
+  Rejected: a hold of the simulation or of the prediction; a hold of the camera; testing the
+  bodies at the drawn strike (the zone tests them where they stood at the press's view tick,
+  `Swing::view_tick`; at the strike they had moved by the wind-up).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

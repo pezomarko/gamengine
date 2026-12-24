@@ -505,6 +505,52 @@ fn crouch(p: &mut Pose, i: &AnimInput) {
     p.offset.z -= SQUAT;
 }
 
+/// A hold of the pose (FEEL.md 3.6: the hit-stop, shown in the picture alone): while it
+/// lasts, whatever keeps it is advanced by nothing. It begins once the frame it is told in
+/// is drawn (that frame shows the pose the word or the blow found, and the frames after it
+/// show the same), lasts its seconds of the frames to come, and ends at once when the stance
+/// changes, so that the next stance begins on its own tick: a hold eats drawn motion, never
+/// timing. Nothing of the simulation reads it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hold {
+    /// Seconds still held.
+    left: f32,
+    /// Told since the last frame: begins when this frame is drawn.
+    told: f32,
+    /// The stance held: another ends the hold.
+    stance: u8,
+}
+
+impl Hold {
+    /// Hold for `secs` from the end of this frame (a longer hold under way stands).
+    pub fn tell(&mut self, secs: f32) {
+        if secs.is_finite() {
+            self.told = self.told.max(secs);
+        }
+    }
+
+    /// Whether this frame or the ones to come are held.
+    pub fn holding(&self) -> bool {
+        self.left > 0.0 || self.told > 0.0
+    }
+
+    /// A frame of `dt` seconds in which the stance is `stance`: how many of its seconds the
+    /// pose moves by (`dt` less what the hold took).
+    pub fn eat(&mut self, dt: f32, stance: u8) -> f32 {
+        if stance != self.stance {
+            self.left = 0.0;
+        }
+        let eaten = self.left.clamp(0.0, dt.max(0.0));
+        self.left -= eaten;
+        if self.told > 0.0 {
+            self.left = self.left.max(self.told);
+            self.told = 0.0;
+            self.stance = stance;
+        }
+        dt - eaten
+    }
+}
+
 /// Per-entity animation state: the running clock, the run phase and the cross-fade.
 #[derive(Clone, Copy, Debug)]
 pub struct Animator {
@@ -522,6 +568,8 @@ pub struct Animator {
     phase: f32,
     /// The ground speed, smoothed: what picks the clips of a stride.
     speed: f32,
+    /// The hold of the pose a blow's landing asked for (FEEL.md 3.6), if any.
+    hold: Hold,
 }
 
 impl Default for Animator {
@@ -544,11 +592,23 @@ impl Animator {
             current: Pose::REST,
             phase: 0.0,
             speed: 0.0,
+            hold: Hold::default(),
         }
     }
 
     pub fn state(&self) -> u8 {
         self.state
+    }
+
+    /// Hold the pose for `secs` once this frame is drawn (FEEL.md 3.6): the stance's clock,
+    /// its fade and the stride stop until the hold is over or the stance changes.
+    pub fn hold(&mut self, secs: f32) {
+        self.hold.tell(secs);
+    }
+
+    /// Whether the pose is held, or will be from this frame on.
+    pub fn held(&self) -> bool {
+        self.hold.holding()
     }
 
     /// Advance by `dt` seconds in which the entity moved `moved` (a vector in world space) and
@@ -751,6 +811,15 @@ impl Animator {
             self.crouched = crouched;
         }
         let dt = dt.clamp(0.0, 0.25);
+        // A hold (FEEL.md 3.6) takes its share of the frame: the pose moves by the rest, and
+        // the ground covered in the share it took is not strode.
+        let moving = self.hold.eat(dt, state);
+        let moved = if dt > 0.0 {
+            moved * (moving / dt)
+        } else {
+            moved
+        };
+        let dt = moving;
         let distance = moved.truncate().length();
         self.t += dt;
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
@@ -1095,6 +1164,86 @@ mod tests {
         let clip = &set.clips[0];
         assert!((clip_seconds(clip, anim::WINDUP, 5.0, None) * 30.0 - 10.0).abs() < 1e-3);
         assert!((clip_seconds(clip, anim::SWING, 5.0, None) * 30.0 - 20.0).abs() < 1e-3);
+    }
+
+    /// FEEL.md 3.6: a hold shows the pose of the frame it is told in for its seconds of the
+    /// frames after it, then the motion goes on from there (it ate that much of it); a change
+    /// of stance ends it at once, and the next stance's clock starts on its own frame.
+    #[test]
+    fn a_held_pose_does_not_advance_and_the_next_stance_begins_on_its_frame() {
+        let set = made_up_set();
+        let act = Act {
+            windup: 0.1,
+            active: 0.2,
+            recover: 0.3,
+        };
+        let motion = Motion {
+            clips: Some(&set),
+            hold: BLADE,
+            act: Some(act),
+            ..Motion::NONE
+        };
+        let frame = 1.0 / 60.0;
+        let mut a = Animator::new(anim::WINDUP);
+        let step = |a: &mut Animator, state: u8| {
+            a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, 29.0, 0.0, &motion)
+        };
+        for _ in 0..6 {
+            step(&mut a, anim::WINDUP);
+        }
+        // The strike's frame: the swing begins, and its landing asks for 62.5 ms.
+        let struck = step(&mut a, anim::SWING);
+        a.hold(0.0625);
+        assert!(a.held());
+        let shown = step(&mut a, anim::SWING);
+        assert_ne!(
+            shown, struck,
+            "the frame the hold is told in moves as any frame"
+        );
+        // Three whole frames (50 ms) show that pose; the fourth moves by what is left of it.
+        for n in 0..3 {
+            assert_eq!(step(&mut a, anim::SWING), shown, "held frame {n}");
+        }
+        let after = step(&mut a, anim::SWING);
+        assert_ne!(after, shown);
+        assert!(!a.held());
+        // The swing's clock lost the 62.5 ms: 0.1 s into the stance as drawn (six frames),
+        // it is at 0.0375 s of it, where a body never held is at 0.1.
+        assert!((a.t - (6.0 * frame - 0.0625)).abs() < 1e-5, "{}", a.t);
+        // A hold is ended by a change of stance, at once: the recovery begins on the frame
+        // its stance does, and is not held.
+        let mut b = Animator::new(anim::SWING);
+        step(&mut b, anim::SWING);
+        b.hold(1.0);
+        let held = step(&mut b, anim::SWING);
+        assert_eq!(step(&mut b, anim::SWING), held);
+        let first = step(&mut b, anim::RECOVER);
+        assert_eq!(b.state(), anim::RECOVER);
+        assert!(
+            (b.t - frame).abs() < 1e-6,
+            "the recovery's clock runs from its frame"
+        );
+        assert!(!b.held());
+        assert_ne!(step(&mut b, anim::RECOVER), first);
+        // A hold told on the frame its stance changes (another body's word on its drawn
+        // strike) holds the new stance.
+        let mut c = Animator::new(anim::WINDUP);
+        step(&mut c, anim::WINDUP);
+        c.hold(0.06);
+        let swung = step(&mut c, anim::SWING);
+        assert_eq!(step(&mut c, anim::SWING), swung);
+        assert_eq!(step(&mut c, anim::SWING), swung);
+        assert_eq!(step(&mut c, anim::SWING), swung);
+        assert_ne!(step(&mut c, anim::SWING), swung);
+        // The clock of the hold alone: a frame takes what is left of it, and no more.
+        let mut h = Hold::default();
+        h.tell(0.03);
+        assert_eq!(h.eat(0.016, anim::IDLE), 0.016);
+        assert_eq!(h.eat(0.016, anim::IDLE), 0.0);
+        assert!((h.eat(0.016, anim::IDLE) - 0.002).abs() < 1e-6);
+        assert!(!h.holding());
+        h.tell(f32::NAN);
+        assert!(!h.holding(), "nonsense holds nothing");
     }
 
     #[test]

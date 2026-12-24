@@ -78,6 +78,289 @@ pub(crate) struct Online {
     pub(super) awaiting_map: Option<u64>,
     /// What the HUD keeps of the zone (LOOK.md 3): `app/hud_view/state.rs`.
     pub(super) hud: HudState,
+    /// The own blow under way or last struck, as this client tests it itself (FEEL.md 3.6).
+    pub(super) own_blow: Option<OwnBlow>,
+    /// The first person's view model held with the own body (FEEL.md 3.6).
+    pub(super) view_hold: gm_model::anim::Hold,
+}
+
+/// Where the own striker's hold is taken (FEEL.md 3.6, the architect's of 2026-12-24): on
+/// this client's own test of the blow at its drawn strike (`true`); else, should that hold
+/// more than once in twenty blows where the zone's word never comes, on the word for a
+/// heavy blow and not at all for a light one. What the strike test measured at 150 ms and 3%
+/// loss is in FEEL.md 9.
+pub(super) const OWN_HOLD_ON_TEST: bool = true;
+
+/// A wind-up this long or longer, as drawn, makes a blow heavy; a knockback this large or
+/// larger makes it a shove (FEEL.md 3.6; SOLDIER-KIT.md 0.5 as the architect took it).
+const HEAVY_WINDUP_SECS: f32 = 0.25;
+const SHOVE_KNOCKBACK: f32 = 200.0;
+
+/// A parry holds the parrier and the blow it turned this long (SOLDIER-KIT.md 2.3).
+const PARRY_HOLD_MS: u32 = 60;
+
+/// A word of the own hand's blow on a body is that blow's while it struck no longer ago
+/// than this; later, it is a bolt's or a pulse's, which hold nothing.
+const OWN_WORD_SECS: f32 = 1.0;
+
+/// What a blow weighs, as the picture tells it (FEEL.md 3.6): heavy by its row's `heavy`
+/// or a wind-up of `HEAVY_WINDUP_SECS` or more in the zone's ticks (what a watcher sees
+/// coming); a shove by a knockback of `SHOVE_KNOCKBACK` or more (what the struck body takes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Weight {
+    pub(super) heavy: bool,
+    pub(super) shove: bool,
+}
+
+/// The melee arc an ability's script begins with, and the ticks before it lands.
+fn blow_arc(ability: &gm_core::vocab::Ability) -> Option<(&gm_core::vocab::MeleeArc, u32)> {
+    match ability.steps.first() {
+        Some(gm_core::vocab::Step {
+            verb: gm_core::vocab::Verb::MeleeArc(arc),
+            at,
+        }) => Some((arc, at + arc.timing.windup)),
+        _ => None,
+    }
+}
+
+/// A blow's weight (`Weight`); `dt` a tick's seconds at the zone's rate. What is no blow
+/// weighs nothing.
+pub(super) fn weight_of(ability: &gm_core::vocab::Ability, dt: f32) -> Weight {
+    blow_arc(ability).map_or(Weight::default(), |(arc, windup)| Weight {
+        heavy: ability.heavy || windup as f32 * dt >= HEAVY_WINDUP_SECS - 1e-4,
+        shove: arc.damage.knockback >= SHOVE_KNOCKBACK,
+    })
+}
+
+/// How long a blow holds the poses it lands on (FEEL.md 3.6, VOCABULARY.md 5.1): its row's
+/// `hit_stop`, whole ticks of the zone's rate; nothing for what is no blow.
+pub(super) fn hit_stop_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<f32> {
+    blow_arc(ability)
+        .filter(|(arc, _)| arc.hit_stop > 0)
+        .map(|(arc, _)| arc.hit_stop as f32 * dt)
+}
+
+/// The own blow under way, tested by this client as the zone will test it (FEEL.md 3.6;
+/// `Zone::resolve_swings`): on each of its active ticks, the predicted eye and facing against
+/// the bodies as the zone will have them on that tick: where they stood at the tick the frame
+/// that began it said it was looking at (its `view_tick`), as the zone clamps that rewind when
+/// the frame comes (`Zone::queue_input`: `MAX_REWIND_TICKS` behind the tick it comes on) and
+/// as far back as its history still reaches then (`HISTORY_TICKS`: a long wind-up's).
+#[derive(Clone, Debug)]
+pub(super) struct OwnBlow {
+    /// The kit's ability and the step that swings, the client tick it was pressed on and the
+    /// client ticks it is active on.
+    pub(super) ability: u8,
+    pub(super) step: u8,
+    pub(super) pressed: u32,
+    pub(super) from: u32,
+    pub(super) until: u32,
+    /// The zone's tick the bodies are rewound to, and the zone's tick the press will run on
+    /// (`None` before the zone has said which of the frames it has run).
+    pub(super) view: u32,
+    pub(super) runs: Option<u32>,
+    /// The tick the test found a body on, and the body.
+    pub(super) contact: Option<(u32, u32)>,
+}
+
+impl OwnBlow {
+    /// The zone's tick the bodies are rewound to on the client's active tick `tick`.
+    fn rewound(&self, tick: u32) -> u32 {
+        let Some(runs) = self.runs else {
+            return self.view;
+        };
+        let at = runs.wrapping_add(tick.wrapping_sub(self.pressed));
+        let kept = at.wrapping_sub(gm_core::sim::HISTORY_TICKS as u32 - 1);
+        if gm_core::sim::tick_delta(kept, self.view) > 0 {
+            kept
+        } else {
+            self.view
+        }
+    }
+}
+
+/// The bodies a blow of the own hand could land on as they stood at `view` (the zone's
+/// rewind, `History::body_at`): every other living body, as the zone's capsule of it (a
+/// boss's as large as it is drawn, `size`), but those nothing hurts (`unhurt`: the town's
+/// people).
+pub(super) fn blow_bodies(
+    c: &ClientState,
+    view: u32,
+    unhurt: impl Fn(u32) -> bool,
+    size: impl Fn(u32) -> f32,
+) -> Vec<(u32, gm_core::geom::Capsule)> {
+    c.others_at(view as f64)
+        .into_iter()
+        .filter(|e| e.kind == EntityKind::Player && e.alive() && e.id != c.my_id)
+        .filter(|e| !unhurt(e.id))
+        .filter_map(|e| match e.spawn {
+            SpawnInfo::Player { frame, .. } => Some((
+                e.id,
+                crate::rpg::Body {
+                    id: e.id,
+                    origin: e.pos,
+                    frame: crate::rpg::frame_of(frame),
+                    crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
+                    enemy: true,
+                }
+                .capsule()
+                .scaled(size(e.id)),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether nothing hurts a body: one of the town's people (`CreatureDef::npc`, whom the zone
+/// keeps `unhurt`).
+fn unhurt_of(kinds: &HashMap<u32, BodyKind>, pack: Option<&ContentPack>, id: u32) -> bool {
+    match (kinds.get(&id), pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => {
+            pack.creatures.get(*def as usize).is_some_and(|d| d.npc)
+        }
+        _ => false,
+    }
+}
+
+/// The own blow, a tick of the prediction after it ran (FEEL.md 3.6): a swing begun on it is
+/// kept with the tick its frame went out looking at (`view`) and the zone's tick it will
+/// come on and run on, from the newest snapshot (the zone's tick and the last of the own
+/// frames it had run: one frame a tick after it, the one before it waiting); on each of its
+/// active ticks, while its script still runs, the predicted eye and facing are tested as
+/// `Zone::resolve_swings` tests them, the wall between them too, against the bodies where the
+/// zone will have them (`OwnBlow`; `bodies` gives them at a tick). The body found on this
+/// tick, the first time one is.
+pub(super) fn own_test(
+    c: &ClientState,
+    view: u32,
+    world: &dyn CollisionWorld,
+    blow: &mut Option<OwnBlow>,
+    bodies: impl FnOnce(u32) -> Vec<(u32, gm_core::geom::Capsule)>,
+) -> Option<u32> {
+    let begun = c.actions.iter().find_map(|a| match *a {
+        gm_core::sim::Action::Swing {
+            ability,
+            step,
+            active_from,
+            active_until,
+        } => Some((ability, step, active_from, active_until)),
+        _ => None,
+    });
+    if let Some((ability, step, from, until)) = begun {
+        let newest = c
+            .snapshots()
+            .back()
+            .filter(|s| s.last_input_tick != 0 && view != 0);
+        let runs = newest.map(|s| {
+            s.server_tick
+                .wrapping_add(c.tick.wrapping_sub(s.last_input_tick))
+        });
+        // The zone clamps the rewind on the tick the frame comes on, the one before it runs.
+        let comes = runs.map(|r| r.wrapping_sub(1));
+        let floor = comes.map(|t| t.wrapping_sub(gm_core::sim::MAX_REWIND_TICKS));
+        let view = match floor {
+            Some(f) if gm_core::sim::tick_delta(f, view) > 0 => f,
+            _ => view,
+        };
+        *blow = Some(OwnBlow {
+            ability,
+            step,
+            pressed: c.tick,
+            from,
+            until,
+            view,
+            runs,
+            contact: None,
+        });
+    }
+    let b = blow.as_mut()?;
+    let active = gm_core::sim::tick_delta(c.tick, b.from) >= 0
+        && gm_core::sim::tick_delta(c.tick, b.until) < 0;
+    let running = c.mover.script.is_some_and(|s| s.ability == b.ability);
+    if b.contact.is_some() || !active || !running {
+        return None;
+    }
+    let ability = c.sheet.kit.abilities.get(b.ability as usize)?;
+    let Some(gm_core::vocab::Verb::MeleeArc(arc)) =
+        ability.steps.get(b.step as usize).map(|s| &s.verb)
+    else {
+        return None;
+    };
+    let (eye, yaw) = (c.mover.eye(), c.mover.yaw);
+    let found = bodies(b.rewound(c.tick)).into_iter().find(|(_, capsule)| {
+        gm_core::sim::melee_hit_point(eye, yaw, arc, capsule)
+            .is_some_and(|point| world.trace(Hull::Point, eye, point).fraction >= 1.0)
+    })?;
+    b.contact = Some((c.tick, found.0));
+    Some(found.0)
+}
+
+/// Another body's blow a word is of: the ability its striker is drawn acting in its swing
+/// or in the recovery after it (a swing no frame drew), and whether it is drawn swinging.
+pub(super) fn blow_of<'a>(
+    by: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&'a ContentPack>,
+) -> Option<(&'a gm_core::vocab::Ability, bool)> {
+    use gm_core::sim::anim;
+    let e = others
+        .iter()
+        .find(|e| e.id == by && matches!(e.anim, anim::SWING | anim::RECOVER))?;
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| (ability, e.anim == anim::SWING))
+}
+
+/// Whose poses a word of the zone's holds once it is shown (FEEL.md 3.6), and for how long,
+/// by the keys of the avatars' tracks (`OWN` for the own body): a hit's striker when it is
+/// another body drawn in its swing, for its blow's `hit_stop` (a hold never reaches into a
+/// recovery; the own striker is held by its own test, `OWN_HOLD_ON_TEST`, else a heavy own
+/// blow is held here); the body struck, as long, unless a guard took part of the blow; a
+/// parry of the own body's, the parrier and the striker it turned, for `PARRY_HOLD_MS`.
+/// `own`: the own blow a word of the own hand is of, when one struck lately
+/// (`OWN_WORD_SECS`); `rate` the zone's.
+pub(super) fn held_by(
+    w: &crate::fx::Word,
+    me: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&ContentPack>,
+    own: Option<&gm_core::vocab::Ability>,
+    rate: TickRate,
+) -> Vec<(u32, f32)> {
+    let dt = rate.dt();
+    let key = |id: u32| if id == me { OWN } else { id };
+    let mut held = Vec::new();
+    match w.said {
+        crate::fx::Said::Hit {
+            on,
+            amount,
+            absorbed,
+            ..
+        } => {
+            let (blow, swinging) = if w.by == me {
+                (own, false)
+            } else {
+                blow_of(w.by, others, pack).map_or((None, false), |(b, s)| (Some(b), s))
+            };
+            let Some(span) = blow.and_then(|b| hit_stop_of(b, dt)) else {
+                return held;
+            };
+            let heavy = blow.is_some_and(|b| weight_of(b, dt).heavy);
+            if swinging || (w.by == me && !OWN_HOLD_ON_TEST && heavy) {
+                held.push((key(w.by), span));
+            }
+            if amount > 0 && absorbed == 0 {
+                held.push((key(on), span));
+            }
+        }
+        crate::fx::Said::Parried => {
+            let span = rate.ms_to_ticks(PARRY_HOLD_MS) as f32 * dt;
+            held.push((OWN, span));
+            held.push((key(w.by), span));
+        }
+        crate::fx::Said::Healed { .. } => {}
+    }
+    held
 }
 
 impl Online {
@@ -304,6 +587,8 @@ pub(super) fn online(
         social: Social::default(),
         stalls: Vec::new(),
         hud: HudState::default(),
+        own_blow: None,
+        view_hold: Default::default(),
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
@@ -346,6 +631,8 @@ struct Predicted {
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
+    /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
+    own_contact: Option<u32>,
 }
 
 /// Where the frame is seen from (`App::seen`): the own hull's drawn origin, the eye over
@@ -566,6 +853,7 @@ impl App {
         // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
         self.own_bolts(predicted.dt);
         self.told(&seen);
+        self.own_held(&predicted);
         self.script_target(&predicted, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
@@ -1751,8 +2039,9 @@ impl App {
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
-                // The words of this zone are stamped by its clock.
+                // The words of this zone are stamped by its clock; so are the own blow's ticks.
                 o.told.clear();
+                o.own_blow = None;
                 o.pack = None;
                 o.names.clear();
                 o.kinds.clear();
@@ -1811,6 +2100,7 @@ impl App {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
         let mut no_way = None;
+        let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -1892,6 +2182,18 @@ impl App {
             self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
             let datagram = c.local_tick(bsp, input);
+            // The own blow, tested as the zone will test it (FEEL.md 3.6): nothing of the
+            // prediction or of what is sent is changed by it.
+            let (kinds, pack) = (&o.kinds, o.pack.as_ref());
+            let unhurt = |id: u32| unhurt_of(kinds, pack, id);
+            let size = |id: u32| super::looks::drawn_scale(pack, kinds.get(&id));
+            own_contact = own_contact.or(own_test(
+                c,
+                datagram.view_tick,
+                bsp,
+                &mut o.own_blow,
+                |view| blow_bodies(c, view, unhurt, size),
+            ));
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
             if c.mover.mv.on_ground {
@@ -1936,6 +2238,7 @@ impl App {
             rpg_bodies,
             scripted,
             dt,
+            own_contact,
         })
     }
 
@@ -2188,7 +2491,26 @@ impl App {
             seen.centre + Vec3::Z * Hull::Player.mins().z,
             c.mover.crouched,
         );
+        // The own blow a word of the own hand is of, while it struck lately.
+        let dt = o.rate.dt();
+        let own_blow = o
+            .own_blow
+            .as_ref()
+            .filter(|b| {
+                let ago = gm_core::sim::tick_delta(c.tick, b.from);
+                ago >= 0 && ago as f32 * dt <= OWN_WORD_SECS
+            })
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize));
         for w in due {
+            // Whose poses it holds (FEEL.md 3.6), in the picture alone.
+            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
+                if key == OWN {
+                    o.view_hold.tell(secs);
+                }
+                if let Some(a) = self.active.as_mut() {
+                    a.avatars.hold(key, secs);
+                }
+            }
             self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
                 crate::fx::Said::Hit { .. } => {
@@ -2603,6 +2925,34 @@ impl App {
         own_anim
     }
 
+    /// The own striker's hold (FEEL.md 3.6): on the frame whose ticks found the own blow's
+    /// contact, while the own body is drawn in the swing (a hold never reaches into a
+    /// recovery), its pose and the first person's view model are held for the blow's
+    /// `hit_stop`. Nothing it does reaches the prediction or the frames sent.
+    fn own_held(&mut self, predicted: &Predicted) {
+        if !OWN_HOLD_ON_TEST || predicted.own_contact.is_none() {
+            return;
+        }
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        if own_anim_of(c) != gm_core::sim::anim::SWING {
+            return;
+        }
+        let span = o
+            .own_blow
+            .as_ref()
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize))
+            .and_then(|a| hit_stop_of(a, predicted.dt));
+        if let Some(span) = span {
+            o.view_hold.tell(span);
+            if let Some(a) = self.active.as_mut() {
+                a.avatars.hold(OWN, span);
+            }
+        }
+    }
+
     /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
     /// (`heard_own_bolts`), and flies on; one whose drawn flight ended on the world or on
     /// a body this frame is heard there, this frame (FEEL.md 3.4).
@@ -2869,18 +3219,26 @@ impl App {
         seen: &Seen,
         own_anim: u8,
     ) -> (Vec3, f32, f32) {
+        // The share of the frame the own view model moves by: none while the own body is
+        // held (FEEL.md 3.6), whichever viewport draws this frame.
+        let moving = self
+            .online
+            .as_mut()
+            .map_or(frame_dt, |o| o.view_hold.eat(frame_dt, own_anim));
         match seen.viewport {
-            Viewport::First => self.own_view_model(frame_dt, predicted, seen, own_anim),
+            Viewport::First => self.own_view_model(frame_dt, moving, predicted, seen, own_anim),
             _ => self.own_body(frame_dt, seen, own_anim),
         }
     }
 
     /// The view model (LOOK.md 6.4): the held prop in the frame's corner, with the
     /// stride's bob and a kick on a launch; a swing is carried across the view by the
-    /// own stance. Returns the camera with the recoil's punch (MODES.md 3.3).
+    /// own stance, by `moving` seconds of the frame (a hold takes the rest, FEEL.md 3.6).
+    /// Returns the camera with the recoil's punch (MODES.md 3.3).
     fn own_view_model(
         &mut self,
         frame_dt: f32,
+        moving: f32,
         predicted: &Predicted,
         seen: &Seen,
         own_anim: u8,
@@ -2897,7 +3255,7 @@ impl App {
             _ => 0.0,
         };
         let rate = if want == 0.0 { 9.0 } else { 34.0 };
-        self.view.swing += (want - self.view.swing) * (frame_dt * rate).min(1.0);
+        self.view.swing += (want - self.view.swing) * (moving * rate).min(1.0);
         if fired {
             self.view.kick = 1.0;
         }

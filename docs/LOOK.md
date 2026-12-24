@@ -1214,6 +1214,12 @@ health the frame knew showed a second spark and its light when its health droppe
 - **The view model is carried across the view** by the own stance (drawn back to the
   right in the windup, cut across to the left, let go), and stands twice as far from the
   eye as before (26 units): at 14 it filled half the frame in a swing.
+- **A hit holds the pose** (2026-12-24, FEEL.md 3.6): when a blow lands, the striker's pose
+  and the struck body's stop for the row's `hit_stop` (2 or 3 ticks at 64 Hz, 1 or 2 in the
+  20 Hz town), the own striker's from its drawn strike, another's and the struck body's
+  from the frame its word is shown; the view model stops with the own body. What never
+  holds: the camera, the effects (a slash runs on across its arc, a spark and a number fly
+  as before), the sound, every other body, and a thing (the dummy plays no clip).
 
 ### 13.4 Names over bodies
 

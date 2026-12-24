@@ -550,6 +550,13 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   all of it from 100. It no longer slides.
 - **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
   inside `[strike, rest)`; a parry is up at three times the speed.
+- **A hold of the pose** (2026-12-24, FEEL.md 3.6: the hit-stop shown). A blow's landing
+  holds the poses of its striker and of the body struck for the row's `hit_stop`
+  (`Animator::hold`, `gm_model::anim::Hold`): from the end of the frame it is told in, the
+  animator is advanced by nothing (the stance's clock, its fade, the stride and the ground
+  it covers), a frame that ends past the hold moving by what is left of it; a change of
+  stance ends it at once, so the next stance begins on its own frame and its own tick. The
+  timing is the server's still: a hold eats drawn motion, never time.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
 - **A look's own rows** (2026-12-24, CH-11: nobody in town stands in a fighting stance).
