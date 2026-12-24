@@ -364,7 +364,7 @@ impl Characters {
 
     /// A BC1 mip chain as this GPU holds it: as it is, or, without BC, decoded on the CPU
     /// and without its largest level, which is three quarters of the memory (MODELS.md 8).
-    fn upload_chain(
+    pub(crate) fn upload_chain(
         gpu: &Gpu,
         tex_w: u16,
         tex_h: u16,

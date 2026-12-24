@@ -1376,6 +1376,22 @@ not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
+### 14.6a The bare tree, again (2026-12-24)
+
+Seen from close by in the town once the client drew scenery (LOOK.md 16), `tree_bare` at
+1,477 triangles was shards: a collapse turns thin limbs into slivers. It is a `hero`
+model now (2,955 triangles, a 256 atlas, 127,011 bytes), its bark a notch lighter and
+warmer than the kit's charcoal. Its bake found a fault of the pipeline that thin limbs
+show and nothing else did: a face smaller than a texel was black, and a texel the bake
+reached in part was dark by the part it missed, because the bake leaves alpha 1 over the
+whole atlas and the "mean of what is covered" fill never ran. A recipe that says
+`fill='near'` bakes white as well (how much of each texel was reached), divides the colour
+and the occlusion by it and fills what was reached less than half from the nearest texel
+that was. Only the tree says so: the other 44 keep their bytes (their uncovered texels
+are black under a margin of 8 or 16 texels, which no face smaller than a texel reads).
+A new model should say it. The set is six hero models now; desktop **2,739,900 bytes**,
+phone (38 files) **2,267,459**.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

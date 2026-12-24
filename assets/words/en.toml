@@ -1921,11 +1921,16 @@ title_not = "{stage}: not yet"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
-your_share = "Your part of your party's work: {pct}"
+# The own part (trials.toml `own`, 1% today): the rule is "you took part", so a player reads
+# that and never a share. `join_in` and `took_part` are the tracker's line during a fight,
+# before and after the player's first blow or heal; `your_share` is a line under Details.
+join_in = "Strike or heal to make this fight yours."
+took_part = "This fight counts for you."
+your_share = "Your part of the fight: {pct}"
 last_blow = "The last blow was yours."
-counted = "It counts: you did your part."
-not_counted = "It does not count yet: your squad did the work."
-not_counted_how = "Do at least {need} of your party's work, or land the last blow."
+counted = "It counts: you fought in it."
+not_counted = "It does not count yet: your squad fought it without you."
+not_counted_how = "Strike an enemy or heal an ally yourself, and it is yours."
 details = "Details"
 detail_damage = "Damage dealt by you: {pct}"
 detail_blows = "Of the enemy's blows, aimed at you: {pct}"
@@ -1945,7 +1950,7 @@ damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
 healing = "You did {have} of the healing. The trial asks for {need}."
 command = "{have} of the squad's damage came under your orders. The trial asks for {need}."
-own = "You did {have} of your party's work. It takes {need}, or the last blow."
+own = "Your squad fought it without you. Strike or heal yourself, and it counts."
 
 # ---------- loot (online.rs:804-814: "loot (warden): core/iron, frame/ash, catalyst/basalt, 30 silver") ----------
 [loot]
@@ -2922,6 +2927,43 @@ text = "The Essence moves into your weapon."
 text = "Nobody can be called that."                               # a name the hub's rule refuses before anybody is asked
 [said.party_after_their_fight]
 text = "Your party is in a fight. You join it when the fight is over."   # zone/step.rs; said.party_after_fight is for one's own fight
+# the hub's party and whisper refusals (gm-hub/src/party.rs)
+[said.party_not_in_game]
+text = "Nobody called {who} is in the game."
+[said.party_self]
+text = "You cannot invite yourself."
+[said.party_leader_invites]
+text = "Only the party's leader invites."
+[said.party_already_in]
+text = "{who} is in the party already."
+[said.party_full]
+text = "The party is full."
+[said.party_asked_already]
+text = "{who} has been asked already."
+[said.party_too_many_invites]
+text = "{who} has too many invitations waiting."
+[said.party_room_asked]
+text = "You have asked as many as the party has room for. Wait for an answer."
+[said.party_invite_gone]
+text = "That invitation is gone."
+[said.party_leave_first]
+text = "Leave your party first."
+[said.party_gone_from_game]
+text = "{who} is not in the game any more."
+[said.party_none]
+text = "You are in no party."
+[said.party_leader_removes]
+text = "Only the party's leader removes."
+[said.party_not_in_party]
+text = "Nobody called {who} is in the party."
+[said.party_self_remove]
+text = "You cannot remove yourself. Leave instead."
+[said.whisper_self]
+text = "You cannot whisper to yourself."
+[said.password_length]
+text = "A password needs at least 8 characters, and no more than 256."   # hub/accounts.rs; the client says ui.login_error.short_password before it asks
+[said.report_self]
+text = "You cannot report yourself."
 [said.party_asked]
 text = "You asked {who} to join."
 [said.party_declined_own]
