@@ -526,10 +526,11 @@ struct HubSlot {
     /// Where it stands on its journey, from the same reading (START.md 5): told to its
     /// client at the join and whenever a reading changes it.
     journey: gm_net::control::Journey,
-    /// The rounds in each firearm this body has had in a hand, by ability (`AbilityId`),
-    /// as they were when its kit last changed: a gun that leaves the hands and comes
-    /// back (a change of mode, a weapon taken off and put on) has no more rounds in it
-    /// than it left with. One it never held comes loaded, as it is issued (MODES.md 11.2).
+    /// The rounds in each firearm this body had in a hand when its build changed, by
+    /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
+    /// a change of mode takes out of the hands and another brings back has no more rounds
+    /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
+    /// is issued (MODES.md 11.2).
     rounds: Vec<(u16, u8)>,
 }
 

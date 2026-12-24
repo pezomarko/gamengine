@@ -1003,17 +1003,21 @@ holds now, and what was decided where the review left a choice:
   now sits; gone from the kit while cooling, it is set aside and found again when a later
   build or weapon brings the ability back; new in the kit, ready. Rejected: dropping the
   cooldown of what leaves the kit (two changes, away and back, would be the reset again).
-- **No reload.** The zone remembers the rounds in each firearm a body has held, by
-  ability, from just before every change of its kit (`HubSlot::rounds`): a gun that leaves
-  the hands and comes back, by a change of mode or by being taken off and put on, has no
-  more rounds in it than it left with; one the body never held comes loaded, as a gun is
-  issued (MODES.md 11.2). The reserve and the item bar are counted again from the hub's
-  last reading whenever the body is rearmed (`Run::restock`), so a reading that is
-  skipped because a newer one came first leaves the body with what it carries. Rejected:
-  clamping to what the hand held (a gun that comes into an empty hand would always come
-  empty, and one that left half full would come back empty: rounds lost by a switch).
-  The memory is the body's: a character that leaves and enters again has its guns issued
-  full, as before.
+- **No reload.** The zone remembers the rounds in each firearm a body held when its build
+  changed, by ability, as the last change found them (`HubSlot::rounds`): a gun that a
+  change of mode takes out of the hands and another brings back has no more rounds in it
+  than it left with; one no change ever found in a hand comes loaded, as a gun is issued
+  (MODES.md 11.2). The reserve and the item bar are counted again from the hub's last
+  reading whenever the body is rearmed and at every respawn (`Run::restock`), so a reading
+  that is skipped because a newer one came first leaves the body with what it carries.
+  (Found on the way: a body an encounter raised from the dead is a new one, `Zone::revive`,
+  and had an empty item bar and nothing behind its guns until the hub's next reading. It is
+  counted again now.) Rejected: clamping to what the hand held (a gun that comes into an
+  empty hand would always come empty, and one that left half full would come back empty:
+  rounds lost by a switch). The memory is the body's and of changes of build only: a
+  character that leaves and enters again has its guns issued full, as before, and a gun
+  taken off and put on again is loaded by that, as before (`Mover::rearm` fills the guns
+  of a new kit; a gate of a second and the fight lock are all that is in the way).
 - **Nobody is raised by a change of build.** An answer that finds the body dead leaves
   it dead: the build waits (`pending_build`) and is worn at the respawn. One that finds
   it on its way to another zone does nothing to it: a claim there brings the build from

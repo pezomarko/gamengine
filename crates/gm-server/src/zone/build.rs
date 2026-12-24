@@ -155,10 +155,10 @@ impl Run {
         if !self.zone.set_build(id, build).map_err(|e| e.to_string())? {
             return Ok(());
         }
-        self.keep_rounds(id);
         // The kit its worn things bring to this build (GEAR.md 2: another mode's hands
         // hold other things), now and not when the respawn's event is read, so that the
-        // stacks are counted for the guns it ends with.
+        // stacks are counted for the guns it ends with, and no gun it held before has
+        // more rounds in it than it had.
         let templates = self
             .hub_slots
             .get(&id)
@@ -166,7 +166,48 @@ impl Run {
             .unwrap_or_default();
         self.refit(id, &templates);
         self.restock(id);
+        self.keep_rounds(id);
         Ok(())
+    }
+
+    /// Before a change of build: the rounds in the firearms the body holds are
+    /// remembered, by ability (`HubSlot::rounds`).
+    fn note_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player(body), self.hub_slots.get_mut(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if a.firearm.is_none() {
+                continue;
+            }
+            match slot.rounds.iter_mut().find(|(id, _)| *id == a.id.0) {
+                Some(known) => known.1 = g.magazine,
+                None => slot.rounds.push((a.id.0, g.magazine)),
+            }
+        }
+    }
+
+    /// After a change of build: no firearm the body holds has more rounds in it than it
+    /// had when a change last found it in a hand (`note_rounds`): a change of build is no
+    /// reload, through however many builds the gun was away. One the body never held
+    /// through a change comes as the refit left it: loaded, as a gun is issued.
+    fn keep_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player_mut(body), self.hub_slots.get(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter_mut().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if let Some((_, had)) = slot.rounds.iter().find(|(id, _)| *id == a.id.0) {
+                g.magazine = g.magazine.min(*had);
+            }
+        }
     }
 
     /// A body is in play again without having respawned (its travel came to nothing): a
@@ -348,10 +389,16 @@ mod tests {
         // pending build the same way).
         let (origin, yaw) = (p.mover.mv.origin, p.mover.yaw);
         run.zone.revive(id, origin, yaw, false);
+        assert_eq!(run.zone.player(id).unwrap().mover.bar[0], 0, "a new body");
+        run.happened_respawned(id);
         let p = run.zone.player(id).unwrap();
         assert!(p.alive);
         assert_eq!(p.sheet.build, wanted);
         assert_eq!(p.pending_build, None);
+        // And it carries what it carried: the body that was raised is a new one, and
+        // its kits and the balls behind its musket are counted again from the hub's
+        // last reading (until 2026-12-24 a raised body had neither until the next one).
+        assert_eq!((p.mover.bar[0], p.mover.guns[0].reserve), (3, 30));
     }
 
     /// The same for a body on its way to another zone: it takes nothing while it is a
