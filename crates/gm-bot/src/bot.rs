@@ -295,8 +295,10 @@ struct BotRun {
     reported: bool,
     /// A raid leader thinks with `gm_ai` instead: the nav grid is flooded here, once.
     raid: Option<Raid>,
-    /// The places of the rooms shut to it, in the order of the prediction's walls.
+    /// The places of the rooms shut to it, in the order of the prediction's walls; and the
+    /// ticks it has stood before one of them on end.
     wards: Vec<String>,
+    held: u32,
     /// The tick the raid was finished at: the loop runs two seconds more, for the last
     /// kill's loot and verdicts to arrive.
     raid_done_at: Option<u32>,
@@ -393,14 +395,18 @@ impl BotRun {
         let raid = match cfg.behaviour {
             Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
             Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
-            Behaviour::Dash => {
-                // The last fought stage of this map's journey, by the pack's word.
-                let last = pack.stages.iter().rev().find_map(|s| {
+            Behaviour::Dash | Behaviour::First => {
+                // The fights of this map's journey, by the pack's word.
+                let mut fights = pack.stages.iter().filter_map(|s| {
                     let trial = pack.trials.iter().find(|t| t.key == s.trial)?;
                     let fought = trial.map == map_name && !trial.encounter.is_empty();
-                    fought.then(|| trial.encounter.clone())
+                    fought.then_some(trial.encounter.as_str())
                 });
-                Some(Raid::of(&world, cfg.seed, last.as_deref()))
+                let one = match cfg.behaviour {
+                    Behaviour::First => fights.next(),
+                    _ => fights.next_back(),
+                };
+                Some(Raid::of(&world, cfg.seed, one))
             }
             _ => None,
         };
@@ -450,6 +456,7 @@ impl BotRun {
             reported: false,
             raid,
             wards: Vec::new(),
+            held: 0,
             raid_done_at: None,
             newcomer,
             tiles,
@@ -507,6 +514,9 @@ impl BotRun {
             .raid_done_at
             .is_some_and(|at| self.ticks >= at + 2 * self.rate.hz())
         {
+            return Flow::Stop;
+        }
+        if self.cfg.behaviour == Behaviour::Dash && self.held >= 5 * self.rate.hz() {
             return Flow::Stop;
         }
         if self.newcomer.as_ref().is_some_and(|n| n.done()) {
@@ -689,10 +699,12 @@ impl BotRun {
         let before = self.client.mover.mv.origin;
         let datagram = self.client.local_tick(self.world.as_ref(), input);
         // At the edge of a room that is shut to it.
-        if let Some((i, gap)) = self.client.nearest_ward()
-            && gap <= 1.5
-            && self.client.synced()
-            && let Some(place) = self.wards.get(i)
+        let door = self
+            .client
+            .nearest_ward()
+            .filter(|(_, gap)| *gap <= 1.5 && self.client.synced());
+        self.held = if door.is_some() { self.held + 1 } else { 0 };
+        if let Some(place) = door.and_then(|(i, _)| self.wards.get(i))
             && !self.report.held_at.contains(place)
         {
             self.report.held_at.push(place.clone());

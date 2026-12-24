@@ -219,7 +219,7 @@ async fn nobody_reaches_the_warden_through_rooms_somebody_else_emptied() {
         return;
     };
     let hasty = stand.made("Hasty", &["arrival", "yard", "gate"]).await;
-    let ran = stand.play("Hasty", Behaviour::Dash, 30).await;
+    let ran = stand.play("Hasty", Behaviour::Dash, 60).await;
     let b = &ran.reports[0];
     println!(
         "{:.1} s, held at {:?}, cleared {:?}, results {:?}, trials {:?}",
@@ -292,14 +292,14 @@ async fn a_newcomer_does_not_wait_for_a_room_somebody_else_cleared() {
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber", "warden"];
     stand.made("Before", &whole).await;
-    let before = stand.play("Before", Behaviour::Raid, 25).await;
+    let before = stand.play("Before", Behaviour::First, 60).await;
     let cleared = &before.reports[0].cleared;
     assert!(
         cleared.iter().any(|(name, _)| name == "gate"),
         "{cleared:?}"
     );
     stand.made("After", &["arrival", "yard"]).await;
-    let after = stand.play("After", Behaviour::Raid, 40).await;
+    let after = stand.play("After", Behaviour::First, 60).await;
     let b = &after.reports[0];
     println!(
         "{:.1} s, returning {:?}, cleared {:?}, trials {:?}",

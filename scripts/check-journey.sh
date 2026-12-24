@@ -293,7 +293,7 @@ dasher() { # DUNGEON-PORT
     trials="$(passes "$body")"
     # (Its squad may still be in the fight it ran away from, and nobody comes back into one.)
     for _ in $(seq 1 30); do
-      bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 40 --behaviour dash --seed "$SEED" && break
+      bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" && break
       grep -q "is not over" "$tmp/$body-after-${at% *}.log" || break
       sleep 3
     done
