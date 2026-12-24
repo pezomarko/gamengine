@@ -6,7 +6,7 @@ mod common;
 
 use std::path::Path;
 
-use common::{MAPS, Outcome, Setup, play, report};
+use common::{Ally, MAPS, Outcome, Setup, play, report};
 use glam::Vec3;
 use gm_ai::director::CreatureSpawn;
 use gm_bsp::Bsp;
@@ -71,6 +71,7 @@ fn run_tuned(
     split: bool,
 ) -> Outcome {
     let (bsp, spawn, yaw, posts) = dungeon();
+    let beside = std::env::var("GM_BESIDE").ok();
     play(&Setup {
         world: &bsp,
         map: "dungeon",
@@ -93,7 +94,13 @@ fn run_tuned(
         tune,
         split,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
-        ally: None,
+        // `GM_BESIDE`: a second person of the same party, with the same squad of its own
+        // (a preset's name; it fights when the first one takes part without attacking).
+        ally: beside.as_deref().map(|commander| Ally {
+            commander,
+            squad,
+            party: true,
+        }),
     })
 }
 
@@ -216,6 +223,13 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         if s.last_blow { " last" } else { "" },
                         s.secs
                     ));
+                }
+                // The last fight each time it was lost: the part when it ended.
+                for s in &o.lost {
+                    println!(
+                        "L {body} {how} warden {seed} {} {} {} {} {} {}",
+                        s.own, s.mix[0], s.mix[1], s.mix[2], s.mix[3], s.held
+                    );
                 }
                 // A last fight the run did not win: the part so far (no verdict).
                 if let Some(s) = o.unfinished {

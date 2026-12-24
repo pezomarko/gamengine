@@ -43,6 +43,9 @@ pub struct Outcome {
     pub standings: Vec<(String, Standing)>,
     /// What it says of the commander in the last fight, when that was still on at the end.
     pub unfinished: Option<Standing>,
+    /// What it said of the commander in the last fight each time that fight was lost (the
+    /// encounter reset), a quarter of a second before at the most.
+    pub lost: Vec<Standing>,
     /// Health the boss of the last objective had left.
     pub boss_health: i32,
     /// Simulated seconds until the raider was done, or the time ran out.
@@ -267,7 +270,8 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             setup.yaw,
             objectives(&director.nav, spawn, &posts),
         );
-        raider.fights = setup.fights;
+        // Beside somebody who takes part without attacking, the second one fights.
+        raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
         leaders.push((second, raider));
@@ -281,6 +285,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     let mut spent = Duration::ZERO;
     let hz = RATE.hz();
     let mut done_at: Option<u32> = None;
+    let mut live: Option<Standing> = None;
     for t in 0..max_secs * hz {
         let now = t as f32 / hz as f32;
         let kind = |id: EntityId| match director.kind_of(id) {
@@ -374,6 +379,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         spent += t0.elapsed();
         if let Some(ledger) = director.ledger(&last.encounter) {
             out.parties = out.parties.max(ledger.parties().len());
+            // The commander's standing in the last fight, as it goes (a fight that is
+            // lost has no verdict: this is what the ledger said when it ended).
+            if t % 16 == 0 {
+                live = ledger.standing(commander, 0);
+            }
         }
         for ev in director.events.drain(..) {
             match ev {
@@ -383,7 +393,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     }
                     match state {
                         EncounterState::Cleared { secs } => out.cleared.push((name, secs)),
-                        EncounterState::Reset => out.resets += 1,
+                        EncounterState::Reset => {
+                            out.resets += 1;
+                            if name == last.encounter {
+                                out.lost.extend(live.take());
+                            }
+                        }
                         EncounterState::Engaged => {}
                     }
                 }
@@ -486,6 +501,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     out.unfinished = director
         .ledger(&last.encounter)
         .and_then(|l| l.standing(commander, 0));
+
     out.boss_health = zone.player(boss).map_or(0, |p| p.health);
     out.minds_us = spent.as_secs_f64() * 1e6 / out.ticks.max(1) as f64;
     out

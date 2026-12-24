@@ -574,11 +574,22 @@ impl Raider {
                 let Some(ally) = ally else {
                     return self.fighter.idle(s, Some(t.centre()));
                 };
-                let hurt = ally.health_for(s.party).unwrap_or(1000) < 900
-                    || ally.has(Status::Bleed)
-                    || ally.has(Status::Burn);
-                if hurt && skill.is_some() && s.me.script.is_none() && s.dist(ally) < 140.0 {
-                    let mut input = self.fighter.idle(s, Some(ally.centre()));
+                // Somebody who only mends mends a scratch too; its cleansing when one of
+                // the squad beside it carries something a cleanse takes off.
+                self.fighter.mends_below = 1000;
+                let ailing = |b: &Body| {
+                    [Status::Bleed, Status::Burn, Status::Slow, Status::Chill]
+                        .iter()
+                        .any(|&st| b.has(st))
+                };
+                let patient = s.bodies.iter().find(|b| {
+                    b.alive && squad.iter().any(|m| m.id == b.id) && ailing(b) && s.dist(b) < 140.0
+                });
+                if let Some(patient) = patient
+                    && skill.is_some()
+                    && s.me.script.is_none()
+                {
+                    let mut input = self.fighter.idle(s, Some(patient.centre()));
                     input.ability = 1;
                     return input;
                 }
