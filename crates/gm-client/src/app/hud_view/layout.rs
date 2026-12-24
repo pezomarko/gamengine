@@ -16,8 +16,8 @@ const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;
 
 /// Where everything of the HUD stands this frame, in pixels (LOOK.md 3): its own plates,
-/// and the anchors of the five lanes of what the game says (`notice.rs` draws those; the
-/// HUD only keeps their places clear).
+/// and what the lanes of what the game says are moved by (`lanes`; `notice.rs` draws
+/// those, the HUD only keeps their places clear).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HudPlaces {
     pub size: (f32, f32),
@@ -39,20 +39,13 @@ pub(crate) struct HudPlaces {
     /// The hotbar's cells, in the bar's order, and the top of the statuses' row over them.
     pub cells: Vec<Rect>,
     pub statuses: (f32, f32),
-    /// The banner lane: upper middle, 14 to 38% of the height.
-    pub banner: Rect,
     /// The teaching lane: the middle of its strip and its bottom edge, over the statuses.
     pub teaching: (f32, f32),
-    /// The prompt lane: the left end and the top of the plate at a usable thing, under the
-    /// aim and right of the middle.
-    pub prompt: (f32, f32),
     /// The toast lane: its right edge and its top, under the tracker.
     pub toast: (f32, f32),
     /// The corner plate (the place, the menu's and the chat's keys): its right and bottom
     /// edges; `None` where it would touch the bar (a narrow frame, a finger's).
     pub corner: Option<(f32, f32)>,
-    /// The chat's plate, bottom left: its left and bottom edges and its width.
-    pub chat: Rect,
 }
 
 impl HudPlaces {
@@ -122,17 +115,9 @@ impl HudPlaces {
             tracker,
             tracker_bottom: tracker.y,
             statuses,
-            banner: Rect::new(w * 0.2, h * 0.14, w * 0.6, h * 0.24),
             teaching,
-            prompt: (w * 0.5 - 4.0 * s, (h * 0.59).round()),
             toast: (w - m, tracker.y + 8.0 * s),
             corner,
-            chat: Rect::new(
-                m,
-                h - m - 22.0 * s,
-                (bar_left - 16.0 * s - m).clamp(0.0, 215.0 * s),
-                22.0 * s,
-            ),
             cells,
         }
     }

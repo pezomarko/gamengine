@@ -322,10 +322,12 @@ which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `
 its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
 `hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
 `[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
-no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands,
-and where the five lanes of what the game says go (`notice.rs` draws those: banner,
-teaching, prompt, toast, the corner's and the chat's plates); `build_hud` returns it and the
-app keeps the last one (`App::hud_kept`).
+no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands;
+`build_hud` returns it, the app keeps the last one (`App::hud_kept`), and the lanes of what
+the game says (`notice.rs`: banner, lesson, prompt, toast, the corner's and the chat's
+plates) are moved by it to where the HUD leaves them room (`HudPlaces::lanes`: the toasts
+under the tracker's foot, the lesson over the statuses' row, no corner plate where the bar
+reaches it).
 
 The frame's margin is 10 dots. A frame under 760 dots wide (1280 x 720 at scale 2) is
 **narrow**: no portraits on the squad and the one fought, no "shrugs off", no corner plate,
