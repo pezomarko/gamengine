@@ -212,46 +212,33 @@ pub(super) fn button_width<C: Canvas>(ui: &Ui<'_, C>, words: &str) -> f32 {
 }
 
 /// Coin at the right end of a window's bar, left of its close button: in words while
-/// they fit beside the title, else in the short form (`3g 20s`). `label` goes before it
-/// when both fit. (The bar's own measures are the toolkit's `Ui::window`: three dots of
-/// frame, a bar of 28, the title ten in, a close button of 22 three from the end.)
+/// they fit beside the title, else in the short form (`3g 20s`). (The bar's own measures
+/// are the toolkit's `Ui::window`: three dots of frame, a bar of 28, the title ten in, a
+/// close button of 22 three from the end.)
 pub(super) fn bar_coin<C: Canvas>(
     ui: &mut Ui<'_, C>,
     window: Rect,
     title: (Style, &str),
-    label: &str,
     coin: Option<i64>,
 ) {
     let Some(coin) = coin else { return };
     let s = ui.scale;
     let left = window.x + 13.0 * s + ui.measure(title.0, title.1) + 10.0 * s;
     let right = window.x + window.w - 34.0 * s;
-    let long = coin_words(coin);
-    let short = vec![(crate::describe::coin_short(coin), SILVER)];
     let width = |ui: &Ui<'_, C>, parts: &[(String, [f32; 4])]| {
         ui.dry_run(|ui| {
             ui.coins(0.0, 0.0, parts);
         })
         .0
     };
-    let label_w = match label.is_empty() {
-        true => 0.0,
-        false => ui.measure(Style::Text, label) + 6.0 * s,
-    };
-    let room = right - left;
-    let long_w = width(ui, &long);
-    let (parts, coin_w) = match long_w <= room {
-        true => (long, long_w),
-        false => {
-            let w = width(ui, &short);
-            (short, w)
-        }
-    };
-    let y = (window.y + 17.0 * s - ui.ascent() * 0.5).round();
-    if label_w > 0.0 && label_w + coin_w <= room {
-        ui.text(Style::Text, Ink::Dim, right - coin_w - label_w, y, label);
+    let mut parts = coin_words(coin);
+    let mut wide = width(ui, &parts);
+    if wide > right - left {
+        parts = vec![(crate::describe::coin_short(coin), SILVER)];
+        wide = width(ui, &parts);
     }
-    ui.coins((right - coin_w).round(), y, &parts);
+    let y = (window.y + 17.0 * s - ui.ascent() * 0.5).round();
+    ui.coins((right - wide).round(), y, &parts);
 }
 
 /// One of the four buttons under the grid: its id, its words, why it is off.
@@ -343,7 +330,7 @@ impl Pack<'_> {
     pub fn frame<C: Canvas>(&self, ui: &mut Ui<'_, C>, coin: Option<i64>) -> (Rect, PackEvents) {
         let title = (Style::Title, w(W::UiInventoryTitle));
         let (rect, closed, mut events) = docked(ui, &id!("bag"), title, self);
-        bar_coin(ui, rect, title, "", coin);
+        bar_coin(ui, rect, title, coin);
         events.closed = closed;
         (rect, events)
     }

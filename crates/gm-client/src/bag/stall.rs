@@ -170,7 +170,7 @@ impl Bag {
         };
         let titled = (Style::Head, title.as_str());
         let (rect, closed, events) = docked(ui, &id!("stall"), titled, &page);
-        bar_coin(ui, rect, titled, "", self.coin);
+        bar_coin(ui, rect, titled, self.coin);
         if !listings.is_empty() {
             let before = stall.picked;
             stall.picked = events
