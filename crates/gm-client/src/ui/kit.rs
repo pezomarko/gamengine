@@ -257,17 +257,30 @@ impl<'a, C: Canvas> Ui<'a, C> {
     pub fn icon(&mut self, r: Rect, key: Option<&str>, kind: &str, state: IconState) {
         let s = self.scale;
         let side = r.w.min(r.h);
+        // A locked picture is dark enough for the padlock to read over it.
         let tint = match state {
             IconState::Ready | IconState::New => [1.0; 4],
             IconState::Off => [0.5, 0.5, 0.5, 1.0],
-            IconState::Locked => [0.32, 0.32, 0.32, 1.0],
+            IconState::Locked => [0.22, 0.22, 0.22, 1.0],
+        };
+        // A kind's glyph is a bone mark on nothing: on paper it is drawn in ink, and a
+        // locked one is not drawn at all (the padlock alone says it, and reads).
+        let mark = match (self.ground, state) {
+            (Ground::Wood, _) => tint,
+            (Ground::Paper, IconState::Off) => theme::ink_of(Ink::Off, Ground::Paper),
+            (Ground::Paper, _) => theme::ink_of(Ink::Bone, Ground::Paper),
         };
         self.canvas.layer(LAYER_INK);
         let glyph = format!("kind/{kind}");
+        let mut pictured = true;
         let shown = match key {
             Some(k) if self.canvas.icon(r.x, r.y, side, k, tint) => k.to_string(),
+            _ if state == IconState::Locked => {
+                pictured = false;
+                glyph
+            }
             _ => {
-                if !self.canvas.icon(r.x, r.y, side, &glyph, tint) {
+                if !self.canvas.icon(r.x, r.y, side, &glyph, mark) {
                     self.canvas.rect(r.x, r.y, side, side, WELL);
                     let m = (side * 0.3).round();
                     let mark = [0.45 * tint[0], 0.40 * tint[1], 0.34 * tint[2], 1.0];
@@ -287,7 +300,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 l,
                 l,
             );
-            if !self.canvas.image(at.x, at.y, at.w, at.h, "lock", [1.0; 4]) {
+            // The padlock is the off ink of wood: right over a darkened picture anywhere;
+            // alone on paper it takes the paper's ink.
+            let lock = match (self.ground, pictured) {
+                (Ground::Paper, false) => theme::ink_of(Ink::Dim, Ground::Paper),
+                _ => [1.0; 4],
+            };
+            if !self.canvas.image(at.x, at.y, at.w, at.h, "lock", lock) {
                 // A padlock in two strokes: the body, and the shackle over it.
                 let body = Rect::new(at.x, at.y + l * 0.45, l, l * 0.55);
                 self.canvas.rect(body.x, body.y, body.w, body.h, FAINT);
@@ -304,7 +323,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// The height of a cell with its name plate under it (`Ui::cell`): the box and two
     /// lines of small print.
     pub fn cell_height(&self, side: f32) -> f32 {
-        side + 2.0 * self.scale + 2.0 * self.line_of(Style::Small)
+        side + 4.0 * self.scale + 2.0 * self.line_of(Style::Small)
     }
 
     /// A cell of the hotbar: a box `side` square at `(x, y)` with the icon, the key's cap
@@ -355,17 +374,24 @@ impl<'a, C: Canvas> Ui<'a, C> {
             lines.truncate(1);
         }
         let rows = lines.len() + usize::from(!v.note.is_empty());
-        let plate = Rect::new(r.x - 6.0 * s, r.y + r.h + 2.0 * s, wide, line * rows as f32);
+        // A dot of the plate's own above and below the words.
+        let plate = Rect::new(
+            r.x - 6.0 * s,
+            r.y + r.h + 2.0 * s,
+            wide,
+            line * rows as f32 + 2.0 * s,
+        );
         self.canvas.layer(LAYER_PLATES);
         self.piece(plate, &["plate"], PLATE, None);
         self.canvas.layer(LAYER_INK);
         let ink = if off { Ink::Dim } else { Ink::Bone };
         for (i, l) in lines.iter().enumerate() {
-            let at = Rect::new(plate.x, plate.y + line * i as f32, plate.w, line);
+            let at = Rect::new(plate.x, plate.y + s + line * i as f32, plate.w, line);
             self.put(Style::Small, ink, at, l);
         }
         if !v.note.is_empty() {
-            let at = Rect::new(plate.x, plate.y + line * lines.len() as f32, plate.w, line);
+            let y = plate.y + s + line * lines.len() as f32;
+            let at = Rect::new(plate.x, y, plate.w, line);
             self.put(
                 Style::Small,
                 if v.next { Ink::Gold } else { Ink::Dim },

@@ -112,24 +112,10 @@ fn controls<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id) {
         &mut tab,
     );
     let meters = Row::new(col.take(14.0 * s), 10.0 * s).split(2);
-    ui.meter(
-        meters[0],
-        "HP",
-        0.63,
-        "54 / 86",
-        [0.79, 0.22, 0.17, 1.0],
-        None,
-    );
-    ui.meter(
-        meters[1],
-        "ST",
-        0.6,
-        "6 / 10",
-        [0.88, 0.72, 0.23, 1.0],
-        None,
-    );
+    ui.meter(meters[0], "HP", 0.63, "54 / 86", theme::HEALTH, None);
+    ui.meter(meters[1], "ST", 0.6, "6 / 10", theme::STAMINA, None);
     let line = Row::new(col.take(14.0 * s), 10.0 * s).split(3);
-    ui.meter(line[0], "", 0.56, "14", [0.88, 0.72, 0.23, 1.0], Some(0.24));
+    ui.meter(line[0], "", 0.56, "14", theme::STAMINA, Some(0.24));
     ui.pips(line[1].centre_in(line[1].w, 7.0 * s), 2, 5);
     ui.pips(line[2].centre_in(line[2].w, 7.0 * s), 5, 5);
 }
