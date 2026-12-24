@@ -2356,6 +2356,10 @@ back = "Back"
 size_small = "Small"
 size_medium = "Medium"
 size_large = "Large"
+world_detail = "World detail (from the next place)"   # how fine the maps' surfaces are drawn (CONTENT.md 15.2)
+detail_auto = "Fits the device"
+detail_low = "Low"
+detail_high = "High"
 lowest = "This is as low as it goes."
 highest = "This is as high as it goes."
 

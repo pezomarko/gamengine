@@ -505,6 +505,9 @@ as the nearest step and stays what it was until a step is taken), and a box, *In
 up and down*. A minus or a plus at its end is off and says so. *Text size*: one of four
 side by side, *Fits the window* or *Small*, *Medium*, *Large* (the scales 1 to 3; a file
 that says 4 is shown as the largest; a size the window has no room for gives way, 3).
+*World detail*: one of three side by side, *Fits the device*, *Low* or *High*: how fine
+the maps' surfaces are drawn (`world_detail`; CONTENT.md 15.2); it holds from the next
+place entered, and a phone is drawn at the low one whatever it says.
 *Fullscreen*, a box (not in a browser: there it is a row of the menu, which asks the
 page). Applied at once and saved within a second. Every button pressed on any screen
 clicks (SOUND.md 3). The window's close button and Escape go back to the menu.
@@ -687,7 +690,7 @@ client itself:
 |---|---|
 | `hub`, `hub_cert` | the hub's `host:port` and the file its certificate is in (the desktop) |
 | `email`, `character` | the last successful login and the character played last: remembered only when a person went through the screens |
-| `sensitivity`, `invert`, `fullscreen`, `ui_scale` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
+| `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 

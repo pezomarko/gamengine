@@ -258,7 +258,7 @@ impl GameMenu {
         offers: Offers,
         settings: &mut Settings,
     ) -> MenuAction {
-        let s = ui.fit_window(404.0, 352.0);
+        let s = ui.fit_window(404.0, 404.0);
         let wide = 380.0 * s;
         let mut copy = settings.clone();
         let (_, tall) = ui.dry_run(|dry| {
@@ -397,6 +397,26 @@ fn settings_body<C: Canvas>(
     ];
     if ui.segmented(&id!("settings.size"), col.take(h), &sizes, &mut size) {
         settings.ui_scale = size as u8;
+        changed = true;
+    }
+    // How fine the world's surfaces are drawn (CONTENT.md 15.2): the device's, or the
+    // player's word, from the next place entered.
+    let label = col.take(ui.line_of(Style::Text));
+    ui.text(
+        Style::Text,
+        Ink::Bone,
+        label.x,
+        label.y,
+        w(W::UiSettingsWorldDetail),
+    );
+    let mut detail = settings.world_detail.min(2) as usize;
+    let details = [
+        ("device", w(W::UiSettingsDetailAuto)),
+        ("low", w(W::UiSettingsDetailLow)),
+        ("high", w(W::UiSettingsDetailHigh)),
+    ];
+    if ui.segmented(&id!("settings.detail"), col.take(h), &details, &mut detail) {
+        settings.world_detail = detail as u8;
         changed = true;
     }
     if offers.fullscreen {
