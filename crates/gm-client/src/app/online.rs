@@ -713,7 +713,9 @@ impl App {
                 .map(|e| e.id)
         });
         self.scene.script_seen = crate::script::stage::Game {
-            render_tick: Some(seen.t),
+            // The tick the bodies were drawn at, with its part of a tick: where between two
+            // samples the frame was drawn (CLIENT.md 9.1; review RA1, R3).
+            render_tick: Some(seen.at),
             predicted_tick: Some(c.tick),
             own: Some(Drawn {
                 id: c.my_id,

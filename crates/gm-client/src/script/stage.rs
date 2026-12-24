@@ -225,7 +225,7 @@ fn plain_name(name: &str) -> bool {
 pub struct Game {
     /// The tick the other bodies were drawn at (PROTOCOL.md 7.3), and the own body's
     /// predicted tick: `None` without a zone.
-    pub render_tick: Option<f32>,
+    pub render_tick: Option<f64>,
     pub predicted_tick: Option<u32>,
     /// The own body as drawn, and every other body drawn, the nearest first.
     pub own: Option<Body>,
