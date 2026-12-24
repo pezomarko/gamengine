@@ -39,6 +39,10 @@ const RESPLIT_MS: u32 = 1000;
 const RANGE: f32 = 250.0;
 /// A companion with less than this of its health (per mille) is mended by a leader who can.
 const HURT: u16 = 800;
+/// A leader who fights leaves the fight with this much of its health, sits out of sight, and
+/// comes back with that much.
+const HURT_SELF: f32 = 0.45;
+const WELL: f32 = 0.8;
 /// After a post falls the leader sits, and its squad with it (SKILLS.md 2): until the
 /// wounds it is shown have closed and its own MP is back, no sooner than `REST_MIN_MS` (a
 /// caster's MP comes back slower than health, and the leader is not shown it) and no later
@@ -170,6 +174,10 @@ pub struct Raider {
     /// spend walking there.
     pub shrines: Vec<Vec3>,
     wash: Option<(Vec3, Tick)>,
+    /// The other people of its party.
+    pub partners: Vec<EntityId>,
+    /// It has left the fight hurt (`HURT_SELF`) and is not well again.
+    hurt: bool,
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
     /// does what it does by itself.
     pub silent: bool,
@@ -204,6 +212,8 @@ impl Raider {
             pressed: None,
             shrines: Vec::new(),
             wash: None,
+            partners: Vec::new(),
+            hurt: false,
             silent: false,
             late_ms: 0,
             met: None,
@@ -432,13 +442,21 @@ impl Raider {
             }
             Phase::Advance => {
                 // A tank goes in first, so that the foe turns on it, and orders its squad
-                // in once it holds (the order is due `REORDER_MS` from now).
-                if self.manner == Manner::Tanks
-                    && let Some(first) = focus.or(seen.first().copied())
-                {
+                // in once it holds (the order is due `REORDER_MS` from now). So does one of two
+                // people who fight: sent in at first sight, two squads win a small room before
+                // their leaders have walked up to it, and then it is not the leaders' own.
+                let first_in = match self.manner {
+                    Manner::Tanks => true,
+                    Manner::Leads => self.fights && !self.silent && !self.partners.is_empty(),
+                    _ => false,
+                };
+                if first_in && let Some(first) = focus.or(seen.first().copied()) {
                     self.phase = Phase::Watch;
                     self.target = Some(first.id);
                     self.last_order = s.tick;
+                    if self.manner == Manner::Leads {
+                        return (self.fighter.idle(s, Some(first.centre())), None);
+                    }
                     return (self.take_part(s, first, squad, &hostile), None);
                 }
                 if self.silent
@@ -467,6 +485,18 @@ impl Raider {
             } => {
                 // Dead is a body seen dead; one not shown at all may well be alive.
                 let dead = s.body(target).is_some_and(|b| !b.alive);
+                // The stance begins when the blow under way is over; an order before that
+                // is refused.
+                let since = match s.me.script {
+                    Some(_) if sent == 0 => s.tick,
+                    _ => since,
+                };
+                self.phase = Phase::Command {
+                    since,
+                    target,
+                    other,
+                    sent,
+                };
                 let held = tick_delta(s.tick, since);
                 if dead || held >= s.ticks(STANCE_MS) as i32 {
                     self.phase = if dead { Phase::Advance } else { Phase::Watch };
@@ -571,7 +601,8 @@ impl Raider {
                 if self.manner != Manner::Leads {
                     return (self.take_part(s, t, squad, &hostile), None);
                 }
-                if self.fights && s.health_frac() > 0.45 {
+                self.hurt = s.health_frac() <= if self.hurt { WELL } else { HURT_SELF };
+                if self.fights && !self.hurt {
                     // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
                     // fights from `RANGE`; one that swings
                     // closes in, whatever it can also throw (a dagger's knife).
@@ -601,6 +632,8 @@ impl Raider {
                 let exposed = seen.iter().any(|b| exposed_to(b));
                 if exposed {
                     (self.fighter.go(s, home, 48.0).0, None)
+                } else if self.fights {
+                    (self.fighter.sit(s), None)
                 } else {
                     (self.fighter.idle(s, Some(t.centre())), None)
                 }

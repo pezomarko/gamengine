@@ -41,6 +41,8 @@ pub struct Outcome {
     pub friendly_hits: u32,
     pub loot: Vec<(EntityId, Vec<String>, u32)>,
     pub trials: Vec<(String, bool, String)>,
+    /// The same by whom it was of; one who was not in the fight at all failed for that.
+    pub verdicts: Vec<(EntityId, String, bool, String)>,
     /// What the ledger said of the commander at each trial judged, by the trial's key.
     pub standings: Vec<(String, Standing)>,
     /// What it says of the commander in the last fight, when that was still on at the end.
@@ -122,6 +124,9 @@ pub struct Ally<'a> {
     pub commander: &'a str,
     pub squad: &'a [&'a str],
     pub party: bool,
+    /// The zone knows that neither of the two has passed a stage of the dungeon, as a hub
+    /// tells it: each one's squad waits for its commander there (COMPANIONS.md 9.2).
+    pub new: bool,
 }
 
 /// The cells the journey has opened for a character that passed `passed` (the hub's rule,
@@ -228,8 +233,10 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
         director.hold_ms = (gap, sustain);
     }
-    // (A new character's journey is known to the zone; a preset has none.)
-    if worn.is_some() {
+    // (A new character's journey is known to the zone; a preset has none, unless both of
+    // two people are to be new to the dungeon.)
+    let both_new = setup.ally.is_some_and(|a| a.new);
+    if worn.is_some() || both_new {
         director.set_passed(commander, &passed);
     }
     for (i, name) in squad.iter().enumerate() {
@@ -301,8 +308,18 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
+        if ally.party {
+            raider.partners = vec![commander];
+            leaders[0].1.partners = vec![second];
+        }
+        if ally.new {
+            raider.shrines = setup.shrines.clone();
+            director.set_passed(second, &passed);
+        }
         leaders.push((second, raider));
     }
+    // What the second one has passed.
+    let mut also_passed = passed.clone();
     let mut view = ZoneView::default();
     let mut out = Outcome {
         minds: director.minds(),
@@ -464,6 +481,10 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     }
                     if human == commander {
                         out.standings.push((key.clone(), standing));
+                        if verdict.is_ok() && both_new && worn.is_none() {
+                            passed.push(key.clone());
+                            now_passed = true;
+                        }
                         // A stage passed opens its cell, as the hub's reading would.
                         if verdict.is_ok()
                             && let Some(worn) = &worn
@@ -483,6 +504,18 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             }
                         }
                     }
+                    if human != commander && verdict.is_ok() && both_new {
+                        also_passed.push(key.clone());
+                        now_passed = true;
+                    }
+                    let absent = verdict.is_err() && !standing.there;
+                    let reason = if absent {
+                        "not there".into()
+                    } else {
+                        why.clone()
+                    };
+                    out.verdicts
+                        .push((human, key.clone(), verdict.is_ok(), reason));
                     out.trials.push((key, verdict.is_ok(), why));
                 }
                 _ => {}
@@ -490,6 +523,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         }
         if now_passed {
             director.set_passed(commander, &passed);
+            if both_new {
+                director.set_passed(leaders[1].0, &also_passed);
+            }
         }
         if verbose && std::env::var("GM_POS").is_ok() && t % (hz / 2) == 0 {
             let line: Vec<String> = director
