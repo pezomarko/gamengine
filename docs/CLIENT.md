@@ -220,6 +220,67 @@ paper). The older calls (`label`, `ink`, `paragraph` with a colour) stay until e
 is redone; `small` draws in the small face and `heading` (a name over a body) in the head
 face.
 
+**The kit (2026-12-23, `ui/kit.rs`, `ui/tips.rs`, `ui/measure.rs`, `ui/layout.rs`).** What the
+redesigned screens are made of, on top of the widgets above:
+
+- **Layout.** `Row::new(area, gap)` hands out cells from the left (`take(w)`) and the right
+  (`take_right(w)`), then `rest()`, `split(n)` or `weights(&[2.0, 1.0])`; `Column` gains
+  `take_bottom(h)` and `rows(n, h)`; `Grid::new(area, cols, (w, h), gap).cell(i)`;
+  `Rect::{cut_top, cut_bottom, cut_left, cut_right, centre_in}`. `ui.dry_run(|ui| ..)` runs a
+  piece of a screen against a canvas that draws nothing and takes no input, and says how far
+  right and down it reached: a window is sized by its content, not by a formula.
+- **Window.** `ui.window(&id, rect, (style, title), tabs, &mut tab)` draws the frame, the
+  bar, the tabs (`<id>.tab.<key>`) and the close button (`<id>.close`), takes Escape, and
+  hands back the room inside and whether it was closed. `ui.tabs`, `ui.inset`, `ui.dim()`
+  (behind a card) and `ui.dots(a, b, step, colour)` (a dotted path) stand alone too.
+- **Keys.** `ui.keycap(x, y, "Shift")` draws a key as a key; `ui.keycap_for(x, y, action,
+  style, platform)` takes the word from the action map (`keys::cap`), so a screen never
+  writes a key's name.
+- **Icons and cells.** `ui.icon(rect, key, kind, IconState::{Ready, Off, Locked, New})`: the
+  picture, or the glyph of its kind (`kind/<kind>` in the atlas: `attack`, `second`,
+  `guard`, `skill`, `spell`, `signature`, `item`), or a flat mark; never the name as text.
+  `ui.cell(&id, x, y, side, &CellView { .. })` is the hotbar's cell: icon, key cap, count,
+  cooldown, and the name whole on a plate under it (two lines at most) with a note (where a
+  locked one is earned); `ui.cell_height(side)` is the room it takes.
+- **Controls.** `ui.stepper(&id, rect, value, minus_off, plus_off) -> -1 | 0 | 1`
+  (`<id>.minus`, `<id>.plus`, each off for a reason); `ui.segmented(&id, rect, &[(key,
+  words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
+  tick)` with the label and the value beside the bar, never on the fill; `ui.rows(&id,
+  rect, n, row_h, &mut selected)` hands back the rows in view to draw into (wheel, arrows,
+  Enter); `ui.scroll(&id, rect, content_h)` is a scrolled offset with its bar (the canvas
+  does not clip: draw what lies inside).
+- **Tips.** `ui.tip_on(&id, subject, Side::Right, || lines)` shows an opaque tip beside its
+  subject (on the named side, else the opposite, else under or over; slid to stay in the
+  frame, never over the subject) once the pointer or a held finger has rested there 150 ms,
+  and while the widget has the keyboard; `ui.tip_for(subject, side, lines)` shows one now.
+  The older tooltips at the pointer (a grid's, an off button's) stay until their screens
+  are redone.
+- **The keyboard reaches everything.** A `picture_box`, a `grid` and a `drop_slot` are in
+  the Tab order: Enter picks a picture; in a grid the arrows move the pick from thing to
+  thing and Enter acts on it as a double click does; a slot with the keyboard says what is
+  in it.
+
+Every piece is drawn with the skin's piece of its name (`window`, `window_bar`, `tab`,
+`tab_on`, `paper_inset`, `keycap`, `keycap_dark`, `cell`, `cell_next`, `cell_new`,
+`cell_locked`, `seg`, `seg_on`, `plate`, `paper`, `bar_track`, `bar_track_paper`, `row_on`,
+`row_on_paper`, `scroll_rail`, `scroll_knob`, `tooltip`; the pictures `pip`, `pip_on`,
+`bar_fill`, `bar_tick`, `lock` at their own size in dots, never stretched), else flat (a
+canvas without a bundle: the tests'). **The words on a piece stand on the piece**: a key cap,
+the open tab and the picked segment are paper wherever they stand and carry ink
+(`theme::ground_on(piece)`), a cell, its name plate and a tip are wood on a card. On a touch
+device `Style::Small` is drawn in the text face (`Ui::touch`, set by the app from the first
+finger seen): a screen asks for `Small` and gets what the device reads.
+`GM_UI_GALLERY=1` on a native client started without a hub shows every piece in every state
+on both grounds (`ui/gallery.rs`): the page the skin is judged on.
+
+**What the layout tests hold a screen to.** `tidy` at seven sizes (640×360, 1024×600,
+1280×720, 1366×768, 1560×720 which is a phone's 780×360 dots, 1920×1080, 3840×2160):
+inside its panel and the frame, a button's words inside the button, no two clickable
+things overlapping, no id twice. `Recorder::with_bundle` lays out with the committed
+atlas's real faces; `assert_contrast(&canvas, screen, 4.5, &[..])` holds every text to 4.5:1
+against what it was drawn on, laid over the brightest sky (a redesigned screen asserts it;
+a screen in today's colours does not pass where it writes in `OFF`).
+
 **Where the code is (2026-12-23).** The files that had grown past what a reader holds were
 split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
 kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as before):

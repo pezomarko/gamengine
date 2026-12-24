@@ -103,3 +103,153 @@ impl Column {
         )
     }
 }
+
+#[allow(dead_code)]
+impl Rect {
+    /// Cut `h` off the top: the piece cut is returned and `self` is what is left.
+    pub fn cut_top(&mut self, h: f32) -> Rect {
+        let h = h.min(self.h).max(0.0);
+        let cut = Rect::new(self.x, self.y, self.w, h);
+        self.y += h;
+        self.h -= h;
+        cut
+    }
+
+    pub fn cut_bottom(&mut self, h: f32) -> Rect {
+        let h = h.min(self.h).max(0.0);
+        self.h -= h;
+        Rect::new(self.x, self.y + self.h, self.w, h)
+    }
+
+    pub fn cut_left(&mut self, w: f32) -> Rect {
+        let w = w.min(self.w).max(0.0);
+        let cut = Rect::new(self.x, self.y, w, self.h);
+        self.x += w;
+        self.w -= w;
+        cut
+    }
+
+    pub fn cut_right(&mut self, w: f32) -> Rect {
+        let w = w.min(self.w).max(0.0);
+        self.w -= w;
+        Rect::new(self.x + self.w, self.y, w, self.h)
+    }
+
+    /// A rectangle of `w` by `h` in the middle of this one.
+    pub fn centre_in(&self, w: f32, h: f32) -> Rect {
+        Rect::new(
+            (self.x + (self.w - w) * 0.5).round(),
+            (self.y + (self.h - h) * 0.5).round(),
+            w,
+            h,
+        )
+    }
+}
+
+#[allow(dead_code)]
+impl Column {
+    /// A row of `h` off the bottom of what is left.
+    pub fn take_bottom(&mut self, h: f32) -> Rect {
+        let bottom = self.area.y + self.area.h;
+        self.area.h = (self.area.h - h - self.gap).max(0.0);
+        Rect::new(self.area.x, bottom - h, self.area.w, h)
+    }
+
+    /// The next `n` rows, each `h` high.
+    pub fn rows(&mut self, n: usize, h: f32) -> Vec<Rect> {
+        (0..n).map(|_| self.take(h)).collect()
+    }
+}
+
+/// Cells handed out from the left of a rectangle rightwards, as high as it is.
+#[allow(dead_code)]
+pub struct Row {
+    area: Rect,
+    gap: f32,
+}
+
+#[allow(dead_code)]
+impl Row {
+    pub fn new(area: Rect, gap: f32) -> Row {
+        Row { area, gap }
+    }
+
+    /// The next cell from the left, `w` wide.
+    pub fn take(&mut self, w: f32) -> Rect {
+        let cut = self.area.cut_left(w);
+        self.area.cut_left(self.gap);
+        cut
+    }
+
+    /// The next cell from the right, `w` wide.
+    pub fn take_right(&mut self, w: f32) -> Rect {
+        let cut = self.area.cut_right(w);
+        self.area.cut_right(self.gap);
+        cut
+    }
+
+    /// What is left between the cells taken from both ends.
+    pub fn rest(&self) -> Rect {
+        self.area
+    }
+
+    /// What is left, in `n` equal cells.
+    pub fn split(&self, n: usize) -> Vec<Rect> {
+        self.weights(&vec![1.0; n])
+    }
+
+    /// What is left, shared out by weight (`&[2.0, 1.0]`: two thirds and a third).
+    pub fn weights(&self, weights: &[f32]) -> Vec<Rect> {
+        let n = weights.len();
+        let room = (self.area.w - self.gap * n.saturating_sub(1) as f32).max(0.0);
+        let total: f32 = weights.iter().sum::<f32>().max(f32::EPSILON);
+        let mut x = self.area.x;
+        weights
+            .iter()
+            .map(|w| {
+                let cw = (room * w / total).floor();
+                let r = Rect::new(x.round(), self.area.y, cw, self.area.h);
+                x += cw + self.gap;
+                r
+            })
+            .collect()
+    }
+}
+
+/// Cells of one size in rows of `cols`, from the top left of a rectangle.
+#[allow(dead_code)]
+pub struct Grid {
+    area: Rect,
+    cols: usize,
+    cell: (f32, f32),
+    gap: f32,
+}
+
+#[allow(dead_code)]
+impl Grid {
+    pub fn new(area: Rect, cols: usize, cell: (f32, f32), gap: f32) -> Grid {
+        Grid {
+            area,
+            cols: cols.max(1),
+            cell,
+            gap,
+        }
+    }
+
+    /// The `i`th cell, row by row.
+    pub fn cell(&self, i: usize) -> Rect {
+        let (row, col) = (i / self.cols, i % self.cols);
+        Rect::new(
+            self.area.x + col as f32 * (self.cell.0 + self.gap),
+            self.area.y + row as f32 * (self.cell.1 + self.gap),
+            self.cell.0,
+            self.cell.1,
+        )
+    }
+
+    /// The height of `n` cells laid out.
+    pub fn height(&self, n: usize) -> f32 {
+        let rows = n.div_ceil(self.cols);
+        rows as f32 * self.cell.1 + rows.saturating_sub(1) as f32 * self.gap
+    }
+}
