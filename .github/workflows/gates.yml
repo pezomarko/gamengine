@@ -81,6 +81,10 @@ jobs:
           - name: look (the bundle reproduced, props in hands over the crowd, the desktop client on a display)
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-look.sh --desktop
             logs: look-desktop
+          # (No client: it is here for the database, and for the cache of the servers' build.)
+          - name: "journey (three new characters, played by bots from creation to the arena's door)"
+            run: KEEP="$RUNNER_TEMP/logs" scripts/check-journey.sh
+            logs: journey
     services:
       postgres:
         image: postgres:16
