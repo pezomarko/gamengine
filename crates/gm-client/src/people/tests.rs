@@ -28,16 +28,12 @@ fn item(id: i64, template: &str, does: &str) -> ItemSummary {
         fits: true,
         hands: String::new(),
         both_hands: false,
-        what: if whole {
-            "a weapon, 250 of 250".to_string()
-        } else {
-            "a core, for crafting".to_string()
-        },
-        does: if does.is_empty() {
-            Vec::new()
-        } else {
-            vec![does.to_string()]
-        },
+        what: if whole { "Weapon" } else { "Core" }.to_string(),
+        does: [does, "Quality 250 of 250"]
+            .iter()
+            .filter(|d| whole && !d.is_empty())
+            .map(|d| d.to_string())
+            .collect(),
     }
 }
 
@@ -179,7 +175,7 @@ impl HubApi for Hub {
             }
             (None, PlayerEcon::TradeAccept { version, .. }) => {
                 if version != d.version {
-                    Err(HubError::Invalid("the offer changed".into()))
+                    Err(HubError::Invalid(w(W::SaidTradeChangedText).into()))
                 } else if d.wait_ms > 0 {
                     Err(HubError::Cooldown)
                 } else {
@@ -211,7 +207,7 @@ impl HubApi for Hub {
                         });
                         Ok(PlayerEconReply::Id(900 + avatar))
                     }
-                    Some(_) => Err(HubError::Invalid("the price changed: look again".into())),
+                    Some(_) => Err(HubError::Invalid(w(W::SaidPriceChangedText).into())),
                     None => Err(HubError::NotFound),
                 }
             }
@@ -418,9 +414,9 @@ fn the_page_of_people_says_who_is_here_and_asks_the_zone() {
         run.why("people.invite"),
         "One request a second. Wait a moment."
     );
-    run.word = Some("Bojan was asked to join".into());
+    run.word = Some("You asked Bojan to join.".into());
     run.look(&mut p, None);
-    assert!(run.shows("Bojan was asked to join."));
+    assert!(run.shows("You asked Bojan to join."));
     run.word = None;
     run.pass(&mut p, None, 1.5);
     assert!(run.on("people.invite"));
@@ -608,7 +604,7 @@ fn tab_reaches_every_button_that_is_on() {
 fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     let hub = Hub(RefCell::new(Desk {
         together: true,
-        carried: vec![item(1, "sword", "slash +2.0%"), item(2, "", "")],
+        carried: vec![item(1, "sword", "Slash damage +2%"), item(2, "", "")],
         ..Desk::default()
     }));
     const ACCEPT: &str = "trade.accept";
@@ -651,7 +647,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     // The other offers the best sword. It is new, and says so; it can be accepted
     // only when the hub's three seconds are over AND it has been on this screen
     // for three.
-    hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
+    hub.they_offer(vec![item(8, "sword", "Slash damage +11%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
     assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +11%  New");
     assert!(
@@ -671,7 +667,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     // The quick swap before anything was agreed to: the lesser sword in the place
     // of the one that was looked at is not merely new, it is a change, and the one
     // that was looked at is still shown, struck.
-    hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 0);
+    hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
     assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +2%  Changed");
     assert_eq!(
@@ -680,7 +676,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     );
     assert!(run.shows(CHANGED));
     assert!(!run.on(ACCEPT));
-    hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
+    hub.they_offer(vec![item(8, "sword", "Slash damage +11%")], 0);
     hub.0.borrow_mut().wait_ms = 0;
     // (Seen at the next look, within a second; three seconds on the screen from then.)
     run.pass(&mut p, Some(&hub), 4.5);
@@ -703,7 +699,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     run.pass(&mut p, Some(&hub), 1.5);
     assert!(run.shows("The coin is in your offer."), "{:?}", run.said());
     assert!(run.shows("Coin: 50 silver"));
-    hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
+    hub.they_offer(vec![item(8, "sword", "Slash damage +11%")], 0);
     run.pass(&mut p, Some(&hub), 1.5);
     assert!(!run.shows("The coin is in your offer."), "{:?}", run.said());
     // Its own change began the three seconds again, at the hub and on the screen.
@@ -722,7 +718,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     // The swap after an accept: the other takes the sword back and puts a lesser one
     // of the same name in its place. Both accepts are gone; the new one is marked
     // and the old one is still shown, struck, with a line that says what happened.
-    hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 0);
+    hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
     assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +2%  Changed");
     assert_eq!(
@@ -741,7 +737,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     assert!(run.widget(TAKEN).text.ends_with("Taken back"));
     assert!(run.shows(CHANGED));
     // The coin too: a line, marked like the rest.
-    hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 3);
+    hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 3);
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 1.0);
     assert!(
@@ -757,7 +753,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
 
     // A view that is old arms nothing: the hub does not answer, and two seconds
     // later the button is off.
-    hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 310);
+    hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 310);
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 4.0);
     assert!(run.on(ACCEPT));
@@ -819,7 +815,7 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
 fn a_thing_dragged_across_is_offered_and_dragged_back_is_taken_back() {
     let hub = Hub(RefCell::new(Desk {
         together: true,
-        carried: vec![item(1, "sword", "slash +2.0%")],
+        carried: vec![item(1, "sword", "Slash damage +2%")],
         ..Desk::default()
     }));
     let mut run = Run::new();
@@ -873,8 +869,8 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     };
     let hub = Hub(RefCell::new(Desk {
         for_hire: vec![
-            row(11, "Aldric", "ironclad: colossus", "tank", 120, 0),
-            row(12, "Mirela", "mender: caster", "heal", 95, 4),
+            row(11, "Aldric", "Ironclad", "tank", 120, 0),
+            row(12, "Mirela", "Mender", "heal", 95, 4),
         ],
         ..Desk::default()
     }));
@@ -991,14 +987,17 @@ fn every_page_is_whole_at_every_size() {
     let dearest = 10_000_000_000;
     let mut thunderstone = item(2, "", "");
     thunderstone.components = vec![("catalyst".into(), "catalyst/thunderstone".into())];
-    thunderstone.what = "a catalyst, for crafting".into();
-    let mut cuirass = item(8, "cuirass", "physical -12.5%");
+    thunderstone.what = "Element Stone".into();
+    let mut cuirass = item(8, "cuirass", "Weapon damage taken \u{2212}13%");
     cuirass.place = gm_hub_proto::protocol::PLACE_ARMOUR;
-    cuirass.what = "an armour, 250 of 250".into();
+    cuirass.what = "Armour".into();
     for size in SIZES {
         let hub = Hub(RefCell::new(Desk {
             together: true,
-            carried: vec![item(1, "crossbow", "pierce +11.0%"), thunderstone.clone()],
+            carried: vec![
+                item(1, "crossbow", "Pierce damage +11%"),
+                thunderstone.clone(),
+            ],
             theirs: vec![cuirass.clone(), thunderstone.clone()],
             their_coin: dearest,
             my_coin: dearest,
@@ -1006,7 +1005,7 @@ fn every_page_is_whole_at_every_size() {
             for_hire: vec![TavernRow {
                 character: 11,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator".into(),
+                what: "Frostweaver".into(),
                 role: "tank".into(),
                 price: dearest,
                 hires: 12,
@@ -1014,7 +1013,7 @@ fn every_page_is_whole_at_every_size() {
             hires: vec![HireRow {
                 hire: 3,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator".into(),
+                what: "Frostweaver".into(),
                 role: "tank".into(),
                 ends_at: 1_000 + 11 * 3600 + 59 * 60,
             }],

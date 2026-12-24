@@ -88,14 +88,15 @@ pub(super) fn words(step: Step, e: &RpcError) -> String {
 /// A place that asks for a trial (the hub names its keys, `warden or rite`): the stages
 /// by their names, where the table knows them.
 fn locked(trials: &str) -> String {
-    let stages: Vec<&str> = trials
+    let stages: Vec<String> = trials
         .split(" or ")
         .filter_map(|key| gm_words::find("stage", key.trim(), "name"))
+        .map(gm_words::in_sentence)
         .collect();
     if stages.is_empty() {
         return w(W::UiLoginErrorLocked).into();
     }
-    let stage = stages.join(" / ");
+    let stage = gm_words::joined(&stages, W::ListOr);
     say(
         W::UiLoginErrorLockedUntil,
         &[("stage", stage.as_str().into())],
