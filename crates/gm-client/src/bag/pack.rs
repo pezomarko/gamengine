@@ -165,11 +165,9 @@ impl Detail {
             if y + h > bottom {
                 continue;
             }
-            // (The toolkit has no wrapped text in a style yet: a line each, and the
-            // sentence whole on the record for scripts and tests.)
-            for (i, l) in lines.iter().enumerate() {
-                ui.text(Style::Small, *ink, r.x, y + i as f32 * small, l);
-            }
+            ui.words(Style::Small, *ink, Rect::new(r.x, y, r.w, h), text);
+            // (`Ui::words` records a line each: the sentence whole too, for a script
+            // or a test that asks for it.)
             if lines.len() > 1 {
                 ui.saw(Seen {
                     text: text.clone(),
@@ -377,7 +375,9 @@ impl Body for Pack<'_> {
         events.dropped_in_grid = ui.dropped("items");
         self.detail
             .draw(ui, col.take(Detail::height(ui, BODY_LINES)));
-        self.bar_row(ui, col.take(side + 5.0 * s), &tips, &mut events);
+        let bar = col.take(side + 5.0 * s);
+        ui.rule(Rect::new(bar.x, bar.y - 3.0 * s, bar.w, s));
+        self.bar_row(ui, bar, &tips, &mut events);
         let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
         for (i, act) in self.acts.iter().enumerate() {
             let at = row.take(button_width(ui, act.words));

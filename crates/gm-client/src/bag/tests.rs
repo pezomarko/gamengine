@@ -4,7 +4,7 @@ use gm_hub_proto::protocol::PLACE_WEAPON;
 
 use super::*;
 use crate::front::PANEL_UNITS;
-use crate::ui::tests::{Recorder, SIZES, assert_contrast, tidy};
+use crate::ui::tests::{Recorder, SIZES, tidy};
 use crate::ui::{SeenKind, UiInput, UiState};
 
 const S: SessionId = SessionId([7; 16]);
@@ -1210,10 +1210,11 @@ fn refusals_and_late_answers_leave_the_screen_true() {
 }
 
 /// The longest things these screens are ever given, on every page, at every size
-/// (`ui::tests::SIZES`), laid out with the bundle's own faces: everything inside its
-/// window and the frame, no id twice, nothing cut, every text at 4.5 to 1 against what
-/// is under it. The equipment's and the stats' panels are in today's colours until the
-/// character's window takes them: their pages are held to everything but the contrast.
+/// (`ui::tests::SIZES`), laid out with the bundle's own faces and pieces: everything
+/// inside its window and the frame, no id twice, nothing cut, every text at 4.5 to 1
+/// against what is under it (`tidy` on the bundle holds a screen to all of it). The
+/// equipment's and the stats' panels are in today's colours until the character's
+/// window takes them: their pages are laid out in the built-in face, without the skin.
 #[test]
 fn every_page_is_whole_at_every_size() {
     for size in SIZES {
@@ -1322,11 +1323,6 @@ fn every_page_is_whole_at_every_size() {
                     true => Recorder::with_bundle(size.0, size.1),
                     false => Recorder::new(size.0, size.1),
                 };
-                // (`tidy` takes a picture for a thing one can click, and a cell's
-                // picture for a second widget on the cell: the real faces, no pictures.)
-                if let Some(atlas) = &mut canvas.faces {
-                    atlas.icons.clear();
-                }
                 let input = UiInput::default();
                 let mut ui = Ui::begin(&mut canvas, &mut st, &input, bag.name(), PANEL_UNITS);
                 // A phone's frame is a finger's: no key is drawn there.
@@ -1351,9 +1347,6 @@ fn every_page_is_whole_at_every_size() {
                     st.clipped,
                     st.cut_cells
                 );
-                if *redone {
-                    assert_contrast(&canvas, bag.name(), 4.5, &[]);
-                }
             }
         }
     }
