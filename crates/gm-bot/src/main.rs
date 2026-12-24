@@ -53,7 +53,9 @@ struct Args {
     names: Vec<String>,
     zone: String,
     travel_to: Option<String>,
-    travel_after: u64,
+    /// Seconds before it asks (10); of a newcomer, which asks when it is done: the most it
+    /// may take in the first zone (as long as it plays).
+    travel_after: Option<u64>,
     maps_dir: PathBuf,
     /// The first N bots of a hub swarm walk to the market and open a stall.
     stalls: usize,
@@ -70,6 +72,11 @@ struct Args {
     /// In a trade: offer one thing it carries and accept when the other offers at least
     /// this much coin.
     trade_for: Option<i64>,
+    /// Characters that do not exist yet are made of these bodies, as the creation screen
+    /// makes them (START.md 3), cycled over the bots; empty: of `builds`.
+    bodies: Vec<String>,
+    /// Their control style (none: what each body is offered first).
+    mode: Option<gm_core::vocab::Mode>,
 }
 
 /// The character of bot `i` of a swarm: its name of the list, else the template with the
@@ -82,7 +89,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
 }
 
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|spar,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|spar|journey,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
@@ -90,7 +97,9 @@ const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:POR
 [--hire N: hire up to N avatars from the tavern before entering] \
 [--sell-at SILVER: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price] \
 [--invite NAME: the first bot asks that character into a party] [--sociable: join whoever invites, trade with whoever asks, answer lines] \
-[--trade-for SILVER: in a trade, offer one thing carried and accept for that much coin]";
+[--trade-for SILVER: in a trade, offer one thing carried and accept for that much coin] \
+[--body KEY,...: a new character is a player's, of this body with what the content suggests for it, instead of a preset of --builds] [--mode action|rpg|fps: its control style] \
+(--behaviour journey: in the town the first blow, the rack and a sparring master, then --travel-to when that is done, --travel-after being the most it may take; in a dungeon the posts and the altar; one line a stage at the end)";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -119,7 +128,7 @@ fn parse_args() -> Result<Args, String> {
         names: Vec::new(),
         zone: "arena".into(),
         travel_to: None,
-        travel_after: 10,
+        travel_after: None,
         maps_dir: PathBuf::from("assets/maps/built"),
         stalls: 0,
         list_for_hire: None,
@@ -128,6 +137,8 @@ fn parse_args() -> Result<Args, String> {
         invite: None,
         sociable: false,
         trade_for: None,
+        bodies: Vec::new(),
+        mode: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -173,6 +184,18 @@ fn parse_args() -> Result<Args, String> {
                     .filter(|s| !s.is_empty())
                     .collect()
             }
+            "--body" => {
+                a.bodies = value("--body")?
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            }
+            "--mode" => {
+                let name = value("--mode")?;
+                let mode = gm_core::vocab::Mode::from_name(&name);
+                a.mode = Some(mode.ok_or(format!("--mode: {name} is not action, rpg or fps"))?);
+            }
             "--counter-pick" => a.counter_pick = true,
             "--aim" => {
                 a.aims = value("--aim")?
@@ -210,9 +233,11 @@ fn parse_args() -> Result<Args, String> {
             "--zone" => a.zone = value("--zone")?,
             "--travel-to" => a.travel_to = Some(value("--travel-to")?),
             "--travel-after" => {
-                a.travel_after = value("--travel-after")?
-                    .parse()
-                    .map_err(|e| format!("--travel-after: {e}"))?
+                a.travel_after = Some(
+                    value("--travel-after")?
+                        .parse()
+                        .map_err(|e| format!("--travel-after: {e}"))?,
+                )
             }
             "--maps-dir" => a.maps_dir = PathBuf::from(value("--maps-dir")?),
             "--stalls" => {
@@ -341,7 +366,11 @@ async fn main() -> anyhow::Result<()> {
                 travel_after: args
                     .travel_to
                     .as_ref()
-                    .map(|_| Duration::from_secs(args.travel_after)),
+                    .and_then(|_| match behaviour_of(&args.behaviours, i) {
+                        Behaviour::Journey => args.travel_after,
+                        _ => args.travel_after.or(Some(10)),
+                    })
+                    .map(Duration::from_secs),
                 travel_to: args.travel_to.clone(),
                 maps_dir: args.maps_dir.clone(),
                 bot: BotConfig {
@@ -376,10 +405,17 @@ async fn main() -> anyhow::Result<()> {
                 trade_for: args.trade_for,
                 hire: args.hire,
             };
+            let newborn = (!args.bodies.is_empty()).then(|| gm_bot::Newborn {
+                body: args.bodies[i % args.bodies.len()].clone(),
+                mode: args.mode,
+            });
             set.spawn(async move {
                 // Arrive over a few seconds, like people do.
                 tokio::time::sleep(Duration::from_millis(i as u64 * 25)).await;
-                gm_bot::run_hub_flow(cfg).await
+                match newborn {
+                    Some(newborn) => gm_bot::run_newcomer_flow(cfg, newborn).await,
+                    None => gm_bot::run_hub_flow(cfg).await,
+                }
             });
         }
         let mut flows = Vec::new();
@@ -411,6 +447,11 @@ async fn main() -> anyhow::Result<()> {
             );
         }
         print_heard(&reports);
+        for rep in &reports {
+            for line in rep.journey.iter().flat_map(|j| j.lines(&rep.name)) {
+                println!("{line}");
+            }
+        }
         for rep in reports
             .iter()
             .filter(|r| r.squad_max > 0 || !r.cleared.is_empty())

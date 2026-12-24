@@ -30,7 +30,7 @@ pub struct Raid {
     pub fights: bool,
 }
 
-fn frame_of(index: u8) -> ArchetypeFrame {
+pub(crate) fn frame_of(index: u8) -> ArchetypeFrame {
     match index {
         0 => ArchetypeFrame::Colossus,
         1 => ArchetypeFrame::Striker,

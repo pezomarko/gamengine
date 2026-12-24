@@ -7,6 +7,7 @@
 pub mod bot;
 pub mod brain;
 pub mod hub_flow;
+pub mod journey;
 pub mod raid;
 mod stroll;
 
@@ -16,4 +17,5 @@ pub use bot::{
     BotConfig, BotExit, BotReport, run_bot, run_bot_on_link, run_bot_web, run_bot_with_token,
 };
 pub use brain::{Behaviour, Brain, View};
-pub use hub_flow::{HubFlowConfig, HubFlowReport, run_hub_flow};
+pub use hub_flow::{HubFlowConfig, HubFlowReport, Newborn, run_hub_flow, run_newcomer_flow};
+pub use journey::{JourneyReport, Newcomer};

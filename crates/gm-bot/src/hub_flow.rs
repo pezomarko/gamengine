@@ -10,13 +10,14 @@ use std::time::{Duration, Instant};
 use gm_bsp::Bsp;
 use gm_core::tick::TickRate;
 use gm_hub_proto::protocol::{
-    BuildChoice, EconOp, EconReply, HubRequest, HubResponse, PLACE_NONE, SessionId, ZoneTicket,
+    BodyChoice, BuildChoice, EconOp, EconReply, HubRequest, HubResponse, PLACE_NONE, SessionId, ZoneTicket,
 };
 use gm_hub_proto::{HubClient, HubClientError};
 use gm_net::transport::client_config;
 use quinn::rustls::pki_types::CertificateDer;
 use tracing::info;
 
+use crate::brain::Behaviour;
 use crate::bot::{BotConfig, BotExit, BotReport, run_bot_with_token};
 
 #[derive(Clone, Debug)]
@@ -50,6 +51,37 @@ pub struct HubFlowConfig {
     /// In a trade the zone opened: offer one thing the character carries, and accept when
     /// the other side offers this much coin or more (PARTY.md 9).
     pub trade_for: Option<i64>,
+}
+
+/// A character made as the creation screen makes one (START.md 3): the body, and what the
+/// content suggests with it.
+#[derive(Clone, Debug, Default)]
+pub struct Newborn {
+    /// The body's key (`soldier`, `elder`, ...).
+    pub body: String,
+    /// The control style; `None`: the one the body is offered first.
+    pub mode: Option<gm_core::vocab::Mode>,
+}
+
+impl Newborn {
+    /// The body's suggested spread and element, no actives (a player's have none).
+    fn choice(&self, pack: &gm_core::build::ContentPack) -> anyhow::Result<BodyChoice> {
+        let def = pack.bodies.iter().find(|b| b.key == self.body);
+        let def = def.ok_or_else(|| {
+            let keys: Vec<&str> = pack.bodies.iter().map(|b| b.key.as_str()).collect();
+            anyhow::anyhow!("no body {:?}: {}", self.body, keys.join(", "))
+        })?;
+        Ok(BodyChoice {
+            body: def.key.clone(),
+            mode: self.mode.unwrap_or(def.mode),
+            attributes: def.suggested,
+            aspects: def.element.map_or(
+                gm_core::matrix::Aspects::NONE,
+                gm_core::matrix::Aspects::one,
+            ),
+            actives: Vec::new(),
+        })
+    }
 }
 
 /// A task that ends when this is dropped.
@@ -154,6 +186,19 @@ async fn play_ticket(
 
 /// The whole trip: login → zone → (travel →) logout.
 pub async fn run_hub_flow(cfg: HubFlowConfig) -> anyhow::Result<HubFlowReport> {
+    flow(cfg, None).await
+}
+
+/// The same trip by a character that, if it does not exist yet, is made of a body instead
+/// of `cfg.preset`: a player's own.
+pub async fn run_newcomer_flow(
+    cfg: HubFlowConfig,
+    newborn: Newborn,
+) -> anyhow::Result<HubFlowReport> {
+    flow(cfg, Some(newborn)).await
+}
+
+async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<HubFlowReport> {
     let mut out = HubFlowReport::default();
     let t0 = Instant::now();
     let hub = HubClient::connect_with_cert(cfg.hub, cfg.hub_cert_der.clone()).await?;
@@ -167,11 +212,18 @@ pub async fn run_hub_flow(cfg: HubFlowConfig) -> anyhow::Result<HubFlowReport> {
     let character = match characters.iter().find(|c| c.name == cfg.character) {
         Some(c) => c.id,
         None => {
+            let build = match &newborn {
+                None => BuildChoice::Preset(cfg.preset.clone()),
+                Some(n) => match hub.request(&HubRequest::Content { session }).await? {
+                    HubResponse::Content { pack, .. } => BuildChoice::Body(n.choice(&pack)?),
+                    other => anyhow::bail!("unexpected content answer {other:?}"),
+                },
+            };
             match hub
                 .request(&HubRequest::CreateCharacter {
                     session,
                     name: cfg.character.clone(),
-                    build: BuildChoice::Preset(cfg.preset.clone()),
+                    build,
                 })
                 .await?
             {
@@ -370,6 +422,8 @@ pub async fn run_hub_flow(cfg: HubFlowConfig) -> anyhow::Result<HubFlowReport> {
     bot_cfg.bot.travel_to = cfg.travel_to.clone();
     bot_cfg.bot.travel_after_ticks = cfg
         .travel_after
+        // (A newcomer travels when it is done: for it this is the most it may take.)
+        .filter(|_| cfg.bot.behaviour != Behaviour::Journey)
         .map(|d| (d.as_secs_f64() * TickRate::COMBAT.hz() as f64) as u32)
         .unwrap_or(0);
     let (report, exit, map) =
@@ -378,7 +432,10 @@ pub async fn run_hub_flow(cfg: HubFlowConfig) -> anyhow::Result<HubFlowReport> {
     out.enter_ms = out.enter_ms.max(0.0);
     out.zones.push(format!("{}:{}", ticket.zone, map));
     out.reports.push(report);
-    remaining = remaining.saturating_sub(first_run);
+    remaining = remaining.saturating_sub(match cfg.bot.behaviour {
+        Behaviour::Journey => t1.elapsed(),
+        _ => first_run,
+    });
     if let BotExit::Travel(next) = exit {
         let t2 = Instant::now();
         let mut no_travel = bot_cfg.clone();

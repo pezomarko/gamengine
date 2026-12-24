@@ -1,0 +1,818 @@
+//! A newcomer on its journey (START.md 5): the bot as somebody who has just made a character.
+//! In the town it strikes a dummy, tries the rack, goes to a sparring master nobody fights
+//! and beats him; in a dungeon it leads the lent squad through the posts (`raid::Raid`) and
+//! then walks to the altar and asks for the rite. It knows what a client knows, and it keeps
+//! what it was told of every stage (`JourneyReport`): `scripts/check-journey.sh` reads that.
+//!
+//! What the zone answers "that is not built yet" (the practice ground, the rite) is written
+//! down as refused and walked past: the day it is built, the same bot does it.
+
+use std::collections::HashMap;
+
+use glam::Vec3;
+use gm_ai::{Body, Engage, Fighter, KitPlan, NavGrid, Senses, Use};
+use gm_bsp::Bsp;
+use gm_core::build::{ContentPack, opens};
+use gm_core::sim::Input;
+use gm_core::vocab::EntityId;
+use gm_net::client::{ClientState, RenderEntity};
+use gm_net::control::{
+    BodyKind, FromClient, FromZone, PracticeAsk, PracticeState, RITE, RiteCard, WARDEN,
+};
+use gm_net::snapshot::SpawnInfo;
+
+use crate::raid::{Raid, flood, frame_of};
+
+/// The trial of the Yard, and the encounters its masters are posted as (`yard#2`: the same).
+const YARD: &str = "yard";
+/// Somebody else this near a master's post is fighting him.
+const TAKEN: f32 = 240.0;
+/// Where a kit that shoots stands against a master: inside his sight (220), out of his arm.
+const RANGE: f32 = 190.0;
+/// The zone's answer to an ask is waited for this long, then the step is given up.
+const ANSWER_S: u32 = 6;
+/// The hub's word on a pass is waited for this long after the zone's.
+const BOOKS_S: u32 = 8;
+
+/// One stage of the journey, as the zone told it.
+#[derive(Clone, Debug, Default)]
+pub struct StageLine {
+    pub stage: String,
+    pub passed: bool,
+    /// Seconds of the fight, and when it was told (seconds in this zone).
+    pub secs: u32,
+    pub at: f32,
+    /// Verdicts heard: the last of them is the pass, if there was one.
+    pub tries: u32,
+    /// Its own part per mille and the last blow, where the zone tells them.
+    pub own: Option<u16>,
+    pub last_blow: Option<bool>,
+    /// The cells the next reading had open that the last had locked (bits of `opens`).
+    pub opened: u8,
+    /// What the zone said it opened: the cell and the ability in it.
+    pub unlocked: Vec<String>,
+    /// Silver, kits, and whether the shot was filled.
+    pub paid: Option<(u32, u8, bool)>,
+    /// The hub has the pass (the journey's reading names it).
+    pub booked: bool,
+    /// Why it did not pass, the last time it did not.
+    pub why: String,
+}
+
+/// An ask that is answered in words until its package is built.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Asked {
+    #[default]
+    No,
+    Refused(String),
+    Done,
+}
+
+/// What a newcomer's time in one zone came to.
+#[derive(Clone, Debug, Default)]
+pub struct JourneyReport {
+    pub map: String,
+    /// Where it first stood, and how far that is from the nearest first spawn of the map.
+    pub arrived: Vec3,
+    pub from_first: Option<f32>,
+    /// Seconds from the join to its first blow on a creature.
+    pub blow_s: Option<f32>,
+    pub stages: Vec<StageLine>,
+    pub practice: Asked,
+    /// The weapon the rack lent, and the cells still locked with it in hand.
+    pub lent: String,
+    pub locked_there: Option<u8>,
+    pub rite: Asked,
+    /// The altar's card, and the form the bind woke.
+    pub card: Option<RiteCard>,
+    pub form: Option<String>,
+    pub bound: bool,
+    pub passed: Vec<String>,
+    pub deaths: u32,
+    /// Everything this map had for it is done, and what it was at when it ended.
+    pub done: bool,
+    pub doing: &'static str,
+}
+
+/// The names of `bits` of `opens`, or `-`.
+fn cells(bits: u8) -> String {
+    let named = [
+        (opens::SECOND, "second"),
+        (opens::SPELL, "spell"),
+        (opens::SIGNATURE, "signature"),
+        (opens::ARENA, "arena"),
+    ];
+    list(
+        named
+            .iter()
+            .filter(|(b, _)| bits & b != 0)
+            .map(|(_, n)| n.to_string()),
+    )
+}
+
+fn list(items: impl Iterator<Item = String>) -> String {
+    let all: Vec<String> = items.collect();
+    if all.is_empty() {
+        "-".into()
+    } else {
+        all.join(",")
+    }
+}
+
+/// A sentence as one word of a report line.
+fn word(s: &str) -> String {
+    if s.is_empty() {
+        "-".into()
+    } else {
+        s.replace(char::is_whitespace, "_")
+    }
+}
+
+fn or_dash<T: std::fmt::Display>(v: Option<T>) -> String {
+    v.map_or_else(|| "-".into(), |v| v.to_string())
+}
+
+impl Asked {
+    fn line(&self) -> String {
+        match self {
+            Asked::No => "no".into(),
+            Asked::Refused(why) => format!("refused:{}", word(why)),
+            Asked::Done => "done".into(),
+        }
+    }
+}
+
+impl JourneyReport {
+    /// The report in lines of `key=value`, for `scripts/check-journey.sh`.
+    pub fn lines(&self, name: &str) -> Vec<String> {
+        let who = word(name);
+        let mut out = vec![format!(
+            "journey {who}: map={} done={} doing={} from_first={} blow_s={} deaths={} practice={} lent={} locked_there={} rite={} ready={} form={} bound={} passed=[{}]",
+            self.map,
+            self.done,
+            self.doing,
+            or_dash(self.from_first.map(|d| d.round())),
+            or_dash(self.blow_s.map(|s| format!("{s:.1}"))),
+            self.deaths,
+            self.practice.line(),
+            word(&self.lent),
+            self.locked_there.map_or_else(|| "?".into(), cells),
+            self.rite.line(),
+            or_dash(self.card.as_ref().map(|c| c.ready)),
+            or_dash(self.form.as_ref()),
+            self.bound,
+            self.passed.join(","),
+        )];
+        out.extend(self.stages.iter().map(|s| {
+            format!(
+                "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
+                s.stage,
+                s.passed,
+                s.secs,
+                s.at,
+                s.tries,
+                or_dash(s.own),
+                or_dash(s.last_blow),
+                cells(s.opened),
+                list(s.unlocked.iter().map(|u| word(u))),
+                or_dash(s.paid.map(|p| p.0)),
+                or_dash(s.paid.map(|p| p.1)),
+                or_dash(s.paid.map(|p| p.2)),
+                s.booked,
+                word(&s.why),
+            )
+        }));
+        out
+    }
+}
+
+/// What it is at. `since`: the tick the step (or its last ask) began.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step {
+    /// Strike a dummy.
+    Blow,
+    /// Walk to the rack; then ask for the open kit, for its weapon, and out again.
+    Rack,
+    Begin(u32),
+    Take(u32),
+    /// The weapon is lent: a second for the kit to come, then the end is asked for.
+    Lent(u32),
+    End(u32),
+    Master,
+    /// The zone said passed: the hub's word is still out.
+    Books(u32),
+    /// The dungeon's posts, with the squad.
+    Raid,
+    Altar,
+    Card(u32),
+    Bind(u32),
+    Done,
+}
+
+impl Step {
+    fn name(self) -> &'static str {
+        match self {
+            Step::Blow => "first_blow",
+            Step::Rack | Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_) => "rack",
+            Step::Master => "master",
+            Step::Books(_) => "books",
+            Step::Raid => "raid",
+            Step::Altar | Step::Card(_) | Step::Bind(_) => "altar",
+            Step::Done => "done",
+        }
+    }
+}
+
+pub struct Newcomer {
+    step: Step,
+    nav: Option<NavGrid>,
+    fighter: Option<Fighter>,
+    /// The kit the fighter's plan was made of, by its abilities.
+    kit: Vec<u16>,
+    seed: u64,
+    raid: Option<Raid>,
+    kinds: HashMap<EntityId, BodyKind>,
+    dummies: Vec<Vec3>,
+    masters: Vec<Vec3>,
+    first_spawns: Vec<Vec3>,
+    rack: Option<Vec3>,
+    altar: Option<Vec3>,
+    /// The master's post it is on its way to or fighting at.
+    post: Option<Vec3>,
+    /// Whom it last exchanged a blow with, and when.
+    fighting: Option<(EntityId, u32)>,
+    /// The cells its kit has locked, as last told.
+    locked: u8,
+    /// `(trial, stage)` of the pack.
+    stages: Vec<(String, String)>,
+    /// Its answers for the zone, sent with the next frame.
+    say: Vec<FromClient>,
+    tick: u32,
+    hz: u32,
+    arrived: bool,
+    pub report: JourneyReport,
+}
+
+impl Newcomer {
+    pub fn new(
+        world: &Bsp,
+        map: &str,
+        pack: &ContentPack,
+        locked: u8,
+        seed: u64,
+        hz: u32,
+    ) -> Newcomer {
+        let posts = world.creature_posts();
+        let of = |name: &str| -> Vec<Vec3> {
+            posts
+                .iter()
+                .filter(|p| p.encounter.split('#').next() == Some(name))
+                .map(|p| p.origin)
+                .collect()
+        };
+        let goal = |key: &str| {
+            world
+                .goals()
+                .into_iter()
+                .find(|g| g.key == key)
+                .map(|g| g.origin)
+        };
+        let masters = of(YARD);
+        let raids = masters.is_empty();
+        Newcomer {
+            step: if raids { Step::Raid } else { Step::Blow },
+            nav: (!raids || goal(RITE).is_some()).then(|| flood(world)),
+            fighter: None,
+            kit: Vec::new(),
+            seed,
+            raid: raids.then(|| Raid::new(world, seed)),
+            kinds: HashMap::new(),
+            dummies: of("dummy"),
+            masters,
+            first_spawns: world
+                .entities
+                .iter()
+                .filter(|e| e.classname() == "gm_spawn" && e.f32("first").unwrap_or(0.0) != 0.0)
+                .filter_map(|e| e.origin())
+                .collect(),
+            rack: goal("rack"),
+            altar: goal(RITE),
+            post: None,
+            fighting: None,
+            locked,
+            stages: pack
+                .stages
+                .iter()
+                .map(|s| (s.trial.clone(), s.key.clone()))
+                .collect(),
+            say: Vec::new(),
+            tick: 0,
+            hz: hz.max(1),
+            arrived: false,
+            report: JourneyReport {
+                map: map.into(),
+                ..JourneyReport::default()
+            },
+        }
+    }
+
+    /// Everything this map had for it is behind it.
+    pub fn done(&self) -> bool {
+        self.step == Step::Done
+    }
+
+    /// The report as it stands.
+    pub fn finish(mut self) -> JourneyReport {
+        self.report.done = self.done();
+        self.report.doing = self.step.name();
+        self.report
+    }
+
+    fn secs(&self) -> f32 {
+        self.tick as f32 / self.hz as f32
+    }
+
+    fn waited(&self, since: u32, secs: u32) -> bool {
+        self.tick.saturating_sub(since) >= secs * self.hz
+    }
+
+    fn line(&mut self, stage: &str) -> &mut StageLine {
+        let i = match self.report.stages.iter().position(|s| s.stage == stage) {
+            Some(i) => i,
+            None => {
+                self.report.stages.push(StageLine {
+                    stage: stage.into(),
+                    ..StageLine::default()
+                });
+                self.report.stages.len() - 1
+            }
+        };
+        &mut self.report.stages[i]
+    }
+
+    fn stage_of(&self, trial: &str) -> Option<String> {
+        self.stages
+            .iter()
+            .find(|(t, _)| t == trial)
+            .map(|(_, s)| s.clone())
+    }
+
+    fn booked(&self, trial: &str) -> bool {
+        self.report.passed.iter().any(|t| t == trial)
+    }
+
+    /// Every control message of the zone, before the bot's own books have it. `me`: the
+    /// own body.
+    pub fn hear(&mut self, msg: &FromZone, me: EntityId, pack: &ContentPack) {
+        match msg {
+            FromZone::Roster(players) => {
+                self.kinds = players.iter().map(|p| (p.id, p.kind)).collect();
+                self.tell_raid();
+            }
+            FromZone::PlayerInfo { id, kind, .. } => {
+                self.kinds.insert(*id, *kind);
+                self.tell_raid();
+            }
+            FromZone::PlayerLeft(id) => {
+                self.kinds.remove(id);
+                self.tell_raid();
+            }
+            FromZone::Squad(entries) => {
+                if let Some(raid) = self.raid.as_mut() {
+                    raid.squad.clone_from(entries);
+                }
+            }
+            FromZone::Killed { victim, .. } if *victim == me => self.report.deaths += 1,
+            FromZone::Hit {
+                attacker, target, ..
+            } => self.on_hit(*attacker, *target, me),
+            FromZone::Trial {
+                key,
+                passed,
+                detail,
+                secs,
+                ..
+            } => self.on_verdict(key, *passed, detail, *secs),
+            FromZone::TrialResult(r) => {
+                if let Some(stage) = self.stage_of(&r.key) {
+                    let line = self.line(&stage);
+                    // A stage passed before keeps what its pass was.
+                    if r.first || !r.passed || line.own.is_none() {
+                        line.own = Some(r.own_damage);
+                        line.last_blow = Some(r.last_blow);
+                        line.paid = Some((r.reward.coin, r.reward.kits, r.reward.ammo));
+                    }
+                }
+            }
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                let what = ability
+                    .and_then(|a| pack.abilities.get(a as usize))
+                    .map_or("nothing", |a| a.key.as_str());
+                let said = format!("{}:{what}", cells(*cell));
+                self.line(stage).unlocked.push(said);
+            }
+            FromZone::Journey(journey) => self.on_journey(&journey.passed, journey.bound),
+            FromZone::Worn(worn) => self.on_locked(worn.locked),
+            FromZone::Practice(answer) => self.on_practice(answer),
+            FromZone::Rite(answer) => self.on_card(answer),
+            FromZone::Bound { form } => {
+                self.report.form = form
+                    .and_then(|f| pack.abilities.get(f as usize))
+                    .map(|a| a.key.clone());
+                self.report.rite = Asked::Done;
+                self.step = Step::Books(self.tick);
+            }
+            _ => {}
+        }
+    }
+
+    fn tell_raid(&mut self) {
+        if let Some(raid) = self.raid.as_mut() {
+            raid.kinds.clone_from(&self.kinds);
+        }
+    }
+
+    fn is_creature(&self, id: EntityId) -> bool {
+        matches!(self.kinds.get(&id), Some(BodyKind::Creature { .. }))
+    }
+
+    fn on_hit(&mut self, attacker: EntityId, target: EntityId, me: EntityId) {
+        let other = if attacker == me { target } else { attacker };
+        if attacker == target || (attacker != me && target != me) || !self.is_creature(other) {
+            return;
+        }
+        self.fighting = Some((other, self.tick));
+        if attacker == me && self.report.blow_s.is_none() {
+            self.report.blow_s = Some(self.secs());
+            if self.step == Step::Blow {
+                self.step = if self.rack.is_some() {
+                    Step::Rack
+                } else {
+                    Step::Master
+                };
+            }
+        }
+    }
+
+    fn on_verdict(&mut self, trial: &str, passed: bool, detail: &str, secs: u32) {
+        let Some(stage) = self.stage_of(trial) else {
+            return;
+        };
+        let (at, booked) = (self.secs(), self.booked(trial));
+        let line = self.line(&stage);
+        // The first pass is what is kept (the books may have been faster than the verdict).
+        if line.passed && line.tries > 0 {
+            return;
+        }
+        line.booked |= booked;
+        line.tries += 1;
+        (line.passed, line.secs, line.at) = (passed, secs, at);
+        if !passed {
+            line.why = detail.into();
+        } else if trial == YARD && self.step == Step::Master {
+            self.step = Step::Books(self.tick);
+        }
+    }
+
+    fn on_journey(&mut self, passed: &[String], bound: bool) {
+        let before = std::mem::replace(&mut self.report.passed, passed.to_vec());
+        self.report.bound = bound;
+        for trial in passed.iter().filter(|t| !before.contains(t)) {
+            // (What it had passed when it came is no news of this zone's.)
+            if self.arrived
+                && let Some(stage) = self.stage_of(trial)
+            {
+                let at = self.secs();
+                let line = self.line(&stage);
+                line.booked = true;
+                // An act has no verdict: the books are its pass.
+                if !line.passed {
+                    (line.passed, line.at) = (true, at);
+                }
+            }
+        }
+    }
+
+    /// The kit's locks as the zone last read them: what fell since is what the last stage
+    /// booked opened. (In the practice ground every lock is off, and nothing was earned.)
+    fn on_locked(&mut self, locked: u8) {
+        if matches!(self.step, Step::Begin(_) | Step::Take(_) | Step::Lent(_)) {
+            self.report.locked_there = Some(locked);
+            return;
+        }
+        if matches!(self.step, Step::End(_)) {
+            return;
+        }
+        let opened = self.locked & !locked;
+        self.locked = locked;
+        if opened != 0
+            && let Some(line) = self.report.stages.iter_mut().rfind(|s| s.booked)
+        {
+            line.opened |= opened;
+        }
+    }
+
+    fn on_practice(&mut self, answer: &Result<Option<PracticeState>, String>) {
+        match (self.step, answer) {
+            (Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_), Err(why)) => {
+                self.report.practice = Asked::Refused(why.clone());
+                self.step = Step::Master;
+            }
+            (Step::Begin(_), Ok(Some(state))) => match state.rack.first() {
+                Some(weapon) => {
+                    self.say.push(FromClient::Practice(PracticeAsk::Take {
+                        weapon: weapon.clone(),
+                        off: String::new(),
+                    }));
+                    self.step = Step::Take(self.tick);
+                }
+                None => {
+                    self.report.practice = Asked::Refused("the rack lends nothing".into());
+                    self.step = Step::Master;
+                }
+            },
+            (Step::Take(_), Ok(Some(state))) if !state.weapon.is_empty() => {
+                self.report.lent.clone_from(&state.weapon);
+                self.step = Step::Lent(self.tick);
+            }
+            (Step::End(_), Ok(None)) => {
+                self.report.practice = Asked::Done;
+                self.step = Step::Master;
+            }
+            _ => {}
+        }
+    }
+
+    fn on_card(&mut self, answer: &Result<RiteCard, String>) {
+        match answer {
+            Err(why) => {
+                self.report.rite = Asked::Refused(why.clone());
+                if matches!(self.step, Step::Card(_) | Step::Bind(_)) {
+                    self.step = Step::Done;
+                }
+            }
+            Ok(card) => {
+                self.report.card = Some(card.clone());
+                if !matches!(self.step, Step::Card(_)) {
+                    return;
+                }
+                if card.bound || !card.ready {
+                    self.report.rite = Asked::Refused("the card is not ready".into());
+                    self.step = Step::Done;
+                    return;
+                }
+                // The weapon in hand, as the card offers it first; else any that takes a form.
+                let form = card.forms.iter().find(|f| f.in_hand);
+                let item = form.or(card.forms.first()).map(|f| f.item);
+                self.say.push(FromClient::Bind { item });
+                self.step = Step::Bind(self.tick);
+            }
+        }
+    }
+
+    /// One frame: the input, and what it has to say to the zone.
+    pub fn think(
+        &mut self,
+        client: &ClientState,
+        others: &[RenderEntity],
+        world: &Bsp,
+        pack: &ContentPack,
+        team: u8,
+    ) -> (Input, Vec<FromClient>) {
+        self.tick += 1;
+        let still = Input {
+            yaw: client.mover.yaw,
+            pitch: client.mover.pitch,
+            ..Input::default()
+        };
+        if !client.own_alive || client.newest_tick == 0 {
+            return (still, std::mem::take(&mut self.say));
+        }
+        if !self.arrived {
+            self.arrived = true;
+            let at = client.mover.mv.origin;
+            self.report.arrived = at;
+            self.report.from_first = self
+                .first_spawns
+                .iter()
+                .map(|s| (*s - at).truncate().length())
+                .min_by(f32::total_cmp);
+        }
+        self.waiting();
+        if self.step == Step::Raid
+            && let Some(raid) = self.raid.as_mut()
+        {
+            let (input, order) = raid.think(client, others, world, pack, team);
+            if raid.done() {
+                self.step = Step::Books(self.tick);
+            }
+            self.say.extend(order);
+            return (input, std::mem::take(&mut self.say));
+        }
+        let input = self.act(client, others, world, pack, team);
+        (input.unwrap_or(still), std::mem::take(&mut self.say))
+    }
+
+    /// The steps that wait for an answer or for the hub.
+    fn waiting(&mut self) {
+        let nobody = || Asked::Refused("no answer".into());
+        match self.step {
+            Step::Begin(since) | Step::Take(since) | Step::End(since)
+                if self.waited(since, ANSWER_S) =>
+            {
+                self.report.practice = nobody();
+                self.step = Step::Master;
+            }
+            Step::Lent(since) if self.waited(since, 1) => {
+                self.say.push(FromClient::Practice(PracticeAsk::End));
+                self.step = Step::End(self.tick);
+            }
+            Step::Card(since) | Step::Bind(since) if self.waited(since, ANSWER_S) => {
+                self.report.rite = nobody();
+                self.step = Step::Done;
+            }
+            Step::Books(since) => {
+                let told = self.report.stages.iter().all(|s| s.booked || !s.passed);
+                // (Two seconds at least: a kill's loot and the kit the pass opened are
+                // still on their way.)
+                if (told && self.waited(since, 2)) || self.waited(since, BOOKS_S) {
+                    let asks = self.report.rite == Asked::No
+                        && self.raid.is_some()
+                        && self.altar.is_some()
+                        && (self.booked(WARDEN) || self.report.bound);
+                    self.step = if asks { Step::Altar } else { Step::Done };
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The steps that walk and fight.
+    fn act(
+        &mut self,
+        client: &ClientState,
+        others: &[RenderEntity],
+        world: &Bsp,
+        pack: &ContentPack,
+        team: u8,
+    ) -> Option<Input> {
+        let me = client.my_id;
+        let bodies = self.bodies(others);
+        let at = client.mover.mv.origin;
+        let goal = match self.step {
+            Step::Blow => nearest(&self.dummies, at),
+            Step::Master => self.free_master(&bodies, at, me),
+            Step::Rack => self.rack,
+            Step::Altar => self.altar,
+            _ => None,
+        }?;
+        // Whoever stands at the post: the dummy or the master.
+        let target = matches!(self.step, Step::Blow | Step::Master)
+            .then(|| {
+                let of_post = |b: &&Body| {
+                    b.alive && b.creature.is_some() && self.home_of(b, pack) == Some(goal)
+                };
+                bodies.iter().filter(of_post).min_by(|a, b| {
+                    let far = |x: &Body| (x.pos - goal).length();
+                    far(a).total_cmp(&far(b))
+                })
+            })
+            .flatten();
+        let nav = self.nav.as_ref()?;
+        let senses = Senses {
+            tick: client.tick.wrapping_add(1),
+            hz: client.rate.hz(),
+            id: me,
+            me: &client.mover,
+            sheet: &client.sheet,
+            health: client.own_health,
+            team,
+            party: me,
+            bodies: &bodies,
+            areas: &[],
+            world,
+            nav,
+            pack,
+        };
+        let kit = &client.sheet.kit;
+        let ids: Vec<u16> = kit.abilities.iter().map(|a| a.id.0).collect();
+        let fighter = self
+            .fighter
+            .get_or_insert_with(|| Fighter::new(self.seed, KitPlan::of(kit), client.mover.yaw));
+        if self.kit != ids {
+            self.kit = ids;
+            fighter.plan = KitPlan::of(kit);
+        }
+        if let Some(target) = target {
+            let id = target.id;
+            let shoots = matches!(fighter.plan.primary, Some((_, Use::Shot { .. })));
+            return Some(fighter.fight(
+                &senses,
+                &Engage {
+                    target,
+                    tether: None,
+                    flank: self.step == Step::Master,
+                    range: if shoots { RANGE } else { 0.0 },
+                    artillery: None,
+                    ally: &|b| b.creature.is_none(),
+                    hostile: &|b| b.id == id,
+                },
+            ));
+        }
+        // Nobody there (he fell to somebody else and is on his way back): wait near.
+        let arrive = match self.step {
+            Step::Blow | Step::Master => 120.0,
+            _ => 32.0,
+        };
+        let (input, there) = fighter.go(&senses, goal, arrive);
+        if there && self.step == Step::Rack {
+            self.say.push(FromClient::Practice(PracticeAsk::Begin));
+            self.step = Step::Begin(self.tick);
+        } else if there && self.step == Step::Altar {
+            self.say.push(FromClient::Altar);
+            self.step = Step::Card(self.tick);
+        }
+        Some(input)
+    }
+
+    /// The post a creature belongs to: the nearest of those its step is about, among all.
+    fn home_of(&self, b: &Body, pack: &ContentPack) -> Option<Vec3> {
+        let def = pack.creatures.get(b.creature? as usize)?;
+        let posts = if def.still {
+            &self.dummies
+        } else {
+            &self.masters
+        };
+        nearest(posts, b.pos).filter(|p| (*p - b.pos).truncate().length() < def.leash.max(64.0))
+    }
+
+    /// The nearest master nobody else is fighting; the one it fights is its own till he
+    /// falls. Of two newcomers at one post the elder body stays.
+    fn free_master(&mut self, bodies: &[Body], at: Vec3, me: EntityId) -> Option<Vec3> {
+        let fresh = self
+            .fighting
+            .is_some_and(|(_, tick)| !self.waited(tick, 5) && self.post.is_some());
+        if fresh {
+            return self.post;
+        }
+        let near = |p: Vec3, q: Vec3| (p - q).truncate().length() < TAKEN;
+        let free: Vec<Vec3> = self
+            .masters
+            .iter()
+            .copied()
+            .filter(|post| {
+                !bodies.iter().any(|b| {
+                    b.alive
+                        && matches!(self.kinds.get(&b.id), Some(BodyKind::Human))
+                        && near(b.pos, *post)
+                        && (b.id < me || !near(at, *post))
+                })
+            })
+            .collect();
+        self.post = nearest(&free, at).or_else(|| nearest(&self.masters, at));
+        self.post
+    }
+
+    /// The bodies it is shown, as a mind reads them.
+    fn bodies(&self, others: &[RenderEntity]) -> Vec<Body> {
+        others
+            .iter()
+            .filter_map(|e| {
+                let SpawnInfo::Player { frame, team, .. } = e.spawn else {
+                    return None;
+                };
+                let creature = match self.kinds.get(&e.id) {
+                    Some(BodyKind::Creature { def }) => Some(*def),
+                    _ => None,
+                };
+                Some(Body {
+                    id: e.id,
+                    pos: e.pos,
+                    vel: e.vel,
+                    yaw: e.yaw,
+                    frame: frame_of(frame),
+                    team,
+                    party: if creature.is_some() { 0 } else { e.id },
+                    alive: e.alive(),
+                    anim: e.anim,
+                    crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
+                    status: e.status,
+                    health: None,
+                    creature,
+                    stealth: f32::INFINITY,
+                })
+            })
+            .collect()
+    }
+}
+
+fn nearest(places: &[Vec3], at: Vec3) -> Option<Vec3> {
+    places.iter().copied().min_by(|a, b| {
+        let far = |p: &Vec3| (*p - at).truncate().length();
+        far(a).total_cmp(&far(b))
+    })
+}
