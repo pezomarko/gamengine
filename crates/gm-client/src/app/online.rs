@@ -2236,12 +2236,22 @@ impl App {
                 health: c.own_health,
                 alive: c.own_alive,
             };
+            let actions: Vec<(u32, gm_core::sim::Action)> = predicted
+                .own_ticks
+                .iter()
+                .copied()
+                .zip(predicted.own_actions.iter().copied())
+                .collect();
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,
                 &anims,
-                &predicted.own_actions,
+                &actions,
             );
+            // The own blows at their strike: the predicted tick the own stance is drawn
+            // at (`own_anim_of`), so its swing is heard on the frame it is drawn.
+            self.sound
+                .predicted(c.tick, c.mover.script.map(|s| s.ability));
         }
         let yaw = self.sim.yaw;
         let listener = crate::sound::Listener {

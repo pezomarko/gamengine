@@ -1,16 +1,19 @@
 //! The strike test (FEEL.md 8): one body's blow (idle, a wind-up, a swing, a recovery,
 //! idle) sampled as the wire samples it in every update band, at 64 Hz and at 20 Hz, and
 //! drawn at 30, 60 and 144 frames a second as the client draws a frame: the drawn state
-//! of `ClientState::others_at`, the effects of `Effects::fighter`, the clip of an
-//! `Animator`, and the sound of a scene the same samples are read into (`read_tracks`).
-//! No network, no window, no device. On every frame each is asked what it does; the
-//! clip's strike, the slash and the strike's cue must fall in one frame, and that frame
-//! must be the first whose render tick has reached the swing's (FEEL.md 3, rules 1 and 2).
+//! of `ClientState::others_at` (or, for one's own body, of the prediction,
+//! `own_anim_of`), the effects of `Effects::fighter`, the clip of an `Animator`, and the
+//! sound of a scene the same samples are read into (`read_tracks`; for one's own body
+//! `Scene::own` and `Scene::predicted`). No network, no window, no device. On every
+//! frame each is asked what it does; the clip's strike, the slash and the strike's cue
+//! must fall in one frame, and that frame must be the first whose tick has reached the
+//! swing's: the render tick for another body, the predicted tick for one's own (FEEL.md
+//! 3, rules 1 to 3).
 
 use super::*;
 use glam::Quat;
 use gm_core::collide::BoxWorld;
-use gm_core::sim::{anim, test_content};
+use gm_core::sim::{Action, Input, anim, buttons, test_content};
 use gm_model::anim::{Act, Animator, Motion};
 use gm_model::clips::{Clip, ClipSet, DRIVEN, Play, hold, pack_frame};
 use gm_model::pose::Pose;
@@ -20,7 +23,7 @@ use gm_net::quant;
 use gm_net::snapshot::{EntityState, OwnState, Snapshot, flags};
 
 use crate::fx::{Effects, Fighter, FxMesh, Side};
-use crate::sound::cues::Scene;
+use crate::sound::cues::{OwnNow, Scene};
 use crate::sound::read_tracks;
 use crate::sound::synth::Cue;
 
@@ -35,7 +38,7 @@ const PHASES: usize = 7;
 const LATENCY: f32 = 0.040;
 /// The blows: the sword's swing is 4 ticks at 64 Hz and 2 at 20 Hz, the dagger's 3 and 1.
 const BLOWS: [&str; 2] = ["sword", "dagger"];
-/// The tick the other body's wind-up begins at.
+/// The tick the other body's wind-up begins at; the own body presses at this local tick.
 const WINDUP_AT: u32 = 40;
 const OWN_ID: u32 = 1;
 
@@ -298,6 +301,111 @@ fn other_case(
     (moments, unsampled, strike)
 }
 
+/// One case of the own body: the primary (the sword) pressed at local tick `WINDUP_AT`,
+/// predicted tick by tick as `App::predict` runs them, drawn at `fps` with the clock
+/// `phase` of a tick in.
+fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    c.on_snapshot(&world, &snapshot(&c, 1, &[]))
+        .expect("a snapshot");
+    assert!(c.synced());
+    let dt = rate.dt();
+    let frame_dt = 1.0 / fps;
+    let set = made_up_set();
+    let mut animator = Animator::new(anim::IDLE);
+    let mut effects = Effects::default();
+    let mut scene = Scene::new(dt);
+    let mut mesh = FxMesh::default();
+    let mut moments = Moments::default();
+    let mut accumulator = phase * dt;
+    let mut strike: Option<u32> = None;
+    let mut drawn = None;
+    for frame in 0..(4.0 * fps) as usize {
+        let now = frame as f32 * frame_dt;
+        // `App::predict`: the frame's ticks, each with what it did.
+        accumulator += frame_dt.min(0.25);
+        let mut steps = 0;
+        let mut actions: Vec<(u32, Action)> = Vec::new();
+        while accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
+            let tick = c.tick + 1;
+            let held = (WINDUP_AT..WINDUP_AT + 6).contains(&tick);
+            let input = Input {
+                buttons: if held { buttons::PRIMARY } else { 0 },
+                ..Input::default()
+            };
+            c.local_tick(&world, input);
+            actions.extend(c.actions.iter().map(|a| (c.tick, *a)));
+            accumulator -= dt;
+            steps += 1;
+        }
+        for (_, a) in &actions {
+            if let Action::Swing { active_from, .. } = a {
+                strike = strike.or(Some(*active_from));
+            }
+        }
+        effects.begin(frame_dt);
+        let own_anim = own_anim_of(&c);
+        let script = own_script_of(&c);
+        let was = drawn.replace(own_anim);
+        effects.fighter(
+            &Fighter {
+                key: OWN,
+                feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
+                chest: crate::fx::chest_of(false),
+                yaw: c.mover.yaw,
+                anim: struck_stance(was, own_anim),
+                swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
+                side: Side::Own,
+                health: Some(100),
+            },
+            &mut mesh,
+        );
+        mesh.clear();
+        effects.draw(c.mover.eye(), &mut mesh);
+        Moments::mark(&mut moments.slash, frame, !mesh.verts.is_empty());
+        effects.end();
+        let motion = Motion {
+            clips: Some(&set),
+            hold: BLADE,
+            act: script.map(|(ability, _)| Act::of(ability, dt)),
+            ..Motion::NONE
+        };
+        let pose = animator.advance_motion(
+            own_anim,
+            false,
+            frame_dt,
+            Vec3::ZERO,
+            0.0,
+            29.0,
+            0.0,
+            &motion,
+        );
+        Moments::mark(&mut moments.clip, frame, past_strike(&pose));
+        let me = OwnNow {
+            id: OWN_ID,
+            pos: c.mover.mv.origin,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        // `App::hear`: what it did, then its blows at the predicted tick.
+        scene.own(now, me, &[], &actions);
+        scene.predicted(c.tick, c.mover.script.map(|s| s.ability));
+        let heard = scene.take(Vec3::ZERO);
+        Moments::mark(
+            &mut moments.cue,
+            frame,
+            heard.iter().any(|h| h.cue == Cue::Swing),
+        );
+        let reached = strike.is_some_and(|s| gm_core::sim::tick_delta(c.tick, s) >= 0);
+        Moments::mark(&mut moments.reached, frame, reached);
+    }
+    assert!(strike.is_some(), "the press swung");
+    moments
+}
+
 /// The cases that went wrong, said (`--nocapture` shows them all), and none allowed.
 fn verdict(who: &str, counted: usize, wrong: &[String], more: &str) {
     println!(
@@ -349,4 +457,25 @@ fn another_body_s_strike_is_one_frame() {
     }
     let more = format!("; {unsampled_cases} with no sample of the swing itself");
     verdict("another body", counted, &wrong, &more);
+}
+
+#[test]
+fn the_own_strike_is_one_frame() {
+    let mut wrong = Vec::new();
+    let mut counted = 0;
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        for fps in FPS {
+            for p in 0..PHASES {
+                let m = own_case(rate, fps, p as f32 / PHASES as f32);
+                counted += 1;
+                if let Some(why) = m.wrong() {
+                    wrong.push(format!(
+                        "own body, {hz} Hz, sword, {fps} fps, phase {p}: {why}"
+                    ));
+                }
+            }
+        }
+    }
+    verdict("own body", counted, &wrong, "");
 }

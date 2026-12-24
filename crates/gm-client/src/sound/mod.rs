@@ -288,9 +288,16 @@ impl Sound {
     }
 
     /// The own body this frame (SOUND.md 3): what the zone said of it since the last
-    /// frame (each word with its tick), and what it did itself.
-    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[Action]) {
+    /// frame (each word with its tick), and what it did itself (each action with the
+    /// predicted tick it was done on).
+    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.scene.own(now, o, anims, actions);
+    }
+
+    /// The own body's prediction this frame: its tick, and the ability of the script it
+    /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
+    pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
+        self.scene.predicted(tick, script);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,

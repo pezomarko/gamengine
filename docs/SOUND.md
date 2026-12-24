@@ -130,12 +130,13 @@ correction), not travel.
 | a projectile gone otherwise (it went out of sight), or first seen with no owner in sight behind it (it came into sight) | nothing |
 | a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | `burst` |
 
-**The own body** is the predicted one, read once a frame (`Sound::own`):
+**The own body** is the predicted one, read once a frame (`Sound::own`, and
+`Sound::predicted` with the frame's predicted tick and the script the mover runs):
 
 | The own body | Cue |
 |---|---|
-| a predicted `Action::Swing` (at most one a frame) | `swing` |
-| a predicted `Action::Fire` or `Action::Area` | `cast` |
+| a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | `swing` |
+| a predicted `Action::Fire` or `Action::Area`, as it is let go | `cast` |
 | the zone's word on it became `STAGGER` / `DEAD` (`ClientState::own_anims`: every snapshot's state since the last frame, so that none between two snapshots of one frame is missed) | `stagger` / `death` |
 | the zone's word left `PARRY` within 0.25 s of entering it | `parry` |
 | its health fell, not by dying, no oftener than every 0.3 s | `hurt` |
@@ -143,7 +144,10 @@ correction), not travel.
 
 Its swings and casts come from its own actions because the zone's word on them is a
 round trip late; its staggers, death and hurt come from the zone because only the zone
-knows. A predicted swing the zone refuses sounded all the same (the player saw it too).
+knows. A predicted swing the zone refuses is heard when the refusal comes after its
+strike (the player saw it strike), and not when it comes before: the script stops, no
+strike is drawn and none is heard; so for a swing whose script a stagger or a death
+stops first.
 Offline (`--offline`), the own body's steps and landings come from the local mover.
 
 | At the listener | Cue |

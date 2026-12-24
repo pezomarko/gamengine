@@ -76,7 +76,9 @@ A picture and a sound belong together when they are made from the same moment. T
    clip passes the strike and its sound starts there (a wind-up straight to a recovery is
    a swing, as SOUND.md 3 hears it).
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
-   sound of its own; the strike's sound is at the strike.
+   sound of its own; the strike's sound is at the strike. A blow whose script stops
+   running before its strike (the zone's stagger, a refusal, a death) never struck: it is
+   neither drawn nor heard.
 4. **A thing is heard once.** One's own bolt sounds at its predicted release and not again
    when the zone's copy arrives; its impact sounds when its drawn flight ends.
 5. **A message is shown when the picture reaches it.** What the zone says on its reliable
@@ -138,7 +140,13 @@ that is not marked "by design, because".
   the same samples read into a sound scene (`read_tracks`, which `Sound::feed` is). It
   sits beside `online.rs` because it draws with what lives there; `check-sound.sh`'s test
   lines do not run it, the fast lane does. On the branch before rules 1 and 2 were kept,
-  504 of its cases failed (9).
+  504 of its cases failed (9). `the_own_strike_is_one_frame`: the test kit's primary (the
+  sword) pressed and predicted tick by tick as `App::predict` runs the ticks of a frame,
+  at both rates, each frame rate and seven offsets of the clock within a tick: 42 cases.
+  The own body is drawn by `own_anim_of`, its effects by `Effects::fighter`, its clip by
+  the same made-up blow, and it is heard by `Scene::own` and `Scene::predicted`, against
+  the first frame whose predicted tick has reached the blow's `active_from`. Before rule 3
+  was kept all 42 failed (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
@@ -174,6 +182,18 @@ that is not marked "by design, because".
   the frame that draws its recovery, by the sound's own rule (`struck_stance`). Rejected:
   leaving it without a slash; the same rule inside `fx.rs`, a file this package was not
   given (it would read better there, and does the same).
+- 2026-12-24. Rules 2 and 3 kept for one's own body (AP3). Its swing was heard on the
+  tick its arc step began, at the start of its wind-up; it is heard on the first frame
+  whose predicted tick has reached the blow's `active_from`, the tick its stance turns to
+  the swing (`script_anim`) and its slash and clip strike: later by its wind-up, 93.8 ms
+  (`dagger_2`, `fists`, `fists_2`) to 703.1 ms (`drill`) at 64 Hz, 156.2 ms for the
+  sword; 100 to 700 ms at 20 Hz. The charge, with no wind-up, is heard as before.
+  Measured by the strike test before: all 42 of its own cases wrong, the swing heard 4 to
+  23 frames (133 to 167 ms) before its slash and its clip; after: none. Decided by the
+  coder: the sound waits on the predicted tick of the strike, and a blow whose script
+  stops running first is dropped (rejected: hearing it from the drawn own stance, which
+  would lose the charge's blow, a cast until its own package; and a sound that waits and
+  plays whatever became of its script, which sounds a strike nobody saw).
 - Open, for the architect, after AP3:
   1. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
      its first sample before the render tick reaches it), a render delay (94 to 250 ms)
