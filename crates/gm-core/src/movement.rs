@@ -11,6 +11,8 @@ use glam::Vec3;
 use crate::collide::DIST_EPSILON;
 use crate::trace::{CollisionWorld, Hull, Trace};
 
+mod yaw;
+
 /// Tunables. Defaults are Quake's. Statuses (Slow, Haste, Root) act by scaling these.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MoveVars {
@@ -103,9 +105,11 @@ impl PlayerState {
     }
 }
 
-/// Forward and right unit vectors on the ground plane for a yaw in degrees.
+/// Forward and right unit vectors on the ground plane for a yaw in degrees. A yaw the wire
+/// carries (tenths of a degree, PROTOCOL.md 7.2) gives the same bits on every target, the
+/// Linux server's (`yaw::yaw_sin_cos`); any other yaw takes the platform's sine and cosine.
 pub fn yaw_vectors(yaw_deg: f32) -> (Vec3, Vec3) {
-    let (s, c) = yaw_deg.to_radians().sin_cos();
+    let (s, c) = yaw::yaw_sin_cos(yaw_deg);
     (Vec3::new(c, s, 0.0), Vec3::new(s, -c, 0.0))
 }
 
