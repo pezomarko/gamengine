@@ -486,6 +486,28 @@ pub struct SquadEntry {
     pub max_health: u16,
     /// Lent by the zone rather than hired.
     pub recruit: bool,
+    /// v42: what it does now.
+    pub doing: Doing,
+}
+
+/// v42 (LOOK.md 3.1): what a companion does at this moment, as its own mind has it, for
+/// its row on its commander's HUD. (That it is down, and how far away it is, the snapshot
+/// says.)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Doing {
+    /// Beside its commander, or on its way there.
+    #[default]
+    Follow,
+    /// At its post.
+    Hold,
+    /// On the way to where it was sent.
+    Move,
+    /// It fights this body, or goes for it.
+    Fight(u32),
+    /// It heals this body, or goes to.
+    Heal(u32),
+    /// It holds back from this body until its commander has opened the fight.
+    Wait(u32),
 }
 
 /// What an encounter did (COMPANIONS.md 9).
@@ -910,6 +932,10 @@ pub enum FromZone {
         /// v13 (LOOK.md 13.11): where the blow landed, in world units; the number is
         /// drawn there, not over the head.
         at: [f32; 3],
+        /// v42 (LOOK.md 13.8): how its element met the target, by the matrix: `true` where
+        /// the target is weak to it, `false` where it shrugs it off, `None` for a blow of
+        /// no element and one that is neither.
+        matchup: Option<bool>,
     },
     /// v10 (LOOK.md 13.8): a Regen gave `target` `amount` health back this pulse. Since
     /// v32 (LOOK.md 13.13) to everyone in the zone, with whose Regen: the own hand's
@@ -1279,6 +1305,7 @@ mod tests {
                 amount: 40,
                 absorbed: 5,
                 at: [1.0, 2.0, 3.0],
+                matchup: Some(true),
             },
             FromZone::Healed {
                 source: 2,

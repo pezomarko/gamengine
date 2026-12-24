@@ -230,7 +230,7 @@ fn a_kit_that_is_refused_says_what_is_in_the_way() {
     }
 }
 
-/// LOOK.md 3.2: the cells stand 52 dots apart in a narrow frame and 60 in a wide one;
+/// LOOK.md 3.2: the cells stand 56 dots apart in a narrow frame and 60 in a wide one;
 /// the item cells sit after the abilities, a wider gap between, and the bar as a whole
 /// stays centred, a cell and its name plate over the margin.
 #[test]
@@ -240,7 +240,7 @@ fn the_item_cells_follow_the_abilities_a_gap_apart() {
     let rects = hotbar_rects((1280.0, 720.0), s, 7 + 4, 4, cell_h);
     assert_eq!(rects.len(), 11);
     let step = rects[1].x - rects[0].x;
-    assert_eq!(step, 52.0 * s);
+    assert_eq!(step, 56.0 * s);
     assert_eq!(rects[0].w, CELL * s);
     assert_eq!(
         rects[7].x - rects[6].x,

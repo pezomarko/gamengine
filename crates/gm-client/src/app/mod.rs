@@ -23,7 +23,7 @@ use gm_hub_proto::player::PlayerRequest;
 use gm_model::ModelId;
 use gm_net::client::ClientState;
 use gm_net::control::{
-    BODY_PLACES, BodyKind, BuildChoice, EncounterState, FromClient, FromZone, Look, Order,
+    BODY_PLACES, BodyKind, BuildChoice, Doing, EncounterState, FromClient, FromZone, Look,
     SquadEntry, StallEntry,
 };
 use gm_net::snapshot::{EntityKind, SpawnInfo};
@@ -216,7 +216,7 @@ struct Scene {
     /// each other, and when the last landed.
     combo: (u32, Option<Instant>),
     /// Per squad slot: the companion's health as last sent, and whether it lives.
-    squad_view: Vec<(Option<u16>, bool)>,
+    squad_view: Vec<MateSeen>,
     /// The one whose plate the HUD shows (LOOK.md 3.4): a target chosen, or the body
     /// last fought.
     target_view: Option<TargetSeen>,

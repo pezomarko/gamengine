@@ -256,8 +256,10 @@ redesigned screens are made of, on top of the widgets above:
   picture, or the glyph of its kind (`kind/<kind>` in the atlas: `attack`, `second`,
   `guard`, `skill`, `spell`, `signature`, `item`), or a flat mark; never the name as text.
   `ui.cell(&id, x, y, side, &CellView { .. })` is the hotbar's cell: icon, key cap, count,
-  cooldown, and the name whole on a plate under it (two lines at most) with a note (where a
-  locked one is earned); `ui.cell_height(side)` is the room it takes.
+  cooldown, a note on the box's foot under the padlock (where a locked one is earned;
+  `ui.cell_note_fits(side, words)` says whether it does), and the name whole on a plate under it (two lines
+  at most, locked or not: LOOK.md 3.2 has the rule); `ui.cell_height(side)` is the room it
+  takes.
 - **Controls.** `ui.stepper(&id, rect, value, minus_off, plus_off) -> -1 | 0 | 1`
   (`<id>.minus`, `<id>.plus`, each off for a reason); `ui.segmented(&id, rect, &[(key,
   words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
@@ -660,9 +662,14 @@ it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands
 window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its
 turn in the inventory's line, `bag/wants.rs`, and a thing on its way is shown in its
 place and said to be on its way). With the inventory's window up
-(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p); where
-it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
-which leaves the well and its places in sight for a drag from the grid. (The canvas's
+(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p). Where it
+is not (a 640-dot frame) **one of them is shown whole, the one asked for last**, and only the
+gear's places stand beside the inventory: on the Gear tab the window is as wide as the
+inventory leaves it and is the well alone, for a drag from the grid (what is worn, what it
+does and Take off are the inventory's own there); any other tab puts the inventory's window
+away; the inventory opened over another tab turns the window to the gear
+(`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
+Build tab's elements and control styles with it, and so was its close button). (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
 window first. For the same reason the chat log gives way to the window: it keeps the
 rows of its room that are under the window's foot (five at 1080p), and in a frame where

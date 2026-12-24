@@ -1500,12 +1500,17 @@ heal_line = "Keeps the others standing."
 dps_line = "Does the damage."
 scout_line = "Sees them before they see you."
 
-# ---------- orders (hud_view.rs:14-17: follow hold move attack) ----------
+# ---------- what a companion does now, after its name in the squad's rows (LOOK.md 3.1) ----------
 [order]
-follow = "at your side"
+follow = "at your side"                   # with nothing to do, within 8 m
+follows = "follows you, {dist}"           # the same, further
 hold = "holding here"
 move = "on the way"
-attack = "attacking"
+fights = "fights {who}"                   # the Warden, a venomer
+heals = "heals {who}"
+heals_you = "heals you"
+heals_self = "heals itself"
+waits = "waits for your first blow"       # it holds back: its commander opens this fight
 
 # ---------- the Warden's trials (trials.toml: optional, after the Rite) ----------
 [trial.warden_leader]

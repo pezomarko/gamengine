@@ -25,10 +25,10 @@ pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
 }
 
 /// A tag laid out: its plate, and what it is of.
-struct Placed<'t> {
+pub(super) struct Placed<'t> {
     tag: &'t Tag,
     words: String,
-    plate: Rect,
+    pub(super) plate: Rect,
     /// A sign's arm: the skin's chevron of the way it points.
     arrow: Option<&'static str>,
 }
@@ -37,19 +37,39 @@ struct Placed<'t> {
 /// HUD: small print on a plate of its own (nothing is read off the world behind it),
 /// the element's picture before a name that has one, the health under it where it is
 /// known. No two plates cross: the nearest stands where its head is and one that would
-/// lie on it is lifted over it, so a row of stalls reads as a stack and not a smear.
+/// lie on it is lifted over it, so a row of stalls reads as a stack and not a smear; and
+/// none lies on the way's mark (`way`). Nor under a plate that stands still (`still`,
+/// LOOK.md 3.7): a name whose head is behind one stops at its edge, and one far behind it
+/// is not drawn.
 pub(super) fn hud_tags<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     tags: &[Tag],
-    keep_clear: &[Rect],
+    way: &[Rect],
+    still: &[Rect],
 ) {
+    // The farthest first: a nearer plate lies over a farther one's health.
+    for p in place_tags(ui, vp, tags, way, still).iter().rev() {
+        draw_tag(ui, p);
+    }
+}
+
+/// The tags' plates where `hud_tags` draws them, the nearest first.
+pub(super) fn place_tags<'t, C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    vp: glam::Mat4,
+    tags: &'t [Tag],
+    way: &[Rect],
+    still: &[Rect],
+) -> Vec<Placed<'t>> {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let h = ascent(ui, Style::Small) + 6.0 * s;
     let mut order: Vec<&Tag> = tags.iter().collect();
     order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
-    let mut placed: Vec<Placed<'_>> = Vec::new();
+    let mut placed: Vec<Placed<'t>> = Vec::new();
+    // Where nothing more may stand: the way's mark and its words, then every plate placed.
+    let mut taken: Vec<Rect> = way.to_vec();
     for tag in order {
         let Some((x, y)) = project(vp, (fw, fh), tag.at) else {
             continue;
@@ -77,22 +97,21 @@ pub(super) fn hud_tags<C: HudCanvas>(
         let marked = tag.element.is_some() || tag.side == TagSide::Seller || arrow.is_some();
         let icon = if marked { 15.0 * s } else { 0.0 };
         let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
-        let mut plate = Rect::new(
+        let over_head = Rect::new(
             (x - w * 0.5).round().clamp(0.0, (fw - w).max(0.0)),
             (y - h - 4.0 * s).round(),
             w,
             h,
         );
+        let Some(mut plate) = tag_clear(over_head, still, &[], s, (fw, fh)) else {
+            continue;
+        };
         // Over whatever nearer plate it would cross (and the way's mark and words),
         // until it crosses none.
         let mut moved = true;
         while moved {
             moved = false;
-            for o in placed
-                .iter()
-                .map(|p| p.plate)
-                .chain(keep_clear.iter().copied())
-            {
+            for o in &taken {
                 let apart = plate.x + plate.w + s <= o.x
                     || o.x + o.w + s <= plate.x
                     || plate.y + plate.h + 4.0 * s <= o.y
@@ -103,9 +122,15 @@ pub(super) fn hud_tags<C: HudCanvas>(
                 }
             }
         }
-        if plate.y < 0.0 {
-            continue;
+        // Lifted under a plate that stands still, or out of the frame: beside them all
+        // instead, if there is room near its head.
+        if plate.y < 0.0 || still.iter().any(|p| cross(plate, *p, 0.0)) {
+            match tag_clear(over_head, still, &taken, s, (fw, fh)) {
+                Some(free) => plate = free,
+                None => continue,
+            }
         }
+        taken.push(plate);
         placed.push(Placed {
             tag,
             words,
@@ -113,17 +138,14 @@ pub(super) fn hud_tags<C: HudCanvas>(
             arrow,
         });
     }
-    // The farthest first: a nearer plate lies over a farther one's health.
-    for p in placed.iter().rev() {
-        draw_tag(ui, p);
-    }
+    placed
 }
 
 fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
     let s = ui.scale;
     let r = p.plate;
     let piece = match p.tag.side {
-        TagSide::Friend => "tag_ally",
+        TagSide::Body(BodySide::Friend) => "tag_ally",
         _ => "tag",
     };
     if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
@@ -176,8 +198,8 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
     text_mid(ui, Style::Small, ink, x, (r.y, r.h), &p.words);
     if let Some(part) = p.tag.health {
         let fill = match p.tag.side {
-            TagSide::Friend => ui::GOOD,
-            _ => ui::HEALTH,
+            TagSide::Body(side) => side.health_ink(),
+            _ => ui::GOOD,
         };
         let bar = Rect::new(r.x, r.y + r.h, r.w, 3.0 * s);
         ui.canvas.rect(bar.x, bar.y, bar.w, bar.h, ui::WELL);
@@ -326,9 +348,34 @@ pub(super) fn hud_gun<C: HudCanvas>(
         ui.canvas
             .rect(cx - s * 0.5, cy - r, s, 2.0 * r, [0.0, 0.0, 0.0, 0.6]);
     }
-    // The magazine and the reserve: on a plate of their own, bottom right, over the
-    // corner's plate where there is one and over the bar's line where the bar reaches
-    // under it.
+    let (plate, text, word) = ammo_plate(ui, g, layout);
+    ui.plate(plate);
+    let ink = if g.low { Ink::Bad } else { Ink::Bone };
+    let x = plate.x + 6.0 * s;
+    let tw = text_mid(ui, Style::Head, ink, x, (plate.y, plate.h), &text);
+    if !word.is_empty() {
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Gold,
+            x + tw + 6.0 * s,
+            (plate.y, plate.h),
+            word,
+        );
+    }
+    saw(ui, Id::lit("hud.ammo"), &text, plate);
+}
+
+/// The magazine and the reserve: on a plate of their own, bottom right, over the
+/// corner's plate where there is one and over the bar's line where the bar reaches
+/// under it. The plate, the numbers, and the word while the hands reload.
+pub(super) fn ammo_plate<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    g: &GunFacts,
+    layout: &HudPlaces,
+) -> (Rect, String, &'static str) {
+    let s = ui.scale;
+    let (fw, h) = ui.size();
     let text = say(
         W::UiHudAmmo,
         &[("n", g.magazine.into()), ("max", g.reserve.into())],
@@ -356,21 +403,7 @@ pub(super) fn hud_gun<C: HudCanvas>(
         h - m
     };
     let plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
-    ui.plate(plate);
-    let ink = if g.low { Ink::Bad } else { Ink::Bone };
-    let x = plate.x + 6.0 * s;
-    text_mid(ui, Style::Head, ink, x, (plate.y, plate.h), &text);
-    if !word.is_empty() {
-        text_mid(
-            ui,
-            Style::Small,
-            Ink::Gold,
-            x + tw + 6.0 * s,
-            (plate.y, plate.h),
-            word,
-        );
-    }
-    saw(ui, Id::lit("hud.ammo"), &text, plate);
+    (plate, text, word)
 }
 
 /// A sign's words: a board names a line of the table (`place.smithy.name`), never its

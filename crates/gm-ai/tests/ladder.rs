@@ -28,6 +28,7 @@ fn hit(attacker: EntityId, target: EntityId) -> ZoneEvent {
         kind: HitKind::Melee,
         absorbed: 0,
         at: Vec3::ZERO,
+        matchup: None,
     }
 }
 

@@ -353,6 +353,8 @@ pub enum ZoneEvent {
         /// Where the blow landed (LOOK.md 13.11): a bolt's or a blade's point on the hull,
         /// the body's centre for an area or a pulse.
         at: Vec3,
+        /// How its element met the body ([`crate::matrix::Aspects::matchup`]).
+        matchup: Option<bool>,
     },
     /// A bullet met the world (MODES.md 10.2, the director 2026-10-07): where, and the
     /// surface's normal; the mark it leaves is the client's.
@@ -2332,6 +2334,7 @@ impl Zone {
             kind,
             absorbed,
             at: at.unwrap_or_else(|| t.capsule().center()),
+            matchup: defender.aspects.matchup(packet.dtype),
         });
         // Stagger build-up (guard mitigation does not reduce it), immunity window.
         let mut stagger = guard_broke;

@@ -1,11 +1,12 @@
 use super::*;
 
 /// The HUD's margin, the side of a cell and how far apart cells stand, in dots (LOOK.md
-/// 3): 60 in a wide frame, 52 in a narrow one (under `NARROW_DOTS`, a 1280 x 720 frame).
+/// 3): 60 in a wide frame, 56 in a narrow one (under `NARROW_DOTS`, a 1280 x 720 frame),
+/// which is as wide as a cell's name plate: no name lies on another.
 pub(crate) const MARGIN: f32 = 10.0;
 pub(crate) const CELL: f32 = 44.0;
 const PITCH: f32 = 60.0;
-const PITCH_NARROW: f32 = 52.0;
+const PITCH_NARROW: f32 = 56.0;
 /// The gap between the abilities' cells and the items'.
 const ITEM_GAP: f32 = 10.0;
 /// A frame under this many dots wide is narrow: no portraits on the squad and the one
@@ -155,7 +156,7 @@ impl HudPlaces {
     }
 }
 
-/// The hotbar's cells (LOOK.md 3.2): `n` squares of 44 dots, 60 apart (52 in a narrow
+/// The hotbar's cells (LOOK.md 3.2): `n` squares of 44 dots, 60 apart (56 in a narrow
 /// frame), bottom centre, the last `items` of them (the item cells) a wider gap after the
 /// abilities; each stands `cell_h` (the box and its name plate) over the margin.
 pub(crate) fn hotbar_rects(

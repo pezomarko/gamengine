@@ -42,13 +42,7 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
             .find(|c| c.kind == "second");
         // A second move not earned yet is named as its cell is, and dim.
         let locked = *button == TouchButton::Secondary && second.is_some_and(|c| c.locked());
-        let second = second.map(|c| {
-            if c.locked() {
-                cell_name("second")
-            } else {
-                c.name.as_str()
-            }
-        });
+        let second = second.map(|c| c.name.as_str());
         let word = match button {
             TouchButton::Hot(_) => continue,
             TouchButton::Menu => w(W::UiHudTouchMenu),
