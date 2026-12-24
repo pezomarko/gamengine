@@ -171,16 +171,18 @@ impl HubLink {
     }
 
     /// A character playing here changes its build (MATRIX.md 25): the hub keeps its
-    /// body, refuses the bound, and answers with the reading after the change. `Err`: the
-    /// words for the player.
+    /// body, refuses the bound, and answers with the reading after the change, or with
+    /// none (`Done`) when it saved the build and could not read the rest: saved is taken
+    /// either way. `Err`: the words for the player, and the hub holds what it held.
     pub async fn set_build(
         &self,
         character: CharacterId,
         build: Build,
-    ) -> Result<GearReading, String> {
+    ) -> Result<Option<GearReading>, String> {
         let req = HubRequest::SetBuild { character, build };
         match self.client.request(&req).await {
-            Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
+            Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(Some(reading)),
+            Ok(HubResponse::Econ(EconReply::Done)) => Ok(None),
             Err(HubClientError::Refused(e)) => Err(match e {
                 HubError::Bound => crate::zone::words::BOUND.to_string(),
                 HubError::Invalid(why) => why,
@@ -504,27 +506,40 @@ impl HubLink {
         }
     }
 
-    /// Heartbeat every 5 s with the latest player count and tick time.
+    /// Heartbeat every 5 s with the latest player count and tick time, for as long as
+    /// the connection lives (`lost` says when it does not).
     pub fn spawn_heartbeat(self: &Arc<Self>, stats: Arc<Mutex<(u32, f32)>>) {
         let link = self.clone();
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(Duration::from_secs(5)).await;
                 let (players, tick_mean_us) = *stats.lock().unwrap();
-                if link
-                    .client
-                    .ok(&HubRequest::Heartbeat {
-                        players,
-                        tick_mean_us,
-                    })
-                    .await
-                    .is_err()
-                {
-                    warn!("hub heartbeat failed; the hub connection is gone");
-                    break;
+                let beat = HubRequest::Heartbeat {
+                    players,
+                    tick_mean_us,
+                };
+                match link.client.ok(&beat).await {
+                    Ok(()) => {}
+                    // The hub answered, and refused: the connection is there.
+                    Err(HubClientError::Refused(e)) => warn!("the hub refused a heartbeat: {e}"),
+                    Err(e) => {
+                        warn!("hub heartbeat failed; the hub connection is gone: {e}");
+                        break;
+                    }
                 }
             }
         });
+    }
+
+    /// Resolves when the connection to the hub is gone for good (the hub stopped or
+    /// restarted, or was not heard for the idle timeout), with the transport's reason.
+    /// Nothing connects again: a hub that starts anew has another key and another
+    /// certificate, and does not know this zone or who plays in it. A zone that stayed
+    /// up after this would save nothing and report nothing, to nobody's knowledge; the
+    /// tick loop ends on it instead (`zone::run_with_web`), and whoever runs the stack
+    /// starts it again whole (`scripts/dev/play.sh run`).
+    pub async fn lost(&self) -> String {
+        self.client.closed().await
     }
 
     /// A client's aim numbers since the last report (ANTICHEAT.md 4.3). The nonce makes a

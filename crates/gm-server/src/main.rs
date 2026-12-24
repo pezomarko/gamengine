@@ -348,6 +348,7 @@ async fn main() -> anyhow::Result<()> {
         gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
         gm_names: args.gm,
         tuning_file: args.tuning,
+        build_patience: gm_server::HUB_PATIENCE,
     };
     let shutdown = async {
         let _ = tokio::signal::ctrl_c().await;
