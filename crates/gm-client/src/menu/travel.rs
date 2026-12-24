@@ -372,6 +372,7 @@ impl Travel {
             w(close_words),
             None,
             caps.then_some(KeyCode::Escape),
+            false,
         );
         // Why Go is off, said by the button itself: the place's own reason, or none picked.
         let off = match (&self.going, picked) {
@@ -388,6 +389,7 @@ impl Travel {
             w(W::UiTravelGo),
             off.as_deref(),
             caps.then_some(KeyCode::Enter),
+            true,
         );
         (go, close)
     }
@@ -402,23 +404,25 @@ fn key_button<C: Canvas>(
     words: &str,
     off: Option<&str>,
     key: Option<KeyCode>,
+    lead: bool,
 ) -> bool {
-    let s = ui.scale;
-    let pressed = ui.button_or(id, at, words, off);
-    if let Some(code) = key {
-        let cap = keys::cap_of(keys::Input::Key(code));
-        let wide = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
-        ui.keycap(at.x + at.w - wide - 4.0 * s, at.y + 4.0 * s, cap);
+    let cap = key.map(|code| keys::cap_of(keys::Input::Key(code)));
+    match (lead, cap) {
+        (true, Some(cap)) => ui.button_lead_key(&id, at, words, cap, off),
+        (true, None) => ui.button_lead(&id, at, words, off),
+        (false, Some(cap)) => ui.button_key(&id, at, words, cap, off),
+        (false, None) => ui.button_or(id, at, words, off),
     }
-    pressed
 }
 
 /// The mark of the journey's next place at the right of its row, its right edge at
-/// `right`: red words until the kit's `chip` draws mockup 17's. Returns its left edge.
+/// `right`: a chip, as mockup 17 draws it. Returns its left edge.
 fn next_mark<C: Canvas>(ui: &mut Ui<'_, C>, right: f32, y: f32) -> f32 {
+    let s = ui.scale;
     let words = w(W::UiTravelNext);
-    let x = (right - ui.measure(Style::Small, words)).round();
-    ui.text(Style::Small, Ink::Bad, x, y, words);
+    let x = (right - ui.measure(Style::Small, words) - 8.0 * s).round();
+    // A chip is 13 dots high and its words 3 dots down in it: `y` is the words' top.
+    ui.chip(x, y - 3.0 * s, words, true);
     x
 }
 

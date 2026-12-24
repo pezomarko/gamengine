@@ -1713,6 +1713,51 @@ fn a_stepper_s_marks_are_bars_and_an_off_cell_s_name_is_on_the_record_where_it_i
 }
 
 #[test]
+fn rows_of_ones_own_take_their_ids_from_the_keys_given() {
+    let mut state = UiState::default();
+    let mut selected = NONE;
+    one_frame(&mut state, &UiInput::default(), |ui| {
+        ui.row_keys(["arena", "dungeon", "town"]);
+        let r = Rect::new(20.0, 20.0, 300.0, 120.0);
+        ui.rows(&id!("t.place"), r, 3, 30.0, &mut selected);
+        // The keys are for that list alone: the next one numbers its rows.
+        let r = Rect::new(20.0, 200.0, 300.0, 60.0);
+        ui.rows(&id!("t.other"), r, 2, 30.0, &mut selected);
+    });
+    assert!(state.shows("#t.place.arena") && state.shows("#t.place.town"));
+    assert!(!state.shows("#t.place.0"));
+    assert!(state.shows("#t.other.0") && state.shows("#t.other.1"));
+}
+
+#[test]
+fn a_dump_says_a_button_s_words_its_key_and_why_it_is_off() {
+    let mut state = UiState::default();
+    one_frame(&mut state, &UiInput::default(), |ui| {
+        let row = Rect::new(100.0, 100.0, 400.0, 40.0);
+        ui.button_row(&id!("t.settings"), row, "Settings", Some("O"), None);
+        let go = Rect::new(100.0, 160.0, 200.0, 60.0);
+        ui.button_lead_key(
+            &id!("t.go"),
+            go,
+            "Go",
+            "Enter",
+            Some("Opens after the Warden."),
+        );
+        ui.button(id!("t.plain"), Rect::new(100.0, 240.0, 200.0, 40.0), "Back");
+    });
+    let dump = state.dump();
+    assert!(
+        dump.contains("#t.settings Button \"Settings\" key \"O\""),
+        "{dump}"
+    );
+    assert!(
+        dump.contains("#t.go Label off \"Go (off: Opens after the Warden.)\" key \"Enter\""),
+        "{dump}"
+    );
+    assert!(dump.ends_with("#t.plain Button \"Back\""), "{dump}");
+}
+
+#[test]
 fn an_empty_slot_draws_the_ghost_it_is_told_and_says_its_own_words() {
     // On the skin the ghost is there and the word is not written into the box; the
     // record still says the slot by its words.
