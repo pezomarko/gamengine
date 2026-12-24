@@ -217,7 +217,7 @@ pub(crate) fn name(item: &ItemSummary) -> String {
 
 /// The row's word for it: the strongest thing it does, or what it is.
 /// A place's name, as the equipment's slots and the UI scripts call it (EQUIPMENT.md 4).
-pub(super) fn place_name(code: u8) -> &'static str {
+pub(crate) fn place_name(code: u8) -> &'static str {
     place_index(code).map_or("", |i| PLACE_NAMES[i])
 }
 

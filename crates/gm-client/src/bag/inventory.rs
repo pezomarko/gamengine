@@ -1,83 +1,34 @@
-use super::pack::{Act, DOCK, Detail, PACK_W, Pack, PackEvents, SELL, STORE, USE, WEAR, bar_name};
+use super::pack::{Act, Detail, Pack, PackEvents, SELL, STORE, USE, WEAR, bar_name};
 use super::*;
 
 /// How long after a stack was used the inventory is asked for again: the use takes its
 /// time in the zone (MODES.md 11.3) and the hub hears of it after.
 const USED_LOOK: Duration = Duration::from_millis(2500);
 
-/// Where the two panels the character's window is to take stand, and their measures
-/// (EQUIPMENT.md 4): as they were, left of the inventory's window.
-struct OldPanels {
-    equip: Rect,
-    stats_x: f32,
-    stats_w: f32,
-    egap: f32,
-    body_h: f32,
-    /// The taller of the equipment's panel and the inventory's window: the stats' limit.
-    tallest: f32,
-}
-
-/// What the equipment's panel was asked to do.
-struct EquipEvents {
-    dropped_on: Vec<(u8, Option<(String, i64)>)>,
-    take_off: bool,
-    want_bag: bool,
-    close: bool,
-}
-
 impl Bag {
     /// The inventory (ITEMS.md 6.1): its own window docked to the right edge (`pack.rs`),
-    /// and left of it, each shown or hidden on its own, the two panels that wait for the
-    /// character's window: the **equipment** (the body with its places at its sides) and
-    /// the **stats**. A drag from the grid onto a place wears; a worn thing dragged into
-    /// the grid comes off; the buttons do the same (LOOK.md 1.3). A wearable thing dragged
-    /// out of the grid while the equipment is hidden opens it.
+    /// and beside it whatever `beside` draws: my character's window, whose gear takes
+    /// the drags (CLIENT.md 4.5). A drag from the grid onto a place wears; a worn thing
+    /// dragged into the grid comes off; the buttons do the same (LOOK.md 1.3). With its
+    /// window hidden the inventory still asks the hub and answers the gear.
     pub(super) fn inventory_page<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         hub: &dyn HubApi,
         keeps_stall: bool,
         looks: ItemLooks<'_>,
-        wearer: Wearer<'_>,
+        beside: Beside<'_, C>,
     ) -> BagAction {
-        let s = ui.scale;
         let items: Vec<ItemSummary> = self.items.clone().unwrap_or_default();
-        // A wearable thing on its way out of the bag opens the equipment (EQUIPMENT.md
-        // 4.1): whoever never pressed its key finds the places by picking a sword up.
-        if !self.show_equip
-            && let Some(("items", id)) = ui.dragging()
-            && items
-                .iter()
-                .any(|i| i.id == id && i.place != PLACE_NONE && !i.worn)
-        {
-            self.show_equip = true;
-        }
-        // Escape closes the screen whole, as it does every screen (EQUIPMENT.md 4.3; a
-        // script's Escape must mean one thing); each window's own button closes it
-        // alone, and the last one closes the screen.
-        if !self.shows() || ui.key(Key::Escape) {
-            return BagAction::Close;
-        }
-        // The panels that do not fit beside the inventory's window set it aside
-        // (EQUIPMENT.md 4.6); its key brings it back.
-        let (fw, _) = ui.size();
-        let between = 10.0 * s;
-        let old_w = self.old_width(s, between);
-        if self.show_grid && old_w > 0.0 && old_w + between + (PACK_W + DOCK) * s > fw {
+        // Escape closes the inventory's window before what stands beside it (the window
+        // on top goes first; a script's Escape closes one window).
+        if self.show_grid && ui.key(Key::Escape) {
             self.show_grid = false;
+            return BagAction::Close;
         }
         let may_change = self.ready() && self.wearing.free(self.now);
         let picked = items.get(self.picked).cloned();
-        let worn = picked.as_ref().is_some_and(|i| i.worn);
-        let style = self.hands.style;
-        let tips = |t: &SlotThing| {
-            items
-                .iter()
-                .find(|i| i.id == t.id)
-                .map(|i| tip(i, Some(&items), style, pack::TIP_CHARS))
-                .unwrap_or_default()
-        };
-        let mut pack_rect = None;
+        let mut dock = None;
         let mut events = PackEvents::default();
         if self.show_grid {
             let things: Vec<SlotThing> = items.iter().map(|i| looks.slot(i)).collect();
@@ -91,72 +42,37 @@ impl Bag {
                 acts: self.acts(picked.as_ref(), keeps_stall, may_change),
             };
             let (rect, said) = pack.frame(ui, self.coin);
-            pack_rect = Some(rect);
+            dock = Some(rect.x);
             events = said;
         }
-        let old = self.old_panels(ui, pack_rect, old_w, between);
-        let equip = match self.show_equip {
-            true => self.equip_panel(ui, &old, &items, looks, wearer, &tips, may_change && worn),
-            false => EquipEvents {
-                dropped_on: Vec::new(),
-                take_off: false,
-                want_bag: false,
-                close: false,
+        let said = self.said();
+        let wait = (!may_change).then(|| w(W::UiInventoryWhyWait));
+        let gear = beside(
+            ui,
+            GearFacts {
+                items: self.items.as_deref(),
+                asking: !self.asks.is_empty() || self.wearing.waiting(),
+                held: self.held().or(wait),
+                said: said
+                    .as_ref()
+                    .map(|(text, ink)| (text.as_str(), *ink == ui::Ink::Bad)),
+                looks,
+                inventory: true,
             },
+            dock,
+        );
+        // A wearable thing on its way out of the grid turns what stands beside to the
+        // places it goes to (EQUIPMENT.md 4.1): whoever never pressed the gear's key
+        // finds them by picking a sword up.
+        let wearable = |id: i64| {
+            items
+                .iter()
+                .any(|i| i.id == id && i.place != PLACE_NONE && !i.worn)
         };
-        let close_stats = self.show_stats && Self::stats_panel(ui, &old, wearer);
-        self.after_panels(ui, hub, &items, events, equip, close_stats)
-    }
-
-    /// The width the equipment and the stats take, side by side: nothing when neither
-    /// is shown.
-    fn old_width(&self, s: f32, between: f32) -> f32 {
-        match (self.show_equip, self.show_stats) {
-            (true, true) => (EQUIP_UNITS + STATS_UNITS) * s + between,
-            (true, false) => EQUIP_UNITS * s,
-            (false, true) => STATS_UNITS * s,
-            (false, false) => 0.0,
-        }
-    }
-
-    /// Where the equipment and the stats stand: in the middle of what the inventory's
-    /// window leaves of the frame, or of the frame.
-    fn old_panels<C: Canvas>(
-        &self,
-        ui: &Ui<'_, C>,
-        pack: Option<Rect>,
-        old_w: f32,
-        between: f32,
-    ) -> OldPanels {
-        let s = ui.scale;
-        let line = ui.line();
-        let h = ui.button_height();
-        let side = ui.slot_side();
-        let (fw, fh) = ui.size();
-        // The equipment's rows sit closer than the bag's, and its slots two dots apart
-        // like a grid's cells: six of them with the ribbon, the words, the notice and
-        // the buttons fit under `PANEL_HIGH` that way.
-        let egap = 3.0 * s;
-        let slot_gap = 2.0 * s;
-        let body_h = EQUIP_ROWS * side + (EQUIP_ROWS - 1.0) * slot_gap;
-        let mut equip_inner = line + egap + body_h + egap + 3.0 * line + egap + h;
-        if !self.show_grid {
-            equip_inner += 2.0 * line + egap;
-        }
-        let equip_h = ui.panel_height(equip_inner, true);
-        let room = pack.map_or(fw, |r| r.x - between);
-        let x0 = ((room - old_w) * 0.5).round().max(0.0);
-        let stats_x = match self.show_equip {
-            true => x0 + EQUIP_UNITS * s + between,
-            false => x0,
-        };
-        OldPanels {
-            equip: Rect::new(x0, ((fh - equip_h) * 0.5).round(), EQUIP_UNITS * s, equip_h),
-            stats_x,
-            stats_w: STATS_UNITS * s,
-            egap,
-            body_h,
-            tallest: equip_h.max(pack.map_or(0.0, |r| r.h)),
+        let lifted = !gear.shown && matches!(ui.dragging(), Some(("items", id)) if wearable(id));
+        match self.after_panels(ui, hub, &items, events, gear) {
+            BagAction::None if lifted => BagAction::Gear,
+            action => action,
         }
     }
 
@@ -286,183 +202,6 @@ impl Bag {
         acts[STORE].off = worn_first.or(held);
         acts
     }
-
-    /// The equipment's panel as it was (EQUIPMENT.md 4.1 and 10.8), for the character's
-    /// window to take: the body's places down the left in the order of the body (head,
-    /// chest, legs), the hands and the accessory down the right (right hand, left hand,
-    /// accessory), every other row so that the three span the body. The body stands
-    /// between them in the open, turned by a drag.
-    #[allow(clippy::too_many_arguments)]
-    fn equip_panel<C: Canvas>(
-        &self,
-        ui: &mut Ui<'_, C>,
-        old: &OldPanels,
-        items: &[ItemSummary],
-        looks: ItemLooks<'_>,
-        wearer: Wearer<'_>,
-        tip: &dyn Fn(&SlotThing) -> ui::TipLines,
-        may_take_off: bool,
-    ) -> EquipEvents {
-        let s = ui.scale;
-        let line = ui.line();
-        let h = ui.button_height();
-        let side = ui.slot_side();
-        let slot_gap = 2.0 * s;
-        let (equip_rect, egap, body_h) = (old.equip, old.egap, old.body_h);
-        let (may_change, worn) = (may_take_off, true);
-        const LEFT: [u8; 3] = [PLACE_HEAD, PLACE_ARMOUR, PLACE_LEGS];
-        const RIGHT: [u8; 3] = [PLACE_WEAPON, PLACE_OFF, PLACE_ACCESSORY];
-        let worn_in = |code: u8| items.iter().find(|i| i.worn && i.worn_in == code);
-        let mut dropped_on: Vec<(u8, Option<(String, i64)>)> = Vec::new();
-        let (take_off, want_bag, close_equip);
-        let weapon = worn_in(PLACE_WEAPON);
-        {
-            let title = if wearer.name.is_empty() {
-                "equipment"
-            } else {
-                wearer.name
-            };
-            let inner = ui.panel(equip_rect, title);
-            let mut col = Column::new(inner, egap);
-            // The class line, or the class alone where the line does not fit.
-            let r = col.take(line);
-            let said = if ui.text_width(wearer.ribbon) <= r.w {
-                wearer.ribbon
-            } else {
-                wearer.class
-            };
-            ui.label(r.x, r.y, r.w, ui::FAINT, said);
-            let area = col.take(body_h);
-            let well = Rect::new(
-                area.x + side + egap,
-                area.y,
-                (area.w - 2.0 * (side + egap)).max(0.0),
-                area.h,
-            );
-            if well.w >= 20.0 * s {
-                ui.paperdoll_open(well);
-            }
-            let at = |column: f32, row: usize| {
-                Rect::new(column, area.y + row as f32 * (side + slot_gap), side, side)
-            };
-            // Under a two-hander the left hand shows it ghosted (EQUIPMENT.md 3): dim,
-            // with `both hands` beneath. Dragged into the grid it comes off like any
-            // worn thing, and a thing dropped there takes it off at the hub.
-            let two = weapon.is_some_and(|i| i.both_hands);
-            let right = area.x + area.w - side;
-            for (x, codes) in [(area.x, LEFT), (right, RIGHT)] {
-                for (row, code) in codes.into_iter().enumerate() {
-                    let r = at(x, row * 2);
-                    let ghost = code == PLACE_OFF && two && worn_in(PLACE_OFF).is_none();
-                    let thing = match (worn_in(code), ghost) {
-                        (Some(i), _) => Some(looks.thing(i)),
-                        (None, true) => weapon.map(|i| {
-                            let mut t = looks.thing(i);
-                            t.off = true;
-                            t.mark = None;
-                            t
-                        }),
-                        (None, false) => None,
-                    };
-                    dropped_on.push((
-                        code,
-                        ui.drop_slot(
-                            Id::of("bag.place", place_name(code)),
-                            r,
-                            place_name(code),
-                            thing.as_ref(),
-                            &tip,
-                        ),
-                    ));
-                    if ghost {
-                        ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, "both hands");
-                    }
-                }
-            }
-            // What is worn, in the hub's words (ITEMS.md 6): the hands a line each, the
-            // rest of the body and the accessory by name on the third.
-            let said = col.take(3.0 * line);
-            let words = |i: Option<&ItemSummary>| match i {
-                Some(i) => format!("{}  {}", name(i), headline(i)),
-                None => "nothing".to_string(),
-            };
-            let rest: Vec<String> = LEFT
-                .iter()
-                .chain(RIGHT[2..].iter())
-                .filter_map(|code| worn_in(*code))
-                .map(name)
-                .collect();
-            let rest = if rest.is_empty() {
-                "nothing".to_string()
-            } else {
-                rest.join(", ")
-            };
-            for (row, text) in [
-                format!("right hand: {}", words(weapon)),
-                format!("left hand: {}", words(worn_in(PLACE_OFF))),
-                format!("body: {rest}"),
-            ]
-            .iter()
-            .enumerate()
-            {
-                ui.label(said.x, said.y + row as f32 * line, said.w, ui::TEXT, text);
-            }
-            if !self.show_grid {
-                self.notice_lines(ui, col.take(2.0 * line));
-            }
-            let row = ui.buttons(col.take(h), &["Take off", "Bag", "Close"]);
-            take_off = ui.button_if(id!("bag.take_off"), row[0], "Take off", may_change && worn);
-            want_bag = ui.button(id!("bag.bag"), row[1], "Bag");
-            close_equip = ui.button(id!("bag.equip.close"), row[2], "Close");
-        }
-        EquipEvents {
-            dropped_on,
-            take_off,
-            want_bag,
-            close: close_equip,
-        }
-    }
-
-    /// The stats (EQUIPMENT.md 4.6), as they were, for the character's window to take:
-    /// the character sheet's rows, name on the left and value on the right, as many as
-    /// the panel holds, and Close. Returns whether it was closed.
-    fn stats_panel<C: Canvas>(ui: &mut Ui<'_, C>, old: &OldPanels, wearer: Wearer<'_>) -> bool {
-        let line = ui.line();
-        let h = ui.button_height();
-        let (_, fh) = ui.size();
-        let (stats_x, stats_w, egap) = (old.stats_x, old.stats_w, old.egap);
-        let (equip_h, bag_h) = (old.tallest, old.tallest);
-        let close_stats;
-        {
-            let rows_h = (wearer.stats.len() as f32 * (line + egap)).max(line);
-            let want = ui
-                .panel_height(rows_h + egap + h, true)
-                .min(equip_h.max(bag_h));
-            let rect = Rect::new(stats_x, ((fh - want) * 0.5).round(), stats_w, want);
-            let inner = ui.panel(rect, "stats");
-            let mut y = inner.y;
-            let bottom = inner.y + inner.h - h - egap;
-            for (name, value) in wearer.stats {
-                if y + line > bottom {
-                    break;
-                }
-                ui.label(inner.x, y, inner.w * 0.5, ui::FAINT, name);
-                let vw = ui.text_width(value);
-                ui.label(
-                    (inner.x + inner.w - vw).max(inner.x + inner.w * 0.4),
-                    y,
-                    inner.w * 0.6,
-                    ui::TEXT,
-                    value,
-                );
-                y += line + egap;
-            }
-            let row = Rect::new(inner.x, inner.y + inner.h - h, inner.w, h);
-            let buttons = ui.buttons(row, &["Close"]);
-            close_stats = ui.button(id!("bag.sheet.close"), buttons[0], "Close");
-        }
-        close_stats
-    }
 }
 
 /// What a frame of the inventory was asked to do, once its windows are drawn.
@@ -473,8 +212,7 @@ impl Bag {
         hub: &dyn HubApi,
         items: &[ItemSummary],
         events: PackEvents,
-        equip: EquipEvents,
-        close_stats: bool,
+        gear: GearEvents,
     ) -> BagAction {
         // (An empty or unknown list leaves the pick as it was: the first thing is picked
         // when the list arrives, as a list's first row was.)
@@ -492,23 +230,15 @@ impl Bag {
         let picked = items.get(self.picked).cloned();
         let worn = picked.as_ref().is_some_and(|i| i.worn);
         self.set_bar(hub, items, &events);
-        if equip.close {
-            self.show_equip = false;
-        }
         if events.closed {
             self.show_grid = false;
+            return BagAction::Close;
         }
-        if close_stats {
-            self.show_stats = false;
-        }
-        if equip.want_bag {
-            self.show_grid = true;
+        if gear.want_inventory {
+            self.show_grid = !self.show_grid;
         }
         if events.gear {
-            self.show_equip = !self.show_equip;
-        }
-        if !self.shows() {
-            return BagAction::Close;
+            return BagAction::Gear;
         }
         let [used, mut change, sell, store] = events.pressed;
         // Enter on the picked thing is its lead action (mockup 15): a stack is used, a
@@ -547,10 +277,17 @@ impl Bag {
             self.notice.clear();
             self.read(hub, List::Storage);
         }
-        if let Some(action) = self.dropped(items, &events, &equip) {
+        if let Some(action) = self.dropped(items, &events, &gear) {
             return action;
         }
-        match (change || equip.take_off, picked) {
+        // The gear's own Take off names the thing (the place picked there).
+        let may_change = self.ready() && self.wearing.free(self.now);
+        if let Some(item) = gear.take_off.filter(|_| may_change) {
+            self.wearing.begin(item, self.now);
+            self.notice.clear();
+            return BagAction::TakeOff { item };
+        }
+        match (change, picked) {
             (true, Some(item)) => {
                 self.wearing.begin(item.id, self.now);
                 self.notice.clear();
@@ -619,13 +356,13 @@ impl Bag {
         &mut self,
         items: &[ItemSummary],
         events: &PackEvents,
-        equip: &EquipEvents,
+        gear: &GearEvents,
     ) -> Option<BagAction> {
         let may_change = self.ready() && self.wearing.free(self.now);
         let for_place = |i: &ItemSummary, code: u8| i.place == code || (code == PLACE_OFF && i.off);
         let mut dropped_to_wear: Option<(ItemSummary, u8)> = None;
         let mut refused: Option<String> = None;
-        for (code, dropped) in &equip.dropped_on {
+        for (code, dropped) in &gear.dropped_on {
             let Some((from, id)) = dropped else { continue };
             if from != "items" {
                 continue;

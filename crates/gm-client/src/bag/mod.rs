@@ -24,6 +24,7 @@ use gm_hub_proto::protocol::{
 };
 use web_time::{Duration, Instant};
 
+use crate::character::{GearEvents, GearFacts};
 use crate::font::ADVANCE;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
 use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
@@ -56,29 +57,10 @@ const STALL_SLOTS: usize = 12;
 /// answers is given up after `PATIENCE`.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
 const PATIENCE: Duration = Duration::from_secs(12);
-/// The equipment's panel, in units (EQUIPMENT.md 4): the body between two columns of
-/// places, `EQUIP_ROWS` slots tall. (The inventory's own window is `pack::PACK_W`.)
-pub const EQUIP_UNITS: f32 = 300.0;
-/// The character sheet's stats panel (EQUIPMENT.md 4.6), beside the equipment.
-pub const STATS_UNITS: f32 = 200.0;
-const EQUIP_ROWS: f32 = 6.0;
-
-/// Who wears it (EQUIPMENT.md 4.1): the name over the body, the class line under it
-/// (`showcase::short_ribbon`) and the class alone for a panel the line does not fit,
-/// from the character being played; empty where nothing is known.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Wearer<'a> {
-    pub name: &'a str,
-    pub ribbon: &'a str,
-    pub class: &'a str,
-    /// The character sheet's rows (EQUIPMENT.md 4.6): name and value, the attributes
-    /// then everything they come to, as `character::stat_rows` lists them; empty where
-    /// nothing is known.
-    pub stats: &'a [(String, String)],
-    /// Its control style and the platform it is played on: the keys' caps, and the
-    /// sentence for a weapon its hands cannot use.
-    pub hands: Hands,
-}
+/// What stands beside the inventory's window (`Bag::frame_with`): drawn with what the
+/// inventory knows of the gear and the left edge of its window when that is up.
+pub type Beside<'b, C> =
+    &'b mut dyn FnMut(&mut Ui<'_, C>, GearFacts<'_>, Option<f32>) -> GearEvents;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -127,6 +109,9 @@ pub enum BagAction {
     Use {
         cell: usize,
     },
+    /// Show what is worn: my character's window on its gear (the inventory's own
+    /// button, and a wearable thing dragged out of the grid).
+    Gear,
 }
 
 /// The three lists the hub is asked for.
@@ -206,12 +191,10 @@ impl Asked {
 
 pub struct Bag {
     pub page: Page,
-    /// The inventory's two panels (EQUIPMENT.md 4): the bag's grid and the equipment,
-    /// each shown or hidden on its own; neither shown, the screen closes.
+    /// The inventory's own window is shown. Hidden, the inventory still keeps the hub's
+    /// list for my character's window, which stands beside it (CLIENT.md 4.5): whoever
+    /// holds the two decides when neither is up.
     pub show_grid: bool,
-    pub show_equip: bool,
-    /// The character sheet's stats (EQUIPMENT.md 4.6), a third panel beside the equipment.
-    pub show_stats: bool,
     session: SessionId,
     character: CharacterId,
     /// `None` until the hub has said.
@@ -257,8 +240,6 @@ impl Bag {
         Bag {
             page,
             show_grid: true,
-            show_equip: false,
-            show_stats: false,
             session,
             character,
             coin: None,
@@ -303,66 +284,15 @@ impl Bag {
         bag
     }
 
-    /// The equipment of the character being played, alone (EQUIPMENT.md 4): the same
-    /// screen with the bag's grid hidden.
-    pub fn equipment(
-        hub: &dyn HubApi,
-        session: SessionId,
-        character: CharacterId,
-        now: Instant,
-    ) -> Bag {
-        let mut bag = Bag::inventory(hub, session, character, now);
-        bag.show_grid = false;
-        bag.show_equip = true;
-        bag
-    }
-
-    /// The character sheet (EQUIPMENT.md 4.6): the equipment with every stat beside it,
-    /// the bag's grid hidden.
-    pub fn sheet(
-        hub: &dyn HubApi,
-        session: SessionId,
-        character: CharacterId,
-        now: Instant,
-    ) -> Bag {
-        let mut bag = Bag::equipment(hub, session, character, now);
-        bag.show_stats = true;
-        bag
-    }
-
-    /// The name a UI script waits for (CLIENT.md 9): the page's, `sheet` for the
-    /// inventory with the stats up and the bag's grid hidden, else `equipment` for the
-    /// inventory with the grid hidden.
+    /// The name a UI script waits for (CLIENT.md 9): the page's.
     pub fn name(&self) -> &'static str {
-        match self.page {
-            Page::Inventory if !self.show_grid && self.show_stats => "sheet",
-            Page::Inventory if !self.show_grid => "equipment",
-            page => page.name(),
-        }
+        self.page.name()
     }
 
-    /// Something is still shown: the screen stays.
-    fn shows(&self) -> bool {
-        self.show_grid || self.show_equip || self.show_stats
-    }
-
-    /// `C` while the inventory is up: the stats shown or hidden; as `toggle_grid`.
-    pub fn toggle_stats(&mut self) -> bool {
-        self.show_stats = !self.show_stats;
-        self.shows()
-    }
-
-    /// `I` while the inventory is up: the bag's grid shown or hidden. `false`: nothing
-    /// is shown any more, and the screen should close.
-    pub fn toggle_grid(&mut self) -> bool {
-        self.show_grid = !self.show_grid;
-        self.shows()
-    }
-
-    /// `O` while the inventory is up: the equipment shown or hidden; as `toggle_grid`.
-    pub fn toggle_equip(&mut self) -> bool {
-        self.show_equip = !self.show_equip;
-        self.shows()
+    /// The list is to be asked for again: what is worn changed without this screen
+    /// asking (a change of control style puts other things in the hands, MATRIX.md 25.2).
+    pub fn look_again(&mut self) {
+        self.look_again = Some(self.now);
     }
 
     /// The stall the body stands at.
@@ -409,11 +339,17 @@ impl Bag {
             keeps_stall,
             now,
             ItemLooks::default(),
-            Wearer::default(),
+            Hands::default(),
+            &mut |_, _, _| GearEvents::default(),
         )
     }
 
-    /// The same, with the bundle's pictures and who wears it.
+    /// The same, with the bundle's pictures, whose hands and keys (the control style and
+    /// the platform), and what stands beside the inventory: `beside` is called once a
+    /// frame of the inventory's own page, after its window is drawn, with what the hub
+    /// said is carried and worn and with the window's left edge when it is up; it draws
+    /// my character's window there and hands back what its gear asked for.
+    #[allow(clippy::too_many_arguments)]
     pub fn frame_with<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -421,7 +357,8 @@ impl Bag {
         keeps_stall: bool,
         now: Instant,
         looks: ItemLooks<'_>,
-        wearer: Wearer<'_>,
+        hands: Hands,
+        beside: Beside<'_, C>,
     ) -> BagAction {
         self.now = now;
         // The zone takes one request of a kind in a second and may drop what comes
@@ -429,7 +366,7 @@ impl Bag {
         if self.buying.gave_up(now) || self.wearing.gave_up(now) {
             self.say(w(W::SaidNoAnswerText), true);
         }
-        self.hands = wearer.hands;
+        self.hands = hands;
         // Fingers have no keys: no cap is drawn for them (MODES.md 5.6).
         if ui.touch {
             self.hands.platform = crate::keys::Platform::Touch;
@@ -440,7 +377,7 @@ impl Bag {
             self.read(hub, List::Inventory);
         }
         let action = match self.page {
-            Page::Inventory => self.inventory_page(ui, hub, keeps_stall, looks, wearer),
+            Page::Inventory => self.inventory_page(ui, hub, keeps_stall, looks, beside),
             Page::Storage => self.storage_page(ui, hub, looks),
             Page::Price => self.price_page(ui, hub, looks),
             Page::Stall => self.stall_page(ui, hub, looks),
@@ -481,20 +418,6 @@ impl Bag {
             (false, _) => ui::Ink::Good,
         };
         Some((said, ink))
-    }
-
-    /// The same as two lines of the equipment's panel (EQUIPMENT.md 4), which is drawn as
-    /// it was until the character's window takes it.
-    fn notice_lines<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
-        // (Two lines there: what was said, or failing that that the list may be out of
-        // date, never both.)
-        let said = match self.said() {
-            Some((_, ink)) if !self.notice.is_empty() => Some((self.notice.clone(), ink)),
-            other => other,
-        };
-        if let Some((said, ink)) = said {
-            ui.paragraph(r, ui::ink_of(ink, ui::Ground::Wood), &said);
-        }
     }
 
     /// `label`, then an amount of coin in its colours (nothing while it is not known).

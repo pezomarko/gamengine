@@ -30,7 +30,7 @@ pub(super) struct Actions {
     pub(super) people: PeopleAction,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
-    pub(super) character: CharacterAction,
+    pub(super) character: SheetOut,
 }
 
 impl Default for Actions {
@@ -45,7 +45,7 @@ impl Default for Actions {
             people: PeopleAction::None,
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
-            character: CharacterAction::None,
+            character: SheetOut::default(),
         }
     }
 }

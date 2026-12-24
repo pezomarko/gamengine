@@ -3,6 +3,8 @@ use std::cell::RefCell;
 use gm_hub_proto::protocol::PLACE_WEAPON;
 
 use super::*;
+use crate::character::Tab;
+use crate::character::tests::{Bench, Scene};
 use crate::front::PANEL_UNITS;
 use crate::ui::tests::{Recorder, SIZES, tidy};
 use crate::ui::{SeenKind, UiInput, UiState};
@@ -192,6 +194,10 @@ struct Run {
     hands: Hands,
     /// The frame's time for the toolkit's own clocks (a tip's 150 ms).
     time: f32,
+    /// The frame's size, in pixels.
+    size: (f32, f32),
+    /// My character's window, drawn beside the inventory as the app draws it.
+    beside: Option<Bench>,
 }
 
 impl Run {
@@ -202,6 +208,16 @@ impl Run {
             keeps,
             hands: Hands::default(),
             time: 0.0,
+            size: (1280.0, 720.0),
+            beside: None,
+        }
+    }
+
+    /// The same with my character's window beside the inventory, on `tab`.
+    fn beside(tab: Tab) -> Run {
+        Run {
+            beside: Some(Bench::new(Scene::of("soldier"), tab)),
+            ..Run::new(false)
         }
     }
 
@@ -210,14 +226,20 @@ impl Run {
     }
 
     fn frame(&mut self, bag: &mut Bag, input: &UiInput, hub: &Hub) -> BagAction {
-        let mut canvas = Recorder::new(1280.0, 720.0);
+        let mut canvas = Recorder::new(self.size.0, self.size.1);
         let mut ui = Ui::begin(&mut canvas, &mut self.st, input, bag.name(), PANEL_UNITS);
-        let wearer = Wearer {
-            hands: self.hands,
-            ..Wearer::default()
-        };
         let looks = ItemLooks::default();
-        let action = bag.frame_with(&mut ui, hub, self.keeps, self.t, looks, wearer);
+        let (keeps, t, hands) = (self.keeps, self.t, self.hands);
+        let window = &mut self.beside;
+        if window.is_some() {
+            ui.fit_window(crate::character::WIDE, crate::character::HIGH);
+        }
+        let mut beside =
+            |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock: Option<f32>| match window {
+                Some(bench) => bench.beside(ui, gear, dock),
+                None => GearEvents::default(),
+            };
+        let action = bag.frame_with(&mut ui, hub, keeps, t, looks, hands, &mut beside);
         ui.end();
         action
     }
@@ -272,6 +294,9 @@ impl Run {
         };
         self.frame(bag, &press, hub);
         let mut last = a;
+        // What a frame on the way asked for (a thing lifted out of the grid asks for
+        // the gear), when the release asks for nothing.
+        let mut on_the_way = BagAction::None;
         for i in 1..=4 {
             let t = i as f32 / 4.0;
             let at = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
@@ -281,7 +306,10 @@ impl Run {
                 down: true,
                 ..Default::default()
             };
-            self.frame(bag, &moved, hub);
+            let asked = self.frame(bag, &moved, hub);
+            if on_the_way == BagAction::None {
+                on_the_way = asked;
+            }
             last = at;
         }
         let release = UiInput {
@@ -290,7 +318,10 @@ impl Run {
             released: true,
             ..Default::default()
         };
-        self.frame(bag, &release, hub)
+        match self.frame(bag, &release, hub) {
+            BagAction::None => on_the_way,
+            asked => asked,
+        }
     }
 
     fn typed(&mut self, bag: &mut Bag, text: &str, hub: &Hub) {
@@ -551,35 +582,52 @@ fn every_off_button_says_why() {
     );
 }
 
-/// The character sheet (EQUIPMENT.md 4.6): `C` opens the equipment with the stats
-/// beside it; `I` brings the inventory in beside them where the frame has the room, `C`
-/// again hides the stats, and the last panel closed closes the screen.
+/// The inventory's window closes alone (its button, Escape) and says so; the inventory
+/// stays the keeper of what is worn for my character's window beside it, whose gear
+/// shows the places and takes a thing off by its own button (CLIENT.md 4.5).
 #[test]
-fn the_sheet_s_panels_toggle_by_their_keys() {
+fn the_inventory_keeps_the_list_for_the_gear_when_its_window_is_closed() {
     let hub = shop();
-    let mut run = Run::new(false);
-    let mut bag = Bag::sheet(&hub, S, ME, run.t);
-    assert_eq!(bag.name(), "sheet");
+    {
+        let mut shop = hub.0.borrow_mut();
+        shop.items[0].worn = true;
+        shop.items[0].worn_in = PLACE_WEAPON;
+    }
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_stats && !bag.show_grid);
-    // `I`: the three do not fit a 1280-wide frame at scale 2 (300 + 200 + 270 dots and
-    // the gaps), so the frame sets the inventory aside again.
-    assert!(bag.toggle_grid());
+    assert_eq!(run.click(&mut bag, "#bag.close", &hub), BagAction::Close);
+    assert!(!bag.show_grid);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.item.sword").is_none());
+    assert!(
+        run.shows("#sheet.place.weapon says \"Sword\""),
+        "{}",
+        run.st.dump()
+    );
+    assert!(run.shows("Main hand") && run.shows("Off hand") && run.shows("Accessory"));
+    // The main hand is the place picked as the tab opens: its thing comes off.
+    assert_eq!(
+        run.click(&mut bag, "#sheet.take_off", &hub),
+        BagAction::TakeOff { item: 1 }
+    );
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    run.look(&mut bag, &hub);
+    assert!(run.shows(w(W::UiInventoryTakenOff)), "{}", run.st.dump());
+    // An empty place has nothing to take off, and its button says so.
+    run.click(&mut bag, "#sheet.worn.1", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#sheet.take_off off"));
+    assert!(run.shows(w(W::UiGearWearingNothing)));
+    // The gear's own button brings the inventory's window back.
+    assert_eq!(
+        run.click(&mut bag, "#sheet.inventory", &hub),
+        BagAction::None
+    );
     assert!(bag.show_grid);
-    run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_stats && !bag.show_grid);
-    assert_eq!(bag.name(), "sheet");
-    // `C`: the stats go, and the equipment stands alone.
-    assert!(bag.toggle_stats());
-    run.look(&mut bag, &hub);
-    assert!(!bag.show_stats && !bag.show_grid && bag.show_equip);
-    assert_eq!(bag.name(), "equipment");
-    // `I` brings the inventory beside it, and the two fit; `O` and `I` close the last two.
-    assert!(bag.toggle_grid());
-    run.look(&mut bag, &hub);
-    assert!(bag.show_grid && bag.show_equip);
-    assert!(bag.toggle_equip());
-    assert!(!bag.toggle_grid(), "nothing is shown: the screen closes");
+    let escape = run.key(&mut bag, Key::Escape, &hub);
+    assert_eq!(escape, BagAction::Close);
+    assert!(!bag.show_grid, "Escape closed the window on top, not both");
 }
 
 /// ITEMS.md 2: a sword dropped on the left hand's place is worn there (`WearIn`), on the
@@ -602,18 +650,19 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     }
     let mut run = Run::new(false);
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
-    // The inventory alone has no places (EQUIPMENT.md 4): the gear beside it has.
+    // The inventory alone has no places (EQUIPMENT.md 4): the gear beside it has, and
+    // the inventory's own button asks for it.
     run.look(&mut bag, &hub);
-    assert!(run.st.find_id("bag.place.weapon").is_none() && run.on("bag.gear"));
-    assert_eq!(run.click(&mut bag, "#bag.gear", &hub), BagAction::None);
+    assert!(run.st.find_id("sheet.place.weapon").is_none() && run.on("bag.gear"));
+    assert_eq!(run.click(&mut bag, "#bag.gear", &hub), BagAction::Gear);
+    run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Gear));
     run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_grid);
     for place in ["weapon", "off", "armour"] {
-        assert!(run.st.find_id(&format!("bag.place.{place}")).is_some());
+        assert!(run.st.find_id(&format!("sheet.place.{place}")).is_some());
     }
     // The plain sword onto the left hand: worn there, not in its own place.
     assert_eq!(
-        run.drag(&mut bag, "#bag.item.sword.2", "#bag.place.off", &hub),
+        run.drag(&mut bag, "#bag.item.sword.2", "#sheet.place.off", &hub),
         BagAction::WearIn {
             item: 2,
             place: PLACE_OFF
@@ -623,18 +672,18 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     run.pass(ZONE_GAP + Duration::from_millis(1));
     // The best sword onto the right hand: its own place.
     assert_eq!(
-        run.drag(&mut bag, "#bag.item.sword", "#bag.place.weapon", &hub),
+        run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
     // A jerkin dropped on the left hand is nothing; on the body it is worn.
     assert_eq!(
-        run.drag(&mut bag, "#bag.item.cuirass", "#bag.place.off", &hub),
+        run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.off", &hub),
         BagAction::None
     );
     assert_eq!(
-        run.drag(&mut bag, "#bag.item.cuirass", "#bag.place.armour", &hub),
+        run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.armour", &hub),
         BagAction::Wear { item: 9 }
     );
     assert_eq!(bag.worn(&hub, 9, Ok(())), None);
@@ -647,7 +696,6 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
         shop.items[1].worn_in = PLACE_OFF;
     }
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
-    bag.show_equip = true;
     run.look(&mut bag, &hub);
     assert!(run.shows("#bag.item.sword says \"Worn\""));
     assert!(run.shows("#bag.item.sword.2 says \"Worn\""));
@@ -659,59 +707,59 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     run.click(&mut bag, "#bag.item.sword.2", &hub);
     run.look(&mut bag, &hub);
     assert!(run.shows("Weapon \u{b7} Worn: Off hand"));
-    assert!(run.shows("#bag.place.weapon says \"sword\""));
-    assert!(run.shows("#bag.place.off says \"sword\""));
+    assert!(run.shows("#sheet.place.weapon says \"Sword\""));
+    assert!(run.shows("#sheet.place.off says \"Sword\""));
 }
 
-/// EQUIPMENT.md 4: the equipment opens alone (`O`), named `equipment` for scripts, with
-/// the places and what is worn; its **Bag** opens the inventory beside it; a wearable
-/// thing dragged out of the grid opens the equipment when it is hidden; each window's
-/// own button closes it alone, and the last one closes the screen.
+/// My character's window and the inventory's stand together (CLIENT.md 4.5): the
+/// inventory docked at the frame's right edge, the gear's places in sight left of it
+/// (in a frame of 640 dots the window is cut at the inventory's edge); a wearable thing
+/// dragged out of the grid while the gear is not shown asks for it, and lands on its
+/// hand once it is.
 #[test]
-fn the_equipment_stands_alone_or_beside_the_inventory() {
+fn the_gear_stands_beside_the_inventory() {
     let hub = shop();
-    let mut run = Run::new(false);
-    let mut bag = Bag::equipment(&hub, S, ME, run.t);
-    assert_eq!(bag.name(), "equipment");
-    run.look(&mut bag, &hub);
-    assert!(run.st.find_id("bag.place.weapon").is_some());
-    assert!(run.st.find_id("bag.item.sword").is_none());
-    assert_eq!(run.click(&mut bag, "#bag.bag", &hub), BagAction::None);
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
     assert_eq!(bag.name(), "inventory");
     run.look(&mut bag, &hub);
-    assert!(run.shows("2 gold 15 silver") && run.st.find_id("bag.place.weapon").is_some());
-    // The inventory stands at the frame's right edge whatever is beside it, and the
-    // equipment left of it.
+    assert!(run.shows("2 gold 15 silver") && run.st.find_id("sheet.place.weapon").is_some());
     let docked = run.st.find_id("bag.close").expect("the window").rect;
-    let place = run.st.find_id("bag.place.weapon").expect("a place").rect;
-    assert!(place.x + place.w < docked.x && docked.x + docked.w <= 1280.0 - 2.0 * 10.0);
-    // The equipment's Close leaves the inventory, where it stood.
+    assert!(docked.x + docked.w <= 1280.0 - 2.0 * 10.0);
+    for place in PLACE_NAMES {
+        let at = run
+            .st
+            .find_id(&format!("sheet.place.{place}"))
+            .expect("a place")
+            .rect;
+        assert!(at.x + at.w < docked.x, "{place} is under the inventory");
+    }
+    // What the inventory covers is not there to press.
+    assert!(run.st.find_id("sheet.close").is_none());
     assert_eq!(
-        run.click(&mut bag, "#bag.equip.close", &hub),
-        BagAction::None
-    );
-    assert!(bag.show_grid && !bag.show_equip);
-    run.look(&mut bag, &hub);
-    assert_eq!(run.st.find_id("bag.close").map(|s| s.rect), Some(docked));
-    assert!(run.st.find_id("bag.place.weapon").is_none() && run.on("bag.wear"));
-    // A sword dragged out of the grid opens the equipment, and lands on its hand.
-    assert_eq!(
-        run.drag(&mut bag, "#bag.item.sword", "#bag.storage", &hub),
-        BagAction::None
-    );
-    assert!(bag.show_equip, "the drag opened the equipment");
-    run.look(&mut bag, &hub);
-    assert_eq!(
-        run.drag(&mut bag, "#bag.item.sword", "#bag.place.weapon", &hub),
+        run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
+    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
     assert_eq!(
-        run.click(&mut bag, "#bag.equip.close", &hub),
-        BagAction::None
+        run.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub),
+        BagAction::Gear
     );
-    assert_eq!(run.click(&mut bag, "#bag.close", &hub), BagAction::Close);
+    // In a frame wide enough the two stand side by side, whole.
+    let mut wide = Run::beside(Tab::Gear);
+    wide.size = (1920.0, 1080.0);
+    let mut bag = Bag::inventory(&hub, S, ME, wide.t);
+    wide.look(&mut bag, &hub);
+    let docked = wide.st.find_id("bag.close").expect("the window").rect;
+    let close = wide
+        .st
+        .find_id("sheet.close")
+        .expect("the window beside it")
+        .rect;
+    assert!(close.x + close.w < docked.x - 270.0 * 2.0 + 22.0 * 2.0);
 }
 
 #[test]
@@ -1212,9 +1260,7 @@ fn refusals_and_late_answers_leave_the_screen_true() {
 /// The longest things these screens are ever given, on every page, at every size
 /// (`ui::tests::SIZES`), laid out with the bundle's own faces and pieces: everything
 /// inside its window and the frame, no id twice, nothing cut, every text at 4.5 to 1
-/// against what is under it (`tidy` on the bundle holds a screen to all of it). The
-/// equipment's and the stats' panels are in today's colours until the character's
-/// window takes them: their pages are laid out in the built-in face, without the skin.
+/// against what is under it (`tidy` on the bundle holds a screen to all of it).
 #[test]
 fn every_page_is_whole_at_every_size() {
     for size in SIZES {
@@ -1268,29 +1314,6 @@ fn every_page_is_whole_at_every_size() {
         price.selling = Some(crossbow.id);
         price.price = ["99999999".into(), "99".into()];
         pages.extend([(storage, true), (price, true)]);
-        // The equipment alone, and beside the inventory (EQUIPMENT.md 4), with the
-        // ribbon as long as a class line gets; and the character sheet (EQUIPMENT.md
-        // 4.6): the stats beside the equipment, alone and with the inventory asked for
-        // too, with the longest rows there are.
-        let mut both = Bag::inventory(&hub, S, ME, t);
-        both.show_equip = true;
-        let mut three = Bag::sheet(&hub, S, ME, t);
-        three.show_grid = true;
-        pages.extend([
-            (Bag::equipment(&hub, S, ME, t), false),
-            (both, false),
-            (Bag::sheet(&hub, S, ME, t), false),
-            (three, false),
-        ]);
-        let stats: Vec<(String, String)> = {
-            let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::TOWN);
-            let b = &pack.builds[0].build;
-            let mut d = b.derived_in(&pack);
-            d.stamina_regen = 10.0;
-            d.rest_focus = 10.0;
-            d.max_speed = 1000.0;
-            crate::character::stat_rows(b, &d)
-        };
         // The stall as its keeper sees it (the answer is made when it is asked for),
         // and one whose keeper's name is as long as a name gets.
         hub.0.borrow_mut().mine = true;
@@ -1309,7 +1332,7 @@ fn every_page_is_whole_at_every_size() {
             "You were logged out. Log in again.",
             "The game server had a problem. Try again in a moment.",
         ];
-        for (n, (bag, redone)) in pages.iter_mut().enumerate() {
+        for (n, (bag, _)) in pages.iter_mut().enumerate() {
             // Three times: the first frame is drawn before the hub's answers are
             // taken, the last with a notice and with a list called out of date.
             for round in 0..3 {
@@ -1317,32 +1340,25 @@ fn every_page_is_whole_at_every_size() {
                     bag.say(notices[n % notices.len()], true);
                     bag.old[0] = true;
                 }
-                // The redone pages with the bundle's own faces; the two panels that wait
-                // for the character's window as they were tested, in the built-in face.
-                let mut canvas = match *redone {
-                    true => Recorder::with_bundle(size.0, size.1),
-                    false => Recorder::new(size.0, size.1),
-                };
+                let mut canvas = Recorder::with_bundle(size.0, size.1);
                 let input = UiInput::default();
                 let mut ui = Ui::begin(&mut canvas, &mut st, &input, bag.name(), PANEL_UNITS);
                 // A phone's frame is a finger's: no key is drawn there.
                 ui.touch = size == (1560.0, 720.0);
-                let wearer = Wearer {
-                    name: "A name of twenty-four b.",
-                    ribbon: "Custom (a Frostweaver)  |  infiltrator in leather",
-                    class: "Custom (a Frostweaver)",
-                    stats: &stats,
-                    hands: Hands {
-                        style: gm_core::vocab::Mode::Fps,
-                        ..Hands::default()
-                    },
+                let hands = Hands {
+                    style: gm_core::vocab::Mode::Fps,
+                    ..Hands::default()
                 };
-                bag.frame_with(&mut ui, &hub, true, t, ItemLooks::default(), wearer);
+                let looks = ItemLooks::default();
+                let mut alone = |_: &mut Ui<'_, Recorder>, _: GearFacts<'_>, _: Option<f32>| {
+                    GearEvents::default()
+                };
+                bag.frame_with(&mut ui, &hub, true, t, looks, hands, &mut alone);
                 ui.end();
                 tidy(&canvas, &st, PANEL_UNITS);
                 // Every window fits 620 by 352 dots (the interface plan, 3.1), and a
-                // redone page's stands ten dots from the frame's right edge.
-                if *redone {
+                // page's stands ten dots from the frame's right edge.
+                {
                     let scale = ui::scale_for(size, PANEL_UNITS, 0);
                     let window = canvas.grounds.first().expect("a window");
                     assert!(
@@ -1362,6 +1378,52 @@ fn every_page_is_whole_at_every_size() {
                     st.clipped.is_empty() && st.cut_cells.is_empty(),
                     "{} at {size:?}, round {round}: cut {:?} {:?}",
                     bag.name(),
+                    st.clipped,
+                    st.cut_cells
+                );
+            }
+        }
+    }
+}
+
+/// My character's window beside the inventory's, every tab at every size, with the
+/// bundle's faces: whole where the frame holds both, cut clean at the inventory's edge
+/// where it does not; no id twice, nothing outside its window, every text readable.
+#[test]
+fn the_window_and_the_inventory_are_whole_together_at_every_size() {
+    for size in SIZES {
+        for tab in [Tab::Me, Tab::Gear, Tab::Skills, Tab::Journey] {
+            let hub = shop();
+            {
+                let mut shop = hub.0.borrow_mut();
+                shop.items[0].worn = true;
+                shop.items[0].worn_in = PLACE_WEAPON;
+                shop.items.push(kit());
+            }
+            let t = Instant::now();
+            let mut st = UiState::default();
+            let mut bag = Bag::inventory(&hub, S, ME, t);
+            let mut bench = Bench::new(Scene::of("elder"), tab);
+            for round in 0..3 {
+                if round == 2 {
+                    bag.say(w(W::UiInventoryWornFirst), true);
+                }
+                let mut canvas = Recorder::with_bundle(size.0, size.1);
+                let input = UiInput::default();
+                let need = crate::character::WIDE;
+                let mut ui = Ui::begin(&mut canvas, &mut st, &input, "character", need);
+                ui.touch = size == (1560.0, 720.0);
+                ui.fit_window(need, crate::character::HIGH);
+                let looks = ItemLooks::default();
+                let mut beside = |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock| {
+                    bench.beside(ui, gear, dock)
+                };
+                bag.frame_with(&mut ui, &hub, true, t, looks, Hands::default(), &mut beside);
+                ui.end();
+                tidy(&canvas, &st, need);
+                assert!(
+                    st.clipped.is_empty() && st.cut_cells.is_empty(),
+                    "{tab:?} at {size:?}, round {round}: cut {:?} {:?}",
                     st.clipped,
                     st.cut_cells
                 );

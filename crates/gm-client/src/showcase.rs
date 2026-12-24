@@ -125,18 +125,6 @@ pub fn class_name(pack: Option<&ContentPack>, b: &Build) -> String {
     }
 }
 
-/// `Class  |  frame`, the equipment's line under the name (EQUIPMENT.md 4.1): the ribbon
-/// without the aspects and the mode, which the selector says. (`frame in armour` until
-/// GEAR.md 12, 2026-10-17: there is no armour class to say.)
-pub fn short_ribbon(class: &str, b: &Build) -> String {
-    let body = frame_name(b.frame).to_string();
-    if class.is_empty() {
-        body
-    } else {
-        format!("{class}  |  {body}")
-    }
-}
-
 /// `Class  |  frame  |  group  |  aspects  |  mode`, the line under the name; the class
 /// leads it when the content is here to name one, and the group (BODIES.md 7) is said
 /// when the pack is here to read it. (The armour left the line on 2026-10-16: it is the
@@ -552,7 +540,6 @@ mod tests {
             ribbon(&class_name(Some(&pack), ironclad), Some(&pack), ironclad),
             "Ironclad  |  colossus  |  melee  |  ground  |  action mode"
         );
-        assert_eq!(short_ribbon("Ironclad", ironclad), "Ironclad  |  colossus");
         let mut neutral = ironclad.clone();
         neutral.aspects = gm_core::matrix::Aspects::default();
         assert!(ribbon("", None, &neutral).contains("|  no aspect  |"));
