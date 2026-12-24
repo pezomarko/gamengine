@@ -482,6 +482,31 @@ its stream, a bank changed without its pin, fail it.
 
 Filled in by the package that made them (M1, below in 16).
 
+### 13.4 The score
+
+The streams' source (the composer's format, SCORE-FORMAT of package C2): one plain text file
+a piece, a layer or a sting, in `assets/music/scores/`. `gm-tools music build` is a port of
+the composer's `score.py` (parse and stream) and writes the same bytes: all ten of the
+first set's streams, the test vector's too, are the composer's files byte for byte
+(2026-12-24). A line is a setting, a track, a section's heading or bars of one track; `#`
+begins a comment (directly after a note's letter it is a sharp).
+
+- Settings: `piece NAME`, `centre D`, `mode dorian` (ionian, dorian, phrygian, lydian,
+  mixolydian, aeolian), `metre 6/8`, `unit 1/8`, `tempo 144` (units a minute), `loop FIRST
+  LAST` (bars), `kind piece|layer|sting`, `plays N`, `rest BARS`, `danger D2 A2 C2`,
+  `gain DB` (the stream's own, in half decibels), `at BAR[.UNIT] tempo N` (a change of
+  tempo; a piece whose tempo changes says it at its loop's first bar too).
+- `track NAME INSTRUMENT LAYER [gain DB] [pan -1..1]`; `== SECTION FIRSTBAR` (checked);
+  `NAME | bar | bar |`, the bars of a section's tracks equal in number, a track without
+  lines resting.
+- A note `PITCH[:UNITS][~][.][+|-]`: scientific pitch (`C4` is 60, `F#4`, `Bb3`), a length
+  in units that may be a fraction (`:1/2`), `~` tied to the next note of its pitch, `.`
+  played for half its length, `+`/`-` a notch (8 of 127) louder or softer. `[D3 A3]:6` a
+  chord, `r:3` a rest, `%` the bar before again, `ppp pp p mp mf f ff` (28 to 104) a level
+  until the next. Every bar's lengths add up to the bar.
+- Python's rounding is kept: a gain in half decibels, a place in 64ths and a tempo are
+  rounded a half to even.
+
 ## 14. What a gate checks
 
 1. The reader: `test-vector.gms` gives the events of 2.3 and, driven for one sitting, the
