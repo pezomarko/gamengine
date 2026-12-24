@@ -1408,3 +1408,31 @@ a floor too dark to show one.
 - **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
   walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
   same grain goes into the world's fragment.
+
+### 14.6 The plain air: an adapter that is a CPU (2026-12-24)
+
+The night the air merged, the nightly lane's browser gate (headless Chromium on its
+software GPU, the fight with sixteen characters, then the phone page) went from 92 ms a
+frame to 161, and the phone page from 147 to 265, where a finger's swipe was lost between
+frames. On a GPU the air had cost nothing that could be measured (14.4); on a rasteriser
+that runs on the processor every pixel of every wall paid for a distance, an exponent and
+a third interpolated vector, and every pixel of sky for a sine and three powers.
+
+So the air has two ways of being worked out, chosen when the renderer is made
+(`render::AirChoice`; `--air auto|full|plain`, the page's `air`; the default is by the
+adapter):
+
+| | Full: a GPU | Plain: a CPU adapter |
+|---|---|---|
+| fog on the world | by pixel, from its place | by vertex, blended between (the compiler cuts a face to 240 units at most) |
+| the sky | by pixel: the gradient, a grain against bands, the sun's disc and glow | by pixel: the two colours by height, two roots; no sun, no grain |
+| fog on bodies, props, boxes, effects | by vertex | the same |
+| the bodies' key from the sun, the fill from the sky | yes | the same (by vertex already) |
+| shadows under bodies | yes | the same |
+| anisotropy | 8 | 1 |
+| tiles (CONTENT.md 15) | 512 a side | 256 a side |
+
+A phone has a GPU and gets the full air: it is the adapter's kind that decides, not the
+size of the screen. Measured:
+
+MEASURED_PLAIN

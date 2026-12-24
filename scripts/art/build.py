@@ -516,6 +516,30 @@ def check(args):
           f'{len(artspec.props())} props, the licences current)')
 
 
+# The archives scripts/art/textures.py cuts the world's tiles from (CONTENT.md 15.3).
+TILE_SOURCES = ['polyhaven-dirt-floor', 'polyhaven-rusty-metal-02', 'quaternius-medieval-village']
+
+
+def textures(args):
+    """The world's tiles: assets/textures/src/*.png and textures.toml, from their sources."""
+    src, bad = artspec.sources(), []
+    artspec.check_sources(src, bad)
+    bad += [f'textures: no source {k} in sources.toml' for k in TILE_SOURCES if k not in src]
+    if bad:
+        sys.exit('build: the tables are wrong:\n  ' + '\n  '.join(bad))
+    if not args.no_fetch:
+        fetch(TILE_SOURCES)
+    cmd = [venv(artspec.cache()), os.path.join(ART, 'textures.py'), '--cache', artspec.cache(), *args.names]
+    if args.verify:
+        cmd.append('--verify')
+    if args.sheet:
+        cmd += ['--sheet', args.sheet]
+    if subprocess.run(cmd).returncode != 0:
+        sys.exit(1)
+    if not args.verify:
+        print('build: the pictures are written; now `gm-tools wad make` and `gm-tools art build` (CONTENT.md 15)')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='command', required=True)
@@ -535,6 +559,12 @@ def main():
     q.add_argument('--no-fetch', action='store_true', help='the sources are in the cache: do not ask')
     q.add_argument('--skip-by-hand', action='store_true', help=BY_HAND)
     q.set_defaults(run=props)
+    t = sub.add_parser('textures', help="make the world's tiles (assets/textures/src) from their sources")
+    t.add_argument('names', nargs='*', metavar='NAME')
+    t.add_argument('--verify', action='store_true', help='compare with the committed pictures, write nothing')
+    t.add_argument('--no-fetch', action='store_true', help='the sources are in the cache: do not ask')
+    t.add_argument('--sheet', metavar='FILE', help='also write every tile made on one sheet')
+    t.set_defaults(run=textures)
     c = sub.add_parser('check', help='the tables against the repository (no Docker)')
     c.add_argument('--self-test', action='store_true', help='prove that the check fails when it should')
     c.set_defaults(run=check)

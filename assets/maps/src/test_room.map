@@ -3,6 +3,7 @@
 "classname" "worldspawn"
 "message" "test_room"
 "wad" "base.wad"
+"gm_embed_textures" "1"
 "light" "8"
 "_minlight_color" "200 210 255"
 {

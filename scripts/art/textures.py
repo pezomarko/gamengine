@@ -30,8 +30,9 @@ VILLAGE = "quaternius-medieval-village"
 VILLAGE_DIR = "unpacked/Medieval Village MegaKit[Standard]/Textures"
 SOURCES = {
     "village": "Medieval Village MegaKit (Standard), by Quaternius",
-    "polyhaven": "Poly Haven",
-    "ours": "made for this game",
+    "ph_dirt": "Dirt Floor, by eye-candy.xyz (Poly Haven)",
+    "ph_metal": "Rusty Metal 02, by Rob Tuytel (Poly Haven)",
+    "ours": "Drawn by scripts/art/textures.py, by the game's authors",
 }
 
 CACHE = ""
@@ -169,6 +170,8 @@ def planks():
     """Four boards a tile, cut from the kit's grain: a joint between each, each board its
     own shade."""
     grain = wood_strip(8, 600)
+    # The kit's grain is drawn for a beam seen close: on a fence across a yard it flickers.
+    grain = grade(Image.blend(grain, blur(grain, 5), 0.6), sat=0.85)
     r = rng(71)
     out = Image.new("RGB", (SIDE, SIDE))
     board = SIDE // 4
@@ -241,7 +244,7 @@ def yard_sand():
 
 
 def dirt():
-    return ground((0.86, 0.80, 0.70), 0.84, 0.3, 0.5)
+    return ground((0.92, 0.85, 0.74), 0.98, 0.08, 0.42, 0.62)
 
 
 def sand():
@@ -249,7 +252,7 @@ def sand():
 
 
 def plaster_warm():
-    return grade(fit(village("Plaster")), (1.04, 0.99, 0.90), 1.02)
+    return grade(fit(village("Plaster")), (1.03, 1.0, 0.94), 1.02, sat=0.85)
 
 
 def plaster_pale():
@@ -285,7 +288,7 @@ def stone_trim():
 
 
 def brick_red():
-    return fit(village("RedBrick"))
+    return grade(fit(village("RedBrick")), (0.96, 0.94, 0.94), 0.94, sat=0.8)
 
 
 def roof_tile():
@@ -425,22 +428,22 @@ TILES = [
     ("cobble_worn", 192, "village", "T_UnevenBrick, flattened", cobble_worn),
     ("paving", 192, "village", "T_Brick, flattened", paving),
     ("market_tile", 128, "village", "T_Plaster, cut into pavers", market_tile),
-    ("yard_sand", 256, "polyhaven", "dirt_floor, painted, pale", yard_sand),
-    ("dirt", 256, "polyhaven", "dirt_floor, painted", dirt),
-    ("sand", 256, "polyhaven", "dirt_floor, painted, warm", sand),
+    ("yard_sand", 256, "ph_dirt", "dirt_floor, painted, pale", yard_sand),
+    ("dirt", 256, "ph_dirt", "dirt_floor, painted", dirt),
+    ("sand", 256, "ph_dirt", "dirt_floor, painted, warm", sand),
     ("plaster_warm", 256, "village", "T_Plaster", plaster_warm),
     ("plaster_pale", 256, "village", "T_Plaster, paler", plaster_pale),
     ("timber_wall", 128, "village", "T_WoodTrim beams over T_Plaster", timber_wall),
     ("stone_wall", 192, "village", "T_Brick", stone_wall),
     ("stone_trim", 128, "village", "T_RockTrim, the dressed band", stone_trim),
-    ("brick_red", 192, "village", "T_RedBrick", brick_red),
+    ("brick_red", 192, "village", "T_RedBrick, a little duller", brick_red),
     ("roof_tile", 192, "village", "T_RoundTiles", roof_tile),
     ("roof_slate", 192, "village", "T_RoundTiles, greyed", roof_slate),
-    ("wood_plank", 128, "village", "T_WoodTrim, the plank strip", wood_plank),
+    ("wood_plank", 128, "village", "T_WoodTrim, the grain cut into four boards", wood_plank),
     ("wood_dark", 128, "village", "T_WoodTrim, the dark strip", wood_dark),
     ("soot_stone", 128, "village", "T_Brick, sooted", soot_stone),
     ("coals", 64, "ours", "drawn by the script", coals),
-    ("metal_iron", 64, "polyhaven", "rusty_metal_02, painted, dark", metal_iron),
+    ("metal_iron", 64, "ph_metal", "rusty_metal_02, painted, dark", metal_iron),
     ("cloth_red", 64, "ours", "drawn by the script", cloth_red),
     ("cloth_blue", 64, "ours", "drawn by the script", cloth_blue),
     ("light_panel", 64, "ours", "drawn by the script", light_panel),

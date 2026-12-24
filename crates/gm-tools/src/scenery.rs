@@ -28,10 +28,13 @@ pub const MIN_GAP: i32 = 64;
 
 #[derive(Subcommand)]
 pub enum ArtCmd {
-    /// Ingest every scenery model into <out>/scenery and write the table's measured columns.
+    /// Ingest every scenery model into <out>/scenery and write the table's measured columns;
+    /// make the world's tiles from their pictures into <out> (CONTENT.md 15).
     Build {
         #[arg(long, default_value = "assets/scenery")]
         dir: PathBuf,
+        #[arg(long, default_value = "assets/textures")]
+        textures: PathBuf,
         #[arg(long, default_value = "assets/built/content/world")]
         out: PathBuf,
     },
@@ -42,6 +45,8 @@ pub enum ArtCmd {
     Check {
         #[arg(long, default_value = "assets/scenery")]
         dir: PathBuf,
+        #[arg(long, default_value = "assets/textures")]
+        textures: PathBuf,
         #[arg(long)]
         built: Option<PathBuf>,
         #[arg(long, default_value = "assets/content/LICENSES.md")]
@@ -636,7 +641,10 @@ fn report(table: &Table) {
 
 pub fn run(cmd: ArtCmd) -> Result<()> {
     match cmd {
-        ArtCmd::Build { dir, out } => {
+        ArtCmd::Build { dir, textures, out } => {
+            let tiles = crate::tiles::build(&textures)?;
+            crate::tiles::write(&tiles, &out)?;
+            println!("art: {}", crate::tiles::summary(&tiles));
             let table = load(&dir)?;
             let built = build(&dir, &table)?;
             write(&built, &out)?;
@@ -668,6 +676,7 @@ pub fn run(cmd: ArtCmd) -> Result<()> {
         }
         ArtCmd::Check {
             dir,
+            textures,
             built,
             licenses,
             sources,
@@ -675,15 +684,24 @@ pub fn run(cmd: ArtCmd) -> Result<()> {
             let table = load(&dir)?;
             let models = build(&dir, &table)?;
             let mut problems = check_all(&table, &models, &dir, &licenses, &sources)?;
+            let credits = std::fs::read_to_string(&licenses)
+                .with_context(|| format!("reading {}", licenses.display()))?;
+            problems.extend(crate::tiles::check(&textures, &credits)?);
             if let Some(committed) = &built {
                 problems.extend(compare(&models, committed));
+                // The pictures are only built into tiles when they are what the table says.
+                if problems.is_empty() {
+                    let tiles = crate::tiles::build(&textures)?;
+                    problems.extend(crate::tiles::compare(&tiles, committed));
+                    println!("art: {}", crate::tiles::summary(&tiles));
+                }
             }
             if !problems.is_empty() {
                 for p in &problems {
                     eprintln!("art: {p}");
                 }
                 bail!(
-                    "the scenery table is not proved: {} problem(s)",
+                    "the scenery and the tiles are not proved: {} problem(s)",
                     problems.len()
                 );
             }

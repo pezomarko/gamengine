@@ -15,6 +15,7 @@ mod mapgen;
 mod model;
 mod replay;
 mod scenery;
+mod tiles;
 mod town;
 mod vocab;
 mod wad;
@@ -134,12 +135,16 @@ enum ModelCmd {
 
 #[derive(Subcommand)]
 enum WadCmd {
-    /// Generate the palette and the base texture WAD procedurally (deterministic output).
+    /// Generate the palette, and the WAD of stand-ins from the tiles' pictures
+    /// (deterministic output; CONTENT.md 15).
     Make {
         #[arg(long, default_value = "assets/textures/base.wad")]
         out: PathBuf,
         #[arg(long, default_value = "assets/textures/palette.lmp")]
         palette: PathBuf,
+        /// The directory of textures.toml and the pictures.
+        #[arg(long, default_value = "assets/textures")]
+        tiles: PathBuf,
     },
     /// List the textures in a WAD.
     List { wad: PathBuf },
@@ -338,8 +343,13 @@ fn main() -> Result<()> {
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Wad {
-            cmd: WadCmd::Make { out, palette },
-        } => wad::make(&out, &palette),
+            cmd:
+                WadCmd::Make {
+                    out,
+                    palette,
+                    tiles,
+                },
+        } => wad::make(&out, &palette, &tiles),
         Cmd::Wad {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),

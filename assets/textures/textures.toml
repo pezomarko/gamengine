@@ -39,7 +39,7 @@ pixels_sha256 = "66e0835dbbb2839423eaa6313ba2cba3f0d4c2c5923ca11ed9a15be8ec61d62
 [[tile]]
 name = "yard_sand"
 span = 256
-source = "Poly Haven"
+source = "Dirt Floor, by eye-candy.xyz (Poly Haven)"
 from = "dirt_floor, painted, pale"
 licence = "CC0-1.0"
 pixels_sha256 = "7db1e34c5283e9474381fc904b0afa81d99d23338cea80fac62d4d584be7c5ff"
@@ -47,15 +47,15 @@ pixels_sha256 = "7db1e34c5283e9474381fc904b0afa81d99d23338cea80fac62d4d584be7c5f
 [[tile]]
 name = "dirt"
 span = 256
-source = "Poly Haven"
+source = "Dirt Floor, by eye-candy.xyz (Poly Haven)"
 from = "dirt_floor, painted"
 licence = "CC0-1.0"
-pixels_sha256 = "15db36a28c02c166c27c049d5f6c5670164222afb9e7bda16ba04943b72ad0e7"
+pixels_sha256 = "ca6338d20c955e2c1fa4b2a468491f02535565896bb55da6a73d555eea5f8ac7"
 
 [[tile]]
 name = "sand"
 span = 256
-source = "Poly Haven"
+source = "Dirt Floor, by eye-candy.xyz (Poly Haven)"
 from = "dirt_floor, painted, warm"
 licence = "CC0-1.0"
 pixels_sha256 = "d2fdf68ecafb5e43fb203d1bed01609adad813a6fdacb3d6929a3c5bfbd1cc5c"
@@ -66,7 +66,7 @@ span = 256
 source = "Medieval Village MegaKit (Standard), by Quaternius"
 from = "T_Plaster"
 licence = "CC0-1.0"
-pixels_sha256 = "0454ff2ac73fee2b972e43b3a0ccd45ce0df2075f3e420f34d0652a7c6ec779b"
+pixels_sha256 = "7383d7cbc84e5ea877dc6a788bddd9aec10a7b52a9594c1c37aea5abd7c89975"
 
 [[tile]]
 name = "plaster_pale"
@@ -82,7 +82,7 @@ span = 128
 source = "Medieval Village MegaKit (Standard), by Quaternius"
 from = "T_WoodTrim beams over T_Plaster"
 licence = "CC0-1.0"
-pixels_sha256 = "9b7c2cfef2e0078bc9e3ee52152b4ea00be7b1072b2c559dc240391b3184637b"
+pixels_sha256 = "81f5b9e95c294f50330389c845eb14559a4176fcc6c344fabd54d0393294c6b2"
 
 [[tile]]
 name = "stone_wall"
@@ -104,9 +104,9 @@ pixels_sha256 = "856f68a2909882412b2d603192cf64b460dd2ee8a384719625b458c771ad90d
 name = "brick_red"
 span = 192
 source = "Medieval Village MegaKit (Standard), by Quaternius"
-from = "T_RedBrick"
+from = "T_RedBrick, a little duller"
 licence = "CC0-1.0"
-pixels_sha256 = "129f98bc2045d1502ea9cd3cbf83465fc852c8156bdebb2f28b9f110fcbed6fa"
+pixels_sha256 = "629258e297ce4cfb7e4e28814050f6487b7aefedcc66fa5ef6a1b0f5db9cb18b"
 
 [[tile]]
 name = "roof_tile"
@@ -128,9 +128,9 @@ pixels_sha256 = "fc46a88a34c4727c8895300998b6915e7fe6fcb813df45a236cb458be749c6d
 name = "wood_plank"
 span = 128
 source = "Medieval Village MegaKit (Standard), by Quaternius"
-from = "T_WoodTrim, the plank strip"
+from = "T_WoodTrim, the grain cut into four boards"
 licence = "CC0-1.0"
-pixels_sha256 = "e6ee8d2413248297764f88e2b71ad12e8e045097090ffd737917f51f7a127e61"
+pixels_sha256 = "5d380a22ab56315b10c27cedb115e9896f0dd7060a8cf0437d45b20874a4e9a4"
 
 [[tile]]
 name = "wood_dark"
@@ -151,7 +151,7 @@ pixels_sha256 = "dd0078fb59151023f600f4608c2ace6f9534e4179f792a5922cb0555f1f3988
 [[tile]]
 name = "coals"
 span = 64
-source = "made for this game"
+source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "5d824f0333271663d2ff6a6b3580aa4fb06801e9a6082e24e72ea1fd61ab4b9e"
@@ -159,7 +159,7 @@ pixels_sha256 = "5d824f0333271663d2ff6a6b3580aa4fb06801e9a6082e24e72ea1fd61ab4b9
 [[tile]]
 name = "metal_iron"
 span = 64
-source = "Poly Haven"
+source = "Rusty Metal 02, by Rob Tuytel (Poly Haven)"
 from = "rusty_metal_02, painted, dark"
 licence = "CC0-1.0"
 pixels_sha256 = "7f52a5d3df6e9d516b5d8ec17465b9ce9b99da91d664605a15bb7c886efcca91"
@@ -167,7 +167,7 @@ pixels_sha256 = "7f52a5d3df6e9d516b5d8ec17465b9ce9b99da91d664605a15bb7c886efcca9
 [[tile]]
 name = "cloth_red"
 span = 64
-source = "made for this game"
+source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "babbae6a3005a583fd9fe2dbd865d63c0ffb546f5b5ee273a268c30e68ef4faf"
@@ -175,7 +175,7 @@ pixels_sha256 = "babbae6a3005a583fd9fe2dbd865d63c0ffb546f5b5ee273a268c30e68ef4fa
 [[tile]]
 name = "cloth_blue"
 span = 64
-source = "made for this game"
+source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "90dbbfba7c5481fb1b0755aed0eb5e68ba34f736792eadf195b51d7c305bc98a"
@@ -183,7 +183,7 @@ pixels_sha256 = "90dbbfba7c5481fb1b0755aed0eb5e68ba34f736792eadf195b51d7c305bc98
 [[tile]]
 name = "light_panel"
 span = 64
-source = "made for this game"
+source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "60d73cd20f7f1a139cdcec0828465bcc3bb0374da24ffadfbba41a6a9990a63f"

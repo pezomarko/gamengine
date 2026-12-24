@@ -23,7 +23,7 @@ function say(text, error = false) {
 const LINK_OPTIONS = ["third-person", "map"];
 const DEV_OPTIONS = ["connect", "cert", "user", "password", "character", "register", "name", "zone",
   "build", "team", "seconds", "script", "report", "cache-mb", "vram-mb", "travel-to", "travel-after",
-  "ui-script"];
+  "ui-script", "air"];
 
 async function config() {
   try {

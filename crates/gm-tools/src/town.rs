@@ -18,50 +18,51 @@ mod yard;
 
 use crate::mapgen::{Air, Bake, Map, Sun};
 
-/// Which texture each surface wears: the one place a new set of tiles is put in.
+/// Which tile each surface wears (the tiles of assets/textures/textures.toml, CONTENT.md
+/// 15): the one place a new set of tiles is put in.
 mod surf {
     /// The roads and the market's ground, and the smooth way down the middle of a road.
     pub const ROAD: &str = "cobble";
-    pub const WAY: &str = "floor_stone";
+    pub const WAY: &str = "cobble_worn";
     /// The Square's flags.
-    pub const SQUARE: &str = "floor_stone";
+    pub const SQUARE: &str = "paving";
     /// The practice ground and the range.
-    pub const EARTH: &str = "ceil_plaster";
+    pub const EARTH: &str = "dirt";
     /// The masters' rings, and the wood that edges them.
-    pub const SAND: &str = "plaster_wall";
-    pub const KERB: &str = "ramp_wood";
+    pub const SAND: &str = "yard_sand";
+    pub const KERB: &str = "wood_plank";
     /// The Yard's wall, and what caps a wall.
-    pub const YARD_WALL: &str = "floor_stone";
-    pub const CAP: &str = "trim_dark";
+    pub const YARD_WALL: &str = "stone_wall";
+    pub const CAP: &str = "stone_trim";
     /// The gatehouses, the Bell Tower, the dark inside a gate.
-    pub const GATE: &str = "dungeon_wall";
-    pub const ARENA_GATE: &str = "wall_brick";
-    pub const TOWER: &str = "floor_stone";
-    pub const DARK: &str = "trim_dark";
+    pub const GATE: &str = "dng_block";
+    pub const ARENA_GATE: &str = "brick_red";
+    pub const TOWER: &str = "stone_wall";
+    pub const DARK: &str = "soot_stone";
     /// Houses: the lower storey, the timbered upper one, the plastered one, a brick one.
-    pub const PLASTER: &str = "plaster_wall";
+    pub const PLASTER: &str = "plaster_warm";
     pub const TIMBER: &str = "timber_wall";
-    pub const BRICK: &str = "wall_brick";
-    pub const PLINTH: &str = "floor_stone";
+    pub const BRICK: &str = "brick_red";
+    pub const PLINTH: &str = "stone_wall";
     pub const ROOF: &str = "roof_tile";
     /// Beams, shutters; doors, posts and planks; a window with a lamp behind it.
-    pub const BEAM: &str = "trim_dark";
-    pub const WOOD: &str = "ramp_wood";
+    pub const BEAM: &str = "wood_dark";
+    pub const WOOD: &str = "wood_plank";
     pub const LAMP: &str = "light_panel";
     /// Iron: bars, the anvil, the bell.
-    pub const IRON: &str = "metal_panel";
+    pub const IRON: &str = "metal_iron";
     /// The smithy.
     pub const HEARTH: &str = "soot_stone";
     pub const COALS: &str = "coals";
-    pub const CHIMNEY: &str = "wall_brick";
+    pub const CHIMNEY: &str = "brick_red";
     /// The market's marked tiles, and the awnings' two stripes.
     pub const TILE: &str = "market_tile";
-    pub const AWNING: [&str; 2] = ["roof_tile", "plaster_wall"];
+    pub const AWNING: [&str; 2] = ["cloth_red", "plaster_pale"];
     /// Banners: the Yard's and the red one, the blue one.
-    pub const RED: &str = "roof_tile";
-    pub const BLUE: &str = "metal_panel";
+    pub const RED: &str = "cloth_red";
+    pub const BLUE: &str = "cloth_blue";
     /// The altar's top.
-    pub const ALTAR: &str = "rune_stone";
+    pub const ALTAR: &str = "altar_stone";
     pub const SKY: &str = "sky_day";
     /// Never drawn: the ground nobody can see.
     pub const UNSEEN: &str = "skip";
