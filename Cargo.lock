@@ -1459,6 +1459,7 @@ dependencies = [
  "gm-hub-proto",
  "gm-net",
  "gm-replay",
+ "gm-words",
  "quinn",
  "tokio",
  "tracing",

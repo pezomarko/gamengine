@@ -317,14 +317,14 @@ key Enter
 wait screen chat
 type /p ready?
 key Enter
-expect "[party] $1: ready?"
-expect "[party] Bojan: aye"
+expect "[Party] $1: ready?"
+expect "[Party] Bojan: aye"
 key Enter
 wait screen chat
 type /w Bojan psst
 key Enter
-expect "[to Bojan] psst"
-expect "[whisper] Bojan: psst yourself"
+expect "[To Bojan] psst"
+expect "[Whisper] Bojan: psst yourself"
 key P
 wait screen people
 click #people.party.bojan

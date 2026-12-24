@@ -247,7 +247,7 @@ fn detail<C: Canvas>(
     if let Some(item) = item {
         let mut said: Vec<String> = goods::line(item).map(str::to_string).into_iter().collect();
         if kinds.is_empty() {
-            said.extend(goods::facts(item));
+            said.extend(goods::facts(item).iter().cloned());
         }
         for text in said.iter().take(3) {
             let rest = col.rest();

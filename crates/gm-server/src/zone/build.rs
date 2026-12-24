@@ -17,6 +17,7 @@
 
 use super::*;
 use crate::hub_link::BuildAnswer;
+use gm_core::build::BuildError;
 
 impl Run {
     /// `ClientEvent::Respec`.
@@ -28,8 +29,11 @@ impl Run {
             let result = if self.cfg.hub.is_some() && !matches!(build, BuildChoice::Preset(_)) {
                 Err(words::w(words::W::SaidBuildArenaText).to_string())
             } else {
-                resolve_build(&self.cfg, &self.zone, Some(&build))
-                    .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()))
+                resolve_build(&self.cfg, &self.zone, Some(&build)).and_then(|b| {
+                    self.zone
+                        .request_respec(id, b.clone())
+                        .map_err(|e| self.build_refused(&b, &e))
+                })
             };
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::RespecResult(result));
@@ -138,7 +142,11 @@ impl Run {
             (Some(_), None) => return Err(w(W::SaidNotNowText).into()),
             (None, _) => None,
         };
-        let build = choice.build(&self.zone.content)?;
+        // (A body nobody has: no page of the game asks for one.)
+        let build = choice.build(&self.zone.content).map_err(|e| {
+            info!(id, "a build that is none: {e}");
+            w(W::SaidNotPossibleText).to_string()
+        })?;
         if p.sheet.build.body.is_none() || build.body != p.sheet.build.body {
             return Err(w(W::SaidBuildBodyKeptText).into());
         }
@@ -147,8 +155,14 @@ impl Run {
         }
         build
             .validate(&self.zone.content)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| self.build_refused(&build, &e))?;
         Ok((build, hub))
+    }
+
+    /// Why the rules refuse a build, in the player's words; in their own for the log.
+    fn build_refused(&self, build: &Build, why: &BuildError) -> String {
+        info!("a build refused: {why}");
+        gm_content::words::build_refused(&self.zone.content, build, why)
     }
 
     /// The build into the body, as the body is now. Standing: where it stands, at once
@@ -177,15 +191,15 @@ impl Run {
         };
         if !p.alive || p.ghost {
             self.zone
-                .request_respec(id, build)
-                .map_err(|e| e.to_string())?;
+                .request_respec(id, build.clone())
+                .map_err(|e| self.build_refused(&build, &e))?;
             return Ok(false);
         }
         self.note_rounds(id);
         if !self
             .zone
             .set_build(id, build.clone())
-            .map_err(|e| e.to_string())?
+            .map_err(|e| self.build_refused(&build, &e))?
         {
             return Ok(false);
         }
