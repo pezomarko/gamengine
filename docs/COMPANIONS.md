@@ -422,6 +422,30 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
   800 runs each: a revived squad that waits by its commander until it stands together, or is healed
   as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
+- **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
+  review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
+  still turning towards them, and he read "not this time". So, in the fight of a stage of the
+  journey that its commander has **not passed** (the zone tells the director what each human
+  has passed, `Director::set_passed`), a squad waits for him, and the stage's creatures do
+  not notice its companions by sight (`Creature::overlooks`, the boss's rule of 9.1): they
+  turn on him first. The wait is over, for the whole squad and until that fight is cleared
+  or reset, when any of these has happened there:
+  - he, or one of his companions, struck a creature of it, put something on one, was struck
+    by one (a blocked and a parried blow too) or had something put on him by one;
+  - he ordered one of them at a creature of it (an order is an act of his);
+  - a creature has been after him for **4 s** (`HEAD_START_MS`), whatever he did: a healer or
+    an archer who gives ground may neither strike nor be struck, and without this a new
+    Elder who only heals stood before the Gate with her squad looking on, for ever.
+
+  Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
+  human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
+  commander opens for his own squad**: another person of the party, or his squad, is nobody's
+  lent help and waits for nobody.
+- **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
+  pass, 30 s, in place of his creature's `respawn_s` (5 s), and does not strike first at who
+  beat him, or at that one's companions, while they stay in the zone; struck, he fights as
+  ever. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
+  somebody practised in (`Director::spoil`) is no pass: he is back after the 5 s.
 - **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s,
   or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
@@ -582,6 +606,9 @@ member share both read it (`Entry::part` of that morning is gone):
   least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
   Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
   one, and the blows he then takes while the taunt stands are guarded.
+- **The wash** (2026-12-24, package J17): in the one fight whose trial asks for it (the
+  Antechamber: `TrialDef::wash`) a body that a creature poisoned and that washed or was
+  cleansed of it has taken part, whatever its work; START.md 5 has the rule.
 - **Against whom.** The part is the body's work per mille of its party's work (itself, its
   party's people, their companions). A candidate who is a party of one (no squad, no
   people) is measured against everybody who fought the encounter: a carrier outside the

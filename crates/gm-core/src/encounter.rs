@@ -115,6 +115,10 @@ pub struct Entry {
     /// Healing others were credited for on this body; never more than `taken`.
     pub mended: u64,
     pub deaths: u32,
+    /// A creature put a harmful effect on this body.
+    pub afflicted: bool,
+    /// Something harmful was washed or cleansed off it (`TrialDef::wash`).
+    pub washed: bool,
 }
 
 impl Entry {
@@ -130,6 +134,12 @@ impl Entry {
     /// in the swings and does nothing has done none.
     pub fn work(&self) -> u64 {
         self.damage() + self.healing + self.held + self.support
+    }
+
+    /// Whether the body was in the fight itself, and is not on the ledger by its
+    /// companions alone: it acted, or a creature aimed at it.
+    pub fn there(&self) -> bool {
+        self.streak.is_some() || self.work() > 0 || self.blows > 0 || self.taken > 0
     }
 
     /// What the work is made of, per mille of it: fought, guarded, mended, helped (all 0
@@ -336,6 +346,19 @@ impl Ledger {
         credit as u32
     }
 
+    /// A creature put a harmful effect on `who`.
+    pub fn afflicted(&mut self, who: &Who) {
+        self.entry(who).afflicted = true;
+    }
+
+    /// Something harmful was washed or cleansed off a participant, or it washed at a
+    /// shrine after the fight: the lesson's act (`TrialDef::wash`).
+    pub fn washed(&mut self, id: EntityId) {
+        if let Some(e) = self.entries.get_mut(&id) {
+            e.washed = true;
+        }
+    }
+
     pub fn died(&mut self, id: EntityId) {
         if let Some(e) = self.entries.get_mut(&id) {
             e.deaths += 1;
@@ -492,6 +515,9 @@ impl Ledger {
             mix: me.mix(),
             held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
+            there: me.there(),
+            afflicted: me.afflicted,
+            washed: me.washed,
         })
     }
 }
