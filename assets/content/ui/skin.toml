@@ -294,6 +294,12 @@ file = "lock.png"
 [piece.mark_done]
 file = "mark_done.png"
 
+[piece.card_done]
+file = "card_done.png"
+
+[piece.card_dead]
+file = "card_dead.png"
+
 [piece.mark_here]
 file = "mark_here.png"
 

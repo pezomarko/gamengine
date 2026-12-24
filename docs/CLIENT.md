@@ -328,6 +328,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
+| `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
@@ -759,7 +760,7 @@ its own life (START.md 13, mockups 05 to 07):
 | Lane | Where | Shows | Life |
 |---|---|---|---|
 | card | the middle, the world dimmed | a card its owner draws in the slot (the trial's result, death, the rite) | until answered |
-| banner | upper middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s |
+| banner | upper middle, in the frame's middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s, an unlock 8 s |
 | teaching | over the hotbar | one lesson, its keys drawn as keys | until done, or 20 s |
 | prompt | under the aim, right of the own body in third person | the thing in reach: its key, its name, what the key does | while in reach |
 | toast | the right edge, under the tracker | three lines: bought, loot, a refusal with its reason, a heal from another | 5 s |
@@ -787,8 +788,9 @@ The rules, each held by a test of `notice/tests.rs`:
   the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
-places them as the mockups do (the banner 75 dots from the top between the own plate and
-the tracker; toasts 150 dots down against the right edge, at most 300 wide; the lesson
+places them as the mockups do (the banner 75 dots from the top, in the frame's middle;
+toasts 150 dots down against the right edge, as wide as the banner's room leaves them (234
+dots at 1080p, 218 at 1440p, never over 300; a longer line wraps); the lesson
 standing 98 dots over the foot; the prompt at 61% across and 59% down, 50% across in first
 person), and the HUD moves an anchor by writing its field. A phone has its buttons at the
 right edge: no toasts there (the chat plate has the line) and no corner plate.
@@ -796,9 +798,9 @@ right edge: no toasts there (the chat plate has the line) and no corner plate.
 **A low frame** (under 760 dots wide or 440 high: 1280×720 is 640 by 360) has no room for
 the mockup's places once everything speaks at once (its 720p proofs have the prompt over
 the lesson), so there the lanes share the frame by rule, and a test holds them clear of
-each other and of the mockups' plates at all seven sizes: the banner hangs under the own
-plate and left of the tracker's column (no room between the two plates under 930 dots),
-with a smaller picture; toasts keep to the tracker's column (190 dots) from 152 dots down
+each other and of the mockups' plates at all eight sizes: the banner hangs under the own
+plate, as near the frame's middle as the tracker's column lets it (between the two plates
+there is no room for the widest under 768 dots); toasts keep to the tracker's column (190 dots) from 152 dots down
 to the lesson's top, and one that would pass that foot is not drawn (the chat plate has its
 line); the chat plate stands over the lesson's strip in the left column, two rows while its
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
@@ -809,13 +811,14 @@ a wearing; a travel only when no card asked for it: 4.6 says it in the card), th
 own lines in the chat, something bought, forged or worn whose window is no longer up, what
 a fight gave (`loot.*`), what is in the hands after a change of gear, an invitation to a
 party and a request to trade (`said.party_invited`, `said.trade_asks`: chat lines with a
-literal `P` until now), the game master's grant. A banner: the name of a zone newly come
-to, and a trial passed (one sentence, until its card is built). The prompt: the shrine,
+literal `P` until now), the game master's grant, a stage passed again, a role's trial. A
+banner: the name of a zone newly come to, the first blow, a skill unlocked. A card: a
+stage's result, the own death, the rite (4.8). The prompt: the shrine,
 the forge, the smith, a signpost or a door (4.6), a stall (`use.*`, `person.*`), a
 campfire with the key that sits. **An encounter's state is not said at all** (`yard:
 engaged` was the most printed line of the old stack and told a player nothing). The
 ledger's own words for a trial (`Standing`'s and `Failure`'s) go to the program's log and
-not to the screen: its card says them in words when it lands. What a window says of its
+not to the screen: its card says them in words (4.8). What a window says of its
 own button (the inventory's, the smith's, the people's notes) stays in the window.
 
 On the record (3): `notice.prompt`, `notice.teach`, `notice.banner`, `notice.toast.0` to
@@ -829,6 +832,97 @@ pressed, and a refusal is never only a toast: START.md 13); a notice that cuts i
 replaced after one second is read by nobody); the lanes on the HUD's own canvas calls (they
 would not be on the record: no script and no words' lint would see them); clocks on the
 wall's time (a banner would run out behind the bag).
+
+**1440p (2026-12-24, the owner's screens).** 2560×1440 is 853 dots at scale 3, between the
+two layouts: the banner hung left of the middle there (its own 460 dots' room, between the
+margin and the tracker, had the middle elsewhere) and the chat's plate stood on the first
+cell's name. The banner is now placed by the frame's middle in every frame and only slid
+where the tracker stands in its way, the chat's plate ends where seven cells begin, and
+2560×1440 is one of the sizes every screen's layout test runs at (`ui::tests::SIZES`).
+
+### 4.8 The cards, and the banner of an unlock (2026-12-24)
+
+What the game says at its moments (START.md 7.3, mockups 07, 08, 09 and 18), on paper.
+`cards.rs` holds the cards that are up or wait for the card lane, `app/moments.rs` makes
+their facts of the zone's messages and carries out what they ask, and each card is a file
+that draws facts and decides nothing: **a number on a card is the zone's** (`TrialResult`,
+`Death`, `RiteCard`), never the HUD's.
+
+| The zone says | The player gets |
+|---|---|
+| `Journey` with `arrival` new in it, after a blow | a banner: "Your first blow", and the way to the Yard (it is no fight and has no verdict) |
+| `TrialResult`, a stage's first pass, fought alone, that opens a cell | the unlock's banner says all of it: the skill, its key, its line, what was paid, what is next (the Yard) |
+| `TrialResult`, any other first pass | the result card, with the unlock on it when one follows |
+| `TrialResult`, a stage passed before | a toast: done again, and that it pays nothing |
+| `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
+| `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
+| `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner |
+
+- **A card takes the pointer and the keys**, stands alone over a darker world (windows and
+  the chat's plate wait under it) and waits itself while the chat's line is open. It is
+  answered by its buttons, by Enter and by Escape, and by nothing in its first half second:
+  the blow that won the fight is not an answer.
+- **A result waits for calm** (`cards/later.rs`). A squad runs on into the next room, and a
+  card that took the keys there killed its reader: it comes when no encounter one is in goes
+  on, the body stands and nothing was struck either way for 2.5 s. While another fight goes on
+  a banner has the news, once, and once more with the skill when the unlock's word comes: it is
+  good for that fight. The card takes the banner's place when it comes, so nothing is said
+  twice in a row; in the moment after a last blow nothing is said that the card says at once.
+- **Every pass says what it paid**, in words and numbers with the things' pictures
+  (`cards/pay.rs`): the coin, the bandages, the shot, from `TrialResult::reward`, which is
+  what went into the inventory. **Where it paid none it says why**: the stage pays no coin,
+  the bandages were full, it was passed before, or the account's coin went to another
+  character, in the zone's own sentence (`Trial::detail`, ECONOMY.md 9.2). What the fight
+  itself gave (`Loot`) stands there too.
+- **What counted** is said without its threshold, in the sentences the tracker and the zone
+  say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
+  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  where the stage asks for that. "Who did what" unfolds who fought
+  beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
+  nothing moves under the pointer.
+- **Not passed says why and what now**, by the zone's facts: the squad had won it before one
+  was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
+  counted for this body's role (`TrialResult::role`), and when its keepers stand again
+  (`TrialResult::back`, counted down while the card is read; never the creatures' own number
+  of the pack). A part under half a per cent is no number: "0%" read as an insult. **"Try
+  again"** is the gold button when they stand there or are back within a minute, else "Go
+  on". A stage that is won and waits for its wash has no card: the tracker says what is left,
+  and the card comes with the pass, at the shrine.
+- **The death card**: how one died in a sentence, up to three last blows (a log the client
+  keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
+  `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
+  up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  dead; Close puts the card away before. "Change my build" is there while unbound. The zone
+  does not say which ability a blow was of: it is one the zone's snapshots had its body
+  acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a
+  render delay and a frame behind), and for the killing blow the one that can have dealt what
+  the zone says it was (how it was delivered and its kind of damage). Where none fits no name
+  is given. The list is filled as a `Hit` comes, whenever its spark and number are drawn: the
+  `Death` may be the next word.
+- **The rite's card**: the hub's copy of the build in plain words, the form the Essence
+  takes in which weapon (one of a kind, four at most to choose from), what cannot be
+  undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
+  by Enter from where the keyboard starts, which is "Not yet"; "Not yet" asks for nothing.
+  A refusal is said on the card and clears the box.
+
+On the record: the screen's name is `result`, `death` or `rite`, and the ids are
+`result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
+`.tick`, `.weapon.<template>`.
+
+Rejected: the mockups' "a quarter of the damage" (the rule is that one took part); a card
+for the Yard (nobody fought beside one: a banner says it while one plays on); a number for
+the threshold on the card of a fight that did not count (it read as an insult: "0% of your
+party's work"); the ability last seen as the one that killed (a slow frame saw a cutthroat
+at the stab after the cut that killed: "Rising Stab, 4 Slash damage").
+
+Read by Gemini 3.1 Pro (2026-12-24, the code alone): five findings, three taken: a stage
+fought again and passed before its first result was shown kept the failure's card and hung
+the skill on it (`Later::wait`, `raise_result`: the last result of a stage is the one that
+stands); an Essence awake already could have been asked into another weapon
+(`rite::Facts::choice`). Not taken: that leaving a zone should clear the banners too (they
+are of the player, not of the zone: 4.7), and that a refill's size may pass a stack's cap
+(the hub caps it).
 
 ## 5. Chat
 

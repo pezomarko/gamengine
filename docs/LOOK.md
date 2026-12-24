@@ -263,7 +263,8 @@ carries bone even on a card (`theme::ground_on`).
   the parts of a craft, `core`, `frame`, `catalyst`, `gem`),
   `portrait_frame`, `portrait_foe`;
 - paper: `paper`, `paper_inset`, `stud` (a card's four corner studs), `row_on_paper`;
-- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
+- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `card_done` and `card_dead` (32 dots,
+  white, tinted: a card's head, CLIENT.md 4.8), `mark_new`, `mark_taken`,
   `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
   `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
   `coin_silver`, `cursor`, `cursor_drag`.

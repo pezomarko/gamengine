@@ -18,8 +18,8 @@ pub(crate) struct HudLayout {
     pub scale: f32,
     /// The card lane's slot: a card is drawn inside it, in its middle.
     pub card: Rect,
-    /// The banner lane: a banner hangs from the top of this room, in its middle, no wider
-    /// than it.
+    /// The banner lane: a banner hangs from the top of this room, no wider than it, in the
+    /// middle of the frame, or as near to it as the room lets it stand.
     pub banner: Rect,
     /// The teaching lane: the strip stands on the foot of this room, in its middle.
     pub teach: Rect,
@@ -55,11 +55,14 @@ impl HudLayout {
         // the toasts keep to the tracker's column there, the chat plate to the left
         // column over the lesson, and the prompt to what is between them.
         let toast_top = if narrow { 152.0 * s } else { 150.0 * s };
-        let toast_w = if narrow { 190.0 * s } else { 300.0 * s }
-            .min(w * 0.5)
-            .round();
-        let toast_x = w - margin - toast_w;
-        let chat_w = if narrow { 200.0 * s } else { 215.0 * s };
+        // (Beside the hotbar: seven cells reach 213 dots left of the frame's middle. At 1440p,
+        // 853 dots across, the plate stood on the first cell's name.)
+        let beside_bar = w * 0.5 - 219.0 * s - margin;
+        let chat_w = if narrow {
+            200.0 * s
+        } else {
+            (215.0 * s).min(beside_bar).round()
+        };
         // (Two rows of the log in a low frame, under the banner's room; eight where it has
         // the corner to itself.)
         let chat = if low {
@@ -67,18 +70,29 @@ impl HudLayout {
         } else {
             Rect::new(margin, h - 126.0 * s, chat_w, 114.0 * s)
         };
-        // A banner hangs between the own plate and the tracker where the frame has that
-        // room (960 dots: 1080p). Where it has not, under the own plate and left of the
-        // tracker's column (over the squad's plate, where there is one, for its seconds).
-        let column = w - margin - if narrow { 190.0 * s } else { 200.0 * s };
-        let banner_w = 460.0 * s;
-        let banner = if w >= 930.0 * s {
-            let x = ((w - banner_w) * 0.5).round();
-            Rect::new(x, 75.0 * s, banner_w, 130.0 * s)
+        // A banner hangs in the middle of the frame. Where the widest of a new skill clears
+        // the own plate and the tracker there (768 dots; 1080p is 960 of them, 1440p 853),
+        // beside them, under the plate of the one fought; in a narrower frame under the own
+        // plate, left of the tracker's column (over the end of the squad's plate, where
+        // there is one, for its seconds).
+        let column = w - margin - if narrow { 190.0 * s } else { 200.0 * s } - 6.0 * s;
+        let own = margin + 218.0 * s + 6.0 * s;
+        let beside = 2.0 * (w * 0.5 - own).min(column - w * 0.5);
+        let banner = if beside >= super::draw::BANNER_WIDE * s {
+            let wide = beside.min(460.0 * s);
+            let x = ((w - wide) * 0.5).round();
+            let high = if low { 98.0 } else { 130.0 };
+            Rect::new(x, 75.0 * s, wide, high * s)
         } else {
-            let room = column - 6.0 * s - margin;
-            Rect::new(margin, 84.0 * s, banner_w.min(room), 98.0 * s)
+            Rect::new(margin, 84.0 * s, column - margin, 98.0 * s)
         };
+        // The toasts have what the banner's room leaves of the right side: a long line of the
+        // zone wraps there. (At 300 dots whatever the frame, one ran in under the unlock's
+        // banner at 1440p.) In a narrow frame that is the tracker's column.
+        let toast_x = (w - margin - 300.0 * s)
+            .max(banner.x + banner.w + 6.0 * s)
+            .round();
+        let toast_w = w - margin - toast_x;
         let between = low && !touch;
         HudLayout {
             size,

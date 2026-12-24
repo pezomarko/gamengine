@@ -39,7 +39,7 @@ impl Recorder {
 
 /// The frame sizes a screen must be whole in: a small laptop, the common ones, 4K,
 /// and the gate's own small window.
-pub const SIZES: [(f32, f32); 7] = [
+pub const SIZES: [(f32, f32); 8] = [
     (640.0, 360.0),
     (1024.0, 600.0),
     // 1280×720: 640×360 dots at scale 2, the smallest frame the redesign is drawn for.
@@ -48,6 +48,8 @@ pub const SIZES: [(f32, f32); 7] = [
     (1560.0, 720.0),
     (1366.0, 768.0),
     (1920.0, 1080.0),
+    // The owner's own screens: 853×480 dots at scale 3, between the two above it.
+    (2560.0, 1440.0),
     (3840.0, 2160.0),
 ];
 

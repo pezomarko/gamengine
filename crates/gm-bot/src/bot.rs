@@ -796,16 +796,12 @@ impl BotRun {
                 if worn != self.worn {
                     self.worn = worn;
                     let build = self.client.sheet.build.clone();
-                    let was = self.client.sheet.kit.clone();
-                    self.client.set_sheet(Sheet::wearing(
+                    self.client.rearm(Sheet::wearing(
                         build,
                         self.worn.clone(),
                         &self.pack,
                         self.team,
                     ));
-                    self.client
-                        .mover
-                        .rearm(&was, &self.client.sheet, self.client.tick);
                 }
             }
             // Where the character stands on its journey (START.md 5): said in the log, so

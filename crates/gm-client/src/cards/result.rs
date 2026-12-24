@@ -1,0 +1,529 @@
+//! The result of a stage (mockup 08): what happened, whether it counted and why, what one
+//! got, what is next; who did what behind a button. Every number is the zone's
+//! (`TrialResult`).
+
+use gm_core::build::{ContentPack, StageDef};
+use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult, Wash};
+use gm_words::{P, W, count, find, num, part, say, w};
+
+use super::pay::Pay;
+use super::{CardAction, height, lead, middle, plain, rule, unarmed};
+use crate::id;
+use crate::keys::{self, Action};
+use crate::notice::{Banner, Frame};
+use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
+
+/// Foes that are back within this can be waited for; for longer the card says so, and that
+/// one may go on (a stage may be passed out of its order: START.md 5).
+const SOON_SECS: u32 = 60;
+/// The least own part that is a number on the card, per mille: under it a player reads "0%".
+const LEAST_SAID: u16 = 5;
+/// The tick at the head of a stage passed, in dots: the skin's own size.
+const MARK: f32 = 32.0;
+
+/// One who fought on the own side: a name, and its shares of the side's damage and healing.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Share {
+    pub name: String,
+    pub damage: String,
+    pub healing: String,
+}
+
+/// What the card says, made once from the verdict.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Facts {
+    /// The stage's key, and its trial's.
+    pub stage: String,
+    pub trial: String,
+    pub passed: bool,
+    pub over: String,
+    pub title: String,
+    /// Two or three facts: a value and what it is of.
+    pub tiles: Vec<(String, String)>,
+    /// Whether it counts and why; empty for a stage that asks nothing.
+    pub why: String,
+    /// Not passed: what would have counted, a line each.
+    pub how: Vec<String>,
+    /// Not passed: when its keepers stand there again, in the frames' own seconds, by the
+    /// zone's word (`TrialResult::back`); none: they stood there already.
+    pub back: Option<f32>,
+    /// What the pass opened (told a moment after the verdict).
+    pub unlock: Option<super::unlock::Facts>,
+    /// What it leads to, for a pass that opens no cell and pays nothing: a sentence.
+    pub gives: String,
+    /// What it paid, and why where it paid none.
+    pub pay: Pay,
+    /// The next stage: its name, and what to do there.
+    pub next: Option<(String, String)>,
+    pub shares: Vec<Share>,
+    /// What the own part was made of, a sentence.
+    pub mix: String,
+    /// "Who did what" is unfolded.
+    pub open: bool,
+}
+
+/// What a verdict is read against.
+pub(crate) struct Around<'a> {
+    pub pack: &'a ContentPack,
+    /// The trials passed before this one was told.
+    pub passed: &'a [String],
+    /// The zone one stands in.
+    pub here: &'a str,
+    /// The frames' own seconds now.
+    pub now: f32,
+    /// What the fight itself gave (`FromZone::Loot`), in words.
+    pub dropped: Option<&'a str>,
+    /// The bandage's picture, and how many one had, where that is known.
+    pub kit: Option<String>,
+    pub held: Option<u16>,
+}
+
+/// A per mille as a player reads it.
+fn pct(per_mille: u16) -> String {
+    num::pct(per_mille as f32 / 1000.0)
+}
+
+/// Why a fight did not count, in the table's words.
+pub(crate) fn why_not(failure: TrialFailure) -> String {
+    let secs = |s: u32| num::secs(s.saturating_mul(1000));
+    match failure {
+        TrialFailure::OwnShare { .. } => part::why_not(true).to_string(),
+        TrialFailure::NotThere => part::why_not(false).to_string(),
+        // (Never told as a verdict: a fight won and not washed off waits for the shrine.)
+        TrialFailure::Unwashed => String::new(),
+        // (An honest player never gets it, and the zone says it in a line of its own.)
+        TrialFailure::OutOfTurn { .. } => String::new(),
+        TrialFailure::TooSlow { secs: s, limit } => say(
+            W::TrialcardTooSlow,
+            &[
+                ("secs", secs(s).as_str().into()),
+                ("limit", secs(limit).as_str().into()),
+            ],
+        ),
+        TrialFailure::Deaths { deaths, limit } => count(
+            P::TrialcardDeaths,
+            deaths as i64,
+            &[("limit", (limit as u32).into())],
+        ),
+        TrialFailure::Humans { .. } => w(W::TrialcardHumans).to_string(),
+        TrialFailure::Role { lens, have, need } => say(
+            match lens {
+                RoleLens::Damage => W::TrialcardDamage,
+                RoleLens::Tank => W::TrialcardTank,
+                RoleLens::Healing => W::TrialcardHealing,
+                RoleLens::Command => W::TrialcardCommand,
+            },
+            &[
+                ("have", pct(have).as_str().into()),
+                ("need", pct(need).as_str().into()),
+            ],
+        ),
+        TrialFailure::Practised => w(W::TrialcardPractised).to_string(),
+    }
+}
+
+/// The stage after this verdict, by name, and what to do there; nothing when all are done.
+pub(crate) fn next_stage(
+    pack: &ContentPack,
+    passed: &[String],
+    just: &str,
+    here: &str,
+) -> Option<(String, String)> {
+    let mut done = passed.to_vec();
+    // (Who has passed a fight has landed a blow: the zone's word of the first one may be a
+    // round trip behind.)
+    done.extend([just, ARRIVAL].map(str::to_string));
+    let (_, stage) = pack.current_stage(&done)?;
+    let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
+    let todo = crate::words::objective(&stage.key, &stage.zone, here)
+        .unwrap_or_else(|| stage.task.clone());
+    Some((name.to_string(), todo))
+}
+
+/// "Next: The Hall."
+pub(crate) fn next_line(name: &str) -> String {
+    say(W::StagecardNext, &[("stage", name.into())])
+}
+
+impl Facts {
+    /// The card of a stage's verdict; `None` for a trial that is no stage (a role's).
+    pub(crate) fn of(r: &TrialResult, around: &Around<'_>) -> Option<Facts> {
+        let pack = around.pack;
+        let (n, stage) = pack.stage_of(&r.key)?;
+        let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
+        let numbered = [("n", (n + 1).into()), ("max", pack.stages.len().into())];
+        let (over, title) = if r.passed {
+            let done = find("stage", &stage.key, "done").unwrap_or(name);
+            (say(W::StagecardOverDone, &numbered), done.to_string())
+        } else {
+            let title = say(W::StagecardTitleNot, &[("stage", name.into())]);
+            (say(W::StagecardOverNot, &numbered), title)
+        };
+        // The own part is asked for by some stages only (`trials.toml` `own`): where it is
+        // not, neither the part nor a rule is shown.
+        let asks = pack.trials.iter().any(|t| t.key == r.key && t.own > 0);
+        let mut facts = Facts {
+            stage: stage.key.clone(),
+            trial: r.key.clone(),
+            passed: r.passed,
+            over,
+            title,
+            tiles: tiles(r, asks),
+            shares: shares(r),
+            mix: mix(r.mix),
+            ..Facts::default()
+        };
+        if r.passed {
+            facts.won(r, stage, around, asks);
+        } else {
+            facts.lost(r, around.now);
+        }
+        Some(facts)
+    }
+
+    /// The banner that says it: of a pass nobody fought in beside one, and of any while there
+    /// is no time for a card. The skill it opened with what was done, paid and is next; else
+    /// what it paid, or why it did not count.
+    pub(crate) fn news(&self) -> Banner {
+        let pay = self.pay.sentences().join(" ");
+        let Some(unlock) = &self.unlock else {
+            let line = if self.passed { &pay } else { &self.why };
+            return Banner::news(self.title.clone(), line.clone());
+        };
+        let mut done = say(
+            W::StagecardGetsText,
+            &[("text", self.title.as_str().into())],
+        );
+        if !pay.is_empty() {
+            done = format!("{done} {pay}");
+        }
+        let next = self.next.as_ref().map(|(name, _)| next_line(name));
+        unlock.banner(done, next.unwrap_or_default())
+    }
+
+    fn won(&mut self, r: &TrialResult, stage: &StageDef, around: &Around<'_>, asks: bool) {
+        if asks {
+            let need = around
+                .pack
+                .trials
+                .iter()
+                .find(|t| t.key == r.key)
+                .map_or(0, |t| t.own as u32);
+            let by_blow = r.last_blow && (r.own_part as u32) < need;
+            // The last blow makes it one's own whatever the part; the wash is what a stage
+            // that asks for one was about (who was only poisoned there and washed it off has
+            // no part of the fight); else what most of the part was made of does.
+            let mix = [r.mix.fought, r.mix.guarded, r.mix.mended, r.mix.helped];
+            self.why = match (r.wash, by_blow) {
+                (Wash::Done, _) => w(W::StagecardWashCounts),
+                (_, true) => w(W::StagecardBlowCounts),
+                _ => part::it_counts(mix),
+            }
+            .to_string();
+        }
+        self.pay = Pay {
+            kit: around.kit.clone(),
+            ..Pay::of(r, stage, around.dropped, around.held)
+        };
+        // A pass that opens no cell and pays nothing still leads somewhere.
+        let gives = find("stage", &stage.key, "gives").filter(|gives| !gives.is_empty());
+        if let Some(gives) = gives
+            && stage.opens == 0
+            && stage.reward == Default::default()
+        {
+            self.gives = say(W::StagecardGetsText, &[("text", gives.into())]);
+        }
+        self.next = next_stage(around.pack, around.passed, &r.key, around.here);
+    }
+
+    fn lost(&mut self, r: &TrialResult, now: f32) {
+        if let Some(failure) = r.failure {
+            self.why = why_not(failure);
+            if matches!(
+                failure,
+                TrialFailure::OwnShare { .. } | TrialFailure::NotThere
+            ) {
+                self.how.push(part::what_counts(r.role).to_string());
+            }
+        }
+        self.back = r.back.map(|secs| now + secs as f32);
+    }
+
+    /// Seconds until its keepers stand there again, counted down while the card is read.
+    fn back_in(&self, time: f32) -> u32 {
+        self.back.map_or(0.0, |at| (at - time).max(0.0)).ceil() as u32
+    }
+}
+
+/// The two or three facts of the fight.
+fn tiles(r: &TrialResult, asks: bool) -> Vec<(String, String)> {
+    let died = match r.party_deaths {
+        0 => w(W::StagecardNobody).to_string(),
+        n => count(P::StagecardSome, n as i64, &[]),
+    };
+    let mut tiles = vec![
+        (
+            num::secs(r.secs.saturating_mul(1000)),
+            w(W::StagecardTimeOf).to_string(),
+        ),
+        (died, w(W::StagecardSideOf).to_string()),
+    ];
+    // (Nothing of one's own is said in words under the tiles and never as "0%", which read
+    // as an insult: START.md 5.)
+    if asks && r.own_part >= LEAST_SAID {
+        tiles.push((pct(r.own_part), w(W::StagecardPartOf).to_string()));
+    } else if r.last_blow {
+        tiles.push((
+            w(W::StagecardBlow).to_string(),
+            w(W::StagecardBlowOf).to_string(),
+        ));
+    }
+    tiles
+}
+
+/// Who fought beside one, by the zone's own list. (The own shares are not on it: what is
+/// the player's is the own part, on its tile.)
+fn shares(r: &TrialResult) -> Vec<Share> {
+    r.helpers
+        .iter()
+        .map(|h| Share {
+            name: h.name.clone(),
+            damage: pct(h.damage),
+            healing: pct(h.healing),
+        })
+        .collect()
+}
+
+/// What the own part was made of, the most of it first; nothing for one who did nothing.
+fn mix(mix: PartMix) -> String {
+    let mut parts = [
+        (mix.fought, W::StagecardMixFought),
+        (mix.guarded, W::StagecardMixGuarded),
+        (mix.mended, W::StagecardMixMended),
+        (mix.helped, W::StagecardMixHelped),
+    ];
+    parts.sort_by_key(|(per_mille, _)| std::cmp::Reverse(*per_mille));
+    let list: Vec<String> = parts
+        .into_iter()
+        .filter(|(per_mille, _)| *per_mille > 0)
+        .map(|(per_mille, of)| format!("{} {}", w(of), pct(per_mille)))
+        .collect();
+    if list.is_empty() {
+        return String::new();
+    }
+    let list = list.join(w(W::RulesJoin));
+    say(W::StagecardMix, &[("list", list.as_str().into())])
+}
+
+/// Draw the card; its height is the taller of its two faces, so that unfolding who did what
+/// moves nothing.
+pub(super) fn draw<C: Canvas>(
+    facts: &mut Facts,
+    ui: &mut Ui<'_, C>,
+    slot: Rect,
+    f: &Frame<'_>,
+    armed: bool,
+) -> CardAction {
+    let s = ui.scale;
+    let mut high = height(ui, slot, super::WIDE, |ui, r| top(facts, ui, r, f));
+    if !facts.shares.is_empty() {
+        let table = height(ui, slot, super::WIDE, |ui, r| {
+            table(facts, ui, r, r.y) - r.y + summary(facts, ui, r)
+        });
+        high = high.max(table);
+    }
+    let foot_h = (super::LEAD_H + 9.0) * s;
+    let r = super::paper(ui, slot, super::WIDE, high + foot_h);
+    if facts.open {
+        let y = r.y + summary(facts, ui, r);
+        table(facts, ui, r, y);
+    } else {
+        top(facts, ui, r, f);
+    }
+    let mut foot = r;
+    let mut foot = foot.cut_bottom(super::LEAD_H * s);
+    buttons(facts, ui, &mut foot, f, armed)
+}
+
+fn buttons<C: Canvas>(
+    facts: &mut Facts,
+    ui: &mut Ui<'_, C>,
+    foot: &mut Rect,
+    f: &Frame<'_>,
+    armed: bool,
+) -> CardAction {
+    let off = unarmed(armed);
+    let go = id!("result.go");
+    let words = if !facts.passed && facts.back_in(f.time) <= SOON_SECS {
+        W::StagecardAgain
+    } else {
+        W::StagecardGoOn
+    };
+    let mut action = CardAction::None;
+    if lead(ui, &go, foot, w(words), off) {
+        action = CardAction::Done;
+    }
+    // The journey's map, once there is one to open.
+    if keys::screen_key(Action::OpenJourney).is_some() {
+        let cap = keys::cap(Action::OpenJourney, f.keys, f.platform);
+        let id = id!("result.journey");
+        if plain(ui, &id, foot, false, w(W::JourneyTitle), cap, off) {
+            action = CardAction::Open(Action::OpenJourney);
+        }
+    }
+    if !facts.shares.is_empty() {
+        let words = if facts.open {
+            W::StagecardBack
+        } else {
+            W::StagecardWho
+        };
+        if plain(ui, &id!("result.who"), foot, true, w(words), "", off) {
+            facts.open = !facts.open;
+            // Enter stays what the gold button says it is.
+            ui.focus(&go);
+        }
+    }
+    if armed {
+        ui.focus_default(&go);
+        // Enter that no button took, and Escape, are the card's own: it is read.
+        if ui.key(Key::Enter) || ui.key(Key::Escape) {
+            action = CardAction::Done;
+        }
+    }
+    action
+}
+
+/// The head, the facts of the fight and whether it counts. Returns the height.
+fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
+    let s = ui.scale;
+    let side = MARK * s;
+    let title = Rect::new(r.x, r.y, r.w - side - 6.0 * s, 0.0);
+    let high = super::head(ui, title, &facts.over, &facts.title);
+    if facts.passed {
+        let at = Rect::new(
+            r.x + r.w - side,
+            r.y + ((high - side) * 0.5).round(),
+            side,
+            side,
+        );
+        super::mark(ui, at, "card_done", Ink::Good);
+    }
+    let mut y = r.y + high + 5.0 * s;
+    let gap = 6.0 * s;
+    let n = facts.tiles.len().max(1) as f32;
+    let wide = ((r.w - gap * (n - 1.0)) / n).floor();
+    // (A line of a face has its air under its letters: more is kept over them.)
+    let pad = 6.0 * s;
+    let high = pad + 3.0 * s + ui.line_of(Style::Head) + ui.line_of(Style::Small);
+    for (i, (value, of)) in facts.tiles.iter().enumerate() {
+        let t = Rect::new((r.x + i as f32 * (wide + gap)).round(), y, wide, high);
+        ui.inset(t);
+        middle(ui, Style::Head, Ink::Bone, t, y + pad, value);
+        let under = y + pad + ui.line_of(Style::Head);
+        middle(ui, Style::Small, Ink::Dim, t, under, of);
+    }
+    y += high + 5.0 * s;
+    if !facts.why.is_empty() {
+        let at = Rect::new(r.x, y, r.w, 0.0);
+        let ink = if facts.passed { Ink::Good } else { Ink::Bad };
+        y += ui.words(Style::Text, ink, at, &facts.why);
+    }
+    y - r.y
+}
+
+/// The card's first face from the top of `r`: the summary, then what one got and what is
+/// next, or what to do about it. Returns the height.
+fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> f32 {
+    let s = ui.scale;
+    let mut y = r.y + summary(facts, ui, r);
+    let line = |ui: &mut Ui<'_, C>, ink: Ink, y: f32, text: &str| {
+        ui.words(Style::Text, ink, Rect::new(r.x, y, r.w, 0.0), text)
+    };
+    if !facts.passed {
+        y = rule(ui, r, y);
+        ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathTryHead));
+        y += ui.line_of(Style::Text);
+        for how in &facts.how {
+            y += line(ui, Ink::Bone, y, how);
+        }
+        let now = match facts.back_in(f.time) {
+            0 => w(W::StagecardBackNow).to_string(),
+            secs => part::back_in(secs),
+        };
+        y += line(ui, Ink::Bone, y, &now);
+    }
+    if let Some(unlock) = &facts.unlock {
+        y = rule(ui, r, y);
+        y += unlock.draw(ui, Rect::new(r.x, y, r.w, 0.0), f);
+    }
+    let pays = facts.passed && (!facts.gives.is_empty() || facts.pay != Pay::default());
+    if pays {
+        if facts.unlock.is_none() {
+            y = rule(ui, r, y);
+            ui.text(Style::Text, Ink::Gold, r.x, y, w(W::StagecardGetsHead));
+            y += ui.line_of(Style::Text);
+        } else {
+            y += 3.0 * s;
+        }
+        if !facts.gives.is_empty() {
+            y += line(ui, Ink::Bone, y, &facts.gives);
+        }
+        y += facts.pay.draw(ui, Rect::new(r.x, y, r.w, 0.0));
+    }
+    if let Some((name, todo)) = &facts.next {
+        y = rule(ui, r, y);
+        let name = next_line(name);
+        let x = r.x + ui.text(Style::Text, Ink::Bone, r.x, y, &name) + 5.0 * s;
+        // What to do there beside the name where it fits, else under it.
+        if x + ui.measure(Style::Text, todo) <= r.x + r.w {
+            ui.text(Style::Text, Ink::Dim, x, y, todo);
+            y += ui.line_of(Style::Text);
+        } else {
+            y += ui.line_of(Style::Text);
+            y += line(ui, Ink::Dim, y, todo);
+        }
+    }
+    y - r.y
+}
+
+/// Who did what, from `y`: a row a fighter, the shares of the side's damage and healing at
+/// the right. Returns where it ends.
+fn table<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, y: f32) -> f32 {
+    let s = ui.scale;
+    let mut y = rule(ui, r, y);
+    let row = ui.line_of(Style::Text);
+    let columns = [r.x + r.w - 78.0 * s, r.x + r.w];
+    let cells = |ui: &mut Ui<'_, C>, y: f32, ink: Ink, cells: [&str; 3]| {
+        ui.text(Style::Text, ink, r.x, y, cells[0]);
+        for (text, right) in cells[1..].iter().zip(columns) {
+            let x = (right - ui.measure(Style::Text, text)).round();
+            ui.text(Style::Text, ink, x, y, text);
+        }
+    };
+    let heads = [
+        w(W::StagecardBeside),
+        w(W::StagecardDamage),
+        w(W::StagecardHealing),
+    ];
+    cells(ui, y, Ink::Gold, heads);
+    y += row;
+    for share in &facts.shares {
+        cells(
+            ui,
+            y,
+            Ink::Bone,
+            [&share.name, &share.damage, &share.healing],
+        );
+        y += row;
+    }
+    if !facts.mix.is_empty() {
+        y = rule(ui, r, y);
+        y += ui.words(
+            Style::Text,
+            Ink::Bone,
+            Rect::new(r.x, y, r.w, 0.0),
+            &facts.mix,
+        );
+    }
+    y
+}

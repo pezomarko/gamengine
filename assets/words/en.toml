@@ -1928,9 +1928,14 @@ text = "That cell is locked. It opens at {stage}."
 # Drawn as:   [icon]  title
 #                     line      (= the ability's own `line` from abilities.toml words)
 #                     foot
-# Replaces gm-server zone/gear.rs:417-421 ("You have earned your second move: the right button, or 2.").
+# The words as drawn (cards/unlock.rs, 2026-12-24): `over` is the red line over the ability's
+# name, whose key stands beside it as a cap and says nothing more; `nothing` stands in for the
+# ability's line where the weapon in hand brings nothing to the cell.
 [unlock]
 title = "{cell} unlocked: {ability}"
+over = "{cell} unlocked"
+nothing = "The weapon in your hands brings nothing here. Another weapon may."
+paid = "You get {list}."
 foot = "{k.cell} to use it"
 foot_touch = "It is on your bar now"
 essence_title = "The Essence wakes: {ability}"
@@ -1950,6 +1955,38 @@ next = "Next: {do}"
 [stagecard]
 title_done = "{stage}: done"
 title_not = "{stage}: not yet"
+# The card as drawn (cards/result.rs, mockup 08): the line over the title, three facts (a
+# value and what it is of), whether it counts, what one gets, what is next, who did what.
+over_done = "Stage {n} of {max} · done"
+over_not = "Stage {n} of {max} · not yet"
+time_of = "The fight"
+nobody = "Nobody died"
+some = { one = "{n} died", other = "{n} died" }
+side_of = "You and your side"
+part_of = "Your part of the fight"
+blow = "The last blow"
+blow_of = "Was yours"
+blow_counts = "It counts: the last blow was yours."
+wash_counts = "It counts: you washed their venom off."
+gets_head = "What you get"
+gets = "You get {list}."
+kits = { one = "{n} bandage", other = "{n} bandages" }
+shot = "Your shot is full again."
+gets_text = "{text}."
+# Every pass says what it paid; these say why it paid none (cards/pay.rs).
+kits_full = "Your bandages were full already."
+kits_none = "No bandages were added: you had enough, or no room."
+no_coin = "This stage pays no coin."
+again_done = "{stage}: done again."
+again_pays = "Passed before, so it pays nothing."
+dropped = "From the fight: {list}."
+next = "Next: {stage}."
+who = "Who did what"
+back = "Back"
+beside = "Beside you"
+damage = "Damage"
+healing = "Healing"
+mix = "Your own work: {list}"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
@@ -1969,6 +2006,7 @@ took_helped = "This fight counts for you: your help tells."
 why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
 back_in = "They stand again in {secs}."
+back_now = "They stand there again."
 # The Antechamber's lesson, while its fight is on and venom may be on him.
 wash = "This room asks for the shrine too: it washes off venom."
 your_share = "Your part of the fight: {pct}"
@@ -1978,9 +2016,6 @@ mix_guarded = "Guarding"
 mix_mended = "Healing"
 mix_helped = "Helping"
 last_blow = "The last blow was yours."
-counted = "It counts: you fought in it."
-not_counted = "It does not count yet: your squad fought it without you."
-not_counted_how = "Strike, guard against its blows or heal an ally yourself, and it is yours."
 # What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
 # work); a tank and a healer should know themselves in it.
 part_how = "It is yours when you strike, guard or heal in it yourself."
@@ -2007,7 +2042,7 @@ damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
 healing = "You did {have} of the healing. The trial asks for {need}."
 command = "{have} of the squad's damage came under your orders. The trial asks for {need}."
-own = "Your squad fought it without you. Strike, guard or heal, and it counts."
+practised = "You fought it with the practice ground's open skills. That proves nothing."
 
 # ---------- loot (online.rs:804-814: "loot (warden): core/iron, frame/ash, catalyst/basalt, 30 silver") ----------
 [loot]
@@ -2025,6 +2060,7 @@ bag_full = "Your inventory is full. The rest waits in your storage."
 title = "You died"
 by_creature = "{a} killed you with {ability}."
 by_player = "{who} killed you with {ability}."
+by_name = "{who} killed you."
 by_effect = "{effect} killed you. {a} put it on you."
 by_fall = "The fall killed you."
 by_unknown = "Something killed you."
@@ -2033,15 +2069,36 @@ returns_in = "You get up in {secs}."
 returns_at = "You get up at {the}."
 lose_nothing = "You keep everything you carry."
 get_up = "Get up"
-change_build = "Change your build"
+change_build = "Change my build"
 to_yard = "Back to the Yard"
+# The card as drawn (cards/death.rs, mockup 09): what hit you, what to try, where and when you
+# get up. The arena has one line of it, a toast (`arena`).
+hits_head = "What hit you"
+last = "The last blow"
+damage = "{n} damage"
+each = "{n} a second"
+try_head = "What to try"
+up_dungeon = "You get up at the Dungeon's door."
+up_town = "You get up in the Town."
+up_here = "You get up where you came in."
+wait_secs = "In {secs}."
+wait_moment = "In a moment."
+wait_fight = "When the fight you died in is over."
+wait_over = "You are on your feet again."
+returns_after = "You get up when the fight you died in is over."
+close = "Close"
+arena = "{who} killed you. You get up in {secs}."
+nobody = "Something"
 
 # General advice, checked in this order; one line is shown. Each at most 90.
 [advice]
-no_guard = "You never guarded. Hold {k.guard} when a blow is coming."
+no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
+no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
-never_healed = "You carried bandages and used none. {k.item} uses one."
+never_healed = "You still had bandages. {k.item} uses one."
+never_healed_touch = "You still had bandages. The bandage on your bar uses one."
+own_cleanse = "Your {ability} washes that off you. Use it as soon as you see it."
 alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
@@ -2076,6 +2133,30 @@ after_2 = "Gear you may still change. The Essence stays in this kind of weapon."
 after_3 = "The Arena opens."
 not_yet = "Not yet"
 not_yet_line = "Walk away, change your build, practise in the Yard. The altar waits."
+tick = "I have played this build, and I keep it."
+tick_first = "Mark the box first: this cannot be undone."
+asking = "The altar has not answered yet."
+# The card as drawn (cards/rite.rs, mockup 18): the line over the title, the build's rows, the
+# weapon the Essence wakes in; `late_*` is the same card for one who bound without an Essence.
+over = "Stage {n} of {max}"
+row_style = "Control style"
+row_element = "Element"
+row_points = "Points"
+row_hand = "In hand"
+wakes_in = "The Essence wakes in your {item} as"
+kept = "Your Essence is awake already, as"
+late_lead = "You are bound. Your Essence is still to wake."
+late_once = "It wakes once, and what it becomes is for good."
+wake = "Wake it"
+wake_prompt = "Wake your Essence"
+# What the altar says instead of a card, and the banner once it is done.
+not_ready = "The Rite is the end of the journey. Finish {stage} first."
+no_weapon = "Nothing you carry can hold an Essence. Bring a weapon that can."
+done_over = "You are bound · Signature unlocked"
+done_late = "Signature unlocked"
+done_arena = "The Arena is open to you."
+done_elsewhere = "It lives in your {item}. Hold it to use it."
+done_without = "Your build is yours for good. Wake your Essence later, at an altar."
 bind = "Bind this build"
 confirm_title = "Bind for good?"
 confirm_line = "There is no undoing this."
@@ -3215,12 +3296,6 @@ text = "Skills are not bought. A build is its points, its elements and its style
 text = "This character has no body of its own, so its build cannot change."
 [said.pass_not_recorded]
 text = "{stage}: your win was not recorded. Fight it again."
-[said.essence_wakes]
-text = "The Essence wakes in your weapon: {ability}."
-[said.earned_weapon_skill]
-text = "You have earned your Weapon skill."
-[said.earned_second]
-text = "You have earned your Second move."
 [said.enter_fight_not_over]
 text = "The fight you left here is not over. Come back when it is."
 [said.place_full]

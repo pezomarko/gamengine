@@ -1290,11 +1290,12 @@ to the client of the character they are about, and to nobody else.
   against a hub in trouble); if the hub could not be given it, no `TrialResult` is sent
   and a line of the zone says so in words. A body without a hub is told at once. It comes
   right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
-  (its sentence is what the client prints today; it goes when a client draws the result).
+  (the client draws the result from `TrialResult` and takes from `Trial` one sentence: why a
+  first pass brought no coin; the rest of it is the log's and the bots').
   When a first pass is paid no coin because another character of the account had the
   stage's (ECONOMY.md 9.2), `reward.coin` is 0 and `detail` is the sentence that names that
-  character (`said.stage_coin_had`), in the place of the shares: a card takes it from there.
-  Until a client draws one the zone says the same in a line of its own (`ChatFrom` from 0).
+  character (`said.stage_coin_had`), in the place of the shares: the client's card or banner
+  takes it from there (CLIENT.md 4.8) and the zone says it nowhere else.
   `first`: the hub's answer: this report wrote the pass (always false for a failure and
   for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
   wire): the candidate's own part: its own work (the damage it dealt, the healing it is
@@ -1331,8 +1332,8 @@ to the client of the character they are about, and to nobody else.
   Arena: it was not bound and is. Never at a join (the client reads `Journey` and `Worn`
   there), and never for the body skill, which no stage gives. The order with
   `TrialResult` is fixed: the verdict (`TrialResult`, `Trial`), then, from the reading
-  that came with the hub's answer, `Journey`, the chat line of before, `Worn`,
-  `Unlocked`.
+  that came with the hub's answer, `Journey`, `Worn`, `Unlocked`. (Until the client drew
+  them a chat line of the zone stood between: "You have earned your Second move.")
 - The first blow: the trial `arrival` has no encounter and no `TrialResult`; the client
   learns of it from `Journey` (the reading in the hub's answer to the zone's report). It
   is reported once a body, from the town alone (the hub takes a trial from a zone of its

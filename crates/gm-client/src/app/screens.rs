@@ -15,6 +15,7 @@ impl App {
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
             || self.screens.title.is_some()
+            || self.card_up()
     }
 
     /// The hub and the session and character it is asked about, while one is played.
@@ -69,7 +70,7 @@ impl App {
     }
 
     /// One of `points` of the map is in the own body's reach, by the stall's rule.
-    fn in_reach(&self, mut points: impl Iterator<Item = Vec3>) -> bool {
+    pub(super) fn in_reach(&self, mut points: impl Iterator<Item = Vec3>) -> bool {
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return false;
         };
@@ -105,6 +106,9 @@ impl App {
             return Some(at(name, w(W::UseShrine).to_string()));
         }
         self.session.hub.as_ref()?;
+        if let Some(does) = self.altar_does() {
+            return Some(at("", w(does).to_string()));
+        }
         if self.forge_in_reach() {
             let does = w(W::PersonForgePrompt).to_string();
             return Some(at(w(W::PersonForgeName), does));
@@ -180,6 +184,8 @@ impl App {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
+        } else if self.altar_does().is_some() {
+            self.ask_altar();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
@@ -985,6 +991,8 @@ impl App {
         match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
+            // A card stands alone: the windows wait under it.
+            _ if self.card_up() => self.card_name().unwrap_or("game"),
             (_, Some(menu), _) => menu.page.name(),
             // (The inventory unseen beside my character's window is not the screen.)
             (_, _, Some(bag)) if bag.show_grid || self.screens.character_page.is_none() => {
@@ -1019,6 +1027,13 @@ impl App {
         actions: &mut Actions,
         returns: bool,
     ) {
+        self.moments_frame();
+        // A card stands alone over the dimmed world: the chat's plate and whatever window is
+        // open wait under it (two plates of one layer would show each other's words).
+        if self.card_up() {
+            self.notice_lanes(ui);
+            return;
+        }
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
             let ignored = &mut self.settings.ignored;
@@ -1131,10 +1146,16 @@ impl App {
             typing: self.screens.chat.open,
             here,
         };
-        // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)
-        let _card = self.screens.notices.frame(ui, &at, &frame);
+        let card = self.screens.notices.frame(ui, &at, &frame);
+        let asked = card.map(|(card, slot)| {
+            let action = self.screens.cards.frame(ui, card, slot, &frame);
+            (card, action)
+        });
         for line in self.screens.notices.take_said() {
             self.screens.chat.told(line);
+        }
+        if let Some((card, action)) = asked {
+            self.card_act(card, action);
         }
     }
 
