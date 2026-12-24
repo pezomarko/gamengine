@@ -34,6 +34,8 @@ pub struct Outcome {
     /// Encounters cleared, in order, with the seconds each took.
     pub cleared: Vec<(String, u32)>,
     pub resets: u32,
+    /// Items the commander used up (the bystander's kits).
+    pub kits_used: u32,
     pub party_deaths: u32,
     /// Hits by the party on the party.
     pub friendly_hits: u32,
@@ -205,6 +207,15 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let Some(worn) = &worn {
         zone.set_worn(commander, worn.clone());
     }
+    if setup.manner == gm_ai::Manner::Sips {
+        // The bystander who drinks has a full stack of kits on its bar's first cell.
+        // (items.toml `kit`: five to a stack, each heals 30.)
+        zone.set_stacks(
+            commander,
+            &[("kit".to_string(), 5, Some(30))],
+            &[Some("kit".to_string())],
+        );
+    }
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
     // The measure of the holding rule tries other windows (COMPANIONS.md 11).
     let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
@@ -365,6 +376,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         "[{now:6.1}s] {attacker} hit {target} for {amount} ({kind:?}, {absorbed} absorbed), {hp} left"
                     );
                 }
+                ZoneEvent::ItemUsed { id, .. } if *id == commander => out.kits_used += 1,
                 ZoneEvent::Killed { victim, killer, .. } => {
                     let who = director.kind_of(*victim);
                     if !matches!(who, BodyKind::Creature { .. }) {

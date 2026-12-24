@@ -49,6 +49,8 @@ enum Leader {
     Tanks,
     Mends,
     Once,
+    /// A bystander who stands in the swings and drinks its kits.
+    Sips,
 }
 
 fn run(squad: &[&str], commander: &str, fights: bool, seed: u64, max_secs: u32) -> Outcome {
@@ -86,6 +88,7 @@ fn run_tuned(
             Leader::Tanks => gm_ai::Manner::Tanks,
             Leader::Mends => gm_ai::Manner::Mends,
             Leader::Once => gm_ai::Manner::Once,
+            Leader::Sips => gm_ai::Manner::Sips,
             _ => gm_ai::Manner::Leads,
         },
         seed,
@@ -189,6 +192,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
             "tanks" => Leader::Tanks,
             "mends" => Leader::Mends,
             "once" => Leader::Once,
+            "sips" => Leader::Sips,
             other => panic!("GM_LEADERS: {other:?}"),
         };
         for body in bodies.split(',') {
@@ -274,6 +278,48 @@ fn every_starter_passes_the_gate_and_the_warden() {
     assert!(short.is_empty(), "under seven of eight: {short:?}");
 }
 
+/// And who does nothing passes nothing (the reviews of 2026-12-24, S-01, S-12, S-14): a
+/// Soldier who stands in the swings and drinks its kits, one who stands there, one who
+/// presses its guard once, and one who stays back while its squad fights: no part in any
+/// fight judged, whatever was aimed at it, and no pass where a part is asked. The journey
+/// gate runs it with the test above (the same filter).
+#[test]
+#[ignore]
+fn every_starter_who_does_nothing_passes_nothing() {
+    let mut wrong = Vec::new();
+    for (how, leader) in [
+        ("sips", Leader::Sips),
+        ("stands", Leader::Stands),
+        ("once", Leader::Once),
+        ("back", Leader::Back),
+    ] {
+        let (mut judged, mut drank) = (0, 0);
+        for seed in 1..=8 {
+            let o = run_as(&REFERENCE, "body:soldier", leader, seed, 900);
+            drank += o.kits_used;
+            // The stages' trials (a role trial asks for its lens, not for a part).
+            let stages = ["gate", "hall", "antechamber", "warden"];
+            for (step, s) in o
+                .standings
+                .iter()
+                .filter(|(k, _)| stages.contains(&k.as_str()))
+            {
+                judged += 1;
+                if s.own != 0 || o.passed(step) {
+                    wrong.push(format!("{how} seed {seed} {step}: {} per mille", s.own));
+                }
+            }
+        }
+        println!("{how}: {judged} fights judged, {drank} kits drunk");
+        assert!(judged >= 8, "{how}: the Gate was not judged in every run");
+        assert!(
+            how != "sips" || drank >= 8,
+            "the bystander did not drink: {drank}"
+        );
+    }
+    assert!(wrong.is_empty(), "a part for nothing: {wrong:?}");
+}
+
 #[test]
 fn a_lone_player_with_three_companions_clears_the_dungeon() {
     let seeds: Vec<u64> = match std::env::var("GM_SEED").ok().and_then(|v| v.parse().ok()) {
@@ -286,18 +332,15 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
         let o = run(&REFERENCE, "blade", false, seed, 720);
         report(&format!("dungeon seed {seed}"), &o);
         // The steps always fall; they give no loot. This leader stands back and commands:
-        // its squad's work is not its own, and the Gate, where its own part is asked,
-        // does not pass it (START.md 5). The Hall and the Antechamber ask nothing.
+        // its squad's work is not its own, and no room passes it (START.md 5): the Gate
+        // asks for a part, the Hall and the Antechamber for any work at all.
         for step in ["gate", "hall", "antechamber"] {
             assert!(
                 o.cleared_in(step).is_some(),
                 "seed {seed}: the {step} stands"
             );
             let verdict = o.trials.iter().find(|(k, _, _)| k == step);
-            let as_asked = match step {
-                "gate" => verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow")),
-                _ => verdict.is_some_and(|(_, ok, _)| *ok),
-            };
+            let as_asked = verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow"));
             assert!(as_asked, "seed {seed}: {step}: {:?}", o.trials);
         }
         let Some(secs) = o.cleared_in("warden") else {

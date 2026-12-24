@@ -222,7 +222,9 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
    they are credited with and the blows the creatures aimed at them, in points of health
    (PARTY.md 2); between parties, step 1, damage alone counts. Since 2026-12-24 work is
    the one measure of taking part (COMPANIONS.md 11): the blows count while the body
-   holds the fight (an idle one's do not), and support that mattered counts a little.
+   holds the fight (an idle one's do not), support that mattered counts a little, what
+   a body gives itself (a kit) is no work, and a member's contribution is its own work:
+   its companions' work is the party's, not the member's.
 5. Coin drops are tiny and go the same way (source → holders), scaled by the zone to its active
    population (PLAN.md 5.4); the hub refuses a single grant above 5 gold (`max_coin_grant`, 500 silver).
 6. A zone grants only to characters playing in it. A component for a full inventory lands on

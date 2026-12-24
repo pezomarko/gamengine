@@ -125,6 +125,9 @@ pub enum Manner {
     Mends,
     /// One press of the guard when it first stands before the foe, and nothing after.
     Once,
+    /// A bystander who drinks: it stands in the foe's swings and uses the first cell of
+    /// its item bar (a kit) whenever it is hurt. Nothing else.
+    Sips,
 }
 
 pub struct Raider {
@@ -612,6 +615,15 @@ impl Raider {
                         self.pressed = Some(self.at);
                         input.buttons |= buttons::GUARD;
                     }
+                }
+                input
+            }
+            Manner::Sips => {
+                let (mut input, _) = self.fighter.go(s, t.pos, 70.0);
+                // `USE` is a press: two ticks down, then up, every 600 ms.
+                if s.health_frac() < 0.95 && s.tick % s.ticks(600).max(1) < 2 {
+                    input.buttons |= buttons::USE;
+                    input.use_slot = 1;
                 }
                 input
             }

@@ -893,7 +893,10 @@ impl Director {
                         }
                         let credit = e.ledger.healed(&who, target, amount.max(0) as u32);
                         if credit > 0 {
-                            e.ledger.acted(&who, now);
+                            // Mending oneself is no act of the fight (a kit, one's Regen).
+                            if healer != target {
+                                e.ledger.acted(&who, now);
+                            }
                             for &c in &e.creatures {
                                 if self.creatures[c].mind.knows(target) {
                                     self.creatures[c].mind.healing_by(healer, credit as f32);

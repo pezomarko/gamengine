@@ -318,7 +318,9 @@ impl Ledger {
     }
 
     /// `healer` restored `amount` health on `target`. Credited only as far as it mends what
-    /// the creatures did to that target; returns the credit.
+    /// the creatures did to that target; returns how much of it did. What a body gives
+    /// itself (a kit, its own Regen, its own spell) mends it and is nobody's work: a
+    /// bystander who drinks in the swings has done nothing for the fight.
     pub fn healed(&mut self, healer: &Who, target: EntityId, amount: u32) -> u32 {
         let Some(t) = self.entries.get_mut(&target) else {
             return 0;
@@ -328,7 +330,9 @@ impl Ledger {
             return 0;
         }
         t.mended += credit;
-        self.entry(healer).healing += credit;
+        if healer.id != target {
+            self.entry(healer).healing += credit;
+        }
         credit as u32
     }
 
@@ -395,9 +399,11 @@ impl Ledger {
     }
 
     /// The loot split's input (ECONOMY.md 9): one party per ledger party, its members the
-    /// humans, each credited with its own work and that of the companions it commands
-    /// (`Entry::work`: what it fought, guarded, mended and helped: the measure a stage's
-    /// own part reads too).
+    /// humans. A member's contribution is its own work (`Entry::work`: what it fought,
+    /// guarded, mended and helped: the measure a stage's own part reads too); what its
+    /// companions did counts for the party, in the damage that makes the party eligible
+    /// and sets its share, and not for the member: somebody idle beside a squad is under
+    /// the member floor where another person of the party worked.
     /// `present(party)`: a participant of the party is alive within the leash at the kill.
     /// `here(human)`: the human is still in the zone; one who left before the kill is no
     /// member any more, so its share goes to those who stayed instead of to nobody.
@@ -417,7 +423,7 @@ impl Ledger {
                         let squad = || self.entries.values().filter(|c| !c.human && c.owner == id);
                         loot::Member {
                             id: id as u64,
-                            contribution: e.work() + squad().map(|c| c.work()).sum::<u64>(),
+                            contribution: e.work(),
                             damage: e.damage() + squad().map(|c| c.damage()).sum::<u64>(),
                         }
                     })
@@ -465,6 +471,12 @@ impl Ledger {
         let all = || self.entries.values();
         let mine = |e: &&Entry| e.party == me.party;
         let squad = |e: &&Entry| !e.human && e.owner == candidate;
+        // The own part is of the party's work; of everybody's who fought the encounter
+        // when the candidate is a party of one (no squad, no people): a carrier outside
+        // the party is worth no more than one inside it. Work above nothing is never
+        // told as nothing: 1 per mille at the least.
+        let alone = all().filter(mine).count() == 1;
+        let of: u64 = all().filter(|e| alone || mine(e)).map(|e| e.work()).sum();
         Some(Standing {
             secs,
             party_deaths: me.deaths + all().filter(squad).map(|e| e.deaths).sum::<u32>(),
@@ -476,7 +488,7 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
-            own: pm(me.work(), all().filter(mine).map(|e| e.work()).sum()),
+            own: pm(me.work(), of).max((me.work() > 0) as u32),
             mix: me.mix(),
             held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
@@ -520,7 +532,7 @@ mod tests {
     const HELD: Tick = 210;
 
     #[test]
-    fn a_commander_is_credited_with_its_squad() {
+    fn a_squad_s_work_is_its_party_s_and_not_its_commander_s() {
         let mut l = Ledger::new(10);
         let (leader, tank, dps) = (human(1), companion(2, 1), companion(3, 1));
         // The leader fights from the stance: no damage of its own.
@@ -541,10 +553,12 @@ mod tests {
         assert_eq!(parties[0].id, 1);
         assert_eq!(
             parties[0].members,
-            // What its squad dealt, and the blows its tank guarded.
+            // What its squad dealt is the party's damage (its share among the parties);
+            // the member's own work is nothing here. Alone in its party it is still the
+            // one the party's parts go to.
             vec![loot::Member {
                 id: 1,
-                contribution: 900 + 200,
+                contribution: 0,
                 damage: 900,
             }]
         );
@@ -674,12 +688,12 @@ mod tests {
             "its squad's blow is not its own"
         );
         // The leader's own hand: 10 of the 1000 everybody dealt (a role's lens), 10 of
-        // the 910 its party did (what a step's `own` asks of). The rival, alone in its
-        // party, has all of its own.
+        // the 910 its party did (what a step's `own` asks of). The rival is a party of
+        // one: its 90 are measured against the 1000 everybody did.
         let s = l.standing(1, 5).unwrap();
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
-        assert_eq!((r.damage, r.own), (90, 1000));
+        assert_eq!((r.damage, r.own), (90, 90));
         // Who fought beside it: its companion, by its share of the party's damage; the
         // rival is another party.
         assert_eq!(
@@ -739,10 +753,62 @@ mod tests {
         assert_eq!(l.standing(4, 5).unwrap().mix, [0; 4]);
         // The vanguard's lens is whom the creatures aimed at, whatever it did.
         assert_eq!(l.standing(4, 5).unwrap().tank, 312);
-        // The loot's member share is the same work: nothing for the two who did nothing.
+        // The loot's member share is the same work, and a member's own: the striker is
+        // the tank's companion, and its 500 are the party's damage, not the tank's work.
         let parties = l.loot_parties(|_| true, |_| true);
         let work: Vec<u64> = parties[0].members.iter().map(|m| m.contribution).collect();
-        assert_eq!(work, [500 + 300, 60, 0, 0]);
+        assert_eq!(work, [300, 60, 0, 0]);
+        assert_eq!(parties[0].damage(), 500);
+        // Two parts of five: the tank and the healer, nothing for the two who did nothing.
+        assert_eq!(loot::split_members(5, &parties[0]), [(1, 3), (3, 2)]);
+    }
+
+    /// The reviews of 2026-12-24 (S-01, S-14): what a body gives itself is no part and no
+    /// act. A bystander who stands in the swings and drinks, twice and three seconds
+    /// apart, has mended itself and done nothing for the fight: no work, no streak, and
+    /// the blows aimed at it are not guarded.
+    #[test]
+    fn mending_oneself_is_no_part_of_the_fight() {
+        let mut l = Ledger::new(0);
+        let (drinker, healer) = (of_party(1), of_party(3));
+        l.dealt(&companion(2, 1), BOSS, 500, true);
+        l.struck(&drinker, 40, 40, true, 10);
+        // A kit: mended, and nobody's work. Nothing is left of it for the healer to mend.
+        assert_eq!(l.healed(&drinker, 1, 30), 30);
+        l.struck(&drinker, 40, 40, true, 200);
+        assert_eq!(l.healed(&drinker, 1, 30), 30);
+        assert!(!l.holding(1, 200));
+        l.struck(&drinker, 40, 40, true, 300);
+        let s = l.standing(1, 5).unwrap();
+        assert_eq!((s.own, s.mix, s.healing), (0, [0; 4], 0));
+        // The healer mends the 60 that are left, and that is work.
+        assert_eq!(l.healed(&healer, 1, 100), 60);
+        assert_eq!(l.standing(3, 5).unwrap().mix, [0, 0, 1000, 0]);
+        assert_eq!(l.standing(1, 5).unwrap().own, 0);
+    }
+
+    /// The reviews of 2026-12-24 (S-06): a candidate who is a party of one is measured
+    /// against everybody who fought the encounter, so that a carrier outside the party is
+    /// worth no more than one inside it; and work above nothing is never told as nothing.
+    #[test]
+    fn a_party_of_one_is_measured_against_everybody() {
+        let mut l = Ledger::new(0);
+        // A newcomer alone lands one arrow; a friend of another party and the friend's
+        // companion do the rest.
+        l.dealt(&human(1), BOSS, 5, true);
+        l.dealt(&human(7), BOSS, 600, true);
+        l.dealt(&companion(8, 7), BOSS, 395, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 5);
+        // The friend has a companion: a party of two, measured against its own.
+        assert_eq!(l.standing(7, 5).unwrap().own, 603);
+        // With a companion of its own the newcomer is measured against its party again.
+        l.dealt(&companion(2, 1), BOSS, 15, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 250);
+        // One point of 2,001 is work: 1 per mille, not 0.
+        let mut l = Ledger::new(0);
+        l.dealt(&of_party(1), BOSS, 1, true);
+        l.dealt(&of_party(3), BOSS, 2000, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 1);
     }
 
     /// Holding is a streak of acting (`Rules`): the blows aimed at a body before its

@@ -58,13 +58,17 @@ own = 10
 # felled the encounter's last creature. The same number of each of a
 # party's people; 0: not asked. It is there to stop the journey being cleared for somebody
 # who does nothing, not to check damage: the number's only job is to say "you took part".
+# A candidate who is a party of one is measured against everybody who fought the encounter.
 # Decided 2026-12-24 on the measure of COMPANIONS.md 11: 10 at the Yard, the Gate (the
 # first room) and the Warden (the long fight), which nobody finishes the journey without
 # (a body that never acts is at exactly 0 wherever it stands, so any number above nothing
-# keeps it out; at 20 a new Elder passed the Gate in 5 of 8); 0 at the Hall and the Antechamber
-# until those are measured with people: their fights last 6 to 30 seconds beside the lent
-# squad, and a newcomer with a bow who fumbles for fifteen must not be sent back to a room
-# whose foes are already dead. A role trial asks for its lens instead and has none. An
+# keeps it out; at 20 a new Elder passed the Gate in 5 of 8); 1 at the Hall and the
+# Antechamber, which is "any work at all" (work above nothing is never told as less than
+# 1): their fights last 6 to 30 seconds beside the lent squad, and a newcomer with a bow
+# who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
+# are already dead; one who was elsewhere, or stood and did nothing, passes nothing and is
+# paid nothing (the reviews of 2026-12-24, S-06, E-07).
+# A role trial asks for its lens instead and has none. An
 # encounter posted more than once (`yard#2`, `yard#3`: three masters, so that newcomers do
 # not queue) counts for the trial of the name before the `#`.
 [[trial]]
@@ -86,14 +90,14 @@ key = "hall"
 name = "The dungeon's hall"
 map = "dungeon"
 encounter = "hall"
-own = 0
+own = 1
 
 [[trial]]
 key = "antechamber"
 name = "The dungeon's antechamber"
 map = "dungeon"
 encounter = "antechamber"
-own = 0
+own = 1
 
 # Acts (START.md 5): steps of the journey that no encounter's clearing passes. `arrival`
 # is the first blow a new character lands (the zone reports it); `rite` is the rite
