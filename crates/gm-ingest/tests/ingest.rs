@@ -1037,10 +1037,7 @@ fn a_portrait_is_the_head_and_shoulders() {
 fn the_etc2_variant_of_the_official_avatar_is_as_faithful_as_the_bc1_chain() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../assets/content/models/avatars/striker_mail.glb");
-    let Ok(glb) = std::fs::read(&path) else {
-        eprintln!("SKIPPED: no {}", path.display());
-        return;
-    };
+    let glb = std::fs::read(&path).expect("the committed avatar");
     let src = gm_ingest::source::read(&glb).expect("the official avatar reads");
     let t = std::time::Instant::now();
     let atlas = gm_ingest::texture::build(&src.texture, src.base_color, src.cutout);

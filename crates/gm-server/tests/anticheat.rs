@@ -94,8 +94,7 @@ async fn login(hub: &HubClient, email: &str, password: &str) -> Result<SessionId
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn statistics_replays_reports_reputation_and_bans() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
