@@ -254,7 +254,13 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 #[allow(dead_code)]
 impl<'a, C: Canvas> Ui<'a, C> {
     /// The face a style is drawn in and the scale it is drawn at, with the atlas in use.
-    fn face_of(&self, style: Style) -> (FaceId, f32) {
+    pub(super) fn face_of(&self, style: Style) -> (FaceId, f32) {
+        // On a touch device small print is the text face (the plan's rule, 3.1).
+        let style = if self.touch && style == Style::Small {
+            Style::Text
+        } else {
+            style
+        };
         let has_text = self.canvas.has_face(FaceId::Text);
         let has_title = self.canvas.has_face(FaceId::Title);
         let (face, part) = theme::face_of(style, has_text, has_title);

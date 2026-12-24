@@ -190,3 +190,11 @@ density: `name.png`, `name@2x.png`, `name@3x.png`, `name@4x.png`), CC-BY-SA 4.0 
 row above says otherwise. The materials' icons (`icons/mat_*.png`, 2026-10-19: an ingot
 a core, a stave a frame, a crystal a catalyst, a cut stone a gem, in the material's
 colour) were drawn by a script of this project the same way (ITEMS.md 6.6).
+
+The pictures of abilities and of the things used with a key (`icons/ab_*.png`, `icons/it_*.png`
+and their masters in `icons/src/`, 2026-12-24) were painted for this project by an image model
+(Google's `gemini-3.1-flash-image`) from the prompts and seeds of `icons/PROMPTS.toml`, with
+the six element pictures (`icons/elem_*.png`, made the same way on 2026-10-19) as references,
+and trimmed, lifted and rimmed by `scripts/art/icons-gen.py` (CONTENT.md 8); the statuses'
+(`icons/status_*.png`) were drawn by that script from the table's paths. All are this project's,
+under the licence of this section; a picture a person draws replaces a master file by file.
