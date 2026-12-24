@@ -73,13 +73,33 @@ pub struct MaterialLook {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CreatureLook {
     pub key: String,
-    pub model: Option<String>,
+    pub frame: String,
+    pub worn: DirectedLook,
     pub icon: Option<String>,
+    /// How large it is drawn (1 as made), and whether it is a thing and no person (a
+    /// dummy: no breath, it rocks when hit).
+    pub scale: f32,
+    pub rigid: bool,
+}
+
+/// Who a body without a hub's inventory is drawn as (CONTENT.md 3.2): the look fields of a
+/// creature's row and of a preset's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DirectedLook {
+    /// The key of an official look: a row of `avatars.toml`, or a model of its own in
+    /// `models/creatures/`. `None`: by its body, else its frame.
+    pub model: Option<String>,
+    /// The templates in its right and left hand. Without `holds` it holds the prop of its
+    /// primary, with an empty one nothing; without `off` nothing.
+    pub holds: Option<String>,
+    pub off: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BuildLook {
     pub name: String,
+    pub frame: String,
+    pub worn: DirectedLook,
     pub icon: Option<String>,
 }
 
@@ -122,8 +142,9 @@ pub struct Looks {
     pub builds: Vec<BuildLook>,
     /// The official avatars, at most one per frame (CONTENT.md 3.2).
     pub avatars: Vec<AvatarLook>,
-    /// The keys of every `ability.prop` and `template.model`, in order of first appearance
-    /// (LOOK.md 6.2): a `Look.held` on the wire is an index into this list.
+    /// The keys of every `ability.prop` and `template.model`, in order of first appearance,
+    /// then of every creature's and preset's `model` (LOOK.md 6.2): a `Look.held` on the
+    /// wire is an index into this list, and so is a `Look.body`.
     pub props: Vec<String>,
 }
 
@@ -350,20 +371,29 @@ impl Looks {
             });
         }
         for c in &cf.creature {
-            for (field, value) in [("model", &c.model), ("icon", &c.icon)] {
-                if let Some(v) = value
-                    && !valid_key(v)
-                {
-                    return Err(ContentError::Invalid(format!(
-                        "creature {}: {field} `{v}` is not a key",
-                        c.key
-                    )));
-                }
+            let owner = format!("creature {}", c.key);
+            if let Some(v) = &c.icon
+                && !valid_key(v)
+            {
+                return Err(ContentError::Invalid(format!(
+                    "{owner}: icon `{v}` is not a key"
+                )));
             }
+            if !(c.scale.is_finite() && (0.5..=2.0).contains(&c.scale)) {
+                return Err(ContentError::Invalid(format!(
+                    "{owner}: scale {} is not in 0.5 to 2",
+                    c.scale
+                )));
+            }
+            name_prop(&c.model, &owner)?;
+            let worn = looks.directed(&owner, &c.model, &c.holds, &c.off)?;
             looks.creatures.push(CreatureLook {
                 key: c.key.clone(),
-                model: c.model.clone(),
+                frame: c.frame.clone(),
+                worn,
                 icon: c.icon.clone(),
+                scale: c.scale,
+                rigid: c.rigid,
             });
         }
         for b in &bf.build {
@@ -375,8 +405,13 @@ impl Looks {
                     b.name
                 )));
             }
+            let owner = format!("build {}", b.name);
+            name_prop(&b.model, &owner)?;
+            let worn = looks.directed(&owner, &b.model, &b.holds, &b.off)?;
             looks.builds.push(BuildLook {
                 name: b.name.clone(),
+                frame: b.frame.clone(),
+                worn,
                 icon: b.icon.clone(),
             });
         }
@@ -442,6 +477,34 @@ impl Looks {
         }
         looks.props = props;
         Ok(looks)
+    }
+
+    /// The look fields of a creature's or a preset's row, its hands' templates checked.
+    fn directed(
+        &self,
+        owner: &str,
+        model: &Option<String>,
+        holds: &Option<String>,
+        off: &Option<String>,
+    ) -> Result<DirectedLook, ContentError> {
+        for (hand, key) in [("holds", holds), ("off", off)] {
+            if let Some(key) = key
+                && !key.is_empty()
+                && !self
+                    .templates
+                    .iter()
+                    .any(|t| &t.key == key && t.model.is_some() && t.kind != "armour")
+            {
+                return Err(ContentError::Invalid(format!(
+                    "{owner}: {hand} `{key}` is no template with a prop"
+                )));
+            }
+        }
+        Ok(DirectedLook {
+            model: model.clone(),
+            holds: holds.clone(),
+            off: off.clone(),
+        })
     }
 
     /// The index of a prop key in the list a zone sends; `NONE` for a key it has not.
@@ -592,6 +655,54 @@ tint = [0.8, 0.8, 0.85]
         assert_eq!(looks.templates[0].fit.turn, [0.0, 90.0, 0.0]);
         assert_eq!(looks.materials[0].tint, Some([0.8, 0.8, 0.85]));
         assert_eq!(looks.abilities[2].sound.as_deref(), Some("whoosh"));
+    }
+
+    /// CONTENT.md 3.2: a creature's row and a preset's name who they are drawn as and what
+    /// their hands hold; a template that is none, armour in a hand and a wild scale are
+    /// refused, and so is a field nobody knows.
+    #[test]
+    fn a_creature_and_a_preset_name_their_look() {
+        let creature = |fields: &str| {
+            format!(
+                "[[creature]]\nkey = \"guard\"\nname = \"Guard\"\nframe = \"striker\"\n\
+                 aspects = []\nattributes = {{ str = 5, agi = 5, con = 5, int = 5, spr = 5 }}\n\
+                 health = 10\nprimary = \"hammer\"\nsecondary = \"firebolt\"\nsight = 0\n\
+                 leash = 0\n{fields}"
+            )
+        };
+        let build = "[[build]]\nname = \"wall\"\nblurb = \"\"\nframe = \"colossus\"\n\
+             aspects = []\nattributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }\n\
+             primary = \"hammer\"\nsecondary = \"firebolt\"\n\
+             model = \"ironclad\"\nholds = \"hammer\"\noff = \"shield\"\n";
+        let load = |fields: &str| Looks::load_str(ABILITIES, build, &creature(fields), ITEMS, "");
+        let looks = load(
+            "model = \"guard\"\nholds = \"sword\"\noff = \"shield\"\nscale = 1.3\nrigid = true\n",
+        )
+        .unwrap();
+        let c = &looks.creatures[0];
+        assert_eq!(c.worn.model.as_deref(), Some("guard"));
+        assert_eq!(c.worn.holds.as_deref(), Some("sword"));
+        assert_eq!(c.worn.off.as_deref(), Some("shield"));
+        assert_eq!((c.scale, c.rigid, c.frame.as_str()), (1.3, true, "striker"));
+        assert_eq!(looks.builds[0].worn.model.as_deref(), Some("ironclad"));
+        // After the props, by the same list.
+        assert_eq!(looks.prop_index("guard"), 5);
+        assert_eq!(looks.prop_index("ironclad"), 6);
+        let plain = load("").unwrap();
+        assert_eq!(plain.creatures[0].worn, DirectedLook::default());
+        assert_eq!(
+            (plain.creatures[0].scale, plain.creatures[0].rigid),
+            (1.0, false)
+        );
+        for bad in [
+            "holds = \"spoon\"",
+            "off = \"cuirass\"",
+            "scale = 9.0",
+            "model = \"Not A Key\"",
+            "hat = \"tall\"",
+        ] {
+            assert!(load(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
