@@ -484,3 +484,24 @@ fn a_zone_newly_come_to_is_named_once() {
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner).len(), 1);
 }
+
+#[test]
+fn the_zone_s_own_line_is_a_toast_too_and_is_in_the_log_once() {
+    let mut n = Notices::default();
+    n.echo("full", Tone::Plain, w(W::SaidBagFullText));
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast), [("full".to_string(), 1)]);
+    assert!(
+        n.take_said().is_empty(),
+        "the log has it as the zone said it"
+    );
+    // What the lanes showed is the game's own line in the log, not the zone's word: a
+    // page that shows the zone's answer to its button does not take it for one.
+    let mut chat = crate::menu::Chat::default();
+    let within = std::time::Duration::from_secs(8);
+    chat.told(say(W::NoticeArrive, &[("the", "the Town".into())]));
+    assert_eq!(chat.zone_said(within), None);
+    chat.heard(None, "not now".into(), &[]);
+    chat.told(w(W::UiStallBought).to_string());
+    assert_eq!(chat.zone_said(within), Some("not now"));
+}

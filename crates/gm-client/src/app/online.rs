@@ -692,7 +692,7 @@ impl App {
                     o.squad = entries;
                 }
             }
-            FromZone::OrderRefused(why) => self.toast("order", Tone::Bad, why),
+            FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             FromZone::Loot {
                 encounter,
@@ -773,14 +773,26 @@ impl App {
     /// A line of the game's in the toast lane (CLIENT.md 4.7), by what it is about: the
     /// table's sentence or a server's own, its key caps filled for the hands that play.
     pub(super) fn toast(&mut self, id: &str, tone: Tone, text: impl AsRef<str>) {
+        let text = self.keyed(text.as_ref());
+        log::info!("{text}");
+        self.screens.notices.toast(id, tone, text);
+    }
+
+    /// A sentence with its `{k.action}` key caps filled for the style played, on what
+    /// the hands are on.
+    fn keyed(&self, text: &str) -> String {
         let platform = if self.pointer.fingers.seen {
             Platform::Touch
         } else {
             self.input.platform()
         };
-        let text = crate::words::caps(text.as_ref(), self.style(), platform);
-        log::info!("{text}");
-        self.screens.notices.toast(id, tone, text);
+        crate::words::caps(text, self.style(), platform)
+    }
+
+    /// A refusal in a server's own sentence, as a toast: in the table's words where the
+    /// table has them (`goods::heard`).
+    fn refused(&mut self, id: &str, why: &str) {
+        self.toast(id, Tone::Bad, crate::goods::heard(why));
     }
 
     /// A refusal of the zone's: the window's note, the log, and a toast.
@@ -788,7 +800,7 @@ impl App {
         if let Some(o) = self.online.as_mut() {
             o.respec_note = text.clone();
         }
-        self.toast("refused", Tone::Bad, text);
+        self.refused("refused", &text);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -927,7 +939,7 @@ impl App {
     fn on_report_result(&mut self, result: Result<(), String>) {
         match result {
             Ok(()) => self.toast("report", Tone::Good, w(W::SaidReportSentText)),
-            Err(why) => self.toast("report", Tone::Bad, why),
+            Err(why) => self.refused("report", &why),
         }
     }
 
@@ -1067,7 +1079,7 @@ impl App {
         };
         let (note, tone) = match result {
             Ok(()) => (w(W::SaidBuildSavedText).to_string(), Tone::Good),
-            Err(e) => (e, Tone::Bad),
+            Err(e) => (crate::goods::heard(&e), Tone::Bad),
         };
         o.respec_note = note.clone();
         self.toast("build", tone, note);
@@ -1125,7 +1137,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.bought(hub, listing, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => e,
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
@@ -1144,7 +1156,7 @@ impl App {
             (Some(smithy), Some(hub)) => smithy.bought(hub, &material, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => e,
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
@@ -1162,7 +1174,7 @@ impl App {
             (Some(forge), Some(hub)) => forge.forged(hub, result),
             _ => Some(match result {
                 Ok(_) => w(W::UiStorageTaken).to_string(),
-                Err(e) => e,
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
@@ -1180,7 +1192,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.worn(hub, item, result),
             _ => Some(match result {
                 Ok(()) => w(W::SaidWearDoneText).to_string(),
-                Err(e) => e,
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
@@ -1358,6 +1370,12 @@ impl App {
         });
         log::info!("<{}> {text}", who.as_deref().unwrap_or("zone"));
         let mine = o.client.as_ref().is_some_and(|c| c.my_id == from);
+        if from == 0 {
+            // The zone's own line (an answer, a refusal) is a toast as well, in the
+            // table's words where it has them; the log has it as the zone said it.
+            let said = self.keyed(&crate::goods::heard(&text));
+            self.screens.notices.echo(&said, Tone::Plain, said.as_str());
+        }
         let shown = self.screens.chat.heard(who, text, &self.settings.ignored);
         if shown && !mine && from != 0 {
             self.sound.play(crate::sound::synth::Cue::Blip);

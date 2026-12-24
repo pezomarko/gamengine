@@ -1039,7 +1039,7 @@ impl App {
         // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)
         let _card = self.screens.notices.frame(ui, &at, &frame);
         for line in self.screens.notices.take_said() {
-            self.screens.chat.heard(None, line, &[]);
+            self.screens.chat.told(line);
         }
     }
 
