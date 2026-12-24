@@ -567,6 +567,7 @@ The stalls have trades in the words table and no names. These are the names.
 ### Kalinik · a Greek merchant
 - **Where.** The camp's market row. Oil, silk, glass, and mirrors of polished bronze.
 - **Gives.** A mirror, at a price. Twelve jars of oil, at a better one, on the feast when the dead are fed.
+- **Secret.** He has one siphon of the fire that burns on water, which no Greek may sell. He will sell it for a pearl of the reef and a closed mouth.
 - **Says.** "A mirror shows a man what others must put up with. I sell very few." · "Oil for a statue? I have heard stranger. I have not heard it from anyone sober."
 
 ## 10. Perun's Brow
@@ -634,11 +635,12 @@ The stalls have trades in the words table and no names. These are the names.
 ### Ljutovid · the corsair prince of Vala
 - **Where.** The hall in the cleft. He owes nobody an oath, and reminds the sworn of it.
 - **Gives.** Guest-right, which he keeps better than kings do. Captives back, for a price or a favour.
+- **Secret.** His father lies under the hall's threshold stone, laid down with neither oath nor baptism, and knocks in the upper town at night. He has known for six years.
 - **Says.** "I owe nobody an oath. I will do it anyway. See how that sits with you." · "You are a guest. Nothing will happen to you in Vala. Outside it, I promise nothing." · "Your traitor sold a kingdom. I only sell cargo."
 
 ### Miloslav · a Kacic of Vala
 - **Where.** The quay. Cousin to the head of the Kacici in Pomer.
-- **Gives.** Passage along the shore. Three ships for the king, if anybody thinks to ask him properly.
+- **Gives.** Passage along the shore. Three ships for the king, if anybody thinks to ask him properly. The corsairs' reckoning of what is owed on the Stack.
 - **Says.** "Three ships sail under an old duke's name. They are mine. Do not tell my cousin." · "We did not leave the kingdom. It stopped coming down to the sea."
 
 ### Jusuf · the Binder

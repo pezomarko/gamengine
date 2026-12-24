@@ -367,7 +367,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 
 ### QV-S1 · The boundary mark
 *find* · Abbot Dobrovit, the monastery · objective "Find who kept the feast of the stone in the vineyard"
-- **Steps.** A stone with the knot on it stands in a vineyard as a boundary mark. Ask the abbot, the reeve, then Dobrila, the oldest woman in Mlini. The Lasnicici kept its day. They are dead but for one child.
+- **Steps.** A stone with the knot on it stands in a vineyard as a boundary mark. Somebody has been at it by night with pumice: the knot is whole, and the name beside it is half gone. Ask the abbot, the reeve, then Dobrila, the oldest woman in Mlini. The Lasnicici kept its day. They are dead but for one child.
 - **Teaches.** A stone is silent because a custom stopped, not because of an enemy. **Proves.** Knows whose the feast is. **Reward.** None. **Next.** QV-S2.
 - **Said.** "It is a boundary mark. My monks plough round it. Should they not?" · "The quiet one at my hearth. She is all of them that is left."
 
@@ -500,7 +500,7 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 ### QH-S1 · The knock at the Door
 *bargain* · Hvalimir of the Subici, the cutters' village · objective "Get a hearing from the Mountain King"
 - **Steps.** The Dwarf Door trades and does not open. Knock two and one, as the kobolds do (QV-T6), or stand at the market three days with a bare face. Tvrdan hears you. The stone is a pledge, and the price is the promise. He will not say what it was.
-- **Teaches.** The dwarves do not want gold. They want to be remembered rightly. **Proves.** A hearing. **Reward.** None. **Next.** QH-S2.
+- **Teaches.** The dwarves do not want gold. They want to be remembered rightly. **Proves.** A hearing. **Reward.** None. **Next.** QH-S2, QH-J3.
 - **Said.** "They took the stone forty years back and will not say why. Ask. I am tired of asking." · "We cut seven stones. Ask any child of yours who made them. Go on. Ask."
 
 ### QH-S2 · The Seven's half
@@ -529,7 +529,7 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 
 ### QH-S6 · The stone comes home
 *escort* · Tvrdan, the Dwarf Door · objective "Bring Klukas's stone back to the Lying Columns"
-- **Steps.** He gives it back on an ox-cart. Walk it down the cart road to the Lying Columns. The ridge's bowmen shoot at the ox, as they do. Stand between. Set the stone. It speaks when the cart is unhitched.
+- **Steps.** He gives it back on an ox-cart. Walk it down the cart road to the Lying Columns. The ridge's slingers stone the ox, as they do. Stand between. Set the stone. It speaks when the cart is unhitched.
 - **Teaches.** Shielding something that cannot shield itself. **Proves.** Klukas's stone speaks, for everyone. For this character, a stone. **Reward.** Standing: the Stonefolk. **Next.** QH-J1.
 - **Said.** "The price is paid. Take your stone. Mind the ox." · "It is where it stood. And it has our name on it now, which it should always have had."
 
@@ -547,18 +547,24 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 - **Teaches.** The Stonefolk judge their own, and are watched doing it. **Proves.** A choice the dwarves remember. **Reward.** Standing: the Stonefolk, if he was brought. **Next.** None.
 - **Said.** "I sold powder to anybody. I know what I am. Take me in or turn your back." · "He came back on his own feet? Then I must hear him. Curse you for it."
 
+### QH-J3 · To three falls
+*fight* · Tvrdan, the hall behind the Door · objective "Stand a bout of three falls with the Mountain King"
+- **Steps.** After the hearing (QH-S1). Whoever thinks the price too high may say so in the dwarves' way: alone, with no squad and no mender (Tvrdan's bout, BOSSES.md). He names each blow before he makes it. Parry the hammer when he names it. Brace when he lowers his head. Three falls end it, yours or his. He does not strike one who is down.
+- **Teaches.** The guard against a blow that is named, with nobody else to lean on. **Proves.** A fair hearing. Win or lose, the dwarves count it as respect, and Tvrdan speaks to this character by name. **Reward.** A drink, if he went down three times. Nothing off the price. **Next.** None.
+- **Said.** "Too high, you say. Say it with your feet, then. I will name each blow." · "Nothing off the price. It was never coin. Sit down and drink with me."
+
 ### The hills' troubles
 
 ### QH-T1 · Eleven under the heap
 *hold* · Kosmat the master cutter, Klesari · objective "Hold the thing on the spoil heap while the cutters dig"
 - **Steps.** Eleven men lie under the White Face's spoil heap, and a thing of stone stands on it. Keep its blows on you while the cutters dig, a long count. Carry the last man down to the churchyard. Then it lies down.
-- **Teaches.** Holding without killing. **Proves.** The eleven are buried, and the heap is quiet. **Reward.** A cutter's hammer with eleven notches. **Next.** QH-F1.
+- **Teaches.** Holding without killing. **Proves.** The eleven are buried, and the heap is quiet. **Reward.** A cutter's hammer with eleven notches. **Next.** QH-F1, QH-T8.
 - **Said.** "Eleven of mine are under that heap. Dig them out and it will lie down." · "Eleven graves. It has not moved since. It only wanted them out."
 
 ### QH-T2 · They aim at the ox
 *escort* · Dragoslav the carter, the cart road · objective "Walk the cart from Klesari to the turn"
-- **Steps.** One cart, one ox, a mile of road under the ridge. The bowmen shoot at the ox from marked places. Stand in the arrows' way with a shield up, or send the squad up to the rocks to spoil their aim.
-- **Teaches.** Lanes of arrows, and standing in one on purpose. **Proves.** Cart forty-one gets through. **Reward.** 1 silver, and a ride whenever one is wanted. **Next.** QH-T3.
+- **Steps.** One cart, one ox, a mile of road under the ridge. The Horde's slingers stone the ox from the Lying Columns, down marked lanes. Stand in the stones' way with a shield up, or send the squad up round the rocks to scatter them.
+- **Teaches.** The slinger's answer. Lanes of shot, and standing in one on purpose. **Proves.** Cart forty-one gets through. **Reward.** 1 silver, and a ride whenever one is wanted. **Next.** QH-T3.
 - **Said.** "They do not aim at me. They aim at the ox. Walk on her left." · "Forty-one. Let him count that from his stocks."
 
 ### QH-T3 · Where the drummer stands
@@ -590,6 +596,12 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 - **Steps.** He will send nine sons to the king if the village that calls them a div's get will say otherwise in public. Speak for them at the moot. The cutters ask for an oath on it. Swear beside the family, as the twelfth.
 - **Teaches.** An oath lent to somebody the village fears. **Proves.** Nine tall sons in the line at Gvozd. **Reward.** Standing: the highland farms. **Next.** GV-R2.
 - **Said.** "They sell us no bread and call us short kin. Then they want our sons. Speak for us." · "Sworn like you. I said so. Now the stone has heard somebody else say it."
+
+### QH-T8 · Quiet
+*find, bargain* · Kosmat the master cutter, Klesari · objective "Find the powder-master a proving ground off the ribs"
+- **Steps.** The hills shake when a pipe is proved, and something under them keeps count (Kamenjar, BOSSES.md). Walk the slopes with Draga and a cutter's hammer. Strike the ground where she says: over bone it rings hollow. The mill yard rings hollow, and so does the turn of the cart road. The tall family's high pasture rings dead. Ask Stanislav for it. Mlat moves his proving there, and the cutters split the deep faces with wedges and water. Then go down the red cut and say so to the wall that breathes.
+- **Teaches.** A dragon's due can be a thing left undone. Sounding the ground: hollow means bone. **Proves.** A quiet season is promised: Kamenjar yields to this character without a fight to the end. **Reward.** None. The deep faces are worked again. **Next.** None.
+- **Said.** "The hills move each time he proves a pipe. Something under us is keeping count." · "Wedges and water, as my grandfather split it. Slower. The hills have not moved since."
 
 ### The rib (the Mudflood in the Quarry Hills)
 
@@ -739,7 +751,7 @@ Open to whoever has walked one stone's line. No stone. The Pen, and the older wa
 
 ### MI-H2 · The watchword
 *read* · Vladislav the apprentice, the north gate of Mirine · objective "Learn tonight's watchword of the dead garrison"
-- **Steps.** By night the legion's dead challenge at the gate. A sentry scratched the week's seven words inside the arch eight hundred years ago. Work out which night it is by their count, read the word, and say it to the first rank.
+- **Steps.** By night the legion's dead challenge at the gate. A sentry scratched the week's seven words inside the arch five hundred years ago. Work out which night it is by their count, read the word, and say it to the first rank.
 - **Teaches.** The dead garrison keeps its rules, and can be passed by them. **Proves.** The watchword: the High Street by night without a fight. **Reward.** None. **Next.** MI-H3.
 - **Said.** "They ask for a word. I have never dared answer. It is cut inside the arch." · "They let you through? Then they are still soldiers. That is almost a comfort."
 
@@ -868,7 +880,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 ### PB-K1 · Nine banks
 *hear* · Vojnomir's ghost, the far shoulder of the Brow · objective "Hear from the duke's ghost how the Ring is entered"
 - **Steps.** He broke it once. Walk the shoulder with him, in sight of the Ring. Nine banks, a drum on each, a gate that only a beast can break, a giant who throws from the second bank. He names what he would do differently.
-- **Teaches.** The Ring's order, before it is met. **Proves.** Knows the way in. **Reward.** None. **Next.** PB-K2.
+- **Teaches.** The Ring's order, before it is met. **Proves.** Knows the way in. **Reward.** None. **Next.** PB-K2, PB-K5.
 - **Said.** "Nine banks. Nine drums. I silenced four. I have had time to regret the other five." · "That is all I know. I took one thing out of there. Ask me for it some day."
 
 ### PB-K2 · The Breaker's tent
@@ -879,7 +891,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 
 ### PB-K3 · Three standards
 *fight* · Desimir of the Gusici, his hall in Pomer · objective "Bring a tudun's horse-tail standard to Pomer"
-- **Steps.** Three governors hold the nine banks: Goras, Kilgar and Kraghak (the Tuduns, BOSSES.md). Silence the drums of one's banks and put him down. Kilgar's wolves do not rise for one who has the Shepherd's leave. Hang the standard in the hall.
+- **Steps.** Three governors hold the nine banks: Goras, Kilgar and Kraghak (the Tuduns, BOSSES.md). Silence the drums of one's banks and put him down. For one who has the Shepherd's leave, the old man's own wolves hold Kilgar's pack off. Hang the standard in the hall.
 - **Teaches.** Drums first. **Proves.** Up to three standards, counted on the wall for the whole server. **Reward.** By their table. **Next.** PB-K4.
 - **Said.** "My fathers kept that pass against them. Bring me one tail. One will do." · "One tail. Hang it low. Let the envoy walk under it."
 
@@ -888,6 +900,12 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 - **Steps.** The Khagan sleeps in the Eye since the Seven beat him, and the drums are to wake him. Silence all nine and leave: he sleeps a season more, for everyone. Or wake him, with the drums that are left, and beat him again (the Khagan, BOSSES.md).
 - **Teaches.** His strength is the drums still sounding. **Proves.** A choice. Asleep or beaten, the raids cease for a season. **Reward.** By his table, if woken. **Next.** PB-F1.
 - **Said.** "We beat him once and left him breathing. I have wondered ever since if that was mercy." · "It is quiet in there. Either way, it is quiet. I can stop listening."
+
+### PB-K5 · The wall-breaker
+*choose, fight* · Vojnomir's ghost, the far shoulder of the Brow · objective "Get the Horde's great beast off the gate of the Ring"
+- **Steps.** For twelve, or for every party that is there. It comes before the second bank. The beast that broke the old empire's walls is chained across the outer gate, four chains to four posts, with handlers to goad it (the Behemoth, BOSSES.md). Put down the handlers first. Never stand before the head. Then kill it, which is long. Or cut the two rear chains and turn it with fire: it goes through the gate of the first bank and away into the hills.
+- **Teaches.** A fight in three bodies. A thing that is used can be turned on those who use it. **Proves.** A choice. The Ring's gate is open for this raid either way. Killed, the Horde digs up another calf. Loosed, they have to catch it first. **Reward.** By its table, if it was killed. None, if it was loosed. **Next.** PB-K3.
+- **Said.** "I killed the beast at their gate. They dug up another. Think of something better." · "Through their own gate. I had three hundred years and did not think of it."
 
 ### The Brow's troubles
 
@@ -900,7 +918,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 ### PB-T2 · The crossroads
 *hold* · Dragovit the krsnik, a shepherd's hut on the lower Brow · objective "Guard the sleeping man until cock-crow"
 - **Steps.** He was born in a caul. Tonight he lies down, and something of him goes out to the crossroads as a white dog to meet a black one. Guard the body in the hut. Then go to the crossroads and help the white dog. Never strike it.
-- **Teaches.** A vampire in beast shape. Who the krsnik is. **Proves.** The lower Brow's graves lie still for a year. **Reward.** His caul-thread: a named thing against the ill look. **Next.** None.
+- **Teaches.** A vampire in beast shape. Who the krsnik is. **Proves.** The lower Brow's graves lie still for a year. **Reward.** His caul-thread: a named thing against the ill look. **Next.** US-T9.
 - **Said.** "I go out at night, and I do not remember all of it. Do not wake me. Whatever comes." · "Did the white one win? I can never tell from the bruises."
 
 ### PB-T3 · One egg a year
@@ -912,7 +930,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 ### PB-T4 · Fair weather for milk
 *choose* · Medivoj the storm-scholar, a cell on the Thunder Stair · objective "Settle Drvar's quarrel with the storm-scholar"
 - **Steps.** He keeps hail off for milk, and Drvar has none this winter. He regrets what follows. Carry him milk from the Vale. Or ask the old priest, who says the weather is nobody's to sell. Or ask him about the School, which he will trade a clear week for.
-- **Teaches.** A man who left the School by the door. **Proves.** A choice. **Reward.** A clear week, or his account of the thirteenth school. **Next.** FC-R1.
+- **Teaches.** A man who left the School by the door. **Proves.** A choice. **Reward.** A clear week, or his account of the thirteenth school. **Next.** PB-T7, FC-R1.
 - **Said.** "Milk, if you have it. If not, I regret what happens to your vines. I truly do." · "I was not kept. I think of the one who was, each time I see my own shadow."
 
 ### PB-T5 · One denar
@@ -926,6 +944,12 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 - **Steps.** With the Court's leave. It throws whoever grabs at it. Stand where it lands, three times, and strike nothing. It lets one hand be put on it. The lady's condition: it carries one rider once a season, and never to a war.
 - **Teaches.** The winged horse's answer. **Proves.** One ride a season, to any land's landmark. **Reward.** That right. **Next.** None.
 - **Said.** "Every hero in your songs had one from us. Every one came with a condition." · "Once a season, and never to a war. Your king asked for it for Gvozd. I said no."
+
+### PB-T7 · The liar at the stone
+*hear, promise* · Medivoj the storm-scholar, a cell on the Thunder Stair · objective "Ask the thunder dragon what he is owed"
+- **Steps.** Medivoj wants to ride the dragon of the Tarn, and the dragon will not carry him. Climb to the black water on a clear day and ask what is owed (Grmalj, BOSSES.md). Stand on rock, apart, and off the ice. He answers: the liar who sits at a stone on the plain, where the earth will not hand him over. No scholar can pay that. Twelve sworn can. Promise it to him, or go down.
+- **Teaches.** What the thunder is owed, and by whom. Where to stand while he speaks. **Proves.** A promise to a dragon. For a season he does not fight one who has made it. Kept at Tuga's stone (FC-R3), it is paid for good. **Reward.** None. Medivoj stops climbing to the Tarn. **Next.** FC-R3.
+- **Said.** "He will not carry me, and he will not say why. Go up and ask what he is owed." · "The liar at the stone. Then it is not mine to pay. I had hoped it was milk."
 
 ### The forehead (the Mudflood on the Brow)
 
@@ -988,7 +1012,7 @@ Open to two stones. No stone. The Purse, and the reef that is a spine.
 ### US-T1 · The Wreckers' Lights
 *learn, fight* · Ljutovid the corsair prince, the hall in the cleft · objective "Put out the false lights on the cliff path"
 - **Steps.** False lights on the cliff bring ships onto the rocks, the prince's among them. The light you walk toward is the wrecker's, and the path to it is netted. Come at each from the dark side and put out the lantern. He is blind without it.
-- **Teaches.** The wrecker's answer. **Proves.** The prince owes a favour, and says so before his hall. **Reward.** A favour of the prince of Vala. **Next.** US-T2.
+- **Teaches.** The wrecker's answer. **Proves.** The prince owes a favour, and says so before his hall. **Reward.** A favour of the prince of Vala. **Next.** US-T2, US-T8.
 - **Said.** "I owe nobody an oath. But I will owe you a favour. See how that sits with you." · "Dark, the whole cliff. Ask me for something. Not today. When it matters."
 
 ### US-T2 · Cargo
@@ -1012,21 +1036,39 @@ Open to two stones. No stone. The Purse, and the reef that is a spine.
 ### US-T5 · Three knots
 *bargain* · Vrana the sea-witch, the hut of wreck-timber · objective "Buy a wind from the sea-witch"
 - **Steps.** She sells wind in a knotted rope and takes no coin. Her price is a true thing she does not know. What the siren said will do. So will what the genie said. Untie one knot at sea for a breeze, two for a wind. Not three.
-- **Teaches.** Some trades are in news. **Proves.** A knotted rope: one fast crossing to the Stack or the Causeway's end. **Reward.** The rope. **Next.** None.
+- **Teaches.** Some trades are in news. **Proves.** A knotted rope: one fast crossing to the Stack or the Causeway's end. **Reward.** The rope. **Next.** US-T7.
 - **Said.** "One knot, a breeze. Two, a wind. Three, you should have bought two." · "That is true, and I did not know it. Take your rope. Mind the third."
 
 ### US-T6 · Where each one goes
 *learn* · Jaga the tavern-wife, Vala · objective "Ride three of the shore's donkeys to where they go"
 - **Steps.** A small grey donkey stands on the road at dusk. Mount it and it grows, and runs. Each goes to one place and no other: one to the roof of Pomer's Bell Tower, one to the Stack, one to the Hanging Bridge. Sit still. Get off when it stops.
-- **Teaches.** The orko's answer. Three ways across the land for one who knows which donkey. **Proves.** Three rides, learned. **Reward.** The rides. **Next.** None.
+- **Teaches.** The orko's answer. Three ways across the land for one who knows which donkey. **Proves.** Three rides, learned. **Reward.** The rides. **Next.** US-T7.
 - **Said.** "Do not strike it and do not jump. It has left men on roofs. It never dropped one." · "The Bell Tower? That is the one with the torn ear. Remember the ear."
+
+### US-T7 · A tenth of the salt
+*carry, bargain* · Miloslav the Kacic, the quay of Vala · objective "Carry the kingdom's tenth of salt up the Stack"
+- **Steps.** The corsairs leave a tenth of every cargo on the Stack and have fair wind for it (Vihor, BOSSES.md). The kingdom boils its salt out of the same sea and has paid nothing since the dukes' fleet. Ask the pan-master of Solila for the tenth sack of a cart. Cross while the watch-fire burns: he is away. The sea-witch's rope will do it (US-T5), or the donkey that goes there (US-T6), or the tithe-boat. Climb by the iron rings with the sack. Carrying, you cannot guard: the squad keeps the wind off. Leave it on the ledge, hold a ring, and wait for him to come home.
+- **Teaches.** A dragon's due is a share, owed by whoever uses what he keeps. Holding on to a fixed thing. **Proves.** The kingdom's tithe is paid for a season: Vihor yields to this character without a fight to the end. **Reward.** Fair wind: one crossing out of Vala that cannot be blown back. **Next.** None.
+- **Said.** "We pay him a tenth, and we sail. Your king pays nothing, and has no ships. Think on it." · "He weighed it? Then you are on his list. It is a better list than most."
+
+### US-T8 · The fourth ship
+*bargain, fight* · Ljutovid the corsair prince, the hall in the cleft · objective "Bring the prince's fourth ship home past the reef's end"
+- **Steps.** After the Wreckers' Lights (US-T1). Three of his ships went down off the Causeway's end, and he means to sail a fourth (the Kraken, BOSSES.md). Ask the Reef-keeper what he saw, if his toll is paid (US-F1): eight arms, four that hold and four that reach. Buy the one thing that burns on water from the Greek merchant at Mirine, who should not sell it. His price is a pearl of the reef and a closed mouth. Then sail. One party works the siphon and says when. Cut the holding arms first. The menders stand on the reef, which does not sink.
+- **Teaches.** A fight for a thing that must not sink. Sea fire burns the ship as well. **Proves.** The prince's fourth ship, afloat. He pays, for once, and does it before his hall. **Reward.** By its table, and 2 silver from the prince. **Next.** None.
+- **Said.** "Three ships. I will not lose a fourth, and I will not order my own to die for it." · "Afloat. I pay what I owe. Tell them in Pomer that you saw me do it."
+
+### US-T9 · The upper town
+*find, choose* · Jaga the tavern-wife, Vala · objective "Find who knocks at night in the upper town of Vala"
+- **Steps.** A guest may ask. Guests are lodged in the lower town for a reason. In the upper town a knock comes after midnight, and whoever opens sickens. Do not open. At cock-crow follow the mist. It goes under the threshold stone of the prince's own hall: his father lies there, laid down with neither oath nor baptism. No steel is drawn in Vala. Ask the prince. He rules that a dead man is no guest, and that a stake is not steel. Stake the grave with hawthorn at noon, and meet the old prince at the door that night. Or leave him, at the son's asking, and the upper town keeps its doors shut.
+- **Teaches.** The vampire's answer, where the grave is somebody's father's. Guest-right has an edge, and the host says where it is. **Proves.** A choice. Staked, the upper town opens its doors after dark. Left, the prince knows what this character knows, and remembers it. **Reward.** None. **Next.** None.
+- **Said.** "Guests sleep in the lower town. Up there nobody opens after dark. Ask me no more." · "He was a hard man alive. Hawthorn, then. Do it at noon. I will hold the stake."
 
 ### The spine (the Mudflood on the Shore)
 
 ### US-F1 · Three stones
 *carry* · the Reef-keeper, the Giant's Causeway · objective "Set three stones back in the Causeway"
 - **Steps.** He is five metres tall, and the storm has shifted three stones he cannot reach under. Carry each along the reef and set it. Something that eats these tunnels comes up under whoever stands still. This is his toll. Paid, he lets the character walk the Causeway, and is not fought.
-- **Teaches.** The Sea Giant's other answer (BOSSES.md). The borer's. **Proves.** The Causeway, to its end. **Reward.** That. **Next.** US-F2.
+- **Teaches.** The Sea Giant's other answer (BOSSES.md). The borer's. **Proves.** The Causeway, to its end. **Reward.** That. **Next.** US-F2, US-T8.
 - **Said.** "Three stones are out since the storm. Set them, and you may walk on my grandfather." · "They sit right. He would not have felt it. He has not felt anything for a while."
 
 ### US-F2 · A long back
@@ -1119,7 +1161,7 @@ Open to two stones. Muhlo's stone, the Witness, and the swallow-hole.
 
 ### PO-T3 · Hold out your tongue
 *promise* · the Serpent King, a flat stone on the Hermit's path · objective "Keep the Serpent King's gift a secret"
-- **Steps.** Move a stone off his path and he offers the mute tongue: to hear what beasts say. Then the harpies are heard naming the nest, the three heads quarrelling, the ox naming the bowman. One condition. Later the miller asks how you knew. Do not say.
+- **Steps.** Move a stone off his path and he offers the mute tongue: to hear what beasts say. Then the harpies are heard naming the nest, the three heads quarrelling, the ox naming the slinger. One condition. Later the miller asks how you knew. Do not say.
 - **Teaches.** A promise kept against a friendly question. **Proves.** The mute tongue, for as long as it is kept secret. Told, the character falls, wakes at the shrine, and has lost it. **Reward.** The gift. **Next.** None.
 - **Said.** "Hold out your tongue. Now you will hear what they say." · "Tell nobody that you have it. The day you tell, you die. That part is not a tale."
 
@@ -1346,7 +1388,7 @@ The King's Road opens on the calendar. Nothing here changes how it ends.
 |---|---|---|
 | Svacici | Zelimir | PM-K1; the king's own (FC-R3, GV-C1, GV-R3 to R5) |
 | Subici | Hvalimir | QH-S1, QV-T1 (the estate's runaways); Domavit: PM-C1 |
-| Kacici | Vojmir | US-H1, US-H5, US-T4 |
+| Kacici | Vojmir; Miloslav of Vala | US-H1, US-H5, US-T4, US-T7 |
 | Gusici | Desimir | PB-S1, PB-K3 |
 | Mogorovici | Mratin; Ban Branigoj | PM-C2, GV-R1, GV-R2, GV-R6 |
 | Lapcani | Budislav; Klaudija | PM-K4, PO-H4, GV-C2 |
@@ -1377,12 +1419,12 @@ The old list counts the Karinjani and the Lapcani as one line, which makes twelv
 |---|---|---|
 | Pomer | court 7, kindreds 6, liturgies 7, envoys and strangers 6, Arena 4, bodies 16, the Footing 5 | 51 |
 | Queen's Vale | stone 5, Hand 4, troubles 7, the Sleeper 4 | 20 |
-| Quarry Hills | stone 6, judgement 2, troubles 7, the rib 3 | 18 |
+| Quarry Hills | stone 6, judgement 3, troubles 8, the rib 3 | 20 |
 | The Saltmarsh | stone 4, Hand 4, troubles 6, the Sunken Court 3 | 17 |
 | Mirine | Hand 5, troubles 6, the older walls 3 | 14 |
-| Perun's Brow | stone 4, judgement 2, the Ring 4, troubles 6, the forehead 3 | 19 |
-| The Unsworn Shore | Hand 5, troubles 6, the spine 3 | 14 |
+| Perun's Brow | stone 4, judgement 2, the Ring 5, troubles 7, the forehead 3 | 21 |
+| The Unsworn Shore | Hand 5, troubles 9, the spine 3 | 17 |
 | The Ponor | stone 5, Hand 4, troubles 5, the swallow-hole 3 | 17 |
 | The Five Churches | the Watch 3, doors 5, night 4, School and stone 5 | 17 |
 | Gvozd | crown 2, road and mountain 7 | 9 |
-| **All** | | **196** |
+| **All** | | **203** |
