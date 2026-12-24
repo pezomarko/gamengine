@@ -1660,6 +1660,7 @@ dependencies = [
  "gm-model",
  "gm-net",
  "gm-replay",
+ "gm-words",
  "quinn",
  "rayon",
  "sqlx",

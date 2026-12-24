@@ -445,6 +445,8 @@ pub const PIECES: &[&str] = &[
     "focus_ring",
     "seg",
     "seg_on",
+    "seg_paper",
+    "seg_on_paper",
     "step",
     "step_on",
     "step_done",
@@ -462,6 +464,8 @@ pub const PIECES: &[&str] = &[
     "slider_knob",
     "scroll_rail",
     "scroll_knob",
+    "scroll_rail_paper",
+    "scroll_knob_paper",
     // Bars.
     "bar_track",
     "bar_track_paper",

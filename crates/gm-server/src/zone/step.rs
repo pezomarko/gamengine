@@ -1,5 +1,6 @@
 //! The tick (PROTOCOL.md 2): its stages in order, each a method, timed into `Phases`.
 
+use super::words::{W, w};
 use super::*;
 
 impl Run {
@@ -58,9 +59,9 @@ impl Run {
                 continue;
             }
             let wait = if self.director.engaged(id) {
-                Some("the party changes for you when this fight is over")
+                Some(w(W::SaidPartyAfterFightText))
             } else if want != id && self.director.party_engaged(want) {
-                Some("your party is in a fight: you are of it when the fight is over")
+                Some(w(W::SaidPartyAfterTheirFightText))
             } else {
                 None
             };
@@ -81,9 +82,9 @@ impl Run {
                         zone_line(
                             s,
                             if want == id {
-                                "the fight is over: you are on your own now"
+                                w(W::SaidPartyLeftText)
                             } else {
-                                "the fight is over: you are of the party now"
+                                w(W::SaidPartyJoinedText)
                             },
                         );
                     }
@@ -109,7 +110,7 @@ impl Run {
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
-                    s.kick(&format!("no input for {secs} seconds"), 5);
+                    s.kick(w(W::SaidKickedIdleText), 5);
                 }
             }
         }
@@ -138,7 +139,7 @@ impl Run {
                             self.zone.set_ghost(id, false);
                             back.push(id);
                             s.send_control(FromZone::TravelRefused(
-                                "the other zone never claimed you".into(),
+                                w(W::SaidTravelNotTakenText).into(),
                             ));
                         }
                         // The client is gone too: the body leaves and the character goes
