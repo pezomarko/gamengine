@@ -456,7 +456,7 @@ async fn the_audit_is_sound_after_a_starter() {
     let supply = econ.supply().await.unwrap();
     assert_eq!(
         (supply.created, supply.circulating, supply.burned),
-        (160, 160, 0)
+        (8 * PURSE, 8 * PURSE, 0)
     );
     let count = |sql: &'static str| {
         let pool = db.pool().clone();
