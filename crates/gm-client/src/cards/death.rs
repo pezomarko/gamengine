@@ -22,6 +22,8 @@ const KEPT: usize = 12;
 const ACT_SECS: f32 = 2.0;
 /// The picture beside a row, in dots.
 const ICON: f32 = 22.0;
+/// The skull at the card's head: the skin's own size.
+const MARK: f32 = 32.0;
 
 /// What a blow was of, as far as the client saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -382,13 +384,15 @@ fn buttons<C: Canvas>(
 /// Everything over the foot, from the top of `r`. Returns the height.
 fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> f32 {
     let s = ui.scale;
-    let mut y = r.y + super::head(ui, r, "", w(W::DeathTitle));
-    y += ui.words(
-        Style::Text,
-        Ink::Bone,
-        Rect::new(r.x, y, r.w, 0.0),
-        &facts.said,
-    );
+    // The skull beside the title and how it happened.
+    let side = MARK * s;
+    let x = r.x + side + 10.0 * s;
+    let beside = Rect::new(x, r.y, r.x + r.w - x, 0.0);
+    let mut y = r.y + super::head(ui, beside, "", w(W::DeathTitle));
+    let at = Rect::new(beside.x, y, beside.w, 0.0);
+    y += ui.words(Style::Text, Ink::Bone, at, &facts.said);
+    let at = Rect::new(r.x, r.y + ((y - r.y - side) * 0.5).round(), side, side);
+    super::mark(ui, at, "card_dead", Ink::Bad);
     if !facts.rows.is_empty() {
         y = rule(ui, r, y);
         ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathHitsHead));

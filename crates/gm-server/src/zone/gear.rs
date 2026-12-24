@@ -366,14 +366,6 @@ impl Run {
             let cells = slot.locked & !reading.locked;
             opened |= cells & (opens::SECOND | opens::SPELL);
             slot.locked = reading.locked;
-            if cells != 0
-                && let Some(s) = self.sessions.get(&body)
-            {
-                s.send_control(FromZone::ChatFrom {
-                    from: 0,
-                    text: opened_words(cells).into(),
-                });
-            }
         }
         self.zone.set_gear(body, played.0);
         // The kit first, then the stacks: a gun's reserve is the stack of the gun the body
@@ -459,16 +451,5 @@ impl Run {
                 result: result.map(|_| ()),
             });
         }
-    }
-}
-
-/// What a step of the ladder opened (SKILLS.md 5), in words: the chat line of before
-/// `Unlocked`, kept until a client draws that (START.md 6; the names are the screen's).
-fn opened_words(cells: u8) -> &'static str {
-    use gm_core::build::locked;
-    if cells & locked::SPELL != 0 {
-        w(W::SaidEarnedWeaponSkillText)
-    } else {
-        w(W::SaidEarnedSecondText)
     }
 }

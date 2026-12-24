@@ -270,23 +270,19 @@ fn buttons<C: Canvas>(
     action
 }
 
-/// The box and its words, on a strip of wood as the buttons beside it are: the kit's
-/// checkbox writes in bone, which is nothing on paper (`toolkit-asks.md`).
+/// The box and what one says by ticking it.
 fn tick<C: Canvas>(facts: &mut Facts, ui: &mut Ui<'_, C>, row: Rect, live: bool) {
     let s = ui.scale;
     let words = w(W::RiteTick);
-    let wide = (ui.measure(Style::Text, words) + 34.0 * s).min(row.w);
+    let wide = (ui.measure(Style::Text, words) + 22.0 * s).min(row.w);
     let high = super::PLAIN_H * s;
     let y = (row.y + (row.h - high) * 0.5).round();
-    let at = Rect::new(row.x, y, wide.round(), high);
-    ui.plate(at);
-    let room = Rect::new(at.x + 6.0 * s, at.y, at.w - 6.0 * s, at.h);
     let mut ticked = facts.ticked;
-    ui.checkbox(id!("rite.tick"), room, words, &mut ticked);
+    let at = Rect::new(row.x, y, wide.round(), high);
+    ui.checkbox(id!("rite.tick"), at, words, &mut ticked);
     if live {
         facts.ticked = ticked;
     }
-    ui.set_ground(ui::Ground::Paper);
 }
 
 /// Everything over the foot, from the top of `r`. Returns the height.

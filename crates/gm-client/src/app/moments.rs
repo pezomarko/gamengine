@@ -4,12 +4,12 @@
 //! opened is as the zone says it.
 
 use super::*;
-use crate::cards::{self, Blows, CardAction, Rise, Who, death, result, rite, unlock};
+use crate::cards::{self, Blows, CardAction, Rise, Who, death, pay, result, rite, unlock};
 use crate::notice::{Banner, CARD_DEATH, CARD_RESULT, CARD_RITE, Card, Tone};
 use gm_core::build::opens;
 use gm_core::sim::RESPAWN_MS;
 use gm_core::vocab::{DamageType, Status};
-use gm_net::control::{Death, Delivery, Journey, RITE, RiteCard, TrialResult};
+use gm_net::control::{ARRIVAL, Death, Delivery, Journey, RITE, RiteCard, TrialResult};
 use gm_words::{W, find, say, w};
 
 /// How long a pass that opens a cell waits for the word of what sits in it, before the card
@@ -21,6 +21,9 @@ const CALM_SECS: f32 = 2.5;
 /// After a death the own body is still standing in the snapshots that are on their way: it
 /// counts as up again once it was seen down, or this long after.
 const DOWN_SEEN_SECS: f32 = 1.5;
+/// How long what a fight gave is kept for the card of its stage: it is told as the fight
+/// ends, the verdict once the hub has the pass.
+const DROPPED_SECS: f32 = 30.0;
 
 /// The cells of the bar a stage's pass opens (the rite's is the rite's own to tell).
 const CELLS: u8 = opens::SECOND | opens::SPELL;
@@ -38,7 +41,9 @@ pub(super) struct Moments {
     /// The last blows on the own body.
     blows: Blows,
     /// A pass fought alone whose cell is told of next: its banner says both.
-    waits: Option<(TrialResult, f32)>,
+    waits: Option<(result::Facts, f32)>,
+    /// What the last fight gave (its encounter, in words, when).
+    dropped: Option<(String, String, f32)>,
     /// Results that came while another fight went on: their cards come when it is over.
     results: Vec<result::Facts>,
     /// When the own body last struck or was struck.
@@ -119,6 +124,24 @@ impl App {
         self.journey().map_or(&[], |j| j.passed.as_slice())
     }
 
+    /// `FromZone::Journey`, before the HUD takes it: the first stage passes with the first
+    /// blow landed, which is no fight and has no verdict (START.md 5). It is said here, in a
+    /// line; the tracker has the next one.
+    pub(super) fn on_journey_step(&mut self, now: &Journey) {
+        let has = |j: &Journey| j.passed.iter().any(|t| t == ARRIVAL);
+        if self.journey().is_some_and(|was| !has(was)) && has(now) {
+            let said = |field| find("stage", ARRIVAL, field).unwrap_or_default();
+            let banner = Banner::news(said("done"), said("said"));
+            self.screens.notices.banner("result.arrival", banner);
+        }
+    }
+
+    /// `FromZone::Loot`: what a fight gave, in words, for the card of its stage.
+    pub(super) fn fight_gave(&mut self, encounter: &str, list: &str) {
+        let now = self.seconds();
+        self.screens.moments.dropped = Some((encounter.to_string(), list.to_string(), now));
+    }
+
     /// `FromZone::TrialResult`: a stage passed or not, for the first time, is a card; one
     /// passed again is a line. A stage passed alone that opens a cell has nothing to tell of
     /// who did what: it is said by the unlock's banner.
@@ -131,23 +154,27 @@ impl App {
             return;
         };
         let known = self.passed().contains(&r.key);
-        let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
         if r.passed && !r.first {
-            let line = say(W::StagecardTitleDone, &[("stage", name.into())]);
-            let secs = gm_words::num::secs(r.secs.saturating_mul(1000));
+            let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
+            let line = say(W::StagecardAgainDone, &[("stage", name.into())]);
             let id = format!("result.{}", stage.key);
-            self.screens.notices.toast_from(&id, Tone::Good, line, secs);
+            let why = pay::Pay::of(&r, stage, None, None).sentences().join(" ");
+            self.screens.notices.toast_from(&id, Tone::Good, line, why);
             return;
         }
         if !r.passed && known {
             return;
         }
-        if r.passed && r.helpers.is_empty() && stage.opens & CELLS != 0 {
+        let alone = r.passed && r.helpers.is_empty() && stage.opens & CELLS != 0;
+        let Some(facts) = self.result_facts(&r) else {
+            return;
+        };
+        if alone {
             let until = self.seconds() + UNLOCK_WAIT_SECS;
-            self.screens.moments.waits = Some((r, until));
+            self.screens.moments.waits = Some((facts, until));
             return;
         }
-        self.result_card(&r);
+        self.result_card(facts);
     }
 
     /// A role's trial against the Warden (COMPANIONS.md 11): for the bound, and one line. A
@@ -168,29 +195,49 @@ impl App {
         self.screens.notices.toast_from(&id, tone, line, why);
     }
 
-    /// The card of a stage's verdict.
-    fn result_card(&mut self, r: &TrialResult) {
-        let again = self.back_in(&r.key).filter(|_| !r.passed);
-        let Some(o) = &self.online else { return };
-        let Some(pack) = &o.pack else { return };
+    /// What the card of a stage's verdict says.
+    fn result_facts(&self, r: &TrialResult) -> Option<result::Facts> {
+        let o = self.online.as_ref()?;
+        let pack = o.pack.as_ref()?;
+        let trial = pack.trials.iter().find(|t| t.key == r.key);
+        let now = self.seconds();
+        let dropped = self.screens.moments.dropped.as_ref();
+        let dropped = dropped.filter(|(encounter, _, at)| {
+            now - at < DROPPED_SECS && trial.is_some_and(|t| &t.encounter == encounter)
+        });
+        let looks = crate::bag::ItemLooks {
+            manifest: self.content.manifest.as_ref(),
+        };
         let around = result::Around {
             pack,
             passed: self.passed(),
             here: &o.zone_name,
-            again,
+            again: self.back_in(&r.key).filter(|_| !r.passed),
+            dropped: dropped.map(|(_, list, _)| list.as_str()),
+            kit: looks.icon_of(pay::KIT),
+            held: o
+                .bar
+                .iter()
+                .position(|cell| cell.as_deref() == Some(pay::KIT))
+                .and_then(|cell| Some(*o.client.as_ref()?.mover.bar.get(cell)?)),
         };
-        let Some(facts) = result::Facts::of(r, &around) else {
-            return;
-        };
+        result::Facts::of(r, &around)
+    }
+
+    /// The card of a stage's verdict, now or when it is calm.
+    fn result_card(&mut self, facts: result::Facts) {
         if self.calm() {
             self.raise_result(facts);
             return;
         }
         // The squad has gone on into the next fight: the news in a line now (an unlock's
         // banner says it with the skill), the card when there is time to read it.
-        let told = r.passed && self.opens(&r.key) & CELLS != 0;
+        let told = facts.passed && self.opens(&facts.trial) & CELLS != 0;
         if !told {
-            let line = facts.gets.first().unwrap_or(&facts.why).clone();
+            let line = match facts.passed {
+                true => facts.pay.sentences().join(" "),
+                false => facts.why.clone(),
+            };
             self.screens.notices.banner(
                 &format!("result.{}", facts.stage),
                 Banner::news(facts.title.clone(), line),
@@ -218,9 +265,8 @@ impl App {
     }
 
     fn raise_result(&mut self, facts: result::Facts) {
-        let mut said = vec![facts.title.as_str()];
-        said.extend(facts.gets.iter().map(String::as_str));
-        said.push(&facts.why);
+        let pay = facts.pay.sentences().join(" ");
+        let mut said = vec![facts.title.as_str(), &pay, &facts.why];
         said.retain(|line| !line.is_empty());
         let said = said.join(w(W::RulesJoin));
         let id = format!("result.{}", facts.stage);
@@ -251,34 +297,15 @@ impl App {
     /// zone's word on that, and stands where the pay would.
     pub(super) fn on_trial(&mut self, key: &str, name: &str, passed: bool, detail: &str) {
         log::info!("trial {name}: passed {passed}: {detail}");
-        if !passed {
-            return;
-        }
-        let waiting = self.screens.moments.results.iter_mut();
-        if let Some(facts) = waiting
+        let m = &mut self.screens.moments;
+        let waiting = m.waits.iter_mut().map(|(facts, _)| facts);
+        let told = waiting
+            .chain(&mut m.results)
             .chain(self.screens.cards.results())
-            .find(|facts| facts.trial == key && facts.unpaid)
-        {
-            facts.unpaid = false;
-            facts.gets.push(detail.to_string());
-        } else if let Some((r, _)) = &self.screens.moments.waits
-            && r.key == key
-            && self.unpaid(r)
-        {
-            let said = detail.to_string();
-            self.screens
-                .notices
-                .toast(&format!("coin.{key}"), Tone::Plain, said);
+            .find(|facts| facts.trial == key && facts.pay.owed);
+        if let Some(facts) = told.filter(|_| passed) {
+            facts.pay.told(detail);
         }
-    }
-
-    /// The stage pays coin and this first pass of it brought none.
-    fn unpaid(&self, r: &TrialResult) -> bool {
-        self.online
-            .as_ref()
-            .and_then(|o| o.pack.as_ref())
-            .and_then(|pack| pack.stage_of(&r.key))
-            .is_some_and(|(_, stage)| result::unpaid(r, stage))
     }
 
     /// `FromZone::Unlocked`: a pass opened a cell of the kit. On the stage's own card while
@@ -314,13 +341,10 @@ impl App {
         let mut paid = Vec::new();
         if let Some(card) = later {
             card.unlock = Some(facts.clone());
-            paid = card.gets.clone();
+            paid = card.pay.sentences();
         }
         // The pass it came with, if that waited for this word.
-        let waited = m.waits.take_if(|(r, _)| {
-            pack.stage_of(&r.key)
-                .is_some_and(|(_, passed)| passed.key == stage)
-        });
+        let waited = m.waits.take_if(|(pass, _)| pass.stage == stage);
         let trial = pack
             .stages
             .iter()
@@ -328,7 +352,7 @@ impl App {
             .map_or("", |s| s.trial.as_str());
         let sentence = |text: &str| say(W::StagecardGetsText, &[("text", text.into())]);
         let mut done = vec![sentence(find("stage", stage, "done").unwrap_or_default())];
-        done.extend(waited.iter().flat_map(|(r, _)| result::paid(r.reward)));
+        done.extend(waited.iter().flat_map(|(pass, _)| pass.pay.sentences()));
         done.extend(paid);
         let next = result::next_stage(pack, self.passed(), trial, &o.zone_name)
             .map(|(name, _)| say(W::StagecardNext, &[("stage", name.as_str().into())]))
@@ -748,13 +772,13 @@ impl App {
                 self.screens.moments.blows.acting(e.id, e.acting - 1, now);
             }
         }
-        if let Some((r, _)) = self
+        if let Some((facts, _)) = self
             .screens
             .moments
             .waits
             .take_if(|(_, until)| now >= *until)
         {
-            self.result_card(&r);
+            self.result_card(facts);
         }
         if !self.screens.moments.results.is_empty() && self.calm() {
             for facts in std::mem::take(&mut self.screens.moments.results) {

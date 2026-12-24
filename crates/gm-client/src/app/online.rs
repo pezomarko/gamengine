@@ -746,6 +746,7 @@ impl App {
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {
+                self.on_journey_step(&journey);
                 self.on_journey(&journey);
                 self.hud_journey(journey)
             }
@@ -933,6 +934,7 @@ impl App {
                 ],
             ),
         };
+        self.fight_gave(&encounter, &text);
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
     }
 
@@ -1071,9 +1073,7 @@ impl App {
             if let Some(c) = &mut o.client {
                 // The zone's body kept each cooldown with its ability (MATRIX.md 25.1):
                 // so does the prediction, as when what is worn changes.
-                let was = c.sheet.kit.clone();
-                c.set_sheet(sheet);
-                c.mover.rearm(&was, &c.sheet, c.tick);
+                c.rearm(sheet);
             }
             o.build_name = name;
             o.respec_note = format!("now {}", o.build_name);
@@ -1101,9 +1101,7 @@ impl App {
         }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
-            let was = c.sheet.kit.clone();
-            c.set_sheet(sheet);
-            c.mover.rearm(&was, &c.sheet, c.tick);
+            c.rearm(sheet);
             let name = |i: Option<u8>| {
                 i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
                     .map(|a| a.name.clone())

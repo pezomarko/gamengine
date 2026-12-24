@@ -2,7 +2,7 @@
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
 use gm_core::vocab::{DamageType, Mode, Status};
-use gm_net::control::{Advice, Helper, TrialFailure, TrialResult};
+use gm_net::control::{Advice, Helper, PartMix, TrialFailure, TrialResult};
 use gm_words::{W, lint, w};
 
 use super::death::{Blows, By, Rise, Row, Who};
@@ -64,6 +64,15 @@ fn result(key: &str, passed: bool) -> TrialResult {
         first: passed,
         secs: 35,
         own_part: if passed { 410 } else { 0 },
+        mix: if passed {
+            PartMix {
+                fought: 700,
+                guarded: 300,
+                ..PartMix::default()
+            }
+        } else {
+            PartMix::default()
+        },
         last_blow: false,
         party_deaths: 0,
         helpers: vec![
@@ -91,6 +100,9 @@ fn facts(pack: &ContentPack, r: &TrialResult, again: Option<u32>) -> result::Fac
         passed: &passed,
         here: "dungeon",
         again,
+        dropped: None,
+        kit: Some("item/kit".to_string()),
+        held: Some(3),
     };
     result::Facts::of(r, &around).expect("a stage's verdict")
 }
@@ -454,9 +466,10 @@ fn a_stage_that_asks_nothing_shows_no_part_and_no_rule() {
     assert_eq!(facts(&pack, &by_blow, None).why, w(W::StagecardBlowCounts));
 }
 
-/// What was paid is what the zone says was paid; nothing is said in words, never as a 0.
+/// Every pass says what it paid, in the zone's numbers, or why it paid nothing: a player is
+/// never left to look into the purse.
 #[test]
-fn the_pay_is_the_zone_s_word_and_nothing_is_no_number() {
+fn every_pass_says_what_it_paid_or_why_not() {
     let pack = pack();
     let mut hall = result("hall", true);
     hall.reward = Reward {
@@ -464,27 +477,103 @@ fn the_pay_is_the_zone_s_word_and_nothing_is_no_number() {
         kits: 3,
         ammo: true,
     };
+    let said = |r: &TrialResult| facts(&pack, r, None).pay.sentences();
     assert_eq!(
-        facts(&pack, &hall, None).gets,
+        said(&hall),
         [
-            "You get 2 silver, Bandage \u{d7}3.",
+            "You get 2 silver and 3 bandages.",
             "Your shot is full again."
         ]
     );
-    // A pass that pays nothing and opens no cell says where it leads.
+    // One bandage was missing of the three; then none was.
+    hall.reward = Reward {
+        coin: 2,
+        kits: 1,
+        ammo: false,
+    };
+    assert_eq!(said(&hall), ["You get 2 silver and 1 bandage."]);
+    hall.reward.kits = 0;
+    assert_eq!(
+        said(&hall),
+        ["You get 2 silver.", "Your bandages were full already."]
+    );
+    let stage = pack.stage_of("hall").expect("a stage").1;
+    let unknown = pay::Pay::of(&hall, stage, None, None).sentences();
+    assert_eq!(unknown[1], w(W::StagecardKitsNone));
+    // The account's coin went to its other character: the zone's sentence comes next.
+    hall.reward = Reward {
+        coin: 0,
+        kits: 3,
+        ammo: false,
+    };
+    let mut elsewhere = facts(&pack, &hall, None).pay;
+    assert!(elsewhere.owed);
+    elsewhere.told("The coin for this went to Brann: a stage pays an account once.");
+    assert!(!elsewhere.owed);
+    assert_eq!(
+        elsewhere.sentences(),
+        [
+            "You get 3 bandages.",
+            "The coin for this went to Brann: a stage pays an account once."
+        ]
+    );
+    // A stage that pays nothing says so, and where it leads or what it opened.
     let warden = facts(&pack, &result("warden", true), None);
-    assert_eq!(warden.gets, ["The Rite may be performed."]);
-    assert!(!warden.unpaid);
-    // A first pass of a stage that pays, and none came: the zone's sentence is waited for.
-    hall.reward = Reward::default();
-    let unpaid = facts(&pack, &hall, None);
-    assert!(unpaid.unpaid);
-    for (_, body) in every_card(&pack) {
-        let Body::Result(f) = body else { continue };
-        for line in &f.gets {
-            assert!(!line.contains(" 0 ") && !line.contains("No coin"), "{line}");
+    assert_eq!(warden.gives, "The Rite may be performed.");
+    assert_eq!(warden.pay.sentences(), ["This stage pays no coin."]);
+    // Unless the fight itself gave some.
+    let stage = pack.stage_of("warden").expect("a stage").1;
+    let pay = pay::Pay::of(
+        &result("warden", true),
+        stage,
+        Some("Iron and 2 silver"),
+        None,
+    );
+    assert_eq!(pay.sentences(), ["From the fight: Iron and 2 silver."]);
+    // Again: nothing, and why.
+    let mut again = result("yard", true);
+    again.first = false;
+    let stage = pack.stage_of("yard").expect("a stage").1;
+    assert_eq!(
+        pay::Pay::of(&again, stage, None, None).sentences(),
+        ["Passed before, so it pays nothing."]
+    );
+    // Whatever the stage and whatever the zone paid of it: never silence, never a 0.
+    for stage in &pack.stages {
+        for reward in [stage.reward, Reward::default()] {
+            let mut r = result(&stage.trial, true);
+            r.reward = reward;
+            let pay = facts(&pack, &r, None).pay;
+            let said = pay.sentences();
+            assert!(pay.owed || !said.is_empty(), "{}", stage.key);
+            for line in said {
+                assert!(!line.contains(" 0 "), "{line}");
+                let found = lint::drawn(&line, &lint::shipped());
+                assert!(found.is_empty(), "{line:?}: {found:?}");
+            }
         }
     }
+}
+
+/// What the own part was made of, behind "Who did what": a tank and a healer find their work
+/// in it.
+#[test]
+fn the_own_work_is_named_by_what_it_was() {
+    let pack = pack();
+    let mut r = result("gate", true);
+    r.mix = PartMix {
+        fought: 200,
+        guarded: 0,
+        mended: 750,
+        helped: 50,
+    };
+    let f = facts(&pack, &r, None);
+    assert_eq!(
+        f.mix,
+        "Your own work: Healing 75% \u{b7} Fighting 20% \u{b7} Helping 5%"
+    );
+    r.mix = PartMix::default();
+    assert_eq!(facts(&pack, &r, None).mix, "");
 }
 
 #[test]
@@ -493,17 +582,14 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let f = facts(&pack, &result("gate", false), Some(600));
     assert_eq!(f.title, "The Gate: not yet");
     assert_eq!(f.why, w(W::StagecardNotCounted));
-    assert_eq!(f.how.len(), 4, "{:?}", f.how);
+    assert_eq!(f.how.len(), 3, "{:?}", f.how);
     assert!(!f.soon, "ten minutes are not waited for");
     assert!(facts(&pack, &result("yard", false), Some(5)).soon);
     assert_eq!(f.how[0], w(W::StagecardNotCountedHow));
-    assert!(
-        f.how[1].contains("1%"),
-        "the trial's own number: {}",
-        f.how[1]
-    );
-    assert!(f.how[2].contains("10 min"), "{}", f.how[2]);
-    assert!(f.next.is_none() && f.gets.is_empty());
+    assert!(f.how[1].contains("10 min"), "{}", f.how[1]);
+    // The trial's threshold is a rule's number and no sentence to a player.
+    assert!(!f.how.iter().any(|line| line.contains('%')), "{:?}", f.how);
+    assert!(f.next.is_none() && f.pay == pay::Pay::default());
     // Every way a trial can fail has a sentence a player may read.
     use gm_net::control::RoleLens;
     let mut all = vec![

@@ -1660,6 +1660,7 @@ do_2 = "Speak to the Sparring Master in the Yard."
 teaches = "Moving, looking, your attack and your body skill"
 gives = "A weapon, clothes and bandages"
 done = "You have arrived"
+said = "That was your first blow. The Sparring Master is next."
 
 [stage.yard]
 name = "The Yard"
@@ -1903,7 +1904,6 @@ text = "That cell is locked. It opens at {stage}."
 # Drawn as:   [icon]  title
 #                     line      (= the ability's own `line` from abilities.toml words)
 #                     foot
-# Replaces gm-server zone/gear.rs:417-421 ("You have earned your second move: the right button, or 2.").
 # The words as drawn (cards/unlock.rs, 2026-12-24): `over` is the red line over the ability's
 # name, whose key stands beside it as a cap and says nothing more; `nothing` stands in for the
 # ability's line where the weapon in hand brings nothing to the cell.
@@ -1943,19 +1943,28 @@ part_of = "Your part of the fight"
 blow = "The last blow"
 blow_of = "Was yours"
 blow_counts = "It counts: the last blow was yours."
-rule = "It takes {need} of your side's work, or the last blow."
 returns = "You can fight it again in {secs}."
 meanwhile = "Go on without it if you like, and come back."
 gets_head = "What you get"
 gets = "You get {list}."
+and = "{a} and {b}"
+kits = { one = "{n} bandage", other = "{n} bandages" }
 shot = "Your shot is full again."
 gets_text = "{text}."
+# Every pass says what it paid; these say why it paid none (cards/pay.rs).
+kits_full = "Your bandages were full already."
+kits_none = "No bandages were added: you had enough, or no room."
+no_coin = "This stage pays no coin."
+again_done = "{stage}: done again"
+again_pays = "Passed before, so it pays nothing."
+dropped = "From the fight: {list}."
 next = "Next: {stage}."
 who = "Who did what"
 back = "Back"
 beside = "Beside you"
 damage = "Damage"
 healing = "Healing"
+mix = "Your own work: {list}"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
@@ -3184,10 +3193,6 @@ text = "This character has no body of its own, so its build cannot change."
 text = "{stage}: your win was not recorded. Fight it again."
 [said.essence_wakes]
 text = "The Essence wakes in your weapon: {ability}."
-[said.earned_weapon_skill]
-text = "You have earned your Weapon skill."
-[said.earned_second]
-text = "You have earned your Second move."
 [said.enter_fight_not_over]
 text = "The fight you left here is not over. Come back when it is."
 [said.place_full]

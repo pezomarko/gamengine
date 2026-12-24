@@ -420,7 +420,7 @@ fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
 /// side. (It comes while one plays: the mockup's 460 dots and 64 were a third of a 1080p
 /// frame's width and a fifth of its height, and two thirds of a 720p one's; the director's
 /// review of 2026-12-24.)
-const BANNER_WIDE: f32 = 300.0;
+pub(super) const BANNER_WIDE: f32 = 300.0;
 const BANNER_ICON: f32 = 40.0;
 
 /// What a banner is laid out from: its parts' sizes in a room of a width.
@@ -549,9 +549,9 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         6.0 * s + p.foot.len() as f32 * line
     };
     let h = 2.0 * pad_y + body_h + foot_h;
-    let sides = (10.0 * s, at.size.0 - 10.0 * s);
     let w = p.inner + 2.0 * pad_x;
-    let r = held(room.x + room.w * 0.5, room.y, w, h, sides.0, sides.1);
+    let middle = at.size.0 * 0.5;
+    let r = held(middle, room.y, w, h, room.x, room.x + room.w);
     ui.paper(r);
     let mut x = r.x + pad_x;
     let top = r.y + pad_y;
@@ -570,7 +570,11 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
             (x + (p.text_w - ui.measure(style, text)) * 0.5).round()
         }
     };
-    let mut y = top + ((body_h - text_h) * 0.5).round();
+    // (A line has its air under its letters: the block of them stands in the middle, not
+    // the block of lines.)
+    let last = if p.lines.is_empty() { p.name } else { p.words };
+    let sink = drop_in(ui, last, ui.line_of(last)).max(0.0);
+    let mut y = top + ((body_h - text_h) * 0.5 + sink).round();
     if !b.over.is_empty() {
         ui.text(p.words, Ink::Gold, mid(ui, p.words, &b.over), y, &b.over);
         y += line;

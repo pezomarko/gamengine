@@ -2,10 +2,11 @@
 //! got, what is next; who did what behind a button. Every number is the zone's
 //! (`TrialResult`).
 
-use gm_core::build::{ContentPack, Reward, StageDef};
-use gm_net::control::{ARRIVAL, RoleLens, TrialFailure, TrialResult};
+use gm_core::build::{ContentPack, StageDef};
+use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult};
 use gm_words::{P, W, count, find, num, say, w};
 
+use super::pay::Pay;
 use super::{CardAction, height, lead, middle, plain, rule, unarmed};
 use crate::id;
 use crate::keys::{self, Action};
@@ -15,9 +16,8 @@ use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
 /// Foes that are back within this can be waited for; for longer the card says so, and that
 /// one may go on (a stage may be passed out of its order: START.md 5).
 const SOON_SECS: u32 = 60;
-
-/// The template a stage's kits are of.
-const KIT: &str = "kit";
+/// The tick at the head of a stage passed, in dots: the skin's own size.
+const MARK: f32 = 32.0;
 
 /// One who fought on the own side: a name, and its shares of the side's damage and healing.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,14 +46,15 @@ pub(crate) struct Facts {
     pub soon: bool,
     /// What the pass opened (told a moment after the verdict).
     pub unlock: Option<super::unlock::Facts>,
-    /// What it paid and what it leads to, a line each.
-    pub gets: Vec<String>,
-    /// The stage pays coin and this first pass brought none: the zone says why right after
-    /// the verdict (`App::on_trial`).
-    pub unpaid: bool,
+    /// What it leads to, for a pass that opens no cell and pays nothing: a sentence.
+    pub gives: String,
+    /// What it paid, and why where it paid none.
+    pub pay: Pay,
     /// The next stage: its name, and what to do there.
     pub next: Option<(String, String)>,
     pub shares: Vec<Share>,
+    /// What the own part was made of, a sentence.
+    pub mix: String,
     /// "Who did what" is unfolded.
     pub open: bool,
 }
@@ -67,6 +68,11 @@ pub(crate) struct Around<'a> {
     pub here: &'a str,
     /// How long until the fight can be had again, in seconds.
     pub again: Option<u32>,
+    /// What the fight itself gave (`FromZone::Loot`), in words.
+    pub dropped: Option<&'a str>,
+    /// The bandage's picture, and how many one had, where that is known.
+    pub kit: Option<String>,
+    pub held: Option<u16>,
 }
 
 /// A per mille as a player reads it.
@@ -106,32 +112,6 @@ pub(crate) fn why_not(failure: TrialFailure) -> String {
         ),
         TrialFailure::Practised => w(W::TrialcardPractised).to_string(),
     }
-}
-
-/// What was paid, a sentence or two; nothing for nothing (whoever asks says that in words).
-pub(crate) fn paid(reward: Reward) -> Vec<String> {
-    let mut list = Vec::new();
-    if reward.coin > 0 {
-        list.push(num::coin(reward.coin.into()));
-    }
-    if reward.kits > 0 {
-        let kit = crate::words::item_name(KIT);
-        list.push(format!("{kit} {}", num::times(reward.kits as u32)));
-    }
-    let mut out = Vec::new();
-    if !list.is_empty() {
-        let list = list.join(", ");
-        out.push(say(W::StagecardGets, &[("list", list.as_str().into())]));
-    }
-    if reward.ammo {
-        out.push(w(W::StagecardShot).to_string());
-    }
-    out
-}
-
-/// A first pass of a stage that pays coin, and none was paid: a stage pays an account once.
-pub(crate) fn unpaid(r: &TrialResult, stage: &StageDef) -> bool {
-    r.passed && r.first && stage.reward.coin > 0 && r.reward.coin == 0
 }
 
 /// The stage after this verdict, by name, and what to do there; nothing when all are done.
@@ -177,6 +157,7 @@ impl Facts {
             title,
             tiles: tiles(r, asks),
             shares: shares(r),
+            mix: mix(r.mix),
             ..Facts::default()
         };
         if r.passed {
@@ -203,13 +184,14 @@ impl Facts {
             };
             self.why = w(why).to_string();
         }
-        self.gets = paid(r.reward);
-        self.unpaid = unpaid(r, stage);
+        self.pay = Pay {
+            kit: around.kit.clone(),
+            ..Pay::of(r, stage, around.dropped, around.held)
+        };
         // A pass that opens no cell and pays nothing still leads somewhere.
-        if self.gets.is_empty() && stage.opens == 0 {
+        if stage.opens == 0 && stage.reward == Default::default() {
             let gives = find("stage", &stage.key, "gives").unwrap_or_default();
-            self.gets
-                .push(say(W::StagecardGetsText, &[("text", gives.into())]));
+            self.gives = say(W::StagecardGetsText, &[("text", gives.into())]);
         }
         self.next = next_stage(around.pack, around.passed, &r.key, around.here);
     }
@@ -217,12 +199,8 @@ impl Facts {
     fn lost(&mut self, r: &TrialResult, around: &Around<'_>) {
         if let Some(failure) = r.failure {
             self.why = why_not(failure);
-            if let TrialFailure::OwnShare { need, .. } = failure {
+            if let TrialFailure::OwnShare { .. } = failure {
                 self.how.push(w(W::StagecardNotCountedHow).to_string());
-                self.how.push(say(
-                    W::StagecardRule,
-                    &[("need", pct(need).as_str().into())],
-                ));
             }
         }
         self.soon = around.again.is_none_or(|secs| secs <= SOON_SECS);
@@ -273,6 +251,27 @@ fn shares(r: &TrialResult) -> Vec<Share> {
             healing: pct(h.healing),
         })
         .collect()
+}
+
+/// What the own part was made of, the most of it first; nothing for one who did nothing.
+fn mix(mix: PartMix) -> String {
+    let mut parts = [
+        (mix.fought, W::StagecardMixFought),
+        (mix.guarded, W::StagecardMixGuarded),
+        (mix.mended, W::StagecardMixMended),
+        (mix.helped, W::StagecardMixHelped),
+    ];
+    parts.sort_by_key(|(per_mille, _)| std::cmp::Reverse(*per_mille));
+    let list: Vec<String> = parts
+        .into_iter()
+        .filter(|(per_mille, _)| *per_mille > 0)
+        .map(|(per_mille, of)| format!("{} {}", w(of), pct(per_mille)))
+        .collect();
+    if list.is_empty() {
+        return String::new();
+    }
+    let list = list.join(w(W::RulesJoin));
+    say(W::StagecardMix, &[("list", list.as_str().into())])
 }
 
 /// Draw the card; its height is the taller of its two faces, so that unfolding who did what
@@ -356,7 +355,19 @@ fn buttons<C: Canvas>(
 /// The head, the facts of the fight and whether it counts. Returns the height.
 fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     let s = ui.scale;
-    let mut y = r.y + super::head(ui, r, &facts.over, &facts.title) + 5.0 * s;
+    let side = MARK * s;
+    let title = Rect::new(r.x, r.y, r.w - side - 6.0 * s, 0.0);
+    let high = super::head(ui, title, &facts.over, &facts.title);
+    if facts.passed {
+        let at = Rect::new(
+            r.x + r.w - side,
+            r.y + ((high - side) * 0.5).round(),
+            side,
+            side,
+        );
+        super::mark(ui, at, "card_done", Ink::Good);
+    }
+    let mut y = r.y + high + 5.0 * s;
     let gap = 6.0 * s;
     let n = facts.tiles.len().max(1) as f32;
     let wide = ((r.w - gap * (n - 1.0)) / n).floor();
@@ -372,17 +383,8 @@ fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     }
     y += high + 5.0 * s;
     if !facts.why.is_empty() {
-        let mut at = Rect::new(r.x, y, r.w, 0.0);
+        let at = Rect::new(r.x, y, r.w, 0.0);
         let ink = if facts.passed { Ink::Good } else { Ink::Bad };
-        if facts.passed {
-            // The skin's tick, at its own size, before the words.
-            let side = 10.0 * s;
-            let green = crate::ui::ink_of(ink, crate::ui::Ground::Paper);
-            ui.canvas
-                .image(r.x, y + 2.0 * s, side, side, "mark_done", green);
-            at.x += side + 5.0 * s;
-            at.w -= side + 5.0 * s;
-        }
         y += ui.words(Style::Text, ink, at, &facts.why);
     }
     y - r.y
@@ -408,7 +410,8 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
         y = rule(ui, r, y);
         y += unlock.draw(ui, Rect::new(r.x, y, r.w, 0.0), f);
     }
-    if !facts.gets.is_empty() {
+    let pays = facts.passed && (!facts.gives.is_empty() || facts.pay != Pay::default());
+    if pays {
         if facts.unlock.is_none() {
             y = rule(ui, r, y);
             ui.text(Style::Text, Ink::Gold, r.x, y, w(W::StagecardGetsHead));
@@ -416,9 +419,10 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
         } else {
             y += 3.0 * s;
         }
-        for gets in &facts.gets {
-            y += line(ui, Ink::Bone, y, gets);
+        if !facts.gives.is_empty() {
+            y += line(ui, Ink::Bone, y, &facts.gives);
         }
+        y += facts.pay.draw(ui, Rect::new(r.x, y, r.w, 0.0));
     }
     if let Some((name, todo)) = &facts.next {
         y = rule(ui, r, y);
@@ -465,6 +469,15 @@ fn table<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, y: f32) -> f32 {
             [&share.name, &share.damage, &share.healing],
         );
         y += row;
+    }
+    if !facts.mix.is_empty() {
+        y = rule(ui, r, y);
+        y += ui.words(
+            Style::Text,
+            Ink::Bone,
+            Rect::new(r.x, y, r.w, 0.0),
+            &facts.mix,
+        );
     }
     y
 }

@@ -19,6 +19,7 @@ use crate::notice::{Card, Frame};
 use crate::ui::{self, Canvas, Ink, Rect, Style, Ui};
 
 pub(crate) mod death;
+pub(crate) mod pay;
 pub(crate) mod result;
 pub(crate) mod rite;
 #[cfg(test)]
@@ -231,6 +232,13 @@ fn head<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, over: &str, title: &str) -> f32 
     };
     ui.text(style, Ink::Bone, r.x, y, title);
     y + ui.line_of(style) - r.y
+}
+
+/// A mark of the skin at a card's head, white in the atlas, in the paper's ink.
+fn mark<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, piece: &str, ink: Ink) {
+    let ink = ui::ink_of(ink, ui::Ground::Paper);
+    ui.canvas.layer(ui::LAYER_INK);
+    ui.canvas.image(at.x, at.y, at.w, at.h, piece, ink);
 }
 
 /// A rule across `r` at `y` with its room over and under it. Returns where what follows

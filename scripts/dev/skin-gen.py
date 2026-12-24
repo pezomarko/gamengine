@@ -138,6 +138,8 @@ GLYPHS = {
     "check": [("stroke", "M4 12.5l5 5L20 6.5", 3.2)],
     "x": [("stroke", "M5 5l14 14M19 5L5 19", 3.0)],
     "chev": [("stroke", "M8 4l8 8-8 8", 3.2)],
+    "skull": [("fill", "M12 2.5a8.5 8.5 0 0 0-5.5 15v3.5h11v-3.5a8.5 8.5 0 0 0-5.5-15z")],
+    "eyes": [("fill", "M8.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"), ("fill", "M15.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z")],
     "pin": [("fill", "M12 1.5l7.5 10.5L12 22.5 4.5 12z")],
     "lock": [("fill", "M5 11h14v10H5z"), ("stroke", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3", 2.4)],
     "star": [("fill", "M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.2-6.4-3.6-6.4 3.6 1.4-7.2-5.3-5 7.2-.9z")],
@@ -194,6 +196,14 @@ def coin(k, face, rim):
     u = k * SS
     for inset, c in ((0, rim), (1, face), (2.8, rim), (3.6, face)):
         d.ellipse([inset * u, inset * u, (12 - inset) * u - 1, (12 - inset) * u - 1], fill=c)
+    return down(img, k)
+
+
+def skull(k):
+    """The own death's mark: a skull, the ground showing through its eyes."""
+    img = canvas(32, 32, k)
+    glyph(GLYPHS["skull"], 32, k, WHITE, into=img)
+    glyph(GLYPHS["eyes"], 32, k, CLEAR, into=img)
     return down(img, k)
 
 
@@ -351,6 +361,9 @@ PIECES = {
     # Marks.
     "lock": (mark("lock", 16, C["off"]), [0, 0, 0, 0]),
     "mark_done": (mark("check", 12, C["good"], 1.0), [0, 0, 0, 0]),
+    # The marks at the head of a card (mockups 08 and 09): white, the client gives the ink.
+    "card_done": (mark("check", 32, WHITE, 2.0), [0, 0, 0, 0]),
+    "card_dead": (skull, [0, 0, 0, 0]),
     "mark_here": (mark("pin", 10, WHITE), [0, 0, 0, 0]),
     "mark_new": (lambda k: disc(k, 12, C["bronze_lo"], C["gold"], GLYPHS["star"], C["bronze_lo"], 2.4), [0, 0, 0, 0]),
     "mark_taken": (lambda k: disc(k, 12, C["foe_lo"], C["bad"], GLYPHS["x"], C["bone"], 3.0), [0, 0, 0, 0]),
