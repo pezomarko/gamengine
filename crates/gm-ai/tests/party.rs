@@ -88,7 +88,8 @@ fn two_humans_of_one_party_are_one_party_to_the_ledger_and_both_are_paid() {
                 .all(|(key, passed, why)| if key == "warden" {
                     !passed && why.contains("last blow")
                 } else {
-                    !passed && why.contains("players in the party")
+                    // (Or for a death in the party, which about one of 24 such fights has.)
+                    !passed && (why.contains("players in the party") || why.contains("died"))
                 }),
             "seed {seed}: {:?}",
             o.trials

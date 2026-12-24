@@ -7,15 +7,16 @@ use std::collections::BTreeMap;
 
 use glam::Vec3;
 use gm_core::build::{Build, Sheet};
+use gm_core::collide::Aabb;
 use gm_core::encounter::{Ledger, Who};
 use gm_core::loot;
 use gm_core::sim::{Driver, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta};
 use gm_core::tick::Tick;
-use gm_core::trace::{CollisionWorld, Hull};
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::trial::{Failure, Standing, judge};
 use gm_core::vocab::EntityId;
 
-use crate::companion::{Companion, Order, Squad};
+use crate::companion::{ARRIVALS, Companion, Order, Squad, beside};
 use crate::creature::Creature;
 use crate::kit::Role;
 use crate::nav::NavGrid;
@@ -215,6 +216,26 @@ pub struct Director {
     pub events: Vec<DirectorEvent>,
 }
 
+/// Where a companion stands up beside a commander at `at` who faces `yaw`: the first of the
+/// arrival places that is free, on a floor and in a straight line from him; else wherever
+/// there is room.
+fn spot_beside(zone: &Zone, world: &dyn CollisionWorld, at: Vec3, yaw: f32) -> Vec3 {
+    ARRIVALS
+        .iter()
+        .map(|p| beside(at, yaw, *p))
+        .filter(|p| world.trace(Hull::Point, at, *p).fraction >= 1.0)
+        .find_map(|p| {
+            let spot = zone.spot_near(world, p, Hull::Player);
+            let there = world.point_contents(Hull::Player, spot) == Contents::Empty
+                && (spot - p).truncate().length() < 1.0
+                && !zone
+                    .players()
+                    .any(|b| b.alive && b.aabb().overlaps(&Aabb::around(spot, Hull::Player)));
+            there.then_some(spot)
+        })
+        .unwrap_or_else(|| zone.spot_near(world, at, Hull::Player))
+}
+
 impl Director {
     /// Build the nav grid from `seeds` and the creature posts, and put the creatures on
     /// their posts. `map` is the map's name (trials name the map they belong to).
@@ -399,15 +420,16 @@ impl Director {
             (c.mover.mv.origin, c.mover.yaw, c.team(), c.party)
         };
         let sheet = Sheet::new(spec.build, &zone.content, team);
-        let spot = zone.spot_near(world, at, Hull::Player);
+        let spot = spot_beside(zone, world, at, yaw);
         let id = zone.add_body(sheet.clone(), spot, yaw, Driver::Mind);
         zone.set_party(id, party);
+        zone.set_commander(id, commander);
         zone.set_hold(id, true);
         self.owners.insert(id, commander);
         self.squads.entry(commander).or_default().push(Member {
             id,
             name: spec.name.clone(),
-            mind: Companion::new(self.seed ^ (id as u64) << 24, &sheet, yaw, slot as u8),
+            mind: Companion::new(self.seed ^ (id as u64) << 24, &sheet, yaw),
             recruit: spec.recruit,
             hire: spec.hire,
             back_at: None,
@@ -636,10 +658,14 @@ impl Director {
                 }
             }
             let mut changed = false;
-            for m in members.iter_mut() {
+            let mut places: Vec<Option<u8>> = members.iter().map(|m| m.mind.place()).collect();
+            for (i, m) in members.iter_mut().enumerate() {
+                // (One that is down has no place.)
+                places[i] = None;
                 if !zone.player(m.id).is_some_and(|p| p.alive) {
                     continue;
                 }
+                let taken: Vec<u8> = places.iter().flatten().copied().collect();
                 let Some(s) = view.senses(zone, m.id, world, nav) else {
                     continue;
                 };
@@ -649,8 +675,10 @@ impl Director {
                     &Squad {
                         commander: commander_body,
                         foes: &party_foes,
+                        taken: &taken,
                     },
                 );
+                places[i] = m.mind.place();
                 frames.push((m.id, input));
                 // An order that ended by itself (its target fell, or was lost) is news to
                 // the commander as much as one it gave.
@@ -1211,7 +1239,7 @@ impl Director {
                 let c = zone.player(owner).expect("checked");
                 (c.mover.mv.origin, c.mover.yaw)
             };
-            let spot = zone.spot_near(world, at, Hull::Player);
+            let spot = spot_beside(zone, world, at, yaw);
             zone.revive(id, spot, yaw, false);
             if let Some(m) = self
                 .squads

@@ -1176,12 +1176,21 @@ part = "Crafting part"
 quality = "Quality {n} of {max}"
 damage = "{kind} damage {pct}"
 taken = "{kind} damage taken {pct}"
-on_hit_every = "{effect} on every blow for {secs}"
-on_hit_one_in = "{effect} one blow in {n} for {secs}"
-effect_on_you = "{effect} lasts {pct} on you"
-effect_on_them = "Your {effect} lasts {pct} on your target"
+other_kind = "Other {kind}"
+on_hit_every = "Every blow leaves the target {effect} for {secs}"
+on_hit_one_in = "One blow in {n} leaves the target {effect} for {secs}"
+effect_on_you = "{effect} on you lasts {pct} less"
+effect_on_them = "{effect} from your blows lasts {pct} longer"
 blow_stamina = "Blows cost {pct} stamina"
 block_stamina = "Blocks cost {pct} stamina"
+work_stamina = "Blows and blocks cost {pct} stamina"
+adds = "Adds {n} to an item's quality"
+made_of = "Made of {list}"
+# a part before it is in anything: what it does on a weapon, and on what is worn
+part_on_hit = "On a weapon: one blow in {n} leaves the target {effect} for {secs}"
+part_worn = "Worn: {effect} on you lasts {pct} less"
+part_weapon = "On a weapon: {effect} from your blows lasts {pct} longer"
+part_stone = "The element stone's effect"
 heals = "Heals {n} health"
 count = "{n} of {max} carried"
 fits_you = "Your hands can use it"
@@ -2099,8 +2108,9 @@ place_locked = "{place} is locked: {reason}"
 no_such_character = "That character no longer exists."
 offline_only = "No game server is set up, so only the offline walk works here."
 
-# the browser page's own words (web/index.html, web/boot.js); a test of gm-tools holds the
-# page to them, with ui.login's
+# the browser page's own words (web/index.html, web/boot.js). The page takes this section,
+# ui.login and ui.login_error by key from the JSON the build writes (docs/WEB.md 5); a test
+# of gm-tools holds every key the page names to this table.
 [ui.web]
 loading = "Loading the game..."
 ended = "The game has ended. Reload the page to play again."
@@ -2112,6 +2122,8 @@ no_connect = "This browser cannot connect to the game. Use a current Chrome or E
 fullscreen = "Fullscreen"
 tap_fullscreen = "Tap here for fullscreen"
 download_failed = "The game did not finish loading. Reload the page."
+stopped = "The game stopped. Reload the page to play again."
+disconnected = "The connection to the game was lost. Reload the page to play again."
 
 # ---------- characters (front.rs:799-849) ----------
 [ui.characters]
@@ -2266,9 +2278,28 @@ essence_line = "Move your Essence into the weapon in your hand for {coin}."
 essence_none = "You have no Essence yet. It wakes at the Rite."
 essence_here = "Your Essence is already in this weapon."
 close = "Close"
+you_have = "You have {coin}"
+asking = "Asking the smith."
+essence_asked = "The smith takes your weapon."
+why_pick = "Pick a part first."
+why_coin = "Not enough coin. It costs {coin} and you have {have}."
+why_wait = "One thing at a time. Wait a moment."
+late_ok = "Bought: {item}."
+late_no = "Not bought: {why}"
 
 [ui.forge]
 title = "Forge"
+what = "What to make"
+yours = "Your parts"
+gem_n = "{layer} {n}"
+asking = "Asking the forge."
+reading = "Seeing what it makes."
+why_empty = "Put parts in the slots first."
+why_coin = "Not enough coin. The fee is {coin} and you have {have}."
+why_wait = "One thing at a time. Wait a moment."
+why_clear = "The slots are empty already."
+late_ok = "Forged. It is in your inventory."
+late_no = "Not forged: {why}"
 pick = "Pick what to make."
 need = "Put a core and a mount in, from your parts on the right."
 makes = "Makes: {item}"
@@ -2393,7 +2424,7 @@ in_party = "Party"
 invites_you = "Invites you"
 asks_trade = "Wants to trade"
 away = "Away"
-elsewhere = "In {the}"
+elsewhere = "Elsewhere"
 gone = "Gone"
 invite = "Invite"
 join = "Join"
@@ -2402,16 +2433,33 @@ remove = "Remove"
 leave = "Leave party"
 trade = "Trade"
 whisper = "Whisper"
+tavern = "Tavern"
 close = "Close"
-kind_player = "Player"
-kind_seller = "Seller"
-kind_companion = "Companion"
+here = "Players here"
+nobody = "Nobody else is here."
+you_lead = "You lead it."
+how_party = "You are in no party. Pick a player and invite them."
+asking = "Waiting for an answer."
+# why a button is off (3.7: what to do, in a sentence)
+why_pick = "Pick a player in the lists first."
+why_wait = "One request a second. Wait a moment."
+why_gone = "{who} is not here now."
+why_member = "{who} is in your party already."
+why_lead_invite = "Only the leader of your party can invite. That is {who}."
+why_lead_remove = "Only the leader of your party can remove someone. That is {who}."
+why_not_member = "{who} is not in your party."
+why_no_invite = "{who} has not invited you to a party."
+why_offline = "You are playing without an account. This needs one."
 
 [ui.trade]
 title = "Trade with {who}"
 you_give = "You give"
 they_give = "{who} gives"
-coin = "Coin"
+coin = "Coin: {coin}"
+coin_none = "Coin: none"
+accepted = "Accepted"
+yours = "Your inventory"
+how = "Pick something and offer it, or drag it across."
 set_coin = "Set coin"
 offer = "Offer"
 take_back = "Take back"
@@ -2423,6 +2471,58 @@ you_accepted = "You accepted. Waiting for {who}."
 left = "{who} is no longer here."
 done = "The trade is done."
 off = "The trade was called off."
+close = "Close"
+# marks on a thing, and what the hub did
+new = "New"
+swapped = "Changed"
+taken = "Taken back"
+worn = "Worn"
+offered = "Offered"
+did_offer = "It is in your offer."
+did_take = "You took it back."
+did_coin = "The coin is in your offer."
+# why a button is off
+why_pick = "Pick something in your inventory first."
+why_worn = "You are wearing it. Take it off first."
+why_offered = "It is in your offer already."
+why_pick_back = "Pick something in your offer first."
+why_coin = "That is more coin than anyone has."
+why_nothing = "Nothing is offered yet."
+why_wait = "One thing at a time. Wait a moment."
+why_stale = "The offer is being read again. Wait a moment."
+
+# ---------- the tavern (people/tavern.rs) ----------
+[ui.tavern]
+title = "Tavern"
+rule = "A hired companion fights for you for twelve hours. The owner can take them back at any time, and no coin is returned."
+for_hire = "For hire"
+nobody = "Nobody is for hire now."
+pick = "Pick a companion to see what they do."
+does = "{role}. {line}"
+price = "{who}, for {coin}"
+hired_times = { one = "Hired {n} time", other = "Hired {n} times" }
+yours = "Your companions"
+none = "You have hired nobody."
+ends = "{time} left"
+ending = "Leaving now"
+self = "Your own character"
+not_listed = "Not for hire. Name a price and others can hire you while you are away."
+listed = "For hire at {coin}, while you are away."
+hire = "Hire"
+dismiss = "Send away"
+list = "Offer for hire"
+withdraw = "Withdraw"
+back = "Back"
+sent_away = "Sent away."
+did_list = "You are for hire while you are away."
+did_withdraw = "You are no longer for hire."
+why_pick = "Pick a companion in the list first."
+why_none = "Nobody is for hire now. Look again later."
+why_no_hire = "You have hired nobody."
+why_pick_hire = "Pick one of your companions first."
+why_price = "Name a price first."
+why_not_listed = "Your character is not for hire."
+why_wait = "One thing at a time. Wait a moment."
 
 
 # ====================== refusals ======================
@@ -2575,6 +2675,8 @@ text = "{item} is already on the bar."                           # economy.rs:15
 text = "Not enough coin. It costs {coin} and you have {have}."   # HubError::Insufficient "not enough coin"
 [said.no_coin_fee]
 text = "Not enough coin for the fee of {coin}."                  # hub_link.rs:347
+[said.no_coin_plain]
+text = "You do not have enough coin."                            # HubError::Insufficient where the price is not known
 [said.sold_out]
 text = "Someone else just bought it."                            # hub_link.rs:278 "it is no longer for sale here"
 [said.price_changed]
@@ -2604,7 +2706,7 @@ text = "{item} takes no {layer}."                                # economy.rs:88
 [said.forge_layer_full]
 text = "{item} has no room for another {layer}."                 # economy.rs:909; smithy.rs:567
 [said.forge_wrong_slot]
-text = "A {layer} does not go in that slot."                     # smithy.rs:577
+text = "That part does not go in that slot."                    # smithy.rs:577
 [said.forge_part_gone]
 text = "A part is no longer in your inventory."                  # hub_link.rs:346
 [said.forge_not_made]
@@ -2689,6 +2791,8 @@ text = "The offer just changed. Wait a moment before accepting."   # HubError::C
 text = "That is not yours to offer."                             # people.rs:266
 [said.hire_own]
 text = "You cannot hire your own character."                     # economy.rs:3780
+[said.hire_gone]
+text = "That character is not for hire any more."                # economy.rs NOT_FOR_HIRE; "the avatar's owner is playing it"
 [said.hired]
 text = "Hired. They join your squad at the next place you enter."    # people.rs:1190
 

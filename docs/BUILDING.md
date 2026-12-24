@@ -23,7 +23,7 @@
 
 ```sh
 scripts/fetch-ericw-tools.sh                                   # pinned ericw-tools into tools/
-cargo run -p gm-tools -- wad make                              # assets/textures/base.wad + palette.lmp
+cargo run -p gm-tools -- wad make                              # assets/textures/base.wad + palette.lmp, from the tiles' pictures
 cargo run -p gm-tools -- map build assets/maps/src/test_room.map
 cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
@@ -69,7 +69,9 @@ file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 | Flag | Effect |
 |---|---|
 | `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`) |
-| `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`) |
+| `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`): for a map that carries its own pixels (`test_room`) |
+| `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
+| `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
 | `--bench N` | render N frames with the camera sweeping, print statistics, exit. Always uncapped and without vsync unless `--present` says otherwise |
 | `--no-vsync` | `AutoNoVsync` (Immediate, else Mailbox) |
 | `--present MODE` | force `fifo`, `relaxed`, `mailbox` or `immediate` |
@@ -845,6 +847,16 @@ committing the `.map`, the `.bsp` and the `.lit` together. A zone and its client
 the same `.bsp` (PROTOCOL.md: the zone's hash of it), so a rebuilt map is deployed to
 servers, native clients and the page at once.
 
+A face's texture is a **tile** (CONTENT.md 15): `assets/textures/textures.toml` lists them
+and `base.wad` holds a stand-in for each, its span in units a side, which is what the
+compilers and TrenchBroom read. `map build` passes `-notex`, so a built map names its
+tiles and carries no pixels; the client draws them from the pack
+(`assets/built/content/world/*.gmt`, made by `gm-tools art build`). A map whose
+`worldspawn` has `"gm_embed_textures" "1"` keeps the stand-ins inside it and is drawn
+from them (`test_room`). After a change to a tile: `scripts/art/build.py textures`,
+`gm-tools wad make`, `gm-tools art build`, and every map that wears it rebuilt (its
+stand-in is in no `.bsp`, but its span is).
+
 CI (`assets` job) holds the committed files to that: `map gen-* --check` (the `.map` is its
 generator's output), `map build` into a scratch directory and `map same --light-drift`
 against the committed `.bsp` and `.lit` (above), and `map check` on every built map.
@@ -977,8 +989,10 @@ Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_p
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
 twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
-one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; no
-spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
+than 32 textures (one array); a texture without pixels in the map that is no tile and no
+older name of `assets/textures/textures.toml`, or whose size in the map is not its tile's
+span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
 or stall grid that a body cannot walk to from the map's first spawn on the nav grid
 (`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
 does not know what a zone will ask of a key.

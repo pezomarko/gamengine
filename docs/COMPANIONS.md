@@ -171,6 +171,42 @@ What the offline fights taught the minds, and what a commander can count on:
   doorway; a mind passes on the side the other body is not on, or the other when a wall is
   there.
 
+### 4.1 Out of the commander's way (2026-12-24)
+
+Seen on the live stack by whoever tried the dungeon first: the lent tank stood right before the
+player and stopped him in the Gate's doorway, and the caster stood at the camera and filled the
+picture. So:
+
+- **The commander walks through its own companions, and they through him** (PROTOCOL.md 7.5).
+  Strangers do not.
+- **With nobody to fight a follower stands at one of these places**, by the way the commander
+  faces (`PLACES` in `gm-ai/src/companion.rs`), in units ahead and to the right:
+
+  | Place | Ahead | Right |
+  |---|---|---|
+  | the first, a tank's if there is one | 60 | -130 |
+  | behind, left and right | -80 | -120, 120 |
+  | the fourth and the fifth | -150 | -170, 170 |
+  | in a passage: along the left wall | -70 | -64 |
+  | in a passage: behind the RPG camera | -290, -360 | -50, 50 |
+
+  None is in the commander's own body, between him and a camera (110 and 240 behind him), on
+  the way right ahead of him, or close enough to a camera's side to fill the picture
+  (`in_the_way`, pinned by a test). The first person sees none of the open's five without
+  turning.
+- It takes the nearest that is free and that he could walk to in a straight line, and **a place
+  in a doorway or a passage only when no other is left**: one with walls on opposite sides less
+  than 224 u apart (the dungeon's openings are 160 and 192).
+- One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
+  the way. A commander who looks round does not make his squad run round him.
+- **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
+  entry and when one is back on its feet.
+
+What they do in a fight is as before, and an order is kept to the letter: a companion told to hold
+a doorway holds it, and its commander walks through. Rejected: fading out whoever stands before
+the camera (it hides the fault from the camera, not from the doorway), and pushing companions
+aside.
+
 ## 5. The command stance and orders
 
 ### 5.1 The stance
@@ -527,36 +563,47 @@ leader who never acts in 8 of 8; let every body through every step in 7 of 8).
    foes are already dead. The last blow still makes any step one's own.
 
 **The measure again, with the rule as decided** (2026-12-24, the same harness, 8 seeds a
-body, on main `a9bb3e4`). Passes of 8, then the median own part (lowest to highest; how often
-the last blow was its own):
+body, on main `b1e54b4`, which has the squad that no longer blocks its commander:
+`gm-server/tests/squad.rs`). Passes of 8, then the median own part (lowest to highest; how
+often the last blow was its own):
 
 | Body | Gate (own 20) | Warden (own 20) |
 |---|---|---|
-| Brute | 8; 43.6% (10.2–57.3; 3) | 8; 32.7% (25.5–36.4; 0) |
-| Soldier | 8; 55.9% (25.3–66.2; 7) | 7 of 7; 37.8% (20.4–44.4; 0) |
-| Thief | 8; 54.6% (43.1–60.0; 5) | 8; 33.9% (21.6–39.7; 0) |
-| Whelp | 8; 19.5% (7.7–26.8; 1) | 8; 19.0% (17.5–19.9; 1) |
-| Sorceress | 8; 15.9% (6.4–33.3; 1) | 7 of 7; 22.8% (6.5–26.5; 1) |
-| Huntress | 8; 4.8% (2.2–17.2; 0) | 8; 7.6% (6.8–8.8; 2) |
-| Veteran | 8; 7.9% (2.5–11.0; 2) | 8; 8.2% (4.5–10.0; 1) |
-| Elder | 7; 4.0% (1.1–6.8; 0) | 8; 7.8% (6.2–10.7; 0) |
+| Brute | 8; 52.0% (38.5–57.7; 4) | 8; 32.2% (16.4–39.6; 0) |
+| Soldier | 8; 55.8% (37.5–62.5; 5) | 7 of 7; 36.6% (32.4–41.9; 0) |
+| Thief | 8; 54.3% (42.0–61.7; 2) | 8; 29.0% (26.1–33.8; 0) |
+| Whelp | 8; 28.7% (17.3–33.2; 4) | 8; 18.5% (17.4–20.6; 3) |
+| Sorceress | 8; 13.0% (4.6–23.5; 1) | 8; 20.2% (12.9–22.5; 3) |
+| Huntress | 8; 4.8% (2.2–7.2; 1) | 7 of 7; 7.2% (6.3–9.3; 1) |
+| Veteran | 7; 2.7% (0.0–8.8; 0) | 8; 7.9% (5.2–10.8; 2) |
+| Elder | **5**; 3.1% (1.4–7.0; 0) | 8; 8.3% (6.6–9.8; 1) |
 
-Every body passes both in at least 7 of 8 (the Elder's one miss at the Gate: 1.1% of her
-party's work and not the last blow; two runs did not reach the Warden's verdict in 900 s). The
-Hall and the Antechamber ask nothing and passed everybody; what the bodies did there is much
-as in the first measure (nothing at all in the Antechamber: the Sorceress in 6 of 8 runs, the
-Veteran in 5, the Huntress and the Elder in 1; the Veteran nothing in 2 Halls).
+The Warden passes everybody. At the Gate the parts of two ranged bodies moved with the new
+squad (the same measure one main earlier, `a9bb3e4`, before that squad: the Veteran 8 of 8
+with a median of 7.9%, the Elder 7 of 8 with 4.0%): the squad reaches the shield-bearer
+sooner, the Gate falls in 14 to 57 s (median 23; 27 before), and the Elder's three lowest
+runs are at 1.4, 1.5 and 1.5% of her party's work, under the 2% asked. At `own = 10` the
+same runs pass every body at the Gate and the Warden in at least 7 of 8 (the Veteran's one
+run with no work at all at the Gate fails at any number). The number is the director's (20,
+decided before this measure); the Elder under this bot is a floor (below).
+
+The Hall and the Antechamber ask nothing and passed everybody. With the new squad the
+bodies do more there than before (no work at all: the Veteran in 2 of 8 Antechambers, the
+Sorceress in 1, the Huntress in 1 Hall; before, the Sorceress in 6 Antechambers and the
+Veteran in 5).
 
 A leader who never acts, with the rule as decided:
 
 - **Standing back** (the Soldier and the Elder, 8 seeds each): 0.0% at the Gate and at the
-  Warden in every run judged (16 and 15): never passed.
+  Warden in every run judged (16 and 13): never passed.
 - **Standing in the fight** (the Soldier, 8 seeds): 0.0% at the Gate, in the Hall and in the
   Antechamber in 8 of 8: the blows aimed at it are no part of one who did nothing. It still
-  dies and wipes its party (81 deaths in 8 runs) and never reached the Warden.
+  dies and wipes its party (103 deaths in 8 runs) and never reached the Warden.
 
-Clear times in these runs, the leader fighting (64 runs): the Gate 16 to 58 s (median 27), the
-Hall 9 to 44 (17), the Antechamber 6 to 31 (11), the Warden 101 to 169 (144).
+Clear times in these runs, the leader fighting (64 runs, main `b1e54b4`): the Gate 14 to 57 s
+(median 23), the Hall 9 to 36 (17), the Antechamber 5 to 18 (10), the Warden 106 to 165 (142).
+With the leader standing back (13 runs): the Warden 153 to 180 (161). One main earlier
+(`a9bb3e4`), the leader fighting: 16 to 58 (27), 9 to 44 (17), 6 to 31 (11), 101 to 169 (144).
 
 **The measure is the bot's play, not a person's.** The raider brain is a melee leader's
 brain: it gives its orders for the first 0.8 s of every fight, plays a kit from range only
