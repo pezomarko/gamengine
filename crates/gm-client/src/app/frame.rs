@@ -297,6 +297,11 @@ impl App {
             if let Some(why) = self.session.zone_ended.take() {
                 self.leave_zone(&why);
             }
+            // On the way in, and back out, the screens are up and so is what they stand in
+            // front of.
+            if self.screens.front_up {
+                return Some(self.backdrop_frame());
+            }
             return Some(camera);
         }
         if self.screens.front_up || self.screens.title.is_some() {

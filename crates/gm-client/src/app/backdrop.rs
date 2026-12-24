@@ -103,7 +103,12 @@ impl App {
         };
         let shot = self.backdrop.shot(view, now).unwrap_or_else(|| Shot {
             eye: self.sim.eye(),
-            yaw: (self.view.bench_yaw0 + BACKDROP_DEG_PER_S * now).rem_euclid(360.0),
+            // (The zone's own map, loaded and its body not here yet: held still.)
+            yaw: if self.online.is_some() {
+                self.sim.yaw
+            } else {
+                (self.view.bench_yaw0 + BACKDROP_DEG_PER_S * now).rem_euclid(360.0)
+            },
             pitch: 0.0,
             zoom: 1.0,
         });

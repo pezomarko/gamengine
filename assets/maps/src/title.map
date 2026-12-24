@@ -1417,7 +1417,7 @@
 {
 "classname" "light"
 "origin" "-118 424 108"
-"light" "270"
+"light" "300"
 "_color" "255 170 90"
 }
 {
@@ -1499,7 +1499,7 @@
 {
 "classname" "light"
 "origin" "118 424 108"
-"light" "270"
+"light" "300"
 "_color" "255 170 90"
 }
 {
@@ -1556,14 +1556,14 @@
 {
 "classname" "light"
 "origin" "0 620 120"
-"light" "330"
-"_color" "255 186 104"
+"light" "270"
+"_color" "255 158 74"
 }
 {
 "classname" "light"
 "origin" "0 780 120"
-"light" "330"
-"_color" "255 186 104"
+"light" "270"
+"_color" "255 158 74"
 }
 {
 "classname" "info_player_start"
