@@ -3,7 +3,7 @@
 //   node scripts/web-run.mjs --url URL [--seconds N] [--screenshot FILE [--at S]] [--software]
 //                            [--chrome BIN] [--size WxH] [--profile DIR] [--cache NAME]
 //                            [--login EMAIL --password PW [--register]] [--click-canvas S]
-//                            [--mobile [WxH@DPR]] [--touch S] [--shots DIR]
+//                            [--mobile [WxH@DPR]] [--touch S] [--throttle N] [--shots DIR]
 // --shots DIR takes a picture of the page whenever its UI script says "shot NAME" (the line
 // `say shot NAME`, printed as "GM-SAY shot NAME") and writes DIR/NAME.png, then prints
 // "web-run: shot NAME". The page does not wait for it: a `sleep` after the line keeps the
@@ -18,9 +18,14 @@
 // --mobile makes the page a phone's (docs/WEB.md 3.5): a touch screen of W by H CSS pixels at
 // DPR device pixels each (a Galaxy S23 held sideways by default: 892x412@2.625, which is
 // 2340 by 1080 device pixels), with the browser's touch emulation. --touch S plays the
-// phone's controls S seconds in, as fingers: the stick on the left held forward for a
-// second and a half, a swipe across the right, a tap on the right; and prints
-// "web-run: touched". The client's report then shows the body moved and the camera turned.
+// phone's controls, S seconds in and once the client has reported, as fingers: the stick on
+// the left pushed forward and held, a swipe across the right over eight frames, the same
+// swipe back within one, a tap on the right. All of it is paced by the frames the page
+// draws, not by the clock. After each part it waits for a report of the client's that
+// began after it, and prints "web-run: stick|swipe|flick GM-STATS ..."; then
+// "web-run: touched", and the run is over (exit 0): the page needs no `seconds`, and
+// --seconds is only the most the run may take.
+// --throttle N slows the page's processor N times (the DevTools protocol's own throttling).
 // Console lines go to stdout as they come. Exit 0 when the page reported GM-DONE, 1 on
 // GM-ERROR, on a timeout, and on anything that goes wrong on the way (the browser is ended
 // and its files removed in every case). Needs Node 22+ (its built-in WebSocket) and a Chromium.
@@ -150,6 +155,8 @@ async function main() {
     ws.send(JSON.stringify({ id, method, params }));
   });
   let verdict = null;
+  // How many reports of the client's have come, and the last of them (`--report`).
+  let reports = 0, lastReport = "";
   ws.addEventListener("message", (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.id && waiting.has(msg.id)) {
@@ -162,6 +169,7 @@ async function main() {
       console.log(line);
       const asked = /^GM-SAY shot ([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/.exec(line);
       if (asked && shotsDir) shotsAsked.push(asked[1]);
+      if (line.startsWith("GM-STATS")) { reports++; lastReport = line; }
       if (line.startsWith("GM-DONE")) verdict ??= 0;
       if (line.startsWith("GM-ERROR")) verdict ??= 1;
     } else if (msg.method === "Runtime.exceptionThrown") {
@@ -200,6 +208,7 @@ async function main() {
     const [width, height] = size.split(",").map(Number);
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   }
+  if (opt("--throttle")) await send("Emulation.setCPUThrottlingRate", { rate: Number(opt("--throttle")) });
   await send("Page.navigate", { url });
   const started = Date.now();
 
@@ -251,23 +260,43 @@ async function main() {
       console.log(`web-run: the login form was filled and sent (the form says: ${said})`);
     }
   }
-  // Fingers, as the browser's touch events: a finger down, moved along a line over a
-  // time, lifted. The browser answers a touch event only once the page has handled it,
-  // which on a software GPU drawing nine frames a second is once a frame: a gesture of
-  // sixty moves took seven seconds there and the swipe never came before the run ended
-  // (2026-10-16). Twelve moves at most, spaced to the gesture's time.
-  const finger = async (id, from, to, ms) => {
-    const point = (x, y) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 });
-    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(from[0], from[1])] });
-    const steps = Math.max(1, Math.min(12, Math.round(ms / 25)));
-    for (let i = 1; i <= steps; i++) {
-      await new Promise((r) => setTimeout(r, ms / steps));
-      const t = i / steps;
-      await send("Input.dispatchTouchEvent", {
-        type: "touchMove", touchPoints: [point(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t)],
+  // So many frames of the page, which are the client's: it draws once in each.
+  const frames = async (n) => {
+    for (let i = 0; i < n; i++) {
+      await send("Runtime.evaluate", {
+        expression: "new Promise((r) => requestAnimationFrame(() => r(0)))", awaitPromise: true,
       });
     }
-    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  // Fingers, as the browser's touch events: a finger down, moved along a line a step a
+  // frame, held for some frames, lifted. The browser answers a touch event some three
+  // frames after it was sent, so nothing waits for the answers until the finger is up:
+  // waiting for each made the gestures' length the frame rate's (a push of 14 events took
+  // 9.4 s at 4 frames a second, and the run was over before the swipe: 2026-12-24).
+  // `steps` 0 sends all of it at once, eight moves between two frames.
+  const finger = async (id, from, to, steps, hold = 0, holdMs = 0) => {
+    const point = (x, y) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 });
+    const sent = [];
+    const touch = (type, touchPoints) => sent.push(send("Input.dispatchTouchEvent", { type, touchPoints }));
+    touch("touchStart", [point(from[0], from[1])]);
+    if (steps) await frames(1);
+    const moves = steps || 8;
+    for (let i = 1; i <= moves; i++) {
+      const t = i / moves;
+      touch("touchMove", [point(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t)]);
+      if (steps) await frames(1);
+    }
+    await Promise.all([frames(hold), new Promise((r) => setTimeout(r, holdMs))]);
+    touch("touchEnd", []);
+    await Promise.all(sent);
+    await frames(1);
+  };
+  // The client's word on what a gesture did: the first report made wholly after it (one
+  // may have been on its way while the finger lifted).
+  const reported = async (what) => {
+    const from = reports;
+    while (reports < from + 2 && !finished) await new Promise((r) => setTimeout(r, 50));
+    console.log(`web-run: ${what} ${lastReport}`);
   };
   let touched = touchAt === undefined;
   const clickAt = opt("--click-canvas");
@@ -297,16 +326,22 @@ async function main() {
         console.log(`web-run: after a click the pointer is held by: ${holder}`);
       }
     }
-    if (!touched && Date.now() - started >= Number(touchAt) * 1000) {
+    if (!touched && reports > 0 && Date.now() - started >= Number(touchAt) * 1000) {
       touched = true;
       const w = mobile ? mobile.width : Number(size.split(",")[0]);
       const h = mobile ? mobile.height : Number(size.split(",")[1]);
-      // The stick: landed at a fifth of the width, pushed up, held.
-      await finger(1, [w * 0.2, h * 0.7], [w * 0.2, h * 0.45], 1500);
-      // The look: a swipe across the right half.
-      await finger(2, [w * 0.6, h * 0.5], [w * 0.9, h * 0.5], 400);
+      // The stick: landed at a fifth of the width, pushed up, held for four frames and a
+      // second at least (a body walks by the clock: at sixty frames a second four are nothing).
+      await finger(1, [w * 0.2, h * 0.7], [w * 0.2, h * 0.45], 4, 4, 1000);
+      await reported("stick");
+      // The look: a swipe across the right half, then back again faster than a frame, as a
+      // phone that hitches gets it.
+      await finger(2, [w * 0.6, h * 0.5], [w * 0.9, h * 0.5], 8);
+      await reported("swipe");
+      await finger(3, [w * 0.9, h * 0.5], [w * 0.6, h * 0.5], 0);
+      await reported("flick");
       // A tap on the right: the primary.
-      await finger(3, [w * 0.75, h * 0.5], [w * 0.75, h * 0.5], 50);
+      await finger(4, [w * 0.75, h * 0.5], [w * 0.75, h * 0.5], 1);
       const seen = (await send("Runtime.evaluate", { expression: `new Promise((resolve) => {
         const c = document.getElementById("gm-canvas");
         if (!c) return resolve("no canvas");
@@ -341,6 +376,7 @@ async function main() {
         return got.join(" ");
       })()`, returnByValue: true })).result?.value;
       console.log(`web-run: keyboard ${typed}`);
+      verdict ??= 0;
     }
     while (shotsAsked.length) {
       const name = shotsAsked.shift();
