@@ -165,6 +165,10 @@ run() { # build name, query flag
   check_max "$(( $(z udp_rx_bytes) / SECS ))" "$MAX_BPS" "$build browser -> zone UDP bytes/s"
   check_max "$(f wasm_memory_bytes)" "$(budget web max_wasm_memory_bytes)" "$build wasm memory bytes"
   check_max "$(f first_frame_ms)" "$(budget web max_first_frame_ms)" "$build ms to the first frame"
+  # The world's tiles (WEB.md 4.1) come in behind the frames: all of the map's by the end.
+  echo "$build art: $(f art_here) of $(f art_wanted) files here ($(f art_hi) of the level above), $(f art_here_bytes) bytes, $(f art_net_bytes) of them over the network"
+  check_min "$(f art_wanted)" 1 "$build files of tiles the arena asked for"
+  check_min "$(f art_here)" "$(f art_wanted)" "$build files of tiles that came"
   if [[ "$SOFTWARE" == 1 ]]; then
     echo "note: $build fps $(f fps) on the software GPU (not gated)"
   else
@@ -222,6 +226,12 @@ phone() {
       echo "FAIL: $4 turned the camera by $by degrees (yaw '$1' then '$2'), not by $3"; status=1
     fi
   }
+  # A phone is never sent the level above the base chain: its art budget is counted
+  # without it (budgets.toml [art], CONTENT.md 15.2).
+  echo "phone art: $(f art_here "$done_line") of $(f art_wanted "$done_line") files, $(f art_net_bytes "$done_line") bytes over the network"
+  check_max "$(f art_hi "$done_line")" 0 "phone: files of the desktop tier (*.hi.gmt)"
+  check_min "$(f art_here "$done_line")" "$(f art_wanted "$done_line")" "phone: files of tiles that came"
+  check_max "$(f art_net_bytes "$done_line")" "$(( 33 * 43696 ))" "phone: bytes of tiles over the network (the whole base tier is this)"
   turned "$(f yaw "$stick")" "$(f yaw "$swipe")" -53 "the swipe"
   turned "$(f yaw "$swipe")" "$(f yaw "$done_line")" 53 "the swipe back within a frame"
   # On the floor plan: the first report may be of a body still landing.
@@ -236,6 +246,32 @@ phone() {
     || { echo "FAIL: the page's keyboard box: ${keyboard:-nothing reported}"; status=1; }
 }
 phone
+
+# The browser's store of tiles (WEB.md 4.1): a second visit with the same profile fetches
+# none. The town, offline, twice.
+art_twice() {
+  local page="http://127.0.0.1:$http/?map=town&seconds=12&gl=1" soft=() visit line
+  [[ "$SOFTWARE" == 1 ]] && soft=(--software)
+  af() { echo "$2" | sed -n "s/.* $1=\([-0-9.,A-Za-z]*\).*/\1/p"; }
+  for visit in first second; do
+    timeout 150 node scripts/web-run.mjs --url "$page" --seconds 40 --profile "$tmp/art-profile" \
+      ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-art-$visit.log" 2>&1 || true
+    line="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-art-$visit.log" | tail -1 || true)"
+    if [[ -z "$line" ]]; then
+      tail -15 "$tmp/browser-art-$visit.log"; echo "FAIL: the $visit visit to the town reported nothing"; status=1; return
+    fi
+    echo "art, $visit visit: $(af art_here "$line") of $(af art_wanted "$line") files, $(af art_here_bytes "$line") bytes, $(af art_net_bytes "$line") over the network; first frame $(af first_frame_ms "$line") ms"
+    check_min "$(af art_wanted "$line")" 1 "$visit visit: files of tiles the town asked for"
+    check_min "$(af art_here "$line")" "$(af art_wanted "$line")" "$visit visit: files of tiles that came"
+    check_max "$(af first_frame_ms "$line")" "$(budget web max_first_frame_ms)" "$visit visit: ms to the town's first frame"
+    if [[ "$visit" == first ]]; then
+      check_min "$(af art_net_bytes "$line")" 1 "first visit: bytes of tiles over the network"
+    else
+      check_max "$(af art_net_bytes "$line")" 0 "second visit: bytes of tiles over the network (the store had them)"
+    fi
+  done
+}
+art_twice
 
 # 5. The whole path through the hub (WEB.md 4, 8).
 hub_run() {

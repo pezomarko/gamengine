@@ -11,7 +11,7 @@ use gm_core::vocab::EntityId;
 
 use crate::companion::Order;
 use crate::fighter::{Engage, Fighter};
-use crate::kit::{KitPlan, Role};
+use crate::kit::{KitPlan, Role, Use};
 use crate::nav::NavGrid;
 use crate::sense::{Body, Senses};
 
@@ -100,6 +100,9 @@ pub fn objectives(nav: &NavGrid, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Ve
 
 pub struct Raider {
     fighter: Fighter,
+    /// The kit the fighter's plan was made of, by its abilities' ids: a kit that changes
+    /// under it (a cell the ladder opened, a weapon put on) is planned again.
+    kit: Vec<u16>,
     /// Creature posts to clear, in order.
     objectives: Vec<Vec3>,
     at: usize,
@@ -111,6 +114,9 @@ pub struct Raider {
     last_order: Tick,
     /// Fight with its own kit after ordering, instead of staying back.
     pub fights: bool,
+    /// Walk into the fight after ordering and do nothing there (for measuring what an
+    /// idle body that is merely hit ends with, START.md 5); `fights` wins.
+    pub stands: bool,
     /// Against two creatures, send the tanks to the second while the rest kill the first
     /// (otherwise everybody on the first).
     pub split: bool,
@@ -122,6 +128,7 @@ impl Raider {
     pub fn new(seed: u64, sheet: &Sheet, yaw: f32, objectives: Vec<Vec3>) -> Raider {
         Raider {
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
+            kit: sheet.kit.abilities.iter().map(|a| a.id.0).collect(),
             objectives,
             at: 0,
             phase: Phase::Advance,
@@ -130,6 +137,7 @@ impl Raider {
             clear_since: None,
             last_order: 0,
             fights: false,
+            stands: false,
             split: true,
             orders: 0,
         }
@@ -160,6 +168,16 @@ impl Raider {
     pub fn think(&mut self, s: &Senses<'_>, squad: &[Mate]) -> (Input, Option<Request>) {
         let me = s.pos();
         let home = *self.home.get_or_insert(me);
+        let kit = &s.sheet.kit;
+        if !self
+            .kit
+            .iter()
+            .copied()
+            .eq(kit.abilities.iter().map(|a| a.id.0))
+        {
+            self.kit = kit.abilities.iter().map(|a| a.id.0).collect();
+            self.fighter.plan = KitPlan::of(kit);
+        }
         let Some(&objective) = self.objectives.get(self.at) else {
             self.phase = Phase::Done;
             return (self.fighter.idle(s, None), None);
@@ -170,10 +188,15 @@ impl Raider {
             let d = (b.pos - objective).length();
             d < 1400.0 && self.objectives.iter().all(|o| (b.pos - *o).length() >= d)
         };
+        // One the fight is on belongs to this post wherever the fight has carried it (a
+        // boss that followed a leader who fights toward the last room is not gone).
+        let target = self.target;
+        let fought =
+            |b: &Body| target == Some(b.id) || squad.iter().any(|m| m.attacking == Some(b.id));
         let living: Vec<&Body> = s
             .bodies
             .iter()
-            .filter(|b| b.alive && b.creature.is_some() && near_post(b))
+            .filter(|b| b.alive && b.creature.is_some() && (near_post(b) || fought(b)))
             .collect();
         let squad_bodies: Vec<&Body> = s
             .bodies
@@ -401,19 +424,27 @@ impl Raider {
                     return (self.stance(s), None);
                 }
                 if self.fights && s.health_frac() > 0.45 {
+                    // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
+                    // fights from where a companion of its kind does; one that swings
+                    // closes in, whatever it can also throw (a dagger's knife).
+                    let shoots = matches!(self.fighter.plan.primary, Some((_, Use::Shot { .. })));
+                    let range = if shoots { crate::companion::RANGE } else { 0.0 };
                     let input = self.fighter.fight(
                         s,
                         &Engage {
                             target: t,
                             tether: None,
                             flank: true,
-                            range: 0.0,
+                            range,
                             artillery: None,
                             ally: &ally,
                             hostile: &hostile,
                         },
                     );
                     return (input, None);
+                }
+                if self.stands {
+                    return (self.fighter.go(s, t.pos, 70.0).0, None);
                 }
                 // The leader's place is out of every creature's sight.
                 let exposed = seen.iter().any(|b| exposed_to(b));

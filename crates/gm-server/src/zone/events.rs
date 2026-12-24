@@ -35,6 +35,12 @@ impl Run {
                 tell,
             } => self.on_build_set(id, character, result, tell),
             ClientEvent::BuildLate { id } => self.on_build_late(id),
+            ClientEvent::TrialAnswered {
+                character,
+                trial,
+                card,
+                result,
+            } => self.on_trial_answered(character, trial, card, result),
             ClientEvent::Gm { id, op } => self.on_gm(id, op),
             ClientEvent::Travel { id, zone: to_zone } => self.on_travel(id, to_zone),
             ClientEvent::TravelResult { id, result } => self.on_travel_result(id, result),

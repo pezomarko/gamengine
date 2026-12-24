@@ -149,6 +149,16 @@ pub enum ClientEvent {
     BuildLate {
         id: EntityId,
     },
+    /// The hub answered a pass this zone reported (START.md 5): it is on the hub's books
+    /// (`Ok`), or it could not be put there. `card`: what the candidate is told with the
+    /// answer, the verdict as facts and the old sentence's name and detail; none for the
+    /// first blow, which has no verdict.
+    TrialAnswered {
+        character: CharacterId,
+        trial: String,
+        card: Option<Box<(control::TrialResult, String, String)>>,
+        result: Result<gm_hub_proto::protocol::TrialPass, String>,
+    },
     /// The hub says this character must leave (logout, operator).
     HubKick {
         character: CharacterId,

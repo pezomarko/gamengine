@@ -301,6 +301,8 @@ mod tests {
         };
         let all = Kit::from_build(&blade, &worn(0), &pack);
         assert!(all.secondary.is_some() && all.actives[0].is_some());
+        // Nothing earned: the Attack, the Guard and the Body skill (START.md 4: the body
+        // skill is the body's from the first second, whatever the old bit says).
         let none = Kit::from_build(
             &blade,
             &worn(locked::SECOND | locked::TRICK | locked::SPELL),
@@ -316,9 +318,11 @@ mod tests {
         };
         let skill = pack.find("overhead").unwrap();
         let spell = pack.find("illusion_slash").unwrap();
-        assert!(!names(&none).contains(&skill) && !names(&none).contains(&spell));
-        let trick = Kit::from_build(&blade, &worn(locked::SPELL), &pack);
-        assert!(names(&trick).contains(&skill) && !names(&trick).contains(&spell));
+        assert!(names(&none).contains(&skill) && !names(&none).contains(&spell));
+        assert!(none.guard.is_some() || blade.guard.is_none());
+        let yard = Kit::from_build(&blade, &worn(locked::SPELL), &pack);
+        assert!(yard.secondary.is_some());
+        assert!(names(&yard).contains(&skill) && !names(&yard).contains(&spell));
     }
 
     #[test]
