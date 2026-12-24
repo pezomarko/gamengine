@@ -475,7 +475,9 @@ mark inside its clip, every play's clip, legs, ability and look, and refuses a s
 another version (the client then plays the procedural poses and says so once: a client of
 before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
 raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
-at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**.
+at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the Sorceress's
+five of 2026-12-24 (the staff's casts and the empty hand's flick) the 40 are 1,718 frames
+and **99,981 bytes** (92,429 before them, with the play table of that day).
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
@@ -589,9 +591,14 @@ procedural pose for the same moments.
 | `idle`, `walk`, `jog`, `sprint`, `air`, `death` | library | standing, the stride, the air, dying | CH-12: a different game from the poses |
 | `slash` | library | a one-handed blade's blow, a staff swung | CH-12; with a staff it is a stick swung from a low coil |
 | `punch` | library | empty hands, the pommel | CH-12 |
-| `cast` | library | a spell with a long raise (the fireball) | CH-12; cast with the left hand, so what the right holds stays at the side |
-| `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
+| `cast` | library | a spell with a long raise (the fireball), but with a staff | CH-12; cast with the left hand, so what the right holds stays at the side |
+| `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill, but with a staff or empty hands | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
 | `zap` | `bolt` mirrored, wrist pointed | the wand's | the Elder points the wand at what she casts at |
+| `staff_bolt` | `cast`, 0.37 to 1.47 s, the right arm keyed | a staff's quick spells (Firebolt, Ice Shard, Spark, Stone Throw, Shadow Dart, Thorn) | 2026-12-24, on the Sorceress from the three cameras: the staff tips from upright to point at the target, its head on the bolt's spawn point at the strike (0.3 u) beside the left palm; from her own Action camera that point is beside her head, so there the arm and the staff's foot swinging back carry it; after the strike the library's lowering, back to the idle's hold |
+| `staff_burst` | the same, keyed | the staff's cones (Flame Burst, Frost Breath, Static Shock, Gust) | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
+| `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
+| `bolt_r` | `bolt` mirrored, 0.37 to 1.47 s | an empty hand's quick spells (Ember Flick and the other flicks); its long ones keep `cast` | the right palm thrust out on the side the bolt leaves from (3.7 u from it); it stands in the library's stance mirrored, as `zap` does |
+| `quicken` | keyed on the idle | Quickening, its own row | from the idle a dip on bent knees (the head 4 u down, the feet where the idle's stand), the staff and the left palm up on a spring, back to the idle; its script is one tick, so it is seen once a clip can play on past its stance |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
 | `smash` | the same, one hand | the sword's third stroke, the soldier's overhead, **the drill**, the hammers' slam | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack | the sword's second stroke | a cut down across the body with a step; unlike the first |
