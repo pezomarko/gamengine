@@ -19,13 +19,18 @@
 //!
 //! **The Essence wakes in the weapon chosen**, not in whatever is in hand: a weapon the
 //! character carries (its own inventory: not at its stall, not in storage), offered in
-//! no open trade, whose model has a form. None chosen: bound without one, and such a
+//! no open trade, whose model has a form, **and that the hands of its control style take**:
+//! the rite fixes the style for good, the Essence wakes once and moves between weapons of
+//! one form alone, so a First Person character that woke it in the dagger in its bag would
+//! have a Signature it could never use (seen on the card in the real client, 2026-12-24:
+//! the dagger was all it offered). None chosen: bound without one, and such a
 //! character wakes it once later, at an altar. A character whose Essence is awake
 //! already keeps it (the Warden's fall woke it in the weapon in hand for some hours of
 //! 2026-12-24, before the rite was an act): its card offers no weapon and its bind
 //! binds; moving an Essence is the smith's (`Economy::infuse`).
 
 use gm_core::build::Build;
+use gm_core::vocab::Mode;
 use gm_hub_proto::protocol::{RiteCard, RiteForm};
 use gm_net::control::RITE;
 use sqlx::Row;
@@ -80,6 +85,9 @@ pub enum Refused {
     Offered,
     /// It takes no form (a firearm; a thing that is no weapon).
     NoForm,
+    /// It takes one, and the control style the rite fixes does not hold it: the words for
+    /// the player (`economy::fits`).
+    NotHeld(String),
     Other(EconError),
 }
 
@@ -100,15 +108,16 @@ pub fn first_missing<'a>(ladder: &'a [Step], passed: &[String]) -> Option<&'a st
         .map(|s| s.trial.as_str())
 }
 
-/// The form the Essence would take in `item`, which must be a weapon `character` may
-/// choose at the rite: in its own inventory `inv` (locked by the caller: nothing leaves
-/// it meanwhile), in no open trade, of a model that has a form.
+/// The form the Essence would take in `item`, which must be a weapon `character`, whose
+/// build has the style `mode`, may choose at the rite: in its own inventory `inv` (locked by
+/// the caller: nothing leaves it meanwhile), in no open trade, one it `wakes_in`.
 async fn chosen(
     tx: &mut Tx<'_>,
     character: i64,
     inv: i64,
     item: i64,
-    form_of: &impl Fn(&str) -> Option<String>,
+    mode: Mode,
+    wakes_in: &impl Fn(Mode, &str) -> Result<String, Refused>,
 ) -> Result<String, Refused> {
     let row = sqlx::query(
         "select i.template, i.holder_id, \
@@ -138,19 +147,27 @@ async fn chosen(
         return Err(Refused::Offered);
     }
     let template: String = row.try_get("template").map_err(internal)?;
-    form_of(&template).ok_or(Refused::NoForm)
+    wakes_in(mode, &template)
+}
+
+/// The build of a character's row, which every one the hub made parses.
+fn build_of(row: &sqlx::postgres::PgRow, character: i64) -> Result<Build, EconError> {
+    serde_json::from_value(row.try_get("build").map_err(internal)?).map_err(|e| {
+        error!(character, "stored build does not parse: {e}");
+        EconError::Internal
+    })
 }
 
 impl Economy {
     /// The rite's card for `character` (START.md 3.2): whether the rite may be performed
     /// (every stage before it is passed), whether it was, the build the rite fixes with
-    /// its number, and the weapons the Essence may wake in (`form_of`: the form of a
-    /// template, if any), the one in hand first. A character whose Essence is awake is
+    /// its number, and the weapons the Essence may wake in (`wakes_in`: the form it takes in
+    /// a template for a control style, or why none), the one in hand first. A character whose Essence is awake is
     /// offered none. Reads only: looking at the card changes nothing.
     pub async fn rite_view(
         &self,
         character: i64,
-        form_of: impl Fn(&str) -> Option<String>,
+        wakes_in: impl Fn(Mode, &str) -> Result<String, Refused>,
     ) -> Result<Shown, EconError> {
         let mut tx = self.begin().await?;
         // The build and its number in one statement: the number is of that build.
@@ -161,11 +178,8 @@ impl Economy {
                 .await
                 .map_err(internal)?
                 .ok_or(EconError::NotFound)?;
-        let build: Build = serde_json::from_value(row.try_get("build").map_err(internal)?)
-            .map_err(|e| {
-                error!(character, "stored build does not parse: {e}");
-                EconError::Internal
-            })?;
+        let build = build_of(&row, character)?;
+        let mode = build.mode;
         let build_seq: i64 = row.try_get("build_seq").map_err(internal)?;
         let essence: Option<String> = row.try_get("essence_form").map_err(internal)?;
         let passed = passes_of(&mut tx, character).await?;
@@ -185,7 +199,7 @@ impl Economy {
             .await
             .map_err(internal)?;
             for (item, template) in carried {
-                let Some(form) = form_of(&template) else {
+                let Ok(form) = wakes_in(mode, &template) else {
                     continue;
                 };
                 let in_hand = in_hand.as_ref().is_some_and(|(held, _)| *held == item);
@@ -206,7 +220,7 @@ impl Economy {
                 bound,
                 build,
                 forms,
-                in_hand_takes_none: in_hand.is_none_or(|(_, t)| form_of(&t).is_none()),
+                in_hand_takes_none: in_hand.is_none_or(|(_, t)| wakes_in(mode, &t).is_err()),
                 essence,
             },
             build_seq: build_seq.max(0) as u64,
@@ -227,7 +241,7 @@ impl Economy {
         zone: &str,
         item: Option<i64>,
         build_seq: u64,
-        form_of: impl Fn(&str) -> Option<String>,
+        wakes_in: impl Fn(Mode, &str) -> Result<String, Refused>,
     ) -> Result<Bound, Refused> {
         let mut tx = self.begin().await?;
         // The character's row first, held to the end (ECONOMY.md 5's order, as a change
@@ -249,6 +263,8 @@ impl Economy {
         if kind != "zone" || at.as_deref() != Some(zone) {
             return Err(Refused::Elsewhere);
         }
+        let build = build_of(&row, character)?;
+        let mode = build.mode;
         let now: i64 = row.try_get("build_seq").map_err(internal)?;
         let has: Option<String> = row.try_get("essence_form").map_err(internal)?;
         // Then the bag: what is in it stays in it until the end.
@@ -262,7 +278,7 @@ impl Economy {
             let (Some(item), None) = (item, &has) else {
                 return Err(Refused::Done);
             };
-            let form = chosen(&mut tx, character, inv, item, &form_of).await?;
+            let form = chosen(&mut tx, character, inv, item, mode, &wakes_in).await?;
             wake(&mut tx, character, item, &form).await?;
             tx.commit().await.map_err(internal)?;
             return Ok(Bound {
@@ -274,11 +290,6 @@ impl Economy {
         if now.max(0) as u64 != build_seq {
             return Err(Refused::BuildChanged);
         }
-        let build: Build = serde_json::from_value(row.try_get("build").map_err(internal)?)
-            .map_err(|e| {
-                error!(character, "stored build does not parse: {e}");
-                EconError::Internal
-            })?;
         if !build.actives.is_empty() {
             return Err(Refused::Bought);
         }
@@ -288,7 +299,8 @@ impl Economy {
         let woke = match (item, &has) {
             (Some(_), Some(_)) => return Err(Refused::Awake),
             (Some(item), None) => {
-                Some((item, chosen(&mut tx, character, inv, item, &form_of).await?))
+                let form = chosen(&mut tx, character, inv, item, mode, &wakes_in).await?;
+                Some((item, form))
             }
             (None, _) => None,
         };

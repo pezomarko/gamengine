@@ -142,7 +142,8 @@ pub struct RiteCard {
     /// hub's copy, which is the character's whatever the client last drew.
     pub build: Build,
     /// The weapons a `Bind` may name: carried in the inventory (not at the own stall,
-    /// not in storage, offered in no open trade), of a model that has a form; the one
+    /// not in storage, offered in no open trade), of a model that has a form and that the
+    /// hands of the build's control style take (a First Person build's: what shoots); the one
     /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
     /// The weapon in hand takes none (a firearm), or the hand is empty: the place to

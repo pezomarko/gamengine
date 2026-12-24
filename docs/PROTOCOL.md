@@ -1225,7 +1225,7 @@ section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
   | `ready` | every stage before the rite is passed (always true beside `bound`) | false: what is still to do (the first stage of the pack whose trial is not in `Journey.passed`); no way to bind |
   | `bound` | the rite was performed | the card of the bound: nothing to confirm |
   | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
-  | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade, and one the build's control style can hold | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
   | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
   | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
 
@@ -1272,6 +1272,7 @@ section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
   | it is for sale at the own stall | `That weapon is up for sale at your stall. Take it back first.` |
   | it is offered in a trade | `That weapon is offered in a trade. Take it back first.` |
   | it takes no form | `That weapon holds no Essence. Bind without one, or choose one that does.` |
+  | the control style does not hold it | `First Person has no use for Dagger. It takes bows and guns.` (the inventory's own) |
   | the character is between places at the hub | `You are on your way somewhere. Try again when you arrive.` |
   | the hub was busy, or failed | `That did not go through. Try again.`, `The game server had a problem. Try again in a moment.` |
   | the card was not answered in time | `The game server did not answer. Try again.` |

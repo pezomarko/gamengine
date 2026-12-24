@@ -3,7 +3,9 @@
 //! (`crate::rite`): what the card shows, and the one transaction.
 
 use super::*;
+use crate::economy::{Holding, fits};
 use crate::rite::Refused;
+use gm_core::vocab::Mode;
 
 /// A refusal of the rite as the zone is answered it: a sentence for its player
 /// (`words::rite`), or what any request is refused with.
@@ -19,6 +21,22 @@ fn refused(hub: &Hub, why: Refused) -> HubError {
     }
 }
 
+/// What the Essence becomes in a weapon of a template for a character of a control style: the
+/// form of its model (SKILLS.md 4), when the hands of that style take it (GEAR.md 5.1).
+fn wakes_in(hub: &Hub) -> impl Fn(Mode, &str) -> Result<String, Refused> {
+    let (firearms, shooters) = (firearm_props(&hub.cfg), shooter_props(&hub.cfg));
+    move |mode, template| {
+        let form = form_of(hub, template).ok_or(Refused::NoForm)?;
+        let holding = Holding {
+            mode,
+            firearms: &firearms,
+            shooters: &shooters,
+        };
+        fits(&hub.cfg.items, holding, template, Some(Place::Weapon)).map_err(Refused::NotHeld)?;
+        Ok(form)
+    }
+}
+
 /// `ZoneEconOp::RiteView`: the card, and the number of the build it shows.
 pub(super) async fn view(
     hub: &Hub,
@@ -30,7 +48,7 @@ pub(super) async fn view(
     }
     let shown = hub
         .econ
-        .rite_view(character, |t| form_of(hub, t))
+        .rite_view(character, wakes_in(hub))
         .await
         .map_err(econ_err)?;
     Ok(EconReply::Rite {
@@ -51,7 +69,7 @@ pub(super) async fn bind(
 ) -> Result<EconReply, HubError> {
     let bound = hub
         .econ
-        .bind(character, zone, item, build_seq, |t| form_of(hub, t))
+        .bind(character, zone, item, build_seq, wakes_in(hub))
         .await
         .map_err(|why| refused(hub, why))?;
     if bound.first {

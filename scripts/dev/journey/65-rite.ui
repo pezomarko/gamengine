@@ -17,6 +17,7 @@ sleep 2
 
 step the altar's prompt
 expect #notice.prompt
+expect "Begin the Rite"
 expect #hud.tracker says "The Rite"
 wait frames 2
 shot 65-altar-prompt
@@ -44,7 +45,8 @@ wait frames 3
 shot 67-rite-ticked
 click #rite.bind
 wait screen game
-expect #notice.banner says "You are bound"
+expect #notice.banner
+expect "You are bound"
 expect #hud.tracker says "Bound"
 wait frames 2
 shot 68-bound

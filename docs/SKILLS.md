@@ -86,7 +86,7 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   transaction under the character's row. The weapon is any one the character carries
   that takes a form, named by the player on the rite's card, the one in hand offered
   first: carried in its own inventory (not at its stall, not in storage), offered in no
-  open trade. No pass of any trial wakes it: `Economy::pass_trial` has no `form_of` and
+  open trade, and one its control style can hold, since the rite fixes the style. No pass of any trial wakes it: `Economy::pass_trial` has no `form_of` and
   `Economy::awaken` is gone.
 - **A firearm takes no form.** Its owner binds without an Essence (`Bind` with no item)
   and wakes it once later, at an altar, with a weapon that takes one: the same request,

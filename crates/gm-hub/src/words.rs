@@ -78,6 +78,7 @@ pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
         Refused::Listed => w(W::SaidRiteForSaleText).into(),
         Refused::Offered => w(W::SaidRiteOfferedText).into(),
         Refused::NoForm => w(W::SaidRiteNoFormText).into(),
+        Refused::NotHeld(why) => why.clone(),
     })
 }
 

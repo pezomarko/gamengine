@@ -561,8 +561,8 @@ it does not know goes on to the next: one stream, one notice.
     - **`ZoneEconOp::RiteView { character }`**, answered **`EconReply::Rite { card,
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
-      character's own inventory that are offered in no open trade and whose model has a
-      form, the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      character's own inventory that are offered in no open trade, whose model has a
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound
@@ -576,8 +576,8 @@ it does not know goes on to the next: one stream, one notice.
       (a preset's: what `SetBuild` refuses is not fixed for good either), the first
       stage missing, the item (an
       Essence awake already takes none; else it must lie in the inventory, not be for
-      sale at the own stall, not be offered in an open trade, and its model must have a
-      form); (5) `insert into trials .. 'rite'` with no time, the zone that asked as its
+      sale at the own stall, not be offered in an open trade, its model must have a
+      form and the build's style must hold it); (5) `insert into trials .. 'rite'` with no time, the zone that asked as its
       zone, and `essence_form`, `essence_item`. All of it or nothing. `form`: the
       Essence's form after it. The reading is made after the commit, and when it cannot
       be made the answer is `Bound` with none, never an error: the rite is done, and
@@ -596,7 +596,8 @@ it does not know goes on to the next: one stream, one notice.
     - Refusals are sentences of the words table (`said.rite_*`, `gm-hub/src/words.rs`
       `rite`), carried as `HubError::Invalid`: a stage missing (named; the Warden has
       its own sentence), the build changed, a build with abilities, done already, an
-      Essence awake already, the weapon not carried, for sale, offered, of no form.
+      Essence awake already, the weapon not carried, for sale, offered, of no form, not one
+      its style holds.
     - Logged in `zones_log`: `rite` (`<character> build <number>`) at the bind, and
       `essence` (`<character> <form>`) when one woke.
     - A zone asks a bind once (`HubLink::bind`): a second one is answered "done", not

@@ -40,6 +40,7 @@ const GONE: &str = "That weapon is no longer with you.";
 const FOR_SALE: &str = "That weapon is up for sale at your stall. Take it back first.";
 const OFFERED: &str = "That weapon is offered in a trade. Take it back first.";
 const NO_FORM: &str = "That weapon holds no Essence. Bind without one, or choose one that does.";
+const NOT_HELD: &str = "First Person has no use for Sword. It takes bows and guns.";
 
 /// The tests share one database: one at a time.
 static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -746,7 +747,8 @@ async fn a_weapon_in_a_stall_or_a_trade_is_no_form() {
 }
 
 /// START.md 3.2: a firearm takes no form. Its owner may bind without an Essence and
-/// wake it once later, at an altar, with a weapon that takes one; after that nothing.
+/// wake it once later, at an altar, with a weapon that takes one and that its hands take;
+/// after that nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_firearm_binds_without_an_essence_and_wakes_once_later() {
     let _database = DATABASE.lock().await;
@@ -757,7 +759,9 @@ async fn a_firearm_binds_without_an_essence_and_wakes_once_later() {
     let p = newcomer(&stand, "Bran", "soldier").await;
     passes(&stand, p.id, &SIX).await;
     let (state, _) = enter(&p, &town, "town").await;
-    // The first-person style: the musket in hand, the sword in the bag.
+    // The first-person style: the musket in hand, the sword in the bag. The rite fixes that
+    // style, whose hands never take a sword: the Essence is not offered a weapon in which
+    // nobody could ever use it.
     let fps = Build {
         mode: Mode::Fps,
         ..state.build.clone()
@@ -767,9 +771,10 @@ async fn a_firearm_binds_without_an_essence_and_wakes_once_later() {
     let sword = item_of(&stand, p.id, "sword").await;
     let (shown, seq) = card(&town, p.id).await.unwrap();
     assert!(shown.ready && shown.in_hand_takes_none);
-    let offered: Vec<(i64, bool)> = shown.forms.iter().map(|f| (f.item, f.in_hand)).collect();
-    assert_eq!(offered, [(sword, false)], "{:?}", shown.forms);
+    assert!(shown.forms.is_empty(), "{:?}", shown.forms);
     assert_eq!(said(bind(&town, p.id, Some(musket), seq).await), NO_FORM);
+    assert_eq!(said(bind(&town, p.id, Some(sword), seq).await), NOT_HELD);
+    assert_eq!(books(&stand, p.id).await, (None, None, None, seq as i64));
     // Bound without one.
     let (form, after) = bind(&town, p.id, None, seq).await.unwrap();
     assert_eq!(form, None);
@@ -778,29 +783,31 @@ async fn a_firearm_binds_without_an_essence_and_wakes_once_later() {
         books(&stand, p.id).await,
         (Some("town".into()), None, None, seq as i64)
     );
-    // Later, at an altar: the card of a bound character without an Essence still
-    // offers the sword, and the bind wakes it. Its build is fixed: no number is asked.
+    // Later, at an altar, with a bow, which those hands take: the card of a bound
+    // character without an Essence offers it, and the bind wakes it. Its build is fixed:
+    // no number is asked.
     let (shown, _) = card(&town, p.id).await.unwrap();
-    assert!(shown.bound && shown.essence.is_none());
-    assert_eq!(shown.forms.len(), 1);
+    assert!(shown.bound && shown.essence.is_none() && shown.forms.is_empty());
+    let bow = given(&stand, p.id, "bow").await;
+    let (shown, _) = card(&town, p.id).await.unwrap();
+    let offered: Vec<(i64, bool)> = shown.forms.iter().map(|f| (f.item, f.in_hand)).collect();
+    assert_eq!(offered, [(bow, false)], "{:?}", shown.forms);
     assert_eq!(said(bind(&town, p.id, None, seq).await), DONE);
     assert_eq!(said(bind(&town, p.id, Some(musket), seq).await), NO_FORM);
-    let (form, after) = bind(&town, p.id, Some(sword), 0).await.unwrap();
-    assert_eq!(form.as_deref(), Some("break_armor"));
-    assert_eq!(
-        after.essence.map(|e| e.form).as_deref(),
-        Some("break_armor")
-    );
+    assert_eq!(said(bind(&town, p.id, Some(sword), seq).await), NOT_HELD);
+    let (form, after) = bind(&town, p.id, Some(bow), 0).await.unwrap();
+    assert_eq!(form.as_deref(), Some("arrow_rain"));
+    assert_eq!(after.essence.map(|e| e.form).as_deref(), Some("arrow_rain"));
     // Once.
-    let spear = given(&stand, p.id, "spear").await;
-    assert_eq!(said(bind(&town, p.id, Some(spear), seq).await), DONE);
-    assert_eq!(said(bind(&town, p.id, Some(sword), seq).await), DONE);
-    assert_eq!(books(&stand, p.id).await.2, Some(sword));
+    let crossbow = given(&stand, p.id, "crossbow").await;
+    assert_eq!(said(bind(&town, p.id, Some(crossbow), seq).await), DONE);
+    assert_eq!(said(bind(&town, p.id, Some(bow), seq).await), DONE);
+    assert_eq!(books(&stand, p.id).await.2, Some(bow));
     assert_eq!(logged(&stand, "rite").await.len(), 1);
     assert_eq!(logged(&stand, "essence").await.len(), 1);
     let (shown, _) = card(&town, p.id).await.unwrap();
     assert!(shown.forms.is_empty());
-    assert_eq!(shown.essence.as_deref(), Some("break_armor"));
+    assert_eq!(shown.essence.as_deref(), Some("arrow_rain"));
 }
 
 /// Nothing is redone: a second bind, with or without a weapon, is refused in words and

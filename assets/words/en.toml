@@ -1676,6 +1676,7 @@ line = "Take any weapon to try it in the Yard."
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
+#   away      the objective line outside the stage's own zone, where "In the Dungeon: ..." is not the truth
 # A stage whose place is another area prefixes the HUD line with that area: "In the Dungeon: ..."
 # (place_prefix below), so the line is never an order that cannot be followed where you stand (SN-09).
 
@@ -1726,6 +1727,7 @@ done = "The Warden is dead"
 [stage.rite]
 name = "The Rite"
 do = "Go to the altar and begin the Rite."
+away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
 done = "You are bound"
@@ -2152,7 +2154,7 @@ late_once = "It wakes once, and what it becomes is for good."
 wake = "Wake it"
 wake_prompt = "Wake your Essence"
 # What the altar says instead of a card, and the banner once it is done.
-no_weapon = "Nothing you carry can hold an Essence. Bring a weapon that can."
+no_weapon = "Nothing you carry and can use holds an Essence. Bring a weapon that does."
 done_over = "You are bound · Signature unlocked"
 done_late = "Signature unlocked"
 done_arena = "The Arena is open to you."

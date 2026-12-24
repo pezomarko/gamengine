@@ -1580,6 +1580,8 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     let me = player(&econ, 100).await;
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
     let form_of = |t: &str| (t == "sword").then(|| "break_armor".to_string());
+    let wakes_in =
+        |_: gm_core::vocab::Mode, t: &str| form_of(t).ok_or(gm_hub::rite::Refused::NoForm);
     // The rite wakes it (tests/rite.rs has the rite itself), in the weapon chosen, once.
     // It binds a build: this character is given a Soldier's, and a zone to stand in (the
     // build's first write makes its number 1).
@@ -1614,10 +1616,10 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     .unwrap();
     let old = econ.grant_item(me, "sword", &parts, None).await.unwrap();
     hold(&econ, me, old).await;
-    let bound = econ.bind(me, "town", Some(old), 1, form_of).await.unwrap();
+    let bound = econ.bind(me, "town", Some(old), 1, wakes_in).await.unwrap();
     assert_eq!(bound.woke.as_deref(), Some("break_armor"));
     assert_eq!(
-        econ.bind(me, "town", Some(old), 1, form_of).await,
+        econ.bind(me, "town", Some(old), 1, wakes_in).await,
         Err(gm_hub::rite::Refused::Done),
         "once"
     );

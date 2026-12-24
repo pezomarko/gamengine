@@ -145,6 +145,10 @@ weapon, the Signature joins the bar, the arena opens.
 
 - **Any weapon carried**, worn or in the bag, that takes a form may be chosen, the one in hand
   offered first. The Essence no longer takes the form of whatever was in hand at the kill (SD-18).
+  It must be one the character's control style can hold (added 2026-12-24, seen on the card in the
+  real client): the rite fixes the style for good, and the Essence moves only between weapons of one
+  form, so First Person was offered its bag's dagger, and nothing else, for a Signature it could
+  never have used. Its bow or crossbow is offered; with a musket alone it binds without one.
 - **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
