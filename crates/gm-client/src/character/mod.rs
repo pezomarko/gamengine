@@ -5,9 +5,9 @@
 //! build at once.
 
 use crate::id;
+use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, Slot};
 #[cfg(not(target_arch = "wasm32"))]
-use gm_core::build::MAX_ACTIVES;
-use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, Slot, Worn};
+use gm_core::build::{MAX_ACTIVES, Worn};
 use gm_core::matrix::{Aspects, Attributes, Element};
 use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
