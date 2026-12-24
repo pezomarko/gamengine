@@ -120,7 +120,7 @@ fn run_tuned(
 /// both of the leader's tactics. `cargo test -p gm-ai --release --test dungeon -- --ignored
 /// --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a tuning aid that prints a table and judges nothing: run by hand"]
 fn gate_tuning_matrix() {
     for health in [240u16, 200, 160, 120] {
         for split in [false, true] {
@@ -181,7 +181,7 @@ const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief
 /// --test dungeon -- --ignored --nocapture own_part`; `preset:blade` among the bodies
 /// is a preset's full kit.
 #[test]
-#[ignore]
+#[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn own_part_of_a_starter_beside_three_recruits() {
     let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| BODIES.into());
     let leaders = std::env::var("GM_LEADERS").unwrap_or_else(|_| "fights".into());
@@ -275,7 +275,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
 /// Warden ask of its own hand (START.md 5) in at least seven runs of eight. A few seconds a
 /// body in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
 #[test]
-#[ignore]
+#[ignore = "minutes in debug: the nightly journey gate runs it in release (check-journey.sh)"]
 fn every_starter_passes_the_gate_and_the_warden() {
     let mut short = Vec::new();
     for body in BODIES.split(',') {
@@ -300,7 +300,7 @@ fn every_starter_passes_the_gate_and_the_warden() {
 /// fight judged, whatever was aimed at it, and no pass where a part is asked. The journey
 /// gate runs it with the test above (the same filter).
 #[test]
-#[ignore]
+#[ignore = "minutes in debug: the nightly journey gate runs it in release (check-journey.sh)"]
 fn every_starter_who_does_nothing_passes_nothing() {
     let mut wrong = Vec::new();
     for (how, leader) in [

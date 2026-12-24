@@ -95,6 +95,9 @@ pub struct BotReport {
     pub client: ClientStats,
     pub udp_tx_bytes: u64,
     pub udp_rx_bytes: u64,
+    /// Snapshots that reached this end, by QUIC's own count of frames: every one of them is
+    /// in `client`'s counters, shown or overtaken by a newer one.
+    pub snapshots_arrived: u64,
     pub rtt_ms: f64,
     pub kills_seen: u32,
     pub deaths_seen: u32,
@@ -1112,6 +1115,7 @@ impl BotRun {
         self.report.client = self.client.stats;
         self.report.udp_tx_bytes = stats.udp_tx.bytes;
         self.report.udp_rx_bytes = stats.udp_rx.bytes;
+        self.report.snapshots_arrived = stats.frame_rx.datagram;
         self.report.rtt_ms = self.conn.rtt().as_secs_f64() * 1000.0;
         self.report.final_health = self.client.own_health;
         self.report.final_build = self.current_build;
