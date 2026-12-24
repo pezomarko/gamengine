@@ -959,7 +959,10 @@ async fn the_rite_on_a_running_stack() {
         character: c.id,
         zone: zone.into(),
     };
-    println!("the arena's door: {:?}", client.request(&knock("arena")).await.map(|_| "a ticket"));
+    println!(
+        "the arena's door: {:?}",
+        client.request(&knock("arena")).await.map(|_| "a ticket")
+    );
     let HubResponse::Ticket(ticket) = client.request(&knock("town")).await.unwrap() else {
         panic!("enter")
     };
@@ -986,7 +989,10 @@ async fn the_rite_on_a_running_stack() {
     drop(wire);
     // (The zone puts a leaver away in a moment; the arena is asked for then.)
     tokio::time::sleep(Duration::from_secs(2)).await;
-    println!("the arena's door: {:?}", client.request(&knock("arena")).await.map(|_| "a ticket"));
+    println!(
+        "the arena's door: {:?}",
+        client.request(&knock("arena")).await.map(|_| "a ticket")
+    );
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to
