@@ -361,8 +361,22 @@ struct FireConeToml {
     recover_ms: u32,
 }
 
-/// The bolt's reach when content names none (MODES.md 5.3).
+/// The bolt's reach when content names none (MODES.md 5.3), and the bolt flies that far.
 const DEFAULT_BOLT_RANGE: f32 = 600.0;
+
+/// How far a bolt can fly, in units: its speed over the lifetime content gives it, less what
+/// its drag takes. This is the length of its path. One that falls spends some of it on the
+/// arc, so over level ground it reaches a little less: the bound is from above. (A zone
+/// rounds the lifetime up to its own ticks, so at 20 Hz a bolt may fly a tick farther; the
+/// reach is the same in every zone.)
+fn flight_of(p: &ProjectileToml) -> f32 {
+    let secs = p.lifetime_ms as f32 / 1000.0;
+    if p.drag > 0.0 {
+        p.speed * (1.0 - (-p.drag * secs).exp()) / p.drag
+    } else {
+        p.speed * secs
+    }
+}
 
 fn one() -> f32 {
     1.0
@@ -1201,13 +1215,24 @@ fn compile_ability(
         .iter()
         .map(|s| ctx.step(s))
         .collect::<Result<Vec<_>, _>>()?;
-    // The reach of a target-action (MODES.md 5.3), when content leaves it to the verbs.
+    // The reach of a target-action (MODES.md 5.3), when content leaves it to the verbs. A
+    // bolt is never aimed farther than it flies (Illusion Slash flew 450 and was aimed at
+    // 600: it ended in the air before the master it was thrown at, 2026-12-24).
+    let bolts = a.step.iter().filter_map(|s| s.projectile.as_ref());
+    let flight = bolts.map(flight_of).fold(f32::INFINITY, f32::min);
+    if let Some(range) = a.range
+        && range > flight
+    {
+        return ctx.err(format!(
+            "its range is {range} units and its bolt flies only {flight:.0}"
+        ));
+    }
     let range = a.range.unwrap_or_else(|| {
         steps
             .iter()
             .find_map(|s| match &s.verb {
                 Verb::MeleeArc(m) => Some(m.reach),
-                Verb::Projectile(_) => Some(DEFAULT_BOLT_RANGE),
+                Verb::Projectile(_) => Some(DEFAULT_BOLT_RANGE.min(flight)),
                 Verb::AreaEffect(ae) => match ae.origin {
                     Origin::Aim { range } => Some(range),
                     _ => None,
@@ -1753,6 +1778,74 @@ mod tests {
         assert_eq!(pack.creatures, fixture.creatures);
         assert_eq!(pack.trials, fixture.trials);
         assert_eq!(pack.bodies, fixture.bodies);
+    }
+
+    /// MODES.md 5.3: no ability is aimed at a target farther than its bolt flies, in any
+    /// zone; the two that were (450 and 300 units of flight, aimed at 600) say their flight.
+    #[test]
+    fn no_ability_reaches_farther_than_its_bolt_flies() {
+        for rate in [TickRate::COMBAT, TickRate::TOWN] {
+            let pack = load_dir(Path::new(DIR), rate).expect("content loads");
+            let mut bolts = 0;
+            for def in &pack.abilities {
+                for step in &def.ability.steps {
+                    let Verb::Projectile(p) = &step.verb else {
+                        continue;
+                    };
+                    bolts += 1;
+                    // As the zone steps it, a tick at a time, on level ground.
+                    let mut speed = p.speed;
+                    let mut flown = 0.0;
+                    for _ in 0..p.lifetime {
+                        speed *= 1.0 - p.drag * rate.dt();
+                        flown += speed * rate.dt();
+                    }
+                    assert!(
+                        def.ability.range <= flown + 0.01,
+                        "{} reaches {} units and its bolt flies {flown}",
+                        def.key,
+                        def.ability.range
+                    );
+                }
+            }
+            assert!(bolts >= 28, "{bolts} bolts looked at");
+            let range = |key: &str| {
+                pack.abilities[pack.find(key).unwrap() as usize]
+                    .ability
+                    .range
+            };
+            assert_eq!(range("illusion_slash"), 450.0);
+            assert_eq!(range("throwing_knife"), 300.0);
+            // One that flies thousands keeps the reach a fight is seen at.
+            assert_eq!(range("crossbow"), DEFAULT_BOLT_RANGE);
+            assert_eq!(range("musket"), 1500.0);
+        }
+    }
+
+    #[test]
+    fn a_range_past_the_bolt_s_flight_is_refused_by_name() {
+        let ability = |range: u32| {
+            format!(
+                r#"
+[[ability]]
+key = "long_throw"
+name = "Long Throw"
+slot = "primary"
+range = {range}
+[[ability.step]]
+at_ms = 0
+projectile = {{ speed = 1000, radius = 2, lifetime_ms = 500, damage = {{ amount = 1, type = "pierce" }}, spawn = "self_eyes" }}
+"#
+            )
+        };
+        let e = load_str(&ability(501), "", TickRate::COMBAT).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "long_throw: its range is 501 units and its bolt flies only 500"
+        );
+        // (What is wrong with the shorter one is only that no build is given.)
+        let e = load_str(&ability(500), "", TickRate::COMBAT).err();
+        assert!(e.is_none_or(|e| !e.to_string().contains("long_throw")));
     }
 
     /// START.md 5: the journey ships, in its order; every stage's trial is a trial of the

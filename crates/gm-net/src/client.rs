@@ -763,6 +763,14 @@ impl ClientState {
             if (track.seen as f32) < t - 4.0 * max_delay(self.rate) as f32 {
                 continue; // long stale, nothing to show
             }
+            // A bolt is never drawn at rest (PROTOCOL.md 7.3): not before the tick it was let
+            // go at, nor past the last tick that still had it.
+            if last.spawn.kind() == EntityKind::Projectile
+                && let Some(&(first, _)) = track.samples.front()
+                && (t < first as f32 || (track.seen < self.newest_tick && t > track.seen as f32))
+            {
+                continue;
+            }
             // Bracket t: a = newest sample at or before t, b = oldest sample after t.
             let mut a: Option<&(u32, EntityState)> = None;
             let mut b: Option<&(u32, EntityState)> = None;
@@ -1125,6 +1133,55 @@ mod tests {
         assert_eq!(c.others_at(103.0).len(), 0);
         c.prune(103.0);
         assert!(c.tracks().is_empty());
+    }
+
+    /// PROTOCOL.md 7.3: the zone steps a new bolt forward by what its shooter's view was
+    /// behind, and the client draws the world a delay in the past. A bolt shown before its
+    /// tick, or after the last one, hung still in the air (the owner's Illusion Slash,
+    /// 2026-12-24: a tenth of a second at its first place, more at its last).
+    #[test]
+    fn a_bolt_is_shown_flying_or_not_at_all() {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let me = own_state(Vec3::ZERO, Vec3::ZERO, true, true);
+        let snap_of = |tick: u32, bolt: Option<f32>| {
+            let mut entities = vec![me];
+            if let Some(x) = bolt {
+                let mut e = own_state(Vec3::new(x, 0.0, 40.0), Vec3::ZERO, true, true);
+                (e.id, e.vel, e.health) = (2, None, None);
+                e.spawn = SpawnInfo::Projectile {
+                    owner: 1,
+                    def: 0,
+                    input_tick: 7,
+                };
+                entities.push(e);
+            }
+            snap(tick, 0, 0, entities)
+        };
+        // Three ticks of flight. Then a table without it, which does not say "removed": its
+        // baseline is older than the bolt.
+        let flight = [None, Some(360.0), Some(420.0), Some(480.0), None, None];
+        let mut told = Vec::new();
+        for (i, at) in flight.into_iter().enumerate() {
+            let tick = 100 + i as u32;
+            c.on_snapshot(&world, &snap_of(tick, at).encode(None))
+                .unwrap();
+            // Every quarter of a tick anywhere near it, as frames fall.
+            for q in 0..60 {
+                let t = 95.0 + q as f32 * 0.25;
+                if t <= tick as f32
+                    && let Some(e) = c.others_at(t).first()
+                {
+                    told.push((t, e.pos.x));
+                }
+            }
+        }
+        assert!(told.iter().any(|(t, _)| *t == 101.25), "it is shown");
+        for (t, x) in told {
+            assert!((101.0..=103.0).contains(&t), "shown at {t}, at {x}");
+            let flown = 360.0 + (t - 101.0) * 60.0;
+            assert!((x - flown).abs() < 1.0, "at {t}: {x}, not {flown}");
+        }
     }
 
     #[test]

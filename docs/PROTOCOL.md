@@ -349,7 +349,12 @@ the walk cycle stalling and the body jumping forward. When a body changes after 
 band interval of rest, a rest sample one interval back is added first (the body was where it
 was through the last tick its band listed it), so the move starts from there rather than
 snapping to where it already is. When only the older sample exists (a gap, or a body standing
-still), the entity holds its last position; no extrapolation. (Draining the buffer by
+still), the entity holds its last position; no extrapolation. **A projectile is the exception**
+(2026-12-24): it never rests, so it is shown from the tick of its first sample to the last
+tick whose table had it, and not before or after. (Every other entity is shown at its first
+sample until the render time gets there. A bolt so shown hung in the air for the delay, and at
+its end for a round trip more: a removal is only listed against a baseline that had the
+entity, and one that lives a tick or two is in none.) (Draining the buffer by
 time-scaling instead of stepping is a Phase 3 refinement.)
 
 ### 7.4 Lag compensation (melee)

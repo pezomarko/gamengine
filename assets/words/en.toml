@@ -2808,6 +2808,8 @@ text = "You are wearing it, but it was not saved. Try again."    # zone/gear.rs:
 text = "You are at full health."                                 # input.rs:276
 [said.item_none]
 text = "You have none left."
+[said.cast_no_path]
+text = "No path leads close enough for {ability}. Walk closer yourself."   # an action of the Classic style let go: its target is out of reach and the walk to it is blocked (rpg.rs, MODES.md 5.3)
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.storage_full]
