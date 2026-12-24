@@ -420,6 +420,9 @@ pub enum ZoneEvent {
     Parried {
         defender: EntityId,
         attacker: EntityId,
+        /// What the blow would have landed for on an open guard: a parried blow is the
+        /// defender's work in full (COMPANIONS.md 11).
+        raw: i32,
     },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
@@ -431,6 +434,11 @@ pub enum ZoneEvent {
         target: EntityId,
         status: Status,
         source: EntityId,
+        /// It changed something: a status the target did not carry was put on it, or a
+        /// cleanse or a dispel took at least one thing off. False for a refresh of one
+        /// that still stood and for a cleanse that found nothing (what an encounter's
+        /// ledger counts as support is the first kind, COMPANIONS.md 11).
+        fresh: bool,
     },
 }
 
@@ -2123,6 +2131,10 @@ impl Zone {
             target,
             status: s.status,
             source,
+            fresh: matches!(
+                outcome,
+                crate::status::Applied::Applied | crate::status::Applied::Frozen
+            ),
         });
     }
 
@@ -2212,9 +2224,21 @@ impl Zone {
                     t.mover.guard = GuardState::None;
                     let on_success = p.on_success.clone();
                     let defender_stats = t.attacker_stats();
+                    let open = DefenderStats {
+                        aspects: t.sheet.build.aspects,
+                        armour: t.sheet.derived.armour,
+                        ward: t.sheet.derived.ward,
+                        evasion: t.sheet.derived.evasion,
+                        fortify: t.mover.statuses.magnitude(Status::Fortify),
+                        evading: false,
+                        exposed: t.mover.statuses.has(Status::Expose),
+                        block: None,
+                        gear: t.gear.taken,
+                    };
                     self.events.push(ZoneEvent::Parried {
                         defender: target,
                         attacker,
+                        raw: resolve_damage(packet, &stats, &open).max(0),
                     });
                     // Riposte and statuses land on the attacker.
                     for r in on_success {

@@ -176,6 +176,8 @@ enum Cut {
 /// other bodies as the RPG mode reads them, and the tick's length.
 struct Predicted {
     own_actions: Vec<gm_core::sim::Action>,
+    /// The client tick of each.
+    own_ticks: Vec<u32>,
     own_travel: f32,
     rpg: bool,
     rpg_bodies: Vec<crate::rpg::Body>,
@@ -400,6 +402,7 @@ impl App {
         self.stalls_in_sight(&seen);
         let own_anim = self.own_stance(&predicted, &seen);
         self.own_act(predicted.dt);
+        self.own_bolts(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
@@ -1473,6 +1476,7 @@ impl App {
         // What the own body did this frame, for the sound: its predicted actions and
         // the ground it covered by its own ticks (SOUND.md 3).
         let mut own_actions: Vec<gm_core::sim::Action> = Vec::new();
+        let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
@@ -1490,6 +1494,7 @@ impl App {
         if rpg {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
+        let mut no_way = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -1519,6 +1524,7 @@ impl App {
                     o.rate.hz(),
                 )
             });
+            no_way = no_way.or(rpg_frame.and_then(|f| f.no_way));
             let input = if scripted {
                 let target = self
                     .scene
@@ -1556,6 +1562,7 @@ impl App {
             let before = c.mover.mv.origin;
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
+            own_ticks.resize(own_actions.len(), c.tick);
             if c.mover.mv.on_ground {
                 own_travel += (c.mover.mv.origin - before).truncate().length();
             }
@@ -1573,8 +1580,21 @@ impl App {
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
         }
+        // An action let go because no path leads near enough is said, by its name.
+        let named = no_way
+            .and_then(|act| crate::rpg::Rpg::slot_of(&c.sheet.kit, act))
+            .and_then(|slot| {
+                let index = c.sheet.kit.abilities[slot as usize].id.0.checked_sub(1)?;
+                let def = o.pack.as_ref()?.abilities.get(index as usize)?;
+                Some(crate::words::ability_name(&def.key, &def.ability.name))
+            });
+        if let Some(name) = named {
+            let what = [("ability", name.as_str().into())];
+            self.toast("no_path", Tone::Bad, say(W::SaidCastNoPathText, &what));
+        }
         Some(Predicted {
             own_actions,
+            own_ticks,
             own_travel,
             rpg,
             rpg_bodies,
@@ -1998,6 +2018,19 @@ impl App {
     /// own bolts are known by their ability (its size, its damage's colour); another's
     /// is a bolt.
     fn other_projectile(&mut self, e: gm_net::client::RenderEntity, seen: &Seen) {
+        // The own one is drawn already, from the hand (`own_bolts`).
+        let me = self.online.as_ref().and_then(|o| o.client.as_ref());
+        if let (
+            SpawnInfo::Projectile {
+                owner, input_tick, ..
+            },
+            Some(c),
+        ) = (e.spawn, me)
+            && owner == c.my_id
+            && self.scene.effects.flies(input_tick)
+        {
+            return;
+        }
         self.scene.entities.push(EntityDraw {
             mins: e.pos - Vec3::splat(1.2),
             maxs: e.pos + Vec3::splat(1.2),
@@ -2087,11 +2120,25 @@ impl App {
     /// While somebody stands behind the counter (the owner, usually), that body is the
     /// keeper; the stand-in is drawn when the tile is empty.
     fn stalls_in_sight(&mut self, seen: &Seen) {
+        let mut stands = Vec::new();
         let Some(o) = self.online.as_ref() else {
+            if let Some(a) = self.active.as_mut() {
+                a.renderer.scenery.extras = stands;
+            }
             return;
         };
         for stall in &o.stalls {
-            stall_boxes(stall, &mut self.scene.entities);
+            // The pack's model where the adapter draws it; else the boxes.
+            let stand = stall_stand(stall);
+            let scenery = self.active.as_ref().map(|a| &a.renderer.scenery);
+            let model = !self.opts.stall_boxes;
+            if model
+                && scenery.is_some_and(|s| s.shows(stand.model, stand.at, stand.scale, seen.camera))
+            {
+                stands.push(stand);
+            } else {
+                stall_boxes(stall, &mut self.scene.entities);
+            }
             let at = Vec3::from(stall.pos);
             let attended = self
                 .scene
@@ -2117,6 +2164,9 @@ impl App {
                 keeper.off = off_prop(content, self.active.as_mut(), props, look);
                 self.scene.bodies.push(keeper);
             }
+        }
+        if let Some(a) = self.active.as_mut() {
+            a.renderer.scenery.extras = stands;
         }
     }
 
@@ -2182,6 +2232,48 @@ impl App {
         own_anim
     }
 
+    /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
+    /// (the first place it was seen at, the last once it is gone), and flies on.
+    fn own_bolts(&mut self, dt: f32) {
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
+            return;
+        };
+        let place =
+            |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+        for (&id, track) in c.tracks() {
+            let (Some((_, first)), Some((at, last))) =
+                (track.samples.front(), track.samples.back())
+            else {
+                continue;
+            };
+            let SpawnInfo::Projectile {
+                owner, input_tick, ..
+            } = first.spawn
+            else {
+                continue;
+            };
+            if owner != c.my_id {
+                continue;
+            }
+            // In no newer table: it met something, or its time was up, within a tick of the
+            // last one it was in.
+            let gone = (track.removed_at.is_some() || track.seen != c.newest_tick).then(|| {
+                let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
+                (place(last), more as f32 * dt)
+            });
+            let effects = &mut self.scene.effects;
+            effects.heard(input_tick, id, place(first), gone);
+        }
+        let bodies: Vec<_> = rpg_bodies_of(c, o.team)
+            .iter()
+            .map(|b| (b.id, b.capsule()))
+            .collect();
+        self.scene.effects.fly(&self.bsp, &bodies);
+    }
+
     /// A bolt the own body let go this frame flies from the hand at once (the zone's
     /// bolt shows a round trip later, well on its way).
     fn own_launches(&mut self, predicted: &Predicted, seen: &Seen) {
@@ -2191,7 +2283,7 @@ impl App {
         };
         let Some(c) = o.client.as_ref() else { return };
         let eye = seen.eye;
-        for action in &predicted.own_actions {
+        for (action, tick) in predicted.own_actions.iter().zip(&predicted.own_ticks) {
             if let gm_core::sim::Action::Fire {
                 ability,
                 step,
@@ -2212,9 +2304,9 @@ impl App {
                     }
                     _ => eye,
                 };
-                // Where the zone sends it (MODES.md 5.3): led to its target when that is
-                // within the ability's range and in sight, as the zone leads it; else
-                // along the body's look. (Until 2026-10-08 the tracer always flew the
+                // Where the zone sends it (MODES.md 5.3): led to its target when that is in
+                // sight, at any distance, as the zone leads it; else along the body's
+                // look. (Until 2026-10-08 the tracer always flew the
                 // look's way, which in the RPG mode is the camera's: the director saw
                 // the shard leave toward the camera's horizon while the zone's bolt
                 // went for the dummy.)
@@ -2222,12 +2314,7 @@ impl App {
                     .rpg_bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| {
-                        let centre = b.centre();
-                        ab.range > 0.0
-                            && (centre - c.mover.mv.origin).truncate().length() <= ab.range
-                            && gm_core::sim::sees(bsp, c.mover.eye(), centre)
-                    })
+                    .filter(|b| gm_core::sim::sees(bsp, c.mover.eye(), b.centre()))
                     .map(|b| {
                         let vel = seen
                             .others
@@ -2245,9 +2332,16 @@ impl App {
                     })
                     .filter(|d| d.length_squared() > 0.5);
                 let dir = led.unwrap_or_else(|| gm_core::sim::view_dir(c.mover.yaw, c.mover.pitch));
-                self.scene
-                    .effects
-                    .launch(from, dir * p.speed, p.radius, damage_ink(&p.damage));
+                self.scene.effects.launch(crate::fx::Shot {
+                    tick: *tick,
+                    from,
+                    vel: dir * p.speed,
+                    fall: gm_core::movement::MoveVars::QUAKE.gravity * p.gravity_scale,
+                    radius: p.radius,
+                    life: p.lifetime as f32 * predicted.dt,
+                    pierce: p.pierce,
+                    ink: damage_ink(&p.damage),
+                });
             }
         }
     }

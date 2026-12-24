@@ -1096,7 +1096,36 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
     }
 }
 
-/// The stall itself: a counter in front of the keeper and an awning on four posts.
+/// How much larger than the pack made it a stall stands: its counter is then 32 units
+/// high, at a body's waist.
+pub const STALL_SCALE: f32 = 1.15;
+/// How far before the keeper the middle of the counter is.
+pub const STALL_OUT: f32 = 34.0;
+
+/// The stall as the pack's model (LOOK.md 17): the counter before the keeper, facing the
+/// buyer, under its own cloth. Two stalls of three are the standing one, whose banners
+/// take the colour the stall's number gives (so neighbours differ); the third is the
+/// cart. The counter's top is free: a board of 66 by 30 units, 32 over the ground, its
+/// middle `STALL_OUT` before the keeper (the cart's the same, 127 long).
+pub fn stall_stand(stall: &gm_net::control::StallEntry) -> crate::scenery::Extra {
+    let (sin, cos) = stall.yaw.to_radians().sin_cos();
+    let (front, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
+    let cart = stall.id.rem_euclid(3) == 2;
+    // The cart's body is not about its origin: its shafts reach 44 units to the right.
+    let aside = if cart { 21.5 * STALL_SCALE } else { 0.0 };
+    let colour = ASPECT_COLOURS[(stall.id.unsigned_abs() % 6) as usize];
+    crate::scenery::Extra {
+        model: crate::scenery::STALLS[cart as usize],
+        at: Vec3::from(stall.pos) + front * STALL_OUT - left * aside,
+        yaw: stall.yaw,
+        scale: STALL_SCALE,
+        // (The colours are the screen's; the shader's are light.)
+        dye: (!cart).then(|| colour.map(|v| v * v)),
+    }
+}
+
+/// The stall as boxes: a counter in front of the keeper and an awning on four posts. What
+/// is drawn where the model is not: far off on a processor, or before it has arrived.
 pub fn stall_boxes(stall: &gm_net::control::StallEntry, boxes: &mut Vec<EntityDraw>) {
     let c = Vec3::from(stall.pos);
     // Boxes are axis-aligned: the stall faces the nearest of the four directions.

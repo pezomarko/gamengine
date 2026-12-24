@@ -631,7 +631,7 @@ fn parry_negates_staggers_and_ripostes() {
     assert!(
         zone.events
             .iter()
-            .any(|e| matches!(e, ZoneEvent::Parried { defender, attacker } if *defender == b && *attacker == a))
+            .any(|e| matches!(e, ZoneEvent::Parried { defender, attacker, .. } if *defender == b && *attacker == a))
     );
     let pa = zone.player(a).unwrap();
     assert!(pa.health < pa.max_health(), "riposte landed");

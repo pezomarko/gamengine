@@ -117,6 +117,13 @@ pub struct Options {
     pub sheathed: bool,
     /// Offline: this many bodies standing in front of the start.
     pub crowd: u32,
+    /// `--stalls N`: headless and offline, this many stalls open on the first tiles of
+    /// the map's market, as a zone would tell them: a market street to look at and to
+    /// measure (LOOK.md 17). Without scenery they are the boxes a stall was before.
+    pub stalls: u32,
+    /// `--stall-boxes`: every stall as the boxes it was before the pack's model, online
+    /// and with `--stalls`: what the models cost, by difference, and the picture before.
+    pub stall_boxes: bool,
     /// Ingested models for the crowd to wear, cycled.
     pub crowd_dir: Option<PathBuf>,
     /// `--crowd-turn DEG`: offline, the crowd turned this far from facing the start (180:
@@ -196,7 +203,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
+[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
@@ -244,6 +251,8 @@ impl Default for Options {
             worn: None,
             sheathed: false,
             crowd: 0,
+            stalls: 0,
+            stall_boxes: false,
             crowd_dir: None,
             crowd_turn: 0.0,
             crowd_at: None,
@@ -374,6 +383,12 @@ fn parse_args() -> Result<Options, String> {
                 o.crowd = value("--crowd")?
                     .parse()
                     .map_err(|e| format!("--crowd: {e}"))?
+            }
+            "--stall-boxes" => o.stall_boxes = true,
+            "--stalls" => {
+                o.stalls = value("--stalls")?
+                    .parse()
+                    .map_err(|e| format!("--stalls: {e}"))?
             }
             "--crowd-dir" => o.crowd_dir = Some(PathBuf::from(value("--crowd-dir")?)),
             "--crowd-only" => {

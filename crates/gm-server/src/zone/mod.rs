@@ -191,7 +191,9 @@ fn replay_event(ev: &ZoneEvent) -> Option<gm_replay::Event> {
             absorbed,
         },
         ZoneEvent::Killed { victim, killer, .. } => Event::Killed { victim, killer },
-        ZoneEvent::Parried { defender, attacker } => Event::Parried { defender, attacker },
+        ZoneEvent::Parried {
+            defender, attacker, ..
+        } => Event::Parried { defender, attacker },
         ZoneEvent::GuardBroken { defender: id, .. } => Event::GuardBroken(id),
         ZoneEvent::Respawned(id) => Event::Respawned(id),
         ZoneEvent::ProjectileSpawned {
@@ -580,6 +582,10 @@ struct HubSlot {
     /// The official look the zone says it is drawn in (`ZoneConfig::keeper_looks`: a
     /// trader's), an index into the props list; `Look::NONE` for everybody else.
     look: u16,
+    /// What it tries in the practice ground (START.md 3.3), the zone's alone: the locks
+    /// lifted, a weapon of the rack in place of its own, that weapon's form. `None`: it
+    /// is not practising.
+    practice: Option<practice::Practice>,
 }
 
 impl HubSlot {
@@ -592,10 +598,10 @@ impl HubSlot {
     }
 
     /// The templates the body holds and wears, by place, as the zone plays and shows
-    /// them: the hub's reading. (The practice ground's rack will lend through here,
-    /// START.md 3.3: one place for the kit and for the look.)
+    /// them: the hub's reading, and in the practice ground the hands as the rack lent
+    /// them (START.md 3.3: one place for the kit and for the look).
     fn templates(&self) -> &[String; gm_hub_proto::protocol::PLACES] {
-        &self.worn
+        self.practice_hands().unwrap_or(&self.worn)
     }
 }
 
@@ -746,7 +752,11 @@ pub struct ZoneReport {
     pub tick_p99_us: f64,
     pub tick_max_us: f64,
     pub late_max_us: f64,
+    /// Ticks longer than the period by the wall; the most of its own thread's time a tick
+    /// took, and the ticks that took more of that than the period.
     pub overruns: u64,
+    pub own_max_us: f64,
+    pub own_overruns: u64,
     /// Where the tick went, mean microseconds over the window: network events, the
     /// simulation step, snapshot building, datagram sends.
     pub events_us_mean: f64,
@@ -941,13 +951,15 @@ fn fill_report(
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;
+    report.own_max_us = sm.own_max_us;
+    report.own_overruns = sm.own_overruns;
     // Live players' counters (folded into the totals when they leave).
     report.live_executed_frames = zone.players().map(|p| p.executed_frames).sum();
     report.live_starved_ticks = zone.players().map(|p| p.starved_ticks).sum();
 }
 
 /// Where the ticks of a report window went.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Phases {
     ticks: u64,
     events: Duration,

@@ -3767,7 +3767,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         pack.abilities[i].gun_melee = true;
     }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
-    // reach, an aimed area's range, 600 for a bolt, or what content names.
+    // reach, an aimed area's range, 600 for a bolt or its flight when that is less, or what
+    // content names.
     for def in &mut pack.abilities {
         let named = match def.key.as_str() {
             "musket" => Some(1500.0),
@@ -3781,7 +3782,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 .iter()
                 .find_map(|s| match &s.verb {
                     Verb::MeleeArc(m) => Some(m.reach),
-                    Verb::Projectile(_) => Some(600.0),
+                    Verb::Projectile(p) => {
+                        Some((p.speed * p.lifetime as f32 * rate.dt()).min(600.0))
+                    }
                     Verb::AreaEffect(ae) => match ae.origin {
                         Origin::Aim { range } => Some(range),
                         _ => None,
@@ -4153,7 +4156,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
     // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
-    // or the last blow; the Hall and the Antechamber ask nothing (trials.toml).
+    // or the last blow; the Hall and the Antechamber ask for work above nothing
+    // (trials.toml).
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4165,6 +4169,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         lens: Lens::default(),
         own: match key {
             "yard" | "gate" | "warden" => 10,
+            "hall" | "antechamber" => 1,
             _ => 0,
         },
     };

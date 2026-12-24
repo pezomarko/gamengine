@@ -44,6 +44,8 @@ pub enum Applied {
     Frozen,
     Immune,
     NoRoom,
+    /// A cleanse or a dispel that found nothing to take off.
+    Nothing,
 }
 
 impl Statuses {
@@ -143,12 +145,18 @@ impl Statuses {
     ) -> Applied {
         match verb.status {
             Status::Cleanse => {
-                self.cleanse();
-                return Applied::Applied;
+                return if self.cleanse() {
+                    Applied::Applied
+                } else {
+                    Applied::Nothing
+                };
             }
             Status::Dispel => {
-                self.drop_where(Status::is_boon);
-                return Applied::Applied;
+                return if self.drop_where(Status::is_boon) {
+                    Applied::Applied
+                } else {
+                    Applied::Nothing
+                };
             }
             _ => {}
         }

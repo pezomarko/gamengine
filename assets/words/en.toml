@@ -447,6 +447,8 @@ short_gold = "{n}g"
 short_silver = "{n}s"
 none = "No coin"
 purse = "Purse"
+field_gold = "Gold"
+field_silver = "Silver"
 
 # ---------- people together ----------
 [social]
@@ -1941,6 +1943,14 @@ last_blow = "The last blow was yours."
 counted = "It counts: you fought in it."
 not_counted = "It does not count yet: your squad fought it without you."
 not_counted_how = "Strike, guard against its blows or heal an ally yourself, and it is yours."
+# What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
+# work) and the live line of the tracker; a tank and a healer should know themselves in it.
+part_how = "Strike, guard or heal."
+part_holding = "Your guard counts."
+part_fought = "Fought: {pct}"
+part_guarded = "Guarded: {pct}"
+part_mended = "Mended: {pct}"
+part_helped = "Helped: {pct}"
 details = "Details"
 detail_damage = "Damage dealt by you: {pct}"
 detail_blows = "Of the enemy's blows, aimed at you: {pct}"
@@ -2299,6 +2309,7 @@ both_hands = "Both hands"
 title = "Inventory"
 purse = "Purse"
 empty = "You carry nothing yet. The sellers in the Market have weapons, armour and supplies."
+use = "Use"
 wear = "Wear"
 sell = "Sell"
 to_storage = "Put in storage"
@@ -2309,6 +2320,32 @@ bar_set = "The bar is set."
 pick = "Pick something to see what it does."
 close = "Close"
 stale = "This may be out of date. Close it and open it again."
+# where the picked thing sits (the line under its name)
+sits_here = "In your inventory"
+sits_bar = "On your bar"
+sits_worn = "Worn: {slot}"
+sits_stored = "In your storage"
+# the picked thing against what is worn in its place, and what it is made of
+you_wear = "You wear {item}: {text}"
+you_wear_plain = "You wear {item}."
+taken_off = "Taken off."
+# a wear or a take-off that waits for the game server (on the thing's cell and in its place)
+wearing = "Wearing..."
+taking_off = "Taking off..."
+# why a button is off (WORDS.md 3.7: what to do, in a sentence)
+why_pick = "Pick something in your inventory first."
+why_wait = "One thing at a time. This is still being done."
+use_worn = "{item} is worn, not used. Supplies are used."
+use_part = "A crafting part is for the forge. The smith works with it."
+use_bar = "Drag it onto your bar first. Its key then uses one."
+wear_supplies = "{item} is used, not worn."
+wear_part = "A crafting part is not worn. Take it to the forge."
+wear_style = "{style} has no use for {item}. It takes bows and guns."
+worn_first = "You are wearing it. Take it off first."
+sell_stall = "You sell from your own stall in the Market. Open one there first."
+# an answer that came after its window had moved on
+late_ok = "What you wear has changed."
+late_no = "What you wear did not change: {why}"
 
 [ui.storage]
 title = "Storage"
@@ -2317,6 +2354,8 @@ take = "Take"
 back = "Back"
 stored = "Stored."
 taken = "It is in your inventory."
+pick = "Pick something to see what it does."
+why_pick = "Pick something in your storage first."
 
 # ---------- stalls and the smith (bag.rs:1518-1662; smithy.rs:174-956) ----------
 [ui.stall]
@@ -2334,6 +2373,15 @@ listed = "It is in your stall."
 back_in_bag = "It is back in your inventory."
 closed = "This stall has closed."
 close = "Close"
+back = "Back"
+pick = "Pick something to see what it does."
+why_pick = "Pick something on the stall first."
+for_price = "For {coin}"
+price_of = "Price: {coin}"
+no_stall = "You have no open stall here to sell at."
+full = "Your stall is full. Take something back first."
+late_ok = "An earlier purchase went through."
+late_no = "An earlier purchase did not go through: {why}"
 
 [ui.smith]
 title = "Smith"
@@ -2768,6 +2816,8 @@ text = "You are wearing it, but it was not saved. Try again."    # zone/gear.rs:
 text = "You are at full health."                                 # input.rs:276
 [said.item_none]
 text = "You have none left."
+[said.cast_no_path]
+text = "No path leads close enough for {ability}. Walk closer yourself."   # an action of the Classic style let go: its target is out of reach and the walk to it is blocked (rpg.rs, MODES.md 5.3)
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.storage_full]
@@ -2844,6 +2894,28 @@ text = "That weapon is up for sale at your stall. Take it back first."
 text = "You are bound already."
 [said.practice_wear]
 text = "Put the practice weapon back on the rack first."
+# The practice ground's refusals (gm-server zone/practice.rs; START.md 3.3) and what a
+# practising body is told of a stage it fought.
+[said.practice_none_here]
+text = "There is no practice ground here. The Yard has one."
+[said.practice_outside]
+text = "You are outside the practice ground. Walk in first."
+[said.practice_fight]
+text = "Not while something is fighting you. Finish the fight or step away first."
+[said.practice_rack_far]
+text = "Walk up to the weapon rack first."
+[said.practice_not_on_rack]
+text = "The rack has no such weapon. Take one it shows."
+[said.practice_needs_shot]
+text = "First Person takes only what shoots. Take a bow, a wand or a gun."
+[said.practice_two_hands]
+text = "That weapon needs both hands. Take a one-handed weapon first."
+[said.practice_no_signature]
+text = "This weapon wakes no signature. Try another one."
+[said.practice_proves_nothing]
+text = "Practice proves nothing. Fight again with your own weapon and skills."
+[said.practice_helped]
+text = "Someone who was practising took part in this fight, so it proves nothing. Fight again."
 
 # ---------- the shrine and resting (zone/shrine.rs:11-22) ----------
 [said.shrine_far]

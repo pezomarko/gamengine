@@ -220,6 +220,53 @@ impl From<gm_core::trial::Failure> for TrialFailure {
     }
 }
 
+/// What a body's own work in a fight is made of (START.md 5, COMPANIONS.md 11), each per
+/// mille of that work: the four add up to 1000, or all are 0 for a body that has done
+/// nothing. v40.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct PartMix {
+    /// The damage it dealt to the fight's creatures.
+    pub fought: u16,
+    /// The blows the creatures aimed at it while it held the fight (guarding, using its
+    /// skills, its taunt standing): a blocked or a parried blow in full.
+    pub guarded: u16,
+    /// The healing it did that was needed (none of it past full health, none for wounds
+    /// the fight did not make).
+    pub mended: u16,
+    /// Support: a cleanse that took something off an ally, a boon on an ally who then
+    /// fought, a control or a bane put new on a foe; worth little a time, and capped.
+    pub helped: u16,
+}
+
+impl From<[u32; 4]> for PartMix {
+    /// From `gm_core::encounter::Entry::mix`.
+    fn from(mix: [u32; 4]) -> PartMix {
+        let pm = |v: u32| v.min(1000) as u16;
+        PartMix {
+            fought: pm(mix[0]),
+            guarded: pm(mix[1]),
+            mended: pm(mix[2]),
+            helped: pm(mix[3]),
+        }
+    }
+}
+
+/// The own part in the fight this body is in, while a trial of that fight asks for one
+/// (START.md 5): the zone's measure, which a client cannot make from `Hit` and `Healed`
+/// (it does not see which blows counted, nor support). v40.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct TakingPart {
+    /// The trial that asks (a stage's: `yard`, `gate`, `warden`).
+    pub key: String,
+    /// Its own work, per mille of its party's work, now.
+    pub part: u16,
+    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too).
+    pub need: u16,
+    pub mix: PartMix,
+    /// The blows aimed at this body count for it right now: it holds the fight.
+    pub holding: bool,
+}
+
 /// A trial's verdict on this client, with what a result card shows (START.md 5).
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct TrialResult {
@@ -231,11 +278,12 @@ pub struct TrialResult {
     pub first: bool,
     /// Seconds from engaging to clearing.
     pub secs: u32,
-    /// The candidate's own part: its own work (the damage it dealt, the healing it is
-    /// credited for, the blows the creatures aimed at it), per mille of the work of its
-    /// whole party (itself, its party's people, their companions): what the trial's
-    /// `own` asks of. (`own_damage` until 2026-12-24; the same place on the wire.)
+    /// The candidate's own part: its own work (what it fought, guarded, mended and
+    /// helped: `mix`), per mille of the work of its whole party (itself, its party's
+    /// people, their companions): what the trial's `own` asks of.
     pub own_part: u16,
+    /// What that work was made of. v40.
+    pub mix: PartMix,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
@@ -884,6 +932,14 @@ pub enum FromZone {
     Bound {
         form: Option<u16>,
     },
+    // v40 (START.md 5, COMPANIONS.md 11).
+    /// The own part in the fight this body is in, to the body it is about: when the
+    /// fight becomes its own (after `Encounter { state: Engaged }`), then whenever it
+    /// changed, four times a second at most; `None` when no rule applies to it any more
+    /// (the fight was cleared or reset, or its party went out; before `TrialResult` at a
+    /// clear). Only for a fight a trial with `own` above 0 judges: never in a room that
+    /// asks nothing, never at a dummy.
+    Part(Option<TakingPart>),
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1206,6 +1262,12 @@ mod tests {
                 first: true,
                 secs: 35,
                 own_part: 120,
+                mix: PartMix {
+                    fought: 0,
+                    guarded: 700,
+                    mended: 250,
+                    helped: 50,
+                },
                 last_blow: false,
                 party_deaths: 0,
                 helpers: vec![Helper {
@@ -1261,6 +1323,14 @@ mod tests {
             })),
             FromZone::Rite(Err("the Warden still stands".into())),
             FromZone::Bound { form: None },
+            FromZone::Part(Some(TakingPart {
+                key: "gate".into(),
+                part: 131,
+                need: 10,
+                mix: PartMix::from([0, 1000, 0, 0]),
+                holding: true,
+            })),
+            FromZone::Part(None),
         ];
         let mut buf = Vec::new();
         for m in &msgs {
