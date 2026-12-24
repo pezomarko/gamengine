@@ -225,6 +225,10 @@ struct Scene {
     script_target: Option<(u32, Vec3, Vec3, Instant)>,
     /// The script's walk: where it last checked its progress, and the side-step on.
     script_stuck: ScriptStuck,
+    /// What a UI script reads of the game this frame (CLIENT.md 9.1): filled in by the
+    /// frame, read by the script's lines at the start of the next.
+    #[cfg(not(target_arch = "wasm32"))]
+    script_seen: crate::script::stage::Game,
 }
 
 /// The map besides its BSP: its mesh until the renderer takes it, its palette, a map to
@@ -278,6 +282,10 @@ struct Screens {
     /// frame presented with nothing still loading is kept under that name.
     #[cfg(not(target_arch = "wasm32"))]
     shot: Option<(String, Instant)>,
+    /// A burst the script asked for (CLIENT.md 9.1, `shots N NAME`): its frames being kept,
+    /// or written; the script's lines wait for it.
+    #[cfg(not(target_arch = "wasm32"))]
+    burst: Option<crate::shot::Taking>,
 }
 
 /// The game master's page (GM.md 4), asked about by the other screens: a browser never has
@@ -363,6 +371,10 @@ struct Clock {
     acquire_timeouts: u32,
     adapter_info: Option<wgpu::AdapterInfo>,
     exit_requested: bool,
+    /// The frames presented so far: a frame's number, in a burst's table and in the
+    /// sound's trace (CLIENT.md 9.1). (`FrameStats::frames` counts the gaps between them.)
+    #[cfg(not(target_arch = "wasm32"))]
+    presented: u64,
 }
 
 /// What the settings file holds (CLIENT.md 8): a change is written within a second.

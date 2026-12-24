@@ -72,6 +72,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             ui_drawn: false,
             #[cfg(not(target_arch = "wasm32"))]
             shot: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            burst: None,
         },
         doll: DollSpin::default(),
         session: Session {
@@ -151,6 +153,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             acquire_timeouts: 0,
             adapter_info: None,
             exit_requested: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            presented: 0,
         },
         scene: Scene {
             entities: Vec::new(),
@@ -166,6 +170,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             party_view: Vec::new(),
             script_target: None,
             script_stuck: ScriptStuck::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            script_seen: Default::default(),
         },
         offline: Offline {
             #[cfg(not(target_arch = "wasm32"))]

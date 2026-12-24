@@ -540,7 +540,21 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.script_seen(&seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
+    }
+
+    /// What a UI script reads of this frame (CLIENT.md 9.1, `script::stage::Game`): the
+    /// ticks it was drawn at.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn script_seen(&mut self, seen: &Seen) {
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let g = &mut self.scene.script_seen;
+        g.render_tick = Some(seen.t);
+        g.predicted_tick = Some(c.tick);
     }
 
     /// Whether the own body stands in the zone being played: its first snapshot is here and

@@ -894,6 +894,11 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
   `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
   fight to begin), never for a screen. `shot` itself waits for models still loading.
+- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `hold 1 0` then
+  `shots 30 fb` keeps the press's frame and the 29 after it, none between; a `shot` comes
+  at most every third frame (each line rests two, and a shot waits for its file). Read
+  a beat's time off `fb.frames.tsv`, never off the picture's number: the frame rate
+  follows the load.
 - `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
   after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
 - `click` and `hover` find what is *called* that, or a row that begins with it and two

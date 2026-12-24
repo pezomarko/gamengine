@@ -118,6 +118,9 @@ impl App {
         let Some((now, frame_dt)) = self.frame_begin(event_loop) else {
             return;
         };
+        // What the script read of the last frame is made again by this one.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.scene.script_seen.new_frame();
         // A bench is a flag of the command line: a browser build holds none of it (WEB.md 9).
         let bench = cfg!(not(target_arch = "wasm32")) && self.opts.bench_frames.is_some();
         let returns = self.returns_to_screens();
@@ -958,6 +961,11 @@ impl App {
             Some(_) => Some(crate::shot::grab(&a.gpu, &frame.texture)),
             None => None,
         };
+        // And a burst's frame (CLIENT.md 9.1): every frame presented while it lasts, whatever
+        // is still loading, copied as a shot's and left on the GPU until the last.
+        #[cfg(not(target_arch = "wasm32"))]
+        let kept = matches!(self.screens.burst, Some(crate::shot::Taking::Keeping(_)))
+            .then(|| crate::shot::grab(&a.gpu, &frame.texture));
         a.window.pre_present_notify();
         a.gpu.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
@@ -987,6 +995,36 @@ impl App {
                     self.clock.exit_requested = true;
                 }
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some(grab) = kept
+                && let Some(crate::shot::Taking::Keeping(b)) = &mut self.screens.burst
+            {
+                let row = crate::shot::Row {
+                    frame: self.clock.presented,
+                    secs: (self.clock.last_frame - self.clock.started).as_secs_f64(),
+                    render_tick: self.scene.script_seen.render_tick,
+                    predicted_tick: self.scene.script_seen.predicted_tick,
+                    wav_sample: None,
+                    pending: a.avatars.cache.as_ref().map_or(0, |c| c.pending()),
+                };
+                b.keep(row, grab);
+                // The last of it: read back and written on a thread (`Burst::write`).
+                if b.full()
+                    && let Some(dir) = &self.opts.shots
+                    && let Some(crate::shot::Taking::Keeping(b)) = self.screens.burst.take()
+                {
+                    match b.write(&a.gpu, dir) {
+                        Ok(w) => self.screens.burst = Some(crate::shot::Taking::Writing(w)),
+                        Err(e) => {
+                            log::error!("shots: {e}");
+                            self.clock.exit_requested = true;
+                        }
+                    }
+                }
+            }
+            self.clock.presented += 1;
         }
         self.clock.acquire_timeouts = 0;
         // A bench counts frames once every model its crowd wears is on the GPU.

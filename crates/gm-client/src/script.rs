@@ -96,6 +96,10 @@ pub enum Event {
     /// is not stepped again until it was (`App::run_script`).
     #[cfg(not(target_arch = "wasm32"))]
     Shot(String),
+    /// The next N frames presented, in a row, are kept as pictures of this name (`shots N
+    /// NAME`, `shot::Burst`); the script is not stepped again until all are written.
+    #[cfg(not(target_arch = "wasm32"))]
+    Burst(u32, String),
 }
 
 pub struct UiScript {
@@ -114,6 +118,9 @@ pub struct UiScript {
     /// The last `step` passed: where a failure says the script was.
     #[cfg(not(target_arch = "wasm32"))]
     step: Option<String>,
+    /// What the game showed in the last frame (`stage::Game`), for the lines that read it.
+    #[cfg(not(target_arch = "wasm32"))]
+    game: stage::Game,
 }
 
 /// The text of a line's argument: in double quotes or bare.
@@ -213,6 +220,8 @@ impl UiScript {
             frames: None,
             #[cfg(not(target_arch = "wasm32"))]
             step: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            game: stage::Game::default(),
         })
     }
 

@@ -1066,6 +1066,8 @@ one's own, BUILDING.md "A stage per slot"):
 
 ```
 shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
+shots 40 11-firebolt          40 frames presented in a row, the first the one in which the line before
+                              took effect: DIR/11-firebolt-01.png to -40.png, DIR/11-firebolt.frames.tsv
 wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
@@ -1104,6 +1106,25 @@ breathing body behind a panel (0.07 to 1.67% of a frame), the backdrop of the sc
 before the game, which turns (a third of the frame). An offline run (`--offline`, no
 zone, nothing that moves) is the same to the byte: ten runs of four pictures at load
 average 54, forty files of four hashes.
+
+**`shots N NAME`** (2026-12-24, the reel of FEEL.md 8) keeps N frames in a row (1 to 120),
+one after the other with none between, as the window presented them: the first is the
+frame in which the line before it took effect (it is not rested before, so `hold 1 0` or a
+`look` and the burst after it show their first frame), and it waits for no model (a
+column says how many were still loading). Each frame is copied out of the surface as a
+`shot`'s is and left on the GPU until the last; nothing is read back or written while the
+burst lasts, so its frames come at the pace they would have come at. A frame of
+1920×1080 keeps 8,294,400 bytes there, and a burst keeps 1 GiB at most (120 frames of
+1080p; a larger window, fewer): more is refused in words. Then the frames are read back
+(the GPU waited for once) and written on a thread of their own while the game goes on, as
+`NAME-01.png` and on (as many digits as N has, two at least), each told as a `shot`'s is
+(`ui-script: shot NAME-01`, so `stage.sh` packs and checks them), with `NAME.frames.tsv`
+beside them: for each picture its frame number (the frames presented before it, the
+number the sound's trace gives too), when it began (seconds since the client started),
+the render tick the other bodies were drawn at, the own body's predicted tick, where its
+sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
+still loading. The script's next line runs once every file is whole. A burst has no
+`.seen.tsv`.
 
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the

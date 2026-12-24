@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use web_time::Duration;
+use web_time::{Duration, Instant};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
@@ -72,6 +72,9 @@ pub(super) enum Cmd {
     Step(String),
     /// A picture of the next frame presented, by this name.
     Shot(String),
+    /// So many frames presented in a row, the first the one in which the line before took
+    /// effect: pictures `NAME-01` and on, and a table beside them (`shot::Burst`).
+    Burst(u32, String),
 }
 
 /// A line's number as a failure says it: with the step the script was in.
@@ -91,6 +94,34 @@ fn numbers(rest: &str) -> Option<Vec<f32>> {
     rest.split_whitespace()
         .map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite()))
         .collect()
+}
+
+/// The most frames a burst keeps (`shots N NAME`); the bytes they may hold on the GPU
+/// until they are written are capped too (`shot::BURST_MOST_BYTES`).
+pub const MOST_FRAMES: u32 = 120;
+
+/// A picture's name: a file of the shots' directory and nowhere else.
+fn plain_name(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    !name.is_empty() && !name.starts_with('.') && name.len() <= 80 && name.chars().all(plain)
+}
+
+/// What the game showed in the frame before, for the lines that read it and for the table
+/// beside a burst (CLIENT.md 9.1): the app fills it in each frame.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Game {
+    /// The tick the other bodies were drawn at (PROTOCOL.md 7.3), and the own body's
+    /// predicted tick: `None` without a zone.
+    pub render_tick: Option<f32>,
+    pub predicted_tick: Option<u32>,
+}
+
+impl Game {
+    /// A frame begins: what the last one showed is no more.
+    pub fn new_frame(&mut self) {
+        self.render_tick = None;
+        self.predicted_tick = None;
+    }
 }
 
 /// A line of these commands read: `None` when its word is not one of them, an error
@@ -124,16 +155,16 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             _ => Err("hold needs a key and a number of seconds"),
         },
         ("step" | "shot", _) if text.is_empty() => Err("says nothing"),
+        ("shots", _) => match first.parse::<u32>() {
+            Ok(n) if !(1..=MOST_FRAMES).contains(&n) => Err("a burst is of 1 to 120 frames"),
+            Ok(n) if plain_name(argument(more)) => Ok(Cmd::Burst(n, argument(more).to_string())),
+            Ok(_) => Err("a burst's name is of letters, digits, - _ and ."),
+            Err(_) => Err("shots needs a number of frames and a name"),
+        },
         ("step", _) => Ok(Cmd::Step(text.to_string())),
         // A file of the shots' directory and nowhere else.
-        ("shot", _) => {
-            let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
-            if text.starts_with('.') || text.len() > 80 || !text.chars().all(plain) {
-                Err("a shot's name is of letters, digits, - _ and .")
-            } else {
-                Ok(Cmd::Shot(text.to_string()))
-            }
-        }
+        ("shot", _) if plain_name(text) => Ok(Cmd::Shot(text.to_string())),
+        ("shot", _) => Err("a shot's name is of letters, digits, - _ and ."),
         _ => return None,
     })
 }
@@ -196,7 +227,118 @@ impl UiScript {
                 self.next();
                 vec![Event::Shot(name)]
             }
+            Cmd::Burst(n, name) => {
+                self.next();
+                vec![Event::Burst(n, name)]
+            }
         };
         Ok(events)
+    }
+
+    /// One frame of a desktop client's script: its lines, as `step` runs them, with what
+    /// the game showed in the frame before (`game`). `busy`: a picture is being taken (a
+    /// `shot`, a burst): the lines wait for it. A burst runs in the frame in which the line
+    /// before it ended, so that a key and the burst after it show the press's first frame:
+    /// it is not rested before (`chained`).
+    pub fn run(
+        &mut self,
+        ui: &UiState,
+        game: &Game,
+        now: Instant,
+        busy: bool,
+    ) -> Result<Vec<Event>, String> {
+        self.game = game.clone();
+        let mut events = Vec::new();
+        if busy {
+            return Ok(events);
+        }
+        loop {
+            let ended = self.at;
+            events.extend(self.step(ui, now)?);
+            if self.at == ended || !self.chained(ended) {
+                return Ok(events);
+            }
+            self.rest = 0;
+        }
+    }
+
+    /// Whether the line after the one at `ended` (which ended this frame) runs in the same
+    /// frame.
+    fn chained(&self, ended: usize) -> bool {
+        ended < self.at
+            && matches!(
+                self.cmds.get(self.at),
+                Some((_, super::Cmd::Stage(Cmd::Burst(..))))
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::UiState;
+
+    /// The script's frames as the app runs them, with nothing on the screen or in the game.
+    fn frames(s: &mut UiScript, n: usize) -> Vec<Vec<Event>> {
+        (0..n)
+            .map(|_| {
+                s.run(&UiState::default(), &Game::default(), Instant::now(), false)
+                    .unwrap()
+            })
+            .collect()
+    }
+
+    fn staged(s: &UiScript) -> Vec<Cmd> {
+        s.cmds
+            .iter()
+            .map(|(_, c)| match c {
+                super::super::Cmd::Stage(c) => c.clone(),
+                other => panic!("{other:?} is not one of the stage's"),
+            })
+            .collect()
+    }
+
+    /// CLIENT.md 9.1: `shots N NAME` reads, refuses nonsense in words, and begins in the
+    /// frame in which the line before it took effect; the line after it rests as any does.
+    #[test]
+    fn a_burst_begins_in_the_frame_of_the_line_before_it() {
+        let s = UiScript::parse("shots 40 11-firebolt\nshots 1 a.b").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::Burst(40, "11-firebolt".into()),
+                Cmd::Burst(1, "a.b".into())
+            ]
+        );
+        for bad in [
+            "shots",
+            "shots 0 x",
+            "shots 121 x",
+            "shots many x",
+            "shots 3",
+            "shots 3 a/b",
+            "shots 3 two words",
+            "shots 3 .hidden",
+        ] {
+            let e = UiScript::parse(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad:?} was accepted"));
+            assert!(e.starts_with("ui-script line 1"), "{e}");
+        }
+        let mut s =
+            UiScript::parse("look 90 10\nshots 3 a\nlook 0 0\nwait frames 2\nshots 2 b").unwrap();
+        let f = frames(&mut s, 1);
+        assert_eq!(f[0], [Event::Look(90.0, 10.0), Event::Burst(3, "a".into())]);
+        // While the burst is taken the lines wait (`busy`); then the next rests two frames.
+        let busy = s.run(&UiState::default(), &Game::default(), Instant::now(), true);
+        assert_eq!(busy, Ok(vec![]));
+        let f = frames(&mut s, 3);
+        assert_eq!(f, [vec![], vec![], vec![Event::Look(0.0, 0.0)]]);
+        // A wait of frames ends in a frame, and the burst after it begins in that frame.
+        let f = frames(&mut s, 4);
+        assert_eq!(
+            f,
+            [vec![], vec![], vec![], vec![Event::Burst(2, "b".into())]]
+        );
     }
 }
