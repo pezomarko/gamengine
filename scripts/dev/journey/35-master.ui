@@ -93,7 +93,7 @@ shot 38-lesson-second
 @fps hold Mouse1 0.3
 @rpg hold 2 0.3
 @rpg wait frames 2
-@rpg pointer 480 534
+@rpg pointer 860 540
 @rpg wait frames 2
 @rpg hold Mouse1 0.2
 # (She walks to where it was clicked and does it there; a key of walking would call it off.)
