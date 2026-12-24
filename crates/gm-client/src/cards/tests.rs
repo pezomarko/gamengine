@@ -694,11 +694,24 @@ fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
     assert_eq!(banner.next, "Next: The Hall.");
     let cards = later.step(Now::Calm);
     let whole = result::Facts {
-        unlock: Some(skill),
+        unlock: Some(skill.clone()),
         ..gate
     };
     assert_eq!(cards, [Tell::Card(Box::new(whole))]);
     assert!(later.step(Now::Calm).is_empty());
+    // Fought again before it was calm, and passed: the pass is the card, with its skill.
+    later.wait(facts(&pack, &result("gate", false), None));
+    assert!(
+        !later.unlocked("gate", &skill),
+        "a fight not passed opens nothing"
+    );
+    later.wait(facts(&pack, &result("gate", true), None));
+    assert!(later.unlocked("gate", &skill));
+    let cards = later.step(Now::Calm);
+    assert!(
+        matches!(cards.as_slice(), [Tell::Card(f)] if f.passed && f.unlock.is_some()),
+        "{cards:?}"
+    );
     // A fight that did not count: its news is why.
     later.wait(facts(&pack, &result("gate", false), None));
     let (_, lost) = news(later.step(Now::Busy));

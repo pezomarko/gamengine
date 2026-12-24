@@ -137,9 +137,10 @@ impl Facts {
         self.refused = why;
     }
 
-    /// What the button asks for: the weapon picked, or none.
+    /// What the button asks for: the weapon picked, or none (an Essence awake already is kept).
     fn choice(&self) -> Option<i64> {
-        self.forms.get(self.picked).map(|f| f.item)
+        let picked = self.forms.get(self.picked).filter(|_| self.kept.is_none());
+        picked.map(|f| f.item)
     }
 }
 

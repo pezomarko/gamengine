@@ -108,6 +108,12 @@ impl Cards {
         })
     }
 
+    /// The card of a result of `stage`, up or waiting for the slot.
+    pub(crate) fn result_of(&self, stage: &str) -> Option<Card> {
+        let of = |h: &&Held| matches!(&h.body, Body::Result(facts) if facts.stage == stage);
+        self.held.iter().find(of).map(|h| h.card)
+    }
+
     /// The cell of the bar (a bit of `opens`) that `card` told of.
     pub(crate) fn opened(&self, card: Card) -> Option<u8> {
         let held = self.held.iter().find(|h| h.card == card)?;

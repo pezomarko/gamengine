@@ -272,6 +272,11 @@ impl App {
         let mut said = vec![facts.title.as_str(), &pay, &facts.why];
         said.retain(|line| !line.is_empty());
         let said = said.join(w(W::RulesJoin));
+        // One of the same stage behind another card is old news.
+        if let Some(before) = self.screens.cards.result_of(&facts.stage) {
+            self.screens.notices.answer(before);
+            self.screens.cards.forget(before);
+        }
         let id = format!("result.{}", facts.stage);
         let card = self.screens.notices.card(&id, CARD_RESULT, said);
         self.screens

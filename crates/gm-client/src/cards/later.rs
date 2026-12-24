@@ -39,7 +39,10 @@ pub(crate) fn news_id(stage: &str) -> String {
 }
 
 impl Later {
+    /// A stage has one result that waits, the last: one fought again before it was calm and
+    /// passed is passed.
     pub(crate) fn wait(&mut self, facts: Facts) {
+        self.held.retain(|(f, _)| f.stage != facts.stage);
         self.held.push((facts, false));
     }
 
@@ -51,7 +54,8 @@ impl Later {
     /// it was told without: the skill is good for the fight that is on). `false`: no result
     /// of that stage waits.
     pub(crate) fn unlocked(&mut self, stage: &str, unlock: &unlock::Facts) -> bool {
-        let Some((facts, told)) = self.held.iter_mut().find(|(f, _)| f.stage == stage) else {
+        let mut passes = self.held.iter_mut().filter(|(f, _)| f.passed);
+        let Some((facts, told)) = passes.find(|(f, _)| f.stage == stage) else {
             return false;
         };
         facts.unlock = Some(unlock.clone());

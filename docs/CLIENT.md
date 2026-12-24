@@ -896,6 +896,14 @@ for the Yard (nobody fought beside one: a banner says it while one plays on); a 
 the threshold on the card of a fight that did not count (it read as an insult: "0% of your
 party's work"); a guess at the ability that killed.
 
+Read by Gemini 3.1 Pro (2026-12-24, the code alone): five findings, three taken: a stage
+fought again and passed before its first result was shown kept the failure's card and hung
+the skill on it (`Later::wait`, `raise_result`: the last result of a stage is the one that
+stands); an Essence awake already could have been asked into another weapon
+(`rite::Facts::choice`). Not taken: that leaving a zone should clear the banners too (they
+are of the player, not of the zone: 4.7), and that a refill's size may pass a stack's cap
+(the hub caps it).
+
 ## 5. Chat
 
 `Enter` opens a line at the bottom left; `Enter` sends it, `Escape` drops it. The log stands
