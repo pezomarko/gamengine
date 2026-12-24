@@ -63,7 +63,7 @@ pub const STATS_UNITS: f32 = 200.0;
 const EQUIP_ROWS: f32 = 6.0;
 
 /// Who wears it (EQUIPMENT.md 4.1): the name over the body, the class line under it
-/// (`showcase::short_ribbon`) and the class alone for a panel the line does not fit,
+/// (`front::short_ribbon`) and the class alone for a panel the line does not fit,
 /// from the character being played; empty where nothing is known.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wearer<'a> {

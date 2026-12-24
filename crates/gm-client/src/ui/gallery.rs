@@ -108,7 +108,11 @@ fn controls<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id) {
     ui.tabs(
         &Id::of(base, "tabs"),
         col.take(22.0 * s),
-        &[("bag", "Bag"), ("storage", "Storage"), ("stall", "Stall")],
+        &[
+            ("inventory", "Inventory"),
+            ("storage", "Storage"),
+            ("stall", "Stall"),
+        ],
         &mut tab,
     );
     let meters = Row::new(col.take(14.0 * s), 10.0 * s).split(2);
@@ -264,11 +268,14 @@ fn pictures<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id, tip: bool) {
     }
     ui.scroll(&Id::of(base, "scroll"), well, well.h * 2.0);
     rest.cut_left(12.0 * s);
-    let a = (rest.x + 6.0 * s, rest.y + 6.0 * s);
-    ui.dots(a, (a.0 + 90.0 * s, a.1 + 16.0 * s), 6.0 * s, FOCUS);
+    let a = (rest.x + 2.0 * s, rest.y + 3.0 * s);
+    ui.dots(a, (a.0 + 40.0 * s, a.1 + 10.0 * s), 6.0 * s, FOCUS);
+    let w = ui.chip(rest.x + 50.0 * s, rest.y + 2.0 * s, "Regen", true);
+    ui.chip(rest.x + 54.0 * s + w, rest.y + 2.0 * s, "Bleeding", false);
+    let line = Rect::new(rest.x, rest.y + 20.0 * s, rest.w, ui.button_height());
+    let subject = Rect::new(line.x, line.y, 44.0 * s, line.h);
+    ui.button(Id::of(base, "subject"), subject, "Wear");
     if tip {
-        let subject = Rect::new(rest.x, rest.y + 30.0 * s, 50.0 * s, ui.button_height());
-        ui.button(Id::of(base, "subject"), subject, "Wear");
         ui.tip_for(
             subject,
             Side::Right,
@@ -278,4 +285,21 @@ fn pictures<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id, tip: bool) {
             ],
         );
     }
+    // A slider that says its value in a player's words, not as it is stored.
+    let mut volume = 0.7;
+    let slide = Rect::new(line.x + 52.0 * s, line.y - 4.0 * s, 78.0 * s, 26.0 * s);
+    ui.slider_said(
+        Id::of(base, "volume"),
+        slide,
+        "Volume",
+        &mut volume,
+        (0.0, 1.0),
+        "70%",
+    );
+    let row = Rect::new(rest.x, rest.y + 46.0 * s, 130.0 * s, ui.button_height());
+    ui.button_row(&Id::of(base, "row"), row, "Settings", Some("O"), None);
+    let last = Rect::new(rest.x, rest.y + 68.0 * s, 62.0 * s, ui.button_height());
+    ui.button_key(&Id::of(base, "shut"), last, "Close", "Esc", None);
+    let go = Rect::new(last.x + 66.0 * s, last.y, 64.0 * s, last.h);
+    ui.button_lead_key(&Id::of(base, "go"), go, "Go", "Enter", None);
 }

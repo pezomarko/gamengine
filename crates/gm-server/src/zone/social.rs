@@ -1,5 +1,6 @@
 //! Parties, invitations, whispers and chat (PARTY.md).
 
+use super::words::{W, w};
 use super::*;
 
 impl Run {
@@ -9,28 +10,28 @@ impl Run {
             return;
         };
         if !session.begin_party_request() {
-            zone_line(session, "one thing at a time: try again in a moment");
+            zone_line(session, w(W::SaidOneAtATimeText));
             return;
         }
         // The zone's own part (PARTY.md 4): the asker is a body in person,
         // and a name is one a character can have. The rest is the hub's.
         let named = |name: &str| gm_hub_proto::names::character_name(name).is_ok();
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no parties")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
             let character = self
                 .hub_slots
                 .get(&id)
-                .ok_or("this zone has no parties")?
+                .ok_or(w(W::SaidNotHereText))?
                 .character;
             if self.zone.player(id).is_none_or(|p| p.ghost) {
-                return Err("not now");
+                return Err(w(W::SaidNotNowText));
             }
             let op = match &ask {
                 PartyAsk::Invite(name) | PartyAsk::Remove(name) if !named(name) => {
-                    return Err("nobody can be called that");
+                    return Err(w(W::SaidPartyNoSuchNameText));
                 }
                 PartyAsk::Answer { from, .. } if !named(from) => {
-                    return Err("nobody can be called that");
+                    return Err(w(W::SaidPartyNoSuchNameText));
                 }
                 PartyAsk::Invite(name) => ZonePartyOp::Invite {
                     from: character,
@@ -105,11 +106,11 @@ impl Run {
             let line = match (ask, result) {
                 (_, Err(why)) => why,
                 (_, Ok(PartyReply::Invited { name })) => {
-                    format!("{name} was asked to join")
+                    words::said(W::SaidPartyAskedText, &[("who", (&name).into())])
                 }
-                (_, Ok(PartyReply::Declined)) => "declined".to_string(),
+                (_, Ok(PartyReply::Declined)) => w(W::SaidPartyDeclinedOwnText).to_string(),
                 (PartyAsk::Remove(name), Ok(_)) => {
-                    format!("{name} is out of the party")
+                    words::said(W::SaidPartyRemovedText, &[("who", (&name).into())])
                 }
                 // The news said the rest to everybody it concerns.
                 (_, Ok(_)) => return,
@@ -172,7 +173,10 @@ impl Run {
     /// `ClientEvent::HubDeclined`.
     pub(super) fn on_hub_declined(&mut self, to: CharacterId, by: String) {
         if let Some(s) = session_of(&self.hub_slots, &self.sessions, to) {
-            zone_line(s, format!("{by} declined"));
+            zone_line(
+                s,
+                words::said(W::SaidPartyDeclinedText, &[("who", (&by).into())]),
+            );
         }
     }
 
@@ -207,7 +211,7 @@ impl Run {
         let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&id)) else {
             session.send_droppable(FromZone::ChatFrom {
                 from: 0,
-                text: "this zone has no parties".into(),
+                text: w(W::SaidNotHereText).into(),
             });
             return;
         };
@@ -221,7 +225,7 @@ impl Run {
             };
             let result = match tokio::time::timeout(HUB_PATIENCE, link.party(op)).await {
                 Ok(Ok(PartyReply::Said { to })) => Ok(to),
-                Ok(Ok(_)) => Err("the hub could not be asked: try again".to_string()),
+                Ok(Ok(_)) => Err(w(W::SaidNoAnswerText).to_string()),
                 Ok(Err(why)) => Err(why),
                 Err(_) => Err(HUB_SILENT.to_string()),
             };
@@ -282,7 +286,7 @@ impl Run {
             if let Some(s) = self.sessions.get(&id) {
                 s.send_droppable(FromZone::ChatFrom {
                     from: 0,
-                    text: "too many are talking: that line was not heard".into(),
+                    text: w(W::SaidChatCrowdedText).into(),
                 });
             }
             return;

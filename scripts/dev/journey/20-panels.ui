@@ -4,15 +4,15 @@ step log in
 wait screen login
 field #login.account
 type {EMAIL}
-field password
+field #login.password
 type {PASSWORD}
-click "Log in"
+click #login.submit
 wait screen characters
-expect "in town"
+expect "Last seen in the Town."
 pointer 4 4
 wait frames 3
 shot 20-characters-in-town
-click Play
+click #roster.play
 wait screen game
 expect "Town · Esc"
 sleep 1
@@ -62,33 +62,34 @@ wait screen menu
 pointer 4 4
 wait frames 3
 shot 27-menu
-click Keys
+click #menu.keys
 wait screen keys
 pointer 4 4
 wait frames 3
 shot 28-keys
-click Back
+click #keys.close
 wait screen menu
-click Settings
+click #menu.settings
 wait screen settings
 pointer 4 4
 wait frames 3
 shot 29-settings
-click Back
+click #settings.close
 wait screen menu
 
 step the travel list
-click Travel
+click #menu.travel
 wait screen travel
+expect #travel.row.arena
 pointer 4 4
 wait frames 3
 shot 30-travel
-click "arena  arena"
+click #travel.row.arena
 pointer 4 4
 wait frames 3
 shot 31-travel-arena-before-the-rite
-click Back
+click #travel.close
 wait screen menu
-click Resume
+click #menu.back
 wait screen game
 quit

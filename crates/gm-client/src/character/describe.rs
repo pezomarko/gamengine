@@ -5,7 +5,7 @@ use super::*;
 /// weaknesses, attacking and defending.
 pub(super) fn element_words(pack: &ContentPack, e: Element) -> ui::TipLines {
     use gm_core::matrix::{BEATS, RESISTED, element_mult};
-    let name = showcase::capitalised(e.name());
+    let name = crate::front::capitalised(e.name());
     let flavour = match e {
         Element::Fire => "burning bolts and bursts: damage that keeps burning",
         Element::Water => "frost: bolts that slow, a nova that freezes",

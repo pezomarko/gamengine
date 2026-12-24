@@ -16,6 +16,8 @@ pub struct Recorder {
     pub grounds: Vec<Rect>,
     /// What is drawn is cut to this (`Canvas::clip`): what lies outside is not recorded.
     pub clip: Option<Rect>,
+    /// A dry run: while it is on nothing is recorded (`Canvas::measure`).
+    pub reach: Reach,
 }
 
 impl Recorder {
@@ -165,12 +167,29 @@ impl Canvas for Recorder {
         self.size
     }
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        if self.reach.on() {
+            return self.reach.grow(x + w, y + h);
+        }
         if let Some(r) = self.cut(Rect::new(x, y, w, h)) {
             self.rects.push((r, color));
         }
     }
     fn clip(&mut self, r: Option<Rect>) {
+        if self.reach.on() {
+            return self.reach.clip(r);
+        }
         self.clip = r;
+    }
+    fn measure(&mut self, on: bool) -> (f32, f32) {
+        self.reach.measure(on)
+    }
+    fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            let (line, _) = self.metrics(face);
+            let w = self.width_in(face, scale, text);
+            return self.reach.grow(x + w, y + line * scale);
+        }
+        self.text(x, y, scale, color, text);
     }
     /// With the bundle, a piece of the skin is there: what the words on it stand on is
     /// its middle texel (in linear light, as the canvas samples it), tinted.
@@ -184,6 +203,10 @@ impl Canvas for Recorder {
         _scale: f32,
         color: [f32; 4],
     ) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         let Some(fill) = self.faces.as_ref().and_then(|a| {
             let cell = a.piece(piece)?.cell;
             let (tx, ty) = (cell.x + cell.w / 2, cell.y + cell.h / 2);
@@ -214,15 +237,26 @@ impl Canvas for Recorder {
         }
         true
     }
-    fn image(&mut self, _x: f32, _y: f32, _w: f32, _h: f32, piece: &str, _c: [f32; 4]) -> bool {
+    fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, _c: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         self.faces
             .as_ref()
             .is_some_and(|a| a.piece(piece).is_some())
     }
-    fn icon(&mut self, _x: f32, _y: f32, _side: f32, key: &str, _c: [f32; 4]) -> bool {
+    fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, _c: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + side, y + side);
+            return true;
+        }
         self.faces.as_ref().is_some_and(|a| a.icon(key).is_some())
     }
-    fn text(&mut self, x: f32, y: f32, _scale: f32, color: [f32; 4], text: &str) {
+    fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            return self.text_in(FaceId::Small, x, y, scale, color, text);
+        }
         if self.clip.is_some_and(|c| !c.contains((x, y))) {
             return;
         }
@@ -1571,4 +1605,109 @@ fn tidy_fails_bone_words_on_paper() {
     let mut state = UiState::default();
     skinned(&mut canvas, &mut state, true);
     tidy(&canvas, &state, 620.0);
+}
+
+/// The kit's second asks (the menus' builder): a row with its key at the right, a button
+/// with its key after its words, a chip, a slider that says its value as a player reads
+/// it, on both grounds and held to contrast by `tidy`.
+#[test]
+fn rows_caps_chips_and_a_slider_that_says_its_value() {
+    for paper in [false, true] {
+        let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+        let mut state = UiState::default();
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "asks", 620.0);
+        let s = ui.scale;
+        let frame = Rect::centred(ui.size(), 400.0 * s, 200.0 * s);
+        let inner = if paper {
+            ui.paper(frame)
+        } else {
+            let mut tab = 0;
+            ui.window(&id!("t.win"), frame, (Style::Head, "Menu"), &[], &mut tab)
+                .inner
+        };
+        let mut col = Column::new(inner, 6.0 * s);
+        let row = col.take(19.0 * s);
+        ui.button_row(&id!("t.settings"), row, "Settings", Some("O"), None);
+        let line = Row::new(col.take(30.0 * s), 8.0 * s).split(2);
+        ui.button_key(&id!("t.close"), line[0], "Close", "Esc", None);
+        ui.button_lead_key(&id!("t.go"), line[1], "Go", "Enter", None);
+        let at = col.take(13.0 * s);
+        let w = ui.chip(at.x, at.y, "Regen", true);
+        ui.chip(at.x + w + 4.0 * s, at.y, "Bleeding", false);
+        let mut volume = 0.7;
+        let slide = col.take(26.0 * s);
+        ui.slider_said(
+            id!("t.volume"),
+            slide,
+            "Volume",
+            &mut volume,
+            (0.0, 1.0),
+            "70%",
+        );
+        let mut picked = 1;
+        let seg = col.take(19.0 * s);
+        ui.segmented(
+            &id!("t.style"),
+            seg,
+            &[("action", "Action"), ("classic", "Classic")],
+            &mut picked,
+        );
+        ui.end();
+        // The row's words are at its left and its cap at its right.
+        let words = canvas.texts.iter().find(|t| t.2 == "Settings").unwrap();
+        assert_eq!(words.0, row.x + 8.0 * s);
+        let cap = state.seen.iter().find(|x| x.text == "O").expect("the cap");
+        assert!(cap.rect.x > row.x + row.w * 0.8 && cap.rect.x + cap.rect.w <= row.x + row.w);
+        // A cap stands after its button's words, both inside the button.
+        let esc = state.seen.iter().find(|x| x.text == "Esc").unwrap().rect;
+        let close = canvas.texts.iter().find(|t| t.2 == "Close").unwrap();
+        assert!(close.0 >= line[0].x && esc.x > close.0 && esc.x + esc.w <= line[0].x + line[0].w);
+        assert!(state.shows("#t.close") && state.shows("#t.go") && state.shows("#t.settings"));
+        // The slider says what a player reads, not what is stored.
+        assert_eq!(state.find_id("t.volume").unwrap().text, "Volume: 70%");
+        assert!(!canvas.texts.iter().any(|t| t.2.contains("0.7")));
+        tidy(&canvas, &state, 620.0);
+    }
+}
+
+#[test]
+fn a_stepper_s_marks_are_bars_and_an_off_cell_s_name_is_on_the_record_where_it_is_drawn() {
+    let mut canvas = Recorder::new(1280.0, 720.0);
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "marks", 300.0);
+    ui.stepper(
+        &id!("t.points"),
+        Rect::new(100.0, 100.0, 200.0, 40.0),
+        "14",
+        None,
+        None,
+    );
+    let off = CellView {
+        icon: None,
+        kind: "spell",
+        cap: "",
+        name: "Earthshaker",
+        note: "",
+        state: IconState::Off,
+        next: false,
+        cooling: None,
+        count: None,
+    };
+    ui.cell(&id!("t.cell"), 100.0, 200.0, 88.0, &off);
+    ui.end();
+    // On the record the marks are still a minus and a plus; on the canvas they are bars.
+    assert_eq!(state.find_id("t.points.minus").unwrap().text, "−");
+    assert_eq!(state.find_id("t.points.plus").unwrap().text, "+");
+    assert!(!canvas.texts.iter().any(|t| t.2 == "−" || t.2 == "+"));
+    // The cell's box has no words to be found by; its name is a label under the box.
+    let boxed = state.find_id("t.cell").unwrap();
+    assert_eq!((boxed.kind, boxed.off), (SeenKind::Off, true));
+    let name = state
+        .seen
+        .iter()
+        .find(|x| x.kind == SeenKind::Label && x.text == "Earthshaker")
+        .expect("the name's line");
+    assert!(name.rect.y >= 200.0 + 88.0);
 }

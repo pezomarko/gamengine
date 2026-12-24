@@ -308,7 +308,12 @@ impl Hand {
         let started = Instant::now();
         loop {
             match self.ask(msg.clone()).await {
-                Err(why) if why == FIGHT || why == GATE || why == words::ENGAGED => {
+                Err(why)
+                    if why == FIGHT
+                        || why == GATE
+                        || why == gm_words::w(gm_words::W::SaidOneAtATimeText)
+                        || why == words::ENGAGED =>
+                {
                     assert!(
                         started.elapsed() < Duration::from_secs(30),
                         "still \"{why}\" after thirty seconds"
@@ -814,7 +819,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     // Buying is done standing at the stall: across the square the zone says so, whatever
     // the purse holds. (A refusal of the zone's own costs nobody their second: asked
     // twice at once, it is told twice.)
-    let walk = Err("walk up to the stall to buy".to_string());
+    let walk = Err(gm_words::w(gm_words::W::SaidStallFarText).to_string());
     assert_eq!(
         far_hand
             .ask_all(vec![buy(listing, 12_000), buy(listing, 12_000)])
@@ -830,7 +835,10 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     two.sort();
     assert_eq!(
         two,
-        vec![Err(GATE.to_string()), Err("the price changed".to_string())]
+        vec![
+            Err(gm_words::w(gm_words::W::SaidOneAtATimeText).to_string()),
+            Err("the price changed".to_string())
+        ]
     );
     // Then, a second later each time: the purchase; not twice; not more than the purse
     // holds; not from oneself; not from a stall that is not there.
@@ -854,7 +862,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     };
     assert_eq!(
         buyer_hand.ask_when_calm(nowhere).await,
-        Err("that stall has closed".into())
+        Err(gm_words::w(gm_words::W::SaidStallClosedText).into())
     );
     let (coin, has) = buyer.inventory().await;
     assert_eq!((coin, has.len(), has[0].id), (500, 1, sword));
@@ -1052,7 +1060,7 @@ async fn the_weapon_switched_to_is_what_everyone_sees_in_the_hand() {
     let gunner = Someone::new(town.hub_addr, &town.hub_cert, "Gunner", "musketeer").await;
     let watcher = Someone::new(town.hub_addr, &town.hub_cert, "Watcher", "blade").await;
     // The pistol is the musketeer's second move, the ladder's to open (SKILLS.md 5).
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(gunner.character, step, &zone, 0)
@@ -1140,7 +1148,7 @@ async fn carry_a_musket(town: &Town, who: &Someone) -> i64 {
                 .unwrap();
         }
     }
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(who.character, step, &zone, 0)
@@ -1725,8 +1733,8 @@ async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing
     let _one_at_a_time = DATABASE.lock().await;
     let town = stand_up(&url, true).await;
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
-    // (The body's trick is the ladder's to open, SKILLS.md 5.)
-    for (step, _) in gm_hub_proto::protocol::LADDER {
+    // (The Second move and the Weapon skill are the ladder's to open, SKILLS.md 5.)
+    for step in ["yard", "gate"] {
         let zone = "town".to_string();
         town.db
             .trial_pass(mage.character, step, &zone, 0)

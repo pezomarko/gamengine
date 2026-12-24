@@ -6,22 +6,6 @@ character | floor 3   ward 20%
 character | floor 7   blows x1.20
 character | floor 9   health 130
 character | ground
-characters | Blade  |  striker  |  melee  |  water  |  action mode
-characters | DEF
-characters | HP 110 DEF 28%
-characters | a swing of 72 u: 6 slash, staggers, up to 3
-characters | active
-characters | blows x1.28
-characters | evasion
-characters | guard
-characters | in a-zone-with-a-long-name  |  played 1 h 6 m
-characters | secondary
-characters | speed 306 u/s
-characters | spells x0.80
-characters | ward 10%
-characters | weapon
-entering | entering a-zone-with-a-long-name
-entering | waiting for the zone
 equipment | Bag
 equipment | asking the hub
 gm body | Full health, stamina and focus, every cooldown ready, every status gone. A dead body respawns as it does.
@@ -62,48 +46,9 @@ inventory | x0.80
 inventory | x1.20
 inventory | you are between zones: try again in a moment. This may be old: close it and look again
 inventory | you wear: slash +11.0%  air +9.5%
-keys | fire
-keys | quick items from the bag
-keys | your points and your kit
-login | gamengine
-login | gamengine: a new account
-new build | - (off: the body's floor)
-new build | Brute  |  colossus  |  body skill: Charge
-new build | You fight melee: fists until a weapon is in hand. Empty-handed: Fists, Kick and Parry. A weapon in the right hand brings its blow and its second move; a shield or a focus in the left brings the guard.  Body skill: Charge, free, always on the first key.  Spells come with the weapons that carry them: the element picked here is what a staff casts, and what you resist.
-new build | attributes   30 of 30 points to place
-new build | floor 3   speed 263 u/s
-new build | floor 3   spells x0.72
-new build | floor 3   ward 6%
-new build | floor 7   blows x0.88
-new build | floor 9   HP 86 DEF 23%
-new build | frame  colossus  (the body's)
-new build | mode action: on
-new build | mode fps
-new build | mode rpg
-new character | Brute  |  colossus  |  melee  |  no aspect  |  action mode
-new character | DEF
-new character | HP 86 DEF 23%
-new character | a swing of 48 u: 2 blunt, staggers
-new character | blows x0.88
-new character | brute
-new character | elder
-new character | guard
-new character | huntress
-new character | secondary
-new character | soldier
-new character | sorceress
-new character | speed 263 u/s
-new character | spells x0.72
-new character | thief
-new character | veteran
-new character | ward 6%
-new character | weapon
-new character | whelp
 price | asking the hub
 price | crossbow  electric -11.1%
 price | the hub could not be asked: try again. This may be old: close it and look again
-settings | mouse sensitivity: 0.07
-settings | volume: 70.00
 sheet | 1000 u/s
 sheet | 14  +10.0/s
 sheet | Bag
@@ -127,9 +72,3 @@ storage | slash +11.0%  electric +9.5%
 storage | storage
 storage | sword
 storage | you wear: slash +11.0%  air +9.5%
-title | A hub is named in /home/somebody-with-a-long-name/.config/gamengine/settings.toml (hub = "address:port", hub_cert = "its certificate file"), or with --hub.
-title | No hub is named, so there is nobody to play with yet.
-title | The hub's certificate (/home/somebody-with-a-long-name/games/gamengine/hub-cert.der) cannot be read: No such file or directory (os error 2).
-title | gamengine
-travel | arena
-travel | town
