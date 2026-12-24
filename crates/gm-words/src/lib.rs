@@ -286,8 +286,30 @@ pub fn fill(template: &str, args: &[(&str, Arg<'_>)]) -> String {
     out
 }
 
-/// The sentence of a key with its placeholders filled.
+/// The placeholder of `template` that `args` leaves unfilled, a key cap's (`{k.guard}`:
+/// the client's to fill) apart.
+pub fn unfilled<'t>(template: &'t str, args: &[(&str, Arg<'_>)]) -> Option<&'t str> {
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let close = rest[open..].find('}')?;
+        let name = &rest[open + 1..open + close];
+        if !name.starts_with("k.") && !args.iter().any(|(n, _)| *n == name) {
+            return Some(name);
+        }
+        rest = &rest[open + close + 1..];
+    }
+    None
+}
+
+/// The sentence of a key with its placeholders filled. Every placeholder but a key cap's
+/// is the caller's to name: one left out is a `{who}` on a player's screen, so a debug
+/// build stops there (every test that walks the sentence proves its facts).
 pub fn say(key: W, args: &[(&str, Arg<'_>)]) -> String {
+    debug_assert!(
+        unfilled(w(key), args).is_none(),
+        "{key:?} is said without its {{{}}}",
+        unfilled(w(key), args).unwrap_or_default()
+    );
     fill(w(key), args)
 }
 
@@ -363,6 +385,24 @@ mod tests {
             "Mirela invites you to a party. {k.people} to answer."
         );
         assert_eq!(fill("an open {brace", &[]), "an open {brace");
+    }
+
+    /// What a caller did not name is found before it is drawn; a key cap is not asked of
+    /// it, and what a player typed between braces is nobody's placeholder.
+    #[test]
+    fn a_fact_left_out_is_found() {
+        let invited = w(W::SaidPartyInvitedText);
+        assert_eq!(unfilled(invited, &[]), Some("who"));
+        assert_eq!(unfilled(invited, &[("who", "{x}".into())]), None);
+        assert_eq!(unfilled("{k.guard} and {n}", &[("n", 1.into())]), None);
+        assert_eq!(unfilled("an open {brace", &[]), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "is said without its {who}")]
+    #[cfg(debug_assertions)]
+    fn a_sentence_said_without_its_fact_stops_a_debug_build() {
+        say(W::SaidPartyInvitedText, &[]);
     }
 
     #[test]

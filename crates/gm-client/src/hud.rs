@@ -124,6 +124,8 @@ pub struct Hud {
     /// Where quads may land (x0, y0, x1, y1): what the toolkit scrolls is cut to its
     /// rectangle here, quad by quad, with no scissor and no second draw call.
     clip: Option<[f32; 4]>,
+    /// A dry run of the toolkit: while it is on nothing is drawn (`Canvas::measure`).
+    reach: crate::ui::Reach,
 }
 
 /// The atlas made of the five-by-seven font alone: face 0, no pieces, no icons; the old
@@ -336,6 +338,7 @@ impl Hud {
             layer: 0,
             one_layer: false,
             clip: None,
+            reach: crate::ui::Reach::default(),
             ranges: [(0, 0); LAYERS],
             atlas,
             sheet: None,
@@ -808,14 +811,23 @@ impl crate::ui::Canvas for Hud {
     }
 
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        if self.reach.on() {
+            return self.reach.grow(x + w, y + h);
+        }
         Hud::rect(self, x, y, w, h, color);
     }
 
     fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            return self.reach_text(FaceId::Small, x, y, scale, text);
+        }
         Hud::text(self, x, y, scale, color, text);
     }
 
     fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            return self.reach_text(face, x, y, scale, text);
+        }
         Hud::text_in(self, face, x, y, scale, color, text);
     }
 
@@ -832,6 +844,10 @@ impl crate::ui::Canvas for Hud {
     }
 
     fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, color: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         Hud::image(self, x, y, w, h, piece, color)
     }
 
@@ -845,21 +861,45 @@ impl crate::ui::Canvas for Hud {
         scale: f32,
         color: [f32; 4],
     ) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         Hud::frame(self, x, y, w, h, piece, scale, color)
     }
 
     fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, color: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + side, y + side);
+            return true;
+        }
         Hud::icon(self, x, y, side, key, color)
     }
 
     fn layer(&mut self, n: usize) {
-        if !self.one_layer {
+        if !self.one_layer && !self.reach.on() {
             Hud::set_layer(self, n);
         }
     }
 
     fn clip(&mut self, r: Option<crate::ui::Rect>) {
+        if self.reach.on() {
+            return self.reach.clip(r);
+        }
         Hud::set_clip(self, r.map(|r| [r.x, r.y, r.w, r.h]));
+    }
+
+    fn measure(&mut self, on: bool) -> (f32, f32) {
+        self.reach.measure(on)
+    }
+}
+
+impl Hud {
+    /// A text in a dry run: as wide as it is, as tall as its face's line.
+    fn reach_text(&mut self, face: FaceId, x: f32, y: f32, scale: f32, text: &str) {
+        let (line, _) = Hud::metrics(self, face);
+        let w = Hud::width_in(self, face, scale, text);
+        self.reach.grow(x + w, y + line * scale);
     }
 }
 
