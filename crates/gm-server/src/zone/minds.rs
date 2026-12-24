@@ -320,7 +320,6 @@ impl Run {
         }
         let trial = self.pack.trials.iter().find(|t| t.key == key);
         let back = self.director.returns_in(&self.zone, &encounter);
-        let rests = trial.is_some_and(|t| t.rest_s > 0) && passed;
         let pm = |v: u32| v.min(1000) as u16;
         let helpers = helpers
             .iter()
@@ -372,17 +371,16 @@ impl Run {
         let card = Box::new((result, name, detail));
         let reported = passed && self.report_pass(human, key.clone(), secs, Some(card.clone()));
         if !reported && let Some(s) = self.sessions.get(&human) {
-            tell_verdict(s, *card);
+            tell_verdict(s, *card, self.rests(&key));
         }
-        // A sparring partner who is beaten says when he is up again (START.md 5).
-        if rests
-            && let Some(secs) = back
-            && let Some(s) = self.sessions.get(&human)
-        {
-            let secs = gm_words::num::secs(secs * 1000);
-            let facts = [("secs", secs.as_str().into())];
-            zone_line(s, words::said(words::W::SaidMasterRestsText, &facts));
-        }
+    }
+
+    /// Whether a trial's creature rests after a pass (START.md 5, the Yard).
+    fn rests(&self, trial: &str) -> bool {
+        self.pack
+            .trials
+            .iter()
+            .any(|t| t.key == trial && t.rest_s > 0)
     }
 
     /// `DirectorEvent::Owes`: the fight is won and its stage waits for the wash. The live
@@ -470,7 +468,7 @@ impl Run {
             if let Some(why) = &had {
                 card.2.clone_from(why);
             }
-            tell_verdict(s, *card);
+            tell_verdict(s, *card, self.rests(&trial));
             if let Some(why) = had {
                 zone_line(s, why);
             }
@@ -497,9 +495,15 @@ impl Run {
     }
 }
 
-/// A verdict told to its candidate: the facts, then the sentence of before them.
-fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, String, String)) {
+/// A verdict told to its candidate: the facts, then the sentence of before them; and after
+/// a pass, when the sparring partner he beat (`rests`: `TrialDef::rest_s`) is up again.
+fn tell_verdict(
+    s: &Session,
+    (result, name, detail): (control::TrialResult, String, String),
+    rests: bool,
+) {
     let (key, passed, secs) = (result.key.clone(), result.passed, result.secs);
+    let up_in = result.back.filter(|_| rests && passed);
     s.send_control(FromZone::TrialResult(result));
     s.send_control(FromZone::Trial {
         key,
@@ -508,6 +512,11 @@ fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, Stri
         detail,
         secs,
     });
+    if let Some(up_in) = up_in {
+        let secs = gm_words::num::secs(u32::from(up_in) * 1000);
+        let facts = [("secs", secs.as_str().into())];
+        zone_line(s, words::said(words::W::SaidMasterRestsText, &facts));
+    }
 }
 
 /// What a trial said of its candidate (`DirectorEvent::Trial`).
