@@ -10,22 +10,29 @@ mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod surface;
+mod things;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use clap::Subcommand;
+use gm_bsp::Entity;
 use gm_land::Tile;
 use gm_land::file::TileData;
-use gm_land::land::{Paint, Source};
+use gm_land::land::{Paint, Source, places_text};
 use gm_land::regions::{Water, Zone};
+
+use crate::scenery;
 
 use geom::{P, dist};
 use ground::Ground;
 use heights::Heights;
 use inputs::Inputs;
 use kinds::Kinds;
+use surface::Surface;
+use things::{Builder, Paints, Things, UNSEEN};
 
 #[derive(Subcommand)]
 pub enum LandCmd {
@@ -38,15 +45,23 @@ pub enum LandCmd {
         /// The inputs' directory (default: assets/land/<name>).
         #[arg(long)]
         inputs: Option<PathBuf>,
+        /// The scenery table's directory: the boxes of the models the land places.
+        #[arg(long, default_value = "assets/scenery")]
+        scenery: PathBuf,
     },
 }
 
 pub fn run(cmd: LandCmd) -> Result<()> {
     match cmd {
-        LandCmd::Build { name, out, inputs } => {
+        LandCmd::Build {
+            name,
+            out,
+            inputs,
+            scenery: table,
+        } => {
             let dir = inputs.unwrap_or_else(|| Path::new("assets/land").join(&name));
             let t0 = Instant::now();
-            let built = build(&dir)?;
+            let built = build(&dir, &scenery::load(&table)?)?;
             let hash = built.source.write(&out)?;
             println!(
                 "land build {name}: {} tiles ({} of half units) into {}, hash {hash:#018x}, {:.1} s",
@@ -65,11 +80,21 @@ pub struct Built {
     pub inputs: Inputs,
     pub ground: Ground,
     pub heights: Heights,
+    pub things: Things,
+    pub places: Vec<Entity>,
     pub source: Source,
 }
 
-/// Build the land whose inputs are in `dir`.
-pub fn build(dir: &Path) -> Result<Built> {
+/// The places (W5 4.7): the designer's entity text, the land manifest's form.
+fn read_places(inp: &Inputs) -> Result<Vec<Entity>> {
+    let path = inp.dir.join("entities.map.txt");
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    gm_bsp::entity::parse_entities(&text).map_err(|e| anyhow!("{}: {e}", path.display()))
+}
+
+/// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`.
+pub fn build(dir: &Path, table: &scenery::Table) -> Result<Built> {
     let inputs = Inputs::load(dir)?;
     let ground = Ground::build(&inputs).context("the ground")?;
     let heights = heights::round(&ground)?;
@@ -103,26 +128,58 @@ pub fn build(dir: &Path) -> Result<Built> {
             },
         ));
     }
+    let places = read_places(&inputs)?;
+    let paints = Paints::new(&inputs);
+    let mut b = Builder {
+        inp: &inputs,
+        g: &ground,
+        surf: Surface::new(&ground.sheet, &heights),
+        paints: &paints,
+        out: Things::default(),
+    };
+    b.wall().context("the City's wall")?;
+    b.wall_boxes().context("the towers and gates")?;
+    b.houses().context("the houses")?;
+    b.landmarks().context("the landmarks")?;
+    b.rocks().context("the rocks")?;
+    b.test_edge().context("the test's edge")?;
+    b.trees(table).context("the trees")?;
+    b.props(&places, table).context("the props' colliders")?;
+    let things = b.out;
+    let mut palette: Vec<Paint> = inputs
+        .palette
+        .iter()
+        .map(|c| Paint {
+            key: c.key.clone(),
+            rgb: c.rgb,
+        })
+        .collect();
+    // The colliders of models are not drawn (things::UNSEEN): magenta, should a drawing
+    // not know it.
+    palette.push(Paint {
+        key: UNSEEN.into(),
+        rgb: [255, 0, 255],
+    });
     let source = Source {
         side,
         spacing,
         tiles,
+        solids: things.solids.iter().map(|p| p.solid.clone()).collect(),
+        looks: things.solids.iter().map(|p| p.look).collect(),
+        instances: things.instances.clone(),
+        models: things.models.clone(),
         zones: zones(&inputs)?,
         waters: waters(&inputs, &ground)?,
-        palette: inputs
-            .palette
-            .iter()
-            .map(|c| Paint {
-                key: c.key.clone(),
-                rgb: c.rgb,
-            })
-            .collect(),
+        places: places_text(&places)?,
+        palette,
         ..Source::default()
     };
     Ok(Built {
         inputs,
         ground,
         heights,
+        things,
+        places,
         source,
     })
 }
@@ -247,195 +304,4 @@ fn waters(inp: &Inputs, g: &Ground) -> Result<Vec<Water>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::OnceLock;
-
-    /// The pair's inputs.
-    pub fn pair_dir() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/land/pair")
-    }
-
-    /// The pair, built once for all the tests that read it.
-    pub fn pair() -> &'static Built {
-        static PAIR: OnceLock<Built> = OnceLock::new();
-        PAIR.get_or_init(|| build(&pair_dir()).expect("the pair builds"))
-    }
-
-    /// The check heights the generator does not meet within a quarter unit, each with its
-    /// height and why. All are the reference's data, not its rules: it read the plan's lines
-    /// at their centimetre samples (`m`) where W5 1.1 says the whole-unit ones (`u`, the
-    /// curve rounded to 1/32 m, up to 1.6 cm from the centimetres), and it pulls the North
-    /// Road off the pad to 466 m where the control point is at 465.64 m on the `u` samples.
-    /// Run on the `u` samples with the true length (a scratch copy of the reference), it
-    /// gives these heights to the quarter unit at all 1,374 nodes; given the `m` samples and
-    /// 466, this generator gives all 1,374 of the file's (WL3 logs 06 to 08).
-    const EXCEPTIONS: [(i64, i64, i32, &str); 12] = [
-        (
-            768,
-            60160,
-            7576,
-            "the North Road's pull to its next control point at 465.64, not 466",
-        ),
-        (
-            -7936,
-            115328,
-            27093,
-            "the Main Quarry's north face, 3 in 1: its line's samples",
-        ),
-        (
-            -3584,
-            107008,
-            23299,
-            "the North Road's bank on the spine: the road's samples",
-        ),
-        (
-            -3584,
-            110592,
-            23832,
-            "the Main Quarry's face, 3 in 1: its line's samples",
-        ),
-        (
-            -3584,
-            110848,
-            23435,
-            "the Main Quarry's face, 3 in 1: its line's samples",
-        ),
-        (
-            -3584,
-            112256,
-            24062,
-            "the Main Quarry's face, 3 in 1: its line's samples",
-        ),
-        (
-            -4224,
-            105600,
-            22600,
-            "the spine's side, 3 in 1: the North Road's samples",
-        ),
-        (
-            -2816,
-            105600,
-            21989,
-            "the spine's side, 3 in 1: the North Road's samples",
-        ),
-        (
-            -128,
-            105600,
-            22202,
-            "the spine's side, 3 in 1: the North Road's samples",
-        ),
-        (
-            4096,
-            105600,
-            23454,
-            "the Main Quarry's east face, 3 in 1: its line's samples",
-        ),
-        (
-            0,
-            8832,
-            3283,
-            "North Street's cut bank, 1 in 1.5: the street's samples",
-        ),
-        (
-            0,
-            8576,
-            3209,
-            "North Street's cut bank, 1 in 1.5: the street's samples",
-        ),
-    ];
-
-    #[test]
-    fn the_pair_agrees_with_the_reference_s_check_heights() {
-        // W5 2.9: the 1,374 heights of check-heights.csv within a quarter unit, but where a
-        // node falls on the other side of a face or an edge; here every exception is listed.
-        let b = pair();
-        let text = std::fs::read_to_string(pair_dir().join("check-heights.csv")).unwrap();
-        let s = &b.ground.sheet;
-        let (mut same, mut off) = (0, Vec::new());
-        for row in text.lines().skip(1) {
-            let c: Vec<&str> = row.split(',').collect();
-            let (xu, yu, want): (i64, i64, i32) = (
-                c[0].parse().unwrap(),
-                c[1].parse().unwrap(),
-                c[2].parse().unwrap(),
-            );
-            let (i, j) = s
-                .node(xu as f64 / 32.0, yu as f64 / 32.0)
-                .expect("a check height on a node");
-            let n = s.idx(i, j);
-            let got = b.heights.q[n];
-            if (got - want).abs() <= 1 {
-                same += 1;
-            } else {
-                off.push((xu, yu, got, want, c[3].to_string()));
-            }
-        }
-        println!(
-            "check heights: {same} within a quarter unit, {} not:",
-            off.len()
-        );
-        for (xu, yu, got, want, by) in &off {
-            let why = EXCEPTIONS
-                .iter()
-                .find(|e| (e.0, e.1) == (*xu, *yu))
-                .map_or("not listed", |e| e.3);
-            println!(
-                "  {xu},{yu} {by}: {got} against {want} ({:+}): {why}",
-                got - want
-            );
-        }
-        let got: Vec<(i64, i64, i32)> = off.iter().map(|o| (o.0, o.1, o.2)).collect();
-        let listed: Vec<(i64, i64, i32)> = EXCEPTIONS.iter().map(|e| (e.0, e.1, e.2)).collect();
-        assert_eq!(got, listed);
-        assert_eq!(same + off.len(), 1374);
-    }
-
-    #[test]
-    fn the_tiles_meet_along_every_edge_and_rise_within_their_step() {
-        // W5 2.14 and docs/WORLD.md 2.1: every tile of the sheet is one tile of the grid, its
-        // edges equal to its neighbours' (Ground::new refuses a seam), and the tiles that rise
-        // more than 512 m are of half units: the seven of the pair's row 16 among them.
-        let b = pair();
-        let tiles: Vec<Tile> = b.source.tiles.iter().map(|(t, _)| t.clone()).collect();
-        assert_eq!(tiles.len(), 38 * 39);
-        gm_land::Ground::new(tiles).expect("the sheet's tiles meet");
-        let half: Vec<[i32; 2]> = b
-            .source
-            .tiles
-            .iter()
-            .filter(|(t, _)| t.scale() == gm_land::Scale::Half)
-            .map(|(t, _)| t.at())
-            .collect();
-        for at in [
-            [6, 16],
-            [5, 16],
-            [4, 16],
-            [-2, 16],
-            [-3, 16],
-            [1, 16],
-            [-8, 16],
-        ] {
-            assert!(half.contains(&at), "{at:?} is of half units");
-        }
-        let pair_half: Vec<[i32; 2]> = half
-            .iter()
-            .copied()
-            .filter(|a| (-8..=6).contains(&a[0]) && (-6..=17).contains(&a[1]))
-            .collect();
-        println!(
-            "tiles of half units: {} on the sheet, {} in the pair's window: {pair_half:?}",
-            half.len(),
-            pair_half.len()
-        );
-    }
-
-    #[test]
-    fn the_pair_is_the_tiles_that_touch_quarry_hills_or_the_city() {
-        // W5 1.2: 301 tiles of the window touch one of the two zones (found as the reference
-        // finds them, at every fourth node); the rest of the sheet is bare land.
-        let b = pair();
-        let pair = pair_tiles(&b.ground);
-        assert_eq!(pair.len(), 301);
-    }
-}
+mod tests;

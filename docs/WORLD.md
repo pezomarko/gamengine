@@ -942,11 +942,16 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | File | From | What | SHA-256 |
 |---|---|---|---|
 | `params.toml` | `drafts/world/test-pair/` | every constant, seed and rule of W5 | `e2efa5ad…3024486` |
-| `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…6fd38` |
+| `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…4dd6f38` |
 | `check-heights.csv` | `drafts/world/test-pair/` | 1,374 heights of the reference, for the test | `c48693b6…74d6` |
 | `world-plan.json` | `drafts/world/plan/` | the plan (12) | `0bf5f09b…9600` |
-| `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…a78f79` |
-| `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…4d5b9` |
+| `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…fa378f79` |
+| `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
+| `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
+| `landmarks.csv` | `drafts/world/test-pair/` | the landmarks' boxes (the castle's and the Arena's chords derived) | `3933dd1b…742ea2a` |
+| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5) | `7039c984…76001c9` |
+| `houses.csv` | `drafts/world/test-pair/` | the houses' parts, for the test | `4cf69f16…ab391ff1` |
+| `test-edge.csv` | `drafts/world/test-pair/` | the field wall's chords and its gates', for the test | `a12a031e…79ec080` |
 
 What `params.toml` gives as a number is read from it; what it gives as words (a heap's
 sides "1 in 0.7", a pit filled back "12 m times...", the spine's top "the profile + 1 m")
@@ -988,3 +993,47 @@ generator's heights at all 1,374 nodes. Rejected: reading the centimetre samples
 the file (W5 1.1 names the whole units, the exact form; the reference is the one to change:
 W8's reference reads the centimetres too, `six-zones/reference/lib.mjs` line 6, so its
 1,575 check heights will show the same kind of difference).
+
+**What stands on it** (W5 sections 4, 6 and 1.3). Derived by W5's rules: the City's wall,
+the houses, the castle's curtain, the Arena's ring, the rocks, the field wall and its two
+gates, the trees. Read from the designer's tables, box for box (`wall.csv`, `landmarks.csv`
+in the inputs): the 20 towers, the shut gates, the water gates, the Bell Tower, the well's
+curb, the castle's towers and keep, the Tavern, the forge and the Storehouse (walls and gable
+roof one solid each, so 4 solids for W5's 7 boxes), the South Bridge, the Great Crane and
+the tunnel's portal. The places are W5's entity text (`entities.map.txt`), written as the
+manifest's `PLAC` (2.5); each prop among them stands on the land with the colliders of its
+model's row (docs/BUILDING.md "Props": a sign post, the well's roof, every portcullis bay of
+the water gates' grilles and the Arena's door), as land solids, clip where the row's box is
+clip. Paints are the palette's (W5 3 and `palette.csv`), and one more key, `unseen`: a solid
+painted so is the collider of a model drawn by its instance or its prop (a trunk, a sign
+post, a portcullis bay), and is not drawn itself (magenta, should a drawing not know it).
+
+Where W5 lays boxes overlapping past their joints, the land has mitred stretches (2.2):
+the City's wall and its parapet (a second wall on the line moved 1.5 m out), the castle's
+curtain and parapet and the Arena's ring (rings), the field wall. A house's parts are made on
+one lattice. **A fault of the specification, mended:** W5's shut gates (East, South and West)
+are towers 12 m long set 12 m either side of the gate's middle, so they reach 18 m from it,
+while the wall's gaps are 32 m either side; each shut gate left two openings 14 m wide in the
+City's wall, which W5's own check missed (`edgecheck.mjs` blocks every cell near the wall's
+line, gaps included). The wall now runs on from each gap's end into the gate's towers, to 2 m
+inside them: a stretch each side of every gate, eight in all; at the North Gate that stretch
+is the gate's stub, which the piece then does not carry (section 15, the gate piece). W8's
+gate pieces, which span the gaps, replace the shut gates and those six stretches.
+
+Measured (`cargo test -p gm-tools land`): every count of W5 10 but the stated ones: 1,552
+house parts on 1,364 houses (each the table's part to 0.77 units, its foot and eaves to the
+unit, its roof's rise the table's); 247 chords of the City's wall and 8 stretches into the
+gates, 255 parapets; 20 towers, 12 boxes of shut gates, 6 of water gates; the castle's 77
+(36 stretches of curtain, each the reference's chord to the unit, 36 of parapet, 4 towers,
+the keep), the Arena's 32; 123 outcrops, 58 quarry blocks, 46 boulders; 219 stretches of
+field wall (each the reference's chord), 8 boxes of its gates; 52 colliders of props;
+13,433 pines (12,208 in the three woods, 1,225 on the open hills) and 652 broadleaves (166 on
+the Green, 486 in the Gardens), each an instance with its trunk a solid: 16,832 solids, all
+distinct, and 14,085 instances. The places: 19 areas, 3 goals, 13 signs, 31 spawns and the
+start, the stall grid and 66 props, as gm-bsp's readers read them. The wall's chords are cut
+from the whole-unit samples, the reference's from the centimetre ones: 80 of the 247 are the
+reference's to a unit and a half, and the other 167 lie a metre or two along the curve from
+its, after the first chord of a run whose rule decides the other way; given the centimetre
+samples, all 247 are the reference's, their feet and walks to the unit (WL3 log 12). The 26
+places' words are in `assets/words/en.toml` (W5's `words-proposed.toml`): the English blob
+the native client compiles in and the browser builds fetch grows from 82,555 to 87,277 bytes.

@@ -1434,9 +1434,12 @@ and the City, is generated from its inputs in `assets/land/pair/` (WORLD.md 15);
 itself is not committed.
 
 ```sh
-# the pair's land's directory: 1,482 tiles, about 6 s
+# the pair's land's directory: 1,482 tiles, 16,832 solids, 14,085 trees, about 8 s
 cargo run --release -p gm-tools -- land build pair --out target/land/pair
 ```
+
+The trees' trunks are the boxes of `bo_pine` and `bo_tree` in `assets/scenery/scenery.toml`
+(`--scenery DIR` names another table's directory).
 
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights (WORLD.md 15).

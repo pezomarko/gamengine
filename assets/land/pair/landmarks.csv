@@ -1,0 +1,145 @@
+thing,part,solid,cx,cy,len,wid,yaw,z0,z1,colour
+Bell Tower,shaft,box,0,0,448,448,0,736,2432,bo_tower
+Bell Tower,belfry pier,box,-176,-176,96,96,0,2432,2752,bo_tower
+Bell Tower,belfry pier,box,176,-176,96,96,0,2432,2752,bo_tower
+Bell Tower,belfry pier,box,176,176,96,96,0,2432,2752,bo_tower
+Bell Tower,belfry pier,box,-176,176,96,96,0,2432,2752,bo_tower
+Bell Tower,bell beam,box,0,0,448,32,0,2624,2656,bo_timber
+Bell Tower,belfry roof,box,0,0,464,464,0,2752,2784,bo_tower
+Bell Tower,spire,pyramid,0,0,464,464,0,2784,3328,bo_spire
+well,curb,prism8,-2304,-2304,56,56,0,752,792,bo_stone
+castle,curtain,box,27379,37815,1312,96,36.9,2184,2560,bo_curtain
+castle,parapet,box,27360,37840,1312,32,36.9,2560,2608,bo_curtain
+castle,curtain,box,28462,38421,1320,96,21.68,2184,2560,bo_curtain
+castle,parapet,box,28450,38451,1320,32,21.68,2560,2608,bo_curtain
+castle,curtain,box,29654,38808,1321,96,14.27,2183,2560,bo_curtain
+castle,parapet,box,29646,38839,1321,32,14.27,2560,2608,bo_curtain
+castle,curtain,box,30883,39065,1321,96,9.3,2186,2560,bo_curtain
+castle,parapet,box,30878,39096,1321,32,9.3,2560,2608,bo_curtain
+castle,curtain,box,32129,39223,1321,96,5.14,2187,2560,bo_curtain
+castle,parapet,box,32126,39255,1321,32,5.14,2560,2608,bo_curtain
+castle,curtain,box,33384,39291,1321,96,1.11,2193,2560,bo_curtain
+castle,parapet,box,33383,39323,1321,32,1.11,2560,2608,bo_curtain
+castle,curtain,box,34639,39265,1321,96,-3.5,2178,2560,bo_curtain
+castle,parapet,box,34641,39297,1321,32,-3.5,2560,2608,bo_curtain
+castle,curtain,box,35886,39119,1320,96,-9.81,2178,2560,bo_curtain
+castle,parapet,box,35891,39151,1320,32,-9.81,2560,2608,bo_curtain
+castle,curtain,box,37089,38788,1317,96,-20.99,2175,2560,bo_curtain
+castle,parapet,box,37101,38818,1317,32,-20.99,2560,2608,bo_curtain
+castle,curtain,box,38118,38126,1310,96,-44.63,2174,2560,bo_curtain
+castle,parapet,box,38140,38149,1310,32,-44.63,2560,2608,bo_curtain
+castle,curtain,box,38852,37132,1319,96,-62.37,2176,2560,bo_curtain
+castle,parapet,box,38881,37147,1319,32,-62.37,2560,2608,bo_curtain
+castle,curtain,box,39348,35982,1321,96,-71.01,2183,2560,bo_curtain
+castle,parapet,box,39378,35993,1321,32,-71.01,2560,2608,bo_curtain
+castle,curtain,box,39696,34776,1321,96,-76.74,2176,2560,bo_curtain
+castle,parapet,box,39727,34784,1321,32,-76.74,2560,2608,bo_curtain
+castle,curtain,box,39934,33543,1321,96,-81.39,2177,2560,bo_curtain
+castle,parapet,box,39966,33548,1321,32,-81.39,2560,2608,bo_curtain
+castle,curtain,box,40074,32295,1321,96,-85.88,2178,2560,bo_curtain
+castle,parapet,box,40106,32297,1321,32,-85.88,2560,2608,bo_curtain
+castle,curtain,box,40108,31040,1321,96,-90.95,2178,2560,bo_curtain
+castle,parapet,box,40140,31039,1321,32,-90.95,2560,2608,bo_curtain
+castle,curtain,box,40011,29790,1320,96,-98,2179,2560,bo_curtain
+castle,parapet,box,40042,29785,1320,32,-98,2560,2608,bo_curtain
+castle,curtain,box,39698,28584,1315,96,-111.08,2184,2560,bo_curtain
+castle,parapet,box,39728,28573,1315,32,-111.08,2560,2608,bo_curtain
+castle,curtain,box,39008,27588,1309,96,-138.44,2184,2560,bo_curtain
+castle,parapet,box,39029,27564,1309,32,-138.44,2560,2608,bo_curtain
+castle,curtain,box,37968,26921,1319,96,-156.15,2183,2560,bo_curtain
+castle,parapet,box,37981,26892,1319,32,-156.15,2560,2608,bo_curtain
+castle,curtain,box,36788,26499,1321,96,-164.49,2185,2560,bo_curtain
+castle,parapet,box,36797,26468,1321,32,-164.49,2560,2608,bo_curtain
+castle,curtain,box,35564,26223,1321,96,-170.06,2184,2560,bo_curtain
+castle,parapet,box,35569,26191,1321,32,-170.06,2560,2608,bo_curtain
+castle,curtain,box,34319,26056,1321,96,-174.67,2182,2560,bo_curtain
+castle,parapet,box,34322,26024,1321,32,-174.67,2560,2608,bo_curtain
+castle,curtain,box,33065,25989,1321,96,-179.2,2182,2560,bo_curtain
+castle,parapet,box,33065,25957,1321,32,-179.2,2560,2608,bo_curtain
+castle,curtain,box,31810,26028,1321,96,175.6,2177,2560,bo_curtain
+castle,parapet,box,31808,25996,1321,32,175.6,2560,2608,bo_curtain
+castle,curtain,box,30569,26204,1320,96,168.29,2177,2560,bo_curtain
+castle,parapet,box,30562,26172,1320,32,168.29,2560,2608,bo_curtain
+castle,curtain,box,29388,26598,1315,96,154.78,2178,2560,bo_curtain
+castle,parapet,box,29374,26569,1315,32,154.78,2560,2608,bo_curtain
+castle,curtain,box,28410,27335,1315,96,131.16,2182,2560,bo_curtain
+castle,parapet,box,28386,27314,1315,32,131.16,2560,2608,bo_curtain
+castle,curtain,box,27708,28362,1320,96,117.63,2179,2560,bo_curtain
+castle,parapet,box,27679,28347,1320,32,117.63,2560,2608,bo_curtain
+castle,curtain,box,27197,29507,1321,96,110.46,2179,2560,bo_curtain
+castle,parapet,box,27167,29496,1321,32,110.46,2560,2608,bo_curtain
+castle,curtain,box,26810,30702,1321,96,105.38,2177,2560,bo_curtain
+castle,parapet,box,26779,30693,1321,32,105.38,2560,2608,bo_curtain
+castle,curtain,box,26524,31925,1321,96,100.97,2178,2560,bo_curtain
+castle,parapet,box,26493,31919,1321,32,100.97,2560,2608,bo_curtain
+castle,curtain,box,26334,33166,1321,96,96.48,2188,2560,bo_curtain
+castle,parapet,box,26302,33163,1321,32,96.48,2560,2608,bo_curtain
+castle,curtain,box,26251,34419,1321,96,91.1,2192,2560,bo_curtain
+castle,parapet,box,26219,34418,1321,32,91.1,2560,2608,bo_curtain
+castle,curtain,box,26314,35670,1320,96,83.09,2193,2560,bo_curtain
+castle,parapet,box,26282,35674,1320,32,83.09,2560,2608,bo_curtain
+castle,curtain,box,26635,36867,1311,96,66.84,2183,2560,bo_curtain
+castle,parapet,box,26605,36879,1311,32,66.84,2560,2608,bo_curtain
+castle,tower,box,26880,37440,384,384,0,2143,2752,bo_curtain
+castle,tower,box,37920,38400,384,384,0,2099,2752,bo_curtain
+castle,tower,box,39360,27840,384,384,0,2073,2752,bo_curtain
+castle,tower,box,28800,26880,384,384,0,2080,2752,bo_curtain
+castle,keep,box,33120,32640,4800,4800,0,2208,2880,bo_curtain
+Arena,ring,box,34863,9971,813,448,97.59,1048,1607,bo_curtain
+Arena,ring,box,34666,10700,836,448,112.31,1071,1632,bo_curtain
+Arena,ring,box,34282,11386,876,448,125.87,1093,1656,bo_curtain
+Arena,ring,box,33723,12004,926,448,137.99,1115,1678,bo_curtain
+Arena,ring,box,33013,12529,977,448,148.76,1133,1695,bo_curtain
+Arena,ring,box,32177,12942,1022,448,158.44,1147,1707,bo_curtain
+Arena,ring,box,31248,13226,1054,448,167.36,1154,1711,bo_curtain
+Arena,ring,box,30263,13371,1072,448,175.84,1154,1712,bo_curtain
+Arena,ring,box,29257,13371,1072,448,-175.84,1147,1707,bo_curtain
+Arena,ring,box,28272,13226,1054,448,-167.36,1135,1696,bo_curtain
+Arena,ring,box,27343,12942,1022,448,-158.44,1119,1682,bo_curtain
+Arena,ring,box,26507,12529,977,448,-148.76,1100,1663,bo_curtain
+Arena,ring,box,25797,12004,926,448,-137.99,1078,1640,bo_curtain
+Arena,ring,box,25238,11386,876,448,-125.87,1055,1616,bo_curtain
+Arena,ring,box,24854,10700,836,448,-112.31,1033,1592,bo_curtain
+Arena,ring,box,24657,9971,813,448,-97.59,1013,1569,bo_curtain
+Arena,ring,box,24657,9229,813,448,-82.41,995,1549,bo_curtain
+Arena,ring,box,24854,8500,836,448,-67.69,976,1530,bo_curtain
+Arena,ring,box,25238,7814,876,448,-54.13,958,1513,bo_curtain
+Arena,ring,box,25797,7196,926,448,-42.01,944,1498,bo_curtain
+Arena,ring,box,26507,6671,977,448,-31.24,933,1486,bo_curtain
+Arena,ring,box,27343,6258,1022,448,-21.56,924,1476,bo_curtain
+Arena,ring,box,28272,5974,1054,448,-12.64,920,1469,bo_curtain
+Arena,ring,box,29257,5829,1072,448,-4.16,920,1468,bo_curtain
+Arena,ring,box,30263,5829,1072,448,4.16,921,1472,bo_curtain
+Arena,ring,box,31248,5974,1054,448,12.64,927,1479,bo_curtain
+Arena,ring,box,32177,6258,1022,448,21.56,936,1490,bo_curtain
+Arena,ring,box,33013,6671,977,448,31.24,949,1503,bo_curtain
+Arena,ring,box,33723,7196,926,448,42.01,964,1519,bo_curtain
+Arena,ring,box,34282,7814,876,448,54.13,982,1538,bo_curtain
+Arena,ring,box,34666,8500,836,448,67.69,1004,1560,bo_curtain
+Arena,ring,box,34863,9229,813,448,82.41,1026,1583,bo_curtain
+Tavern,walls,box,-7104,-6720,2688,1920,-10,638,984,bo_wall
+Tavern,roof,gable along len,-7104,-6720,2688,1920,-10,984,1176,bo_slate
+Forge,walls,box,-14304,6528,2688,2112,8,783,1018,bo_wall
+Forge,roof,gable along len,-14304,6528,2688,2112,8,1018,1178,bo_slate
+Forge,chimney,box,-13505,6640,96,96,8,1018,1274,bo_stone
+Storehouse,walls,box,-30720,-11136,4320,2784,-5,599,1036,bo_wall
+Storehouse,roof,gable along len,-30720,-11136,4320,2784,-5,1036,1228,bo_slate
+South Bridge,deck,box,110,-25421,1664,640,-82.5,472,520,bo_curtain
+South Bridge,pier,box,81,-25199,80,704,-82.5,323,472,bo_curtain
+South Bridge,pier,box,139,-25643,80,704,-82.5,323,472,bo_curtain
+South Bridge,parapet,box,-198,-25462,1664,19,-82.5,520,555,bo_curtain
+South Bridge,parapet,box,418,-25381,1664,19,-82.5,520,555,bo_curtain
+Great Crane,mast,box,-4136,104068,128,128,172.1,5565,6749,bo_timber
+Great Crane,jib,box,-4548,104125,960,48,172.1,6701,6749,bo_timber
+Great Crane,counter-jib,box,-3977,104046,320,48,172.1,6701,6749,bo_timber
+Great Crane,counterweight,box,-3851,104028,96,96,172.1,6605,6701,bo_stone
+Great Crane,rope,box,-4800,104160,10,10,172.1,6080,6701,bo_timber
+Great Crane,hook block,box,-4800,104160,64,64,172.1,6000,6080,bo_stone
+Great Crane,cut block (hanging),box,-4800,104160,96,64,192.1,5952,6000,bo_quarry
+North Tunnel,pier,box,-208,133632,96,96,0,7392,7712,bo_stone
+North Tunnel,pier,box,208,133632,96,96,0,7392,7712,bo_stone
+North Tunnel,lintel,box,0,133632,512,96,0,7648,7712,bo_stone
+North Tunnel,rockfall,box,0,133648,320,64,0,7408,7520,bo_rock
+North Tunnel,rockfall,box,19,133654,256,64,4,7520,7584,bo_rock
+North Tunnel,rockfall,box,-26,133661,192,64,-6,7584,7632,bo_rock
+North Tunnel,the dark,box,0,133672,320,16,0,7632,7648,bo_dark
