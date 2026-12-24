@@ -135,7 +135,7 @@ fn stance_name(stance: u8) -> &'static str {
     STANCES.iter().find(|s| s.1 == stance).map_or("?", |s| s.0)
 }
 
-/// A line's words, a quoted one ("Sparring Partner") as one.
+/// A line's words, a quoted one ("Sparring Master") as one.
 fn words(rest: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     let mut rest = rest.trim();
@@ -237,6 +237,9 @@ pub struct Game {
     /// The steps of the game that read the keys so far (the zone's prediction's ticks, the
     /// offline walk's): a key a script holds is let go only once one has read it.
     pub reads: u64,
+    /// The window's size in pixels, when the frame knows it: a burst that would keep more
+    /// than a burst may is refused at its own line (`shot::BURST_MOST_BYTES`).
+    pub window: (u32, u32),
 }
 
 /// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
@@ -560,6 +563,17 @@ impl UiScript {
                 vec![Event::Shot(name)]
             }
             Cmd::Burst(n, name) => {
+                // Refused here, so that the failure names its line and step (the app's own
+                // refusal, a frame later, could not: report T3, 1.4).
+                let (w, h) = self.game.window;
+                let bytes = crate::shot::burst_bytes(n, w, h);
+                if bytes > crate::shot::BURST_MOST_BYTES {
+                    return Err(format!(
+                        "{n} frames of {w}x{h} would keep {} MiB; a burst keeps {} MiB at most",
+                        bytes >> 20,
+                        crate::shot::BURST_MOST_BYTES >> 20
+                    ));
+                }
                 self.next();
                 vec![Event::Burst(n, name)]
             }
@@ -772,7 +786,7 @@ mod tests {
         use gm_core::sim::anim;
         use gm_core::vocab::Status;
         let s = UiScript::parse(
-            "wait stance \"Sparring Partner\" windup\nwait stance front recovery 5\n\
+            "wait stance \"Sparring Master\" windup\nwait stance front recovery 5\n\
              wait status me burn 2.5\nwait bolt\nwait bolt 1",
         )
         .unwrap();
@@ -780,11 +794,7 @@ mod tests {
         assert_eq!(
             staged(&s),
             [
-                Cmd::WaitStance(
-                    Who::Named("Sparring Partner".into()),
-                    anim::WINDUP,
-                    patience
-                ),
+                Cmd::WaitStance(Who::Named("Sparring Master".into()), anim::WINDUP, patience),
                 Cmd::WaitStance(Who::Front, anim::RECOVER, 5.0),
                 Cmd::WaitStatus(Who::Me, Status::Burn, 2.5),
                 Cmd::WaitBolt(patience),
@@ -808,7 +818,7 @@ mod tests {
             assert!(e.starts_with("ui-script line 1"), "{e}");
         }
         let mut s = UiScript::parse(
-            "wait stance \"Sparring Partner\" windup\nlook 90 0\nwait status front burn 1\nquit",
+            "wait stance \"Sparring Master\" windup\nlook 90 0\nwait status front burn 1\nquit",
         )
         .unwrap();
         let ui = UiState::default();
@@ -817,7 +827,7 @@ mod tests {
             own: Some(body(1, "Sola", anim::IDLE, 0.0)),
             others: vec![
                 body(7, "Training Dummy", anim::IDLE, 208.0),
-                body(9, "Sparring Partner", anim::RUN, 300.0),
+                body(9, "Sparring Master", anim::RUN, 300.0),
             ],
             front: Some(7),
             ..Game::default()
@@ -839,7 +849,7 @@ mod tests {
             e.contains("line 3")
                 && e.contains("the body in front was not under burn within 1 s")
                 && e.contains("it stood in idle, 208 u away, statuses none")
-                && e.contains("\"Sparring Partner\" windup statuses=none 300u"),
+                && e.contains("\"Sparring Master\" windup statuses=none 300u"),
             "{e}"
         );
         // Burning now (a bit of its own), and `dump` says it, the one in front marked.
@@ -994,6 +1004,55 @@ mod tests {
                 Event::Hold(Held::Key(KeyCode::Digit1), true),
                 Event::Burst(2, "b".into())
             ])
+        );
+    }
+
+    /// Review RA1, R2 (report T3, 1.1): `press 1 0` then `shots 30 fb` keeps the press's
+    /// frame, as BUILDING.md and CLIENT.md 9.1 now teach; `hold 1 0` does not (a hold ends
+    /// only once a tick has read its key, so its burst begins a frame after the frame that
+    /// drew the ability's first tick: the reviewer's test of `hold`, which fails, is why).
+    #[test]
+    fn a_burst_after_a_press_of_no_time_keeps_the_press_s_frame() {
+        let (ui, t0) = (UiState::default(), Instant::now());
+        let mut s = UiScript::parse("press 1 0\nshots 30 fb\nquit").unwrap();
+        let game = Game::default();
+        let f1 = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(
+            f1,
+            [
+                Event::Hold(Held::Key(KeyCode::Digit1), true),
+                Event::Burst(30, "fb".into())
+            ],
+            "the key goes down in the burst's first frame"
+        );
+    }
+
+    /// Report T3, 1.4: a burst refused at the 1 GiB it may keep names its line and its step,
+    /// as every other failure does: at 2560x1440, 72 frames are kept and 73 refused.
+    #[test]
+    fn a_burst_too_large_is_refused_at_its_line() {
+        let (ui, t0) = (UiState::default(), Instant::now());
+        let game = Game {
+            window: (2560, 1440),
+            ..Game::default()
+        };
+        let mut s = UiScript::parse("step the big one\nshots 72 fits\nquit").unwrap();
+        let events: Vec<Event> = (0..4)
+            .flat_map(|_| s.run(&ui, &game, t0, false).unwrap())
+            .collect();
+        assert!(
+            events.contains(&Event::Burst(72, "fits".into())),
+            "{events:?}"
+        );
+        let mut s = UiScript::parse("step the big one\nshots 73 big\nquit").unwrap();
+        let e = (0..4)
+            .find_map(|_| s.run(&ui, &game, t0, false).err())
+            .expect("refused");
+        assert!(e.starts_with("ui-script line 2"), "{e}");
+        assert!(e.contains("the big one"), "{e}");
+        assert!(
+            e.contains("73 frames of 2560x1440 would keep 1026 MiB"),
+            "{e}"
         );
     }
 

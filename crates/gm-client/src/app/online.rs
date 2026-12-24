@@ -656,6 +656,10 @@ impl App {
             front,
             bolts: self.scene.effects.bolts_drawn() as u32,
             reads: self.scene.script_seen.reads,
+            window: self
+                .active
+                .as_ref()
+                .map_or((0, 0), |a| (a.config.width, a.config.height)),
         };
     }
 

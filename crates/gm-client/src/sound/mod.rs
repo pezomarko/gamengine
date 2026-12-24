@@ -624,14 +624,21 @@ impl Sound {
     #[cfg(not(target_arch = "wasm32"))]
     fn traced_quiet(&mut self) {
         use std::io::Write;
-        let sample = match &self.out {
-            Out::Dump(d) => d.meter.frames.load(Ordering::Relaxed).to_string(),
-            _ => "-".to_string(),
+        // (Its place in the WAV in seconds too, as a voice's: report T3, 1.5.)
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
         };
         if let Some(out) = &mut self.trace {
             let _ = writeln!(
                 out,
-                "{}\t{:.4}\t{sample}\t-\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-",
+                "{}\t{:.4}\t{sample}\t{wav}\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-",
                 self.frame.0, self.frame.1
             );
         }
@@ -783,16 +790,17 @@ mod tests {
     }
 
     /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
-    /// gm-client -- --ignored the_trace_renders_its_dump_again`): the trace rendered again
-    /// through the mixer, each voice at its traced sample, pitch and gains and a `quiet`
-    /// where it says, is the dump to the bit: every voice the trace names is in the WAV
-    /// where it says, a voice under another's tail too.
+    /// gm-client -- --ignored the_trace_renders_its_dump_again --nocapture`): the trace
+    /// rendered again through the mixer, each voice at its traced sample, pitch and gains and
+    /// a `quiet` where it says, is the dump to the bit: every voice the trace names is in the
+    /// WAV where it says, a voice under another's tail too. Without the variable it fails: a
+    /// check that compared nothing must not pass (report T3, 1.2; review RA1, R4); and it says
+    /// what it compared on the terminal itself, `--nocapture` or not.
     #[test]
     #[ignore = "a run's files, by hand"]
     fn the_trace_renders_its_dump_again() {
-        let Ok(files) = std::env::var("GM_TRACE_CHECK") else {
-            return;
-        };
+        let files = std::env::var("GM_TRACE_CHECK")
+            .expect("GM_TRACE_CHECK=FILE.wav,FILE.tsv names the run's dump and its trace");
         let (wav, tsv) = files.split_once(',').expect("GM_TRACE_CHECK=WAV,TSV");
         let bytes = std::fs::read(wav).unwrap();
         let pcm: Vec<i16> = bytes[44..]
@@ -835,7 +843,11 @@ mod tests {
             .map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
             .collect();
         let differ = again.iter().zip(&pcm).filter(|(a, b)| a != b).count();
-        println!("trace check: {voices} voices, {quiets} quiet, {frames} samples, {differ} differ");
+        let said = format!(
+            "trace check: {voices} voices, {quiets} quiet, {frames} samples, {differ} differ\n"
+        );
+        // (Past the test's capture of `println!`, so that the documented line shows it.)
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
         let first = again.iter().zip(&pcm).position(|(a, b)| a != b);
         assert_eq!(differ, 0, "the first that differs: {first:?}");
     }

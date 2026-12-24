@@ -126,7 +126,7 @@ pids+=("$!")
 sleep 2
 if ! timeout $((SECS + 60)) "${client[@]}" --connect 127.0.0.1:$port --cert "$tmp/cert.der" --map assets/maps/built/arena.bsp \
      --name sound --build frostweaver --team 1 --script fight --third-person --seconds "$SECS" \
-     --sound-dump "$tmp/fight.wav" > "$tmp/fight.log" 2>&1; then
+     --sound-dump "$tmp/fight.wav" --sound-trace "$tmp/fight.tsv" > "$tmp/fight.log" 2>&1; then
   tail -10 "$tmp/fight.log"; echo "FAIL: the fight did not run"; status=1
 fi
 fight="$(/usr/bin/grep -a '^sound:' "$tmp/fight.log" | tail -1 || true)"
@@ -140,6 +140,11 @@ else
   check_max "$(f "$fight" dropped)" 0 "cues dropped in the fight"
   check_max "$(f "$fight" block_us_mean)" "$(budget sound max_block_us)" "microseconds per 512-frame block in the fight"
   check_max "$(below "$tmp/fight.wav" 0 "$SECS")" "$(budget sound max_steps_db)" "dB under full scale of the loudest window of the fight"
+  # The trace rendered again is the dump, to the bit (CLIENT.md 9.1, FEEL.md 8; review RA1, R4).
+  traced="$(GM_TRACE_CHECK="$tmp/fight.wav,$tmp/fight.tsv" cargo test -q -p gm-client --locked -- \
+    --ignored the_trace_renders_its_dump_again 2>&1 | /usr/bin/grep -a '^trace check:' | tail -1 || true)"
+  if [[ "$traced" =~ \ 0\ differ$ ]]; then echo "OK: $traced"
+  else echo "FAIL: the fight's trace does not render its dump again: '${traced:-no check ran}'"; status=1; fi
 fi
 
 # 2c. What the phase added to the native binary: Phase 13's acceptance measurement (128,560

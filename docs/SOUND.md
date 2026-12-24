@@ -507,7 +507,9 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    `--sound-dump` names every voice the mixer starts, the rule that made it, its patch,
    pitch, gain, whose it is and where, at the frame that made it and at the sample of the
    WAV it begins on (CLIENT.md 9.1); a burst's table gives each picture's frame and sample,
-   so a sound is traced to the frame that shows it without reading the WAV for onsets.
+   so a sound is traced to the frame that shows it without reading the WAV for onsets. The
+   gate traces its own fight and renders the trace again through the mixer: it must be the
+   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4).
 
 ## 8. Budgets (budgets.toml `[sound]`)
 
