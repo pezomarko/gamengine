@@ -1,72 +1,61 @@
-# The first sitting: the login screen, a new account, the creation screens, the list,
-# the first frame in the town. (stage.sh journey fills in {EMAIL} {PASSWORD} {NAME} {MODE}
+# The first sitting: the title and the login, a new account, creation in three steps, the
+# first frame in the town. (stage.sh journey fills in {EMAIL} {PASSWORD} {NAME} {MODE}
 # {BODY} {BODY_NAME}; a line that begins @rpg, @fps or @action is that mode's alone.)
 
-step the login screen
+step the title and the login
 wait screen login
 wait frames 3
 shot 10-login
 
 step a new account
-click "New account"
-expect "password again"
+click #login.tab.new_account
+expect #login.password_again
 field #login.account
 type {EMAIL}
-field password
+field #login.password
 type {PASSWORD}
-field "password again"
+field #login.password_again
 type {PASSWORD}
 pointer 4 4
 shot 11-new-account
-click "Create account"
+click #login.submit
 
 # The way through creation is scripts/creation-steps.sh's (the one place the gates know
-# it by): the same lines in the same order, with the pictures between them and, the
-# journey's own, an element told and picked. A change there is a change here.
-step creation: the body
-wait screen new character
-expect "attributes"
+# it by): the same lines in the same order, with the pictures between them. A change
+# there is a change here. (Pictures 15 and 17 of the journeys before 2026-12-24 were the
+# points' screen and the list of characters: creation asks for neither now, and Begin
+# leads into the world.)
+step creation: who are you?
+wait screen create body
+expect #create.next on
 wait frames 3
 shot 12-create-first-body
-field name
-type {NAME}
-click {BODY}
-expect "{BODY_NAME}  |  "
+click #create.body.{BODY}
+expect #create.body.{BODY} picked
+expect "{BODY_NAME}"
 pointer 4 4
 wait frames 3
 shot 13-create-body
-click Next
+click #create.next
 
-step creation: the build
-wait screen new build
-expect "{NAME}, {BODY_NAME}"
+step creation: how do you play?
+wait screen create style
+click #create.style.{MODE}
+expect #create.style.{MODE} picked
 pointer 4 4
 wait frames 3
-shot 14-create-build
-click "mode {MODE}"
-expect "mode {MODE}: on"
-expect "30 points still to place"
-expect "Create (off: place every point first)"
-click "Suggested spread"
-expect "attributes   0 of 30 points to place"
-hover Fire
-sleep 0.6
-shot 15-create-element-told
-click Fire
-pointer 4 4
-wait frames 3
-shot 16-create-build-ready
-click Create
+shot 14-create-style
+click #create.next
 
-step the list of characters
-wait screen characters
-expect "{NAME}"
-expect "{BODY_NAME}  |  "
-expect "not yet in the world"
+step creation: your name
+wait screen create name
+field #create.name
+type {NAME}
+expect "{NAME} is free."
 pointer 4 4
 wait frames 3
-shot 17-characters
-click Play
+shot 16-create-name
+click #create.begin
 
 step the first frame in the town
 wait screen game

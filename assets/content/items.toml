@@ -356,7 +356,7 @@ model = "focus"
 secondary = "mend"
 held = "left"
 guard = "brace"
-fit = { turn = [90, 0, 0], scale = 0.7 }   # upright, the cover out, as a shield's face
+fit = { move = [0.09, 0.0, 0.0], turn = [90, 0, 90], scale = 1.0 }   # carried by its spine, a board out; a book of 26 by 20 by 6 cm, ours since 2026-12-24 (the pack's was 0.7 of 57 by 43 by 29, and pink)
 
 # The accessory (EQUIPMENT.md 10.8): one place, numbers only, nothing drawn, built round a
 # catalyst (the element) with gems. A ring raises what its wearer deals of the elements;
