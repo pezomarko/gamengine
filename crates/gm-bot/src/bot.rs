@@ -17,7 +17,7 @@ use gm_net::client::{ClientState, ClientStats, RenderEntity};
 use gm_net::control::ControlError;
 use gm_net::control::WebAddr;
 use gm_net::control::{self, BodyKind, BuildChoice, EncounterState, FromClient, FromZone};
-use gm_net::link::{Link, LinkError, RecvHalf, SendHalf, web_connect};
+use gm_net::link::{Link, LinkError, SendHalf, web_connect};
 use gm_net::transport::{SERVER_NAME, web_transport_config};
 use gm_words::{W, w};
 use tokio::time::Instant;
@@ -239,7 +239,7 @@ pub async fn run_bot_on_link(
             _ = &mut shutdown => Wake::Stop,
             _ = sleep => Wake::Tick,
             dg = run.conn.read_datagram() => Wake::Datagram(dg),
-            msg = control::recv(&mut run.recv) => Wake::Message(msg),
+            msg = run.recv.recv() => Wake::Message(msg),
         };
         let flow = match wake {
             Wake::Stop => Flow::Stop,
@@ -276,7 +276,7 @@ struct BotRun {
     conn: Link,
     cfg: BotConfig,
     send: SendHalf,
-    recv: RecvHalf,
+    recv: control::Reader,
     entity: EntityId,
     rate: TickRate,
     map_name: String,
@@ -344,7 +344,8 @@ impl BotRun {
         token: Vec<u8>,
         load_map: impl Fn(&str) -> anyhow::Result<Arc<Bsp>>,
     ) -> anyhow::Result<BotRun> {
-        let (mut send, mut recv) = conn.open_bi().await?;
+        let (mut send, recv) = conn.open_bi().await?;
+        let mut recv = control::Reader::new(recv);
         control::send(
             &mut send,
             &FromClient::Hello {
@@ -356,7 +357,8 @@ impl BotRun {
             },
         )
         .await?;
-        let welcome = control::recv(&mut recv)
+        let welcome = recv
+            .recv()
             .await?
             .ok_or_else(|| anyhow::anyhow!("server closed before Welcome"))?;
         let (entity, hz, map_name) = match welcome {
@@ -367,7 +369,8 @@ impl BotRun {
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
         let world = load_map(&map_name)?;
-        let content = control::recv(&mut recv)
+        let content = recv
+            .recv()
             .await?
             .ok_or_else(|| anyhow::anyhow!("server closed before Content"))?;
         let (pack, own, team, worn) = match content {

@@ -4,8 +4,15 @@
 
 mod common;
 
-use common::{Match, net_budget, play, summarize};
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use common::{Match, client_endpoint, net_budget, network, play, summarize, zone, zone_addr};
 use gm_bot::Behaviour;
+use gm_net::PROTOCOL_VERSION;
+use gm_net::control::{self, FromClient, FromZone};
+use gm_net::transport::SERVER_NAME;
 
 #[test]
 fn sixteen_players_at_150ms_and_3_percent_loss() {
@@ -124,5 +131,111 @@ fn two_players_perfect_network_agree_exactly() {
             b.name, b.client.corrections_unexplained, b.client.corrections
         );
         assert!(b.client.snapshots > 8 * 64 - 64, "{}", b.name);
+    }
+}
+
+/// What one listener heard of the zone's messages.
+#[derive(Debug, Default)]
+struct Ear {
+    name: String,
+    /// The pack's bytes on the stream: ten packets.
+    content: usize,
+    names: BTreeSet<String>,
+    snapshots: u64,
+    /// Why it hears no more.
+    deaf: Option<String>,
+}
+
+/// PROTOCOL.md 1: the reliable stream is reliable on a bad line too. Players join one after
+/// another at 150 ms and 3% loss, and each reads as the client's network task does from the
+/// `Welcome` on (`gm-client/src/net/native.rs`): the snapshots and the messages raced in one
+/// `select!`. A message that lost a packet waits a round trip for it, with ten snapshots in
+/// between; each player still hears the pack, the roster and everybody who joins after it.
+#[test]
+fn every_word_of_the_zone_is_heard_on_a_bad_line() {
+    const PLAYERS: usize = 24;
+    const EVERY: Duration = Duration::from_millis(250);
+    let secs = 10;
+    let m = Match::simple(PLAYERS, secs, net_budget("test_loss"), (65, 85), 7);
+    let mut sim = network(&m);
+    let side = zone(&mut sim, &m);
+    let addr = zone_addr(&sim);
+    let ears: Arc<Mutex<Vec<Ear>>> = Arc::default();
+    for i in 0..PLAYERS {
+        let (cert, ears, loss) = (side.cert.clone(), ears.clone(), m.loss);
+        let name = format!("ear{i:02}");
+        sim.client(name.clone(), async move {
+            let hang_up = tokio::time::Instant::now() + Duration::from_secs(secs);
+            tokio::time::sleep(EVERY * i as u32).await;
+            let endpoint = client_endpoint(cert, loss, 9000 + 2 * i as u64).await?;
+            let conn = endpoint.connect(addr, SERVER_NAME)?.await?;
+            let (mut send, mut recv) = conn.open_bi().await?;
+            let hello = FromClient::Hello {
+                version: PROTOCOL_VERSION as u16,
+                name: name.clone(),
+                token: Vec::new(),
+                build: None,
+                team: 0,
+            };
+            control::send(&mut send, &hello).await?;
+            let welcome = control::recv(&mut recv).await?;
+            assert!(matches!(welcome, Some(FromZone::Welcome { .. })));
+            let mut ear = Ear {
+                name,
+                ..Ear::default()
+            };
+            let mut recv = control::Reader::new(recv);
+            while ear.deaf.is_none() {
+                tokio::select! {
+                    dg = conn.read_datagram() => {
+                        dg?;
+                        ear.snapshots += 1;
+                    }
+                    msg = recv.recv::<FromZone>() => match msg {
+                        Ok(Some(msg)) => ear.hear(msg),
+                        other => ear.deaf = Some(format!("{other:?}")),
+                    },
+                    _ = tokio::time::sleep_until(hang_up) => break,
+                }
+            }
+            ears.lock().unwrap().push(ear);
+            conn.close(0u32.into(), b"done");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            Ok(())
+        });
+    }
+    sim.run().expect("simulation completes");
+
+    let ears = ears.lock().unwrap();
+    for e in ears.iter() {
+        println!(
+            "{}: the pack {} B, {} names, {} snapshots, {:?}",
+            e.name,
+            e.content,
+            e.names.len(),
+            e.snapshots,
+            e.deaf
+        );
+    }
+    assert_eq!(ears.len(), PLAYERS);
+    let whole = |e: &&Ear| e.deaf.is_none() && e.content > 0 && e.names.len() == PLAYERS;
+    let heard = ears.iter().filter(whole).count();
+    assert_eq!(heard, PLAYERS, "players who heard every word");
+}
+
+impl Ear {
+    fn hear(&mut self, msg: FromZone) {
+        match msg {
+            FromZone::Content { .. } => {
+                self.content = control::encode_framed_any(&msg).unwrap().len();
+            }
+            FromZone::Roster(players) => {
+                self.names.extend(players.into_iter().map(|p| p.name));
+            }
+            FromZone::PlayerInfo { name, .. } => {
+                self.names.insert(name);
+            }
+            _ => {}
+        }
     }
 }
