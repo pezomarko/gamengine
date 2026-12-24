@@ -911,36 +911,61 @@ to compare two builds by.
 
 ### Measured there (2026-12-24, main `aa2c79c8`: the air, the tiles, the 9,000-triangle bodies, the scenery drawn)
 
-The first sitting on a quiet machine (load 0.7 to 1.3 of four threads; the owner's desktop
-held 0.8 to 1.0 GB of the GPU's memory and up to 16 % of the GPU), five timed runs a scene,
-the release client of the scenery's branch as it merged (`f013c8804ca5`, 11,010,776 bytes):
+A quiet hour on that machine (load 0.9 to 1.8 of four threads; the owner's desktop held
+1.2 GB of the GPU's memory and up to 8 % of the GPU), five timed runs a scene, this
+branch's release client (main with the bench's new line; 11,045,232 bytes). Milliseconds:
 
-| Scene | Size | fps | Frame ms: mean | median | p99 (the runs' lowest to highest) | max | Peak RSS MB |
-|---|---|---|---|---|---|---|---|
-| town, arrival (35 props drawn) | 1920×1080 | 2,388 | 0.42 | 0.41 | 0.77 (0.54 to 0.79) | 2.45 | 156.6 |
-| | 2560×1440 | 1,502 | 0.67 | 0.62 | 1.10 (0.95 to 1.19) | 2.57 | 156.6 |
-| town, the Square (18 props) | 1920×1080 | 2,349 | 0.43 | 0.41 | 0.69 (0.62 to 0.90) | 2.48 | 156.6 |
-| | 2560×1440 | 1,493 | 0.67 | 0.65 | 1.13 (1.00 to 1.21) | 3.36 | 156.6 |
-| dungeon, the Hall (14 props) | 1920×1080 | 2,494 | 0.40 | 0.38 | 0.66 (0.55 to 0.93) | 2.36 | 152.8 |
-| | 2560×1440 | 1,476 | 0.68 | 0.64 | 1.06 (1.01 to 1.15) | 2.67 | 152.8 |
-| dungeon, the Warden's Chamber (8 props) | 1920×1080 | 2,564 | 0.39 | 0.36 | 0.68 (0.51 to 0.97) | 2.75 | 152.8 |
-| | 2560×1440 | 1,697 | 0.59 | 0.56 | 0.97 (0.77 to 1.27) | 2.48 | 152.8 |
-| town, 48 bodies (401,472 triangles of bodies) | 1920×1080 | 732 | 1.37 | 1.34 | 2.05 (1.98 to 4.93) | 3.39 | 170.0 |
-| | 2560×1440 | 536 | 1.87 | 1.85 | 2.79 (2.51 to 3.34) | 4.97 | 170.7 |
-| town, 100 bodies (836,400 triangles of bodies) | 1920×1080 | 368 | 2.72 | 2.69 | 3.51 (3.31 to 4.73) | 5.74 | 171.9 |
-| | 2560×1440 | 319 | 3.13 | 3.14 | 4.09 (3.84 to 7.37) | 7.32 | 173.5 |
-| **Budget** | | **≥ 60** | (16.7) | | **≤ 16** | | **≤ 209.7** (200 MiB) |
+| Scene | Size | fps | Frame: mean | median | p99 (the runs' lowest to highest) | max | To submit | GPU wait | CPU time | Peak RSS MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| town, arrival (35 props drawn) | 1920×1080 | 2,388 | 0.42 | 0.41 | 0.77 (0.54 to 0.79) | 2.45 | – | – | – | 156.6 |
+| | 2560×1440 | 1,497 | 0.67 | 0.63 | 1.14 (1.00 to 1.47) | 2.67 | 0.09 | 0.53 | 0.13 | 158.7 |
+| town, the Square (18 props) | 1920×1080 | 2,403 | 0.42 | 0.41 | 0.70 (0.51 to 0.90) | 2.48 | 0.08 | 0.32 | 0.10 | 158.4 |
+| | 2560×1440 | 1,466 | 0.68 | 0.64 | 1.46 (1.30 to 1.60) | 2.77 | 0.09 | 0.53 | 0.14 | 158.6 |
+| dungeon, the Hall (14 props) | 1920×1080 | 2,482 | 0.40 | 0.39 | 0.75 (0.72 to 0.85) | 2.50 | 0.08 | 0.31 | 0.10 | 154.8 |
+| | 2560×1440 | 1,550 | 0.65 | 0.60 | 1.34 (1.12 to 1.69) | 2.74 | 0.09 | 0.51 | 0.12 | 154.5 |
+| dungeon, the Warden's Chamber (8 props) | 1920×1080 | 2,627 | 0.38 | 0.36 | 0.77 (0.74 to 0.92) | 2.38 | 0.07 | 0.29 | 0.09 | 154.5 |
+| | 2560×1440 | 1,712 | 0.58 | 0.56 | 1.27 (1.04 to 2.17) | 3.22 | 0.07 | 0.48 | 0.10 | 155.1 |
+| town, 48 bodies (401,472 triangles of bodies) | 1920×1080 | 741 | 1.35 | 1.31 | 2.06 (1.82 to 4.15) | 4.79 | 0.75 | 0.53 | 0.82 | 171.2 |
+| | 2560×1440 | 512 | 1.96 | 1.86 | 3.70 (2.41 to 6.28) | 6.45 | 1.01 | 0.84 | 1.06 | 171.3 |
+| town, 100 bodies (836,400 triangles of bodies) | 1920×1080 | 375 | 2.67 | 2.64 | 3.35 (3.30 to 3.63) | 6.06 | 1.80 | 0.82 | 1.89 | 174.8 |
+| | 2560×1440 | 317 | 3.16 | 3.13 | 4.80 (3.56 to 6.47) | 7.57 | 1.99 | 1.11 | 2.11 | 175.9 |
+| **Budget** | | **≥ 60** | (16.7) | | **≤ 16** | | | | | **≤ 209.7** (200 MiB) |
+
+("To submit" and "GPU wait" are the median frame's two parts by the clock: the processor's
+work until the frame is handed to the GPU, and the wait until the GPU has finished it. "CPU
+time" is the processor time the process was given a frame, all its threads.)
+The first row is of the first quiet sitting, an hour earlier, with the scenery branch's
+client as it merged (`f013c8804ca5`, which has no parts in its bench): when this client's
+turn at that scene came, the owner's desktop had 39 % of the GPU and the row read 1,330 fps,
+a median of 0.61 ms and a 99th percentile of 3.30 ms (parts 0.18 and 0.39); the row under
+it, minutes later, was not disturbed.
 
 Every scene is inside every budget: the bare maps by forty times, a hundred bodies at the
-triangle ceiling by six in the mean and four in the 99th percentile. The process holds
-200 MiB of the GPU's 6 GB in every scene (the driver gives memory in blocks; the models of
-a hundred bodies are 87.8 MB of it by the client's own count). The budget with the least
-room is memory: 174 MB of 200 MiB with a hundred bodies. (The same town is 124 to 131 MB on
-the build machine's iGPU, LOOK.md 14.4 and `budgets.toml [art]`: NVIDIA's driver maps some
-25 MB more into the process.)
+triangle ceiling by six in the mean and by more than three in the 99th percentile. The
+process holds 200 MiB of the GPU's 6 GB in every scene (the driver gives memory in blocks;
+the models of a hundred bodies are 87.8 MB of it by the client's own count). The budget
+with the least room is memory: 176 MB of 200 MiB with a hundred bodies. (The same town is
+130.5 MB on the build machine's iGPU, `budgets.toml [art]`: NVIDIA's driver maps some
+28 MB more into the process.)
 
-What costs what, on that quiet machine, as the median frame in milliseconds at 1920×1080
-(one variant a sitting, five runs each; the default twice, to show what a sitting varies by):
+**Who pays for a frame.** A bare map is the GPU's: the processor hands the frame over in
+0.07 to 0.09 ms (0.09 to 0.14 of processor time, the driver's threads included) and then
+waits 0.3 ms at 1920×1080 and 0.5 at 2560×1440 for the picture to be filled. A crowd is the
+processor's: a hundred bodies take the A10 1.8 to 2.0 ms to pose, shadow and submit (18
+microseconds a body: the bones, the nine traces under each, a draw call each) and add 0.5 ms
+to the GPU's wait (5 microseconds a body for its 8,364 triangles). On this machine the 1060
+is never the limit; the A10 is the limit of how many bodies are in view, and of nothing
+else a bench draws. (What else the processor does in a played frame, the zone's messages,
+the prediction, the HUD, the sound, is not in a bench.)
+
+The first quiet sitting, an hour earlier with the scenery branch's client as it merged
+(`f013c8804ca5`, no parts in its bench), agrees: the Square 2,349 fps, the Hall 2,494, the
+Warden's Chamber 2,564, a hundred bodies 368 fps with a 99th percentile of 3.51 ms, at
+2560×1440 319 fps and 4.09 ms.
+
+What costs what, in that first sitting (load 0.7 to 2.4), as the median frame in
+milliseconds at 1920×1080 (one variant after another, five runs each; main as it is twice,
+to show what a sitting varies by):
 
 | | As main | again | `--no-scenery` | `--air plain` | `--texture-tier base` | at 320×180 | at 2560×1440 |
 |---|---|---|---|---|---|---|---|
@@ -980,10 +1005,15 @@ Two and a half times the triangles are three tenths more frame with a hundred bo
 view and a tenth more with 48: 0.6 ms of the 16.7 a frame has. The 1060 and the A10 have
 no objection to the ceiling.
 
-SPLIT-PLACEHOLDER
+The same pair once more with this branch's client, for the frame's parts, the owner at work
+again (load 4.6 and 6.2, his own programs on a third of the GPU; five runs each, medians):
+to submit 2.16 ms with either set of bodies, the processor time 2.19 against 2.26 ms a
+frame, the GPU's wait 0.64 against 0.92 ms. The triangles are the GPU's to pay (0.3 ms for
+a hundred bodies); the processor's part does not know how many triangles a body has.
 
 **While he works on it.** Most of the day the machine is not quiet: Maven builds, a
-camera's stream through ffmpeg, a browser, load 4 to 9.6 on four threads. Measured in that
+camera's stream through ffmpeg, a browser, load 3 to 9.6 on four threads, and at times a
+third of the GPU and 2.3 GB of its memory for his desktop. Measured in that
 state the same morning (three runs a scene, main `9f689165` and `aa2c79c8`): the bare
 scenes' median frames 0.38 to 0.71 ms with 99th percentiles of 0.7 to 7 ms; a hundred bodies
 2.9 to 3.5 ms in the median, 3.3 to 4.5 in the mean, and a 99th percentile anywhere from 5
