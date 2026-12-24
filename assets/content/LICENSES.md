@@ -187,6 +187,7 @@ its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by ki
 | `pine_a.glb`, `pine_b.glb`, `tree_bare.glb`, `bush.glb`, `rock_a.glb` | *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): pine_a from `Pine_5`; pine_b from `Pine_1`; tree_bare from `DeadTree_1`; bush from `Bush_Common`; rock_a from `Rock_Medium_1` | CC0 1.0 |
 | `well_roof.glb`, `lantern_post.glb`, `brazier.glb`, `rack_long.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): rack_long from `Axe_Bronze`, `Sword_Bronze`, `T_WoodTrim_BaseColor`; well_roof from `Bucket_Wooden_1`, `T_Trim_Furniture_BaseColor`, `Roof_RoundTile_2x1`, `T_WoodTrim_BaseColor`; lantern_post from `Lantern_Wall`, `T_RockTrim_BaseColor`, `T_WoodTrim_BaseColor`; brazier from `Cauldron`, `T_Trim_Metal_BaseColor`, `T_RockTrim_BaseColor` | CC0 1.0 |
 | `campfire_logs.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): campfire_logs from `T_Trim_Metal_BaseColor`, `Bark_NormalTree`, `Pebble_Round_1`, `Pebble_Round_3`, `Pebble_Square_1` | CC0 1.0 |
+| `bo_pine.glb`, `bo_tree.glb` | made by the script (a trunk, cones, a faceted crown), each face its tint over one white stripe of a sheet of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`): bo_pine from `T_Trim_Cloth_BaseColor`; bo_tree from `T_Trim_Cloth_BaseColor` | CC0 1.0 |
 
 ### Generated scenery
 
