@@ -907,7 +907,7 @@ south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays the
 
 | Mark | Where | For |
 |---|---|---|
-| `gm_camera title` | (60, -1110, 64) to (24, -620, 72) in 40 s, looking 93.5, 6 up, zoom 1.4 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
+| `gm_camera title` | (56, -960, 62) to (24, -540, 72) in 40 s, looking 94.5, 6 up, zoom 1.3 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
 | `gm_stage creation` | (-250, -60, 0), facing 273 | the body being made or chosen, three quarters to the eye, by the camp's fire |
 | `gm_camera creation` | (-335, -242, 30), looking 65, level, zoom 2.5 | 201 units from the stage: 72 units of height are two thirds of the frame, the feet at 78% of it; behind the body the open gate |
 

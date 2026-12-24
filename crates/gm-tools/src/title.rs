@@ -70,20 +70,20 @@ const CREATION: ([f32; 3], f32, f32) = ([-335.0, -242.0, 30.0], 65.0, 2.5);
 /// The walk up the road: from, to, in how many seconds; the way it looks (a little left of
 /// the gate, which so stands right of the middle: the game's name has the left, the login
 /// the right), a little up; its lens.
-const WALK: ([f32; 3], [f32; 3], f32) = ([60.0, -1110.0, 64.0], [24.0, -620.0, 72.0], 40.0);
-const WALK_VIEW: (f32, f32, f32) = (93.5, -6.0, 1.4);
+const WALK: ([f32; 3], [f32; 3], f32) = ([56.0, -960.0, 62.0], [24.0, -540.0, 72.0], 40.0);
+const WALK_VIEW: (f32, f32, f32) = (94.5, -6.0, 1.3);
 
 /// The pines: x, y, how large.
 const PINES: [(f32, f32, f32); 12] = [
-    (-440.0, -520.0, 1.0),
-    (400.0, -700.0, 1.1),
+    (-430.0, -430.0, 1.0),
+    (430.0, -420.0, 1.1),
     (-400.0, 130.0, 1.0),
     (430.0, 90.0, 1.15),
     (-690.0, 230.0, 1.3),
     (-860.0, -140.0, 1.2),
     (720.0, 280.0, 1.25),
     (930.0, -120.0, 1.3),
-    (640.0, -330.0, 0.9),
+    (700.0, -200.0, 1.0),
     (-1130.0, 300.0, 1.4),
     (1180.0, 240.0, 1.4),
     (-620.0, -250.0, 0.9),
@@ -105,14 +105,14 @@ const BAKE: Bake = Bake {
 
 /// From deep blue to ember; the haze a good notch darker than the horizon.
 const AIR: Air = Air {
-    sky: Some(([26, 36, 92], [255, 142, 78])),
+    sky: Some(([20, 40, 108], [255, 170, 96])),
     sun_color: Some([255, 176, 110]),
-    fog: Some((0.0002, [142, 88, 84])),
+    fog: Some((0.00014, [150, 98, 88])),
 };
 
 const TORCH: [u8; 3] = [255, 170, 90];
 const EMBER: [u8; 3] = [255, 146, 66];
-const LAMPLIGHT: [u8; 3] = [255, 186, 104];
+const LAMPLIGHT: [u8; 3] = [255, 158, 74];
 
 fn block(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
     m.boxb(mins, maxs, tex, tex, tex);
@@ -139,11 +139,11 @@ fn land(m: &mut Map) {
     }
     for (x0, x1, tex, scale) in [
         (-EDGE, -512.0, tex::GRASS, 6.0),
-        (-512.0, -160.0, tex::GRASS, 2.0),
-        (-160.0, -96.0, tex::VERGE, 2.0),
+        (-512.0, -120.0, tex::GRASS, 2.0),
+        (-120.0, -96.0, tex::VERGE, 2.0),
         (-96.0, 96.0, tex::ROAD, 1.5),
-        (96.0, 160.0, tex::VERGE, 2.0),
-        (160.0, 512.0, tex::GRASS, 2.0),
+        (96.0, 120.0, tex::VERGE, 2.0),
+        (120.0, 512.0, tex::GRASS, 2.0),
         (512.0, EDGE, tex::GRASS, 6.0),
     ] {
         m.box_scaled([x0, SOUTH, DEEP], [x1, WALL_Y, 0.0], tex, scale);
@@ -362,8 +362,8 @@ fn pines(m: &mut Map, things: &Things) {
 /// hangs on the gate.
 fn things(m: &mut Map, things: &Things) {
     for (model, x, y, yaw) in [
-        ("cart", 236.0, -250.0, 205.0),
-        ("signpost", 148.0, -470.0, 20.0),
+        ("cart", 262.0, 60.0, 205.0),
+        ("signpost", 164.0, -190.0, 20.0),
         ("crate_big", -372.0, 40.0, 15.0),
         ("barrel", -344.0, 72.0, 0.0),
         ("crate", -400.0, 4.0, 50.0),
@@ -449,7 +449,7 @@ fn things(m: &mut Map, things: &Things) {
         });
         m.fire(&Fire {
             at: [x, TOWER_Y - 8.0, 108.0],
-            light: 270,
+            light: 300,
             color: TORCH,
             size: 1.3,
         });
@@ -493,7 +493,7 @@ pub fn generate() -> String {
     things(&mut m, &models);
     // The light of the Yard, through the gate.
     for y in [620.0, 780.0] {
-        m.light(0.0, y, 120.0, 330, LAMPLIGHT);
+        m.light(0.0, y, 120.0, 270, LAMPLIGHT);
     }
     m.entity(&[
         ("classname", "info_player_start".into()),
