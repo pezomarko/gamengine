@@ -565,8 +565,7 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
     }
     if !p.foot.is_empty() {
         let rule = top + body_h + 6.0 * s;
-        ui.canvas
-            .rect(r.x + pad_x, rule, r.w - 2.0 * pad_x, s, palette::PAPER_EDGE);
+        ui.rule(Rect::new(r.x + pad_x, rule, r.w - 2.0 * pad_x, s));
         for (i, row) in p.foot.iter().enumerate() {
             let mut x = r.x + pad_x;
             for (ink, words) in row {
