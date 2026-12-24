@@ -584,7 +584,7 @@ fn the_own_part_is_the_zones_word() {
     let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
     let all = said(&mut facts, Some(guards));
     assert!(
-        all.contains("Your part 13%") && all.contains("your guard holds"),
+        all.contains("Your part 13%") && all.contains("you take their blows"),
         "{all}"
     );
     // One in a thousand that counts (the Hall asks for any work at all) is not "0%".

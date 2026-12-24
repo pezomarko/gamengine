@@ -1940,7 +1940,7 @@ counts_tank = "Strike, or take their blows on your guard: then it is yours."
 counts_heal = "Strike, or heal your wounded: then the fight is yours."
 # ... that it counts, by what most of his part is made of; ...
 took_fought = "This fight counts for you: your blows tell."
-took_guarded = "This fight counts for you: your guard holds."
+took_guarded = "This fight counts for you: you take their blows."
 took_mended = "This fight counts for you: your healing carries it."
 took_helped = "This fight counts for you: your help tells."
 # ... and why a fight that was won did not pass, and when it can be had again.

@@ -451,7 +451,7 @@ stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held i
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
   on your guard: then it is yours", a healer of his wounded, the others of their own blows.
 - It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
-  of the part is made of: his blows, his guard, his healing, his help. A part that counts is
+  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
   never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
   sentence is the shrine's.
 
