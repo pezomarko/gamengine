@@ -39,6 +39,7 @@ async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 

@@ -569,18 +569,25 @@ loss each way, and asserts:
 
 **The bar of 4 missing in a row, until 2026-12-24.** It failed on GitHub three times in two
 days ("max gap 5"), each time for another bot, and the question was whether a client drops
-good snapshots after a loss. It does not. In MEASURED_RUNS instrumented runs every missed snapshot was
-one the wire dropped (about 890 a run) or one a newer had overtaken (about 235), and the first
-to arrive after a gap was always decoded: its baseline is the client's own last ack, which no
-loss takes away. The gaps were the wire's luck, and this test's luck was bad: the zone's
-socket draws every client's losses from one seeded stream, and seed 7's loses the datagrams
-22,168, 22,186, 22,204 and 22,222. They are 18 apart, and the zone sends about 18 a tick (16
-snapshots and two of QUIC's own), so in one run of eleven they were four snapshots in a row of
-one client, whichever stood there, and now and then a neighbour was lost or late as well. By
-independent loss alone five in a row come in one run of 1,000, six in one of 27,000 and seven
-in one of some 700,000. So the bar is where luck does not reach, and what the game answers for is counted, not guessed
-from a gap. Rejected: another seed (the next stream has its own four), a loss model that
-spares a client (then it is not the independent loss of 11.8), a rerun.
+good snapshots after a loss. It does not. In 556 instrumented runs of that test, two of which
+failed, a client missed what the wire dropped (886 a run) and what a newer one had overtaken
+(235 a run), and the first to arrive after a gap was always decoded: its baseline is the
+client's own last ack, which no loss takes away. The five of one failing run were the
+16,298th, 16,315th, 16,334th, 16,352nd and 16,374th datagram of the zone's socket, all
+dropped; those of the other the 22,168th, 22,186th, 22,204th and 22,222nd, dropped, and the
+snapshot after them, overtaken by a millisecond. That is this test's luck: the socket draws
+every client's losses from one seeded stream, the zone sends about 18 datagrams a tick (16
+snapshots and two of QUIC's own), and the stream of seed 7 has several places where four or
+five losses lie 16 to 24 apart. Whichever client's turn falls on them misses as many in a row
+(45 of the 556 runs had four, 17 of those at the 22,168th). By independent loss alone five in
+a row come in one run of 1,000, six in one of 27,000 and seven in one of some 700,000. So the
+bar is where luck does not reach, and what the game answers for is counted and not guessed
+from a gap. Rejected: another seed (its stream has its own places), a loss model that spares a
+client (then it is not the independent loss of 11.8), a rerun.
+
+One loss is neither, and is QUIC's: about a round trip after a join quinn moves the connection
+to its second id and retires the first, and a snapshot still under the first that is overtaken
+by that packet is thrown away (one snapshot in every third run, at most one a connection).
 
 Expected at 64 Hz with 16 players in one room: snapshot ≈ 14 B header + 16 × ~6 B records ≈
 110 B payload + ~45 B QUIC/UDP/IP framing ≈ 155 B × 64 ≈ 10 KB/s down; inputs ≈ 46 B payload

@@ -294,6 +294,7 @@ async fn models_from_upload_to_takedown() {
     })
     .await
     .unwrap();
+    bots::beats(&zone);
     let (notice_tx, mut notices) = tokio::sync::mpsc::unbounded_channel::<HubNotice>();
     {
         let zone = zone.clone();

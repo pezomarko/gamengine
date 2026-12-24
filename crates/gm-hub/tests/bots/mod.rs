@@ -17,6 +17,23 @@ pub fn database_url() -> Option<String> {
     url
 }
 
+/// A test's stand-in zone says that it lives, as a zone does every five seconds, for as long as
+/// the test runs. The hub sends nobody to a zone it has not heard of for fifteen (HUB.md 2),
+/// and on a busy machine a test takes longer than that.
+#[allow(dead_code)]
+pub fn beats(zone: &gm_hub::HubClient) {
+    let zone = zone.clone();
+    let beat = gm_hub::protocol::HubRequest::Heartbeat {
+        players: 0,
+        tick_mean_us: 0.0,
+    };
+    tokio::spawn(async move {
+        while zone.ok(&beat).await.is_ok() {
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        }
+    });
+}
+
 /// `name` is a bot's account from here on, made with this password if it is not there: a
 /// preset is made for an account an operator marked as a bot's and for no other (HUB.md 2.1).
 /// What `gm-hub --bot-accounts` does, on the test's own database, for the names the tests use.

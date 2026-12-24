@@ -108,6 +108,7 @@ async fn zone_asking(stand: &Stand, map: &str, requires: &[&str]) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 

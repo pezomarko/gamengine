@@ -54,6 +54,7 @@ impl Zone {
             .await
             .unwrap();
         assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+        bots::beats(&conn);
         let notices = Arc::new(Mutex::new(Vec::new()));
         let (reader, store) = (conn.clone(), notices.clone());
         tokio::spawn(async move {
