@@ -8,6 +8,9 @@ use gm_bsp::Bsp;
 /// Every embedded texture is resampled to this size so a single `texture_2d_array` holds them.
 pub const TEXTURE_SIZE: u32 = 64;
 const LUXEL: f32 = 16.0;
+/// The high bit of a vertex's `layer`: its face is sky, drawn by the map's air where it
+/// has one (LOOK.md 14) and by its texture where it has none.
+pub const SKY_FLAG: u32 = 0x8000_0000;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -38,6 +41,8 @@ pub struct WorldMesh {
     pub lightmap: Atlas,
     /// RGBA `TEXTURE_SIZE`² layers, one per BSP texture.
     pub texture_layers: Vec<Vec<u8>>,
+    /// The map's air (LOOK.md 14): its sky, its sun and its fog.
+    pub air: gm_bsp::Atmosphere,
 }
 
 pub type Palette = [[u8; 3]; 256];
@@ -227,6 +232,11 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
             points.reverse();
         }
         let (tw, th) = (tex.width.max(1) as f32, tex.height.max(1) as f32);
+        let sky = if tex.name.starts_with("sky") {
+            SKY_FLAG
+        } else {
+            0
+        };
         let lm = lightmaps[i];
         let base = vertices.len() as u32;
         for &p in &points {
@@ -243,7 +253,7 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
                 pos: p.to_array(),
                 uv: [s / tw, t / th],
                 lm_uv,
-                layer: ti.miptex,
+                layer: ti.miptex | sky,
             });
         }
         let first_index = indices.len() as u32;
@@ -271,5 +281,6 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
             rgba,
         },
         texture_layers,
+        air: bsp.atmosphere(),
     }
 }

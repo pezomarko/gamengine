@@ -337,6 +337,8 @@ impl App {
         self.offline_sound(frame_dt);
         self.scene.entities.clear();
         self.scene.bodies.clear();
+        // Offline the map's fires burn too: a map is looked at this way before a zone has it.
+        self.fires(self.sim.eye());
         match self.view.viewport {
             #[cfg(not(target_arch = "wasm32"))]
             Viewport::First => self.offline_view_model(frame_dt),
@@ -658,6 +660,11 @@ impl App {
             &a.renderer.characters,
             &mut self.scene.entities,
         );
+        // The bodies' shadows on the ground, under everything else the effects draw
+        // (LOOK.md 14).
+        let mut shadows = crate::fx::FxMesh::default();
+        crate::fx::blobs(&self.bsp, &a.avatars.shadows, camera, &mut shadows);
+        a.renderer.fx.verts.splice(0..0, shadows.verts);
         let vp =
             crate::render::view_proj_zoomed(camera, cam_yaw, cam_pitch, aspect, self.view.zoom);
         self.view.last_vp = Some((
