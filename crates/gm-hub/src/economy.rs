@@ -515,7 +515,27 @@ async fn move_item_stacking(
 
 // ---------- holders ----------
 
+/// The id a select finds, if any.
+async fn found_id(
+    tx: &mut Tx<'_>,
+    query: sqlx::query::Query<'_, Postgres, sqlx::postgres::PgArguments>,
+) -> Result<Option<i64>, EconError> {
+    query
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(internal)?
+        .map(|r| r.try_get("id").map_err(internal))
+        .transpose()
+}
+
+/// A character's inventory, made if it has none. Looked for first, here and in the two
+/// below: an `insert ... on conflict do nothing` waits for any transaction that has changed
+/// the row it conflicts with, and a wait outside `lock_holders`' order is a deadlock.
 pub(crate) async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'character' and character_id = $1";
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(character)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, character_id, capacity) values ('character', $1, $2) on conflict do nothing")
         .bind(character)
         .bind(INVENTORY_SLOTS)
@@ -525,14 +545,9 @@ pub(crate) async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<
             sqlx::Error::Database(ref d) if d.is_foreign_key_violation() => EconError::NotFound,
             e => internal(e),
         })?;
-    sqlx::query("select id from holders where kind = 'character' and character_id = $1")
-        .bind(character)
-        .fetch_optional(&mut **tx)
-        .await
-        .map_err(internal)?
-        .ok_or(EconError::NotFound)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(character))
+        .await?
+        .ok_or(EconError::NotFound)
 }
 
 async fn account_of(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
@@ -547,35 +562,35 @@ async fn account_of(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
 }
 
 async fn storage_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'storage' and account_id = $1";
     let account = account_of(tx, character).await?;
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(account)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, account_id, capacity) values ('storage', $1, $2) on conflict do nothing")
         .bind(account)
         .bind(STORAGE_SLOTS)
         .execute(&mut **tx)
         .await
         .map_err(internal)?;
-    sqlx::query("select id from holders where kind = 'storage' and account_id = $1")
-        .bind(account)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(internal)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(account))
+        .await?
+        .ok_or(EconError::Internal)
 }
 
 async fn ground_holder(tx: &mut Tx<'_>, zone: &str) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'ground' and zone = $1";
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(zone)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, zone) values ('ground', $1) on conflict do nothing")
         .bind(zone)
         .execute(&mut **tx)
         .await
         .map_err(internal)?;
-    sqlx::query("select id from holders where kind = 'ground' and zone = $1")
-        .bind(zone)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(internal)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(zone))
+        .await?
+        .ok_or(EconError::Internal)
 }
 
 /// `(source, sink)`.
