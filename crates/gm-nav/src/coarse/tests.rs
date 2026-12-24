@@ -173,3 +173,36 @@ fn a_navigator_walks_a_body_along_a_long_way_across_the_tiles() {
     );
     assert!(secs < best / 320.0 * 1.2, "{secs} s");
 }
+
+#[test]
+fn a_walker_that_cuts_a_corner_into_a_third_tile_keeps_to_its_leg() {
+    // A way from tile (1, 1) diagonally to (0, 0): the fine way between them may cut the corner
+    // of (0, 1), which the way does not pass through. There the walker keeps to its leg.
+    let p = |x: f32, y: f32| Vec3::new(x, y, 0.0);
+    let mut way = LongWay {
+        points: vec![
+            p(1500.0, 1500.0),
+            p(1100.0, 1100.0),
+            p(900.0, 900.0),
+            p(500.0, 500.0),
+        ],
+        tiles: vec![[1, 1], [1, 1], [0, 0], [0, 0]],
+        next: 0,
+        goal: 0,
+    };
+    assert_eq!(way.leg([1, 1]), p(900.0, 900.0));
+    assert!(!way.on_last_leg());
+    assert_eq!(
+        way.leg([0, 1]),
+        p(900.0, 900.0),
+        "off the way: the same leg"
+    );
+    assert_eq!(way.leg([1, 1]), p(900.0, 900.0), "back on it: the same leg");
+    assert_eq!(way.leg([0, 0]), p(500.0, 500.0));
+    assert!(way.on_last_leg());
+    assert_eq!(
+        way.leg([1, 0]),
+        p(500.0, 500.0),
+        "off the way on the last leg"
+    );
+}

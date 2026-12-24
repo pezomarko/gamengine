@@ -341,7 +341,10 @@ impl Coarse {
 pub struct LongWay {
     points: Vec<Vec3>,
     tiles: Vec<[i32; 2]>,
+    /// The last point of the way's run in the tile the walker was last on it in, and the point
+    /// its leg ends at.
     next: usize,
+    goal: usize,
 }
 
 impl LongWay {
@@ -360,6 +363,7 @@ impl LongWay {
             points,
             tiles,
             next: 0,
+            goal: 0,
         })
     }
 
@@ -373,25 +377,27 @@ impl LongWay {
         self.points.windows(2).map(|w| (w[1] - w[0]).length()).sum()
     }
 
-    /// Where to walk now from `pos`, in tile `at`: the way's first point beyond the run of it
-    /// in this tile (the way into the next tile), or the goal from the last tile. A walker off
-    /// the way walks to the next point of it.
+    /// Where to walk now for a walker in tile `at`: the way's first point beyond the run of it
+    /// in this tile (the way into the next tile), or the goal from the last tile. A walker in a
+    /// tile the way does not pass through (the fine way to the next tile cut the corner of a
+    /// third) keeps to the leg it is on: sent back to the way, it would cross that corner back
+    /// and forth.
     pub fn leg(&mut self, at: [i32; 2]) -> Vec3 {
         let last = self.points.len() - 1;
-        let Some(start) = (self.next..=last).find(|&i| self.tiles[i] == at) else {
-            return self.points[self.next];
-        };
-        let mut end = start;
-        while end < last && self.tiles[end + 1] == at {
-            end += 1;
+        if let Some(start) = (self.next..=last).find(|&i| self.tiles[i] == at) {
+            let mut end = start;
+            while end < last && self.tiles[end + 1] == at {
+                end += 1;
+            }
+            self.next = end;
+            self.goal = (end + 1).min(last);
         }
-        self.next = end;
-        self.points[(end + 1).min(last)]
+        self.points[self.goal]
     }
 
-    /// Whether the way's last tile is reached (its leg ends at the goal itself).
+    /// Whether the walker's leg ends at the goal itself.
     pub fn on_last_leg(&self) -> bool {
-        self.next + 1 >= self.points.len() - 1
+        self.goal == self.points.len() - 1
     }
 }
 

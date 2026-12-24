@@ -741,7 +741,10 @@ is the shortest over the areas from the area of the walker's nearest node to the
 (each found on its own tile by the same rule, so a block that a wall cuts in two gives the
 right half); then the walker walks it **tile by tile**: on the tile it is in, to the way's
 first area beyond that tile, on the fine grid (`TiledNav`), and the next leg when it is in
-the next tile; on the last tile, to the goal. The land's places name no roads (2.5: spawns,
+the next tile; on the last tile, to the goal. A walker that the fine way takes across the
+corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
+the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
+good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
 signs and their arms, goals), so the graph has none and a long way is the shortest; what a
 road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
 there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
