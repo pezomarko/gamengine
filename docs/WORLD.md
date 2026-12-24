@@ -683,6 +683,64 @@ What it found at the collider's edges, and what each fix makes true:
   judged by the height under the point: of 400,000 (the ignored full count; the suite runs
   20,000) 108,385 stopped, none ended under the ground, none passed through it, none named
   an upright plane. So point 5 holds for a point too.
+- **A tile that has not come stops a sweep at its side** (F6: the architect's decision of
+  2026-12-24, as the review recommended). A world can be told the tiles its land lists (a
+  manifest's): `LandWorld::with_listed`, `Ground::with_listed`; `LandDir::world_of`, a
+  world of some of a land's tiles, tells it. A tile the land lists and the world does not
+  hold (`Ground::unheld`) stands solid over its whole square at every height until it
+  comes: a sweep that reaches it is stopped at its side, `DIST_EPSILON` before it, by an
+  upright plane facing the held land, as by a wall (a body's box with its face there, a
+  point at the side itself); a sweep that starts in it starts in solid; a point in it is in
+  solid. So a body walking toward land that has not arrived stops at the edge of what its
+  world knows, slides along it and walks back, and a bolt, a sight line or a camera's ray
+  does not fly through the hill that is on its way; a client's prediction waits there
+  instead of falling, and is right again when the tile comes. **A place the land does not
+  list is open, as the land's end has always been**: a body walks off it and falls. A world
+  that holds every tile its land lists (the zone's, a bot's, `LandDir::world`), or was told
+  nothing, has none, and answers as before to the bit.
+  The sides: one that faces held land or the land's end is open, as a face (a point exactly
+  on it is outside, and may move along it); one that two such tiles share is closed, as a
+  side two prisms share, so nothing passes between two of them, even exactly along their
+  line; and the side of a held tile's ground that faces one is the ground's and its (closed),
+  so nothing passes under the wall's foot along the seam either. In the world's order of
+  stops they come last: the ground, the solids, the pieces, then these.
+  Tested (`tests/unheld.rs`; two held tiles of a land that lists six): a body walking east
+  and north stops within 0.1 units of 16 from the side, standing, at 64 and 20 ticks a
+  second, slides along it at a slant and walks back 250 units in a second; a bolt and the
+  two bodies' boxes swept at the side stop `DIST_EPSILON` before it and name its plane; a
+  sight line of 6,144 units at a slant and a look down from 60,000 units up end at it; a
+  point along the line two such tiles share is stopped; under the side's foot is solid; no
+  body passes the corner where three of them meet the held land; to 1e9 units, to infinity
+  and to a place that is no number every sweep returns (F3's rule: the tiles looked for are
+  the land's); the land's end south and west is open, a body walks off it and falls to the
+  same bits as in the world told nothing, and 12,000 sweeps that keep a body's reach from
+  the tiles that have not come are answered as by that world, to the bit. **The same bits
+  as before** (`tests/bits.rs`): a digest of every number of 54,000 traces (rough ground
+  with holes; solids of every kind on rolling land; through a piece) was taken on `main`'s
+  gm-land before this package and is pinned: the same after it, and the same for a world
+  told its land's tiles that holds them all.
+  Cost (release, Ryzen 9 9950X). A world with none (the zone's): one comparison a sweep;
+  `cargo bench -p gm-land`, `main`'s binary and this one run alternately seven times at load
+  17 to 50, the lowest of each, ns: a point's step on level land 28.1 before and 29.1 after,
+  its ground check 78.9 and 81.0; the body's 27.1 and 28.2, 79.5 and 78.5; on hills a
+  point's 52.7 and 52.4, 132.1 and 133.7; in the street 63.6 and 63.4, 114.4 and 113.7;
+  beside the wall 69.0 and 71.2, 187.4 and 189.2: a nanosecond on the shortest sweep, no
+  more than the machine's noise elsewhere. (Asked with a call on every sweep, or with the
+  ground's own answer kept across the question, it cost a short sweep 3 to 12 ns; the
+  question is asked before the sweep and answered apart.) A world with some (a client's
+  window: nine tiles of a land that lists 1,482, as the pair's sheet does;
+  `tests/measure.rs`, `measure_what_tiles_that_have_not_come_cost_a_sweep`, load 7): a
+  tick's step 49 ns told nothing and 81 told, the ground check 94 and 132, a sight line of
+  1,750 units 528 and 562: some 30 ns a sweep, a search of the sorted list, for the one body
+  a client predicts and its camera's rays. Not built: a table of the listed tiles indexed
+  by column and row, which would make it a few ns, should a client ever sweep by the
+  thousand.
+  Rejected: open air for both, as it was (a body falls off a tile that is late, and is
+  corrected every tick until it comes); every client holding the whole sheet's ground (26
+  MB resident for the pair: not a phone's share); the wall as tall as the neighbours'
+  ground only (a bolt or a look over it would see through land that is on its way); a new
+  field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
+  the tools and the client make theirs field by field).
 
 ## 5. The border between zones (proposed)
 

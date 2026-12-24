@@ -4,7 +4,7 @@
 
 use thiserror::Error;
 
-use crate::tile::Tile;
+use crate::tile::{Tile, check_grid};
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum GroundError {
@@ -47,6 +47,12 @@ pub struct Ground {
     /// The lowest column and row of any tile, and the highest.
     low: [i32; 2],
     high: [i32; 2],
+    /// The tiles the land lists that this ground does not hold (docs/WORLD.md 4), by row,
+    /// then column, each once; none unless the ground was told its land's tiles.
+    unheld: Vec<[i32; 2]>,
+    /// For each of them, the sides it shares with another of them: bit 0 its west side, 1
+    /// its east, 2 its south, 3 its north.
+    shared: Vec<u8>,
 }
 
 impl Ground {
@@ -83,6 +89,8 @@ impl Ground {
             tiles,
             low: [x0, y0],
             high: [x1, y1],
+            unheld: Vec::new(),
+            shared: Vec::new(),
         };
         for t in &ground.tiles {
             ground.check_seams(t)?;
@@ -103,6 +111,58 @@ impl Ground {
     /// The tiles, in order of row, then column.
     pub fn tiles(&self) -> &[Tile] {
         &self.tiles
+    }
+
+    /// The same ground, told the tiles its land lists (a manifest's): those of them it does
+    /// not hold have not come yet, and each stands solid over its whole square at every
+    /// height until it does, so a sweep that reaches one is stopped at its side, as by a wall
+    /// (docs/WORLD.md 4). A place the land does not list stays open, as the land's end is.
+    /// A ground that holds every tile listed, or was told nothing, has none: the zone's.
+    /// Tiles listed twice, held, or past the land's reach count for nothing.
+    pub fn with_listed(mut self, listed: impl IntoIterator<Item = [i32; 2]>) -> Ground {
+        let mut unheld: Vec<[i32; 2]> = listed
+            .into_iter()
+            .filter(|&at| {
+                self.index(at).is_none() && check_grid(at, self.side, self.spacing).is_ok()
+            })
+            .collect();
+        unheld.sort_by_key(|at| (at[1], at[0]));
+        unheld.dedup();
+        let has = |column: i32, row: i32| {
+            unheld
+                .binary_search_by_key(&(row, column), |t| (t[1], t[0]))
+                .is_ok()
+        };
+        self.shared = unheld
+            .iter()
+            .map(|&[c, r]| {
+                u8::from(has(c - 1, r))
+                    | u8::from(has(c + 1, r)) << 1
+                    | u8::from(has(c, r - 1)) << 2
+                    | u8::from(has(c, r + 1)) << 3
+            })
+            .collect();
+        self.unheld = unheld;
+        self
+    }
+
+    /// The tiles the land lists that this ground does not hold, by row, then column.
+    pub fn unheld(&self) -> &[[i32; 2]] {
+        &self.unheld
+    }
+
+    /// Which sides each of [`Ground::unheld`] shares with another of them.
+    pub(crate) fn unheld_shared(&self) -> &[u8] {
+        &self.shared
+    }
+
+    /// Whether the land lists a tile at a column and row that this ground does not hold.
+    pub(crate) fn is_unheld(&self, at: [i32; 2]) -> bool {
+        !self.unheld.is_empty()
+            && self
+                .unheld
+                .binary_search_by_key(&(at[1], at[0]), |t| (t[1], t[0]))
+                .is_ok()
     }
 
     /// The lowest column and row any tile is at, and the highest: a sweep looks for tiles

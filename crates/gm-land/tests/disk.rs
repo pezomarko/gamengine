@@ -644,29 +644,38 @@ fn a_solid_that_crosses_a_tile_s_edge_is_one_solid_with_both_tiles_and_whole_wit
     let both = land.world_of(&[[0, 0], [1, 0]]).unwrap();
     let count = |w: &gm_land::LandWorld| w.solids().iter().filter(|s| shared.contains(s)).count();
     assert_eq!(count(&both), 1);
-    // With either tile alone the stretch is whole: a bolt across the wall stops at it on
-    // both sides of the tiles' edge, as with both tiles.
-    for (tiles, name) in [([[0, 0]], "west"), ([[1, 0]], "east")] {
+    // With either tile alone the stretch is whole: a bolt across the wall over the tile
+    // held stops at it as with both tiles. Over the tile that has not come nothing flies:
+    // the land lists it, so it stands solid until it comes (WORLD.md 4, review RW1, F6).
+    for (tiles, name, held, other) in [
+        ([[0, 0]], "west", 3900.0f32, 4290.0f32),
+        ([[1, 0]], "east", 4290.0, 3900.0),
+    ] {
         let one = land.world_of(&tiles).unwrap();
         assert_eq!(count(&one), 1, "{name}");
-        for x in [3900.0f32, 4290.0] {
-            let from = Vec3::new(x, 2800.0, 1000.0);
-            let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
-            assert!(t.hit(), "{name} {x}: {t:?}");
-            assert_eq!(
-                (t.fraction, t.plane_normal),
-                {
-                    let t2 = both.trace(Hull::Point, from, from + Vec3::Y * 400.0);
-                    (t2.fraction, t2.plane_normal)
-                },
-                "{name} {x}"
-            );
-        }
+        assert_eq!(one.ground().unheld().len(), 3, "{name}");
+        let from = Vec3::new(held, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+        assert!(t.hit(), "{name}: {t:?}");
+        assert_eq!((t.fraction, t.plane_normal), {
+            let t2 = both.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+            (t2.fraction, t2.plane_normal)
+        });
+        let from = Vec3::new(other, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+        assert!(t.start_solid && t.all_solid, "{name}: {t:?}");
+        // A bolt from over the held tile toward the other stops at the tiles' edge.
+        let from = Vec3::new(held, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, Vec3::new(other, 2800.0, 1000.0));
+        assert!(t.hit() && (t.end.x - 4096.0).abs() < 0.04, "{name}: {t:?}");
         assert_eq!(
             one.point_contents(Hull::Player, Vec3::new(4300.0, 3010.0, 1000.0)),
             Contents::Solid
         );
     }
+    // The whole land as one world holds every tile it lists: told, and nothing unheld.
+    assert!(land.world().unwrap().ground().unheld().is_empty());
+    assert!(both.ground().unheld().len() == 2);
 }
 
 #[test]

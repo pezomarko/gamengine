@@ -26,8 +26,8 @@ use crate::regions::{InZone, Water, WaterAt, Zone, water_at, zone_at};
 use crate::solid::{Brush, Solid, SolidError};
 use crate::tile::Tile;
 use crate::trace::{
-    Contact, Found, Hit, PAD, Reach, backed_up, floor, inside_planes, started_inside, stopped, sub,
-    sweep_planes,
+    Contact, Found, Hit, PAD, Reach, Unheld, backed_up, floor, inside_planes, started_inside,
+    stopped, sub, sweep_planes,
 };
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -168,6 +168,16 @@ impl LandWorld {
         world.waters = parts.waters;
         world.places = parts.places;
         Ok(world)
+    }
+
+    /// The same world, told the tiles its land lists (a manifest's `tiles`): those of them
+    /// it does not hold have not come yet, and a sweep that reaches one is stopped at its
+    /// side, as by a wall; a start in one is a start in solid ([`Ground::with_listed`];
+    /// docs/WORLD.md 4). A world of some of a land's tiles, a client's about a body, is told;
+    /// a world that holds every tile its land lists, or was told nothing, answers as before.
+    pub fn with_listed(mut self, listed: impl IntoIterator<Item = [i32; 2]>) -> LandWorld {
+        self.ground = self.ground.with_listed(listed);
+        self
     }
 
     /// The zones, in the land's order.
@@ -324,6 +334,16 @@ impl CollisionWorld for LandWorld {
                 PieceContact::Miss => {}
                 PieceContact::StartInside => start_inside = true,
                 PieceContact::Hit(t) => keep(Best::Piece(t, first_piece + k as u64), &mut best),
+            }
+        }
+        // Last in the order, the tiles the land lists that have not come, if there is any
+        // (asked here: a world that holds every tile pays one comparison and no call).
+        if !self.ground.unheld().is_empty() {
+            let first_unheld = first_piece + self.pieces.len() as u64;
+            match self.ground.unheld_contact(&reach, start, end, first_unheld) {
+                Unheld::Clear => {}
+                Unheld::StartInside => start_inside = true,
+                Unheld::Hit(hit) => keep(Best::Hit(hit), &mut best),
             }
         }
         if start_inside {

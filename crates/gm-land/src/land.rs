@@ -1075,7 +1075,9 @@ impl LandDir {
     }
 
     /// The land as one world with only the tiles `at` of its ground (and every piece): what
-    /// a client holds around a body. A solid that crosses into a tile not held is whole.
+    /// a client holds around a body. A solid that crosses into a tile not held is whole. The
+    /// world is told the tiles the land lists (`LandWorld::with_listed`): those not held
+    /// stop a sweep at their sides until they come.
     pub fn world_of(&self, at: &[[i32; 2]]) -> Result<LandWorld, LandError> {
         let tiles = at
             .iter()
@@ -1087,12 +1089,13 @@ impl LandDir {
             .iter()
             .map(|p| self.piece(&p.name))
             .collect::<Result<Vec<_>, LandError>>()?;
-        Ok(LandWorld::from_parts(Parts {
+        let world = LandWorld::from_parts(Parts {
             tiles,
             pieces,
             zones: self.manifest.zones.clone(),
             waters: self.manifest.waters.clone(),
             places: self.manifest.entities()?,
-        })?)
+        })?;
+        Ok(world.with_listed(self.manifest.tiles.iter().map(|t| t.at)))
     }
 }

@@ -239,6 +239,50 @@ fn measure_what_far_pieces_cost_every_sweep() {
     }
 }
 
+/// Review RW1, F6: what the tiles a land lists and a world does not hold cost a sweep. A
+/// window of 3 by 3 level tiles of a land that lists 38 by 39, as the pair's sheet does
+/// (1,473 not held), against the same nine tiles told nothing: in the window's middle, and
+/// a step and a half from the side of a tile that has not come.
+#[test]
+#[ignore = "a measurement: needs a release build"]
+fn measure_what_tiles_that_have_not_come_cost_a_sweep() {
+    let window = || {
+        let tiles = (-1..=1)
+            .flat_map(|y| (-1..=1).map(move |x| Tile::flat([x, y], 8192, 128, 0).unwrap()))
+            .collect();
+        LandWorld::new(Ground::new(tiles).unwrap(), Vec::new()).unwrap()
+    };
+    let sheet = (-20..19).flat_map(|y| (-19..19).map(move |x| [x, y]));
+    let (untold, told) = (window(), window().with_listed(sheet));
+    println!("{} tiles listed and not held", told.ground().unheld().len());
+    for (name, place) in [
+        ("the window's middle", Vec3::new(4000.0, 4000.0, 24.03125)),
+        (
+            "beside the side",
+            Vec3::new(2.0 * 8192.0 - 90.0, 4000.0, 24.03125),
+        ),
+    ] {
+        for (which, w) in [("told nothing", &untold), ("told", &told)] {
+            let step = ns_each(200_000, |k| {
+                let p = place + Vec3::new((k % 64) as f32, 0.0, 0.0);
+                std::hint::black_box(w.trace(Hull::Player, p, p + Vec3::new(5.0, 0.0, 0.0)));
+            });
+            let down = ns_each(200_000, |k| {
+                let p = place + Vec3::new((k % 64) as f32, 0.0, 0.0);
+                std::hint::black_box(w.trace(Hull::Player, p, p - Vec3::Z));
+            });
+            let sight = ns_each(20_000, |k| {
+                let p = place + Vec3::new((k % 64) as f32, 0.0, 22.0);
+                std::hint::black_box(w.trace(Hull::Point, p, p + Vec3::new(1500.0, 900.0, 0.0)));
+            });
+            println!(
+                "{name}, {which}: a tick's step {step:.1} ns, the ground check {down:.1} ns, a \
+                 sight line of 1,750 u {sight:.1} ns"
+            );
+        }
+    }
+}
+
 /// F1 on the generated pair: from the North Gate's bounds' faces outward, a sweep that
 /// starts on the face against the same sweep started 1/64 outside it.
 #[test]
