@@ -578,6 +578,12 @@ protocol's interpolation delay into the freshest view believed (4.2).
   what it is for (both programs' numbers in the hub's report, one of them flagged, no hand
   flagged); that every program is flagged stays the gate's claim, on sixteen players and
   ninety seconds.
+  *2026-12-24:* sixty seconds left a program with 5, 8 and 9 shots at moving targets, or with
+  fewer than ten shots of any kind and so out of the report, and the fast lane failed on it
+  three times in a day. The players play on now, on the same accounts, a minute at a time and
+  five at most, until both programs are in the report and one is flagged; the hub sums the
+  week, so the rule is asked of a larger sample, not of a luckier one, and no hand may be
+  flagged over all of it.
 - **Ninety seconds were a thin sample too** (2026-12-24: 150 now). Three runs of the gate on
   GitHub in December failed on one lock program each. Twice it threw too few knives at moving
   bodies for the rule to judge, which asks for ten: 6 locks of 7 and 8 of 8. Once its aim ran
