@@ -450,16 +450,16 @@ three: the largest component dropped and made positive, the other three in 15 bi
 ±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
-manifest format 7; the set's own version is 3 since 2026-12-24, CH-11: a play may be a
-look's own; it was 2 since CH-13):
+manifest format 7; the set's own version is 4 since 2026-12-25, AP13: a clip's third mark,
+`contact`; it was 3 since 2026-12-24, CH-11: a play may be a look's own, and 2 since CH-13):
 
 ```
-magic "GMK1" | version u16 (3) | flags u16 (0) | raw_len u32
+magic "GMK1" | version u16 (4) | flags u16 (0) | raw_len u32
 payload, one zlib stream:
   clip_count u16, play_count u16, hold_count u16, ability_count u16, look_count u16
   per clip:    key (u8 length + bytes), rate u8, loop u8, frames u16,
-               strike u16, rest u16 (frames; 0xffff for none), stride f32,
-               frames × 132 B
+               strike u16, rest u16, contact u16 (frames; 0xffff for none),
+               stride f32, frames × 132 B
   per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
                table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
                ability u16 (an index into the abilities; 0xffff any), look u16 (an
@@ -471,8 +471,8 @@ payload, one zlib stream:
 ```
 
 The reader checks every count and length against its bounds before it allocates, every
-mark inside its clip, every play's clip, legs, ability and look, and refuses a set of
-another version (the client then plays the procedural poses and says so once: a client of
+mark inside its clip and a contact between the strike and the rest, every play's clip,
+legs, ability and look, and refuses a set of another version (the client then plays the procedural poses and says so once: a client of
 before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
 raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
 at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the Sorceress's
@@ -530,8 +530,13 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   active and recovery ticks from the pack (`anim::Act`). The clip has two marks: `strike`,
   where its wind-up ends and the blow lands, and `rest`, where its active part ends.
   `[0, strike)` is played over the ability's wind-up, `[strike, rest)` over its active
-  ticks, whatever the clip's own lengths are: **the contact frame is on the server's tick
-  by construction, and no clip can hide or shorten a wind-up**. The recovery is the clip's
+  ticks, whatever the clip's own lengths are: **the strike frame is on the server's tick
+  by construction, and no clip can hide or shorten a wind-up**. A third mark, `contact`
+  (2026-12-25, AP13), is where the blade passes the reach, between the two: stretched with
+  the active part, it is so far into the swing (`anim::bite_secs`), and the striker's hold
+  waits for it (the bite; FEEL.md 3.6). A clip without it holds at its strike. A designer
+  sets it in seconds of the clip, as the other two, on the posed blade: the frame where the
+  blade's edge crosses the reach in front of the body (`gm-tools content report` lists it). The recovery is the clip's
   own, sped up to twice at most; a short recovery is cut off by the next state's fade.
   `gm-tools content report` lists every ability whose times play a clip's part slower than
   a third or faster than three times its own speed, and a test holds **every** ability to
@@ -558,7 +563,10 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   animator is advanced by nothing (the stance's clock, its fade, the stride and the ground
   it covers), a frame that ends past the hold moving by what is left of it; a change of
   stance ends it at once, so the next stance begins on its own frame and its own tick. The
-  timing is the server's still: a hold eats drawn motion, never time.
+  timing is the server's still: a hold eats drawn motion, never time. The striker's hold
+  waits for its swing to bite (2026-12-25, `Animator::bite`): it is told at the end of the
+  first frame drawn in the swing whose clock has reached the clip's `contact`, and let go
+  unbitten when the body is drawn in another stance than its wind-up and its swing.
 - **A flinch, a fall, a getting up** (2026-12-24, FEEL.md 3.6). Three clips are played by
   their keys, not by a row, since no stance chooses them: `hit` is a struck body's flinch
   and `hit_heavy` its flinch under a heavy blow or a shove (the light one where the set has

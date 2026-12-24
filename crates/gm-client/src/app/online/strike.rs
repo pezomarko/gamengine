@@ -88,6 +88,8 @@ fn made_up_set() -> ClipSet {
     let mut blow = Clip::new("blow", 30, false, 0.0, frames(41, 10));
     blow.strike = 10;
     blow.rest = 20;
+    // It bites four tenths into its active part (FEEL.md 3.6): a striker is held there.
+    blow.contact = 14;
     let still = Clip::new("still", 30, true, 0.0, frames(2, 2));
     ClipSet {
         clips: vec![blow, still],
@@ -290,7 +292,8 @@ type Combo = (u32, Option<Instant>);
 /// The client's frame step for the zone's words (`App::told`): what is due at the render
 /// tick `t`, shown in its forms (the combo counter among them) and handed to the sound; and
 /// whose poses each holds (`held_by`, FEEL.md 3.6), by the avatars' keys, for the frame's
-/// bodies to be held by.
+/// bodies to be held by: `true` for another striker's, which waits for its swing to bite
+/// (`Avatars::bite`).
 #[allow(clippy::too_many_arguments)]
 fn told_step(
     told: &mut Told,
@@ -303,7 +306,7 @@ fn told_step(
     scene: &mut Scene,
     combo: &mut Combo,
     pack: Option<&ContentPack>,
-) -> Vec<(u32, f32)> {
+) -> Vec<(u32, f32, bool)> {
     let hold = gm_net::bands::band_interval(rate, f32::INFINITY);
     let stance = |id: u32| others.iter().find(|e| e.id == id).map(|e| e.anim);
     let coming = |id: u32| coming_of(c, id, stance(id), t);
@@ -313,7 +316,11 @@ fn told_step(
         // (The own body's part of a word about a blow on it is made as it comes, F2.)
         let mine = about_own(&w, OWN_ID);
         let held = held_by(&w, OWN_ID, others, pack, None, rate);
-        holds.extend(held.into_iter().filter(|(key, _)| *key != OWN || !mine));
+        holds.extend(
+            held.into_iter()
+                .filter(|(key, _)| *key != OWN || !mine)
+                .map(|(key, secs)| (key, secs, key == w.by && w.by != OWN_ID)),
+        );
         *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
         if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
             scene.struck(s);
@@ -363,21 +370,25 @@ struct Found {
     strike: u32,
     /// The combo counter at the end: another's blow never counts.
     counted: u32,
-    /// What is wrong with the holds of its word (FEEL.md 3.6), when it had one.
+    /// What is wrong with the holds of its word (FEEL.md 3.6), when it had one; and the frame
+    /// its striker's hold began after, once its swing bit.
     holds: Option<String>,
+    bit: Option<usize>,
 }
 
 /// The holds of a case of another body's blow, against what its word should hold (FEEL.md
-/// 3.6, `held_by`): told on the frame the word is shown (`on`), once a key; the striker's
-/// pose (unless its swing was never drawn) and the struck body's still for every frame
-/// that ends inside the hold and moving after it. `poses`: each frame's striker and struck
-/// body as drawn (the own body is not drawn in these cases: its hold is only told).
+/// 3.6, `held_by`): once a key, the struck body's told on the frame the word is shown
+/// (`on`), the striker's on the first frame from it whose render tick has reached its blow's
+/// bite (`bite`: that frame, when the striker is drawn in its swing there; `None`, no hold:
+/// its swing was never drawn, or it is drawn in its recovery by then); each pose still for
+/// every frame that ends inside its hold and moving after it. `poses`: each frame's striker
+/// and struck body as drawn (the own body is not drawn in these cases: its hold is only told).
 fn holds_wrong(
     told: &[(usize, u32, f32)],
     poses: &[Option<(Pose, Pose, u8)>],
     on: Option<usize>,
+    bite: Option<usize>,
     who: (u32, u32),
-    unsampled: bool,
     fps: f32,
 ) -> Option<String> {
     let (striker, struck) = who;
@@ -385,20 +396,20 @@ fn holds_wrong(
         return Some("no frame showed the word".into());
     };
     // (The own body struck holds as its word comes, F2: not here.)
-    let struck_here = (struck != OWN).then_some(struck);
-    let wanted: Vec<u32> = if unsampled {
-        struck_here.into_iter().collect()
-    } else {
-        std::iter::once(striker).chain(struck_here).collect()
-    };
-    if wanted.is_empty() && told.is_empty() {
-        return None;
+    let mut wanted: Vec<(usize, u32)> = (struck != OWN)
+        .then_some((on, struck))
+        .into_iter()
+        .collect();
+    wanted.extend(bite.map(|f| (f, striker)));
+    let mut got: Vec<(usize, u32)> = told.iter().map(|(f, k, _)| (*f, *k)).collect();
+    wanted.sort_unstable();
+    got.sort_unstable();
+    if got != wanted {
+        return Some(format!(
+            "held {told:?}, wanted {wanted:?} (the word on frame {on})"
+        ));
     }
-    let keys: Vec<u32> = told.iter().map(|(_, k, _)| *k).collect();
-    if keys != wanted || told.iter().any(|(f, _, _)| *f != on) {
-        return Some(format!("held {told:?}, wanted {wanted:?} on frame {on}"));
-    }
-    let span = told[0].2;
+    let span = told.first().map(|t| t.2)?;
     let (still, after) = still_frames(span, fps);
     let pose = |f: usize, struck_one: bool| {
         let (a, b, _) = poses.get(f).copied().flatten().expect("a frame drawn");
@@ -406,18 +417,16 @@ fn holds_wrong(
     };
     // A hold ends where the striker's stance changes (its swing into its recovery).
     let stance = |f: usize| poses.get(f).copied().flatten().map(|(_, _, s)| s);
-    for (key, struck_one) in [(striker, false), (struck, true)] {
-        if !wanted.contains(&key) || key == OWN {
-            continue;
-        }
-        let same = |j: usize| struck_one || stance(on + j) == stance(on);
+    for (from, key) in wanted {
+        let struck_one = key == struck;
+        let same = |j: usize| struck_one || stance(from + j) == stance(from);
         let stood = (1..=still)
             .take_while(|j| same(*j))
-            .all(|j| pose(on + j, struck_one) == pose(on, struck_one));
-        let moved = pose(on + after, struck_one) != pose(on, struck_one) || !same(after);
+            .all(|j| pose(from + j, struck_one) == pose(from, struck_one));
+        let moved = pose(from + after, struck_one) != pose(from, struck_one) || !same(after);
         if !stood || !moved {
             return Some(format!(
-                "{} held {:.1} ms from frame {on}: stood {stood}, moved after {moved}",
+                "{} held {:.1} ms from frame {from}: stood {stood}, moved after {moved}",
                 if struck_one {
                     "the struck body"
                 } else {
@@ -494,6 +503,12 @@ fn other_case(o: &Other) -> Found {
     let mut next = 1;
     let mut arrived = 0.0;
     let mut shown_tick = gm_net::client::Shown::default();
+    // Where the striker's blow bites (FEEL.md 3.6): the made-up clip's contact, so far into
+    // its swing as drawn (its stance's clock, from the frame its strike is drawn on); the
+    // first frame whose swing has reached it, and the hold its word asked for.
+    let mut swing_clock = 0.0f32;
+    let mut bitten_on = None;
+    let mut bite: Option<f32> = None;
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -555,7 +570,12 @@ fn other_case(o: &Other) -> Found {
             &mut combo,
             Some(pack),
         );
-        for (key, secs) in held {
+        for (key, secs, bites) in held {
+            if key == id && bites {
+                animator.bite(secs);
+                bite = Some(secs);
+                continue;
+            }
             if key == id {
                 animator.hold(secs);
             } else if key == TARGET_ID {
@@ -592,8 +612,26 @@ fn other_case(o: &Other) -> Found {
             act: acted.map(|d| Act::of(&d.ability, dt)),
             ..Motion::NONE
         };
+        let biting = animator.biting();
         let pose =
             animator.advance_motion(e.anim, false, frame_dt, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+        // The striker's hold, told by its animator on the frame its swing bit.
+        if let (Some(secs), true, false) = (bite, biting, animator.biting())
+            && animator.held()
+        {
+            holds.push((frame, id, secs));
+        }
+        swing_clock = if e.anim == anim::SWING {
+            swing_clock + frame_dt
+        } else {
+            0.0
+        };
+        let bites_at = gm_model::anim::bite_secs(&motion);
+        mark(
+            &mut bitten_on,
+            frame,
+            e.anim == anim::SWING && swing_clock + 1e-5 >= bites_at,
+        );
         let struck_pose = struck_animator.advance_motion(
             anim::IDLE,
             false,
@@ -664,9 +702,15 @@ fn other_case(o: &Other) -> Found {
     } else {
         TARGET_ID
     };
+    let bit = holds.iter().find(|(_, k, _)| *k == id).map(|(f, _, _)| *f);
     let holds = o.hit.and_then(|_| {
         let on = shown.spark;
-        holds_wrong(&holds, &poses, on, (id, struck_key), unsampled, fps)
+        // The striker is held on the first frame from the word's that has reached its bite,
+        // when it is drawn in its swing there.
+        let from = on.zip(bitten_on).map(|(a, b)| a.max(b));
+        let swinging = |f: usize| matches!(poses.get(f), Some(Some((_, _, anim::SWING))));
+        let bite = from.filter(|f| !unsampled && swinging(*f));
+        holds_wrong(&holds, &poses, on, bite, (id, struck_key), fps)
     });
     Found {
         moments,
@@ -675,6 +719,7 @@ fn other_case(o: &Other) -> Found {
         strike,
         counted: combo.0,
         holds,
+        bit,
     }
 }
 
@@ -785,6 +830,10 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
 struct OwnHeld {
     poses: Vec<(Pose, u8)>,
     strike: Option<usize>,
+    /// The first frame whose predicted tick has reached the blow's bite (FEEL.md 3.6), and the
+    /// frame the hold was told on.
+    due: Option<usize>,
+    told: Option<usize>,
     span: f32,
     /// Per tick: the tick, the mover's place and facing as bits, and the datagram sent.
     bits: Vec<(u32, [u32; 4], Vec<u8>)>,
@@ -813,6 +862,8 @@ fn own_hold_case(rate: TickRate, fps: f32, phase: f32, holds: bool) -> OwnHeld {
     let mut found = OwnHeld {
         poses: Vec::new(),
         strike: None,
+        due: None,
+        told: None,
         span: 0.0,
         bits: Vec::new(),
     };
@@ -829,7 +880,6 @@ fn own_hold_case(rate: TickRate, fps: f32, phase: f32, holds: bool) -> OwnHeld {
         }
         accumulator += frame_dt.min(0.25);
         let mut steps = 0;
-        let mut contact = None;
         while accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let tick = c.tick + 1;
             let held = (WINDUP_AT..WINDUP_AT + 6).contains(&tick);
@@ -838,13 +888,10 @@ fn own_hold_case(rate: TickRate, fps: f32, phase: f32, holds: bool) -> OwnHeld {
                 ..Input::default()
             };
             let datagram = c.local_tick(&world, input);
-            contact = contact.or(own_test(
-                &c,
-                datagram.view_tick,
-                &world,
-                &mut blow,
-                |view| blow_bodies(&c, view, |_| false, |_| 1.0),
-            ));
+            // (What it finds is kept in the blow, as `App::predict` keeps it.)
+            own_test(&c, datagram.view_tick, &world, &mut blow, |view| {
+                blow_bodies(&c, view, |_| false, |_| 1.0)
+            });
             let m = &c.mover;
             let place = [
                 m.mv.origin.x.to_bits(),
@@ -862,22 +909,32 @@ fn own_hold_case(rate: TickRate, fps: f32, phase: f32, holds: bool) -> OwnHeld {
             .as_ref()
             .is_some_and(|b| gm_core::sim::tick_delta(c.tick, b.from) >= 0);
         mark(&mut found.strike, frame, reached);
-        // `App::own_held`: the contact's frame, the body drawn in its swing.
-        if let (Some(_), Some(b)) = (contact, blow.as_ref())
-            && own_anim == anim::SWING
-        {
-            let ability = &c.sheet.kit.abilities[b.ability as usize];
-            found.span = hit_stop_of(ability, dt).expect("a blow's hold");
-            if holds {
-                animator.hold(found.span);
-            }
-        }
         let motion = Motion {
             clips: Some(&set),
             hold: BLADE,
             act: script.map(|(ability, _)| Act::of(ability, dt)),
             ..Motion::NONE
         };
+        // The made-up clip's bite, so far into the swing as drawn (`Avatars::bite_secs`).
+        let bite = gm_model::anim::bite_secs(&motion);
+        // `App::own_held`: the first frame that has reached the contact the test found and
+        // whose swing as drawn has reached the clip's bite, the body drawn in its swing.
+        let bit = own_anim == anim::SWING
+            && blow.as_mut().is_some_and(|b| {
+                b.drawn += frame_dt;
+                own_bitten(b, c.tick, bite)
+            });
+        let due = own_anim == anim::SWING && blow.as_ref().is_some_and(|b| b.drawn + 1e-5 >= bite);
+        mark(&mut found.due, frame, due);
+        if bit {
+            let b = blow.as_ref().expect("the blow");
+            let ability = &c.sheet.kit.abilities[b.ability as usize];
+            found.span = hit_stop_of(ability, dt).expect("a blow's hold");
+            mark(&mut found.told, frame, true);
+            if holds {
+                animator.hold(found.span);
+            }
+        }
         let pose = animator.advance_motion(
             own_anim,
             false,
@@ -1865,15 +1922,16 @@ fn still_frames(span: f32, fps: f32) -> (usize, usize) {
     )
 }
 
-/// FEEL.md 3.6: the own striker's pose is held from the frame whose ticks found the blow's
-/// contact (its drawn strike) for the row's `hit_stop`: the frames that end inside the hold
-/// show that frame's pose, the next moves on; the recovery begins on the frame its tick does,
-/// with the hold or without; and what the prediction ran and sent is the same bits with holds
-/// and without them.
+/// FEEL.md 3.6: the own striker's pose is held from its blow's bite, the first frame whose
+/// predicted tick has reached both the tick the own test found the body on (its first active
+/// tick here) and the clip's contact (four tenths into the active ticks, after the drawn
+/// strike), for the row's `hit_stop`: the frames that end inside the hold show that frame's
+/// pose, the next moves on; the recovery begins on the frame its tick does, with the hold or
+/// without; and what the prediction ran and sent is the same bits with holds and without them.
 #[test]
-fn the_own_striker_holds_from_its_drawn_strike() {
+fn the_own_striker_holds_from_its_blow_s_bite() {
     let mut wrong = Vec::new();
-    let mut counted = 0;
+    let (mut counted, mut later) = (0, 0);
     for rate in [TickRate::COMBAT, TickRate::TOWN] {
         let hz = rate.hz();
         for fps in FPS {
@@ -1883,7 +1941,16 @@ fn the_own_striker_holds_from_its_drawn_strike() {
                 let free = own_hold_case(rate, fps, phase, false);
                 counted += 1;
                 let which = format!("own body, {hz} Hz, sword, {fps} fps, phase {p}");
-                let strike = held.strike.expect("struck");
+                let drawn = held.strike.expect("struck");
+                let strike = held.told.expect("held");
+                later += usize::from(strike > drawn);
+                if held.due != Some(strike) || strike < drawn {
+                    wrong.push(format!(
+                        "{which}: held on frame {strike}, the bite reached on {:?}, the strike on \
+                         {drawn}",
+                        held.due
+                    ));
+                }
                 let recover = |c: &OwnHeld| c.poses.iter().position(|(_, s)| *s == anim::RECOVER);
                 let (still, after) = still_frames(held.span, fps);
                 let stood = (1..=still).all(|j| held.poses[strike + j].0 == held.poses[strike].0);
@@ -1919,7 +1986,18 @@ fn the_own_striker_holds_from_its_drawn_strike() {
             }
         }
     }
-    verdict("the own striker's hold", counted, &wrong, "");
+    // (The bite comes after the drawn strike in most of the cases: at 30 frames a second a
+    // swing's first frame may be past it already.)
+    assert!(
+        later * 2 > counted,
+        "held after the strike in {later} of {counted}"
+    );
+    verdict(
+        "the own striker's hold",
+        counted,
+        &wrong,
+        &format!(", {later} of them after the frame of the strike"),
+    );
 }
 
 /// The architect's measurement (FEEL.md 3.6 and 9, 2026-12-24): how often the own client
@@ -2358,12 +2436,30 @@ fn sword_hold_ticks(rate: TickRate) -> u32 {
 #[test]
 fn a_hit_is_shown_on_the_drawn_strike_once() {
     let (mut all, mut all_wrong) = (0, 0);
+    // Where the striker's hold fell (FEEL.md 3.6): on the strike's frame, so many frames
+    // after it, or nowhere though its swing was drawn (it ended before it bit).
+    let mut bites: std::collections::BTreeMap<String, usize> = Default::default();
     for target in [Target::Known, Target::Unknown, Target::Own] {
         let mut wrong = Vec::new();
         let mut counted = 0;
         for before in [true, false] {
             every_other_case(Some(Hit { target, before }), |which, found| {
                 counted += 1;
+                if !found.unsampled {
+                    let fps = which
+                        .split(", ")
+                        .find(|p| p.ends_with("fps"))
+                        .unwrap_or("?");
+                    let hz = which.split(", ").next().unwrap_or("?");
+                    let blow = which.split(", ").nth(3).unwrap_or("?");
+                    let after = match (found.bit, found.moments.reached) {
+                        (Some(b), Some(r)) => format!("{} after", b.saturating_sub(r)),
+                        _ => "none".into(),
+                    };
+                    *bites
+                        .entry(format!("{hz} {blow} {fps}: {after}"))
+                        .or_default() += 1;
+                }
                 let why = found.shown.wrong(target, found.moments.reached);
                 // (Another's blow is no link of the own hand's chain: MODES.md 4.6.)
                 let combo = (found.counted != 0)
@@ -2380,6 +2476,9 @@ fn a_hit_is_shown_on_the_drawn_strike_once() {
         }
         say(&format!("a hit on {target:?}"), counted, &wrong, "");
         (all, all_wrong) = (all + counted, all_wrong + wrong.len());
+    }
+    for (place, n) in &bites {
+        println!("strike test, the striker's hold frames from the strike's: {place}: {n}");
     }
     assert_eq!(all_wrong, 0, "{all_wrong} of {all} cases of a hit wrong");
 }
@@ -3357,7 +3456,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
             &mut combo,
             Some(pack),
         );
-        for (key, _) in held {
+        for (key, _, _) in held {
             found.held_striker += u32::from(key == id);
             found.held_struck += u32::from(key == TARGET_ID);
         }

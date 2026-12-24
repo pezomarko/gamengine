@@ -26,7 +26,9 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// clip's legs, or be laid over the procedural pose.)
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
-pub const SET_VERSION: u16 = 3;
+/// (4 since 2026-12-25, AP13: a clip has a third mark, `contact`, where the blade passes
+/// the reach.)
+pub const SET_VERSION: u16 = 4;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -90,6 +92,9 @@ pub struct Clip {
     /// and the frame where the active part ends; `NO_MARK` without one.
     pub strike: u16,
     pub rest: u16,
+    /// The frame where the blade passes the reach, inside the active part (FEEL.md 3.6: a
+    /// striker's hold starts there); `NO_MARK` without one, and the hold starts at `strike`.
+    pub contact: u16,
     /// Ground a loop covers, in hips' heights (0 for a clip that stands).
     pub stride: f32,
     data: Vec<u8>,
@@ -267,6 +272,7 @@ impl Clip {
             looped,
             strike: NO_MARK,
             rest: NO_MARK,
+            contact: NO_MARK,
             stride,
             data,
         }
@@ -311,10 +317,15 @@ impl Clip {
             return Err(ClipError::Range("a clip's stride"));
         }
         let marked = |m: u16| m == NO_MARK || (m as usize) < frames;
-        if !marked(self.strike) || !marked(self.rest) {
+        if !marked(self.strike) || !marked(self.rest) || !marked(self.contact) {
             return Err(ClipError::Range("a mark"));
         }
-        if self.strike != NO_MARK && self.rest != NO_MARK && self.rest <= self.strike {
+        let before = |a: u16, b: u16| a == NO_MARK || b == NO_MARK || a < b;
+        let inside = |a: u16, b: u16| a == NO_MARK || b == NO_MARK || a <= b;
+        if !before(self.strike, self.rest)
+            || !inside(self.strike, self.contact)
+            || !inside(self.contact, self.rest)
+        {
             return Err(ClipError::Range("the marks' order"));
         }
         Ok(())
@@ -332,6 +343,25 @@ impl Clip {
     /// A mark in seconds, when the clip has it.
     pub fn mark(&self, frame: u16) -> Option<f32> {
         (frame != NO_MARK).then(|| frame as f32 / self.fps.max(1) as f32)
+    }
+
+    /// Where the `contact` mark is in the active part, 0 (at the strike) to 1 (at the rest),
+    /// as the swing stretches that part over a blow's active ticks (`anim::Animator`): the
+    /// strike from the start without one, the rest the clip's end without one. `None`
+    /// without the mark.
+    pub fn contact_share(&self) -> Option<f32> {
+        if self.contact == NO_MARK {
+            return None;
+        }
+        let frame = |m: u16, or: usize| if m == NO_MARK { or } else { m as usize };
+        let s = frame(self.strike, 0);
+        let r = frame(self.rest, self.frames().saturating_sub(1));
+        let c = self.contact as usize;
+        Some(if r > s {
+            (c.saturating_sub(s) as f32 / (r - s) as f32).min(1.0)
+        } else {
+            0.0
+        })
     }
 
     fn frame(&self, i: usize) -> ([Quat; DRIVEN], Vec3) {
@@ -509,6 +539,7 @@ impl ClipSet {
             raw.extend_from_slice(&(c.frames() as u16).to_le_bytes());
             raw.extend_from_slice(&c.strike.to_le_bytes());
             raw.extend_from_slice(&c.rest.to_le_bytes());
+            raw.extend_from_slice(&c.contact.to_le_bytes());
             raw.extend_from_slice(&c.stride.to_le_bytes());
             raw.extend_from_slice(&c.data);
         }
@@ -580,7 +611,7 @@ impl ClipSet {
             let key = r.key()?;
             let (fps, looped) = (r.u8()?, r.u8()?);
             let frames = r.u16()? as usize;
-            let (strike, rest) = (r.u16()?, r.u16()?);
+            let (strike, rest, contact) = (r.u16()?, r.u16()?, r.u16()?);
             let stride = r.f32()?;
             if looped > 1 || frames > limits::MAX_FRAMES {
                 return Err(ClipError::Range("a clip's header"));
@@ -592,6 +623,7 @@ impl ClipSet {
                 looped: looped == 1,
                 strike,
                 rest,
+                contact,
                 stride,
                 data,
             });
@@ -675,6 +707,10 @@ mod tests {
         let mut clip = turning(12);
         clip.strike = 4;
         clip.rest = 8;
+        clip.contact = 5;
+        // The contact a quarter into the active part; without it, none.
+        assert_eq!(clip.contact_share(), Some(0.25));
+        assert_eq!(turning(12).contact_share(), None);
         let set = ClipSet {
             clips: vec![
                 clip,
@@ -775,6 +811,13 @@ mod tests {
         let mut bad = set.clone();
         bad.clips[0].rest = 2;
         assert!(bad.encode().is_err());
+        // A contact outside the active part, or past the clip, is refused; at either end of
+        // it, taken.
+        for (contact, ok) in [(3, false), (4, true), (8, true), (9, false), (12, false)] {
+            let mut marked = set.clone();
+            marked.clips[0].contact = contact;
+            assert_eq!(marked.encode().is_ok(), ok, "contact at frame {contact}");
+        }
     }
 
     #[test]

@@ -394,6 +394,48 @@ fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
         .is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
 }
 
+/// The clip a body's swing plays (the swing's row for its hold, ability and look).
+fn swing_clip<'a>(motion: &Motion<'a>) -> Option<&'a Clip> {
+    let set = motion.clips.filter(|_| !motion.rigid)?;
+    let windup = motion.act.map(|a| a.windup);
+    set.play(
+        anim::SWING,
+        motion.hold,
+        motion.ability,
+        motion.look,
+        windup,
+    )
+    .and_then(|p| set.clip_of(p))
+}
+
+/// Where a body's blow bites (FEEL.md 3.6, MODELS.md 9.1): the share of the blow's active
+/// part, 0 (its strike) to 1, at which the clip its swing plays has its `contact` mark, the
+/// blade passing the reach. 0 without the set, a clip for the swing or the mark: such a
+/// blow holds its striker at its strike.
+pub fn contact_share(motion: &Motion<'_>) -> f32 {
+    swing_clip(motion)
+        .and_then(Clip::contact_share)
+        .unwrap_or(0.0)
+}
+
+/// How far into its swing a body's blow bites, in the swing's own seconds (FEEL.md 3.6):
+/// `contact_share` of the ability's active seconds, as the swing stretches its part of the
+/// clip over them; of the clip's own active part when the times are not known. 0, the
+/// swing's first frame, without a clip or the mark.
+pub fn bite_secs(motion: &Motion<'_>) -> f32 {
+    let Some(clip) = swing_clip(motion) else {
+        return 0.0;
+    };
+    let share = clip.contact_share().unwrap_or(0.0);
+    match motion.act {
+        Some(a) => share * a.active,
+        None => {
+            let s = clip.mark(clip.strike).unwrap_or(0.0);
+            share * (clip.mark(clip.rest).unwrap_or(clip.seconds()) - s)
+        }
+    }
+}
+
 /// Ground speeds (units a second) between which the stride takes over the legs of a
 /// stance: none of it under the first, all of it over the second.
 const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
@@ -554,6 +596,13 @@ impl Hold {
         }
     }
 
+    /// Hold for `secs` from the end of the frame being drawn, whose share of the hold was
+    /// eaten already (a striker's bite, told as its frame is posed).
+    fn begin(&mut self, secs: f32, stance: u8) {
+        self.left = self.left.max(secs);
+        self.stance = stance;
+    }
+
     /// Whether this frame or the ones to come are held.
     pub fn holding(&self) -> bool {
         self.left > 0.0 || self.told > 0.0
@@ -667,6 +716,8 @@ pub struct Animator {
     drawn_speed: f32,
     /// The hold of the pose a blow's landing asked for (FEEL.md 3.6), if any.
     hold: Hold,
+    /// A striker's hold waiting for its swing to bite (`bite`): its seconds.
+    bite: Option<f32>,
     /// The flinch laid over the stance (FEEL.md 3.6), while it lasts.
     flinch: Option<Beside>,
     /// The getting up from a knockdown, played in place of the idle or the stride it ended
@@ -696,6 +747,7 @@ impl Animator {
             speed: 0.0,
             drawn_speed: 0.0,
             hold: Hold::default(),
+            bite: None,
             flinch: None,
             rising: None,
         }
@@ -737,6 +789,22 @@ impl Animator {
     /// Whether the pose is held, or will be from this frame on.
     pub fn held(&self) -> bool {
         self.hold.holding()
+    }
+
+    /// A striker's hold (FEEL.md 3.6): hold the pose for `secs` once its swing bites, from
+    /// the end of the first frame drawn in the swing whose clock has reached its clip's
+    /// `contact` (`bite_secs`: the swing's first frame without the mark), so that the pose
+    /// held is the blade at the reach. Let go unbitten when the body is drawn in another
+    /// stance than its wind-up and its swing: a hold never reaches into a recovery.
+    pub fn bite(&mut self, secs: f32) {
+        if secs.is_finite() && secs > 0.0 {
+            self.bite = Some(self.bite.map_or(secs, |b| b.max(secs)));
+        }
+    }
+
+    /// Whether a striker's hold waits for its swing to bite.
+    pub fn biting(&self) -> bool {
+        self.bite.is_some()
     }
 
     /// Advance by `dt` seconds in which the entity moved `moved` (a vector in world space) and
@@ -1010,6 +1078,17 @@ impl Animator {
         let dt = moving;
         let distance = moved.truncate().length();
         self.t += dt;
+        // A striker's hold waits for its swing to bite (FEEL.md 3.6): told at the end of the
+        // first frame whose clock has reached the clip's contact.
+        match (self.bite, state) {
+            (Some(secs), anim::SWING) if self.t + 1e-5 >= bite_secs(motion) => {
+                self.hold.begin(secs, state);
+                self.bite = None;
+            }
+            (Some(_), anim::WINDUP | anim::SWING) => {}
+            (Some(_), _) => self.bite = None,
+            (None, _) => {}
+        }
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
             .rem_euclid(std::f32::consts::TAU);
         self.fade = (self.fade + dt / self.fade_over).min(1.0);
@@ -1249,6 +1328,7 @@ mod tests {
         let mut blow = Clip::new("blow", 30, false, 0.0, frames(41, UPPER_ARM_R, 3.0));
         blow.strike = 10;
         blow.rest = 20;
+        blow.contact = 14;
         let slow = Clip::new("slow", 30, true, 2.0, frames(31, THIGH_L, 12.0));
         let fast = Clip::new("fast", 30, true, 6.0, frames(21, THIGH_L, 18.0));
         // A flinch: the head nods four degrees a frame for ten frames.
@@ -1339,6 +1419,12 @@ mod tests {
             assert!(
                 (clip_seconds(clip, anim::SWING, act.active, Some(act)) * 30.0 - 20.0).abs() < 1e-3
             );
+            // The contact (frame 14) is four tenths into the active part, so it is drawn four
+            // tenths into the active ticks, whatever their length.
+            let share = contact_share(&motion);
+            assert!((share - 0.4).abs() < 1e-6, "{share}");
+            let bite = clip_seconds(clip, anim::SWING, share * act.active, Some(act));
+            assert!((bite * 30.0 - 14.0).abs() < 1e-3, "{}", bite * 30.0);
             let wound = run(&mut a, anim::WINDUP, act.windup);
             if act.windup > 0.2 {
                 assert!(
@@ -1365,6 +1451,30 @@ mod tests {
         let clip = &set.clips[0];
         assert!((clip_seconds(clip, anim::WINDUP, 5.0, None) * 30.0 - 10.0).abs() < 1e-3);
         assert!((clip_seconds(clip, anim::SWING, 5.0, None) * 30.0 - 20.0).abs() < 1e-3);
+        // A swing without a clip, a clip without the mark, a thing: the strike.
+        let mut unmarked = set.clone();
+        unmarked.clips[0].contact = crate::clips::NO_MARK;
+        for motion in [
+            Motion::NONE,
+            Motion {
+                clips: Some(&unmarked),
+                hold: BLADE,
+                ..Motion::NONE
+            },
+            Motion {
+                clips: Some(&set),
+                hold: STAFF,
+                ..Motion::NONE
+            },
+            Motion {
+                clips: Some(&set),
+                hold: BLADE,
+                rigid: true,
+                ..Motion::NONE
+            },
+        ] {
+            assert_eq!(contact_share(&motion), 0.0);
+        }
     }
 
     /// FEEL.md 3.6: a hold shows the pose of the frame it is told in for its seconds of the
@@ -1478,6 +1588,70 @@ mod tests {
         one.tell(0.1);
         let held: f32 = (0..30).map(|_| 0.01 - one.eat(0.01, anim::IDLE)).sum();
         assert!((held - 0.1).abs() < 1e-5, "{held}");
+    }
+
+    /// FEEL.md 3.6: a striker's hold waits for its swing to bite. Told in the wind-up, it is
+    /// told at the end of the first frame whose swing has reached the clip's contact (four
+    /// tenths into the made-up blow's active part: 0.1 s of a 0.25 s swing) and the pose held
+    /// is the blade at the contact; told past it, at the end of that frame; a swing that ends
+    /// first holds nothing; without the mark, from the swing's first frame.
+    #[test]
+    fn a_striker_is_held_where_its_blow_bites() {
+        let set = made_up_set();
+        let mut unmarked = set.clone();
+        unmarked.clips[0].contact = crate::clips::NO_MARK;
+        let act = Act {
+            windup: 0.1,
+            active: 0.25,
+            recover: 0.3,
+        };
+        let frame = 1.0 / 60.0;
+        let swung = |set: &ClipSet, told_at: usize, swing: usize| {
+            let motion = Motion {
+                clips: Some(set),
+                hold: BLADE,
+                act: Some(act),
+                ..Motion::NONE
+            };
+            assert!((bite_secs(&motion) - if set == &unmarked { 0.0 } else { 0.1 }).abs() < 1e-6);
+            let mut a = Animator::new(anim::WINDUP);
+            let mut poses = Vec::new();
+            for n in 0..40 {
+                let state = match n {
+                    n if n < 6 => anim::WINDUP,
+                    n if n < 6 + swing => anim::SWING,
+                    _ => anim::RECOVER,
+                };
+                if n == told_at {
+                    a.bite(0.05);
+                }
+                let p = a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                poses.push((p, a.held()));
+            }
+            poses
+        };
+        let first_held = |poses: &[(Pose, bool)]| poses.iter().position(|(_, h)| *h);
+        // Told in the wind-up: the sixth frame of the swing reaches 0.1 s (frame 11 of the
+        // run); it is drawn at the contact, and the three whole frames after it stand.
+        let poses = swung(&set, 3, 15);
+        let bit = first_held(&poses).expect("bitten");
+        assert_eq!(bit, 11);
+        assert!(
+            (blow_frame(&poses[bit].0) - 14.0).abs() < 0.05,
+            "{}",
+            blow_frame(&poses[bit].0)
+        );
+        for j in 1..=2 {
+            assert_eq!(poses[bit + j].0, poses[bit].0, "held frame {j}");
+        }
+        assert_ne!(poses[bit + 4].0, poses[bit].0, "moves after it");
+        // Told past the contact (the ninth frame of the swing): held from that frame's end.
+        assert_eq!(first_held(&swung(&set, 14, 15)), Some(14));
+        // A swing of three frames ends before it bites: nothing is held, in the recovery
+        // either.
+        assert_eq!(first_held(&swung(&set, 3, 3)), None);
+        // Without the mark it bites on the swing's first frame.
+        assert_eq!(first_held(&swung(&unmarked, 3, 15)), Some(6));
     }
 
     /// The bundle's own clips (MODELS.md 9.1): the library's hit, the flinch, and its death,

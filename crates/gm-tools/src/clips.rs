@@ -78,6 +78,8 @@ struct ClipToml {
     looped: bool,
     strike: Option<f32>,
     rest: Option<f32>,
+    /// Where the blade passes the reach, between `strike` and `rest` (FEEL.md 3.6).
+    contact: Option<f32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -190,8 +192,20 @@ fn clips_of(dir: &Path, table: &AnimsToml, problems: &mut Vec<String>) -> Result
         clip.looped = row.looped;
         clip.strike = mark(&clip, row.strike, "strike", problems);
         clip.rest = mark(&clip, row.rest, "rest", problems);
-        if row.strike.is_some() && row.rest.is_some() && clip.rest <= clip.strike {
+        clip.contact = mark(&clip, row.contact, "contact", problems);
+        let set = |m: u16| m != clips::NO_MARK;
+        if set(clip.strike) && set(clip.rest) && clip.rest <= clip.strike {
             problems.push(format!("clip {}: `rest` is not after `strike`", row.key));
+            continue;
+        }
+        if set(clip.contact)
+            && ((set(clip.strike) && clip.contact < clip.strike)
+                || (set(clip.rest) && clip.contact > clip.rest))
+        {
+            problems.push(format!(
+                "clip {}: `contact` is not between `strike` and `rest`",
+                row.key
+            ));
             continue;
         }
         clips.push(clip);
@@ -409,18 +423,19 @@ pub fn stretches(set: &ClipSet, pack: &ContentPack, looks: &Looks, dt: f32) -> V
 pub fn report(built: &Built, bytes: usize, all: &[Stretch]) {
     let set = &built.set;
     println!(
-        "\n{:<14} {:>6} {:>7} {:>5} {:>7} {:>6} {:>7}",
-        "clip", "frames", "seconds", "loop", "strike", "rest", "bytes"
+        "\n{:<14} {:>6} {:>7} {:>5} {:>7} {:>7} {:>6} {:>7}",
+        "clip", "frames", "seconds", "loop", "strike", "contact", "rest", "bytes"
     );
     for c in &set.clips {
         let m = |f: u16| c.mark(f).map_or("-".to_string(), |s| format!("{s:.2}"));
         println!(
-            "{:<14} {:>6} {:>7.2} {:>5} {:>7} {:>6} {:>7}",
+            "{:<14} {:>6} {:>7.2} {:>5} {:>7} {:>7} {:>6} {:>7}",
             c.key,
             c.frames(),
             c.seconds(),
             if c.looped { "yes" } else { "-" },
             m(c.strike),
+            m(c.contact),
             m(c.rest),
             c.frames() * clips::FRAME_BYTES
         );
@@ -826,6 +841,79 @@ mod tests {
 
     fn shield_of(set: &ClipSet) -> Option<u8> {
         Some(set.hold_of("shield")).filter(|h| *h != hold::OTHER)
+    }
+
+    /// A content directory of its own for a test: `anims.toml` as given, and a still source
+    /// file of 31 frames at 30 a second for each of `keys` (MODELS.md 9.1).
+    fn scratch(name: &str, table: &str, keys: &[&str]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("gm-clips-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("anims")).expect("a scratch directory");
+        let mut file = Vec::new();
+        file.extend_from_slice(&clips::CLIP_MAGIC);
+        file.extend_from_slice(&[1, 30]);
+        file.extend_from_slice(&31u16.to_le_bytes());
+        file.extend_from_slice(&0f32.to_le_bytes());
+        for _ in 0..31 {
+            let still = [glam::Quat::IDENTITY; clips::DRIVEN];
+            file.extend_from_slice(&clips::pack_frame(&still, glam::Vec3::ZERO));
+        }
+        for key in keys {
+            std::fs::write(dir.join(format!("anims/{key}.gmk")), &file).expect("a source");
+        }
+        std::fs::write(dir.join("anims.toml"), table).expect("the table");
+        dir
+    }
+
+    /// A clip's `contact` (FEEL.md 3.6) is a mark as `strike` and `rest` are: seconds in the
+    /// table, the nearest frame in the set; one before the strike, after the rest or past
+    /// the clip is a problem and leaves the clip out.
+    #[test]
+    fn a_clip_s_contact_is_a_mark_inside_its_active_part() {
+        let row = |key: &str, contact: f32| {
+            format!(
+                "[[clip]]\nkey = \"{key}\"\nsource = \"x\"\nstrike = 0.3\nrest = 0.6\ncontact = {contact}\n"
+            )
+        };
+        let table = [
+            row("cut", 0.4),
+            row("at_strike", 0.3),
+            row("early", 0.2),
+            row("late", 0.7),
+            row("past", 2.0),
+        ]
+        .concat()
+            + "[[clip]]\nkey = \"plain\"\nsource = \"x\"\nstrike = 0.3\n";
+        let keys = ["cut", "at_strike", "early", "late", "past", "plain"];
+        let dir = scratch("contact", &table, &keys);
+        let mut problems = Vec::new();
+        let built = build(&dir, &[], &[], &[], &mut problems).expect("it reads");
+        std::fs::remove_dir_all(&dir).ok();
+        let set = built.expect("a set").set;
+        let kept: Vec<(&str, u16)> = set
+            .clips
+            .iter()
+            .map(|c| (c.key.as_str(), c.contact))
+            .collect();
+        // (A mark past its clip is kept as none, as a strike or a rest would be; the problem
+        // fails the build.)
+        assert_eq!(
+            kept,
+            [
+                ("cut", 12),
+                ("at_strike", 9),
+                ("past", clips::NO_MARK),
+                ("plain", clips::NO_MARK)
+            ]
+        );
+        let share = set.clips[0].contact_share().expect("a share");
+        assert!((share - 1.0 / 3.0).abs() < 1e-5, "{share}");
+        assert_eq!(set.clips[1].contact_share(), Some(0.0));
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].contains("early") && problems[0].contains("between"));
+        assert!(problems[1].contains("late") && problems[1].contains("between"));
+        assert!(problems[2].contains("past") && problems[2].contains("outside"));
+        let bytes = set.encode().expect("the writer takes it");
+        assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
     }
 
     /// A loop ends where it began (the library's last key is its first), and the three
