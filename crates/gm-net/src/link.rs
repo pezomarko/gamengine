@@ -115,6 +115,12 @@ impl SendHalf {
     }
 }
 
+impl From<quinn::RecvStream> for RecvHalf {
+    fn from(s: quinn::RecvStream) -> RecvHalf {
+        RecvHalf::Quic(s)
+    }
+}
+
 impl From<quinn::Connection> for Link {
     fn from(c: quinn::Connection) -> Link {
         Link::Quic(c)
