@@ -222,6 +222,8 @@ judge_dungeon() {
     check "$body" "$s" "" "$(passed "$body" "$key")" "$(field "$t" secs) s of fight, $(field "$t" tries) verdicts, why $(field "$t" why)"
     check "$body" "$s tells whose work it was" "" "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
   done
+  # The Antechamber's lesson is the cleanse (START.md 5, 2026-12-24): its pass asks for the wash.
+  check "$body" "the Antechamber's pass had the wash" "" "$(is "$(field "$(stage "$body" antechamber)" wash)" done)" "wash $(field "$(stage "$body" antechamber)" wash)"
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
   check "$body" "the Hall pays $HALL silver, once" "" "$(is "$(paid "$body" 4)" "$HALL")" "$(paid "$body" 4) silver"

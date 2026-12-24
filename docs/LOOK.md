@@ -434,7 +434,8 @@ title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<k
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet); under a rule, where the objective is and how far in metres, or "Here",
+is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
@@ -442,20 +443,26 @@ The first stage (`arrival`: strike a dummy) is taken as done once the own hand h
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5). A stage is the player's when its part of its own party's
-work reaches the trial's `own` (per mille, data by the trial's key), or by the last blow.
-**The number is the zone's and the client counts nothing**: what counts (blows blocked,
-healing that was needed, a window after a body last acted) is the ledger's alone to know.
-One function takes it (`HudState::set_part(trial, per mille)`); today the zone says it with
-the verdict (`TrialResult::own_part`), so the tracker shows the part of the last fight of
-the stage's own trial once there was one (a stage not yet won: the number that was not
-enough); when the zone says it while a fight runs, that word goes through the same
-function. It is drawn as "Your part 31%", a bar with a line where the trial puts it, and
-the table's sentence with the trial's number in it; **nothing on the HUD says "a
-quarter"**. A trial that asks nothing (`own = 0`: the Hall, the Antechamber) shows neither
-the part nor the rule. (A count of the client's own from `Hit` and `Healed` was built on
-2026-12-24 and taken out the same day at the owner's word: the measure became more than
-those two messages tell.)
+**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
+`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+
+- Nothing of the player's counts yet: one sentence, no number and no bar, of what would
+  count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
+  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
+  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
+  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
+  sentence is the shrine's.
+
+The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
+trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
+said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+is `stage.antechamber.do_2` and the way leads to the nearest shrine.
+Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
+it yours") under the part of the *last* verdict, which stood there until the zone was left:
+the review build's player read it through the whole of the Warden's fight. The client had no
+arm for `FromZone::Part` at all.
 
 **What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
 task, in the red ink, a line each while it is true: in the room of its own stage while that room's

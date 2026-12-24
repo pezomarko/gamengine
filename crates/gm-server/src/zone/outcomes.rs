@@ -244,6 +244,18 @@ impl Run {
 
     /// `ZoneEvent::Respawned`.
     pub(super) fn happened_respawned(&mut self, id: EntityId) {
+        // A creature or a companion back on its feet looks as it did. (Told like a hub's
+        // character it was told naked: until 2026-12-24 the beaten sparring master stood up
+        // as somebody else, with nothing in his hands, and so did a risen squad.)
+        let kind = self.director.kind_of(id);
+        if kind != gm_ai::BodyKind::Human {
+            let (looks, sheaths) = (&self.cfg.looks, Some(&self.sheaths));
+            let look = directed_look_as(looks, &self.pack, &self.zone, id, kind, sheaths);
+            for s in self.sessions.values() {
+                s.send_control(FromZone::Look { id, look });
+            }
+            return;
+        }
         // The client's prediction switches to whatever build the respawn applied.
         let mut wears = None;
         if let (Some(s), Some(p)) = (self.sessions.get_mut(&id), self.zone.player(id)) {

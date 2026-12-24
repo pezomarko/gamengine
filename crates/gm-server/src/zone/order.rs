@@ -157,7 +157,7 @@ impl Run {
             card.0.passed = false;
             card.0.failure = Some(control::TrialFailure::OutOfTurn { first: index as u8 });
             card.2.clone_from(&why);
-            minds::tell_verdict(s, *card);
+            minds::tell_verdict(s, *card, false);
         }
         zone_line(s, why);
     }

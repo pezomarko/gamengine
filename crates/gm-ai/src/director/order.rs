@@ -72,7 +72,7 @@ pub(super) struct InOrder {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Call {
     /// When they stand there, and for whom.
-    at: Tick,
+    pub(super) at: Tick,
     by: EntityId,
 }
 
@@ -180,29 +180,62 @@ impl Director {
         }
     }
 
-    fn needs(&self, human: EntityId, room: u32) -> bool {
+    /// Whether a human needs an encounter's fight: its room is the one of his stage, and
+    /// he has not won it already (who owes only the wash needs a shrine, and nobody raised
+    /// over his head).
+    fn needs(&self, human: EntityId, enc: usize) -> bool {
+        let e = &self.encounters[enc];
         let stand = self.in_order.humans.get(&human);
-        stand.is_some_and(|s| s.needs & room != 0)
+        stand.is_some_and(|s| s.needs & e.room != 0) && !self.owes(human, &e.name)
     }
 
     /// The human a cleared encounter has to come back for: it needs the stage and stands in
     /// the room, or at a door that is shut to it until the stage is its own.
     fn needed_by(&self, zone: &Zone, enc: usize) -> Option<EntityId> {
         let room = self.encounters[enc].room;
+        if room == 0 {
+            return None;
+        }
         let at_a_door = |id: EntityId| {
             present(zone, id).is_some_and(|p| {
                 let own = p.aabb();
                 p.wards.iter().any(|w| own.gap(w) <= AT_THE_DOOR)
             })
         };
-        let needs = self
-            .in_order
-            .humans
-            .iter()
-            .filter(|(_, s)| s.needs & room != 0);
-        needs
-            .map(|(&id, _)| id)
-            .find(|&id| self.within(zone, id, room, 0.0) || at_a_door(id))
+        let mut needs = (self.in_order.humans.keys().copied()).filter(|&id| self.needs(id, enc));
+        needs.find(|&id| self.within(zone, id, room, 0.0) || at_a_door(id))
+    }
+
+    /// Whether whoever needs an encounter's fight can call its creatures back: it is fought
+    /// in a room of the journey, and they are long in coming back by themselves.
+    fn comes_when_called(&self, zone: &Zone, enc: usize) -> bool {
+        let e = &self.encounters[enc];
+        let of = |c: &usize| zone.content.creatures[self.creatures[*c].def as usize].respawn_s;
+        let respawn = e.creatures.iter().map(of).max().unwrap_or(0);
+        e.room != 0 && (respawn == 0 || respawn >= SOON_S)
+    }
+
+    /// When creatures called now would stand there.
+    fn soonest(&self, enc: usize, now: Tick, hz: u32) -> Tick {
+        let ticks = |ms: u32| (ms as u64 * hz as u64).div_ceil(1000) as Tick;
+        let read = self.encounters[enc].cleared_at.wrapping_add(ticks(DOWN_MS));
+        let at = now.wrapping_add(ticks(CALL_MS));
+        if tick_delta(read, at) > 0 { read } else { at }
+    }
+
+    /// `returns_in`, for a human who is told why he has not passed: he needs the room, so
+    /// they are back as soon as he can have them.
+    pub fn returns_for(&self, zone: &Zone, human: EntityId, encounter: &str) -> Option<u32> {
+        let itself = self.returns_in(zone, encounter);
+        let enc = self.encounters.iter().position(|e| e.name == encounter)?;
+        let cleared = self.encounters[enc].phase == Phase::Cleared;
+        if !cleared || !self.needs(human, enc) || !self.comes_when_called(zone, enc) {
+            return itself;
+        }
+        let hz = zone.rate.hz().max(1);
+        let left = tick_delta(self.soonest(enc, zone.tick, hz), zone.tick).max(0) as u32;
+        let called = left.div_ceil(hz);
+        Some(itself.map_or(called, |secs| secs.min(called)))
     }
 
     /// Whether a human, alive and in person, is in a room, or no further from it than `off`.
@@ -220,34 +253,25 @@ impl Director {
     /// Whether a cleared encounter's creatures are due back for somebody who needs them.
     /// Begins and ends the call as whoever needs them comes and goes.
     pub(super) fn called_back(&mut self, zone: &Zone, enc: usize, now: Tick, hz: u32) -> bool {
-        let ticks = |ms: u32| (ms as u64 * hz as u64).div_ceil(1000) as Tick;
+        let call = (CALL_MS as u64 * hz as u64).div_ceil(1000) as i32;
+        let near = |at: Tick| tick_delta(at, now) <= call;
         let e = &self.encounters[enc];
-        let of = |c: &usize| zone.content.creatures[self.creatures[*c].def as usize].respawn_s;
-        let respawn = e.creatures.iter().map(of).max().unwrap_or(0);
-        let near = |at: Tick| tick_delta(at, now) <= ticks(CALL_MS) as i32;
-        let itself = (respawn != 0 && respawn < SOON_S) || e.respawn_at.is_some_and(near);
         let by = match e.call {
-            _ if e.room == 0 || itself => None,
+            // (They are there by themselves as soon.)
+            _ if e.respawn_at.is_some_and(near) || !self.comes_when_called(zone, enc) => None,
             // (The one it was begun for, while that one is still near.)
             Some(Call { by, .. })
-                if self.needs(by, e.room) && self.within(zone, by, e.room, NEAR_BY) =>
+                if self.needs(by, enc) && self.within(zone, by, e.room, NEAR_BY) =>
             {
                 Some(by)
             }
             _ => self.needed_by(zone, enc),
         };
+        let at = self.soonest(enc, now, hz);
         let e = &mut self.encounters[enc];
         e.call = by.map(|by| match e.call {
             Some(call) => Call { by, ..call },
-            None => {
-                let soonest = e.cleared_at.wrapping_add(ticks(DOWN_MS));
-                let at = now.wrapping_add(ticks(CALL_MS));
-                let later = tick_delta(soonest, at) > 0;
-                Call {
-                    at: if later { soonest } else { at },
-                    by,
-                }
-            }
+            None => Call { at, by },
         });
         e.call.is_some_and(|c| tick_delta(now, c.at) >= 0)
     }
@@ -304,16 +328,17 @@ impl Director {
     /// The encounters on their way back before their time, and who stands in their rooms.
     pub fn returning(&self, zone: &Zone) -> Vec<Returning<'_>> {
         let humans = || self.in_order.humans.keys().copied();
-        let called = self.encounters.iter().filter_map(|e| Some((e, e.call?)));
+        let called =
+            (self.encounters.iter().enumerate()).filter_map(|(enc, e)| Some((enc, e, e.call?)));
         called
-            .map(|(e, call)| Returning {
+            .map(|(enc, e, call)| Returning {
                 encounter: e.name.as_str(),
                 by: call.by,
                 at: call.at,
                 bare: self.carries(zone, e),
                 here: humans()
                     .filter(|&h| h == call.by || self.within(zone, h, e.room, 0.0))
-                    .map(|h| (h, self.needs(h, e.room)))
+                    .map(|h| (h, self.needs(h, enc)))
                     .collect(),
             })
             .collect()
