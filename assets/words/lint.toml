@@ -101,5 +101,5 @@ names = [
     "the", "do", "done", "game", "str", "agi", "con", "int", "spr", "why", "where", "route",
     "kinds", "ability", "body_skill", "second", "weapon_skill", "signature", "unlock", "item",
     "slot", "layer", "kind", "effect", "element", "elements", "attribute", "body", "style",
-    "binding", "cell", "stage", "place", "trial", "role", "order", "line"
+    "binding", "cell", "guard", "stage", "place", "trial", "role", "order", "line"
 ]
