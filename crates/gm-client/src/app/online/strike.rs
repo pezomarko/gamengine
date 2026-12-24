@@ -381,7 +381,6 @@ fn other_case(o: &Other) -> Found {
     let mut carried_target = target_of(1);
     let mut next = 1;
     let mut arrived = 0.0;
-    let mut drawn = None;
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -431,18 +430,13 @@ fn other_case(o: &Other) -> Found {
             let acted = (e.acting as usize)
                 .checked_sub(1)
                 .and_then(|i| pack.abilities.get(i));
-            let anim = if e.id == id {
-                struck_stance(drawn.replace(e.anim), e.anim)
-            } else {
-                e.anim
-            };
             effects.fighter(
                 &Fighter {
                     key: e.id,
                     feet: e.pos + Vec3::Z * Hull::Player.mins().z,
                     chest: crate::fx::chest_of(false),
                     yaw: e.yaw,
-                    anim,
+                    anim: e.anim,
                     swing: acted.and_then(|d| swing_of(&d.ability, dt)),
                     side: Side::Foe,
                     health: e.health,
@@ -543,7 +537,6 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
     let mut strike: Option<u32> = None;
-    let mut drawn = None;
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
         // `App::predict`: the frame's ticks, each with what it did.
@@ -570,14 +563,13 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
         effects.begin(frame_dt);
         let own_anim = own_anim_of(&c);
         let script = own_script_of(&c);
-        let was = drawn.replace(own_anim);
         effects.fighter(
             &Fighter {
                 key: OWN,
                 feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
                 chest: crate::fx::chest_of(false),
                 yaw: c.mover.yaw,
-                anim: struck_stance(was, own_anim),
+                anim: own_anim,
                 swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
                 side: Side::Own,
                 health: Some(100),
@@ -681,7 +673,6 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     let mut active_from: Option<u32> = None;
     let mut next = 2;
     let mut arrived = 0.0;
-    let mut drawn = None;
     let at = Vec3::new(target_x, 0.0, 32.0);
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
@@ -776,7 +767,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
                 feet,
                 chest: crate::fx::chest_of(false),
                 yaw: c.mover.yaw,
-                anim: struck_stance(drawn.replace(own_anim), own_anim),
+                anim: own_anim,
                 swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
                 side: Side::Own,
                 health: Some(100),

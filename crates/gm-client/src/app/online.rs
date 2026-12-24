@@ -75,9 +75,6 @@ pub(crate) struct Online {
     pub(super) awaiting_map: Option<u64>,
     /// What the HUD keeps of the zone (LOOK.md 3): `app/hud_view/state.rs`.
     pub(super) hud: HudState,
-    /// The stance each body was drawn in the frame before, the own one's under `OWN`:
-    /// what tells a blow that struck between two frames (`struck_stance`).
-    pub(super) drawn: HashMap<u32, u8>,
 }
 
 impl Online {
@@ -139,20 +136,6 @@ fn own_anim_of(c: &ClientState) -> u8 {
         anim::RUN
     } else {
         anim::IDLE
-    }
-}
-
-/// The stance the effects are told a body is in this frame (FEEL.md 3.2): the drawn one,
-/// except that a blow drawn in its wind-up the frame before (`was`) and in its recovery now
-/// struck in between, as the sound hears it (SOUND.md 3): its swing was shorter than a
-/// frame, or than its band's interval, so no frame drew it. It is told as the swing, so its
-/// slash is made on the frame its clip passes the strike and its swing is heard.
-fn struck_stance(was: Option<u8>, drawn: u8) -> u8 {
-    use gm_core::sim::anim;
-    if was == Some(anim::WINDUP) && drawn == anim::RECOVER {
-        anim::SWING
-    } else {
-        drawn
     }
 }
 
@@ -310,7 +293,6 @@ pub(super) fn online(
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
-        drawn: HashMap::new(),
     })
 }
 
@@ -2186,7 +2168,6 @@ impl App {
                 let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
                 a.avatars.acting(e.id, act, Some(&d.key));
             }
-            let was = o.drawn.insert(e.id, e.anim);
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -2194,7 +2175,7 @@ impl App {
                     chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0)
                         * size,
                     yaw: e.yaw,
-                    anim: struck_stance(was, e.anim),
+                    anim: e.anim,
                     swing,
                     // (A stranger's swing hurts whom it meets, as a foe's does.)
                     side: if side == BodySide::Friend {
@@ -2482,7 +2463,7 @@ impl App {
     /// script is shown from the prediction, a round trip sooner; and so is the place its
     /// swing lands, which is what a hand aims with. Returns the stance.
     fn own_stance(&mut self, predicted: &Predicted, seen: &Seen) -> u8 {
-        let Some(o) = self.online.as_mut() else {
+        let Some(o) = self.online.as_ref() else {
             return gm_core::sim::anim::IDLE;
         };
         let Some(c) = o.client.as_ref() else {
@@ -2492,7 +2473,6 @@ impl App {
         let own_script = own_script_of(c);
         let own_anim = own_anim_of(c);
         if c.synced() {
-            let was = o.drawn.insert(OWN, own_anim);
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: OWN,
@@ -2500,7 +2480,7 @@ impl App {
                     // Under the eye in the first person, so the slash crosses the view.
                     chest: crate::fx::chest_of(c.mover.crouched),
                     yaw: c.mover.yaw,
-                    anim: struck_stance(was, own_anim),
+                    anim: own_anim,
                     swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
                     side: crate::fx::Side::Own,
                     health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
@@ -2765,9 +2745,6 @@ impl App {
             .chain([OWN])
             .collect();
         self.view.facings.retain(|k, _| drawn.contains(k));
-        if let Some(o) = self.online.as_mut() {
-            o.drawn.retain(|k, _| drawn.contains(k));
-        }
     }
 
     /// The own body as the viewport shows it: in the first person the view model

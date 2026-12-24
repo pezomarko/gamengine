@@ -144,8 +144,8 @@ that is not marked "by design, because".
   each snapshot 40 ms on its way; seven offsets of the first snapshot within a frame at
   each frame rate: 546 cases. Each frame is drawn as `online_frame` draws it: the render
   tick from the time since the newest snapshot, the drawn state of
-  `ClientState::others_at`, the effects of `Effects::fighter` (told the stance
-  `struck_stance` gives it, which makes rule 2's last sentence), an `Animator` over a
+  `ClientState::others_at`, the effects of `Effects::fighter` (which keeps rule 2's last
+  sentence itself since 2026-12-24; `struck_stance` did, before it), an `Animator` over a
   made-up blow that stands still to its strike mark and moves after it (the first frame
   whose pose has moved is the frame the clip passed its strike, whatever the fades), and
   the same samples read into a sound scene (`read_tracks`, which `Sound::feed` is). It
@@ -315,6 +315,14 @@ that is not marked "by design, because".
   removal by the cue's own rule and dropping only a doubled one (two clocks for one
   impact); an impact for an end the zone set within its time (an end of time, or the
   copy gone from sight).
+- 2026-12-24. Two things AP3 left (AP4). The rule that tells the effects of a blow whose
+  swing no frame drew is the effects' own: `Effects::fighter` keeps each body's stance of
+  the frame before, and a wind-up then and a recovery now makes the slash, as the sound
+  hears it; `struck_stance` and the client's map of drawn stances are gone. The same rule
+  and the same 546 cases; without it 126 of them fail. The replay viewer takes a frame's
+  state at its own tick as the client does (`gm-replay`'s `render`): its stances, flags,
+  statuses and health turned at the nearer frame, half a tick early, and its new test
+  failed at half a tick (it showed the later frame's swing, crouch and health).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
@@ -322,9 +330,7 @@ that is not marked "by design, because".
      before its burst is heard; drawing it from its tick, as a bolt is drawn since
      2026-12-24, keeps rule 1 for areas and shows every area that much later, its
      telegraph included;
-  3. the replay viewer keeps the nearer sample (`crates/gm-replay/src/play.rs:22`); it is
-     silent and draws no slash, so nothing disagrees with it, and its stances turn half a
-     tick early.
+  3. (the replay viewer's nearer sample: gone, above).
 - Open, for the owner:
   1. what "a sound of its own" means: families of patches by kind with each ability its
      own pitch, gain and layers (fits the 2 MiB of patches) or a patch an ability (about

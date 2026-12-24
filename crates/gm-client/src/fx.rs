@@ -935,6 +935,12 @@ impl Effects {
             frame,
         });
         let entered = seen.anim != f.anim || seen.frame + 1 < frame;
+        // Drawn in its wind-up the frame before and in its recovery now, a blow struck in
+        // between: its swing was shorter than a frame, or than its band's interval, so no
+        // frame drew it. It is a swing that begins, as the sound hears it (SOUND.md 3): its
+        // slash is made on the frame its clip passes the strike (FEEL.md 3.2).
+        let unseen_swing =
+            seen.frame + 1 == frame && seen.anim == anim::WINDUP && f.anim == anim::RECOVER;
         if entered {
             seen.anim = f.anim;
             seen.since = 0.0;
@@ -966,7 +972,7 @@ impl Effects {
                 let filled = (seen.since / swing.windup.max(0.02)).clamp(0.0, 1.0);
                 wedge_on_the_floor(mesh, f.feet, f.yaw, &swing, f.side, filled, 1.0);
             }
-            anim::SWING if entered => {
+            _ if (f.anim == anim::SWING && entered) || unseen_swing => {
                 self.slashes.push(Slash {
                     centre: f.feet,
                     chest: f.chest,
