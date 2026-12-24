@@ -637,6 +637,16 @@ impl App {
             BagAction::Wear { item } => FromClient::Wear { item },
             BagAction::WearIn { item, place } => FromClient::WearIn { item, place },
             BagAction::TakeOff { item } => FromClient::TakeOff { item },
+            // The inventory's Use is the cell's own key, pressed for a frame: the body
+            // uses the stack as it does in the game (MODES.md 11.3), and says why not.
+            BagAction::Use { cell } => {
+                let action = keys::Action::Item(cell as u8 + 1);
+                let key = keys::first(action, self.style(), self.input.platform());
+                if let Some(keys::Input::Key(code)) = key {
+                    self.input.just_pressed.insert(code);
+                }
+                return;
+            }
         };
         if let Some(o) = &mut self.online {
             o.net.send_control(say);
@@ -1131,6 +1141,15 @@ impl App {
                 (class, ribbon)
             })
             .unwrap_or_default();
+        let alive = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_none_or(|c| c.own_alive);
+        let hands = crate::bag::Hands {
+            style: self.style(),
+            platform: self.input.platform(),
+        };
         if let (Some(bag), Some(hub)) = (&mut self.screens.bag, &self.session.hub)
             && self.screens.menu.is_none()
         {
@@ -1152,7 +1171,12 @@ impl App {
                 ribbon: &ribbon,
                 class: &class,
                 stats: &stats,
+                hands,
             };
+            // What a dead body still wanted to put on is not wanted any more.
+            if !alive {
+                bag.drop_unsent();
+            }
             actions.bag = bag.frame_with(ui, hub, keeps_stall, Instant::now(), looks, wearer);
         }
     }

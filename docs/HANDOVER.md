@@ -4,6 +4,8 @@ For whoever takes over the maps, the skill animations and the sound. It holds wh
 who last worked there know and what cannot be read off the code quickly. The contracts stay
 where they are and win over this page: `docs/BUILDING.md` "Maps", `docs/LOOK.md` 14 and 15,
 `docs/CONTENT.md` 7, 14 and 15, `docs/MODELS.md` 9, `docs/SOUND.md`.
+The last section is about models made by a generator on a graphics card, for whoever wants to
+go on with that.
 
 **State of main on the day.** The start-phase campaign has stopped working in these three
 areas. Two pull requests were still landing when this was written; the text below describes
@@ -195,7 +197,7 @@ The dungeon, the arena and the title scene are maps of their own (`dungeon`, `ar
 by `scripts/art/scenery.py`, placed by a generator as a `gm_prop` (or `Map::prop` with its
 colliders). Besides the town's and the dungeon's own pieces there are six that stand in no
 map yet and were made for the next one to place: `bread_basket`, `fish_crate`, `cloth_bolts`,
-`pots`, `cheese` and `bell` (generated from concept pictures: CONTENT.md 7.8; a good's front
+`pots`, `cheese` and `bell` (generated from concept pictures: section 4 and CONTENT.md 7.8; a good's front
 is +X, towards the buyer; their backs are guesses, so stand them front to the buyer). Pieces
 marked `detail` are never fetched by a phone and cost its share nothing.
 
@@ -322,3 +324,148 @@ The campaign did not touch it. `docs/SOUND.md` is the contract and is current.
   added at a later stage; the "no asset bytes" principle of SOUND.md 1 is the first thing
   that plan changes.
 - The interface plays no sound of its own yet: the new notices, cards and windows are silent.
+
+---
+
+## 4. Generated models: what a GTX 1060 managed, and how to pick it up
+
+An experiment of the campaign's last day: can a generator fill what the free kits lack? The
+reference is `docs/CONTENT.md` 7.8 (the chain and every licence in it, the table of pieces,
+what the Blender step does, every measurement). This section is the short of it for whoever
+wants to go on.
+
+### 4.1 The process
+
+1. **A concept picture**, 512 pixels, of one thing on a plain ground. `scripts/art/gen3d/concept.py`
+   asks an image model for it from a row's words (`motif`) and `seed`; a hand-made picture at
+   the same path does as well.
+2. **A raw mesh** from that one picture, on a GPU: TripoSR (MIT, code and weights), run on the
+   machine with the card by `generate.sh`. Twenty-five to 235 thousand triangles with a colour
+   at every vertex, lit as the picture was, its unseen side guessed.
+3. **The kit's standard**, in Blender (`finish.py`): crumbs off, the colours flattened to a
+   palette, the unseen side painted from its mirror image, the piece stood level, cut down to
+   the row's triangles (590 to 1,400), unwrapped and painted. No GPU needed.
+4. **Into the game** by its kind's ordinary pipeline: a plate on a body (`people.toml`), a prop
+   in a hand (`props.toml`), a thing that stands in a map (`scenery.toml`). CONTENT.md 7.8.5.
+
+Every input is committed (`scripts/art/gen3d/pieces.toml`, the pictures in `concepts/`); the
+raw meshes are not (megabytes, and not the same twice on two machines), so a generated model
+is committed as made and is remade only to change it.
+
+### 4.2 What it made, and how it held
+
+Judged in the game's own renderer at 1920x1080 beside the kit piece of its kind, near and at
+twenty metres, by the builder and the campaign's director; nobody else has looked.
+
+| Piece | Where it is | How it holds |
+|---|---|---|
+| Shoulder plates (a pair, 788 triangles) | on the Ironclad, the shield-bearer (darkened), the Warden (wider) | Reads as plate near and far; rounder than the kit's flat wedges |
+| Thorn staff (886) | the venomers' hands | Holds; its paint is softer than the kit's flat colours |
+| Maul (886) | the Warden's hands | The weakest that shipped: massive, dark and lumpy. It had to be narrowed: as generated the head hid his face |
+| Bread basket, fish crate, cloth bolts, pots, cheese (984 to 1,378) | in no map: made for the next one's market | Hold from the front, on a stall's counter and beside the kit barrel |
+| Bell (1,180) | in no map | Holds standing on the ground; not judged hung |
+| Breastplate (590) | not shipped | Failed: a rigid plate on the chest stands off the coat like a paunch and cannot bend with the spine |
+
+**Good for** rigid things seen from one side or held in a hand: goods, props, weapons, a plate
+that sits on a body. **Not good for** anything that must fit round a body; anything thin (a
+generator fattens a shaft and would close a cage or a chain); anything seen from behind (the
+far side of every piece is a guess, so a good stands with its front to the buyer); and
+close-ups under about two metres, where the paint is blotchy and the shapes lumpier than the
+kit's planes.
+
+### 4.3 What it cost on the GTX 1060 (6 GB)
+
+- A piece: 2.2 to 3.0 s for the model and 4.3 to 6.4 s for the mesh. Eight pieces in one run:
+  78 s on the clock. Loading the model: 14 to 22 s (164 s the first time, with the 1.68 GB of
+  weights).
+- Memory: 3,050 MiB reserved at the peak, in 32-bit floats. It ran beside a desktop in use.
+- A concept picture: 11 to 22 s. The Blender step: 30 to 60 s a piece.
+- The same picture gave the same raw mesh on that card every time it was asked.
+
+The card was never what held it up. The time goes into looking at the result and changing the
+row: a tilt, a girth, the number of colours, how the back is painted.
+
+### 4.4 To pick it up on another machine
+
+Needs: an NVIDIA card with 4 GB free that can be reached by `ssh` from where the repository
+is; Docker for the pipelines' Blender (`scripts/art/blender.sh`, as every art step);
+`GM_ART_WORK` (a scratch directory); for the pictures a Google AI Studio key
+(`$GEMINI_API_KEY`, else `~/google-ai-studio-api-key`) with Pillow and numpy.
+
+```sh
+scripts/art/gen3d/setup.sh user@host                 # once. Everything goes under ~/gm-ai there (8 GB): no sudo, nothing system-wide
+$EDITOR scripts/art/gen3d/pieces.toml                # a [[piece]] row: key, kind, motif, seed, triangles, colours, height
+scripts/art/gen3d/concept.py KEY                     # the picture -> scripts/art/gen3d/concepts/KEY.png
+GM_GEN3D_HOST=user@host GM_ART_WORK=DIR scripts/art/gen3d/generate.sh KEY     # the raw mesh -> DIR/raw/KEY.ply
+GM_ART_WORK=DIR scripts/art/gen3d/finish.py KEY      # the finished piece, and DIR/KEY_look_front.png, _back.png to judge it by
+```
+
+Then look at the two pictures (the raw mesh, its flattened colours and the finished piece side
+by side), change the row and run `finish.py` again until it holds: that loop needs no GPU.
+After that the kind's own steps (CONTENT.md 7.8.5), `scripts/art/licenses.py`,
+`gm-tools content build` with a bumped `assets/content/VERSION`, `gm-tools art build` for
+scenery, `gm-tools budget check`.
+
+- `setup.sh` installs a Python and a torch of its own (2.4.1 for CUDA 12.1, the last line of
+  builds that still knows a GTX 10-series card) and TripoSR at a pinned commit. Two of
+  TripoSR's dependencies are replaced on purpose by small stand-ins in `pc/shim/`: `rembg`
+  (its default model is not free for commercial use) and `torchmcubes`.
+- `generate.sh` runs the job through `pc/gpu-job.sh`, which waits while the card is more than
+  40 % busy or has less than 4 GB free, holds a lock (`GM_GPU_LOCK`, by default
+  `~/gm-reference/gpu.lock`) and runs at the lowest priority: written for a card that is
+  somebody's desktop.
+- Options go to the generator through `GM_GEN3D_ARGS` (`--resolution`, `--chunk`, `--half`:
+  `pc/gen.py`).
+- What a piece costs: a scenery piece 50 to 60 KB and a prop about 43 KB as fetched. Goods are
+  `detail` and no phone fetches them; anything else counts against the phone's shares, which
+  are nearly full (1.5, 2.4).
+
+### 4.5 A GTX 1070 Ti with 8 GB: what it changes and what it does not
+
+It runs this set-up as it is: the same generation of card, the same torch build.
+
+**What it does not change.** Neither speed nor memory was the limit: a piece took seven to
+nine seconds and three of the 1060's six gigabytes. The faults in 4.2 are the method's, not
+the card's: one picture in, so the far side is a guess; a rigid mesh, so nothing that wraps a
+body; a photograph's shading, so paint that has to be flattened afterwards. The same generator
+on a faster card gives the same pieces sooner.
+
+**What it opens**, untried:
+
+- **TripoSG** (MIT, code and weights): its authors state 8 GB or more, which an 8 GB card just
+  meets and a 6 GB card does not. It makes geometry only, no colour, so the paint would have to
+  come from somewhere else: the concept picture projected onto it, or a brush.
+
+**Worth trying on either card**, untried:
+
+- **A finer grid.** The raw mesh carries its colour at its vertices, and the finished piece is
+  painted from it; the grid was 256 a side. A finer one
+  (`GM_GEN3D_ARGS="--resolution 384"`) is the first thing to try against the blotchy paint. Its
+  cost grows with the cube of the number, in time rather than in the card's memory: the grid
+  is sampled in chunks and the mesh is cut on the processor.
+
+**What stays closed.** The generators that are plainly better were ruled out before any card
+was asked, by the rule that code and weights must both allow commercial use without a
+condition the project cannot meet (the table with each licence is CONTENT.md 7.8.1):
+
+- InstantMesh: needs weights that are non-commercial; 16 GB and more.
+- TRELLIS and TRELLIS.2: their export goes through non-commercial renderers; 16 and 24 GB.
+- Hunyuan3D: its licence does not apply in the European Union.
+- Stable Fast 3D and SPAR3D: by their stated 6 to 10 GB they would fit an 8 GB card, and
+  they make a textured, unwrapped mesh, which is what this method lacks most. Their licence is
+  free only under a revenue of one million dollars. That is the one of the four where the bar is a decision of the
+  project's owner and not a wall.
+
+### 4.6 Traps that each cost time
+
+- The generator stands a thing as it was pictured: a picture taken from above gives a model
+  tipped 17 to 38 degrees towards the viewer. `finish.py` levels scenery by itself; a basket's
+  round foot and a hanging bell fool it and need the row's `tilt`.
+- A shaft comes out fat (`girth`). A prop used by an ability has no `fit`, so its lean in the
+  hand is in the mesh (`hold`).
+- The unseen side comes out dark as well as guessed (`back`: `auto` or `mirror`).
+- The colours are a photograph's: the palette and `vivid` flatten them; too few `colours`
+  loses a checked cloth, too many keeps the blotches.
+- `finish.py` prints only at its end. `gm-tools content build` and `content look` take minutes
+  on a loaded machine: capture nothing while one runs, the client reads a half-written bundle.
+- A scenery piece must be `detail` unless a phone is to pay for it.

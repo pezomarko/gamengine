@@ -84,6 +84,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
 | `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
+| `--stalls N` | headless and offline: N stalls open on the first tiles of the map's market, as a zone would tell them (LOOK.md 17.3): a market street to look at and to measure. With `--stall-boxes` (or `--no-scenery`) they are the boxes a stall was; `--stall-boxes` does the same to a zone's stalls |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |
@@ -1252,8 +1253,16 @@ Dungeon Road and its gate.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
   down) and `open:arena` (raised): the client draws the one the character's journey says
-  (LOOK.md 16.1). What is made of brushes stays so: the well, the signposts (their arms point
-  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
+  (LOOK.md 16.1).
+- **What was brushes and is a model is both** (LOOK.md 17): the well's roof, the signposts,
+  the lanterns, the two hanging signs, the anvil, the smith's tools, the long rack and the
+  range's fence are built of the brushes they were, every face `trigger` (`unseen(..)`:
+  solid, shadowing, not drawn), and `props.rs` stands the pack's model over them without a
+  collider of its own. So the nav graph is what it was (3,916 nodes) and a model is scaled
+  to its brushes, not the other way. A new thing of this kind in the town is written the
+  same way only if something already stands on its ground; else it is a prop with its
+  row's colliders, as the cart is. An unseen brush must be a detail (`m.detail`): one of
+  the world cuts a hole in the floor under it.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
   `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
@@ -1264,9 +1273,10 @@ Rejected: the three range dummies on one line (the plan's: the 8 m target hid th
 two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
 north of the arch (it stood in the first view).
 
-The market's awnings are on the houses round it: a stall brings its own roof, and one of
-brushes over a tile gave every occupied stall two. The boards on the signposts and over the
-tavern's and the smithy's doors are blank until the interface draws the `gm_sign` words.
+The market's awnings are on the houses round it: a stall brings its own roof (the pack's `stall`, drawn by the client where a keeper opens one: LOOK.md
+17.3), and one of brushes over a tile gave every occupied stall two. The boards on the
+signposts are blank until the interface draws the `gm_sign` words on them (where each
+board is: LOOK.md 17.4); the tavern's and the smithy's hanging signs have no words.
 The banners and awnings are plain cloth and a dark band: `base.wad` has no red or blue one.
 
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
