@@ -19,6 +19,7 @@ mod front;
 mod fx;
 #[cfg(not(target_arch = "wasm32"))]
 mod gm;
+mod goods;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod hub;

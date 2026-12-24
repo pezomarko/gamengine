@@ -36,19 +36,9 @@ impl People {
                             self.notice.clear();
                         }
                     }
-                    // The same things stay picked, by what they are.
-                    let was = |list: &[ItemSummary], at: usize| list.get(at).map(|i| i.id);
-                    if let Some(old) = &t.shown {
-                        let (a, b) = (
-                            was(&old.mine.items, t.picked[0]),
-                            was(&old.theirs.items, t.picked[1]),
-                        );
-                        keep(&mine.items, &mut t.picked[0], a, |i| i.id);
-                        keep(&theirs.items, &mut t.picked[1], b, |i| i.id);
-                    }
                     match state {
-                        TRADE_COMMITTED => t.over = Some("the trade is done"),
-                        TRADE_CANCELLED => t.over = Some("the trade was called off"),
+                        TRADE_COMMITTED => t.over = Some(W::UiTradeDone),
+                        TRADE_CANCELLED => t.over = Some(W::UiTradeOff),
                         _ => {}
                     }
                     t.shown = Some(Shown {
@@ -65,7 +55,7 @@ impl People {
                     Err(RpcError::Refused(HubError::NotFound | HubError::Unauthorized)),
                 ) => {
                     if let Some(t) = &mut self.trade {
-                        t.over = Some("the trade was called off");
+                        t.over = Some(W::UiTradeOff);
                     }
                 }
                 // A look that failed is asked again in a second; what is on the screen
@@ -76,18 +66,12 @@ impl People {
                     Ok(PlayerResponse::Econ(PlayerEconReply::Holder { items, .. })),
                 ) => {
                     if let Some(t) = &mut self.trade {
-                        let was = t
-                            .inventory
-                            .as_ref()
-                            .and_then(|l| l.get(t.picked[2]))
-                            .map(|i| i.id);
-                        keep(&items, &mut t.picked[2], was, |i| i.id);
                         t.inventory = Some(items);
                     }
                 }
                 (What::Inventory, _) => {}
                 (What::Change(done), Ok(_)) => {
-                    self.say(done, false);
+                    self.tell(done.map_or("", w), false);
                     if let Some(t) = &mut self.trade {
                         t.own_word = true;
                     }
@@ -102,56 +86,44 @@ impl People {
                         t.agreed = theirs;
                         t.agreed_once = true;
                         if committed {
-                            t.over = Some("the trade is done");
+                            t.over = Some(W::UiTradeDone);
                         }
                     }
                     self.look_again(hub);
                 }
                 (What::Change(_) | What::Accept(_), Err(e)) => {
-                    self.say(words(&e), true);
+                    self.tell(goods::refusal(&e), true);
                     self.look_again(hub);
                 }
-                (What::Accept(_), Ok(_)) => self.say("the hub answered something else", true),
+                (What::Accept(_), Ok(_)) => self.tell(w(W::SaidServerTroubleText), true),
+                // (What is picked is picked by whose or which it is: a list that is
+                // read again moves nothing under the pick, and what is gone unpicks.)
                 (What::Tavern, Ok(PlayerResponse::Econ(PlayerEconReply::Tavern(list)))) => {
                     let t = &mut self.tavern;
-                    let was = t
-                        .list
-                        .as_ref()
-                        .and_then(|l| l.get(t.picked))
-                        .map(|r| r.character);
-                    keep(&list, &mut t.picked, was, |r| r.character);
-                    if t.list.is_none() {
-                        t.picked = NONE;
-                    }
+                    t.picked = t.picked.filter(|p| list.iter().any(|r| r.character == *p));
                     t.list = Some(list);
                 }
                 (What::Hires, Ok(PlayerResponse::Econ(PlayerEconReply::Hires(hires)))) => {
                     let t = &mut self.tavern;
-                    let was = t
-                        .hires
-                        .as_ref()
-                        .and_then(|l| l.get(t.hired))
-                        .map(|r| r.hire);
-                    keep(&hires, &mut t.hired, was, |r| r.hire);
-                    if t.hires.is_none() {
-                        t.hired = NONE;
-                    }
+                    t.hired = t.hired.filter(|h| hires.iter().any(|r| r.hire == *h));
                     t.hires = Some(hires);
                 }
                 (What::Listed, Ok(PlayerResponse::Econ(PlayerEconReply::Id(price)))) => {
                     self.tavern.listed = Some(price);
                 }
-                (What::Tavern | What::Hires | What::Listed, Err(e)) => self.say(words(&e), true),
+                (What::Tavern | What::Hires | What::Listed, Err(e)) => {
+                    self.tell(goods::refusal(&e), true)
+                }
                 (What::Tavern | What::Hires | What::Listed, Ok(_)) => {
-                    self.say("the hub answered something else", true)
+                    self.tell(w(W::SaidServerTroubleText), true)
                 }
                 (What::Tavernly(done), Ok(_)) => {
-                    self.say(done, false);
+                    self.tell(w(done), false);
                     self.tavern.price = Default::default();
                     self.read_tavern(hub);
                 }
                 (What::Tavernly(_), Err(e)) => {
-                    self.say(words(&e), true);
+                    self.tell(goods::refusal(&e), true);
                     self.read_tavern(hub);
                 }
             }
