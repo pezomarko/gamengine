@@ -741,7 +741,7 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - A character is where it quit (the zone saves it then: end with `quit`), and
   `place` moves it only while it is offline. The view starts the way it was placed (since
   2026-12-24, CLIENT.md 4.4; until then at the map's start angle): `look YAW [PITCH]` after
-  entering is for another way, or for the RPG camera's tilt. `hold W 0.3` walks about 90 units; a walk's end differs by a
+  entering is for another way. `hold W 0.3` walks about 90 units; a walk's end differs by a
   few units from run to run, a `place` does not.
 - A zone lets nobody back whose fight there is not over ("the fight you left here is not
   over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`

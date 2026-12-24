@@ -15,8 +15,6 @@ expect "town  Esc menu"
 sleep 1.5
 
 step the dummies
-# (The view starts the way the operator faced the character; the orbit is tilted here.)
-@rpg look 90 20
 wait frames 3
 shot 32-yard-practice-ground
 @action hold W 0.3

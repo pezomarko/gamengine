@@ -333,8 +333,9 @@ this client does not have, brings the characters back with the reason.
 own body down, a login, a travel, a reconnect or a respawn, the view starts at that body's
 yaw, taken from the first snapshot of it or from the snapshot in which it is alive again
 (`ClientState::take_placed_yaw`, `App::face_as_placed`); after that it is the player's. The
-action and the gun modes start level; the RPG camera starts behind the body at the tilt it
-has: level on a map just loaded, the player's own after a respawn. Before, the view started
+action and the gun modes start level; the RPG camera starts behind the body, 20°
+down on a map just loaded (it was level, below its own range of 5° to 80°, and at the Yard's
+gateway the body then hid the arch), and keeps the player's own tilt after a respawn. Before, the view started
 at the map's `info_player_start` angle: 30 in the town, whose first spawns face 90, so a new
 character looked at the gateway's wall and not up the line from the Yard to the Dungeon Gate
 (START.md 8.3).

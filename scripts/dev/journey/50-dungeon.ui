@@ -26,8 +26,6 @@ wait screen game
 expect "dungeon  Esc menu"
 
 step the entry, with the squad
-# (The entry faces the Gate; the orbit is tilted here.)
-@rpg look 0 20
 sleep 2
 shot 51-dungeon-entry
 hold W 1.2

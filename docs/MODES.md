@@ -580,7 +580,8 @@ Built as section 5 says, with these readings:
   statistics of ANTICHEAT.md 4 skip a body in this mode: the replay's roster carries the
   mode (replay format 2).
 - **The camera** orbits the body's centre (`orbit_camera`: 240 u back and 90 up, the
-  wheel from 120 to 400, pitched between 5° and 80° down), the pointer is free, the
+  wheel from 120 to 400, pitched between 5° and 80° down, 20° at an entry since
+  2026-12-24), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
   turn holds it, and **between actions it stands as it was left**: facing the way it last

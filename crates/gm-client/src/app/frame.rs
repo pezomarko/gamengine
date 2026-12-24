@@ -248,7 +248,7 @@ impl App {
             let tilt = if self.settings.invert { -turn } else { turn };
             self.sim.yaw -= self.input.mouse_dx * turn;
             let (low, high) = if self.rpg_mode() {
-                (5.0, 80.0)
+                (crate::rpg::PITCH_MIN, crate::rpg::PITCH_MAX)
             } else {
                 (-89.0, 89.0)
             };

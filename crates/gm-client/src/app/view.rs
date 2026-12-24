@@ -278,11 +278,12 @@ pub(super) const FACING_TURN_DEG_PER_SEC: f32 = 720.0;
 pub(super) const FACING_BACKPEDAL_DEG: f32 = 100.0;
 
 /// The view `(yaw, pitch)` when the zone puts the own body down facing `placed`: the body's
-/// way, level. The RPG mode's camera starts behind the body at the tilt it has: the
-/// player's own after a respawn, a new map's (level) at an entry (CLIENT.md 4.4).
+/// way, level. The RPG mode's camera starts behind the body at its own starting tilt, or
+/// stays at the tilt the player gave it (CLIENT.md 4.4).
 pub(crate) fn first_look(mode: gm_core::vocab::Mode, placed: f32, pitch: f32) -> (f32, f32) {
     let pitch = match mode {
-        gm_core::vocab::Mode::Rpg => pitch,
+        gm_core::vocab::Mode::Rpg if pitch >= crate::rpg::PITCH_MIN => pitch,
+        gm_core::vocab::Mode::Rpg => crate::rpg::PITCH_START,
         _ => 0.0,
     };
     (placed.rem_euclid(360.0), pitch)
@@ -408,7 +409,8 @@ mod tests {
         assert_eq!(first_look(Mode::Action, 90.0, 12.0), (90.0, 0.0));
         assert_eq!(first_look(Mode::Fps, 90.0, -40.0), (90.0, 0.0));
         assert_eq!(first_look(Mode::Fps, 360.0, 0.0), (0.0, 0.0));
-        // The orbit keeps its tilt.
+        // The orbit starts tilted, and keeps the tilt a player gave it.
+        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
     }
 
