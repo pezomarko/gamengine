@@ -484,7 +484,9 @@ const LESSONS: &[Lesson] = &[
     .urgent(),
     Lesson::new(
         "guard",
-        |f, _, up| within(f.foe, if up { 10.0 } else { 2.0 }),
+        // (Over when he is down, though the next one's ring is near: what waits behind it
+        // is what the fight was won for.)
+        |f, _, up| within(f.foe, if up { 3.0 } else { 2.0 }) || (up && f.fighting),
         |f, d, up| match &f.guard {
             None => up >= NEWS_SECS,
             Some(g) if g.parry => d.parried,

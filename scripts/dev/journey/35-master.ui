@@ -17,7 +17,9 @@ sleep 1.5
 # Somebody who fights is near: the lesson of the guard is up before his first blow, by
 # what the own hands can do about it (CLIENT.md 4.10).
 step the ring
-expect #notice.teach says "red shape"
+@action expect #notice.teach says "red shape"
+@rpg expect #notice.teach says "red shape"
+@fps expect #notice.teach says "You have no guard"
 wait frames 3
 shot 35-yard-ring
 

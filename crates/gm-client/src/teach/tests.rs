@@ -413,6 +413,37 @@ fn a_moment_that_passes_unread_comes_back_and_one_that_was_read_does_not() {
     }
 }
 
+/// The Yard's rings: the master is beaten, the next one stands 3.6 m short of seeing the
+/// body, and nobody touches a key. The parry's lesson is over all the same, and what the
+/// fight opened is told (2026-12-24: it stood there and hid that).
+#[test]
+fn the_guard_is_over_with_the_fight_though_another_who_fights_is_near() {
+    let mut p = Play::grown(quiet(), "guard");
+    p.taught.forget("Ana");
+    for l in LESSONS
+        .iter()
+        .filter(|l| !["guard", "second"].contains(&l.id))
+    {
+        p.taught.learn("Ana", l.id);
+    }
+    p.facts.guard.as_mut().expect("it").parry = true;
+    (p.facts.foe, p.facts.fighting) = (Some(-100.0), true);
+    p.run(3.0);
+    assert_eq!(p.up().as_deref(), Some("guard"));
+    p.there = false;
+    p.facts.foe = Some(116.0);
+    p.run(3.0);
+    assert_eq!(
+        p.up().as_deref(),
+        Some("guard"),
+        "blows were traded just now"
+    );
+    p.facts.second = cell("Flame Burst", Action::Second, How::Alone);
+    p.facts.fighting = false;
+    p.run(CALM_SECS + QUIET_SECS + 1.0);
+    assert_eq!(p.up().as_deref(), Some("second"));
+}
+
 #[test]
 fn nothing_is_taught_behind_a_window_after_a_death_or_when_a_zone_is_left() {
     let mut p = Play::new(quiet());

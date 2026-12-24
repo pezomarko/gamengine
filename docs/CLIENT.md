@@ -879,7 +879,9 @@ table.
   up for a frame between two blows.
 - A lesson is up a second at least, and a second passes between two. One whose moment goes
   before it was up five seconds comes back with the next such moment.
-- The urgent two take the lane from the others (a blow is coming), the bandage from the guard.
+- The urgent two take the lane from the others (a blow is coming), the bandage from the guard;
+  so the guard's is over with its fight (nobody sees the body, no blow for four seconds): it
+  had hidden the second move's from a Sorceress who stood still beside the beaten master.
 - **What each character has had** is the settings' `taught` (8), by the character's name,
   thirty characters, in the browser's store too; a server that began again is noticed (the
   journey says no blow was ever landed, the marks say otherwise) and the marks of that name
