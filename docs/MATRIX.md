@@ -1018,6 +1018,10 @@ holds now, and what was decided where the review left a choice:
   encounter is engaged until it is cleared or resets: fifteen seconds after its last
   damage, or five after nobody of the party stands alive within its leash. At the Yard's
   dummies that can be fifteen seconds after the last blow, where the lock alone was ten.
+  **A practising body is asked less** (START.md 3.3, 2026-12-24): neither the fight lock nor
+  an encounter of creatures that only stand holds its change; only a fight with something
+  that fights back does (`Director::fighting`), as it holds the rack. The Yard's promise is
+  a spread, an element or a style tried between two blows at a dummy.
 - **A cooldown follows its ability** (`Zone::set_build` rearms the body as a change of
   gear does, `Mover::rearm`, SKILLS.md 4): in both kits, it runs on wherever the ability
   now sits; gone from the kit while cooling, it is set aside and found again when a later

@@ -1,0 +1,183 @@
+//! A skill of the Classic style pressed at a target its bolt cannot reach from where the
+//! body stands (MODES.md 5.3): the client's keys (`Rpg`), the zone and the content as they
+//! ship, on a bare floor. The owner's bug of 2026-12-24: Illusion Slash flies 450 units and
+//! was aimed at whoever stood within 600, so it ended in the air before its target.
+
+use std::path::Path;
+
+use glam::Vec3;
+use gm_core::build::{Build, ContentPack, Sheet};
+use gm_core::collide::BoxWorld;
+use gm_core::matrix::Aspects;
+use gm_core::sim::{Driver, Input, Zone, ZoneEvent};
+use gm_core::tick::TickRate;
+use gm_core::trace::{CollisionWorld, Hull};
+use gm_core::vocab::{Mode, Verb};
+
+use super::{Act, Body, Rpg};
+
+const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+/// The camera's yaw: beside the target, as a player's is.
+const CAMERA: f32 = 10.0;
+
+/// What came of one press.
+struct Cast {
+    /// From the body to the target when the bolt left, and how far the bolt can fly.
+    thrown_at: Option<f32>,
+    flight: f32,
+    /// The bolt after every tick of its flight.
+    path: Vec<Vec3>,
+    /// What it took off the target.
+    dealt: i32,
+    /// The client said that no way leads near enough.
+    refused: bool,
+}
+
+/// A soldier of the Classic style with `weapon` in his hand.
+fn soldier(pack: &ContentPack, weapon: &str) -> Sheet {
+    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("the looks");
+    let body = pack.body("soldier").expect("the soldier");
+    let def = &pack.bodies[body as usize];
+    let aspects = def.element.map_or(Aspects::NONE, Aspects::one);
+    let build = Build::of_body(pack, body, Mode::Rpg, def.suggested, aspects, Vec::new())
+        .expect("a soldier's build");
+    let mut templates = vec![String::new(); 6];
+    templates[0] = weapon.into();
+    let worn = gm_content::worn::worn_of(&looks, pack, &build, &templates);
+    Sheet::wearing(build, worn, pack, 1)
+}
+
+/// `skill` pressed once at a target `past` units beyond (or, below nothing, inside) its
+/// bolt's flight, and ten seconds of standing by.
+fn cast_at(
+    world: &dyn CollisionWorld,
+    rate: TickRate,
+    weapon: &str,
+    skill: &str,
+    past: f32,
+) -> Cast {
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    let sheet = soldier(&pack, weapon);
+    let ability = &pack.abilities[pack.find(skill).expect(skill) as usize].ability;
+    let of =
+        |slot: Option<u8>| slot.is_some_and(|s| sheet.kit.abilities[s as usize].id == ability.id);
+    let act = if of(sheet.kit.secondary) {
+        Act::Secondary
+    } else {
+        let n = sheet.kit.actives.iter().position(|s| of(*s)).expect(skill);
+        Act::Active(n as u8 + 1)
+    };
+    let bolt = ability.steps.iter().find_map(|s| match &s.verb {
+        Verb::Projectile(p) => Some(p),
+        _ => None,
+    });
+    let bolt = bolt.expect("a bolt");
+    let flight = bolt.speed * bolt.lifetime as f32 * rate.dt();
+    let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+    let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, 24.0), CAMERA, Driver::Mind);
+    // On the floor, or on whatever stands there.
+    let there = Vec3::new(flight + past, 0.0, 400.0);
+    let there = world
+        .trace(Hull::Player, there, there - Vec3::Z * 600.0)
+        .end;
+    let foe = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 2);
+    let foe = zone.add_body(foe, there, 180.0, Driver::Mind);
+    let mut rpg = Rpg::new();
+    rpg.target = Some(foe);
+    rpg.ask(act);
+    let mut cast = Cast {
+        thrown_at: None,
+        flight,
+        path: Vec::new(),
+        dealt: 0,
+        refused: false,
+    };
+    for tick in 1..=10 * rate.hz() {
+        let p = zone.player(foe).unwrap();
+        let bodies = [Body {
+            id: foe,
+            origin: p.mover.mv.origin,
+            frame: p.frame(),
+            crouched: false,
+            enemy: true,
+        }];
+        let p = zone.player(me).unwrap();
+        let (mover, kit) = (p.mover, p.sheet.kit.clone());
+        let still = (0.0, 0.0);
+        let f = rpg.frame(world, &kit, &mover, &bodies, still, CAMERA, tick, rate.hz());
+        cast.refused |= f.no_way.is_some();
+        let input = Input {
+            buttons: f.buttons,
+            yaw: CAMERA,
+            forward: f.forward,
+            side: f.side,
+            ability: f.ability,
+            target: f.target,
+            ..Input::default()
+        };
+        zone.drive(me, input);
+        zone.step(world);
+        for e in std::mem::take(&mut zone.events) {
+            match e {
+                ZoneEvent::ProjectileSpawned { owner, origin, .. } if owner == me => {
+                    let from = zone.player(me).unwrap().mover.mv.origin;
+                    cast.thrown_at = Some((there - from).truncate().length());
+                    cast.path.push(origin);
+                }
+                ZoneEvent::Hit {
+                    attacker,
+                    target,
+                    amount,
+                    ..
+                } if attacker == me && target == foe => cast.dealt += amount,
+                _ => {}
+            }
+        }
+        cast.path.extend(zone.projectiles().iter().map(|p| p.pos));
+    }
+    cast
+}
+
+/// Just inside its flight and just beyond it, in the town's rate and in the dungeon's: what
+/// is let fly arrives and hurts. (Beyond it the body walks closer first.)
+#[test]
+fn a_skill_at_a_target_beyond_its_flight_still_lands() {
+    let floor = BoxWorld::floor();
+    for rate in [TickRate::TOWN, TickRate::COMBAT] {
+        for (weapon, skill) in [("sword", "illusion_slash"), ("dagger", "throwing_knife")] {
+            for past in [-40.0, 60.0] {
+                let cast = cast_at(&floor, rate, weapon, skill, past);
+                let what = format!("{skill} at {} Hz, {past} past its flight", rate.hz());
+                let from = cast
+                    .thrown_at
+                    .unwrap_or_else(|| panic!("{what}: not thrown"));
+                let flown = cast
+                    .path
+                    .last()
+                    .map_or(0.0, |end| (*end - cast.path[0]).length());
+                assert!(
+                    cast.dealt > 0,
+                    "{what}: thrown from {from:.0} units, flew {flown:.0} of {:.0} and hit nothing",
+                    cast.flight
+                );
+                assert!(from <= cast.flight, "{what}: thrown from {from}");
+                assert!(!cast.refused, "{what}");
+            }
+        }
+    }
+}
+
+/// Nobody can walk to him: the skill is let go, and the client has a word to say of it.
+#[test]
+fn a_skill_with_no_way_to_its_target_is_let_go_and_said() {
+    let mut ledge = BoxWorld::floor();
+    let at = 480.0 + 300.0;
+    ledge.push(
+        Vec3::new(at - 64.0, -64.0, 0.0),
+        Vec3::new(at + 64.0, 64.0, 100.0),
+    );
+    let cast = cast_at(&ledge, TickRate::TOWN, "sword", "illusion_slash", 300.0);
+    assert!(cast.refused, "the player is told");
+    assert!(cast.thrown_at.is_none(), "and nothing is thrown short");
+    assert_eq!(cast.dealt, 0);
+}

@@ -349,34 +349,27 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         panic!("grant")
     };
     let ember = parts[0];
-    // A craft over the wire obeys the template's room too.
+    // A craft over the wire (the forge's: a session has no other) obeys the template's
+    // room too.
+    let forge = |template: &str, components: Vec<i64>| {
+        let op = ZoneEconOp::Forge {
+            character: smith,
+            template: template.into(),
+            components,
+            fee: 0,
+        };
+        zone_econ(&town, op)
+    };
     assert_eq!(
-        econ(
-            &smith_conn,
-            smith_s,
-            smith,
-            EconOp::Craft {
-                template: "cuirass".into(),
-                components: parts.clone()
-            }
-        )
-        .await,
+        forge("cuirass", parts.clone()).await,
         Err(HubError::Invalid("a cuirass takes no catalyst".into()))
     );
 
     // More parts than an item has places for: refused before the hub looks at any of them
     // (each would cost it statements, and the ids need not even exist).
+    let many = (1..=MAX_PARTS as i64 + 1).map(|i| 1_000_000 + i).collect();
     assert_eq!(
-        econ(
-            &smith_conn,
-            smith_s,
-            smith,
-            EconOp::Craft {
-                template: "sword".into(),
-                components: (1..=MAX_PARTS as i64 + 1).map(|i| 1_000_000 + i).collect()
-            }
-        )
-        .await,
+        forge("sword", many).await,
         Err(HubError::Invalid("too many components".into()))
     );
 
@@ -467,7 +460,10 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let worn = || Err(HubError::Invalid(WORN.into()));
     let smiths = |op: EconOp| econ(&smith_conn, smith_s, smith, op);
     assert_eq!(smiths(EconOp::StorageDeposit { item: sword }).await, worn());
-    assert_eq!(smiths(EconOp::Decompose { item: sword }).await, worn());
+    assert_eq!(
+        direct.decompose(smith, sword).await,
+        Err(EconError::State(WORN.into()))
+    );
     let open = ZoneEconOp::TradeOpen { a: smith, b: other };
     let EconReply::Id(trade) = zone_econ(&town, open).await.unwrap() else {
         panic!("trade")
@@ -508,11 +504,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         worn()
     );
     assert!(matches!(
-        smiths(EconOp::Craft {
-            template: "sword".into(),
-            components: vec![sword, ember]
-        })
-        .await,
+        forge("sword", vec![sword, ember]).await,
         Err(HubError::Invalid(_))
     ));
     // The database is the last line: whatever code moved or deleted it would be refused.
@@ -1463,4 +1455,131 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(coin, 99, "one sale paid, the refused one not");
     let audit = direct.audit().await.unwrap();
     assert_eq!(audit, 0, "the books balance");
+}
+
+/// A session takes what a player has (ECONOMY.md 10), whichever encoding it speaks: the
+/// requests of `EconOp` that no screen asks are refused, a craft with no forge and no fee
+/// first of all, and a contract, which would move coin between two characters who never
+/// met. The forge's own path, through the zone, makes the thing and burns its fee.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_asks_only_what_a_player_has() {
+    let _database = DATABASE.lock().await;
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let db = Db::connect(&url).await.expect("database");
+    db.migrate().await.expect("migrations");
+    db.wipe().await.expect("wipe");
+    let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let identity = Identity::generate(&[gm_hub::HUB_SERVER_NAME, "localhost"]).unwrap();
+    let cert = identity.cert_der().to_vec();
+    let endpoint = quinn::Endpoint::server(
+        hub_server_config(&identity).unwrap(),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .unwrap();
+    let addr = endpoint.local_addr().unwrap();
+    let _hub = tokio::spawn(gm_hub::run(
+        config(content, &items),
+        db.clone(),
+        endpoint,
+        std::future::pending(),
+    ));
+    let direct = Economy::new(db.pool().clone());
+    let town = zone(addr, &cert, "town").await;
+    let (smith_conn, smith_s, smith, _) = player(addr, &cert, &town, "town", "Smith").await;
+    let (_, _, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    direct.grant_coin_as(smith, 500, "grant", 0).await.unwrap();
+    direct.grant_coin_as(other, 500, "grant", 0).await.unwrap();
+    let made = ["core/iron", "frame/oak"];
+    let EconReply::Ids(parts) = zone_econ(
+        &town,
+        ZoneEconOp::GrantComponents {
+            grants: made.iter().map(|m| (smith, m.to_string())).collect(),
+            reference: 1,
+        },
+    )
+    .await
+    .unwrap() else {
+        panic!("grant")
+    };
+    let asks = |op: EconOp| econ(&smith_conn, smith_s, smith, op);
+    let refused = Err(HubError::Unauthorized);
+
+    // The craft: the parts are the character's and make a sword; a session may not say so.
+    let craft = EconOp::Craft {
+        template: "sword".into(),
+        components: parts.clone(),
+    };
+    assert_eq!(asks(craft).await, refused);
+    assert_eq!(inventory(&smith_conn, smith_s, smith).await.len(), 2);
+
+    // The contract: neither posted by a session nor accepted by one. One that is on the
+    // books takes nobody's coin.
+    let post = EconOp::ContractPost {
+        instance: "nowhere".into(),
+        price: 1,
+        collateral: 400,
+    };
+    assert_eq!(asks(post).await, refused);
+    let contract = direct
+        .contract_post(other, "nowhere", 1, 400)
+        .await
+        .unwrap();
+    let accept = EconOp::ContractAccept {
+        contract,
+        sellers: vec![smith],
+    };
+    assert_eq!(asks(accept).await, refused);
+    assert_eq!(direct.inventory(smith).await.unwrap().0, 500);
+    assert_eq!(direct.inventory(other).await.unwrap().0, 500);
+
+    // And the rest that has no screen.
+    for op in [
+        EconOp::Decompose { item: parts[0] },
+        EconOp::StallClose,
+        EconOp::BuyOrderPost {
+            material: "core/iron".into(),
+            price: 1,
+            quantity: 1,
+        },
+        EconOp::BuyOrderFill {
+            order: 1,
+            item: parts[0],
+        },
+        EconOp::BuyOrderCancel { order: 1 },
+        EconOp::ContractCancel { contract },
+        EconOp::ChestDeposit {
+            chest: 1,
+            item: parts[0],
+        },
+        EconOp::ChestWithdraw {
+            chest: 1,
+            item: parts[0],
+        },
+    ] {
+        assert_eq!(asks(op.clone()).await, refused, "{op:?}");
+    }
+
+    // The forge: the zone saw the smith at one, the fee is the one it was shown, and it is
+    // burned.
+    let fee = items.craft_fee("sword", made).expect("a sword is forged");
+    assert!(fee > 0);
+    let burned = direct.supply().await.unwrap().burned;
+    let forged = zone_econ(
+        &town,
+        ZoneEconOp::Forge {
+            character: smith,
+            template: "sword".into(),
+            components: parts,
+            fee,
+        },
+    )
+    .await;
+    assert!(matches!(forged, Ok(EconReply::Id(_))), "{forged:?}");
+    assert_eq!(direct.supply().await.unwrap().burned, burned + fee);
+    assert_eq!(direct.inventory(smith).await.unwrap().0, 500 - fee);
+    assert_eq!(direct.audit().await, Ok(0));
 }

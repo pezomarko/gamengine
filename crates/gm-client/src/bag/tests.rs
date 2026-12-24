@@ -1,10 +1,13 @@
 use std::cell::RefCell;
 
-use gm_hub_proto::protocol::PLACE_WEAPON;
+use gm_hub_proto::protocol::{PLACE_ARMOUR, PLACE_HEAD, PLACE_WEAPON};
 
 use super::*;
+use crate::character::Tab;
+use crate::character::tests::{Bench, Scene};
+use crate::front::PANEL_UNITS;
 use crate::ui::tests::{Recorder, SIZES, tidy};
-use crate::ui::{UiInput, UiState};
+use crate::ui::{SeenKind, UiInput, UiState};
 
 const S: SessionId = SessionId([7; 16]);
 const ME: CharacterId = 41;
@@ -61,8 +64,7 @@ fn item(id: i64, template: &str, does: &[&str], parts: &[&str]) -> ItemSummary {
     }
 }
 
-const BEST: [&str; 6] = [
-    "shard/boss_scale",
+const BEST: [&str; 5] = [
     "core/dragonbone",
     "catalyst/thunderstone",
     "frame/whalebone",
@@ -189,6 +191,16 @@ struct Run {
     st: UiState,
     t: Instant,
     keeps: bool,
+    hands: Hands,
+    /// The frame's time for the toolkit's own clocks (a tip's 150 ms).
+    time: f32,
+    /// Everything the frames asked of the app, in order (a wear that waited its turn is
+    /// asked by a later frame than the click).
+    asked: Vec<BagAction>,
+    /// The frame's size, in pixels.
+    size: (f32, f32),
+    /// My character's window, drawn beside the inventory as the app draws it.
+    beside: Option<Bench>,
 }
 
 impl Run {
@@ -197,6 +209,19 @@ impl Run {
             st: UiState::default(),
             t: Instant::now(),
             keeps,
+            hands: Hands::default(),
+            time: 0.0,
+            asked: Vec::new(),
+            size: (1280.0, 720.0),
+            beside: None,
+        }
+    }
+
+    /// The same with my character's window beside the inventory, on `tab`.
+    fn beside(tab: Tab) -> Run {
+        Run {
+            beside: Some(Bench::new(Scene::of("soldier"), tab)),
+            ..Run::new(false)
         }
     }
 
@@ -205,10 +230,24 @@ impl Run {
     }
 
     fn frame(&mut self, bag: &mut Bag, input: &UiInput, hub: &Hub) -> BagAction {
-        let mut canvas = Recorder::new(1280.0, 720.0);
+        let mut canvas = Recorder::new(self.size.0, self.size.1);
         let mut ui = Ui::begin(&mut canvas, &mut self.st, input, bag.name(), PANEL_UNITS);
-        let action = bag.frame(&mut ui, hub, self.keeps, self.t);
+        let looks = ItemLooks::default();
+        let (keeps, t, hands) = (self.keeps, self.t, self.hands);
+        let window = &mut self.beside;
+        if window.is_some() {
+            ui.fit_window(crate::character::WIDE, crate::character::HIGH);
+        }
+        let mut beside =
+            |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock: Option<f32>| match window {
+                Some(bench) => bench.beside(ui, gear, dock),
+                None => GearEvents::default(),
+            };
+        let action = bag.frame_with(&mut ui, hub, keeps, t, looks, hands, &mut beside);
         ui.end();
+        if action != BagAction::None {
+            self.asked.push(action.clone());
+        }
         action
     }
 
@@ -220,14 +259,20 @@ impl Run {
         self.frame(bag, &idle, hub);
     }
 
-    fn click(&mut self, bag: &mut Bag, text: &str, hub: &Hub) -> BagAction {
-        self.look(bag, hub);
-        let at = self
-            .st
-            .find(text)
-            .unwrap_or_else(|| panic!("nothing to click says {text:?}"))
+    /// Where `what` is: a widget by its id (`#bag.wear`), or anything by its words.
+    fn at(&self, what: &str) -> (f32, f32) {
+        let seen = match what.strip_prefix('#') {
+            Some(id) => self.st.find_id(id),
+            None => self.st.find(what),
+        };
+        seen.unwrap_or_else(|| panic!("nothing is {what:?}:\n{}", self.st.dump()))
             .rect
-            .centre();
+            .centre()
+    }
+
+    fn click(&mut self, bag: &mut Bag, what: &str, hub: &Hub) -> BagAction {
+        self.look(bag, hub);
+        let at = self.at(what);
         let press = UiInput {
             cursor: at,
             pressed: true,
@@ -243,22 +288,10 @@ impl Run {
         self.frame(bag, &release, hub)
     }
 
-    /// A drag from what says `from` to what says `onto`: a press, four moves, a
-    /// release (LOOK.md 2.4).
+    /// A drag from `from` onto `onto`: a press, four moves, a release (LOOK.md 2.4).
     fn drag(&mut self, bag: &mut Bag, from: &str, onto: &str, hub: &Hub) -> BagAction {
         self.look(bag, hub);
-        let a = self
-            .st
-            .find(from)
-            .unwrap_or_else(|| panic!("nothing to drag says {from:?}"))
-            .rect
-            .centre();
-        let b = self
-            .st
-            .find(onto)
-            .unwrap_or_else(|| panic!("nothing to drop on says {onto:?}"))
-            .rect
-            .centre();
+        let (a, b) = (self.at(from), self.at(onto));
         let press = UiInput {
             cursor: a,
             last_cursor: a,
@@ -297,111 +330,288 @@ impl Run {
         self.frame(bag, &input, hub);
     }
 
+    fn key(&mut self, bag: &mut Bag, key: Key, hub: &Hub) -> BagAction {
+        let input = UiInput {
+            keys: vec![key],
+            ..Default::default()
+        };
+        self.frame(bag, &input, hub)
+    }
+
+    /// What the tip of the widget `id` says once the pointer has rested on it: the lines
+    /// joined by ` / `; `None` when it raises none.
+    fn tip_of(&mut self, bag: &mut Bag, id: &str, hub: &Hub) -> Option<String> {
+        self.look(bag, hub);
+        let at = self.at(&format!("#{id}"));
+        for _ in 0..2 {
+            self.time += 0.2;
+            let rest = UiInput {
+                cursor: at,
+                last_cursor: at,
+                time: self.time,
+                ..Default::default()
+            };
+            self.frame(bag, &rest, hub);
+        }
+        let tip = self
+            .st
+            .seen
+            .iter()
+            .find_map(|s| s.text.strip_prefix("tooltip: "))
+            .map(str::to_string);
+        // The pointer leaves: the next frame is as it was.
+        self.look(bag, hub);
+        tip
+    }
+
     fn shows(&self, text: &str) -> bool {
         self.st.shows(text)
     }
 
-    fn offers(&self, text: &str) -> bool {
-        self.st.find(text).is_some()
+    /// The widget of this id is drawn and on.
+    fn on(&self, id: &str) -> bool {
+        self.st.find_id(id).is_some_and(|s| !s.off)
     }
+
+    /// The widget of this id is drawn and off.
+    fn off(&self, id: &str) -> bool {
+        self.st.find_id(id).is_some_and(|s| s.off)
+    }
+}
+
+/// A healing stack of three, as a new character carries (START.md 4).
+fn kit() -> ItemSummary {
+    let mut kit = item(7, "kit", &["heals 30, used with F"], &[]);
+    kit.template = "kit".into();
+    kit.components.clear();
+    kit.quantity = 3;
+    kit.cap = 5;
+    kit.what = "kit, a stack".into();
+    kit
 }
 
 #[test]
 fn coin_is_said_in_units_and_never_as_a_row_of_digits() {
-    assert_eq!(coin_words(0), "0 s");
-    assert_eq!(coin_words(-5), "0 s");
-    assert_eq!(coin_words(40), "40 s");
-    assert_eq!(coin_words(100), "1 g");
-    assert_eq!(coin_words(215), "2 g 15 s");
-    assert_eq!(coin_words(10_005), "100 g 5 s");
+    let words = |silver| -> String {
+        let parts: Vec<String> = coin_words(silver).into_iter().map(|(t, _)| t).collect();
+        parts.join(" ")
+    };
+    assert_eq!(words(0), "No coin");
+    assert_eq!(words(-5), "No coin");
+    assert_eq!(words(40), "40 silver");
+    assert_eq!(words(100), "1 gold");
+    assert_eq!(words(215), "2 gold 15 silver");
     // A price ten times another is a digit longer in gold, and the thousands stand apart.
-    assert_eq!(coin_words(12_345_678), "123,456 g 78 s");
-    assert_eq!(coin_words(MAX_PRICE), "100,000,000 g");
-    let colours: Vec<[f32; 4]> = coin_parts(215).into_iter().map(|p| p.1).collect();
+    assert_eq!(words(12_345_678), "123,456 gold 78 silver");
+    assert_eq!(words(MAX_PRICE), "100,000,000 gold");
+    let colours: Vec<[f32; 4]> = coin_words(215).into_iter().map(|p| p.1).collect();
     assert_eq!(colours, [GOLD, SILVER]);
-    // In a row: whole when it fits, else its largest units and a mark that there is
-    // more; never a number cut in the middle, and never longer than the row has room.
-    assert_eq!(coin_row(215, 14), "2 g 15 s");
-    assert_eq!(coin_row(999_999, 14), "9,999 g 99 s");
-    assert_eq!(coin_row(123_456_789, 14), "1,234,567 g+");
-    assert_eq!(coin_row(MAX_PRICE - 1, 14), "99,999,999 g+");
-    assert_eq!(coin_row(MAX_PRICE, 14), "100,000,000 g");
-    for silver in [
-        1,
-        99,
-        100,
-        9_999,
-        10_000,
-        123_456,
-        98_765_432,
-        MAX_PRICE - 1,
-        MAX_PRICE,
-    ] {
-        let row = coin_row(silver, PRICE_CHARS);
-        assert!(row.chars().count() <= PRICE_CHARS, "{silver}: {row}");
-        let whole = coin_words(silver);
-        assert!(
-            row == whole || (row.ends_with('+') && whole.starts_with(row.trim_end_matches('+'))),
-            "{silver}: {row} of {whole}"
-        );
-    }
 }
 
-/// A weapon the build's hands do not hold (ITEMS.md 2): the hub says so in the item's
-/// lines and the screen offers no Wear for it, nor takes it dropped on the weapon slot.
+/// What the inventory says of the things a new character carries (`goods.rs` words them:
+/// its own tests hold every sentence of the content): a stack by its name and how many,
+/// a made thing by its numbers, a part by its material, nothing by its id.
 #[test]
-fn a_weapon_the_build_does_not_hold_is_not_offered_to_wear() {
-    let hub = shop();
-    let mut staff = item(4, "staff", &["blunt +9.0%"], &["core/iron", "frame/oak"]);
-    staff.fits = false;
-    staff
+fn the_things_a_new_character_carries_are_said_in_the_table_s_words() {
+    let sword = item(1, "sword", &["slash +11.0%", "electric +9.5%"], &BEST);
+    assert_eq!(
+        facts(&sword),
+        [
+            "Slash damage +11%",
+            "Electric damage +10%",
+            "Quality 250 of 250"
+        ]
+    );
+    assert_eq!((title(&sword).as_str(), kind(&sword)), ("Sword", "Weapon"));
+    let kit = kit();
+    assert_eq!(title(&kit), "Bandage \u{d7}3");
+    assert_eq!(kind(&kit), "Supplies");
+    assert_eq!(facts(&kit), ["Heals 30 health"]);
+    assert_eq!(carried(&kit).as_deref(), Some("3 of 5 carried"));
+    assert_eq!(carried(&sword), None);
+    let part = item(3, "", &[], &["catalyst/ember"]);
+    assert_eq!(title(&part), "Ember");
+    // A weapon the hub says does not fit: its last line is the hub's sentence for that,
+    // and is not one of the things it does.
+    let mut dagger = item(4, "dagger", &["slash +1.8%"], &["core/tin", "frame/oak"]);
+    dagger.fits = false;
+    dagger
         .does
-        .push("this build's hands are for the sword: not a staff".into());
-    hub.0.borrow_mut().items.push(staff);
+        .push("an FPS build's hands are for a weapon that shoots: not a dagger".into());
+    assert_eq!(facts(&dagger), ["Slash damage +2%", "Quality 250 of 250"]);
+    // A template the table does not know is its id without the underscore, never a key.
+    let odd = item(8, "moon_blade", &[], &BEST);
+    assert_eq!(title(&odd), "moon blade");
+}
+
+/// A weapon these hands cannot use (ITEMS.md 2; a Thief in the First Person style finds
+/// her dagger in the inventory, START.md 4): it is dim in the grid, the lines under it say
+/// why in a whole sentence for this character, Wear is off with that reason, and it can
+/// still be put in storage.
+#[test]
+fn a_weapon_the_hands_cannot_use_says_why_and_is_not_worn() {
+    let hub = shop();
+    let mut dagger = item(4, "dagger", &["slash +1.8%"], &["core/tin", "frame/oak"]);
+    dagger.what = "a weapon, 20 of 250".into();
+    dagger.fits = false;
+    dagger
+        .does
+        .push("an FPS build's hands are for a weapon that shoots: not a dagger".into());
+    hub.0.borrow_mut().items.push(dagger);
     let mut run = Run::new(false);
+    run.hands.style = gm_core::vocab::Mode::Fps;
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
-    assert!(run.offers("Wear"), "the sword is worn as before");
-    run.click(&mut bag, "staff  blunt +9.0%", &hub);
+    assert!(run.on("bag.wear"), "the sword is worn as before");
+    run.click(&mut bag, "#bag.item.dagger", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("this build's hands are for the sword: not a staff"));
-    assert!(!run.offers("Wear") && run.offers("Store"));
+    let why = "First Person has no use for Dagger. It takes bows and guns.";
+    assert!(run.shows(why), "{}", run.st.dump());
+    assert!(!run.shows("FPS") && !run.shows("hands are for"));
+    assert!(run.shows("Slash damage +2%") && run.shows("Quality 20 of 250"));
+    assert!(run.off("bag.wear") && run.on("bag.store"));
+    assert!(run.st.find_id("bag.item.dagger").is_some_and(|s| s.off));
+    let tip = run.tip_of(&mut bag, "bag.wear", &hub).expect("a reason");
+    assert!(tip.starts_with("Wear / First Person has no use"), "{tip}");
+    // In another style the hub refuses a gun and nothing else: the sentence is that one.
+    run.hands.style = gm_core::vocab::Mode::Action;
+    run.look(&mut bag, &hub);
+    assert!(run.shows("A gun is only for the First Person style."));
 }
 
-/// ITEMS.md 2: the equip panel has three slots; a sword dropped on the left hand's is
-/// worn there (`WearIn`), on the right hand's as itself (`Wear`); a cuirass is nothing
-/// to the left hand; and what is worn in each hand sits in its own slot.
-/// The character sheet (EQUIPMENT.md 4.6): `C` opens the equipment with the stats
-/// beside it; `I` brings the bag in beside them, `C` again hides the stats, and the
-/// last panel closed closes the screen.
+/// Every off button of the inventory, the storage, the price and a stall says why
+/// (mockup 15): with the pointer resting on it, a tip of its word and a sentence.
 #[test]
-fn the_sheet_s_panels_toggle_by_their_keys() {
+fn every_off_button_says_why() {
     let hub = shop();
+    hub.0.borrow_mut().items.push(kit());
+    hub.0.borrow_mut().bar = vec![None; 4];
     let mut run = Run::new(false);
-    let mut bag = Bag::sheet(&hub, S, ME, run.t);
-    assert_eq!(bag.name(), "sheet");
-    run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_stats && !bag.show_grid);
-    // `I`: the three do not fit a 1280-wide frame at scale 2 (300 + 200 + 300
-    // units and the gaps), so the frame sets the grid aside again.
-    assert!(bag.toggle_grid());
-    assert!(bag.show_grid);
-    run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_stats && !bag.show_grid);
-    assert_eq!(bag.name(), "sheet");
-    // `C`: the stats go, and the equipment stands alone.
-    assert!(bag.toggle_stats());
-    run.look(&mut bag, &hub);
-    assert!(!bag.show_stats && !bag.show_grid && bag.show_equip);
-    assert_eq!(bag.name(), "equipment");
-    // `I` brings the bag beside it, and the two fit; `O` and `I` close the last two.
-    assert!(bag.toggle_grid());
-    run.look(&mut bag, &hub);
-    assert!(bag.show_grid && bag.show_equip);
-    assert!(bag.toggle_equip());
-    assert!(!bag.toggle_grid(), "nothing is shown: the screen closes");
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    // Every state of the inventory's buttons: a sword, a worn sword, a part, a stack
+    // off the bar, nothing picked, and an answer still waited for.
+    hub.0.borrow_mut().items[1].worn = true;
+    let mut seen_off = std::collections::BTreeSet::new();
+    let picks = [
+        "#bag.item.sword",
+        "#bag.item.sword.2",
+        "#bag.item.catalyst_ember",
+        "#bag.item.kit",
+    ];
+    let mut check = |run: &mut Run, bag: &mut Bag, state: &str| {
+        run.look(bag, &hub);
+        let off: Vec<(String, String)> = run
+            .st
+            .seen
+            .iter()
+            .filter(|s| s.off && s.kind != SeenKind::Row)
+            .map(|s| {
+                (
+                    s.id.as_ref().expect("an id").as_str().to_string(),
+                    s.text.clone(),
+                )
+            })
+            .collect();
+        for (id, words) in off {
+            let tip = run.tip_of(bag, &id, &hub);
+            let tip = tip.unwrap_or_else(|| panic!("{state}: {id} is off and says nothing"));
+            let (word, why) = tip.split_once(" / ").unwrap_or((&tip, ""));
+            assert_eq!(word, words, "{state}: {id}");
+            assert!(why.len() > 12 && why.ends_with('.'), "{state}: {id}: {tip}");
+            seen_off.insert(id);
+        }
+    };
+    for pick in picks {
+        run.click(&mut bag, pick, &hub);
+        check(&mut run, &mut bag, pick);
+    }
+    bag.picked = NONE;
+    check(&mut run, &mut bag, "nothing picked");
+    bag.picked = 0;
+    hub.0.borrow_mut().hold = true;
+    bag.read(&hub, List::Inventory);
+    check(&mut run, &mut bag, "waiting");
+    hub.0.borrow_mut().hold = false;
+    // The storage with nothing picked, the price with none named, a stall with nothing
+    // picked.
+    let mut storage = Bag::inventory(&hub, S, ME, run.t);
+    storage.page = Page::Storage;
+    storage.read(&hub, List::Storage);
+    check(&mut run, &mut storage, "storage");
+    let mut price = Bag::inventory(&hub, S, ME, run.t);
+    price.page = Page::Price;
+    price.selling = Some(1);
+    check(&mut run, &mut price, "price");
+    let mut stall = Bag::stall(&hub, S, ME, 5, "Smith", run.t);
+    check(&mut run, &mut stall, "stall");
+    let all: Vec<&str> = seen_off.iter().map(String::as_str).collect();
+    assert_eq!(
+        all,
+        [
+            "bag.sell",
+            "bag.store",
+            "bag.use",
+            "bag.wear",
+            "price.list_it",
+            "stall.act",
+            "storage.take"
+        ]
+    );
 }
 
+/// The inventory's window closes alone (its button, Escape) and says so; the inventory
+/// stays the keeper of what is worn for my character's window beside it, whose gear
+/// shows the places and takes a thing off by its own button (CLIENT.md 4.5.1).
+#[test]
+fn the_inventory_keeps_the_list_for_the_gear_when_its_window_is_closed() {
+    let hub = shop();
+    {
+        let mut shop = hub.0.borrow_mut();
+        shop.items[0].worn = true;
+        shop.items[0].worn_in = PLACE_WEAPON;
+    }
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    assert_eq!(run.click(&mut bag, "#bag.close", &hub), BagAction::Close);
+    assert!(!bag.show_grid);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.item.sword").is_none());
+    assert!(
+        run.shows("#sheet.place.weapon says \"Sword\""),
+        "{}",
+        run.st.dump()
+    );
+    assert!(run.shows("Main hand") && run.shows("Off hand") && run.shows("Accessory"));
+    // The main hand is the place picked as the tab opens: its thing comes off.
+    assert_eq!(
+        run.click(&mut bag, "#sheet.take_off", &hub),
+        BagAction::TakeOff { item: 1 }
+    );
+    // On its way, the button waits and the place says so.
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#sheet.take_off off") && run.shows(w(W::UiInventoryTakingOff)));
+    hub.0.borrow_mut().items[0].worn = false;
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    run.look(&mut bag, &hub);
+    assert!(run.shows(w(W::UiInventoryTakenOff)), "{}", run.st.dump());
+    // An empty place has nothing to take off, and its button says so.
+    assert!(run.shows("#sheet.take_off off"));
+    assert!(run.shows(w(W::UiGearWearingNothing)));
+    // The gear's own button brings the inventory's window back.
+    assert_eq!(
+        run.click(&mut bag, "#sheet.inventory", &hub),
+        BagAction::None
+    );
+    assert!(bag.show_grid);
+    let escape = run.key(&mut bag, Key::Escape, &hub);
+    assert_eq!(escape, BagAction::Close);
+    assert!(!bag.show_grid, "Escape closed the window on top, not both");
+}
+
+/// ITEMS.md 2: a sword dropped on the left hand's place is worn there (`WearIn`), on the
+/// right hand's as itself (`Wear`); a jerkin is nothing to the left hand; and what is
+/// worn in each hand sits in its own place.
 #[test]
 fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     let hub = shop();
@@ -419,16 +629,19 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     }
     let mut run = Run::new(false);
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
-    // The bag alone has no places (EQUIPMENT.md 4): the equipment beside it has.
+    // The inventory alone has no places (EQUIPMENT.md 4): the gear beside it has.
     run.look(&mut bag, &hub);
-    assert!(!run.offers("weapon") && run.offers("Equipment"));
-    assert_eq!(run.click(&mut bag, "Equipment", &hub), BagAction::None);
+    assert!(run.st.find_id("sheet.place.weapon").is_none() && run.on("bag.gear"));
+    assert_eq!(run.click(&mut bag, "#bag.gear", &hub), BagAction::Gear);
+    run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Gear));
     run.look(&mut bag, &hub);
-    assert!(bag.show_equip && bag.show_grid);
-    assert!(run.offers("weapon") && run.offers("off") && run.offers("armour"));
+    assert!(bag.show_grid);
+    for place in ["weapon", "off", "armour"] {
+        assert!(run.st.find_id(&format!("sheet.place.{place}")).is_some());
+    }
     // The plain sword onto the left hand: worn there, not in its own place.
     assert_eq!(
-        run.drag(&mut bag, "sword  slash +2.0%", "off", &hub),
+        run.drag(&mut bag, "#bag.item.sword.2", "#sheet.place.off", &hub),
         BagAction::WearIn {
             item: 2,
             place: PLACE_OFF
@@ -438,22 +651,22 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
     run.pass(ZONE_GAP + Duration::from_millis(1));
     // The best sword onto the right hand: its own place.
     assert_eq!(
-        run.drag(&mut bag, "sword  slash +11.0%", "weapon", &hub),
+        run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    // A cuirass dropped on the left hand is nothing; on the body it is worn.
+    // A jerkin dropped on the left hand is nothing; on the body it is worn.
     assert_eq!(
-        run.drag(&mut bag, "cuirass  physical -9.9%", "off", &hub),
+        run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.off", &hub),
         BagAction::None
     );
     assert_eq!(
-        run.drag(&mut bag, "cuirass  physical -9.9%", "armour", &hub),
+        run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.armour", &hub),
         BagAction::Wear { item: 9 }
     );
     assert_eq!(bag.worn(&hub, 9, Ok(())), None);
-    // Worn in each hand, each sits in its own slot, said by the slot's name.
+    // Worn in each hand, each sits in its own place and its cell says so.
     {
         let mut shop = hub.0.borrow_mut();
         shop.items[0].worn = true;
@@ -462,62 +675,69 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
         shop.items[1].worn_in = PLACE_OFF;
     }
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
-    bag.show_equip = true;
     run.look(&mut bag, &hub);
-    assert!(run.shows("sword  slash +11.0%  worn") && run.shows("sword  slash +2.0%  worn"));
+    assert!(run.shows("#bag.item.sword says \"Worn\""));
+    assert!(run.shows("#bag.item.sword.2 says \"Worn\""));
     assert!(
-        run.st.seen.iter().any(|s| s.text == "weapon: sword"),
-        "{:?}",
-        run.st.seen
+        run.shows("Weapon \u{b7} Worn: Main hand"),
+        "{}",
+        run.st.dump()
     );
-    assert!(
-        run.st.seen.iter().any(|s| s.text == "off: sword"),
-        "{:?}",
-        run.st.seen
-    );
-    assert!(
-        run.shows("right hand: sword  slash +11.0%") && run.shows("left hand: sword  slash +2.0%")
-    );
-    assert!(run.shows("body: nothing"));
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("Weapon \u{b7} Worn: Off hand"));
+    assert!(run.shows("#sheet.place.weapon says \"Sword\""));
+    assert!(run.shows("#sheet.place.off says \"Sword\""));
 }
 
-/// EQUIPMENT.md 4: the equipment opens alone (`O`), named `equipment` for scripts,
-/// with the places and what is worn; **Bag** opens the grid beside it; a wearable
-/// thing dragged out of the bag opens the equipment when it is hidden; each
-/// panel's Close closes it alone, and the last one closes the screen.
+/// My character's window and the inventory's stand together (CLIENT.md 4.5.1): the
+/// inventory docked at the frame's right edge, the gear's places in sight left of it
+/// (in a frame of 640 dots the window is cut at the inventory's edge); a wearable thing
+/// dragged out of the grid while the gear is not shown asks for it, and lands on its
+/// hand once it is.
 #[test]
-fn the_equipment_stands_alone_or_beside_the_bag() {
+fn the_gear_stands_beside_the_inventory() {
     let hub = shop();
-    let mut run = Run::new(false);
-    let mut bag = Bag::equipment(&hub, S, ME, run.t);
-    assert_eq!(bag.name(), "equipment");
-    run.look(&mut bag, &hub);
-    assert!(run.offers("weapon") && run.offers("off") && run.offers("armour"));
-    assert!(run.shows("right hand: nothing") && !run.offers("items"));
-    assert_eq!(run.click(&mut bag, "Bag", &hub), BagAction::None);
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
     assert_eq!(bag.name(), "inventory");
     run.look(&mut bag, &hub);
-    assert!(run.shows("2 g 15 s") && run.offers("weapon"));
-    // The equipment's Close leaves the bag; the bag's Close ends the screen.
-    assert_eq!(run.click(&mut bag, "Close", &hub), BagAction::None);
-    assert!(bag.show_grid && !bag.show_equip);
-    run.look(&mut bag, &hub);
-    assert!(!run.offers("weapon") && run.offers("Wear"));
-    // A sword dragged out of the bag opens the equipment, and lands on its hand.
+    assert!(run.shows("2 gold 15 silver") && run.st.find_id("sheet.place.weapon").is_some());
+    let docked = run.st.find_id("bag.close").expect("the window").rect;
+    assert!(docked.x + docked.w <= 1280.0 - 2.0 * 10.0);
+    for place in PLACE_NAMES {
+        let at = run
+            .st
+            .find_id(&format!("sheet.place.{place}"))
+            .expect("a place")
+            .rect;
+        assert!(at.x + at.w < docked.x, "{place} is under the inventory");
+    }
+    // What the inventory covers is not there to press.
+    assert!(run.st.find_id("sheet.close").is_none());
     assert_eq!(
-        run.drag(&mut bag, "sword  slash +11.0%", "Storage", &hub),
-        BagAction::None
-    );
-    assert!(bag.show_equip, "the drag opened the equipment");
-    run.look(&mut bag, &hub);
-    assert_eq!(
-        run.drag(&mut bag, "sword  slash +11.0%", "weapon", &hub),
+        run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    assert_eq!(run.click(&mut bag, "Close", &hub), BagAction::None);
-    assert_eq!(run.click(&mut bag, "Close", &hub), BagAction::Close);
+    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
+    run.asked.clear();
+    run.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub);
+    assert!(run.asked.contains(&BagAction::Gear), "{:?}", run.asked);
+    // In a frame wide enough the two stand side by side, whole.
+    let mut wide = Run::beside(Tab::Gear);
+    wide.size = (1920.0, 1080.0);
+    let mut bag = Bag::inventory(&hub, S, ME, wide.t);
+    wide.look(&mut bag, &hub);
+    let docked = wide.st.find_id("bag.close").expect("the window").rect;
+    let close = wide
+        .st
+        .find_id("sheet.close")
+        .expect("the window beside it")
+        .rect;
+    assert!(close.x + close.w < docked.x - 270.0 * 2.0 + 22.0 * 2.0);
 }
 
 #[test]
@@ -529,131 +749,352 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     // Before the hub's answer is taken nothing is said of what is carried: not that it
     // is nothing, and no button acts.
     run.frame(&mut bag, &idle, &hub);
-    assert!(!run.shows("nothing is carried") && !run.offers("Wear"));
+    assert!(!run.shows("You carry nothing") && run.off("bag.wear"));
     run.look(&mut bag, &hub);
-    // The purse in units, each row by the strongest thing the item does, and the one
-    // picked in full: what it is, what it does, what is worn in its place (nothing
-    // yet), what it is made of. All of it the hub's words.
-    assert!(run.shows("2 g 15 s"));
-    assert!(run.shows("sword  slash +11.0%") && run.shows("ember  a catalyst, for crafting"));
-    assert!(run.shows("a weapon, 250 of 250") && run.shows("slash +11.0%  electric +9.5%"));
-    assert!(run.shows("you wear nothing in its place"));
-    assert!(run.shows("of boss scale, dragonbone, thunderstone, whalebone, opal, opal"));
+    // The purse in words, each thing by its name, and the one picked in words: what it
+    // is, where it sits, the table's line about it, what it does. No id of a template.
+    assert!(run.shows("2 gold 15 silver"));
+    assert!(run.shows("#bag.item.sword says \"Sword\""));
+    assert!(run.shows("#bag.item.catalyst_ember says \"Ember\""));
+    assert!(run.shows("Weapon \u{b7} In your inventory"));
+    assert!(run.shows("A one-handed blade. Quick, and it leaves a hand free for a shield."));
+    assert!(
+        run.shows("Slash damage +11% \u{b7} Electric damage +10% \u{b7} Quality 250 of 250"),
+        "{}",
+        run.st.dump()
+    );
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
     assert!(run.st.cut_cells.is_empty(), "{:?}", run.st.cut_cells);
     // Nothing to sell at without a stall here.
-    assert!(!run.offers("Sell") && run.offers("Store"));
-    // Enter is not a way to wear the first row (it is the chat's key a moment before).
-    let enter = UiInput {
-        keys: vec![Key::Enter],
-        ..Default::default()
-    };
-    assert_eq!(run.frame(&mut bag, &enter, &hub), BagAction::None);
+    assert!(run.off("bag.sell") && run.on("bag.store"));
+    // Enter with the keyboard nowhere does nothing (it is the chat's key a moment
+    // before); with the keyboard on the grid it is the picked thing's lead action.
+    assert_eq!(run.key(&mut bag, Key::Enter, &hub), BagAction::None);
 
     // Wear: the zone is asked, not the hub; the screen waits and offers nothing
     // meanwhile; the zone's answer brings the inventory again.
     assert_eq!(
-        run.click(&mut bag, "Wear", &hub),
+        run.click(&mut bag, "#bag.wear", &hub),
         BagAction::Wear { item: 1 }
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("asking the zone"));
-    assert!(!run.offers("Wear") && !run.offers("Store"));
+    assert!(run.off("bag.wear") && run.off("bag.store"));
     // An answer about another item is not this screen's: it is said elsewhere, and
     // the screen goes on waiting.
-    assert!(bag.worn(&hub, 2, Ok(())).is_some());
+    assert_eq!(
+        bag.worn(&hub, 2, Ok(())).as_deref(),
+        Some("What you wear has changed.")
+    );
     run.look(&mut bag, &hub);
-    assert!(run.shows("asking the zone"));
+    assert!(run.off("bag.wear"));
     hub.0.borrow_mut().items[0].worn = true;
+    hub.0.borrow_mut().items[0].worn_in = PLACE_WEAPON;
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("sword  slash +11.0%  worn") && run.shows("done"));
-    // One change a second: the button rests, then is there again. What is worn is
-    // not for sale and not for the storage; it comes off.
+    assert!(run.shows("#bag.item.sword says \"Worn\"") && run.shows("Worn."));
+    assert!(run.shows("Weapon \u{b7} Worn: Main hand"));
+    // What is worn is not for sale and not for the storage; it comes off. Asked inside
+    // the zone's second, the take-off waits its turn: the cell and the lines say so, and
+    // it is sent when the second has passed, once.
     run.keeps = true;
-    assert!(!run.offers("Take off"));
+    assert!(run.on("bag.wear") && run.shows("#bag.wear says \"Take off\""));
+    assert!(run.off("bag.sell") && run.off("bag.store"));
+    run.asked.clear();
+    assert_eq!(run.click(&mut bag, "#bag.wear", &hub), BagAction::None);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#bag.item.sword says \"Taking off...\""));
+    assert!(run.shows("Weapon \u{b7} Taking off...") && run.off("bag.wear"));
+    assert!(run.asked.is_empty(), "{:?}", run.asked);
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(!run.offers("Sell") && !run.offers("Store"));
-    assert_eq!(
-        run.click(&mut bag, "Take off", &hub),
-        BagAction::TakeOff { item: 1 }
-    );
+    assert_eq!(run.asked, [BagAction::TakeOff { item: 1 }]);
     // The zone's refusal is said as the zone said it, and the screen is usable again.
     assert_eq!(
         bag.worn(&hub, 1, Err("not in a fight: wait a moment".into())),
         None
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("not in a fight: wait a moment"));
+    assert!(run.shows("Not in a fight: wait a moment"));
+    assert!(run.shows("Not in a fight: wait a moment") && run.on("bag.wear"));
     // A zone that never answers is not waited for for ever.
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    run.click(&mut bag, "Take off", &hub);
+    run.click(&mut bag, "#bag.wear", &hub);
     run.pass(PATIENCE + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.shows("the zone did not answer: try again"));
+    assert!(run.shows("The game server did not answer. Try again."));
 
-    // The other sword is judged against the one worn; a part is worn nowhere.
-    run.click(&mut bag, "sword  slash +2.0%", &hub);
+    // The other sword is picked: what was said of the first is gone. A part is worn
+    // nowhere.
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("you wear: slash +11.0%  electric +9.5%"));
-    run.click(&mut bag, "ember", &hub);
+    assert!(!run.shows("did not answer") && run.shows("Slash damage +2%"));
+    run.click(&mut bag, "#bag.item.catalyst_ember", &hub);
     run.look(&mut bag, &hub);
-    assert!(!run.offers("Wear"));
-    assert!(run.shows("a catalyst, for crafting") && run.shows("of ember"));
+    assert!(run.off("bag.wear"));
+    assert!(run.shows("Element Stone \u{b7} In your inventory"));
 
     // Into the storage, seen there, and out again.
-    run.click(&mut bag, "Store", &hub);
+    run.click(&mut bag, "#bag.store", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("it is in the storage") && !run.offers("ember"));
+    assert!(run.shows("Stored.") && run.st.find_id("bag.item.catalyst_ember").is_none());
     // What was picked went: nothing is picked now, and nothing acts until the person
     // picks again.
-    assert!(run.shows("pick one to see it") && !run.offers("Store") && !run.offers("Wear"));
-    run.click(&mut bag, "Storage", &hub);
+    assert!(run.off("bag.store") && run.off("bag.wear"));
+    run.click(&mut bag, "#bag.storage", &hub);
     assert_eq!(bag.page, Page::Storage);
     run.look(&mut bag, &hub);
-    assert!(run.shows("ember  a catalyst, for crafting"));
-    run.click(&mut bag, "Take", &hub);
+    assert!(run.shows("#storage.item.catalyst_ember says \"Ember\""));
+    assert!(run.shows("Element Stone \u{b7} In your storage"));
+    run.click(&mut bag, "#storage.take", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("nothing is stored") && run.shows("it is in the inventory"));
-    run.click(&mut bag, "Back", &hub);
+    assert!(run.shows("It is in your inventory.") && run.off("storage.take"));
+    run.click(&mut bag, "#storage.back", &hub);
     assert_eq!(bag.page, Page::Inventory);
 
     // Selling: a price in gold and silver, said back in words before it goes.
-    run.click(&mut bag, "sword  slash +2.0%", &hub);
-    run.click(&mut bag, "Sell", &hub);
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    run.click(&mut bag, "#bag.sell", &hub);
     assert_eq!(bag.page, Page::Price);
     run.look(&mut bag, &hub);
-    assert!(run.shows("name a price") && !run.offers("List it"));
+    assert!(run.shows("Name a price first.") && run.off("price.list_it"));
     assert_eq!(run.st.focus(), Some("price.gold"));
     run.typed(&mut bag, "1", &hub);
     run.typed(&mut bag, "x", &hub);
     // An amount pasted with anything but digits in it is not taken: 12.50 is not 1250.
     run.typed(&mut bag, "2.50", &hub);
-    run.click(&mut bag, "silver", &hub);
+    run.click(&mut bag, "#price.silver", &hub);
     run.typed(&mut bag, "205", &hub);
     run.look(&mut bag, &hub);
     assert!(
-        run.shows("gold: 1") && run.shows("silver: 20"),
+        run.shows("Gold: 1") && run.shows("Silver: 20"),
         "digits only, two of silver"
     );
-    assert!(run.shows("1 g 20 s"));
-    run.click(&mut bag, "List it", &hub);
+    assert!(run.shows("For 1 gold 20 silver"));
+    run.click(&mut bag, "#price.list_it", &hub);
     // The page changes between two frames: the frame that took the answer was still
     // the price's.
     run.look(&mut bag, &hub);
     assert_eq!(bag.page, Page::Inventory);
-    assert!(run.shows("it is in your stall"));
+    assert!(run.shows("It is in your stall."));
     assert!(hub.0.borrow().asked.contains(&PlayerEcon::StallList {
         item: 2,
         price: 120
     }));
     // Escape closes.
-    let escape = UiInput {
-        keys: vec![Key::Escape],
-        ..Default::default()
+    assert_eq!(run.key(&mut bag, Key::Escape, &hub), BagAction::Close);
+}
+
+/// The zone takes one wear a session at a time and one a second (ITEMS.md 5), and a
+/// player drags faster: a helm and then a jerkin, a dagger and then a sword into the same
+/// hand. Nothing is lost and nothing is asked twice: what cannot go yet waits its turn,
+/// is shown as on its way on its cell and in its place, and is sent when the zone would
+/// take it, in the order it was asked.
+#[test]
+fn what_is_asked_faster_than_the_zone_takes_it_waits_its_turn() {
+    let hub = shop();
+    {
+        let mut shop = hub.0.borrow_mut();
+        let mut cuirass = item(9, "cuirass", &["physical -9.9%"], &BEST[..2]);
+        cuirass.place = PLACE_ARMOUR;
+        let mut helm = item(8, "helm", &["physical -3.5%"], &BEST[..2]);
+        helm.place = PLACE_HEAD;
+        shop.items.extend([cuirass, helm]);
+    }
+    let mut run = Run::beside(Tab::Gear);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    // Three drags, one after another, no time between them.
+    let first = run.drag(&mut bag, "#bag.item.helm", "#sheet.place.head", &hub);
+    assert_eq!(first, BagAction::Wear { item: 8 });
+    let second = run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.armour", &hub);
+    let third = run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub);
+    assert_eq!((second, third), (BagAction::None, BagAction::None));
+    // The same thing dragged again is not asked twice.
+    run.drag(&mut bag, "#bag.item.cuirass", "#sheet.place.armour", &hub);
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked, [BagAction::Wear { item: 8 }], "one ask is out");
+    // Each is on its way: its cell says so, its place shows it and says so.
+    for cell in ["helm", "cuirass", "sword"] {
+        assert!(
+            run.shows(&format!("#bag.item.{cell} says \"Wearing...\"")),
+            "{cell}"
+        );
+    }
+    assert!(run.shows("#sheet.place.armour says \"Jerkin\""));
+    assert!(run.shows("#sheet.place.weapon says \"Sword\""));
+    assert!(run.shows(w(W::UiInventoryWearing)));
+    // The zone answers the first; the hub's lists are asked again; inside the zone's
+    // second nothing more is sent.
+    hub.0.borrow_mut().items[4].worn = true;
+    hub.0.borrow_mut().items[4].worn_in = PLACE_HEAD;
+    assert_eq!(bag.worn(&hub, 8, Ok(())), None);
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked.len(), 1);
+    assert!(
+        run.shows("#bag.item.helm says \"Worn\"")
+            && !run.shows("#bag.item.helm says \"Wearing...\"")
+    );
+    // The second passes: the next goes, and only it.
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[1..], [BagAction::Wear { item: 9 }]);
+    // The zone calls it too soon all the same (its clock, not ours): it goes again by
+    // itself after the second, and nothing is said of it.
+    let too_soon = Err("one thing at a time: try again in a moment".to_string());
+    assert_eq!(bag.worn(&hub, 9, too_soon), None);
+    run.look(&mut bag, &hub);
+    assert!(
+        !run.shows("One thing at a time") && run.shows("#bag.item.cuirass says \"Wearing...\"")
+    );
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[2..], [BagAction::Wear { item: 9 }]);
+    // A refusal of the thing itself is said at that thing: it is picked, and the lines
+    // under the grid are its; the line goes on with the next.
+    assert_eq!(
+        bag.worn(&hub, 9, Err("not in a fight: wait a moment".into())),
+        None
+    );
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#bag.item.cuirass picked") && run.shows("Not in a fight: wait a moment"));
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[3..], [BagAction::Wear { item: 1 }]);
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    // Nothing is left to send.
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked.len(), 4);
+
+    // What is not sent yet is dropped when the body dies or the page is left.
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    run.asked.clear();
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    assert_eq!(
+        run.click(&mut bag, "#bag.wear", &hub),
+        BagAction::Wear { item: 2 }
+    );
+    run.click(&mut bag, "#bag.item.cuirass", &hub);
+    assert_eq!(run.click(&mut bag, "#bag.wear", &hub), BagAction::None);
+    bag.drop_unsent();
+    assert_eq!(bag.worn(&hub, 2, Ok(())), None);
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked, [BagAction::Wear { item: 2 }]);
+
+    // The bar the same way: arranged twice while the hub has not answered the first, the
+    // hub is told the last arrangement, once.
+    let hub = shop();
+    hub.0.borrow_mut().items.push(kit());
+    hub.0.borrow_mut().bar = vec![None; 4];
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    hub.0.borrow_mut().hold = true;
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.8", &hub);
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.9", &hub);
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.0", &hub);
+    run.look(&mut bag, &hub);
+    assert!(
+        run.shows("#bag.quick.0 says \"Bandage\""),
+        "shown before the hub has answered"
+    );
+    let held: Vec<_> = hub.0.borrow_mut().held.drain(..).collect();
+    hub.0.borrow_mut().hold = false;
+    for (filler, answer) in held {
+        filler.fill(answer);
+    }
+    run.look(&mut bag, &hub);
+    run.look(&mut bag, &hub);
+    let set: Vec<PlayerEcon> = hub
+        .0
+        .borrow()
+        .asked
+        .iter()
+        .filter(|op| matches!(op, PlayerEcon::SetBar { .. }))
+        .cloned()
+        .collect();
+    let cells = |at: usize| {
+        let mut cells = vec![None; 4];
+        cells[at] = Some("kit".to_string());
+        PlayerEcon::SetBar { cells }
     };
-    assert_eq!(run.frame(&mut bag, &escape, &hub), BagAction::Close);
+    assert_eq!(
+        set,
+        [cells(1), cells(3)],
+        "the first, then the last; never the one between"
+    );
+    assert_eq!(
+        hub.0.borrow().bar,
+        vec![None, None, None, Some("kit".to_string())]
+    );
+}
+
+/// The keyboard reaches the inventory (mockup 15): Tab to the grid, the arrows move the
+/// pick, Enter is the picked thing's lead action (a stack on the bar is used, a thing
+/// that can be worn is worn), and a stack used is counted again by the hub.
+#[test]
+fn the_keyboard_picks_and_enter_is_the_lead_action() {
+    let hub = shop();
+    hub.0.borrow_mut().items.insert(0, kit());
+    hub.0.borrow_mut().bar = vec![None, Some("kit".into()), None, None];
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("Bandage \u{d7}3") && run.shows("Supplies \u{b7} On your bar"));
+    assert!(run.shows("Heals 30 health") && run.shows("3 of 5 carried"));
+    assert!(run.on("bag.use") && run.off("bag.wear"));
+    // (The window's own close button is the first thing Tab comes to.)
+    run.key(&mut bag, Key::Tab, &hub);
+    run.key(&mut bag, Key::Tab, &hub);
+    assert_eq!(run.st.focus(), Some("bag.item"));
+    // Enter on the stack: its cell's key is pressed for it (the second cell here).
+    assert_eq!(
+        run.key(&mut bag, Key::Enter, &hub),
+        BagAction::Use { cell: 1 }
+    );
+    // The zone takes one off it; a moment later the hub is asked how many are left.
+    hub.0.borrow_mut().items[0].quantity = 2;
+    run.look(&mut bag, &hub);
+    assert!(run.shows("Bandage \u{d7}3"));
+    run.pass(Duration::from_secs(3));
+    run.look(&mut bag, &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("Bandage \u{d7}2"), "{}", run.st.dump());
+    // Right: the sword. Enter wears it.
+    run.key(&mut bag, Key::Right, &hub);
+    assert_eq!(bag.picked, 1);
+    assert_eq!(
+        run.key(&mut bag, Key::Enter, &hub),
+        BagAction::Wear { item: 1 }
+    );
+    // The button does what Enter did.
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    assert_eq!(
+        run.click(&mut bag, "#bag.use", &hub),
+        BagAction::Use { cell: 1 }
+    );
+    // Off the bar a stack is not used from here, and the button says what to do.
+    hub.0.borrow_mut().bar = vec![None; 4];
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    assert!(run.off("bag.use") && run.shows("Supplies \u{b7} In your inventory"));
+    let tip = run.tip_of(&mut bag, "bag.use", &hub).expect("a reason");
+    assert!(tip.contains("Drag it onto your bar first."), "{tip}");
+}
+
+/// With nothing carried the window says so in a sentence, and where to get something.
+#[test]
+fn an_empty_inventory_says_where_to_get_something() {
+    let hub = shop();
+    hub.0.borrow_mut().items.clear();
+    hub.0.borrow_mut().coin = 20;
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("You carry nothing yet. The sellers in the Market have"));
+    assert!(run.shows("20 silver") && run.off("bag.wear") && run.off("bag.use"));
+    assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
 }
 
 #[test]
@@ -671,11 +1112,11 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     run.look(&mut bag, &hub);
     hub.0.borrow_mut().listings = vec![ListingSummary {
         id: 72,
-        item: item(12, "sword", &["slash +1.0%"], &["core/tin", "frame/oak"]),
+        item: item(12, "dagger", &["slash +1.0%"], &["core/tin", "frame/oak"]),
         price: 40_000,
     }];
     assert_eq!(
-        run.click(&mut bag, "Buy", &hub),
+        run.click(&mut bag, "#stall.act", &hub),
         BagAction::Buy {
             stall: 5,
             listing: 71,
@@ -688,19 +1129,20 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     );
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.shows("it is no longer for sale here"));
+    assert!(run.shows("It is no longer for sale here"));
     assert!(
-        run.shows("sword  slash +1.0%  400 g"),
-        "the other thing is listed"
+        run.shows("#stall.item.dagger says \"400 gold\""),
+        "the other thing is listed: {}",
+        run.st.dump()
     );
     assert!(
-        run.shows("pick one to see it") && !run.offers("Buy"),
+        run.off("stall.act"),
         "and it is not picked: a second click buys nothing"
     );
     // Picked by the person, it can be bought.
-    run.click(&mut bag, "sword  slash +1.0%", &hub);
+    run.click(&mut bag, "#stall.item.dagger", &hub);
     assert_eq!(
-        run.click(&mut bag, "Buy", &hub),
+        run.click(&mut bag, "#stall.act", &hub),
         BagAction::Buy {
             stall: 5,
             listing: 72,
@@ -713,14 +1155,14 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     let hub = shop();
     let mut run = Run::new(true);
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
-    run.click(&mut bag, "Sell", &hub);
+    run.click(&mut bag, "#bag.sell", &hub);
     assert_eq!(bag.page, Page::Price);
     run.typed(&mut bag, "5", &hub);
     hub.0.borrow_mut().items.remove(0);
-    run.click(&mut bag, "List it", &hub);
+    run.click(&mut bag, "#price.list_it", &hub);
     run.look(&mut bag, &hub);
     assert_eq!(bag.page, Page::Inventory);
-    assert!(run.shows("it is not there any more"));
+    assert!(run.shows("That item is no longer in your inventory."));
     assert!(
         hub.0
             .borrow()
@@ -743,7 +1185,7 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
                 id: 71,
                 item: item(
                     11,
-                    "sword",
+                    "axe",
                     &["slash +3.0%"],
                     &["core/dragonbone", "frame/oak"],
                 ),
@@ -756,7 +1198,7 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
             },
             ListingSummary {
                 id: 73,
-                item: item(13, "sword", &["slash +1.0%"], &["core/tin", "frame/oak"]),
+                item: item(13, "dagger", &["slash +1.0%"], &["core/tin", "frame/oak"]),
                 price: 200,
             },
         ];
@@ -766,22 +1208,27 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     // Before the hub has answered: no "nothing is for sale", no comparison, no Buy.
     let idle = UiInput::default();
     run.frame(&mut bag, &idle, &hub);
-    assert!(!run.shows("nothing is for sale here") && !run.shows("you wear"));
-    assert!(!run.offers("Buy"));
+    assert!(!run.shows("Nothing is for sale here") && !run.shows("You wear"));
+    assert!(run.off("stall.act"));
     run.look(&mut bag, &hub);
-    // Whose it is, what the buyer has, each thing with its price in units, and the one
-    // picked beside what the buyer wears.
-    assert!(run.shows("Smith's stall") && run.shows("you have") && run.shows("2 g 15 s"));
-    assert!(run.shows("sword  slash +11.0%  1 g 20 s"));
-    assert!(run.shows("sword  slash +3.0%  5 s"));
-    assert!(run.shows("you wear: slash +2.0%"));
+    // Whose it is, what the buyer has, each thing with its price, and the one picked
+    // beside what the buyer wears, with its price whole.
+    assert!(run.shows("Smith's stall") && run.shows("You have 2 gold 15 silver"));
+    assert!(run.shows("#stall.item.sword says \"1 gold 20 silver\""));
+    assert!(run.shows("#stall.item.axe says \"5 silver\""));
+    assert!(run.shows("Price: 5 silver"));
+    assert!(
+        run.shows("You wear Sword: Slash damage +2%"),
+        "{}",
+        run.st.dump()
+    );
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
     assert!(run.st.cut_cells.is_empty(), "{:?}", run.st.cut_cells);
 
-    // The second row is bought: the zone is asked, by the listing and at its price.
-    run.click(&mut bag, "sword  slash +11.0%", &hub);
+    // The second thing is bought: the zone is asked, by the listing and at its price.
+    run.click(&mut bag, "#stall.item.sword", &hub);
     assert_eq!(
-        run.click(&mut bag, "Buy", &hub),
+        run.click(&mut bag, "#stall.act", &hub),
         BagAction::Buy {
             stall: 5,
             listing: 72,
@@ -789,9 +1236,9 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
         }
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("asking the keeper") && !run.offers("Buy"));
-    // Meanwhile somebody else bought the first row; nothing on the screen moves until
-    // the zone answers this buy. An answer about another listing is not that answer.
+    assert!(run.off("stall.act"));
+    // Meanwhile somebody else bought the first; nothing on the screen moves until the
+    // zone answers this buy. An answer about another listing is not that answer.
     {
         let mut shop = hub.0.borrow_mut();
         shop.listings.remove(0);
@@ -800,12 +1247,13 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
         shop.coin -= 120;
     }
     let asked = hub.0.borrow().asked.len();
-    assert!(
+    assert_eq!(
         bag.bought(&hub, 71, Err("it is no longer for sale here".into()))
-            .is_some()
+            .as_deref(),
+        Some("An earlier purchase did not go through: it is no longer for sale here")
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("asking the keeper") && run.shows("sword  slash +3.0%  5 s"));
+    assert!(run.off("stall.act") && run.st.find_id("stall.item.axe").is_some());
     assert_eq!(
         hub.0.borrow().asked.len(),
         asked,
@@ -813,18 +1261,19 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     );
     assert_eq!(bag.bought(&hub, 72, Ok(())), None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("bought: it is in the inventory") && run.shows("95 s"));
-    assert!(run.shows("sword  slash +1.0%  2 g") && !run.shows("slash +3.0%"));
+    assert!(run.shows("Bought. It is in your inventory.") && run.shows("You have 95 silver"));
+    assert!(run.shows("#stall.item.dagger says \"2 gold\""));
+    assert!(run.st.find_id("stall.item.axe").is_none());
     // What was bought is gone from the stall: nothing is picked, and Buy is off until
     // the person picks (and the zone's second has passed).
-    assert!(!run.offers("Buy") && run.shows("pick one to see it"));
+    assert!(run.off("stall.act"));
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(!run.offers("Buy"));
-    run.click(&mut bag, "sword  slash +1.0%", &hub);
+    assert!(run.off("stall.act"));
+    run.click(&mut bag, "#stall.item.dagger", &hub);
     // A refusal is said in the zone's words, and the purse and the stall asked again.
     assert_eq!(
-        run.click(&mut bag, "Buy", &hub),
+        run.click(&mut bag, "#stall.act", &hub),
         BagAction::Buy {
             stall: 5,
             listing: 73,
@@ -833,24 +1282,31 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     );
     assert_eq!(bag.bought(&hub, 73, Err("not enough coin".into())), None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("not enough coin") && run.shows("sword  slash +1.0%  2 g"));
+    assert!(
+        run.shows("Not enough coin. It costs 2 gold and you have 95 silver."),
+        "{}",
+        run.st.dump()
+    );
+    assert!(run.st.find_id("stall.item.dagger").is_some());
     // A zone that drops the request is not waited for for ever.
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    run.click(&mut bag, "Buy", &hub);
+    run.click(&mut bag, "#stall.act", &hub);
     run.pass(PATIENCE + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.shows("the keeper did not answer: try again"));
+    assert!(run.shows("The game server did not answer. Try again."));
 
     // The purchase went through and the lists could not be asked for again: the
-    // purchase is what is said, the lists are called old, and nothing acts on them.
+    // purchase is what is said, the lists are called out of date, and nothing acts.
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    run.click(&mut bag, "Buy", &hub);
+    run.click(&mut bag, "#stall.act", &hub);
     hub.0.borrow_mut().deaf = Some(HubError::Busy);
     assert_eq!(bag.bought(&hub, 73, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.shows("bought: it is in the inventory. This may be old: close it and look again"));
-    assert!(!run.offers("Buy"));
+    assert!(run.shows(
+        "Bought. It is in your inventory. This may be out of date. Close it and open it again."
+    ));
+    assert!(run.off("stall.act"));
     hub.0.borrow_mut().deaf = None;
 
     // At one's own stall the same screen takes things back instead.
@@ -858,10 +1314,10 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     let mut run = Run::new(true);
     let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", run.t);
     run.look(&mut bag, &hub);
-    assert!(run.shows("your stall") && !run.offers("Buy"));
-    assert_eq!(run.click(&mut bag, "Take back", &hub), BagAction::None);
+    assert!(run.shows("Your stall") && run.shows("#stall.act says \"Take back\""));
+    assert_eq!(run.click(&mut bag, "#stall.act", &hub), BagAction::None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("it is back in the inventory") && run.shows("nothing is for sale here"));
+    assert!(run.shows("It is back in your inventory."));
     assert!(
         hub.0
             .borrow()
@@ -872,12 +1328,8 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     hub.0.borrow_mut().closed = true;
     let mut bag = Bag::stall(&hub, S, ME, 5, "Smith", run.t);
     run.look(&mut bag, &hub);
-    assert!(run.shows("this stall has closed"));
-    let escape = UiInput {
-        keys: vec![Key::Escape],
-        ..Default::default()
-    };
-    assert_eq!(run.frame(&mut bag, &escape, &hub), BagAction::Close);
+    assert!(run.shows("This stall has closed."));
+    assert_eq!(run.key(&mut bag, Key::Escape, &hub), BagAction::Close);
 }
 
 #[test]
@@ -890,27 +1342,28 @@ fn refusals_and_late_answers_leave_the_screen_true() {
     run.look(&mut bag, &hub);
     let gone = hub.0.borrow_mut().items.remove(0);
     hub.0.borrow_mut().stored.push(gone);
-    run.click(&mut bag, "Store", &hub);
+    run.click(&mut bag, "#bag.store", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("it is not there any more") && !run.shows("log in again"));
-    assert!(!run.shows("sword  slash +11.0%") && run.shows("pick one to see it"));
+    assert!(run.shows("That item is no longer in your inventory.") && !run.shows("Log in again"));
+    assert!(run.st.find_id("bag.item.sword.2").is_none() && run.off("bag.store"));
     // The same from the storage: a Take of what is no longer stored asks the storage
     // again.
-    run.click(&mut bag, "Storage", &hub);
+    run.click(&mut bag, "#bag.storage", &hub);
     run.look(&mut bag, &hub);
     let back = hub.0.borrow_mut().stored.remove(0);
     hub.0.borrow_mut().items.push(back);
-    run.click(&mut bag, "Take", &hub);
+    run.click(&mut bag, "#storage.take", &hub);
     run.look(&mut bag, &hub);
-    assert!(run.shows("it is not there any more") && run.shows("nothing is stored"));
+    assert!(run.shows("That item is no longer in your inventory."));
+    assert!(run.st.find_id("storage.item.sword").is_none());
 
     // A session that ended is said as that, when a list is refused for it.
     hub.0.borrow_mut().deaf = Some(HubError::Unauthorized);
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
-    assert!(run.shows("the session has ended: leave and log in again"));
+    assert!(run.shows("You were logged out. Log in again."));
     assert!(
-        !run.shows("nothing is carried"),
+        !run.shows("You carry nothing"),
         "nothing was said of what is carried"
     );
     hub.0.borrow_mut().deaf = None;
@@ -922,128 +1375,139 @@ fn refusals_and_late_answers_leave_the_screen_true() {
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
     hub.0.borrow_mut().hold = true;
-    run.click(&mut bag, "Storage", &hub);
+    run.click(&mut bag, "#bag.storage", &hub);
     let empty = hub.0.borrow_mut().held.remove(0);
     hub.0.borrow_mut().hold = false;
     let moved = hub.0.borrow_mut().items.remove(2);
     hub.0.borrow_mut().stored.push(moved);
     bag.read(&hub, List::Storage);
     run.look(&mut bag, &hub);
-    assert!(run.shows("ember  a catalyst, for crafting"));
+    assert!(run.st.find_id("storage.item.catalyst_ember").is_some());
     empty.0.fill(empty.1);
     run.look(&mut bag, &hub);
     assert!(
-        run.shows("ember  a catalyst, for crafting") && !run.shows("nothing is stored"),
+        run.st.find_id("storage.item.catalyst_ember").is_some() && !run.shows("Nothing is stored"),
         "an older answer is not what is"
     );
 }
 
+/// The longest things these screens are ever given, on every page, at every size
+/// (`ui::tests::SIZES`), laid out with the bundle's own faces and pieces: everything
+/// inside its window and the frame, no id twice, nothing cut, every text at 4.5 to 1
+/// against what is under it (`tidy` on the bundle holds a screen to all of it).
 #[test]
 fn every_page_is_whole_at_every_size() {
     for size in SIZES {
         let hub = shop();
-        {
-            // The longest things these screens are ever given.
+        let crossbow = {
             let mut shop = hub.0.borrow_mut();
             shop.coin = MAX_PRICE;
-            let mut robe = item(
+            let mut crossbow = item(
                 4,
                 "crossbow",
                 &["electric -11.1%", "other elements -9.9%"],
                 &BEST,
             );
-            robe.what = "an armour, 250 of 250".into();
-            shop.items.push(robe.clone());
+            crossbow.what = "an armour, 250 of 250".into();
+            crossbow.fits = false;
+            crossbow.does.push("a crossbow is a firearm".into());
+            shop.items.push(crossbow.clone());
             shop.items[1].worn = true;
             shop.items[1].does = vec!["slash +11.0%".into(), "air +9.5%".into()];
-            // A part of the layer and the material with the longest names.
+            // A part of the layer and the material with the longest names, and a stack
+            // on the bar.
             shop.items[2] = item(3, "", &[], &["catalyst/thunderstone"]);
+            shop.items.push(kit());
+            shop.bar = vec![Some("kit".into()), Some("ball".into()), None, None];
             shop.stored = shop.items.clone();
             shop.listings = (0..12)
                 .map(|i| ListingSummary {
                     id: i,
                     item: if i % 2 == 0 {
-                        robe.clone()
+                        crossbow.clone()
                     } else {
                         item(30 + i, "", &[], &["catalyst/thunderstone"])
                     },
                     price: [MAX_PRICE - 1, 9_999_999, 12_345_678, 21_540][i as usize % 4],
                 })
                 .collect();
-        }
+            crossbow
+        };
         let t = Instant::now();
         let mut st = UiState::default();
         let mut pages = vec![
-            Bag::inventory(&hub, S, ME, t),
-            Bag::stall(&hub, S, ME, 5, "Smith", t),
+            (Bag::inventory(&hub, S, ME, t), true),
+            (Bag::stall(&hub, S, ME, 5, "Smith", t), true),
         ];
-        pages[0].picked = 3;
+        pages[0].0.picked = 3;
         let mut storage = Bag::inventory(&hub, S, ME, t);
         storage.page = Page::Storage;
         storage.read(&hub, List::Storage);
         let mut price = Bag::inventory(&hub, S, ME, t);
         price.page = Page::Price;
-        price.selling = Some(4);
+        price.selling = Some(crossbow.id);
         price.price = ["99999999".into(), "99".into()];
-        pages.extend([storage, price]);
-        // The equipment alone, and both panels side by side (EQUIPMENT.md 4), with
-        // the ribbon as long as a class line gets.
-        let mut both = Bag::inventory(&hub, S, ME, t);
-        both.show_equip = true;
-        // And the character sheet (EQUIPMENT.md 4.6): the stats beside the
-        // equipment, alone and with the bag too, with the longest rows there are.
-        let mut three = Bag::sheet(&hub, S, ME, t);
-        three.show_grid = true;
-        pages.extend([
-            Bag::equipment(&hub, S, ME, t),
-            both,
-            Bag::sheet(&hub, S, ME, t),
-            three,
-        ]);
-        let stats: Vec<(String, String)> = {
-            let pack = gm_core::sim::test_content::pack(gm_core::tick::TickRate::TOWN);
-            let b = &pack.builds[0].build;
-            let mut d = b.derived_in(&pack);
-            d.stamina_regen = 10.0;
-            d.rest_focus = 10.0;
-            d.max_speed = 1000.0;
-            crate::character::stat_rows(b, &d)
-        };
+        pages.extend([(storage, true), (price, true)]);
         // The stall as its keeper sees it (the answer is made when it is asked for),
         // and one whose keeper's name is as long as a name gets.
         hub.0.borrow_mut().mine = true;
-        pages.push(Bag::stall(&hub, S, ME, 5, "Smith", t));
+        pages.push((Bag::stall(&hub, S, ME, 5, "Smith", t), true));
         hub.0.borrow_mut().mine = false;
         hub.0.borrow_mut().closed = true;
-        pages.push(Bag::stall(&hub, S, ME, 5, "A name of twenty-four b.", t));
+        pages.push((
+            Bag::stall(&hub, S, ME, 5, "A name of twenty-four b.", t),
+            true,
+        ));
         hub.0.borrow_mut().closed = false;
-        // The longest things these screens say under their lists.
+        // The longest things these screens say in answer.
         let notices = [
-            "one thing at a time: try again in a moment",
-            "you are between zones: try again in a moment",
-            "the session has ended: leave and log in again",
-            "the hub could not be asked: try again",
+            "Your inventory is full. Put something in storage or sell it first.",
+            "You sell from your own stall in the Market. Open one there first.",
+            "You were logged out. Log in again.",
+            "The game server had a problem. Try again in a moment.",
         ];
-        for (n, bag) in pages.iter_mut().enumerate() {
+        for (n, (bag, _)) in pages.iter_mut().enumerate() {
             // Three times: the first frame is drawn before the hub's answers are
-            // taken, the last with a notice and with a list called old.
+            // taken, the last with a notice and with a list called out of date.
             for round in 0..3 {
                 if round == 2 {
                     bag.say(notices[n % notices.len()], true);
                     bag.old[0] = true;
                 }
-                let mut canvas = Recorder::new(size.0, size.1);
+                let mut canvas = Recorder::with_bundle(size.0, size.1);
                 let input = UiInput::default();
                 let mut ui = Ui::begin(&mut canvas, &mut st, &input, bag.name(), PANEL_UNITS);
-                let wearer = Wearer {
-                    name: "A name of twenty-four b.",
-                    ribbon: "Custom (a Frostweaver)  |  infiltrator in leather",
-                    class: "Custom (a Frostweaver)",
-                    stats: &stats,
+                // A phone's frame is a finger's: no key is drawn there.
+                ui.touch = size == (1560.0, 720.0);
+                let hands = Hands {
+                    style: gm_core::vocab::Mode::Fps,
+                    ..Hands::default()
                 };
-                bag.frame_with(&mut ui, &hub, true, t, ItemLooks::default(), wearer);
+                let looks = ItemLooks::default();
+                let mut alone = |_: &mut Ui<'_, Recorder>, _: GearFacts<'_>, _: Option<f32>| {
+                    GearEvents::default()
+                };
+                bag.frame_with(&mut ui, &hub, true, t, looks, hands, &mut alone);
                 ui.end();
                 tidy(&canvas, &st, PANEL_UNITS);
+                // Every window fits 620 by 352 dots (the interface plan, 3.1), and a
+                // page's stands ten dots from the frame's right edge.
+                {
+                    let scale = ui::scale_for(size, PANEL_UNITS, 0);
+                    let window = canvas.grounds.first().expect("a window");
+                    assert!(
+                        window.h <= 352.0 * scale && window.w <= 620.0 * scale,
+                        "{} at {size:?}: a window of {} by {} dots",
+                        bag.name(),
+                        window.w / scale,
+                        window.h / scale
+                    );
+                    assert_eq!(window.x + window.w, size.0 - 10.0 * scale);
+                    if std::env::var_os("GM_PRINT_WINDOWS").is_some() && round == 1 {
+                        let dots = (window.w / scale, window.h / scale);
+                        eprintln!("{} at {size:?}: {dots:?} dots", bag.name());
+                    }
+                }
                 assert!(
                     st.clipped.is_empty() && st.cut_cells.is_empty(),
                     "{} at {size:?}, round {round}: cut {:?} {:?}",
@@ -1056,49 +1520,94 @@ fn every_page_is_whole_at_every_size() {
     }
 }
 
-/// The item bar in the inventory (LOOK.md 3.2, ITEMS.md 4): four slots under the
-/// grid with the cells' stacks and keys; a stack dragged onto one sets it and the hub
-/// is told; two cells dragged onto each other swap; a cell dragged into the grid
+/// My character's window beside the inventory's, every tab at every size, with the
+/// bundle's faces: whole where the frame holds both, cut clean at the inventory's edge
+/// where it does not; no id twice, nothing outside its window, every text readable.
+#[test]
+fn the_window_and_the_inventory_are_whole_together_at_every_size() {
+    for size in SIZES {
+        for tab in [Tab::Me, Tab::Gear, Tab::Skills, Tab::Journey] {
+            let hub = shop();
+            {
+                let mut shop = hub.0.borrow_mut();
+                shop.items[0].worn = true;
+                shop.items[0].worn_in = PLACE_WEAPON;
+                shop.items.push(kit());
+            }
+            let t = Instant::now();
+            let mut st = UiState::default();
+            let mut bag = Bag::inventory(&hub, S, ME, t);
+            let mut bench = Bench::new(Scene::of("elder"), tab);
+            for round in 0..3 {
+                if round == 2 {
+                    bag.say(w(W::UiInventoryWornFirst), true);
+                }
+                let mut canvas = Recorder::with_bundle(size.0, size.1);
+                let input = UiInput::default();
+                let need = crate::character::WIDE;
+                let mut ui = Ui::begin(&mut canvas, &mut st, &input, "character", need);
+                ui.touch = size == (1560.0, 720.0);
+                ui.fit_window(need, crate::character::HIGH);
+                let looks = ItemLooks::default();
+                let mut beside = |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock| {
+                    bench.beside(ui, gear, dock)
+                };
+                bag.frame_with(&mut ui, &hub, true, t, looks, Hands::default(), &mut beside);
+                ui.end();
+                tidy(&canvas, &st, need);
+                assert!(
+                    st.clipped.is_empty() && st.cut_cells.is_empty(),
+                    "{tab:?} at {size:?}, round {round}: cut {:?} {:?}",
+                    st.clipped,
+                    st.cut_cells
+                );
+            }
+        }
+    }
+}
+
+/// The bar in the inventory (LOOK.md 3.2, ITEMS.md 4): four cells beside the grid's
+/// foot with the stacks set on them and their keys; a stack dragged onto one sets it and
+/// the hub is told; two cells dragged onto each other swap; a cell dragged into the grid
 /// empties; gear is not a stack and sets nothing.
 #[test]
 fn a_stack_is_set_on_the_bar_by_a_drag_and_the_hub_keeps_it() {
     let hub = shop();
     {
         let mut shop = hub.0.borrow_mut();
-        let mut kit = item(7, "kit", &["heals 30, used with F"], &[]);
-        kit.template = "kit".into();
-        kit.components.clear();
-        kit.quantity = 3;
-        kit.cap = 5;
-        kit.what = "kit ×3 of 5".into();
-        shop.items.push(kit);
+        shop.items.push(kit());
         shop.bar = vec![None, None, None, None];
     }
     let mut run = Run::new(false);
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
-    assert!(
-        run.offers("bar F") && run.offers("bar 8") && run.offers("bar 9") && run.offers("bar 0")
-    );
+    for key in ["f", "8", "9", "0"] {
+        assert!(run.st.find_id(&format!("bag.quick.{key}")).is_some());
+        // Each cell's key is drawn as a cap, from the action map.
+        assert!(run.shows(&key.to_uppercase()), "the cap of {key}");
+    }
     assert_eq!(bag.bar().map(<[_]>::len), Some(4));
-    // The kit onto the second cell: the hub is told, and the row shows it there.
+    // The stack onto the second cell: the hub is told, and the row shows it there.
     assert_eq!(
-        run.drag(&mut bag, "kit ×3  heals 30, used with F", "bar 8", &hub),
+        run.drag(&mut bag, "#bag.item.kit", "#bag.quick.8", &hub),
         BagAction::None
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("the bar is set"), "{:?}", bag.notice);
+    assert!(run.shows("The bar is set."), "{:?}", bag.notice);
     assert_eq!(
         hub.0.borrow().bar,
         vec![None, Some("kit".to_string()), None, None]
     );
     assert_eq!(bag.bar(), Some(hub.0.borrow().bar.as_slice()));
+    assert!(run.shows("#bag.quick.8 says \"Bandage\""));
+    // The cell says how many, as the hotbar's does.
+    assert!(run.shows("\u{d7}3"), "{}", run.st.dump());
     // A sword is gear, not a stack: dropped on a cell it sets nothing.
-    run.drag(&mut bag, "sword  slash +11.0%", "bar 9", &hub);
+    run.drag(&mut bag, "#bag.item.sword", "#bag.quick.9", &hub);
     run.look(&mut bag, &hub);
     assert_eq!(hub.0.borrow().bar[2], None);
     // The cell onto the first: swapped, under F.
-    run.drag(&mut bag, "bar 8", "bar F", &hub);
+    run.drag(&mut bag, "#bag.quick.8", "#bag.quick.f", &hub);
     run.look(&mut bag, &hub);
     assert_eq!(
         hub.0.borrow().bar,
@@ -1106,15 +1615,78 @@ fn a_stack_is_set_on_the_bar_by_a_drag_and_the_hub_keeps_it() {
     );
     // The stack from the grid onto another cell while it sits on F: it moves (a kind
     // sits on one cell).
-    run.drag(&mut bag, "kit ×3  heals 30, used with F", "bar 0", &hub);
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.0", &hub);
     run.look(&mut bag, &hub);
     assert_eq!(
         hub.0.borrow().bar,
         vec![None, None, None, Some("kit".to_string())]
     );
     // The cell into the grid: empty again.
-    run.drag(&mut bag, "bar 0", "sword  slash +11.0%", &hub);
+    run.drag(&mut bag, "#bag.quick.0", "#bag.item.sword", &hub);
     run.look(&mut bag, &hub);
     assert_eq!(hub.0.borrow().bar, vec![None, None, None, None]);
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
+}
+
+/// Every thing a player can hold has a picture of its own in the cell the inventory draws:
+/// every template of the content (gear and what stacks) and every material, by the key
+/// the committed bundle's manifest gives it, found in the bundle's atlas or its icon
+/// sheet. On a screen the glyph of its kind stands in for a missing picture
+/// (`ItemLooks::icon`); a thing that would need it fails here, not before a player's eyes.
+/// (Until 2026-12-24 a stack was asked for its first material's picture, has no
+/// material, and was drawn as the letters `ki`.)
+#[test]
+fn every_thing_the_content_defines_has_its_picture_in_a_cell() {
+    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+    let read = |file: &str| {
+        std::fs::read(format!("{assets}/built/content/{file}"))
+            .unwrap_or_else(|e| panic!("{file}: {e}"))
+    };
+    let content = std::path::PathBuf::from(format!("{assets}/content"));
+    let items = gm_content::items::load_items(&content).expect("the items");
+    let manifest =
+        gm_model::manifest::Manifest::decode(&read("manifest.gmc")).expect("the manifest");
+    let atlas = gm_model::atlas::Atlas::decode(&read("ui.gma")).expect("the atlas");
+    let sheet = gm_model::atlas::Atlas::decode(&read("icons.gma")).expect("the icon sheet");
+    let looks = ItemLooks {
+        manifest: Some(&manifest),
+    };
+    let mut lacking = Vec::new();
+    let mut seen = 0;
+    let mut check = |what: &str, thing: &ItemSummary| {
+        seen += 1;
+        let key = looks.slot(thing).icon.unwrap_or_default();
+        if key == "kind/item" || (atlas.icon(&key).is_none() && sheet.icon(&key).is_none()) {
+            lacking.push(format!("{what} ({key})"));
+        }
+    };
+    for template in items.template_ids() {
+        let mut thing = item(1, &template, &[], &["core/iron", "frame/oak"]);
+        if let Some((cap, _)) = items.stack(&template) {
+            thing.components.clear();
+            thing.place = PLACE_NONE;
+            (thing.quantity, thing.cap) = (1, cap);
+        }
+        check(&template, &thing);
+    }
+    for (material, _) in items.wares() {
+        check(material, &item(2, "", &[], &[material]));
+    }
+    assert!(seen > 50, "{seen} things");
+    // The six the bundle has no picture for on 2026-12-24 (two armours and the two
+    // accessories have no model to bake one from; two kinds of shot are not painted): the
+    // glyph of their kind is what a player sees. This list only shrinks: a thing that
+    // gets its picture must leave it, and no other may lack one.
+    const NO_PICTURE_YET: [&str; 6] = [
+        "mail_shirt (kind/item)",
+        "plate (kind/item)",
+        "ring (kind/item)",
+        "cape (kind/item)",
+        "pistol_round (kind/item)",
+        "carbine_round (kind/item)",
+    ];
+    assert_eq!(
+        lacking, NO_PICTURE_YET,
+        "the things without a picture of their own in the bundle"
+    );
 }

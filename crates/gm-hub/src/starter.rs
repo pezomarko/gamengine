@@ -14,7 +14,7 @@ use tracing::{info, warn};
 
 use crate::economy::{
     Component, EconError, Economy, Holding, Tx, character_holder, check_parts, create_item_n, fits,
-    has_room, internal, lock_holders, material_layer, move_coin, singleton,
+    has_room, internal, lock_holders, material_layer, move_coin, recount_offers, singleton,
 };
 use crate::hub::{HubConfig, firearm_props, shooter_props};
 
@@ -274,7 +274,7 @@ impl Economy {
             .ok_or_else(|| EconError::Invalid(format!("{template:?} is not a stack")))?;
         let there: Option<(i64, i32)> = sqlx::query_as(
             "select id, quantity from items where holder_id = $1 and template = $2 \
-             order by id limit 1 for update",
+             order by id limit 1",
         )
         .bind(inv)
         .bind(template)
@@ -286,6 +286,8 @@ impl Economy {
         if more == 0 {
             return Ok(());
         }
+        // Before the row's lock: trades before items (`recount_offers`).
+        recount_offers(tx, &[inv], template).await?;
         let item = match there {
             Some((id, _)) => {
                 sqlx::query("update items set quantity = quantity + $2 where id = $1")

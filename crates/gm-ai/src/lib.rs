@@ -34,5 +34,5 @@ pub use director::{
 pub use fighter::{Engage, Fighter};
 pub use kit::{KitPlan, Role, Use};
 pub use nav::{NavGrid, Navigator};
-pub use raider::{Mate, Raider, Request, objectives};
+pub use raider::{Manner, Mate, Raider, Request, objectives};
 pub use sense::{AreaSight, Body, Senses};

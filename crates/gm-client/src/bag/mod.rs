@@ -15,15 +15,17 @@
 //!   an empty list.
 
 use crate::id;
+use gm_words::{W, say, w};
+
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
-    CharacterId, HubError, ItemSummary, ListingSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD,
-    PLACE_LEGS, PLACE_NAMES, PLACE_NONE, PLACE_OFF, PLACE_WEAPON, SessionId, place_index,
+    CharacterId, HubError, ItemSummary, ListingSummary, PLACE_NAMES, PLACE_NONE, PLACE_OFF,
+    SessionId, place_index,
 };
 use web_time::{Duration, Instant};
 
-use crate::font::ADVANCE;
-use crate::front::PANEL_UNITS;
+use crate::character::{GearEvents, GearFacts};
+use crate::goods::{self, carried, compared, facts, fit, item_name, kind, line, slot_name, title};
 use crate::hub::{Answer, HubApi, Pending, RpcError};
 use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
@@ -31,8 +33,12 @@ mod items;
 pub use items::*;
 mod asks;
 mod inventory;
+mod pack;
+pub use pack::Hands;
 mod stall;
 mod storage;
+mod wants;
+use wants::{Want, Wants};
 
 /// A colour for each unit of coin (ECONOMY.md 2: silver and gold, nothing smaller).
 pub const GOLD: [f32; 4] = crate::ui::palette::GOLD;
@@ -51,30 +57,10 @@ const STALL_SLOTS: usize = 12;
 /// answers is given up after `PATIENCE`.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
 const PATIENCE: Duration = Duration::from_secs(12);
-/// What a row has room for of a price: the units that do not fit are in the line under
-/// the list, and the row says that there are more.
-const PRICE_CHARS: usize = 14;
-/// The two panels of the inventory, in units (EQUIPMENT.md 4): the bag, and the
-/// equipment with the body between two columns of places, `EQUIP_ROWS` slots tall.
-pub const BAG_UNITS: f32 = 300.0;
-pub const EQUIP_UNITS: f32 = 300.0;
-/// The character sheet's stats panel (EQUIPMENT.md 4.6), beside the equipment.
-pub const STATS_UNITS: f32 = 200.0;
-const EQUIP_ROWS: f32 = 6.0;
-
-/// Who wears it (EQUIPMENT.md 4.1): the name over the body, the class line under it
-/// (`front::short_ribbon`) and the class alone for a panel the line does not fit,
-/// from the character being played; empty where nothing is known.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Wearer<'a> {
-    pub name: &'a str,
-    pub ribbon: &'a str,
-    pub class: &'a str,
-    /// The character sheet's rows (EQUIPMENT.md 4.6): name and value, the attributes
-    /// then everything they come to, as `character::stat_rows` lists them; empty where
-    /// nothing is known.
-    pub stats: &'a [(String, String)],
-}
+/// What stands beside the inventory's window (`Bag::frame_with`): drawn with what the
+/// inventory knows of the gear and the left edge of its window when that is up.
+pub type Beside<'b, C> =
+    &'b mut dyn FnMut(&mut Ui<'_, C>, GearFacts<'_>, Option<f32>) -> GearEvents;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -119,6 +105,13 @@ pub enum BagAction {
     TakeOff {
         item: i64,
     },
+    /// Use one of the stack on this cell of the bar (0-based), as its key does.
+    Use {
+        cell: usize,
+    },
+    /// Show what is worn: my character's window on its gear (the inventory's own
+    /// button, and a wearable thing dragged out of the grid).
+    Gear,
 }
 
 /// The three lists the hub is asked for.
@@ -198,12 +191,10 @@ impl Asked {
 
 pub struct Bag {
     pub page: Page,
-    /// The inventory's two panels (EQUIPMENT.md 4): the bag's grid and the equipment,
-    /// each shown or hidden on its own; neither shown, the screen closes.
+    /// The inventory's own window is shown. Hidden, the inventory still keeps the hub's
+    /// list for my character's window, which stands beside it (CLIENT.md 4.5): whoever
+    /// holds the two decides when neither is up.
     pub show_grid: bool,
-    pub show_equip: bool,
-    /// The character sheet's stats (EQUIPMENT.md 4.6), a third panel beside the equipment.
-    pub show_stats: bool,
     session: SessionId,
     character: CharacterId,
     /// `None` until the hub has said.
@@ -237,6 +228,15 @@ pub struct Bag {
     /// sets it, a cell dragged into the grid empties it, two cells swap.
     bar: Option<Vec<Option<String>>>,
     bar_filled: u32,
+    /// Whose keys and hands (`Wearer::hands`), as the last frame was told.
+    hands: Hands,
+    /// The wears and take-offs asked for faster than the zone takes them (`wants.rs`).
+    wants: Wants,
+    /// The bar's cells as last arranged, while the hub could not be told yet.
+    bar_wanted: Option<Vec<Option<String>>>,
+    /// A stack was used from here: the inventory is asked for again at this time, when
+    /// the zone has had the time to take one off it.
+    look_again: Option<Instant>,
 }
 
 impl Bag {
@@ -244,8 +244,6 @@ impl Bag {
         Bag {
             page,
             show_grid: true,
-            show_equip: false,
-            show_stats: false,
             session,
             character,
             coin: None,
@@ -267,6 +265,10 @@ impl Bag {
             now,
             bar: None,
             bar_filled: 0,
+            hands: Hands::default(),
+            wants: Wants::default(),
+            bar_wanted: None,
+            look_again: None,
         }
     }
 
@@ -288,66 +290,19 @@ impl Bag {
         bag
     }
 
-    /// The equipment of the character being played, alone (EQUIPMENT.md 4): the same
-    /// screen with the bag's grid hidden.
-    pub fn equipment(
-        hub: &dyn HubApi,
-        session: SessionId,
-        character: CharacterId,
-        now: Instant,
-    ) -> Bag {
-        let mut bag = Bag::inventory(hub, session, character, now);
-        bag.show_grid = false;
-        bag.show_equip = true;
-        bag
-    }
-
-    /// The character sheet (EQUIPMENT.md 4.6): the equipment with every stat beside it,
-    /// the bag's grid hidden.
-    pub fn sheet(
-        hub: &dyn HubApi,
-        session: SessionId,
-        character: CharacterId,
-        now: Instant,
-    ) -> Bag {
-        let mut bag = Bag::equipment(hub, session, character, now);
-        bag.show_stats = true;
-        bag
-    }
-
-    /// The name a UI script waits for (CLIENT.md 9): the page's, `sheet` for the
-    /// inventory with the stats up and the bag's grid hidden, else `equipment` for the
-    /// inventory with the grid hidden.
+    /// The name a UI script waits for (CLIENT.md 9): the page's.
     pub fn name(&self) -> &'static str {
-        match self.page {
-            Page::Inventory if !self.show_grid && self.show_stats => "sheet",
-            Page::Inventory if !self.show_grid => "equipment",
-            page => page.name(),
+        self.page.name()
+    }
+
+    /// The list is to be asked for again: what is worn changed without this screen
+    /// asking (a change of control style puts other things in the hands, MATRIX.md 25.2).
+    /// (Not while this screen waits for the zone's word on a wear of its own, or for
+    /// the hub's on a list: then it asks again by itself.)
+    pub fn look_again(&mut self) {
+        if !self.wearing.waiting() && self.asks.is_empty() {
+            self.look_again = Some(self.now);
         }
-    }
-
-    /// Something is still shown: the screen stays.
-    fn shows(&self) -> bool {
-        self.show_grid || self.show_equip || self.show_stats
-    }
-
-    /// `C` while the inventory is up: the stats shown or hidden; as `toggle_grid`.
-    pub fn toggle_stats(&mut self) -> bool {
-        self.show_stats = !self.show_stats;
-        self.shows()
-    }
-
-    /// `I` while the inventory is up: the bag's grid shown or hidden. `false`: nothing
-    /// is shown any more, and the screen should close.
-    pub fn toggle_grid(&mut self) -> bool {
-        self.show_grid = !self.show_grid;
-        self.shows()
-    }
-
-    /// `O` while the inventory is up: the equipment shown or hidden; as `toggle_grid`.
-    pub fn toggle_equip(&mut self) -> bool {
-        self.show_equip = !self.show_equip;
-        self.shows()
     }
 
     /// The stall the body stands at.
@@ -394,11 +349,17 @@ impl Bag {
             keeps_stall,
             now,
             ItemLooks::default(),
-            Wearer::default(),
+            Hands::default(),
+            &mut |_, _, _| GearEvents::default(),
         )
     }
 
-    /// The same, with the bundle's pictures and who wears it.
+    /// The same, with the bundle's pictures, whose hands and keys (the control style and
+    /// the platform), and what stands beside the inventory: `beside` is called once a
+    /// frame of the inventory's own page, after its window is drawn, with what the hub
+    /// said is carried and worn and with the window's left edge when it is up; it draws
+    /// my character's window there and hands back what its gear asked for.
+    #[allow(clippy::too_many_arguments)]
     pub fn frame_with<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -406,21 +367,29 @@ impl Bag {
         keeps_stall: bool,
         now: Instant,
         looks: ItemLooks<'_>,
-        wearer: Wearer<'_>,
+        hands: Hands,
+        beside: Beside<'_, C>,
     ) -> BagAction {
         self.now = now;
         // The zone takes one request of a kind in a second and may drop what comes
         // sooner; a screen does not wait for ever for an answer that is not coming.
-        if self.buying.gave_up(now) {
-            self.say("the keeper did not answer: try again", true);
+        if self.buying.gave_up(now) || self.wearing.gave_up(now) {
+            self.say(w(W::SaidNoAnswerText), true);
         }
-        if self.wearing.gave_up(now) {
-            self.say("the zone did not answer: try again", true);
+        self.hands = hands;
+        // Fingers have no keys: no cap is drawn for them (MODES.md 5.6).
+        if ui.touch {
+            self.hands.platform = crate::keys::Platform::Touch;
+        }
+        // One of a stack was used a moment ago: how many are left is the hub's to say.
+        if self.look_again.is_some_and(|at| now >= at) && self.asks.is_empty() {
+            self.look_again = None;
+            self.read(hub, List::Inventory);
         }
         let action = match self.page {
-            Page::Inventory => self.inventory_page(ui, hub, keeps_stall, looks, wearer),
+            Page::Inventory => self.inventory_page(ui, hub, keeps_stall, looks, beside),
             Page::Storage => self.storage_page(ui, hub, looks),
-            Page::Price => self.price_page(ui, hub),
+            Page::Price => self.price_page(ui, hub, looks),
             Page::Stall => self.stall_page(ui, hub, looks),
         };
         // Answers are taken when the frame has been drawn: a page changes between two
@@ -438,82 +407,48 @@ impl Bag {
             && !self.old.contains(&true)
     }
 
-    /// The two lines under the lists: what is being waited for or the last thing said,
-    /// and that a list may be old.
-    fn notice_lines<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
-        let (text, color) = if self.buying.waiting.is_some() {
-            ("asking the keeper", ui::FAINT)
-        } else if self.wearing.waiting.is_some() {
-            ("asking the zone", ui::FAINT)
-        } else if !self.asks.is_empty() {
-            ("asking the hub", ui::FAINT)
-        } else if self.bad {
-            (self.notice.as_str(), ui::WARN)
-        } else {
-            (self.notice.as_str(), ui::TEXT)
+    /// What there is to say under a list: the last thing said (the answer to what was
+    /// done, or why it was not), and that a list may be out of date. `None`: nothing.
+    fn said(&self) -> Option<(String, ui::Ink)> {
+        let waiting = !self.asks.is_empty() || self.buying.waiting() || self.wearing.waiting();
+        let mut said = match waiting {
+            true => String::new(),
+            false => self.notice.clone(),
         };
-        let mut said = text.to_string();
-        if self.old.contains(&true) && self.asks.is_empty() {
+        let stale = self.old.contains(&true) && self.asks.is_empty();
+        if stale {
             if !said.is_empty() {
-                said.push_str(". ");
+                said.push(' ');
             }
-            said.push_str("This may be old: close it and look again");
+            said.push_str(w(W::UiInventoryStale));
         }
-        if !said.is_empty() {
-            ui.paragraph(r, color, &said);
-        }
-    }
-
-    /// `label`, then an amount of coin in its colours (nothing while it is not known).
-    pub(crate) fn purse<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, label: &str, coin: Option<i64>) {
-        ui.label(r.x, r.y, 0.0, ui::FAINT, label);
-        if let Some(coin) = coin {
-            let x = r.x + ui.text_width(label) + 2.0 * ADVANCE * ui.scale;
-            ui.coins(x, r.y, &coin_parts(coin));
-        }
-    }
-
-    /// What is picked, in full (five lines): what it is, what it does, what is worn in
-    /// its place now, and what it is made of. `worn` is the inventory, when the hub has
-    /// said it.
-    pub(crate) fn detail<C: Canvas>(
-        ui: &mut Ui<'_, C>,
-        r: Rect,
-        item: Option<&ItemSummary>,
-        worn: Option<&[ItemSummary]>,
-        nothing: &str,
-    ) {
-        let line = ui.line();
-        let Some(item) = item else {
-            ui.label(r.x, r.y, r.w, ui::FAINT, nothing);
-            return;
+        let ink = match (self.bad || stale, said.is_empty()) {
+            (_, true) => return None,
+            (true, _) => ui::Ink::Bad,
+            (false, _) => ui::Ink::Good,
         };
-        ui.label(r.x, r.y, r.w, ui::TEXT, &item.what);
-        ui.label(r.x, r.y + line, r.w, ui::TEXT, &item.does.join("  "));
-        // Beside what is worn in its place (PLAN.md 6: a thing is judged against what
-        // one has), once the hub has said what that is.
-        let mut y = r.y + 2.0 * line;
-        if let (true, Some(worn)) = (item.place != PLACE_NONE && !item.worn, worn) {
-            let now = worn
-                .iter()
-                .find(|w| w.worn && w.place == item.place && w.id != item.id);
-            let said = match now {
-                Some(w) => format!("you wear: {}", w.does.join("  ")),
-                None => "you wear nothing in its place".to_string(),
-            };
-            ui.label(r.x, y, r.w, ui::FAINT, &said);
-            y += line;
-        }
-        let rest = Rect::new(r.x, y, r.w, r.y + r.h - y);
-        ui.paragraph(rest, ui::FAINT, &made_of(item));
+        Some((said, ink))
     }
 
-    /// What to say where a list's picked thing would be shown, when nothing is.
-    fn nothing(known: bool, empty: bool, none: &'static str) -> &'static str {
+    /// Why nothing acts on what is shown now: something is being waited for, or a list
+    /// may be out of date. `None`: a button may act.
+    fn held(&self) -> Option<&'static str> {
+        if self.old.contains(&true) && self.asks.is_empty() {
+            Some(w(W::UiInventoryStale))
+        } else if !self.ready() {
+            Some(w(W::UiInventoryWhyWait))
+        } else {
+            None
+        }
+    }
+
+    /// What to say where a list's picked thing would be shown, when nothing is: nothing
+    /// until the hub has said, that the list is empty, or to pick.
+    fn nothing(known: bool, empty: bool, none: W, pick: W) -> pack::Detail {
         match (known, empty) {
-            (false, _) => "",
-            (true, true) => none,
-            (true, false) => "pick one to see it",
+            (false, _) => pack::Detail::default(),
+            (true, true) => pack::Detail::nothing(w(none)),
+            (true, false) => pack::Detail::nothing(w(pick)),
         }
     }
 }

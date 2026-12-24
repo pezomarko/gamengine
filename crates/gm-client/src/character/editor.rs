@@ -1,4 +1,4 @@
-use super::*;
+use super::shared::*;
 
 /// `n` columns across `r` with `gap` between them.
 #[cfg(not(target_arch = "wasm32"))]

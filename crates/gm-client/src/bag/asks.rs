@@ -50,16 +50,40 @@ impl Bag {
     ) -> Option<String> {
         if !self.buying.answered(listing) {
             return Some(match result {
-                Ok(()) => "an earlier purchase went through".to_string(),
-                Err(why) => format!("an earlier purchase did not: {why}"),
+                Ok(()) => w(W::UiStallLateOk).to_string(),
+                Err(why) => say(W::UiStallLateNo, &[("why", (&why).into())]),
             });
         }
         match result {
-            Ok(()) => self.say("bought: it is in the inventory", false),
-            Err(why) => self.say(why, true),
+            Ok(()) => self.say(w(W::UiStallBought), false),
+            Err(why) => {
+                let said = self.short_of(listing, &why);
+                self.say(said.unwrap_or_else(|| goods::heard(&why)), true);
+            }
         }
         self.refresh(hub);
         None
+    }
+
+    /// The zone's "not enough coin" with what this screen knows of it (WORDS.md 3.7: what
+    /// it costs and what one has): the listing's price and the purse.
+    fn short_of(&self, listing: i64, why: &str) -> Option<String> {
+        let price = self
+            .stall
+            .as_ref()?
+            .listings
+            .as_ref()?
+            .iter()
+            .find(|l| l.id == listing)?
+            .price;
+        // (The zone's own words for it, or the table's once the zone says it from there.)
+        let short = why.trim().to_lowercase().starts_with("not enough coin");
+        let have = self.coin.filter(|_| short)?;
+        let (coin, have) = (crate::describe::coin(price), crate::describe::coin(have));
+        Some(say(
+            W::SaidNoCoinText,
+            &[("coin", (&coin).into()), ("have", (&have).into())],
+        ))
     }
 
     /// The zone answered a wear or a take-off of `item`; as `bought`.
@@ -71,13 +95,34 @@ impl Bag {
     ) -> Option<String> {
         if !self.wearing.answered(item) {
             return Some(match result {
-                Ok(()) => "what is worn changed".to_string(),
-                Err(why) => format!("what is worn did not change: {why}"),
+                Ok(()) => w(W::UiInventoryLateOk).to_string(),
+                Err(why) => say(W::UiInventoryLateNo, &[("why", (&why).into())]),
             });
         }
-        match result {
-            Ok(()) => self.say("done", false),
-            Err(why) => self.say(why, true),
+        // Too soon for the zone, and nothing else: it goes again by itself.
+        if self.wear_answered(&result) {
+            return None;
+        }
+        // What the lists say until they are asked again is how it was: worn then, it
+        // was taken off.
+        let was_worn = self
+            .items
+            .as_ref()
+            .and_then(|l| l.iter().find(|i| i.id == item))
+            .is_some_and(|i| i.worn);
+        match (result, was_worn) {
+            (Ok(()), true) => self.say(w(W::UiInventoryTakenOff), false),
+            (Ok(()), false) => self.say(w(W::SaidWearDoneText), false),
+            (Err(why), _) => {
+                // A refusal is said at the thing it concerns: that thing is picked, and
+                // the lines under the grid are its.
+                let at = self
+                    .items
+                    .as_ref()
+                    .and_then(|l| l.iter().position(|i| i.id == item));
+                self.picked = at.unwrap_or(self.picked);
+                self.say(goods::heard(&why), true);
+            }
         }
         self.refresh(hub);
         None
@@ -103,7 +148,7 @@ impl Bag {
                         self.filled[list as usize] = serial;
                         self.old[list as usize] = false;
                     } else {
-                        self.say("the hub answered something else", true);
+                        self.say(w(W::SaidServerTroubleText), true);
                         self.old[list as usize] = true;
                     }
                 }
@@ -113,7 +158,7 @@ impl Bag {
                         stall.picked = NONE;
                     }
                     self.filled[List::Stall as usize] = serial;
-                    self.say("this stall has closed", true);
+                    self.say(w(W::UiStallClosed), true);
                 }
                 (Ask::Read(list), Err(e)) => {
                     // What the screen shows of this list may be old now. The word of
@@ -121,19 +166,20 @@ impl Bag {
                     // will work until it is mended.
                     self.old[list as usize] = true;
                     if matches!(e, RpcError::Refused(HubError::Unauthorized)) {
-                        self.say("the session has ended: leave and log in again", true);
+                        self.say(w(W::UiLoginErrorSessionOver), true);
                     } else if self.notice.is_empty() {
                         self.say(Self::words(&e), true);
                     }
                 }
                 (Ask::Read(list), Ok(_)) => self.old[list as usize] = true,
                 (Ask::Bar, Ok(PlayerResponse::Econ(PlayerEconReply::Bar(cells)))) => {
-                    if serial >= self.bar_filled {
+                    // (Cells arranged since and not sent yet are what is shown.)
+                    if serial >= self.bar_filled && self.bar_wanted.is_none() {
                         self.bar_filled = serial;
                         self.bar = Some(cells);
                     }
                 }
-                (Ask::Bar, Ok(_)) => self.say("the hub answered something else", true),
+                (Ask::Bar, Ok(_)) => self.say(w(W::SaidServerTroubleText), true),
                 (Ask::Bar, Err(e)) => {
                     if self.notice.is_empty() {
                         self.say(Self::words(&e), true);
@@ -157,13 +203,23 @@ impl Bag {
                     // What was acted on is not where this screen had it (it was moved, or
                     // sold, from somewhere else): the lists say what is.
                     let why = match self.page {
-                        Page::Price => "you have no open stall here to sell at",
-                        _ => "it is not there any more",
+                        Page::Price => W::UiStallNoStall,
+                        _ => W::SaidWearNotThereText,
                     };
-                    self.say(why, true);
+                    self.say(w(why), true);
                     self.refresh(hub);
                 }
-                (Ask::Change(_), Ok(_)) => self.say("the hub answered something else", true),
+                (Ask::Change(_), Ok(_)) => self.say(w(W::SaidServerTroubleText), true),
+                // No room where it was sent: the storage's from the inventory, the
+                // stall's from the price, the inventory's from anywhere else.
+                (Ask::Change(_), Err(RpcError::Refused(HubError::Full))) => {
+                    let why = match self.page {
+                        Page::Inventory => W::SaidStorageFullText,
+                        Page::Price => W::UiStallFull,
+                        _ => W::SaidBagFullText,
+                    };
+                    self.say(w(why), true);
+                }
                 (Ask::Change(_), Err(e)) => self.say(Self::words(&e), true),
             }
         }
@@ -171,7 +227,7 @@ impl Bag {
         if self.page == Page::Price && self.selling_item().is_none() && self.items.is_some() {
             self.page = Page::Inventory;
             self.selling = None;
-            self.say("it is not there any more", true);
+            self.say(w(W::SaidWearNotThereText), true);
         }
     }
 
@@ -223,16 +279,19 @@ impl Bag {
         true
     }
 
-    /// A refusal in a person's words.
+    /// A refusal in a person's words: the table's for what the hub says in a code, and
+    /// for its own sentence `goods::heard` (the table's where it has one for it, else the
+    /// hub's as a sentence, until the servers take theirs from the table, WORDS.md 7.4).
     pub(crate) fn words(e: &RpcError) -> String {
-        match e {
-            RpcError::Refused(HubError::Invalid(why)) => why.clone(),
-            RpcError::Refused(HubError::Full) => "there is no room for it".to_string(),
-            RpcError::Refused(HubError::Busy) => "the hub is busy: try again".to_string(),
-            RpcError::Refused(HubError::Unauthorized) => {
-                "the session has ended: leave and log in again".to_string()
-            }
-            other => other.to_string(),
-        }
+        w(match e {
+            RpcError::Refused(HubError::Invalid(why)) => return goods::heard(why),
+            RpcError::Refused(HubError::Full) => W::SaidBagFullText,
+            RpcError::Refused(HubError::Busy) => W::SaidTryAgainText,
+            RpcError::Refused(HubError::Unauthorized) => W::UiLoginErrorSessionOver,
+            RpcError::Refused(HubError::Internal) => W::SaidServerTroubleText,
+            RpcError::Refused(other) => return goods::heard(&other.to_string()),
+            RpcError::Other(_) => W::SaidNoAnswerText,
+        })
+        .to_string()
     }
 }

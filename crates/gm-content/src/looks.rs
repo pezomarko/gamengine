@@ -59,6 +59,9 @@ pub struct TemplateLook {
     pub ward: f32,
     pub speed: f32,
     pub regen: f32,
+    /// A stack's cap (MODES.md 11.1): the most of it one body carries; 0 for what is no
+    /// stack. (The practice ground's free shot is a reserve of this size, START.md 3.3.)
+    pub cap: u32,
     pub retired: bool,
 }
 
@@ -343,6 +346,7 @@ impl Looks {
                 ward: t.ward,
                 speed: t.speed,
                 regen: t.regen,
+                cap: t.cap.unwrap_or(0),
                 retired: t.retired,
             });
         }

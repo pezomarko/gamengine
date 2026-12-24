@@ -111,17 +111,20 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
   nothing back, so a character from before 2026-12-24 keeps its cells.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
-  `warden` (dungeon). Three of them ask for **the player's own part** (`own` in trials.toml,
-  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; nothing at the Hall
-  and the Antechamber** (decided 2026-12-24, START.md 5; the measure is COMPANIONS.md 11).
-  The part is the candidate's own work in that fight (`Entry::part`: the damage it dealt,
-  the healing it is credited for and, if it did either, the blows the creatures aimed at
-  it) against the same of its whole party (itself, its party's people, their companions),
-  or the blow that felled the encounter's last creature (`Ledger::felled`, `Standing.own`,
-  `Standing.last_blow`, `Failure::OwnShare`). The squad's work is not its commander's, and
-  a body that neither struck nor healed has no part whatever was aimed at it (the loot's
-  split, `Entry::work`, still counts those blows: ECONOMY.md 9 is not changed). A role
-  trial (`warden_leader` and the three others) asks for its lens instead.
+  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
+  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
+  and the Antechamber, which is any work at all** (decided 2026-12-24, START.md 5; the
+  measure is COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
+  a party of one is measured against everybody who fought the encounter.
+  The part is the candidate's own work in that fight (`Entry::work`, one measure with the
+  loot's share since 2026-12-24: what it fought, what it guarded while it held the fight,
+  what it mended and what it helped; COMPANIONS.md 11) against the same of its whole
+  party (itself, its party's people, their companions), or the blow that felled the
+  encounter's last creature (`Ledger::felled`, `Standing.own`, `Standing.last_blow`,
+  `Failure::OwnShare`). The squad's work is not its commander's; a tank that never deals
+  damage and a healer that only heals have their part; a body that never acts has none
+  whatever was aimed at it. A role trial (`warden_leader` and the three others) asks for
+  its lens instead.
 - **Among people.** The part is of the candidate's own party's work, and each of a
   party's people is asked the same number. Rejected: the part of everybody's work (two
   friends who are not a party, each with a squad at the Warden, would thin each other,
@@ -155,6 +158,16 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   swing for 1; 30 HP). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
   outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
   nothing (BUILDING.md, "The town").
+- **The practice ground lifts the locks and passes no step** (START.md 3.3, as built
+  2026-12-24, `gm-server/src/zone/practice.rs`). Inside a `gm_area` marked `practice` a
+  body may have every cell (`Worn.locked` 0 while the state lasts: nothing is earned by
+  it and no `Unlocked` is told), a rack's weapon in place of its own and that weapon's
+  form as the signature. A fight with a trial's creature that a practising body took
+  part in is judged `Practised` at its clearing, for every candidate: no pass and
+  nothing on the hub's books, whatever anyone's part was; the first blow (`arrival`)
+  counts all the same. A
+  cooldown follows its ability through every such change (section 4), so stepping over
+  the ground's edge resets none.
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
   (`gm_shrine`: E cleanses); a campfire (`gm_campfire`: near it the client shows

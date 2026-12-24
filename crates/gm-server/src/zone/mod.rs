@@ -187,7 +187,9 @@ fn replay_event(ev: &ZoneEvent) -> Option<gm_replay::Event> {
             absorbed,
         },
         ZoneEvent::Killed { victim, killer, .. } => Event::Killed { victim, killer },
-        ZoneEvent::Parried { defender, attacker } => Event::Parried { defender, attacker },
+        ZoneEvent::Parried {
+            defender, attacker, ..
+        } => Event::Parried { defender, attacker },
         ZoneEvent::GuardBroken { defender: id, .. } => Event::GuardBroken(id),
         ZoneEvent::Respawned(id) => Event::Respawned(id),
         ZoneEvent::ProjectileSpawned {
@@ -542,6 +544,10 @@ struct HubSlot {
     /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
     /// is issued (MODES.md 11.2).
     rounds: Vec<(u16, u8)>,
+    /// What it tries in the practice ground (START.md 3.3), the zone's alone: the locks
+    /// lifted, a weapon of the rack in place of its own, that weapon's form. `None`: it
+    /// is not practising.
+    practice: Option<practice::Practice>,
 }
 
 impl HubSlot {
@@ -554,10 +560,10 @@ impl HubSlot {
     }
 
     /// The templates the body holds and wears, by place, as the zone plays and shows
-    /// them: the hub's reading. (The practice ground's rack will lend through here,
-    /// START.md 3.3: one place for the kit and for the look.)
+    /// them: the hub's reading, and in the practice ground the hands as the rack lent
+    /// them (START.md 3.3: one place for the kit and for the look).
     fn templates(&self) -> &[String; gm_hub_proto::protocol::PLACES] {
-        &self.worn
+        self.practice_hands().unwrap_or(&self.worn)
     }
 }
 

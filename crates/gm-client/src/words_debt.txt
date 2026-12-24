@@ -1,13 +1,3 @@
-character | Brute  |  colossus  |  melee  |  action mode
-character | attributes   30 of 30 points
-character | floor 3   speed 267 u/s
-character | floor 3   spells x0.80
-character | floor 3   ward 20%
-character | floor 7   blows x1.20
-character | floor 9   health 130
-character | ground
-equipment | Bag
-equipment | asking the hub
 gm body | Full health, stamina and focus, every cooldown ready, every status gone. A dead body respawns as it does.
 gm build | Brute  |  colossus  |  body skill: Charge
 gm build | The weapon in your right hand is your blow and your second move; the thing in your left is your guard. Empty-handed: Greatsword, Shield bash and Shield wall.  Body skill: Charge, always the first active, at no cost.
@@ -28,47 +18,3 @@ gm timing | recovery ms: 300.00
 gm timing | tempo  (every windup, window and cast time; 1 = as authored): 1.00
 gm timing | windup ms: 150.00
 gm timing | windup/active/recover
-inventory | 1000 u/s
-inventory | 14  +10.0/s
-inventory | Bag
-inventory | DEF
-inventory | asking the hub
-inventory | crossbow
-inventory | electric -11.1%  other elements -9.9%
-inventory | evasion
-inventory | slash +11.0%  electric +9.5%
-inventory | speed
-inventory | sword
-inventory | the hub could not be asked: try again. This may be old: close it and look again
-inventory | ward
-inventory | x0.67
-inventory | x0.80
-inventory | x1.20
-inventory | you are between zones: try again in a moment. This may be old: close it and look again
-inventory | you wear: slash +11.0%  air +9.5%
-price | asking the hub
-price | crossbow  electric -11.1%
-price | the hub could not be asked: try again. This may be old: close it and look again
-sheet | 1000 u/s
-sheet | 14  +10.0/s
-sheet | Bag
-sheet | DEF
-sheet | asking the hub
-sheet | evasion
-sheet | speed
-sheet | the hub could not be asked: try again. This may be old: close it and look again
-sheet | ward
-sheet | x0.67
-sheet | x0.80
-sheet | x1.20
-stall | asking the hub
-stall | crossbow
-stall | electric -11.1%  other elements -9.9%
-stall | you are between zones: try again in a moment. This may be old: close it and look again
-stall | you wear: slash +11.0%  air +9.5%
-storage | asking the hub
-storage | crossbow
-storage | slash +11.0%  electric +9.5%
-storage | storage
-storage | sword
-storage | you wear: slash +11.0%  air +9.5%

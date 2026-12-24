@@ -141,6 +141,9 @@ pub struct BotReport {
     /// its passes opened (`FromZone::Unlocked`: stage, cell, ability), in the order told.
     pub results: Vec<gm_net::control::TrialResult>,
     pub unlocked: Vec<(String, u8, Option<u16>)>,
+    /// Every word of the zone's about the own part (`FromZone::Part`), in the order told:
+    /// the live measure while a trial asks for one, `None` when the fight is over.
+    pub parts: Vec<Option<gm_net::control::TakingPart>>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -896,6 +899,7 @@ impl BotRun {
                 );
                 self.report.results.push(result);
             }
+            FromZone::Part(part) => self.report.parts.push(part),
             FromZone::Unlocked {
                 stage,
                 cell,

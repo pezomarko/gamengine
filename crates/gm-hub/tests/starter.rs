@@ -635,6 +635,46 @@ async fn a_first_switch_to_fps_brings_the_musket_and_shot_once() {
     assert_eq!(econ.audit().await.unwrap(), 0);
 }
 
+/// ECONOMY.md 6: the count of a stack is part of an offer. Balls bought and offered in a
+/// trade the other side has accepted: the first switch to the first-person style lands its
+/// shot on them, and the other side is asked again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn shot_given_onto_an_offered_stack_clears_the_accept() {
+    use gm_hub::economy::{EconError, TradeStatus};
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let mut econ = economy(&db, &cfg.items);
+    econ.trade_cooldown = std::time::Duration::ZERO;
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "offers").await;
+    let mut two = Vec::new();
+    for (name, body) in [("Bran", "soldier"), ("Mira", "huntress")] {
+        let pick = choice(&cfg.content, body, Mode::Action);
+        let build = pick.build(&cfg.content).unwrap();
+        let c = create(&client, session, name, BuildChoice::Body(pick)).await;
+        enter(&client, session, c.id, &town).await;
+        two.push((c.id, build));
+    }
+    let ((seller, build), (buyer, _)) = (two[0].clone(), two[1].clone());
+    let balls = econ.grant_stack(seller, "ball", 5).await.unwrap();
+    let trade = econ.trade_open_in(seller, buyer, "town").await.unwrap();
+    econ.trade_offer_item(trade, seller, balls).await.unwrap();
+    let v = econ.trade_version(trade).await.unwrap();
+    assert_eq!(
+        econ.trade_accept(trade, buyer, v).await,
+        Ok(TradeStatus::Waiting)
+    );
+    set_mode(&town, seller, &build, Mode::Fps).await;
+    assert!(!econ.trade_view(trade, buyer).await.unwrap().mine.1);
+    let accept = econ.trade_accept(trade, seller, v).await;
+    assert!(matches!(accept, Err(EconError::State(_))), "{accept:?}");
+    let has = owns(&econ, seller).await.1;
+    assert!(has.contains(&"ball x30".to_string()), "{has:?}");
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
 /// START.md 4: at its start the hub gives the kit to every unbound character with a body
 /// that has had none, over what it already owns; to a bound one, nothing; and a second
 /// start gives nothing.

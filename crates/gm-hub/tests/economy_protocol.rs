@@ -244,31 +244,24 @@ async fn the_economy_over_the_wire() {
 
     // Craft: content decides which templates exist.
     assert!(matches!(
-        econ(
-            &smith_conn,
-            smith_s,
-            smith,
-            EconOp::Craft {
+        zone_econ(
+            &town,
+            ZoneEconOp::Forge {
+                character: smith,
                 template: "railgun".into(),
-                components: parts.clone()
+                components: parts.clone(),
+                fee: 0,
             }
         )
         .await,
         Err(HubError::Invalid(_))
     ));
-    let EconReply::Id(sword) = econ(
-        &smith_conn,
-        smith_s,
-        smith,
-        EconOp::Craft {
-            template: "sword".into(),
-            components: parts,
-        },
-    )
-    .await
-    .unwrap() else {
-        panic!("craft")
-    };
+    // (Made on the books, with no fee: the smith has no silver, and a session no craft.)
+    let direct = Economy::new(db.pool().clone());
+    let sword = direct
+        .craft(smith, "sword", &parts, items.layers("sword"))
+        .await
+        .unwrap();
 
     // The trade window, with the real 3 s cooldown. It is opened by the zone both play
     // in (PARTY.md 6): no other zone can, and nobody can for somebody elsewhere.
@@ -352,31 +345,12 @@ async fn the_economy_over_the_wire() {
     assert_eq!((coin, items.len(), items[0].id), (500, 1, sword));
 
     // A carry contract in this zone: only this zone decides it, once.
-    let EconReply::Id(contract) = econ(
-        &buyer_conn,
-        buyer_s,
-        buyer,
-        EconOp::ContractPost {
-            instance: "town".into(),
-            price: 300,
-            collateral: 0,
-        },
-    )
-    .await
-    .unwrap() else {
-        panic!("contract")
-    };
-    econ(
-        &smith_conn,
-        smith_s,
-        smith,
-        EconOp::ContractAccept {
-            contract,
-            sellers: vec![smith],
-        },
-    )
-    .await
-    .unwrap();
+    // (Written on the books: no session posts or accepts one, ECONOMY.md 8.)
+    let contract = direct.contract_post(buyer, "town", 300, 0).await.unwrap();
+    direct
+        .contract_accept(smith, contract, &[smith])
+        .await
+        .unwrap();
     assert_eq!(
         zone_econ(
             &other_zone,
@@ -537,9 +511,14 @@ async fn the_economy_over_the_wire() {
     assert!(matches!(buy(&town, stall.id).await, Ok(EconReply::Gear(_))));
     assert_eq!(buy(&town, stall.id).await, Err(HubError::NotFound));
 
-    // The owner closes the stall from its own session; the tile is free again.
+    // The owner closes the stall, through the zone it stands in and no session; the tile is
+    // free again.
     assert_eq!(
         econ(&buyer_conn, buyer_s, buyer, EconOp::StallClose).await,
+        Err(HubError::Unauthorized)
+    );
+    assert_eq!(
+        zone_econ(&town, ZoneEconOp::StallClose { character: buyer }).await,
         Ok(EconReply::Done)
     );
     assert_eq!(
