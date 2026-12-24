@@ -11,9 +11,13 @@ impl Run {
         self.table.rebuild(&self.zone, &self.world, &|id| {
             wire_kind(self.director.kind_of(id))
         });
+        // The PVS rows, on a map (a land has none: WORLD.md 6).
         for s in self.sessions.values() {
+            let Some(bsp) = self.world.map() else {
+                break;
+            };
             if let Some(leaf) = s.eye_leaf(&self.zone, &self.world) {
-                self.pvs.prepare(&self.world.bsp, leaf);
+                self.pvs.prepare(bsp, leaf);
             }
             // Squad sight: the rows of a commanding client's companions (COMPANIONS.md 5.2).
             if self
@@ -23,10 +27,7 @@ impl Run {
             {
                 for m in self.director.squad(s.id) {
                     if let Some(p) = self.zone.player(m.id).filter(|p| p.alive) {
-                        self.pvs.prepare(
-                            &self.world.bsp,
-                            self.world.bsp.leaf_for_point(p.mover.eye()),
-                        );
+                        self.pvs.prepare(bsp, bsp.leaf_for_point(p.mover.eye()));
                     }
                 }
             }

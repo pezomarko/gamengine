@@ -82,7 +82,9 @@ impl TickTable {
     /// `kind` says who drives a body (the director knows).
     pub fn rebuild(&mut self, zone: &Zone, world: &ZoneWorld, kind: &dyn Fn(EntityId) -> BodyKind) {
         self.entries.clear();
-        let bsp = &world.bsp;
+        // Leaves are a map's; elsewhere every point is in leaf 0, which sees everything.
+        let map = world.map();
+        let leaf_of = |p: Vec3| map.map_or(0, |bsp| bsp.leaf_for_point(p));
         for p in zone.players() {
             let origin = p.mover.mv.origin;
             let kind = kind(p.id);
@@ -96,8 +98,8 @@ impl TickTable {
                 },
                 id: p.id,
                 origin,
-                leaf: bsp.leaf_for_point(origin),
-                leaf_top: bsp.leaf_for_point(p.mover.eye()),
+                leaf: leaf_of(origin),
+                leaf_top: leaf_of(p.mover.eye()),
                 state: player_state(p, false),
                 stealth: if p.mover.statuses.has(Status::Stealth) {
                     p.mover.statuses.magnitude(Status::Stealth)
@@ -108,7 +110,7 @@ impl TickTable {
             });
         }
         for pr in zone.projectiles() {
-            let leaf = bsp.leaf_for_point(pr.pos);
+            let leaf = leaf_of(pr.pos);
             self.entries.push(TableEntry {
                 id: pr.id,
                 origin: pr.pos,
@@ -127,8 +129,8 @@ impl TickTable {
             self.entries.push(TableEntry {
                 id: ar.id,
                 origin: ar.origin,
-                leaf: bsp.leaf_for_point(ar.origin),
-                leaf_top: bsp.leaf_for_point(ar.origin + Vec3::new(0.0, 0.0, 32.0)),
+                leaf: leaf_of(ar.origin),
+                leaf_top: leaf_of(ar.origin + Vec3::new(0.0, 0.0, 32.0)),
                 state: area_state(ar),
                 stealth: f32::INFINITY,
                 is_player: false,
@@ -409,8 +411,9 @@ impl Session {
     /// The leaf whose PVS row this session needs (so the cache can be filled before the
     /// parallel pass).
     pub fn eye_leaf(&self, zone: &Zone, world: &ZoneWorld) -> Option<usize> {
+        let bsp = world.map()?;
         let me = zone.player(self.id)?;
-        Some(world.bsp.leaf_for_point(me.mover.eye()))
+        Some(bsp.leaf_for_point(me.mover.eye()))
     }
 
     pub fn build_snapshot(
@@ -423,7 +426,7 @@ impl Session {
     ) -> Option<Vec<u8>> {
         let me = zone.player(self.id)?;
         let eye = me.mover.eye();
-        let my_leaf = world.bsp.leaf_for_point(eye);
+        let my_leaf = world.map().map_or(0, |bsp| bsp.leaf_for_point(eye));
         let see_all = my_leaf == 0;
         // A missing row (not prepared) is treated as "see everything": never hide a body by
         // accident.

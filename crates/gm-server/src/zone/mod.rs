@@ -38,7 +38,7 @@ use gm_ai::director::{
 use gm_core::build::{Build, ContentPack};
 use gm_core::sim::{HitKind, MAX_CLAIMED_VIEW_LAG, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
-use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_core::trace::{Contents, Hull};
 use gm_core::tuning::Tuning;
 use gm_core::vocab::EntityId;
 use gm_net::control::{

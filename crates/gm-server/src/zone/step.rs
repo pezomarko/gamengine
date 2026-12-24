@@ -266,10 +266,11 @@ impl Run {
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
         let t_minds = Instant::now();
-        self.director.pre_step(&mut self.zone, &self.world.bsp);
+        self.director
+            .pre_step(&mut self.zone, self.world.collision());
         self.phases.minds += t_minds.elapsed();
         let t_sim = Instant::now();
-        self.zone.step(&self.world.bsp);
+        self.zone.step(self.world.collision());
         self.phases.sim += t_sim.elapsed();
         // The weapon switched to in the gun mode (MODES.md 3.7) is what the hand shows
         // (LOOK.md 6.2): everyone is told when it changes.
@@ -360,7 +361,7 @@ impl Run {
             let t_sight = Instant::now();
             self.sight.tick(
                 &self.zone,
-                &self.world.bsp,
+                self.world.collision(),
                 !self.cfg.wild,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,

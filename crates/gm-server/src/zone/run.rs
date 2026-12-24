@@ -369,7 +369,7 @@ fn minds(cfg: &ZoneConfig, world: &ZoneWorld, zone: &mut Zone) -> Director {
     let nav_started = std::time::Instant::now();
     let mut director = Director::new(
         zone,
-        &world.bsp,
+        world.collision(),
         &world.name,
         if minded { &seeds } else { &[] },
         &posts,

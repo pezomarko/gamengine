@@ -46,7 +46,7 @@ impl Order {
         if !cfg.wild {
             return Order::default();
         }
-        let rooms = rooms::rooms_in(&world.areas, &world.bsp.goals(), pack, &world.name);
+        let rooms = rooms::rooms_in(&world.areas, &world.goals, pack, &world.name);
         let of_it = rooms.iter().map(|r| gm_ai::Room {
             encounter: r.encounter.clone(),
             boxes: r.boxes.clone(),
