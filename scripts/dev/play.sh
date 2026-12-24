@@ -269,7 +269,8 @@ people() {
       --builds ironclad,blade,frostweaver,shade --zone town --secs 0
     for i in $(seq 0 $((walkers - 1))); do
       # shellcheck disable=SC2086
-      in_the_square "${names[$i]:-Walker$i}" ${spots[$((i % 4))]}
+      # (The bot numbers with three digits: Walker000.)
+      in_the_square "${names[$i]:-$(printf 'Walker%03d' "$i")}" ${spots[$((i % 4))]}
     done
   fi
   brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
@@ -290,7 +291,7 @@ in_the_square() { # CHARACTER X,Y,Z YAW
     hubctl --place "$1" town "$2" "$3" >>"$D/log/places.log" 2>&1 && return 0
     sleep 0.2
   done
-  return 0
+  echo "note: $1 was not placed in the Square: it plays already, or is not there ($D/log/places.log)"
 }
 
 keeper() {
