@@ -2036,6 +2036,10 @@ staggered = "You are staggered. Hits add up: do not trade blows."
 title = "{place}"
 line = "Your weapon is in your hand. The Yard is ahead."
 
+# ---------- the notices' own words (notice.rs: what the lanes add to what they are given) ----------
+[notice]
+arrive = "You arrive at {the}."      # the chat log's line for the place banner (mockup 05's chat plate)
+
 # ---------- round and arena words (later than the start phase; here so the lint has them) ----------
 [round]
 won = "Round won"

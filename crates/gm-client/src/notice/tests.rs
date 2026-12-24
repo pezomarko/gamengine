@@ -385,6 +385,15 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
                 }
             }
         }
+        // Every word and key of a lane stands on the lane's own plate.
+        for words in state.seen.iter().filter(|seen| seen.id.is_none()) {
+            let r = &words.rect;
+            let held = lanes.iter().any(|lane| {
+                let l = &lane.rect;
+                r.x >= l.x && r.y >= l.y && r.x + r.w <= l.x + l.w && r.y + r.h <= l.y + l.h
+            });
+            assert!(held, "{size:?}: {:?} at {r:?} is on no lane", words.text);
+        }
         // A phone has its buttons at the right edge: no toasts there, and no corner plate.
         let toasts = lanes
             .iter()
@@ -435,6 +444,7 @@ fn a_zone_newly_come_to_is_named_once() {
         state.find_id("notice.banner").map(|b| b.text.as_str()),
         Some("Town")
     );
+    assert_eq!(n.take_said(), ["You arrive at the Town."]);
     n.tick(PLACE_SECS + 0.1, all);
     n.arrive("town");
     n.tick(0.0, all);

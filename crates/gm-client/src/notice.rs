@@ -148,14 +148,18 @@ pub(crate) struct Banner {
     /// Under a rule: what is done, and what is next.
     pub done: String,
     pub next: String,
+    /// The chat log's line for it; empty: its name, its sentence and what is done.
+    pub said: String,
 }
 
 impl Banner {
     /// A place's name as one arrives: `zone` is the zone's or the place's key.
     pub(crate) fn place(zone: &str) -> Banner {
+        let (name, the) = crate::words::place(zone);
         Banner {
-            name: crate::words::place(zone).0.to_string(),
+            name: name.to_string(),
             fixed: true,
+            said: gm_words::say(gm_words::W::NoticeArrive, &[("the", the.into())]),
             ..Banner::default()
         }
     }
@@ -169,11 +173,20 @@ impl Banner {
         }
     }
 
-    /// The chat log's line for it.
-    fn said(&self) -> String {
+    /// What it says, as one line (the record's).
+    fn words(&self) -> String {
         let mut parts = vec![self.name.as_str(), self.line.as_str(), self.done.as_str()];
         parts.retain(|p| !p.is_empty());
         parts.join(gm_words::w(gm_words::W::RulesJoin))
+    }
+
+    /// The chat log's line for it.
+    fn said(&self) -> String {
+        if self.said.is_empty() {
+            self.words()
+        } else {
+            self.said.clone()
+        }
     }
 }
 

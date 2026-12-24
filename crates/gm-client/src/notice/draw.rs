@@ -385,22 +385,24 @@ fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
         )
     };
     let keys = [w(W::CornerMenu), w(W::CornerChat)].map(|k| pieces(k, f.keys, f.platform));
-    let mut width = 2.0 * pad - 2.0 * gap;
+    // The parts stand three gaps apart, the words of one a gap from its key.
+    let apart = 3.0 * gap;
+    let mut width = 2.0 * pad - apart;
     if !here.is_empty() {
-        width += ui.measure(Style::Small, &here) + 2.0 * gap;
+        width += ui.measure(Style::Small, &here) + apart;
     }
     for run in &keys {
-        width += run_width(ui, Style::Small, run, gap) + 2.0 * gap;
+        width += run_width(ui, Style::Small, run, gap) + apart;
     }
     let r = Rect::new((right - width).round(), foot - h, width.round(), h);
     ui.plate(r);
     let mut x = r.x + pad;
     if !here.is_empty() {
         let y = r.y + drop_in(ui, Style::Small, h);
-        x += ui.text(Style::Small, Ink::Bone, x, y, &here) + 3.0 * gap;
+        x += ui.text(Style::Small, Ink::Bone, x, y, &here) + apart;
     }
     for sentence in &keys {
-        x = run(ui, Style::Small, Ink::Dim, sentence, x, r.y, h, gap) + 3.0 * gap;
+        x = run(ui, Style::Small, Ink::Dim, sentence, x, r.y, h, gap) + apart;
     }
     let said = crate::words::corner(f.here, f.keys, f.platform);
     saw(ui, id!("notice.corner"), &said, r, Style::Small);
@@ -573,6 +575,6 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
             }
         }
     }
-    saw(ui, id!("notice.banner"), &b.said(), r, Style::Text);
+    saw(ui, id!("notice.banner"), &b.words(), r, Style::Text);
     ui.set_ground(ui::Ground::Wood);
 }
