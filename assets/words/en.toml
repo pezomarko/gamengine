@@ -2833,6 +2833,36 @@ text = "You already reported this player."
 text = "You have too many open reports. A moderator will get to them."
 [said.report_no_record]
 text = "Reports cannot be taken here."                           # "this zone keeps no replays"
+[said.report_zone_full]
+text = "Too many reports from this place this hour. Try again later."   # zone/conduct.rs "too many reports in this zone this hour"
+
+# ---------- the zone's own lines, added with the servers' sweep (WORDS.md 7.4) ----------
+[said.not_here]
+text = "That cannot be done here."                                # a place without it: "this zone has no market / smith / forge / parties"
+[said.trade_not_opened]
+text = "The trade did not open."                                  # zone/market.rs "the trade did not open: {why}"; the reason's own sentence follows
+[said.smith_far]
+text = "Walk up to the smith first."
+[said.forge_far]
+text = "Stand at the forge first."
+[said.essence_moved]
+text = "The Essence moves into your weapon."
+[said.party_no_such_name]
+text = "Nobody can be called that."                               # a name the hub's rule refuses before anybody is asked
+[said.party_after_their_fight]
+text = "Your party is in a fight. You join it when the fight is over."   # zone/step.rs; said.party_after_fight is for one's own fight
+[said.party_asked]
+text = "You asked {who} to join."
+[said.party_declined_own]
+text = "You declined."
+[said.party_declined]
+text = "{who} declined."
+[said.party_removed]
+text = "{who} is out of the party."
+[said.chat_crowded]
+text = "Too many are talking. Your line was not heard."
+[said.travel_not_taken]
+text = "The way did not open. You are back where you were."      # zone/step.rs "the other zone never claimed you"
 
 # ---------- game masters only (shown to a game master, still worded) ----------
 [said.gm_not]
