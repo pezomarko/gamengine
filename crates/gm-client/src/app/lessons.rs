@@ -25,11 +25,13 @@ fn cell(o: &Online, cells: &[HotbarCell], kind: &str) -> Option<Cell> {
     let pack = o.pack.as_ref()?;
     let c = cells.iter().find(|c| c.kind == kind && !c.locked())?;
     let ability = pack.abilities.iter().find(|d| d.key == c.ability);
+    // (A weapon's cell of the gun style is lit while it is in hand: that is not a use.)
+    let in_hand = matches!(c.action, keys::Action::Weapon(_));
     Some(Cell {
         name: c.name.clone(),
         action: c.action,
         how: ability.map_or(How::Alone, |d| How::of(&d.ability)),
-        used: matches!(c.state, "active" | "cooling" | "using"),
+        used: matches!(c.state, "cooling" | "using") || (c.state == "active" && !in_hand),
     })
 }
 

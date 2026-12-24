@@ -60,6 +60,12 @@ step the lesson of what to do next
 expect #notice.teach says "What to do next"
 wait frames 3
 shot 34c-lesson-next
-sleep 1.5
+# (It has to be read, for ten seconds of somebody who is there: the view moves.)
+look 100
+sleep 4
+look 90
+sleep 4
+look 100
+wait gone "What to do next"
 
 quit

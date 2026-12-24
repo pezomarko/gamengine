@@ -1801,8 +1801,10 @@ close = "Use it up close."
 aimed = "Aim it at a foe."
 alone = "Try it."
 chosen = "You walk up by yourself."
-click = "Then click where."
-tap = "Then tap where."
+click = "Press it, then click a foe."
+click_anywhere = "Press it, then click the ground."
+tap = "Then tap a foe."
+tap_anywhere = "Then tap the ground."
 
 [teach.reload]
 text = "The gun reloads itself after its last shot. Keep your distance while it does."
@@ -1820,7 +1822,7 @@ text = "Tap {k.guard} just before the blow lands to parry, or leave the red shap
 text_touch = "Tap {guard} just before the blow lands, or step out of the red shape."
 
 [teach.dodge]
-text = "You have no guard. Step out of the red shape before the blow lands."
+text = "You have no guard. Step back when a foe raises a weapon."
 
 [teach.kit]
 text = "You are hurt. {k.item} to use a {item}. It gives health (HP) back."
@@ -1847,7 +1849,7 @@ text = "{k.next} chooses the next enemy in sight."
 # ---------- the journey ----------
 [teach.second]
 text = "{k.cell} is {second}, your second move."
-text_first = "{k.cell} readies {second}, your second move."
+text_first = "{k.cell} then {k.attack} is {second}, your second move."
 text_touch = "Tap {second} on the bar: your second move."
 
 [teach.weapon_skill]

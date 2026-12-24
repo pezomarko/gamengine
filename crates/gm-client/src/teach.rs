@@ -362,8 +362,11 @@ impl Lesson {
 /// How a cell reaches what it is for, in a sentence: nothing thrown from too far away
 /// does anything, and the Classic style wants somebody chosen or a click that says where.
 fn reach(f: &Facts, how: How) -> W {
+    let finger = f.platform == Platform::Touch;
     match (f.style, f.target, how) {
-        (Style::Rpg, None, _) if f.platform == Platform::Touch => W::TeachHintTap,
+        (Style::Rpg, None, How::Alone) if finger => W::TeachHintTapAnywhere,
+        (Style::Rpg, None, _) if finger => W::TeachHintTap,
+        (Style::Rpg, None, How::Alone) => W::TeachHintClickAnywhere,
         (Style::Rpg, None, _) => W::TeachHintClick,
         (_, _, How::Alone) => W::TeachHintAlone,
         (Style::Rpg, Some(_), _) => W::TeachHintChosen,
@@ -376,10 +379,14 @@ fn within(far: Option<f32>, metres: f32) -> bool {
     far.is_some_and(|far| far <= metres * METRE)
 }
 
-/// Neither in a fight nor behind a banner's news (one that is up is not taken down by
-/// the next banner).
+/// The banner's news were read (a lesson that is up is not taken down by the next).
+fn told(f: &Facts, up: bool) -> bool {
+    up || !f.banner
+}
+
+/// Neither in a fight nor behind a banner.
 fn calm(f: &Facts, up: bool) -> bool {
-    !f.fighting && (up || !f.banner)
+    !f.fighting && told(f, up)
 }
 
 /// How one strikes: by the style, and by what the weapon in hand asks for.
@@ -483,7 +490,7 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "second",
-        |f, _, up| f.second.is_some() && calm(f, up),
+        |f, _, up| f.second.is_some() && told(f, up),
         |_, d, _| d.second,
         |_| {
             Rows::of(W::TeachSecondText)
@@ -494,14 +501,14 @@ const LESSONS: &[Lesson] = &[
     .of(|f| f.second.as_ref()),
     Lesson::new(
         "weapon_skill",
-        |f, _, up| f.weapon.is_some() && calm(f, up),
+        |f, _, up| f.weapon.is_some() && told(f, up),
         |_, d, _| d.weapon,
         |_| Rows::of(W::TeachWeaponSkillText).touch(W::TeachWeaponSkillTextTouch),
     )
     .of(|f| f.weapon.as_ref()),
     Lesson::new(
         "signature",
-        |f, _, up| f.signature.is_some() && calm(f, up),
+        |f, _, up| f.signature.is_some() && told(f, up),
         |_, d, _| d.signature,
         |_| Rows::of(W::TeachSignatureText).touch(W::TeachSignatureTextTouch),
     )

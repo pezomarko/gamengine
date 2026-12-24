@@ -86,11 +86,15 @@ wait frames 3
 shot 38-lesson-second
 @action hold Mouse2 0.15
 @fps hold 2 0.15
+@fps hold Mouse1 0.15
 @rpg hold 2 0.15
 @rpg wait frames 2
 @rpg hold Mouse1 0.05
 
+# (He stands again after a moment, and fights whoever is still in his ring.)
 step the lesson of the way on
+look 90
+hold W 2.2
 expect #notice.teach says "Your next stage is in the Dungeon."
 wait frames 3
 shot 39-lesson-travel
