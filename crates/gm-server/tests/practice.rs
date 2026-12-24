@@ -768,6 +768,17 @@ impl Town {
         rows.into_iter().map(|(trial, _)| trial).collect()
     }
 
+    /// What a new character has in its purse, and what the Yard pays, in silver: the
+    /// content's numbers (ECONOMY.md 12.1).
+    fn purse(&self) -> i64 {
+        i64::from(self.content.start.purse)
+    }
+
+    fn yard_pays(&self) -> u32 {
+        let yard = self.content.stages.iter().find(|s| s.key == "yard");
+        yard.expect("the Yard is a stage").reward.coin
+    }
+
     fn prop(&self, key: &str) -> u16 {
         self.looks.prop_index(key)
     }
@@ -1113,10 +1124,11 @@ async fn a_practising_body_passes_no_trial() {
         (false, w(W::SaidPracticeProvesNothingText).to_string())
     );
     // On the books: her first blow, which counts wherever it lands, and no Yard; in the
-    // purse the starter's twenty and no pay.
+    // purse what she came with and no pay.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
-    assert_eq!(hana.coin().await, 20);
+    assert!(town.yard_pays() > 0);
+    assert_eq!(hana.coin().await, town.purse());
     assert_eq!(hand.kit().locked, 0, "practising still");
 
     // For real: the practice over, the master back on his post (five seconds), the same
@@ -1127,9 +1139,15 @@ async fn a_practising_body_passes_no_trial() {
     let mark = hand.mark();
     let result = verdict(&hand, master, mark, "yard").await;
     assert!(result.passed && result.first, "{result:?}");
-    assert_eq!((result.failure, result.reward.coin), (None, 30));
+    assert_eq!(
+        (result.failure, result.reward.coin),
+        (None, town.yard_pays())
+    );
     assert_eq!(town.passed(&hana).await, [ARRIVAL, "yard"]);
-    assert_eq!(hana.coin().await, 50);
+    assert_eq!(
+        hana.coin().await,
+        town.purse() + i64::from(town.yard_pays())
+    );
     hand.until("the second move, earned", |s| {
         (s.kit.locked == locked::SPELL).then_some(())
     })
@@ -1202,7 +1220,10 @@ async fn a_fight_a_practising_body_took_part_in_passes_nobody() {
     // The hub: a first blow each, the Yard for neither, and nobody paid.
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
     assert_eq!(town.passed(&bran).await, [ARRIVAL]);
-    assert_eq!((hana.coin().await, bran.coin().await), (20, 20));
+    assert_eq!(
+        (hana.coin().await, bran.coin().await),
+        (town.purse(), town.purse())
+    );
     assert_eq!(swordsman.kit().locked, locked::SECOND | locked::SPELL);
 }
 
@@ -1254,7 +1275,9 @@ async fn the_first_blow_counts_while_practising() {
         })
         .await;
     hand.shared.lock().unwrap().ability = 0;
-    assert_eq!(again, struck);
+    // (It swings all round: the dummy struck before, or its neighbour first.)
+    assert_ne!(again, hand.id());
+    assert!(struck != hand.id());
     // And a change of build between two blows, as the Yard promises: a spread tried.
     let mut spread = hana.choice.clone();
     spread.attributes.agi -= 2;
