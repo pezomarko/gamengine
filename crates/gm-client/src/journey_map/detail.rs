@@ -310,6 +310,7 @@ fn rows<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, facts: &[Fact]) {
         let room = Rect::new(x, y, at.x + at.w - x, 0.0);
         y += ui.words(Style::Text, Ink::Bone, room, &fact.words);
         if *small {
+            y += under(fact, s);
             for line in &fact.small {
                 let room = Rect::new(at.x + label_w, y - s, at.w - label_w, 0.0);
                 y += ui.words(Style::Small, Ink::Dim, room, line) - s;
@@ -317,6 +318,11 @@ fn rows<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, facts: &[Fact]) {
         }
         y += 3.0 * s;
     }
+}
+
+/// The air between a row's words and its small print: the picture before them is the taller.
+fn under(fact: &Fact, s: f32) -> f32 {
+    if fact.icon.is_some() { 2.0 * s } else { 0.0 }
 }
 
 /// How high `rows` draws these, their words `wide` pixels wide.
@@ -333,6 +339,7 @@ fn height<C: Canvas>(ui: &Ui<'_, C>, wide: f32, facts: &[Fact], small: &[bool]) 
             let icon = if fact.icon.is_some() { 19.0 * s } else { 0.0 };
             let mut h = lines(Style::Text, wide - icon, &fact.words) + 3.0 * s;
             if *small {
+                h += under(fact, s);
                 h += fact
                     .small
                     .iter()
