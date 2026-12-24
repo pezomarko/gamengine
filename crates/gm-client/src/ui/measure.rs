@@ -12,10 +12,16 @@ pub struct Measure<'m, C: Canvas> {
     real: &'m C,
     /// The largest `x + w` and `y + h` drawn.
     pub reach: (f32, f32),
+    clip: Option<Rect>,
 }
 
 impl<C: Canvas> Measure<'_, C> {
     fn grow(&mut self, x: f32, y: f32) {
+        // What is cut reaches no further than its clip.
+        let (x, y) = match self.clip {
+            Some(c) => (x.min(c.x + c.w), y.min(c.y + c.h)),
+            None => (x, y),
+        };
         self.reach = (self.reach.0.max(x), self.reach.1.max(y));
     }
 }
@@ -64,6 +70,9 @@ impl<C: Canvas> Canvas for Measure<'_, C> {
         self.grow(x + side, y + side);
         true
     }
+    fn clip(&mut self, r: Option<Rect>) {
+        self.clip = r;
+    }
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -74,6 +83,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let mut canvas = Measure {
             real: &*self.canvas,
             reach: (0.0, 0.0),
+            clip: None,
         };
         let mut state = UiState::default();
         let input = UiInput {

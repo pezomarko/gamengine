@@ -65,6 +65,17 @@ pub struct Claimed {
     pub party: PartyReading,
     /// The character is a game master here (GM.md 1).
     pub gm: bool,
+    /// The number of the build in `state` (MATRIX.md 25.2).
+    pub build_seq: u64,
+}
+
+/// The hub's word on a character's build (MATRIX.md 25.2): the build as it holds it, its
+/// number, and the reading made after (none: the hub could not read it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BuildAnswer {
+    pub seq: u64,
+    pub build: Build,
+    pub reading: Option<GearReading>,
 }
 
 /// How long a stopping zone waits for the hub to take one last thing.
@@ -125,6 +136,7 @@ impl HubLink {
                 gear,
                 party,
                 gm,
+                build_seq,
             }) => Ok(Claimed {
                 character,
                 name,
@@ -135,6 +147,7 @@ impl HubLink {
                 gear,
                 party,
                 gm,
+                build_seq,
             }),
             Ok(other) => Err(format!("unexpected hub answer {other:?}")),
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
@@ -170,25 +183,51 @@ impl HubLink {
         }
     }
 
-    /// A character playing here changes its build (MATRIX.md 25): the hub keeps its
-    /// body, refuses the bound, and answers with the reading after the change, or with
-    /// none (`Done`) when it saved the build and could not read the rest: saved is taken
-    /// either way. `Err`: the words for the player, and the hub holds what it held.
+    /// A character playing here changes its build (MATRIX.md 25, 25.2): the hub keeps its
+    /// body, refuses the bound, changes the hands with the style, and answers with the
+    /// build as it saved it, its number and the reading after the change. `Err`: the
+    /// words for the player, and the hub holds what it held.
     pub async fn set_build(
         &self,
         character: CharacterId,
         build: Build,
-    ) -> Result<Option<GearReading>, String> {
+    ) -> Result<BuildAnswer, String> {
         let req = HubRequest::SetBuild { character, build };
         match self.client.request(&req).await {
-            Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(Some(reading)),
-            Ok(HubResponse::Econ(EconReply::Done)) => Ok(None),
+            Ok(HubResponse::Build {
+                seq,
+                build,
+                reading,
+            }) => Ok(BuildAnswer {
+                seq,
+                build,
+                reading,
+            }),
             Err(HubClientError::Refused(e)) => Err(match e {
                 HubError::Bound => crate::zone::words::BOUND.to_string(),
+                HubError::Full => crate::zone::words::NO_ROOM.to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "build"),
             }),
             other => Err(Self::trouble("build", &format!("{other:?}"))),
+        }
+    }
+
+    /// The build the hub holds for a character playing here (MATRIX.md 25.2): asked when
+    /// a reading names a newer one than the body wears. `Err`: for the zone's log.
+    pub async fn build(&self, character: CharacterId) -> Result<BuildAnswer, String> {
+        match self.client.request(&HubRequest::Build { character }).await {
+            Ok(HubResponse::Build {
+                seq,
+                build,
+                reading,
+            }) => Ok(BuildAnswer {
+                seq,
+                build,
+                reading,
+            }),
+            Err(e) => Err(e.to_string()),
+            Ok(other) => Err(format!("unexpected hub answer {other:?}")),
         }
     }
 

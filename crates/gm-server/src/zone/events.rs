@@ -31,10 +31,9 @@ impl Run {
             ClientEvent::BuildSet {
                 id,
                 character,
-                build,
                 result,
                 tell,
-            } => self.on_build_set(id, character, build, result, tell),
+            } => self.on_build_set(id, character, result, tell),
             ClientEvent::BuildLate { id } => self.on_build_late(id),
             ClientEvent::Gm { id, op } => self.on_gm(id, op),
             ClientEvent::Travel { id, zone: to_zone } => self.on_travel(id, to_zone),
