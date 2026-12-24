@@ -58,6 +58,9 @@ fn run(together: bool, seed: u64) -> Outcome {
             squad: &SQUAD,
             party: together,
         }),
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     })
 }
 
@@ -207,6 +210,7 @@ fn a_party_is_told_of_the_fight_it_pulled_from_afar() {
         kind: HitKind::Projectile,
         absorbed: 0,
         at: Vec3::ZERO,
+        matchup: None,
     };
     director.post_step(&mut zone, &world, &[hit]);
     let mut told: Vec<_> = director

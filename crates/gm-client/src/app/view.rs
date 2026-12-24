@@ -75,22 +75,17 @@ impl Sim {
     }
 }
 
-/// Third-person camera position: pulled in by a point trace so it never enters a wall.
-pub(crate) fn third_person_camera(
-    world: &dyn CollisionWorld,
-    eye: Vec3,
-    yaw: f32,
-    pitch: f32,
-) -> Vec3 {
-    let fwd = view_dir(yaw, pitch);
-    let (_, right) = yaw_vectors(yaw);
-    let desired = eye - fwd * CAMERA_BACK + right * CAMERA_RIGHT + Vec3::Z * CAMERA_UP;
-    let tr = world.trace(Hull::Point, eye, desired);
-    if tr.fraction < 1.0 {
-        let back = (eye - tr.end).normalize_or_zero();
-        tr.end + back * 6.0
-    } else {
-        desired
+/// The seat of a view that knows only the eye it follows (the local walk, a replay): a
+/// standing body of the plain frame under it.
+pub(crate) fn seat_of_eye(eye: Vec3, yaw: f32, pitch: f32, lens: glam::Vec2) -> Seat {
+    Seat {
+        centre: eye - Vec3::Z * Hull::Player.eye_height(),
+        head: eye,
+        crown: crate::camera::crown(gm_core::vocab::ArchetypeFrame::Striker),
+        yaw,
+        pitch,
+        follow: Follow::Shoulder,
+        lens,
     }
 }
 
@@ -483,30 +478,15 @@ mod tests {
     }
 
     #[test]
-    fn third_person_camera_stays_out_of_walls() {
-        let mut world = BoxWorld::floor();
-        // A wall right behind the player (yaw 0 looks +x, the camera goes -x).
-        world.push(
-            Vec3::new(-60.0, -256.0, 0.0),
-            Vec3::new(-40.0, 256.0, 200.0),
-        );
-        let eye = Vec3::new(0.0, 0.0, 46.0);
-        let cam = third_person_camera(&world, eye, 0.0, 0.0);
-        assert!(cam.x > -40.0, "camera inside the wall: {cam:?}");
-        assert!(cam.x < -20.0, "camera not pulled back at all: {cam:?}");
-        let open = third_person_camera(&BoxWorld::floor(), eye, 0.0, 0.0);
-        assert!((open.x + CAMERA_BACK).abs() < 1e-3);
-    }
-
-    #[test]
     fn re_aim_targets_the_point_under_the_crosshair() {
         let world = BoxWorld::floor();
         let eye = Vec3::new(0.0, 0.0, 46.0);
-        let cam = third_person_camera(&world, eye, 0.0, 0.0);
-        // A body 300 u ahead on the camera ray (the camera sits CAMERA_RIGHT to the right,
+        let lens = crate::render::near_half(16.0 / 9.0);
+        let cam = crate::camera::Rig::still(&world, &seat_of_eye(eye, 0.0, 0.0, lens)).eye;
+        // A body 300 u ahead on the camera ray (the camera sits `SIDE` to the right,
         // which is -y at yaw 0): the ray hits it and the eye aims at the hit point, a few
         // degrees to the right of straight ahead.
-        let body = Aabb::around(Vec3::new(300.0, -CAMERA_RIGHT, 40.0), Hull::Player);
+        let body = Aabb::around(Vec3::new(300.0, -crate::camera::SIDE, 40.0), Hull::Player);
         let (yaw, pitch) = re_aim(&world, &[body], cam, 0.0, 0.0, eye);
         assert!(yaw > 350.0 && yaw < 359.0, "yaw {yaw}");
         assert!(pitch.abs() < 5.0, "pitch {pitch}");

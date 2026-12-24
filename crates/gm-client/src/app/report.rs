@@ -17,6 +17,13 @@ impl App {
         // The HUD's own cost on the CPU: reading its facts and laying it out, a frame
         // (LOOK.md 3; `[look].max_hud_ms` is the whole of it on the reference GPU).
         line.push_str(&format!(" hud_ms={:.3}", self.hud_kept.take_cost_ms()));
+        // What the frame's effects drew since the last line, and uploaded for that one draw
+        // (LOOK.md 13.6): the mean and the most a frame.
+        if let Some(a) = &mut self.active {
+            let drawn = std::mem::take(&mut a.avatars.fx_reported);
+            line.push(' ');
+            line.push_str(&drawn.fields());
+        }
         // What was heard, in the same line (the gates read it as `GM-DONE ... sound: ...`).
         line.push(' ');
         line.push_str(&self.sound.report());
@@ -94,7 +101,7 @@ impl App {
                 .map(|i| format!("{}:{}:{}", i.key, i.ability, i.count.unwrap_or(0)))
                 .collect();
             line.push_str(&format!(" items={}", items.join(",")));
-            if let Some(why) = kit_note_of(o.kit_note) {
+            if let Some(why) = kit_note_of(o.kit_note.as_ref()) {
                 line.push_str(&format!(" item_refused={}", why.replace(' ', "-")));
             }
         }

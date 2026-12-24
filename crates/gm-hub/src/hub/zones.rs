@@ -374,7 +374,7 @@ pub(super) async fn handoff(
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
     if to_zone == zone {
-        return Err(HubError::Invalid("already there".into()));
+        return Err(HubError::Invalid(w(W::SaidTravelSameText).into()));
     }
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;

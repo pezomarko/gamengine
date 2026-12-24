@@ -40,12 +40,12 @@ pub(super) async fn set_build(
     let body = row
         .build
         .body
-        .ok_or_else(|| HubError::Invalid(crate::words::NO_BODY.into()))?;
+        .ok_or_else(|| HubError::Invalid(w(W::SaidBuildNoBodyText).into()))?;
     if build.body != Some(body) {
-        return Err(HubError::Invalid(crate::words::BODY_FOR_KEEPS.into()));
+        return Err(HubError::Invalid(w(W::SaidBuildBodyKeptText).into()));
     }
     if !build.actives.is_empty() {
-        return Err(HubError::Invalid(crate::words::NOTHING_BOUGHT.into()));
+        return Err(HubError::Invalid(w(W::SaidBuildNothingBoughtText).into()));
     }
     let content = &hub.cfg.content;
     let rebuilt = Build::of_body(
@@ -56,8 +56,10 @@ pub(super) async fn set_build(
         build.aspects,
         Vec::new(),
     )
-    .and_then(|b| b.validate(content).map(|()| b))
-    .map_err(|e| HubError::Invalid(e.to_string()))?;
+    .map_err(|e| words::build(content, &build, &e))?;
+    rebuilt
+        .validate(content)
+        .map_err(|e| words::build(content, &rebuilt, &e))?;
     let starter = crate::starter::Starter::of(&hub.cfg);
     let changed = hub
         .econ
@@ -67,7 +69,7 @@ pub(super) async fn set_build(
             // Between the reading above and the write: a handoff, the rite.
             Refused::Elsewhere => HubError::NotFound,
             Refused::Bound => HubError::Bound,
-            Refused::OtherBody => HubError::Invalid(crate::words::BODY_FOR_KEEPS.into()),
+            Refused::OtherBody => HubError::Invalid(w(W::SaidBuildBodyKeptText).into()),
             Refused::Full => HubError::Full,
             Refused::Other(e) => econ_err(e),
         })?;

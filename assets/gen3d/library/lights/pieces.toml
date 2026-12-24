@@ -9,11 +9,13 @@ beside = "brazier"
 key = "lantern_iron"
 height = 0.42
 motif = "a chunky square iron lantern with a pointed roof and a thick ring handle on top, thick corner posts, solid glowing warm yellow glass panes."
+grade = "holds"
 
 [[piece]]
 key = "lantern_brass"
 of = "lantern_iron"
 change = "the metal of bright polished brass, the glass glowing orange"
+grade = "holds"
 
 [[piece]]
 key = "lantern_elven"

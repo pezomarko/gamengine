@@ -11,6 +11,8 @@
                                                     machine is there and it is not running (it was
                                                     switched off, or the queue was ended), pulls
                                                     what is new, until everything is made
+    scripts/art/gen3d/library.py grade < LINES      "KEY holds|weak|failed what is wrong with it", a
+                                                    piece a line, written into its row
     scripts/art/gen3d/library.py stop               the queue stopped (it goes on with `start`)
     scripts/art/gen3d/library.py pull               the results to $GM_ART_LIBRARY
 
@@ -110,6 +112,33 @@ def plan(only=()):
     return {"pieces": rows}
 
 
+def grade(lines):
+    told = {}
+    for line in lines:
+        if line.strip():
+            key, word, note = (line.strip().split(None, 2) + [""])[:3]
+            if word not in ("holds", "weak", "failed"):
+                sys.exit(f"library: `{line.strip()}`: a grade is holds, weak or failed")
+            told[key] = word, note
+    for path in sorted(LIBRARY.glob("*/pieces.toml")):
+        out, text = [], path.read_text()
+        for block in text.split("\n[[piece]]\n"):
+            key = next((k for k in told if f'key = "{k}"\n' in block + "\n"), None)
+            if key:
+                word, note = told.pop(key)
+                rows = [r for r in block.rstrip("\n").split("\n") if not r.startswith(("grade = ", "note = "))]
+                rows.append(f'grade = "{word}"')
+                if note:
+                    rows.append(f"note = {json.dumps(note, ensure_ascii=False)}")
+                block = "\n".join(rows) + "\n"
+            out.append(block)
+        new = "\n[[piece]]\n".join(out)
+        if new != text:
+            path.write_text(new)
+    if told:
+        sys.exit(f"library: no row {', '.join(told)}")
+
+
 def host():
     return os.environ.get("GM_GEN3D_HOST") or sys.exit("library: set GM_GEN3D_HOST to user@host of the machine with the GPU")
 
@@ -170,6 +199,8 @@ def main():
         print(f"library: {n} pieces in {len(families())} families")
     elif what == "plan":
         print(json.dumps(plan(keys), indent=1))
+    elif what == "grade":
+        grade(sys.stdin)
     elif what == "start":
         start(keys)
     elif what == "status":

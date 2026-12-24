@@ -63,7 +63,8 @@ pub(crate) struct OwnFacts {
 /// How a companion or a party's member stands.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MateState {
-    /// What it is doing, in the order's words (`at your side`); none for a person.
+    /// Alive and here: what it does now, in words (`fights the Warden`; none for a
+    /// person, of whom the zone says nothing).
     Here(String),
     Down,
     Away,
@@ -102,7 +103,10 @@ pub(crate) struct TargetFacts {
     /// Its health and the whole, when the frame knows both.
     pub health: Option<(u16, u16)>,
     pub portrait: Option<String>,
-    pub foe: bool,
+    /// Whose side it is on: the frame's colour and the bar's.
+    pub side: BodySide,
+    /// Of one that is no foe, what it is: what a townsman does, a person's body.
+    pub line: Option<String>,
     /// Its elements, what hurts it more and what it shrugs off (the matrix's own word).
     pub elements: Vec<Element>,
     pub weak: Vec<Element>,
@@ -118,12 +122,40 @@ pub(crate) struct TrackerFacts {
     /// Which stage of how many, counted from one.
     pub count: Option<(usize, usize)>,
     pub task: String,
-    /// The own part of the fight under way and what the trial asks, per mille.
-    pub share: Option<(u16, u16)>,
+    /// The own part in the fight that is on, in words; `None` between fights.
+    pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
     pub earns: Option<(Option<String>, &'static str, String)>,
     /// Where to: the place's name, and how far in the engine's units (`None`: here).
     pub place: Option<(String, Option<f32>)>,
+}
+
+/// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
+/// this body until something does, then that it counts, with the share. What the trial asks
+/// is never a number (START.md 5).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct ShareFacts {
+    pub line: String,
+    /// Its part of its side's work, per mille, once it counts.
+    pub part: Option<u16>,
+}
+
+impl ShareFacts {
+    pub(crate) fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
+        use gm_net::control::Wash;
+        use gm_words::part::{it_counts, what_counts};
+        let mix = part.mix;
+        let counts = part.part >= part.need;
+        ShareFacts {
+            line: match (counts, part.wash) {
+                (false, _) => what_counts(part.role),
+                (true, Wash::Owed) => w(W::StagecardWash),
+                _ => it_counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
+            }
+            .to_string(),
+            part: counts.then_some(part.part),
+        }
+    }
 }
 
 /// Where the tracker's objective is in this map.
@@ -152,6 +184,7 @@ pub(crate) struct GunFacts {
 pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
+    pub shrines: Vec<Vec3>,
 }
 
 impl HudMarks {
@@ -159,6 +192,7 @@ impl HudMarks {
         HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
+            shrines: bsp.points("gm_shrine"),
         }
     }
 }
@@ -195,7 +229,7 @@ impl HudKept {
 pub(crate) struct FrameSeen<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
     pub marks: &'a HudMarks,
-    pub squad: &'a [(Option<u16>, bool)],
+    pub squad: &'a [MateSeen],
     pub party: &'a [(String, Option<Option<u16>>)],
     pub target: Option<TargetSeen>,
     pub own_name: &'a str,
@@ -205,10 +239,31 @@ pub(crate) struct FrameSeen<'a> {
     pub hovered: Option<usize>,
 }
 
+/// A companion as the scene found it this frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct MateSeen {
+    pub id: u32,
+    pub health: Option<u16>,
+    /// Whether it is up; `None` before the first snapshot that has it.
+    pub alive: Option<bool>,
+    /// How far from the own body it is, in the engine's units, and whether that is at its
+    /// side (`beside`).
+    pub dist: f32,
+    pub beside: bool,
+}
+
+/// Whether a companion `dist` units away is at the own body's side, when a frame ago it
+/// was (`was`): within 8 m, and once there until it is 10 m away, so that the row does not
+/// turn over at every step of a walk.
+pub(crate) fn beside(dist: f32, was: bool) -> bool {
+    dist <= if was { 320.0 } else { 256.0 }
+}
+
 /// The body whose plate the HUD shows, as the scene found it this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct TargetSeen {
     pub id: u32,
+    pub side: BodySide,
     pub health: Option<u16>,
     /// Its elements, bits by `Element`'s order.
     pub aspects: u8,
@@ -247,13 +302,40 @@ fn role_word(role: u8) -> &'static str {
     })
 }
 
-fn order_word(order: &Order) -> &'static str {
-    w(match order {
-        Order::Follow => W::OrderFollow,
-        Order::Hold => W::OrderHold,
-        Order::MoveTo(_) => W::OrderMove,
-        Order::Attack(_) => W::OrderAttack,
-    })
+/// A body inside a sentence: `the Warden`, `a venomer`, `the smith`; anybody else by name.
+fn whom(o: &Online, id: u32) -> String {
+    let def = match (o.kinds.get(&id), &o.pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
+        _ => None,
+    };
+    def.and_then(|d| find("creature", &d.key, "a").or_else(|| find("person", &d.role, "a")))
+        .map_or_else(|| name_of(o, id), str::to_string)
+}
+
+/// What a companion does now, in the words of its row (LOOK.md 3.1): as the zone says its
+/// mind has it (`SquadEntry::doing`), and with nothing to do, at the own body's side or how
+/// far from it. `me`: the own body; `whom`: a body inside a sentence.
+pub(super) fn does(
+    doing: Doing,
+    me: Option<u32>,
+    seen: &MateSeen,
+    whom: impl Fn(u32) -> String,
+) -> String {
+    let who = |line: W, id: u32| say(line, &[("who", whom(id).as_str().into())]);
+    match doing {
+        Doing::Fight(id) => who(W::OrderFights, id),
+        Doing::Heal(id) if Some(id) == me => w(W::OrderHealsYou).to_string(),
+        Doing::Heal(id) if id == seen.id => w(W::OrderHealsSelf).to_string(),
+        Doing::Heal(id) => who(W::OrderHeals, id),
+        Doing::Wait(_) => w(W::OrderWaits).to_string(),
+        Doing::Hold => w(W::OrderHold).to_string(),
+        Doing::Move => w(W::OrderMove).to_string(),
+        Doing::Follow if seen.beside => w(W::OrderFollow).to_string(),
+        Doing::Follow => say(
+            W::OrderFollows,
+            &[("dist", num::metres(seen.dist).as_str().into())],
+        ),
+    }
 }
 
 impl HudFacts {
@@ -332,8 +414,9 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 /// The squad's rows, then the party's other people.
 fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
+    let me = o.client.as_ref().map(|c| c.my_id);
     for (i, m) in o.squad.iter().enumerate() {
-        let (health, alive) = seen.squad.get(i).copied().unwrap_or((None, false));
+        let stands = seen.squad.get(i).copied().unwrap_or_default();
         // A companion is a preset by its name: the face of that build's look.
         let portrait = seen.manifest.and_then(|manifest| {
             let build = pack
@@ -346,12 +429,12 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
             id: Id::n("hud.squad", i + 1),
             name: companion_name(&m.name),
             role: role_word(m.role).to_string(),
-            state: if alive {
-                MateState::Here(order_word(&m.order).to_string())
-            } else {
-                MateState::Down
+            state: match stands.alive {
+                Some(true) => MateState::Here(does(m.doing, me, &stands, |id| whom(o, id))),
+                Some(false) => MateState::Down,
+                None => MateState::Here(String::new()),
             },
-            health: health.map(|h| h as f32 / m.max_health.max(1) as f32),
+            health: stands.health.map(|h| h as f32 / m.max_health.max(1) as f32),
             portrait,
         });
     }
@@ -409,20 +492,49 @@ fn target_facts(
             .filter(|e| aspects.count() > 0 && want(aspects.mult_against(*e)))
             .collect()
     };
-    let mine = o.client.as_ref().map_or(0, |c| c.my_id);
-    let friend = App::of_own_side(o, mine, t.id);
+    // Its whole health: a creature's from the content, a companion's as the zone said. One
+    // that cannot be hurt has no health to show.
+    let whole = match def {
+        Some(d) => (!d.npc).then_some(d.health),
+        None => o.squad.iter().find(|m| m.id == t.id).map(|m| m.max_health),
+    };
     TargetFacts {
         name: name_of(o, t.id),
-        health: t.health.zip(def.map(|d| d.health)),
+        health: t.health.zip(whole),
         portrait: def
             .zip(manifest)
             .and_then(|(d, m)| portrait_key(m, Some(pack), &d.build))
             .map(str::to_string),
-        foe: !friend && def.is_none_or(|d| !d.npc),
+        side: t.side,
+        line: (t.side != BodySide::Foe)
+            .then(|| what_it_is(o, pack, def, t.id))
+            .flatten(),
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
     }
+}
+
+/// What one that is no foe is, in a line under its name: what a townsman does, a
+/// companion's role, a person's body.
+fn what_it_is(
+    o: &Online,
+    pack: &ContentPack,
+    def: Option<&gm_core::build::CreatureDef>,
+    id: u32,
+) -> Option<String> {
+    if let Some(d) = def {
+        return find("person", &d.role, "line").map(str::to_string);
+    }
+    if let Some(m) = o.squad.iter().find(|m| m.id == id) {
+        return Some(role_word(m.role).to_string());
+    }
+    let body = pack.bodies.get(*o.bodies.get(&id)? as usize)?;
+    Some(
+        find("body", &body.key, "name")
+            .unwrap_or(&body.name)
+            .to_string(),
+    )
 }
 
 /// The stage the character stands at: by what the zone said of its journey; before it
@@ -473,6 +585,22 @@ fn goal_of(
     stage: &gm_core::build::StageDef,
     marks: &HudMarks,
 ) -> Option<GoalFacts> {
+    let me = c.mover.mv.origin;
+    let far = |at: &Vec3| (*at - me).length();
+    // The fight is won and the wash is left: the way is to the shrine.
+    if o.hud.part_of(&stage.trial).is_some_and(|part| part.over)
+        && let Some(at) = marks
+            .shrines
+            .iter()
+            .copied()
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+    {
+        return Some(GoalFacts {
+            at,
+            name: crate::words::place("shrine").0.to_string(),
+            dist: far(&at),
+        });
+    }
     let way = format!("to:{}", stage.zone);
     let own = marks.goals.iter().find(|g| g.key == stage.key);
     let (goal, place) = match own {
@@ -489,7 +617,7 @@ fn goal_of(
     Some(GoalFacts {
         at: goal.origin,
         name: name.to_string(),
-        dist: (goal.origin - c.mover.mv.origin).length(),
+        dist: far(&goal.origin),
     })
 }
 
@@ -523,20 +651,22 @@ fn tracker_facts(
             ..TrackerFacts::default()
         });
     };
-    let trial = pack.trials.iter().find(|t| t.key == stage.trial);
-    // The own part: the zone's number for this stage's trial (its last fight's verdict,
-    // until the zone says it while a fight runs), where the trial asks for one.
-    let share = trial
-        .filter(|t| t.own > 0)
-        .and_then(|t| Some((o.hud.part_of(&t.key)?, t.own)));
+    // The own part while this stage's fight is on, as the zone says it; once it is won and
+    // the wash is left, that is the task.
+    let part = o.hud.part_of(&stage.trial);
+    let washing = part
+        .filter(|part| part.over)
+        .and_then(|_| find("stage", &stage.key, "do_2"));
     Some(TrackerFacts {
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
         count: Some((index + 1, pack.stages.len())),
-        task: crate::words::objective(&stage.key, &stage.zone, &o.zone_name)
+        task: washing
+            .map(str::to_string)
+            .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
-        share,
+        share: part.filter(|part| !part.over).map(ShareFacts::of),
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
     })
@@ -550,7 +680,8 @@ fn earns(
     stage: &gm_core::build::StageDef,
 ) -> Option<(Option<String>, &'static str, String)> {
     use gm_core::build::opens;
-    let gives = find("stage", &stage.key, "gives")?;
+    // (Nothing is earned at the arrival: what one has, one came with.)
+    let gives = find("stage", &stage.key, "gives").filter(|gives| !gives.is_empty())?;
     let build = &o.client.as_ref()?.sheet.build;
     let (kind, index) = if stage.opens & opens::SECOND != 0 {
         ("second", Some(o.worn.secondary.unwrap_or(build.secondary)))

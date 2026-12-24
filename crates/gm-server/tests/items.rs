@@ -141,7 +141,8 @@ impl Hand {
             .unwrap()
             .await
             .expect("the zone answers");
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         control::send(
             &mut send,
             &FromClient::Hello {
@@ -154,11 +155,11 @@ impl Hand {
         )
         .await
         .unwrap();
-        let (entity, hz) = match control::recv(&mut recv).await.unwrap() {
+        let (entity, hz) = match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
             other => panic!("{name}: no welcome: {other:?}"),
         };
-        let (pack, own, team) = match control::recv(&mut recv).await.unwrap() {
+        let (pack, own, team) = match recv.recv().await.unwrap() {
             Some(FromZone::Content {
                 pack, own, team, ..
             }) => (pack, own, team),
@@ -229,7 +230,7 @@ impl Hand {
                         }
                         Err(_) => return,
                     },
-                    msg = control::recv(&mut recv) => match msg {
+                    msg = recv.recv() => match msg {
                         Ok(Some(msg)) => {
                             let mut s = seen.lock().unwrap();
                             if matches!(msg, FromZone::BuildApplied(_)) {
@@ -691,8 +692,7 @@ async fn stand_up_with(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -853,7 +853,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         two,
         vec![
             Err(w(W::SaidOneAtATimeText).to_string()),
-            Err("the price changed".to_string())
+            Err(w(W::SaidPriceChangedText).to_string())
         ]
     );
     // Then, a second later each time: the purchase; not twice; not more than the purse
@@ -869,7 +869,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     );
     assert_eq!(
         smith_hand.ask_when_calm(buy(dear, 90_000)).await,
-        Err("that is your own stall".into())
+        Err(w(W::SaidOwnStallText).into())
     );
     let nowhere = FromClient::StallBuy {
         stall: stall + 7,
@@ -971,13 +971,13 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: cuirass })
             .await,
-        Err("that is not in the inventory".into())
+        Err(w(W::SaidWearNotThereText).into())
     );
     assert_eq!(
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: gem })
             .await,
-        Err("that cannot be worn".into())
+        Err(w(W::UiInventoryWearPart).into())
     );
     tokio::time::sleep(Duration::from_millis(1100)).await;
     let mut two = buyer_hand
@@ -990,8 +990,8 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(
         two,
         vec![
+            Err(w(W::UiInventoryWearPart).to_string()),
             Err(gate().to_string()),
-            Err("that cannot be worn".to_string())
         ]
     );
     // The keeper's cuirass takes some of it off again: its edge on the chest (12 of the
@@ -1059,8 +1059,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
 /// again when it switches back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_weapon_switched_to_is_what_everyone_sees_in_the_hand() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1283,8 +1282,7 @@ async fn applied(hand: &Hand) -> Build {
 /// gun and behind it; and what is not its own build to change is refused in words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1393,7 +1391,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
     let refused = hand.ask(ask(&greedy)).await.unwrap_err();
-    assert!(refused.contains("points"), "{refused}");
+    assert!(refused.contains("than you have"), "{refused}");
     assert_eq!(mage.stored_build(&town.db).await, now);
 
     // As often as it wants: back to what it was.
@@ -1420,8 +1418,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
 /// the lock and the encounter are over.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_in_a_fight() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1478,8 +1475,7 @@ async fn a_build_is_not_changed_in_a_fight() {
 /// entry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_mode_changes_live_and_the_client_is_told() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1537,8 +1533,7 @@ async fn the_mode_changes_live_and_the_client_is_told() {
 /// is a real one: somebody of the other team stands before it and cuts it down.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1662,8 +1657,7 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
 /// said in a line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1768,8 +1762,7 @@ async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
 /// the new build. (Until 2026-12-24 either was a reset: cast, ask, cast again.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1836,8 +1829,7 @@ async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing
 /// the encounter its recruit struck is engaged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_while_the_squad_fights() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1952,8 +1944,7 @@ async fn a_build_is_not_changed_while_the_squad_fights() {
 /// the gun was in the hand).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2080,8 +2071,7 @@ fn holds(hand: &Hand) -> Option<(u16, u16)> {
 /// storage), the player is told in a line what to do.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2195,8 +2185,7 @@ async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
 /// room for them refuses the whole change in a sentence: the body is what it was.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2228,8 +2217,7 @@ async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
 /// build, and the body wears it: the two hold one build again with no further claim.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reading_that_names_a_newer_build_brings_it() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2275,8 +2263,7 @@ async fn a_reading_that_names_a_newer_build_brings_it() {
 /// there is sent away; what runs the stack starts it again whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_zone_whose_hub_is_gone_ends() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2316,8 +2303,7 @@ async fn a_zone_whose_hub_is_gone_ends() {
 /// at full health (cleared by the zone the same tick, the kit kept).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2422,7 +2408,7 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
             assert_eq!((i.quantity, i.cap), (3, 5));
             i.does
                 .iter()
-                .find_map(|d| d.strip_prefix("heals ").and_then(|r| r.split(',').next()))
+                .find_map(|d| d.strip_prefix("Heals ")?.strip_suffix(" health"))
                 .and_then(|n| n.parse::<i32>().ok())
                 .expect("what a kit heals, in its words")
         })
@@ -2536,8 +2522,7 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
 /// last unit alive: a kit for ever.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kit_once_offered_is_gone_after_its_use() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;

@@ -611,10 +611,11 @@ async fn handle_connection(
         flooding: false,
         asks: AskBucket::new(Instant::now()),
     };
+    let mut recv = control::Reader::new(recv);
     loop {
         let wake = tokio::select! {
             dg = conn.read_datagram() => Wake::Datagram(dg),
-            msg = control::recv(&mut recv) => Wake::Control(msg),
+            msg = recv.recv() => Wake::Control(msg),
         };
         let flow = match wake {
             Wake::Datagram(dg) => client.on_datagram(dg).await,
@@ -712,7 +713,7 @@ async fn handshake(
             let claimed = match hub.claim(&token).await {
                 Ok(claimed) => claimed,
                 Err(e) => {
-                    refuse(conn, send, &reject(&crate::zone::words::sentence(&e))).await;
+                    refuse(conn, send, &reject(&e)).await;
                     return Ok(None);
                 }
             };
@@ -930,7 +931,7 @@ impl Client {
         // A whisper to a name nobody can have goes nowhere, and is said so: it is a
         // mistake of the hand, not a line too many.
         if let Some(SayTo::Whisper(name)) = &to
-            && gm_hub_proto::names::character_name(name).is_err()
+            && gm_hub_proto::names::check_name(name).is_err()
         {
             let _ = self.to_client.try_send(FromZone::ChatFrom {
                 from: 0,

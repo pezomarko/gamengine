@@ -87,7 +87,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the present, the clock, the title, the run's end |
 | `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
-| `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
+| `view.rs` | the offline `Sim`, the re-aim, the facings, the script's fight (the third person's eye is `src/camera.rs`, MODES.md 14) |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `sheet_view.rs` | my character's window in the app (4.5.1): what it is shown of the zone's body, its keys, and the asks of a change of build sent to the zone |
@@ -256,8 +256,10 @@ redesigned screens are made of, on top of the widgets above:
   picture, or the glyph of its kind (`kind/<kind>` in the atlas: `attack`, `second`,
   `guard`, `skill`, `spell`, `signature`, `item`), or a flat mark; never the name as text.
   `ui.cell(&id, x, y, side, &CellView { .. })` is the hotbar's cell: icon, key cap, count,
-  cooldown, and the name whole on a plate under it (two lines at most) with a note (where a
-  locked one is earned); `ui.cell_height(side)` is the room it takes.
+  cooldown, a note on the box's foot under the padlock (where a locked one is earned;
+  `ui.cell_note_fits(side, words)` says whether it does), and the name whole on a plate under it (two lines
+  at most, locked or not: LOOK.md 3.2 has the rule); `ui.cell_height(side)` is the room it
+  takes.
 - **Controls.** `ui.stepper(&id, rect, value, minus_off, plus_off) -> -1 | 0 | 1`
   (`<id>.minus`, `<id>.plus`, each off for a reason); `ui.segmented(&id, rect, &[(key,
   words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
@@ -619,9 +621,7 @@ sooner than 1.1 s after the last; presses that come faster are gathered into the
 build the page's (the sheet is compiled then and again at the `Worn` that follows a change
 of style, the prediction rearmed by ability each time, and an open inventory asks for its
 list again). A refusal puts the page back on the zone's build and is said under the strip
-in red, in the table's sentence (`said.build_*`; a sentence the client does not know is
-shown as the zone wrote it, `goods::heard`: so is "make room", whose wording is the
-zone's to correct), until the next press; where the answer finds the window closed, the
+in red, as the zone said it (a sentence of the table, `said.build_*`), until the next press; where the answer finds the window closed, the
 refusal is a notice (`App::toast`, 4.7). "No answer yet" is
 pending, not refused: the controls are off ("Wait for the answer to your last change.")
 until the build arrives. A body that is down wears what the zone took when it stands up.
@@ -645,9 +645,14 @@ it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands
 window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its
 turn in the inventory's line, `bag/wants.rs`, and a thing on its way is shown in its
 place and said to be on its way). With the inventory's window up
-(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p); where
-it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
-which leaves the well and its places in sight for a drag from the grid. (The canvas's
+(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p). Where it
+is not (a 640-dot frame) **one of them is shown whole, the one asked for last**, and only the
+gear's places stand beside the inventory: on the Gear tab the window is as wide as the
+inventory leaves it and is the well alone, for a drag from the grid (what is worn, what it
+does and Take off are the inventory's own there); any other tab puts the inventory's window
+away; the inventory opened over another tab turns the window to the gear
+(`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
+Build tab's elements and control styles with it, and so was its close button). (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
 window first. For the same reason the chat log gives way to the window: it keeps the
 rows of its room that are under the window's foot (five at 1080p), and in a frame where
@@ -666,9 +671,9 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage the own part its trial
-asks for, in the tracker's own line (`ui.hud.share_rule`, the pack's `TrialDef::own`), only
-where the trial asks one; "Show the way" (`sheet.way`): the tracker and the waypoint turn
+place is (`hud_view::way_now`, past "here"); for the picked stage what makes
+it one's own, in words and never in the trial's number (`stagecard.part_how`; where the
+trial asks for the wash, `stagecard.wash`), only where the trial asks for a part; "Show the way" (`sheet.way`): the tracker and the waypoint turn
 to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
 journey) and the window closes on the world; and, once the journey map is built, its
 button (`sheet.map`).
@@ -733,10 +738,10 @@ one has passed.
 - **Going**: Go asks the zone being played (`FromClient::Travel`) and the card stays,
   saying "Travelling to the Dungeon..."; when the place changes under it, it closes. **A
   refusal is said in the card** (`FromZone::TravelRefused` goes to `Travel::refused`
-  while a card waits for it; only with no card does it go to the HUD's lines): in the
-  table's words by what the zone's own were about (`said.travel_full`, `_same`,
-  `_no_browser`, `_lost`, `_in_fight`, else `_closed`), a lock as the row says it. Go is
-  on again after one.
+  while a card waits for it; only with no card does it go to the HUD's lines), as the zone
+  says it: the zone words what the hub answered (gm-server `zone/words.rs` `travel`:
+  `said.travel_full`, `_locked_stage`, `_same`, `_no_browser`, `_closed`). Go is on again
+  after one.
 
 Not built: a picture of the place and the walk to it ("140 m on foot") of the mockup
 (there is no picture and no route in the data); a mark of its own for each place (the
@@ -776,8 +781,8 @@ The rules, each held by a test of `notice/tests.rs`:
   moment and is not. The other way round, a line the zone itself says in the chat (an
   answer, a refusal: `ChatFrom` from nobody) is a toast as well (`Notices::echo`: the log
   has it already, as the zone said it).
-- **Words.** A notice is a sentence of the words table or a server's own, the latter in
-  the table's words where the table has them (`goods::heard`); `{k.action}` in either is
+- **Words.** A notice is a sentence of the words table or a server's own, which
+  is one of the table as well (WORDS.md 5.4); `{k.action}` in either is
   filled from the action map for the style played and what the hands are on (`App::toast`,
   the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
 

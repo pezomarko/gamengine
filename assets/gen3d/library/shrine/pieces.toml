@@ -9,6 +9,7 @@ beside = "altar_cloth"
 key = "altar_stone"
 height = 0.95
 motif = "a temple altar: a heavy grey stone block on a wider step with a thick top slab, a carved golden sun on its front, a white cloth with a golden edge over the middle."
+grade = "holds"
 
 [[piece]]
 key = "altar_dark"

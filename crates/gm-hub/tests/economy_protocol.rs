@@ -39,6 +39,7 @@ async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -126,8 +127,7 @@ async fn zone_econ(client: &HubClient, op: ZoneEconOp) -> Result<EconReply, HubE
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_economy_over_the_wire() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -489,7 +489,10 @@ async fn the_economy_over_the_wire() {
     // weapon brings its swing; only a firearm is refused outside the gun mode), and the
     // listing says whose kits prefer it.
     assert!(listings[0].item.fits);
-    assert_eq!(listings[0].item.does, ["slash +3.6%"]);
+    assert_eq!(
+        listings[0].item.does,
+        ["Slash damage +4%", "Quality 40 of 250"]
+    );
     assert_eq!(listings[0].item.hands, "Blade");
     // Buying is done standing at the stall (ITEMS.md 5): the zone the buyer plays in asks,
     // and names the stall it saw the buyer at.

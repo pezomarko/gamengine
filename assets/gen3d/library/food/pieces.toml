@@ -9,11 +9,14 @@ beside = "crate"
 key = "bread_loaf"
 height = 0.14
 motif = "a big round loaf of golden brown crusty bread with a cross cut in the top, a little flour on it."
+grade = "holds"
 
 [[piece]]
 key = "bread_long"
 height = 0.14
 motif = "three long golden brown loaves of bread stacked in a pyramid with slanted cuts on their tops."
+grade = "weak"
+note = "the loaves run into one another at two metres"
 
 [[piece]]
 key = "pie"

@@ -389,6 +389,7 @@ impl Run {
         if let Some(slot) = self.hub_slots.get(&id) {
             // Where it stands on its journey (START.md 5), as the hub read it at the claim.
             self.sessions[&id].send_control(FromZone::Journey(slot.journey.clone()));
+            self.director.set_passed(id, &slot.journey.passed);
             if self.parties.of(slot.character).is_some() {
                 let names = self.parties.names(slot.character);
                 self.sessions[&id].send_control(FromZone::Party(names));
@@ -544,8 +545,7 @@ impl Run {
             .is_some_and(|s| s.ghost_since.is_some())
         {
             if let Some(s) = self.sessions.remove(&id) {
-                self.report.oversize_drops += s.oversize_drops;
-                self.report.send_failures += s.send_failures;
+                fold_session(&mut self.report, &s);
             }
             // The body is still here: it leaves at the claim or the timeout.
             return;
@@ -599,8 +599,7 @@ impl Run {
         }
         let session = self.sessions.remove(&id);
         if let Some(s) = &session {
-            self.report.oversize_drops += s.oversize_drops;
-            self.report.send_failures += s.send_failures;
+            fold_session(&mut self.report, s);
             let st = s.conn.stats();
             info!(
                 entity = id,

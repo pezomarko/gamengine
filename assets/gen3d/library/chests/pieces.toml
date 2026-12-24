@@ -4,13 +4,14 @@ title = "Chests and coffers"
 kind = "scenery"
 triangles = 1400
 beside = "crate"
-pose = "seen from the front at a three quarter angle and slightly from above, its long front side with the lock towards the viewer"
+pose = "seen from its wide front, turned a little to one side, and slightly from above"
 back = "side"
 
 [[piece]]
 key = "chest"
 height = 0.62
-motif = "a closed wooden treasure chest with a rounded barrel lid: thick warm brown oak planks, three wide dark iron bands over lid and body with big round studs, iron corner caps, a heavy square iron lock plate with a keyhole in the middle of the front."
+motif = "a closed wooden treasure chest, much wider than it is deep, with a rounded lid: thick warm brown oak planks, dark iron bands with big round studs over the lid and down the wide front, iron corner caps, a heavy square iron lock plate with a keyhole in the middle of the wide front."
+seed = 2
 
 [[piece]]
 key = "chest_worn"

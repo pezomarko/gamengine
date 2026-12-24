@@ -160,25 +160,77 @@ fn the_keys_walk_along_the_camera_whatever_the_aim() {
     }
 }
 
-/// MODES.md 11.3: the item cells say for a second why a press used nothing.
+/// MODES.md 11.3: a press of an item's key that used nothing says why, in a sentence with
+/// what to do in it; the log and the report have the reason's word, for a second.
 #[test]
-fn the_hud_says_why_a_kit_was_refused_for_a_second() {
+fn a_kit_that_is_refused_says_what_is_in_the_way() {
+    use gm_core::sim::ItemRefusal::*;
+    let lists = gm_words::lint::shipped();
     let now = Instant::now();
     let ago = now - std::time::Duration::from_secs_f32(KIT_NOTE_SECS + 0.1);
     assert_eq!(kit_note_of(None), None);
-    for why in [
-        KIT_FULL,
-        gm_core::sim::ItemRefusal::InTheAir.word(),
-        gm_core::sim::ItemRefusal::HandsBusy.word(),
-        gm_core::sim::ItemRefusal::Empty.word(),
+    let mut said = std::collections::HashSet::new();
+    for (why, stack, word, says) in [
+        (None, "kit", "at full health", "You are at full health."),
+        (
+            Some(Empty),
+            "kit",
+            "nothing to use",
+            "You have no Bandage left.",
+        ),
+        (
+            Some(Empty),
+            "",
+            "nothing to use",
+            "Nothing is set on that key. Drag supplies onto the bar in your inventory.",
+        ),
+        (
+            Some(InTheAir),
+            "kit",
+            "not in the air",
+            "Not in the air. Land first, then use it.",
+        ),
+        (
+            Some(Moving),
+            "kit",
+            "in a move",
+            "Your hands are busy with a move. Use it when the move is over.",
+        ),
+        (
+            Some(Reloading),
+            "kit",
+            "reloading",
+            "You are reloading. Use it when the gun is loaded.",
+        ),
+        (
+            Some(Using),
+            "kit",
+            "using one already",
+            "You are using one already.",
+        ),
+        (
+            Some(Staggered),
+            "kit",
+            "staggered",
+            "You are staggered. Use it when you stand firm again.",
+        ),
     ] {
-        assert_eq!(kit_note_of(Some((now, why))), Some(why));
-        assert_eq!(kit_note_of(Some((ago, why))), None);
+        let stack = (!stack.is_empty()).then(|| stack.to_string());
+        let mut note = NotUsed {
+            at: now,
+            why,
+            stack,
+        };
+        assert_eq!(note.said(), says);
+        assert!(gm_words::lint::drawn(says, &lists).is_empty(), "{says}");
+        assert!(said.insert(says), "{why:?} says what another says");
+        assert_eq!(kit_note_of(Some(&note)), Some(word));
+        note.at = ago;
+        assert_eq!(kit_note_of(Some(&note)), None);
     }
-    assert_eq!(KIT_FULL, "at full health");
 }
 
-/// LOOK.md 3.2: the cells stand 52 dots apart in a narrow frame and 60 in a wide one;
+/// LOOK.md 3.2: the cells stand 56 dots apart in a narrow frame and 60 in a wide one;
 /// the item cells sit after the abilities, a wider gap between, and the bar as a whole
 /// stays centred, a cell and its name plate over the margin.
 #[test]
@@ -188,7 +240,7 @@ fn the_item_cells_follow_the_abilities_a_gap_apart() {
     let rects = hotbar_rects((1280.0, 720.0), s, 7 + 4, 4, cell_h);
     assert_eq!(rects.len(), 11);
     let step = rects[1].x - rects[0].x;
-    assert_eq!(step, 52.0 * s);
+    assert_eq!(step, 56.0 * s);
     assert_eq!(rects[0].w, CELL * s);
     assert_eq!(
         rects[7].x - rects[6].x,

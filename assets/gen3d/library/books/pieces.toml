@@ -10,11 +10,13 @@ key = "book_red"
 height = 0.30
 pose = "standing upright, its front cover to the viewer"
 motif = "a thick closed old book: deep red leather cover with golden corners, a golden diamond in the middle, a golden clasp, cream page edges."
+grade = "holds"
 
 [[piece]]
 key = "book_blue"
 of = "book_red"
 change = "the cover deep blue with a silver star in the place of the diamond, corners and clasp silver"
+grade = "holds"
 
 [[piece]]
 key = "book_green"

@@ -8,9 +8,10 @@ use gm_core::vocab::Mode;
 use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
+use gm_content::{item_words, words};
 use gm_core::matrix::Gear;
 use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
-use gm_words::{W, w};
+use gm_words::{W, num, say, w};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -30,8 +31,6 @@ pub const MAX_PARTS: usize = 3 + MAX_GEMS;
 pub const CHEST_SLOTS: i32 = 48;
 /// An active contract the zone never reported on is refunded after this long.
 pub const CONTRACT_TIMEOUT_MINUTES: i32 = 120;
-/// What every mover says to a worn item (ITEMS.md 2).
-pub const WORN: &str = "it is worn: take it off first";
 /// What decides whether a weapon fits a character's hands (`fits`): the mode of its build,
 /// the firearm models and the models that shoot (`hub::firearm_props`, `hub::shooter_props`).
 #[derive(Clone, Copy, Debug)]
@@ -49,7 +48,8 @@ pub struct Holding<'a> {
 /// bolt-launching primary holds: `shooters`, `hub::shooter_props`; since 2026-10-20, the
 /// director: "fps can hold any ranged weapon") and nothing else; an action or RPG build's
 /// take anything but a firearm (`firearms`). A shield, an armour, a part or a stack fits
-/// everyone. `Err` carries the words for the player. (Until 2026-10-16 a weapon wanted
+/// everyone. `Err` carries the words for the player, the ones the inventory says beside
+/// its button (gm-client `goods::fit`). (Until 2026-10-16 a weapon wanted
 /// the build's hands, an ability of its kit holding the model, ITEMS.md 2; now the worn
 /// weapon brings its ability.)
 pub fn fits(
@@ -67,18 +67,29 @@ pub fn fits(
     let firearm = holding.firearms.iter().any(|f| f == model);
     let shoots = firearm || holding.shooters.iter().any(|f| f == model);
     match (holding.mode == Mode::Fps, firearm, shoots) {
-        (true, _, false) => Err(format!(
-            "an FPS build's hands are for a weapon that shoots: not a {template}"
+        (true, _, false) => Err(say(
+            W::UiInventoryWearStyle,
+            &[
+                ("style", w(W::StyleFpsName).into()),
+                ("item", (&words::item(template)).into()),
+            ],
         )),
-        (false, true, _) => Err(format!(
-            "a {template} is a firearm: only a gun build holds one"
-        )),
+        (false, true, _) => Err(w(W::SaidBuildGunStyleText).into()),
         _ => Ok(()),
     }
 }
 
-/// What is said of an item somebody would wear and does not carry.
-pub const NOT_CARRIED: &str = "that is not in the inventory";
+/// What is said of a thing that is worn nowhere, a stack or a part of a craft: the
+/// inventory's own reason for its button.
+fn worn_nowhere(content: &ItemContent, template: &str) -> String {
+    match content.stack(template) {
+        Some(_) => say(
+            W::UiInventoryWearSupplies,
+            &[("item", (&words::item(template)).into())],
+        ),
+        None => w(W::UiInventoryWearPart).into(),
+    }
+}
 
 /// Which components survive a decomposition (ECONOMY.md 10): ⌊k / 2⌋ of them, ordered by a
 /// hash of the item id and the component's index. The crafter cannot choose the item id, so
@@ -115,12 +126,22 @@ pub enum EconError {
     Insufficient,
     #[error("no room")]
     Full,
-    #[error("wrong state: {0}")]
+    /// Not as things stand: the words table's sentence for the player.
+    #[error("{0}")]
     State(String),
     #[error("too soon after the last change")]
     Cooldown,
-    #[error("invalid: {0}")]
+    /// Not with this thing, whenever it is asked: the words table's sentence.
+    #[error("{0}")]
     Invalid(String),
+    /// No request a screen of the game sends (a quantity of nothing, a template nobody
+    /// knows): what is wrong with it, for the log and the operator's terminal. Whoever
+    /// sent it is told `said.not_possible`.
+    #[error("malformed: {0}")]
+    Malformed(String),
+    /// Somebody has it already (a tile, a name): a unique constraint decided.
+    #[error("already taken")]
+    Taken,
     /// The database chose this transaction as a deadlock or serialization victim; nothing
     /// happened and the request can be repeated.
     #[error("busy, try again")]
@@ -134,14 +155,14 @@ pub(crate) fn internal(e: sqlx::Error) -> EconError {
     // last line): unique violations are conflicts, check violations are invalid moves.
     if let sqlx::Error::Database(d) = &e {
         if d.is_unique_violation() {
-            return EconError::State("taken".into());
+            return EconError::Taken;
         }
         if d.is_check_violation() {
             return EconError::Insufficient;
         }
         // Migration 0009's trigger: a worn item was about to leave its wearer.
         if d.code().as_deref() == Some("GM001") {
-            return EconError::State(WORN.into());
+            return EconError::State(w(W::UiInventoryWornFirst).into());
         }
         // Migration 0027's: a thing of the starter kit was about to leave its character.
         if d.code().as_deref() == Some("GM002") {
@@ -207,9 +228,16 @@ pub struct Stack {
 /// from the content at start; a template not here is gear or a part and never merges.
 pub type StackCaps = std::collections::HashMap<String, (u32, Option<i32>)>;
 
-/// The words a buyer, a trader or an operator is told at the cap.
-pub fn at_the_cap(template: &str) -> String {
-    format!("you carry all the {template}s you can")
+/// What a buyer, a trader or an operator is told at the cap of a stack. (In a trade either
+/// side may be the one that carries too many: the sentence names nobody.)
+pub fn at_the_cap(template: &str, cap: u32) -> String {
+    say(
+        W::SaidStackFullText,
+        &[
+            ("item", (&words::item(template)).into()),
+            ("n", (&num::times(cap)).into()),
+        ],
+    )
 }
 
 /// What a stall has for sale: the listing's id, the item and its price in silver.
@@ -284,16 +312,17 @@ pub struct TradeSeen {
     pub theirs: TradeSide,
 }
 
+/// What is said of a trade that is not open any more, by its state in the database.
+fn trade_over(state: &str) -> EconError {
+    let over = match state {
+        "committed" => W::UiTradeDone,
+        _ => W::UiTradeOff,
+    };
+    EconError::State(w(over).into())
+}
+
 /// A trade nobody has touched for this long is called off.
 pub const TRADE_IDLE_MINUTES: i32 = 10;
-/// What a hirer is told when the price is no longer the one it was shown.
-pub const PRICE_CHANGED: &str = "the price changed: look again";
-/// The listing's build cannot be played any more (PARTY.md 7).
-pub const NOT_FOR_HIRE: &str = "that character is not for hire now: its owner must list it again";
-
-/// What somebody is told who accepts a trade whose other side has gone elsewhere.
-pub const NOT_HERE: &str = "the other is not here any more: the trade is called off";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Supply {
     /// Coin in the world: every holder except the source and the sink.
@@ -323,16 +352,18 @@ pub struct Economy {
 pub fn material_layer(material: &str) -> Result<&str, EconError> {
     let (layer, name) = material
         .split_once('/')
-        .ok_or_else(|| EconError::Invalid(format!("material {material:?} is not layer/name")))?;
+        .ok_or_else(|| EconError::Malformed(format!("material {material:?} is not layer/name")))?;
     if !LAYERS.contains(&layer) || name.is_empty() || material.len() > 64 {
-        return Err(EconError::Invalid(format!("unknown material {material:?}")));
+        return Err(EconError::Malformed(format!(
+            "unknown material {material:?}"
+        )));
     }
     Ok(layer)
 }
 
 fn check_price(price: i64) -> Result<(), EconError> {
     if price <= 0 || price > MAX_PRICE {
-        return Err(EconError::Invalid("price out of range".into()));
+        return Err(EconError::Malformed("price out of range".into()));
     }
     Ok(())
 }
@@ -380,13 +411,13 @@ pub(crate) async fn move_coin(
         return Ok(());
     }
     if amount < 0 || from == to {
-        return Err(EconError::Invalid("coin move".into()));
+        return Err(EconError::Malformed("coin move".into()));
     }
     // The source and the sink keep no balance and take no lock (every drop in the world would
     // queue on one row); what they created and destroyed is the sum of their ledger rows.
     let (source, sink) = singletons(tx).await?;
     if to == source || from == sink {
-        return Err(EconError::Invalid("coin move".into()));
+        return Err(EconError::Malformed("coin move".into()));
     }
     let real: Vec<i64> = [from, to]
         .into_iter()
@@ -464,7 +495,7 @@ async fn move_item_stacking(
         return Err(EconError::State(w(W::SaidStarterStaysText).into()));
     }
     if is_worn(tx, item).await? {
-        return Err(EconError::State(WORN.into()));
+        return Err(EconError::State(w(W::UiInventoryWornFirst).into()));
     }
     if expect_from != to {
         let target = locked
@@ -932,9 +963,12 @@ pub(crate) fn check_parts(
     if let Some(layers) = layers
         && let Some(odd) = parts.iter().find(|c| !layers.contains(&c.layer))
     {
-        return Err(EconError::Invalid(format!(
-            "a {template} takes no {}",
-            odd.layer
+        return Err(EconError::Invalid(say(
+            W::SaidForgeNoLayerText,
+            &[
+                ("item", (&words::item(template)).into()),
+                ("layer", words::layer(&odd.layer).into()),
+            ],
         )));
     }
     let count = |layer: &str| parts.iter().filter(|c| c.layer == layer).count();
@@ -943,17 +977,21 @@ pub(crate) fn check_parts(
     let trinket = layers.is_some_and(|l| !l.iter().any(|l| l == "core"));
     if trinket {
         if count("catalyst") != 1 {
-            return Err(EconError::Invalid(
-                "a trinket needs exactly one catalyst".into(),
-            ));
+            return Err(EconError::Invalid(w(W::SaidForgeRingNeedsText).into()));
         }
     } else if count("core") != 1 || count("frame") != 1 {
-        return Err(EconError::Invalid(
-            "a craft needs exactly one core and one frame".into(),
-        ));
+        return Err(EconError::Invalid(w(W::SaidForgeNeedsText).into()));
     }
-    if count("catalyst") > 1 || count("gem") > MAX_GEMS {
-        return Err(EconError::Invalid("too many components for a layer".into()));
+    for (layer, most) in [("catalyst", 1), ("gem", MAX_GEMS)] {
+        if count(layer) > most {
+            return Err(EconError::Invalid(say(
+                W::SaidForgeLayerFullText,
+                &[
+                    ("item", (&words::item(template)).into()),
+                    ("layer", words::layer(layer).into()),
+                ],
+            )));
+        }
     }
     Ok(())
 }
@@ -1026,7 +1064,7 @@ async fn absorb_stack(
             let id: i64 = r.try_get("id").map_err(internal)?;
             let have: i32 = r.try_get("quantity").map_err(internal)?;
             if have.max(0) as u32 + quantity > cap {
-                return Err(EconError::Invalid(at_the_cap(&template)));
+                return Err(EconError::Invalid(at_the_cap(&template, cap)));
             }
             sqlx::query("update items set quantity = quantity + $2 where id = $1")
                 .bind(id)
@@ -1038,7 +1076,7 @@ async fn absorb_stack(
         }
         None => {
             if quantity > cap {
-                return Err(EconError::Invalid(at_the_cap(&template)));
+                return Err(EconError::Invalid(at_the_cap(&template, cap)));
             }
             Ok(None)
         }
@@ -1319,7 +1357,7 @@ impl Economy {
             .try_get("holder_id")
             .map_err(internal)?;
         if holder != inv {
-            return Err(EconError::Invalid(NOT_CARRIED.into()));
+            return Err(EconError::Invalid(w(W::SaidWearNotThereText).into()));
         }
         // Holder, trades, item: the lock order of a trade commit.
         leave_open_offers(&mut tx, item).await?;
@@ -1331,21 +1369,27 @@ impl Economy {
             .ok_or(EconError::NotFound)?;
         let holder: i64 = r.try_get("holder_id").map_err(internal)?;
         if holder != inv {
-            return Err(EconError::Invalid(NOT_CARRIED.into()));
+            return Err(EconError::Invalid(w(W::SaidWearNotThereText).into()));
         }
         let template: String = r.try_get("template").map_err(internal)?;
         let place = match place {
             Some(p) if content.may_wear_in(&template, p) => p,
             Some(p) => {
-                return Err(EconError::Invalid(format!(
-                    "a {template} does not go on {}",
-                    p.in_words()
-                )));
+                return Err(EconError::Invalid(match content.place(&template) {
+                    Some(own) => say(
+                        W::SaidWearWrongPlaceText,
+                        &[
+                            ("slot", item_words::in_place(p).into()),
+                            ("where", item_words::in_place(own).into()),
+                        ],
+                    ),
+                    None => worn_nowhere(content, &template),
+                }));
             }
             None => {
                 let own = content
                     .place(&template)
-                    .ok_or_else(|| EconError::Invalid("that cannot be worn".into()))?;
+                    .ok_or_else(|| EconError::Invalid(worn_nowhere(content, &template)))?;
                 // A one-handed weapon goes into the empty hand first (EQUIPMENT.md
                 // 4.4): with another one-hander in the right hand and the left hand
                 // free, the left, so that a second sword is one Wear; otherwise its own
@@ -1549,7 +1593,7 @@ impl Economy {
         form_of: impl Fn(&str) -> Option<String>,
     ) -> Result<(), EconError> {
         if fee != ESSENCE_FEE {
-            return Err(EconError::Invalid("the fee changed: look again".into()));
+            return Err(EconError::Invalid(w(W::SaidPriceChangedText).into()));
         }
         let mut tx = self.begin().await?;
         let (_, sink) = singletons(&mut tx).await?;
@@ -1565,20 +1609,23 @@ impl Economy {
         let form: Option<String> = r.try_get("essence_form").map_err(internal)?;
         let sits: Option<i64> = r.try_get("essence_item").map_err(internal)?;
         let Some(form) = form else {
-            return Err(EconError::State("no Essence yet: the rite wakes it".into()));
+            return Err(EconError::State(w(W::SaidEssenceNoneText).into()));
         };
         let Some((item, template)) = weapon_in(&mut tx, character).await? else {
-            return Err(EconError::State("take the weapon in hand first".into()));
+            return Err(EconError::State(w(W::SaidEssenceNoWeaponText).into()));
         };
         if sits == Some(item) {
-            return Err(EconError::State(
-                "the Essence is in this weapon already".into(),
-            ));
+            return Err(EconError::State(w(W::SaidEssenceHereText).into()));
         }
         if form_of(&template).as_deref() != Some(form.as_str()) {
-            return Err(EconError::State(
-                "this weapon does not take the Essence's form".into(),
-            ));
+            let takes = gm_words::find("ability", &form, "name").unwrap_or(&form);
+            return Err(EconError::State(say(
+                W::SaidEssenceWrongKindText,
+                &[
+                    ("ability", takes.into()),
+                    ("item", (&words::item(&template)).into()),
+                ],
+            )));
         }
         move_coin(&mut tx, inv, sink, fee, "essence", item).await?;
         sqlx::query("update characters set essence_item = $2 where id = $1")
@@ -1609,15 +1656,21 @@ impl Economy {
     /// refused in words.
     pub async fn set_bar(&self, character: i64, cells: &[Option<String>]) -> Result<(), EconError> {
         if cells.len() != BAR_CELLS {
-            return Err(EconError::Invalid(format!("a bar has {BAR_CELLS} cells")));
+            return Err(EconError::Malformed(format!(
+                "a bar of {} cells",
+                cells.len()
+            )));
         }
         for (i, t) in cells.iter().enumerate() {
             let Some(t) = t else { continue };
             if !self.stacks.contains_key(t) {
-                return Err(EconError::Invalid(format!("{t:?} is not a stack")));
+                return Err(EconError::Invalid(w(W::SaidBarNotStackText).into()));
             }
             if cells[..i].iter().any(|c| c.as_ref() == Some(t)) {
-                return Err(EconError::Invalid(format!("{t:?} twice on the bar")));
+                return Err(EconError::Invalid(say(
+                    W::SaidBarTwiceText,
+                    &[("item", (&words::item(t)).into())],
+                )));
             }
         }
         let exists: Option<i64> = sqlx::query("select id from characters where id = $1")
@@ -1755,7 +1808,7 @@ impl Economy {
             .iter()
             .any(|(_, amount)| *amount <= 0 || *amount > MAX_PRICE)
         {
-            return Err(EconError::Invalid("amount".into()));
+            return Err(EconError::Malformed("amount".into()));
         }
         let mut tx = self.begin().await?;
         let claimed = sqlx::query(
@@ -1833,7 +1886,7 @@ impl Economy {
         layers: Option<&[String]>,
     ) -> Result<i64, EconError> {
         if template.is_empty() || template == "component" || template.len() > 48 {
-            return Err(EconError::Invalid("template".into()));
+            return Err(EconError::Malformed("template".into()));
         }
         let mut parts = Vec::with_capacity(materials.len());
         for m in materials {
@@ -1874,9 +1927,11 @@ impl Economy {
         let (cap, _) = *self
             .stacks
             .get(template)
-            .ok_or_else(|| EconError::Invalid(format!("{template:?} is not a stack")))?;
+            .ok_or_else(|| EconError::Malformed(format!("{template:?} is not a stack")))?;
         if quantity == 0 {
-            return Err(EconError::Invalid("a quantity is more than nothing".into()));
+            return Err(EconError::Malformed(
+                "a quantity is more than nothing".into(),
+            ));
         }
         let mut tx = self.begin().await?;
         let source = singleton(&mut tx, "source").await?;
@@ -1896,7 +1951,7 @@ impl Economy {
                 let id: i64 = r.try_get("id").map_err(internal)?;
                 let have: i32 = r.try_get("quantity").map_err(internal)?;
                 if have.max(0) as u32 + quantity > cap {
-                    return Err(EconError::Invalid(at_the_cap(template)));
+                    return Err(EconError::Invalid(at_the_cap(template, cap)));
                 }
                 sqlx::query("update items set quantity = quantity + $2 where id = $1")
                     .bind(id)
@@ -1908,7 +1963,7 @@ impl Economy {
             }
             None => {
                 if quantity > cap {
-                    return Err(EconError::Invalid(at_the_cap(template)));
+                    return Err(EconError::Invalid(at_the_cap(template, cap)));
                 }
                 if !has_room(&mut tx, inv, 1).await? {
                     return Err(EconError::Full);
@@ -1955,11 +2010,11 @@ impl Economy {
             return Err(EconError::Forbidden);
         }
         if !self.stacks.contains_key(&template) {
-            return Err(EconError::Invalid(format!("{template:?} is not a stack")));
+            return Err(EconError::Malformed(format!("{template:?} is not a stack")));
         }
         if (have.max(0) as u32) < quantity {
-            return Err(EconError::State(format!(
-                "only {have} of the {template}s are carried"
+            return Err(EconError::Malformed(format!(
+                "{quantity} of {template:?} spent and {have} carried"
             )));
         }
         let last = have.max(0) as u32 == quantity;
@@ -2000,7 +2055,7 @@ impl Economy {
         reference: i64,
     ) -> Result<(), EconError> {
         if amount <= 0 || amount > MAX_PRICE {
-            return Err(EconError::Invalid("amount".into()));
+            return Err(EconError::Malformed("amount".into()));
         }
         let mut tx = self.begin().await?;
         let source = singleton(&mut tx, "source").await?;
@@ -2049,7 +2104,7 @@ impl Economy {
     pub async fn guild_create(&self, name: &str, founder: i64) -> Result<i64, EconError> {
         let name = name.trim();
         if name.is_empty() || name.len() > 24 {
-            return Err(EconError::Invalid("guild name".into()));
+            return Err(EconError::Malformed("guild name".into()));
         }
         let mut tx = self.begin().await?;
         let id: i64 = sqlx::query("insert into guilds (name) values ($1) returning id")
@@ -2198,18 +2253,18 @@ impl Economy {
         fee: Option<(i64, &gm_content::items::ItemContent)>,
     ) -> Result<i64, EconError> {
         if template.is_empty() || template == "component" || template.len() > 48 {
-            return Err(EconError::Invalid("template".into()));
+            return Err(EconError::Malformed("template".into()));
         }
         // No craft takes more parts than there are places for them: asked for more, the
         // hub does nothing at all (each id below costs it statements before it is looked at).
         if components.len() > MAX_PARTS {
-            return Err(EconError::Invalid("too many components".into()));
+            return Err(EconError::Malformed("too many components".into()));
         }
         let mut ids = components.to_vec();
         ids.sort_unstable();
         ids.dedup();
         if ids.len() != components.len() || ids.is_empty() {
-            return Err(EconError::Invalid("components".into()));
+            return Err(EconError::Malformed("components".into()));
         }
         let mut tx = self.begin().await?;
         let inv = character_holder(&mut tx, character).await?;
@@ -2232,7 +2287,7 @@ impl Economy {
                 return Err(EconError::Forbidden);
             }
             if tpl != "component" {
-                return Err(EconError::Invalid(
+                return Err(EconError::Malformed(
                     "only components can be crafted with".into(),
                 ));
             }
@@ -2243,9 +2298,9 @@ impl Economy {
         if let Some((asked, content)) = fee {
             let due = content
                 .craft_fee(template, parts.iter().map(|c| c.material.as_str()))
-                .ok_or_else(|| EconError::Invalid("that is not made at a forge".into()))?;
+                .ok_or_else(|| EconError::Invalid(w(W::SaidForgeNotMadeText).into()))?;
             if due != asked {
-                return Err(EconError::State("the fee changed: look again".into()));
+                return Err(EconError::State(w(W::SaidPriceChangedText).into()));
             }
             if due > 0 {
                 let sink = singleton(&mut tx, "sink").await?;
@@ -2288,16 +2343,16 @@ impl Economy {
         layers: Option<&[String]>,
     ) -> Result<Vec<Component>, EconError> {
         if template.is_empty() || template == "component" || template.len() > 48 {
-            return Err(EconError::Invalid("template".into()));
+            return Err(EconError::Malformed("template".into()));
         }
         if components.len() > MAX_PARTS {
-            return Err(EconError::Invalid("too many components".into()));
+            return Err(EconError::Malformed("too many components".into()));
         }
         let mut ids = components.to_vec();
         ids.sort_unstable();
         ids.dedup();
         if ids.len() != components.len() || ids.is_empty() {
-            return Err(EconError::Invalid("components".into()));
+            return Err(EconError::Malformed("components".into()));
         }
         let mut tx = self.begin().await?;
         let inv = character_holder(&mut tx, character).await?;
@@ -2315,7 +2370,7 @@ impl Economy {
                 return Err(EconError::Forbidden);
             }
             if tpl != "component" {
-                return Err(EconError::Invalid(
+                return Err(EconError::Malformed(
                     "only components can be crafted with".into(),
                 ));
             }
@@ -2335,7 +2390,7 @@ impl Economy {
         price: i64,
     ) -> Result<i64, EconError> {
         if !(0..=MAX_PRICE).contains(&price) {
-            return Err(EconError::Invalid("price".into()));
+            return Err(EconError::Malformed("price".into()));
         }
         material_layer(material)?;
         let mut tx = self.begin().await?;
@@ -2383,11 +2438,11 @@ impl Economy {
             return Err(EconError::State(w(W::SaidStarterSalvageText).into()));
         }
         if is_worn(&mut tx, item).await? {
-            return Err(EconError::State(WORN.into()));
+            return Err(EconError::State(w(W::UiInventoryWornFirst).into()));
         }
         let parts = components_of(&mut tx, item).await?;
         if tpl == "component" || parts.len() < 2 {
-            return Err(EconError::Invalid("nothing to decompose".into()));
+            return Err(EconError::Malformed("nothing to decompose".into()));
         }
         let kept: Vec<&Component> = salvage_indices(item, parts.len())
             .into_iter()
@@ -2431,7 +2486,7 @@ impl Economy {
     /// still had open is called off.
     pub async fn trade_open_in(&self, a: i64, b: i64, zone: &str) -> Result<i64, EconError> {
         if a == b {
-            return Err(EconError::Invalid("a trade needs two characters".into()));
+            return Err(EconError::Invalid(w(W::SaidTradeSelfText).into()));
         }
         let mut tx = self.begin().await?;
         // Characters first, ascending, as everywhere; whole, so that two openings for one
@@ -2481,7 +2536,7 @@ impl Economy {
     /// player's trade is opened by its zone, `trade_open_in`).
     pub async fn trade_open(&self, a: i64, b: i64) -> Result<i64, EconError> {
         if a == b {
-            return Err(EconError::Invalid("a trade needs two characters".into()));
+            return Err(EconError::Invalid(w(W::SaidTradeSelfText).into()));
         }
         let mut tx = self.begin().await?;
         character_holder(&mut tx, a).await?;
@@ -2516,7 +2571,7 @@ impl Economy {
         .ok_or(EconError::NotFound)?;
         let state: String = r.try_get("state").map_err(internal)?;
         if state != "open" {
-            return Err(EconError::State(state));
+            return Err(trade_over(&state));
         }
         let a: i64 = r.try_get("a_character").map_err(internal)?;
         let b: i64 = r.try_get("b_character").map_err(internal)?;
@@ -2567,7 +2622,7 @@ impl Economy {
             return Err(EconError::State(w(W::SaidStarterStaysText).into()));
         }
         if is_worn(&mut tx, item).await? {
-            return Err(EconError::State(WORN.into()));
+            return Err(EconError::State(w(W::UiInventoryWornFirst).into()));
         }
         sqlx::query("insert into trade_items (trade_id, side, item_id) values ($1, $2, $3)")
             .bind(trade)
@@ -2612,7 +2667,7 @@ impl Economy {
         coin: i64,
     ) -> Result<(), EconError> {
         if !(0..=MAX_PRICE).contains(&coin) {
-            return Err(EconError::Invalid("coin".into()));
+            return Err(EconError::Malformed("coin".into()));
         }
         let mut tx = self.begin().await?;
         if coin > 0 {
@@ -2842,7 +2897,7 @@ impl Economy {
         }
         let state: String = who.try_get("state").map_err(internal)?;
         if state != "open" {
-            return Err(EconError::State(state));
+            return Err(trade_over(&state));
         }
         // A trade is between two characters in one zone (ECONOMY.md 6): held against a
         // change of where either is until this is decided.
@@ -2868,7 +2923,7 @@ impl Economy {
                 .await
                 .map_err(internal)?;
             tx.commit().await.map_err(internal)?;
-            return Err(EconError::State(NOT_HERE.into()));
+            return Err(EconError::State(w(W::SaidTradeLeftText).into()));
         }
         let early_a = character_holder(&mut tx, first).await?;
         let early_b = character_holder(&mut tx, second).await?;
@@ -2884,7 +2939,7 @@ impl Economy {
         .map_err(internal)?;
         let current: i32 = r.try_get("version").map_err(internal)?;
         if current != version {
-            return Err(EconError::State("the offer changed".into()));
+            return Err(EconError::State(w(W::SaidTradeChangedText).into()));
         }
         let age: f64 = r.try_get("age").map_err(internal)?;
         if age < self.trade_cooldown.as_secs_f64() {
@@ -2945,9 +3000,7 @@ impl Economy {
                         .transpose()
                         .map_err(internal)?;
                 if h != Some(holder) {
-                    problem = Some(EconError::State(
-                        "an offered item is no longer there".into(),
-                    ));
+                    problem = Some(EconError::State(w(W::SaidTradeItemGoneText).into()));
                 }
             }
         }
@@ -3049,7 +3102,7 @@ impl Economy {
             .map_err(internal)?
             .is_some()
         {
-            return Err(EconError::State("you already have a stall".into()));
+            return Err(EconError::State(w(W::SaidStallHaveOneText).into()));
         }
         let holder = new_holder(&mut tx, "stall", STALL_SLOTS).await?;
         let id: i64 = sqlx::query(
@@ -3234,7 +3287,7 @@ impl Economy {
         }
         let owner: i64 = who.try_get("owner_character").map_err(internal)?;
         if owner == buyer {
-            return Err(EconError::Invalid("that is your own stall".into()));
+            return Err(EconError::Invalid(w(W::SaidOwnStallText).into()));
         }
         let buyer_h = character_holder(&mut tx, buyer).await?;
         let owner_h = character_holder(&mut tx, owner).await?;
@@ -3261,7 +3314,7 @@ impl Economy {
         let stall_holder: i64 = r.try_get("holder_id").map_err(internal)?;
         let stall: i64 = r.try_get("stall_id").map_err(internal)?;
         if price != expected_price {
-            return Err(EconError::State("the price changed".into()));
+            return Err(EconError::State(w(W::SaidPriceChangedText).into()));
         }
         move_coin(&mut tx, buyer_h, owner_h, price, "stall_sale", stall).await?;
         self.mv(&mut tx, item, stall_holder, buyer_h, "stall_sale", stall)
@@ -3285,11 +3338,11 @@ impl Economy {
         check_price(price)?;
         material_layer(material)?;
         if !(1..=1000).contains(&quantity) {
-            return Err(EconError::Invalid("quantity".into()));
+            return Err(EconError::Malformed("quantity".into()));
         }
         let total = price
             .checked_mul(quantity as i64)
-            .ok_or_else(|| EconError::Invalid("order too large".into()))?;
+            .ok_or_else(|| EconError::Malformed("order too large".into()))?;
         let mut tx = self.begin().await?;
         self.past_the_yard(&mut tx, character).await?;
         let (stall, holder) = Self::stall_of_owner(&mut tx, character, None).await?;
@@ -3349,10 +3402,10 @@ impl Economy {
         let stall_holder: i64 = r.try_get("holder_id").map_err(internal)?;
         let owner: i64 = r.try_get("owner_character").map_err(internal)?;
         if quantity <= 0 {
-            return Err(EconError::State("the order is filled".into()));
+            return Err(EconError::Malformed("the order is filled".into()));
         }
         if owner == seller {
-            return Err(EconError::Invalid("that is your own order".into()));
+            return Err(EconError::Malformed("that is your own order".into()));
         }
         let parts = components_of(&mut tx, item).await?;
         let tpl: Option<String> = sqlx::query("select template from items where id = $1")
@@ -3365,7 +3418,7 @@ impl Economy {
             .map_err(internal)?;
         if tpl.as_deref() != Some("component") || parts.len() != 1 || parts[0].material != material
         {
-            return Err(EconError::Invalid(
+            return Err(EconError::Malformed(
                 "the item does not match the order".into(),
             ));
         }
@@ -3561,7 +3614,7 @@ impl Economy {
     ) -> Result<i64, EconError> {
         check_price(price)?;
         if !(0..=MAX_PRICE).contains(&collateral) || instance.is_empty() || instance.len() > 64 {
-            return Err(EconError::Invalid("contract".into()));
+            return Err(EconError::Malformed("contract".into()));
         }
         let mut tx = self.begin().await?;
         self.past_the_yard(&mut tx, buyer).await?;
@@ -3590,7 +3643,7 @@ impl Economy {
             .map_err(internal)?
             .rows_affected();
         if n == 0 {
-            Err(EconError::State("not an open contract of yours".into()))
+            Err(EconError::Malformed("not an open contract of yours".into()))
         } else {
             Ok(())
         }
@@ -3604,7 +3657,7 @@ impl Economy {
         sellers: &[i64],
     ) -> Result<(), EconError> {
         if sellers.is_empty() || sellers.len() > 16 || !sellers.contains(&leader) {
-            return Err(EconError::Invalid(
+            return Err(EconError::Malformed(
                 "the party must include its leader".into(),
             ));
         }
@@ -3618,13 +3671,15 @@ impl Economy {
             .ok_or(EconError::NotFound)?;
         let state: String = r.try_get("state").map_err(internal)?;
         if state != "open" {
-            return Err(EconError::State(state));
+            return Err(EconError::Malformed(format!("the contract is {state}")));
         }
         let buyer: i64 = r.try_get("buyer_character").map_err(internal)?;
         let price: i64 = r.try_get("price").map_err(internal)?;
         let collateral: i64 = r.try_get("collateral").map_err(internal)?;
         if sellers.contains(&buyer) {
-            return Err(EconError::Invalid("the buyer cannot carry themself".into()));
+            return Err(EconError::Malformed(
+                "the buyer cannot carry themself".into(),
+            ));
         }
         let escrow = new_holder(&mut tx, "escrow", 0).await?;
         let buyer_h = character_holder(&mut tx, buyer).await?;
@@ -3889,21 +3944,19 @@ impl Economy {
         .ok_or(EconError::NotFound)?;
         let price: i64 = r.try_get("price").map_err(internal)?;
         if shown.is_some_and(|shown| shown != price) {
-            return Err(EconError::State(PRICE_CHANGED.into()));
+            return Err(EconError::State(w(W::SaidPriceChangedText).into()));
         }
         let build: Option<serde_json::Value> = r.try_get("build").map_err(internal)?;
         if !build.as_ref().is_some_and(&fit) {
-            return Err(EconError::State(NOT_FOR_HIRE.into()));
+            return Err(EconError::State(w(W::SaidHireGoneText).into()));
         }
         let avatar_account: i64 = r.try_get("account_id").map_err(internal)?;
         let location: String = r.try_get("location_kind").map_err(internal)?;
         if location != "offline" {
-            return Err(EconError::State("the avatar's owner is playing it".into()));
+            return Err(EconError::State(w(W::SaidHireGoneText).into()));
         }
         if account_of(&mut tx, hirer).await? == avatar_account {
-            return Err(EconError::Invalid(
-                "you cannot hire your own character".into(),
-            ));
+            return Err(EconError::Invalid(w(W::SaidHireOwnText).into()));
         }
         // Rounded up: a share that rounds to nothing is a free transfer (ECONOMY.md 9.2).
         let burn = (price * HIRE_BURN_PER_CENT + 99) / 100;
@@ -3925,12 +3978,10 @@ impl Economy {
         .map(|r| r.try_get("avatar_character").map_err(internal))
         .collect::<Result<_, _>>()?;
         if squad.contains(&avatar) {
-            return Err(EconError::State(
-                "that avatar is already in your squad".into(),
-            ));
+            return Err(EconError::State(w(W::SaidHireHaveText).into()));
         }
         if squad.len() >= capacity {
-            return Err(EconError::State("your squad is full".into()));
+            return Err(EconError::State(w(W::SaidHireFullText).into()));
         }
         // What is hired is what was listed: the hire keeps the listing's build.
         let hire_id: i64 = sqlx::query(

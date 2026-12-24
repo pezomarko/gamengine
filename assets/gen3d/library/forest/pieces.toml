@@ -9,11 +9,14 @@ beside = "rock_a"
 key = "stump"
 height = 0.60
 motif = "a wide old tree stump with thick spreading roots, brown rough bark, a pale flat top with rings, a little green moss."
+grade = "holds"
+note = "the roots behind are plainer than those in front"
 
 [[piece]]
 key = "stump_mushroom"
 height = 0.70
 motif = "a mossy tree stump with thick roots and a cluster of big orange-capped mushrooms growing on its side and top."
+grade = "holds"
 
 [[piece]]
 key = "stump_axe"

@@ -10,11 +10,12 @@ beside = "crate"
 key = "core_iron"
 height = 0.14
 motif = "a small pyramid of three metal ingots, two lying side by side below and one on top: each a plain thick brick-shaped bar of dark grey iron with sloped sides."
+grade = "holds"
 
 [[piece]]
 key = "core_tin"
 of = "core_iron"
-change = "of dull pale whitish tin"
+change = "of dull light grey tin"
 
 [[piece]]
 key = "core_bronze"

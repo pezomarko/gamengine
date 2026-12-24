@@ -9,6 +9,7 @@ beside = "well_roof"
 key = "well_stone"
 height = 2.2
 motif = "a village well: a round wall of big grey stones, two thick wooden posts, a small red shingled pointed roof, a wooden bucket hanging on a thick rope."
+grade = "holds"
 
 [[piece]]
 key = "well_elven"

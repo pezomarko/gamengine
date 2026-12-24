@@ -40,10 +40,7 @@ struct Stand {
 
 /// A wiped database; `None` without `GM_TEST_DATABASE_URL`.
 async fn wiped() -> Option<Db> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -122,6 +119,7 @@ async fn zone(stand: &Stand, map: &str) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -554,7 +552,7 @@ async fn nothing_is_bought_at_creation() {
         let refused = client.request(&HubRequest::from(asked)).await;
         assert!(
             matches!(&refused, Err(HubClientError::Refused(HubError::Invalid(why)))
-                if why == gm_hub::words::NOTHING_BOUGHT),
+                if why == gm_words::w(gm_words::W::SaidBuildNothingBoughtText)),
             "{refused:?}"
         );
     }

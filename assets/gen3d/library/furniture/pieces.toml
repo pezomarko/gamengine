@@ -9,6 +9,7 @@ beside = "table"
 key = "table_round"
 height = 0.80
 motif = "a round tavern table: a very thick round top of brown planks with an iron band round its edge on one thick turned pillar with a cross foot."
+grade = "holds"
 
 [[piece]]
 key = "table_long"

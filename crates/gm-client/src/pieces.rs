@@ -167,8 +167,15 @@ fn draw(
     if body {
         let (time, dt) = (1.0 + frame as f32 / 60.0, 1.0 / 60.0);
         let characters = &s.renderer.characters;
-        s.avatars
-            .push_crowd(time, dt, camera, s.bsp, characters, &mut boxes);
+        s.avatars.push_crowd(
+            time,
+            frame as u64,
+            dt,
+            camera,
+            s.bsp,
+            characters,
+            &mut boxes,
+        );
     }
     crate::fx::blobs(s.bsp, &s.avatars.shadows, camera, &mut s.renderer.fx);
     s.renderer.air_at(camera, f32::INFINITY);

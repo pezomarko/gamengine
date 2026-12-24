@@ -3,11 +3,11 @@
 
 [styles]
 medallion = """
-{motif} One single bold motif, centred, filling about three quarters of the picture, hand-painted \
-in the style of an icon from an old fantasy role-playing game: a crisp silhouette with a bright \
-edge, few large shapes, strong contrast, warm light from the upper left. The background is one \
-plain very dark warm brown (#1f1612) with a faint warm glow behind the motif. No text, no letters, \
-no frame, no border, no circle around it."""
+{motif} Nothing else and nobody is in the picture. A colourful hand-painted emblem from an old \
+fantasy role-playing game, brightly lit from the upper left so that every colour shows, simple \
+solid shapes, strong contrast, centred, filling about three quarters of the picture. The \
+background is one plain very dark warm brown (#1f1612) to every edge. No text, no letters, no \
+frame, no border."""
 scene = """
 {motif} A hand-painted background painting for an old fantasy role-playing game, stylised \
 low-poly shapes with large flat areas of matte colour and soft painted light, warm and clear \
@@ -17,7 +17,7 @@ foreground, no frame."""
 [[picture]]
 key = "stage_arrival"
 style = "medallion"
-motif = "A small wooden town gate standing open with warm light behind it and a traveller's bundle on a stick leaning against its post."
+motif = "A sturdy wooden town gate between two stone posts, standing open, a sunlit green road and blue sky seen through it."
 
 [[picture]]
 key = "stage_yard"

@@ -3,6 +3,8 @@
 //! to every login that fails; and who may be a bot (HUB.md 2.1). Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_core::tick::TickRate;
@@ -27,10 +29,7 @@ async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
 }
 
 async fn stand_up_on(listen: &str, auth_per_minute: f64) -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -274,6 +273,8 @@ fn own_address() -> Option<std::net::IpAddr> {
 /// A hub that listens on every address, a peer on loopback and one that is not.
 async fn at_home_and_away() -> Option<(Stand, HubClient, HubClient)> {
     let Some(own) = own_address() else {
+        // (At a desk without a network; a lane that skipped it would say it passed.)
+        assert!(std::env::var_os("CI").is_none(), "no address but loopback");
         eprintln!("SKIPPED: this machine has no address but loopback");
         return None;
     };
@@ -346,7 +347,7 @@ async fn a_marked_account_logs_in_from_this_machine_only() {
 }
 
 /// S-03: a name in the bots' domain is made on the hub's own machine only. Elsewhere the
-/// answer is a wrong password's, whether the name is somebody's or nobody's.
+/// answer is that the name is kept for the game, whether it is somebody's or nobody's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
     let _one = DATABASE.lock().await;
@@ -362,7 +363,9 @@ async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
     ] {
         assert_eq!(
             register(&away, name).await,
-            Err(HubError::Credentials),
+            Err(HubError::Invalid(
+                "That account name is kept for the game. Choose another.".into()
+            )),
             "{name:?}"
         );
     }

@@ -13,6 +13,7 @@ flat = true
 key = "shield_round"
 height = 0.85
 motif = "a round wooden shield: thick brown planks, a wide iron rim with rivets, a big round iron boss in the middle."
+grade = "holds"
 
 [[piece]]
 key = "shield_round_red"

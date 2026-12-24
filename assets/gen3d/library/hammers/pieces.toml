@@ -12,11 +12,13 @@ flat = true
 key = "hammer_iron"
 height = 0.80
 motif = "a one-handed war hammer: a heavy square-faced grey iron head with a blunt pick at the back, a thick brown wooden haft with two iron rings and a leather grip."
+grade = "holds"
 
 [[piece]]
 key = "hammer_bronze"
 of = "hammer_iron"
 change = "the head and rings of warm golden brown bronze, the haft of pale wood, the grip of green leather"
+grade = "holds"
 
 [[piece]]
 key = "hammer_steel"

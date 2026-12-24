@@ -231,6 +231,100 @@ mirror = true
 point = { on = "across", at = 0.20 }
 strike = 0.20
 
+# ---- The Sorceress's kit (2026-12-24): the staff casts in the right hand ----
+# Keyed on her own skeleton (the bundle's sorceress.gmm) and looked at on her body in the
+# client (MODELS.md 9.1); the anchors the kit's effects are placed by are measured there.
+# Where a clip begins or ends on the idle, its right arm is the idle's own (the idle clip's
+# rotations, written out), so the fade in and out of it does not move the staff.
+
+# Firebolt, and every quick spell cast with a staff: the library's quick bolt, its left
+# palm thrust kept, the right arm keyed so that the staff tips from upright beside the right
+# shoulder to point forward and up, its head on the bolt's spawn point at the strike (0.3 u
+# off on her body), clear of the left palm beside it. Cut on to the end of the library's
+# cast, so that what follows the strike is its lowering, the staff back to the idle's hold
+# with it (what a clip played on past its stance will show).
+[[clip]]
+key = "staff_bolt"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_r = "rz(-8.2) ry(-0.2) rx(71.2)", forearm_r = "ry(8.8) rz(41.5)", hand_r = "ry(-1.8) rz(11) rx(2.8)" },
+    { at = 0.20, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
+    { at = 0.27, upper_arm_r = "rz(2.7) ry(-12.5) rx(67)", forearm_r = "ry(10) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-13.5)" },
+    { at = 0.46, upper_arm_r = "rz(-14) ry(-12.8) rx(79)", forearm_r = "ry(20.5) rz(35.8)", hand_r = "ry(12) rz(-4) rx(-16.5)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# Flame Burst and the staff's other cones: the staff swept down from high over the right
+# shoulder to point ahead at chest height at the strike, the elbow bent a little and the
+# wrist turned no more than half way; then lowered to the idle's hold as the quick bolt is.
+[[clip]]
+key = "staff_burst"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_r = "rz(3) ry(-82) rx(71.5)", forearm_r = "ry(0) rz(5)", hand_r = "ry(15) rz(-3) rx(-1.5)" },
+    { at = 0.20, upper_arm_r = "rz(2.2) ry(-49.5) rx(91.5)", forearm_r = "ry(18) rz(12)", hand_r = "ry(50.2) rz(-37.8) rx(-1.5)" },
+    { at = 0.46, upper_arm_r = "rz(0) ry(-36.7) rx(83)", forearm_r = "ry(0.8) rz(7.5)", hand_r = "ry(49.2) rz(-19) rx(-9.8)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# The Fireball, the Seal of Silence and every long staff spell: the library's long cast,
+# its left palm kept; the staff from the idle's hold out to the right and up (so the head
+# passes outside hers), high over the right shoulder, down to the spawn point at the strike
+# (the quick bolt's strike), held, relaxed, and back to the idle's hold.
+[[clip]]
+key = "staff_cast"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+strike = 0.57
+rest = 0.70
+pose = [
+    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.12, upper_arm_r = "rz(6) ry(-25) rx(84.8)", forearm_r = "ry(8) rz(49)", hand_r = "ry(-1) rz(-7) rx(44.8)" },
+    { at = 0.33, upper_arm_r = "ry(-82) rx(77)", forearm_r = "rz(2)", hand_r = "ry(15) rz(0)" },
+    { at = 0.57, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
+    { at = 0.67, upper_arm_r = "rz(-4) ry(-21.5) rx(64)", forearm_r = "ry(25) rz(22.8)", hand_r = "ry(12) rz(-10.5) rx(-4.5)" },
+    { at = 0.77, upper_arm_r = "rz(-6.3) ry(-20.8) rx(62.5)", forearm_r = "ry(26.5) rz(25.8)", hand_r = "ry(13.5) rz(-10.5) rx(-1.5)" },
+    { at = 1.10, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
+    { at = 1.30, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
+    { at = 1.40, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
+    { at = 1.47, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# Ember Flick and every empty hand's flick: the quick bolt mirrored, so that the right palm
+# thrusts, on the side the bolt leaves from (3.7 u from the spawn point at the strike), cut
+# on to the end of the library's cast as the staff's quick bolt is.
+[[clip]]
+key = "bolt_r"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+mirror = true
+strike = 0.20
+
+# Quickening's gesture, keyed on the idle: from the idle's own pose, a dip (the hips 4 u down,
+# the knees bent over feet that stay where the idle's stand), the staff and the left palm
+# swept up on a spring (the heels up), and back to the idle's own pose. No strike: nothing
+# lands; it is seen once a clip can play on past its one tick (the coder's `after`).
+[[clip]]
+key = "quicken"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.47]
+pose = [
+    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", thigh_l = "rz(-1.7) ry(-13.9) rx(13.1)", shin_l = "rz(13.1) ry(17.2) rx(0.1)", foot_l = "rz(-7.5) ry(3.6) rx(-8.4)", thigh_r = "rz(-1.4) ry(12.6) rx(-13.5)", shin_r = "rz(-42.4) ry(9.8) rx(-0.3)", foot_r = "rz(12.8) ry(-9.4) rx(13.3)", offset = [0.0, 0.0, 0.0] },
+    { at = 0.05, upper_arm_r = "rz(-26.8) ry(2) rx(79.8)", forearm_r = "ry(-0.2) rz(42.6)", hand_r = "ry(-1.6) rz(11.4) rx(-14.4)" },
+    { at = 0.10, upper_arm_r = "rz(-33.5) ry(7.2) rx(87.3)", forearm_r = "ry(-0.2) rz(42.6)", hand_r = "ry(-1.6) rz(11.4) rx(-22.6)", upper_arm_l = "rz(6.2) ry(2.9) rx(-82.7)", forearm_l = "rz(-29.8) ry(4.3) rx(-1.6)", thigh_l = "rz(-8.6) ry(-36.5) rx(18.3)", shin_l = "rz(17.8) ry(57.4) rx(11.2)", foot_l = "rz(-6.8) ry(-13.6) rx(-11.2)", thigh_r = "rz(4.8) ry(-7.9) rx(-22.8)", shin_r = "rz(-51.5) ry(51.9) rx(-23.7)", foot_r = "rz(9.4) ry(-31.5) rx(19.9)", offset = [0.0, 0.0, -0.1315] },
+    { at = 0.24, upper_arm_r = "ry(-83) rx(40)", forearm_r = "rz(59)", hand_r = "ry(1) rz(-60)", upper_arm_l = "ry(-165) rx(-75)", forearm_l = "rz(0)", thigh_l = "rz(-1.8) ry(-14.7) rx(13.4)", shin_l = "rz(13) ry(19.1) rx(0.1)", foot_l = "rz(-7.6) ry(12.7) rx(-9.7)", thigh_r = "rz(-1.4) ry(11.7) rx(-14.4)", shin_r = "rz(-42.2) ry(12.6) rx(-0.3)", foot_r = "rz(12.6) ry(-1) rx(15.2)", offset = [0.0, 0.0, 0.023] },
+    { at = 0.45, upper_arm_r = "rz(-7.9) ry(4) rx(81.6)", forearm_r = "rz(43.2) ry(13.1) rx(12.4)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)", upper_arm_l = "rz(2.7) ry(0.5) rx(-81.9)", forearm_l = "rz(-26.5) ry(1) rx(0.4)", thigh_l = "rz(-2.2) ry(-17) rx(14)", shin_l = "rz(12.9) ry(21.9) rx(0.1)", foot_l = "rz(-7.4) ry(1.5) rx(-8.4)", thigh_r = "rz(-1.2) ry(9.3) rx(-15.7)", shin_r = "rz(-41.9) ry(16.7) rx(-0.3)", foot_r = "rz(12.8) ry(-12.7) rx(12.5)", offset = [0.0, 0.0, 0.0] },
+]
+
 # The shield arm's guard, standing.
 [[clip]]
 key = "shield_up"
@@ -499,6 +593,58 @@ clip = "draw"
 state = "cast"
 hold = "gun"
 clip = "shoot"
+
+# A staff casts in the right hand (2026-12-24): the quick push or the long raise, whichever
+# strike is nearer the spell's time (a cast of 200 ms the push, of 400 ms the raise).
+[[play]]
+state = "cast"
+hold = "staff"
+clip = "staff_bolt"
+
+[[play]]
+state = "cast"
+hold = "staff"
+clip = "staff_cast"
+
+# The staff's cones: Flame Burst, Frost Breath, Static Shock, Gust.
+[[play]]
+state = "cast"
+ability = "flame_burst"
+clip = "staff_burst"
+
+[[play]]
+state = "cast"
+ability = "chill_wave"
+clip = "staff_burst"
+
+[[play]]
+state = "cast"
+ability = "static"
+clip = "staff_burst"
+
+[[play]]
+state = "cast"
+ability = "gust"
+clip = "staff_burst"
+
+# Empty hands flick with the right palm, the side the bolt leaves from; a long spell keeps the
+# long cast (a hold's own rows take the place of the rows for any hold).
+[[play]]
+state = "cast"
+hold = "empty"
+clip = "bolt_r"
+
+[[play]]
+state = "cast"
+hold = "empty"
+clip = "cast"
+
+# Quickening's gesture. Its script is one tick, so today the gesture is chosen and faded out
+# at once; it plays whole once a clip can run on past its stance (MODELS.md 9.1).
+[[play]]
+state = "cast"
+ability = "haste"
+clip = "quicken"
 
 [[play]]
 state = "cast"

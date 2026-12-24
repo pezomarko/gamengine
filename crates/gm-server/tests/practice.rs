@@ -6,6 +6,9 @@
 //! no trial, though its first blow counts. Needs `GM_TEST_DATABASE_URL` (a Postgres the
 //! test may wipe); without it the tests are skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -112,7 +115,8 @@ impl Hand {
             .unwrap()
             .await
             .expect("the zone answers");
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         let hello = FromClient::Hello {
             version: PROTOCOL_VERSION as u16,
             name: name.to_string(),
@@ -121,11 +125,11 @@ impl Hand {
             team: 0,
         };
         control::send(&mut send, &hello).await.unwrap();
-        let (entity, hz) = match control::recv(&mut recv).await.unwrap() {
+        let (entity, hz) = match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
             other => panic!("{name}: no welcome: {other:?}"),
         };
-        let (pack, own, team, kit) = match control::recv(&mut recv).await.unwrap() {
+        let (pack, own, team, kit) = match recv.recv().await.unwrap() {
             Some(FromZone::Content {
                 pack,
                 own,
@@ -191,7 +195,7 @@ impl Hand {
                         }
                         Err(_) => return,
                     },
-                    msg = control::recv(&mut recv) => match msg {
+                    msg = recv.recv() => match msg {
                         Ok(Some(msg)) => {
                             let mut s = seen.lock().unwrap();
                             if let FromZone::Worn(worn) = &msg {
@@ -397,6 +401,36 @@ impl Hand {
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
         self.shared.lock().unwrap().forward = 0.0;
+    }
+
+    /// Walk up to the body `id` and stay at arm's length of it, wherever it goes, until
+    /// something heard from `mark` on gives `pick` what it looks for; half a minute at most.
+    async fn stay_by<T>(
+        &self,
+        id: u32,
+        mark: usize,
+        what: &str,
+        pick: impl Fn(&FromZone) -> Option<T>,
+    ) -> T {
+        let started = Instant::now();
+        loop {
+            self.face(id);
+            {
+                let mut s = self.shared.lock().unwrap();
+                let at = s.origin;
+                if let Some(got) = s.heard[mark..].iter().find_map(&pick) {
+                    s.forward = 0.0;
+                    return got;
+                }
+                let near = |(other, pos): &(u32, Vec3)| *other == id && pos.distance(at) < 56.0;
+                s.forward = if s.others.iter().any(near) { 0.0 } else { 1.0 };
+                assert!(
+                    started.elapsed() < Duration::from_secs(30),
+                    "half a minute by the body {id} for {what}, at {at}"
+                );
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
     }
 
     /// Walk the way `yaw` looks until `there` says the body has arrived.
@@ -635,10 +669,7 @@ struct Town {
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Town> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let one_at_a_time = DATABASE.lock().await;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -1538,12 +1569,22 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
         .expect("the town posts a sparring partner");
     assert!(town.practice_ground(partner.origin));
     let at = partner.origin + Vec3::X * 60.0;
-    let bran = town.newcomer("Bran", "soldier", at, 180.0).await;
+    // (Begun out of his sight: he does not wait for a slow machine to take the ask.)
+    let round = Vec3::new(-300.0, -1460.0, 40.0);
+    let away = Vec3::new(250.0, -1460.0, 40.0);
+    let bran = town.newcomer("Bran", "soldier", away, 180.0).await;
     let hand = town.join(&bran, "Bran", 180.0).await;
     let whole = hand.health();
     assert_eq!(bran.carried("kit").await, 3, "the starter's kits");
     hand.practising(PracticeAsk::Begin).await;
-    hand.strike().await;
+    hand.go(round).await;
+    let him = hand.nearest_to(partner.origin).await;
+    // The fight is his first blow, and none of Bran's: he has thirty health, and is dead of
+    // the blows a slow machine lands before the test hears of one.
+    let (mark, me) = (hand.mark(), hand.id());
+    let his =
+        |m: &FromZone| matches!(m, FromZone::Hit { target, .. } if *target == me).then_some(());
+    hand.stay_by(him, mark, "his first blow", his).await;
     let fight = Err::<Option<PracticeState>, String>(w(W::SaidPracticeFightText).to_string());
     assert_eq!(hand.practise(PracticeAsk::Form(true)).await, fight);
     assert_eq!(hand.practise(take("", "")).await, fight);
@@ -1570,12 +1611,8 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
 
     // Away from him, south of the dummies and east along the practice ground, until he
     // lets go (five seconds out of his reach): the practice begins again.
-    for to in [
-        Vec3::new(-300.0, -1460.0, 40.0),
-        Vec3::new(250.0, -1460.0, 40.0),
-    ] {
-        hand.go(to).await;
-    }
+    hand.go(round).await;
+    hand.go(away).await;
     assert!(town.practice_ground(hand.origin()));
     assert!(hand.origin().distance(at) > 650.0);
     let started = Instant::now();

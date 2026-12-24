@@ -11,6 +11,7 @@ mod art;
 mod avatars;
 mod bag;
 mod cache;
+mod camera;
 mod character;
 mod characters;
 mod content;
@@ -162,6 +163,11 @@ pub struct Options {
     /// the stance lasts after it), and the ability's key when a row of its own is to be
     /// seen (CONTENT.md 9).
     pub crowd_act: Option<(gm_model::anim::Act, Option<String>)>,
+    /// `--crowd-fx KINDS`: offline, the crowd fights, each member on a round of its own by
+    /// the frame's number, and draws these kinds of what a body in a fight draws, through
+    /// the online frame's effects (LOOK.md 13.6): what they cost is measured by difference.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub crowd_fx: Option<crate::fx::crowd::Kinds>,
     /// `--no-clips`: the procedural poses only, as a client without the bundle's clips
     /// draws (MODELS.md 9.1): the other half of a comparison.
     pub no_clips: bool,
@@ -208,7 +214,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--pieces FILE] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] [--stalls N] [--stall-boxes] \
+[--size WxH] [--screenshot out.ppm] [--pieces FILE] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
@@ -269,6 +275,8 @@ impl Default for Options {
             crowd_only: None,
             crowd_state: None,
             crowd_act: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            crowd_fx: None,
             no_clips: false,
             cache_dir: None,
             cache_mb: 2048,
@@ -429,6 +437,12 @@ fn parse_args() -> Result<Options, String> {
                 };
                 o.crowd_act = Some((act, parts.next().map(str::to_string)));
             }
+            "--crowd-fx" => {
+                let v = value("--crowd-fx")?;
+                let kinds =
+                    crate::fx::crowd::Kinds::parse(&v).map_err(|e| format!("--crowd-fx: {e}"))?;
+                o.crowd_fx = Some(kinds);
+            }
             "--no-clips" => o.no_clips = true,
             "--crowd-turn" => {
                 o.crowd_turn = value("--crowd-turn")?
@@ -536,6 +550,10 @@ fn parse_args() -> Result<Options, String> {
     }
     if o.headless && o.bench_frames.is_none() {
         o.bench_frames = Some(120);
+    }
+    // Two ways of moving the crowd: a motion laid out to look at, or a fight to measure.
+    if o.crowd_fx.is_some() && o.crowd_state.is_some() {
+        return Err("--crowd-fx and --crowd-state both say what the crowd does: give one".into());
     }
     // Started from somewhere else than the build's directory (a menu entry, a file
     // manager): what the build ships is looked for beside the program (CLIENT.md 2).

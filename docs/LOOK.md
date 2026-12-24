@@ -340,7 +340,8 @@ when it was a ninth of the frame.
 
 The frame's margin is 10 dots. A frame under 760 dots wide (1280 x 720 at scale 2) is
 **narrow**: no portraits on the squad and the one fought, no "shrugs off", no corner plate,
-the cells 52 dots apart in place of 60, the one fought between the own plate and the tracker
+the cells 56 dots apart in place of 60 (as wide as a cell's name plate: at 52, until
+2026-12-24, "Flame Burst" lost its last letter under the next plate), the one fought between the own plate and the tracker
 in place of the middle. A finger's frame has no key caps, small print in the text face
 (the toolkit's rule), and round buttons (MODES.md 5.6).
 
@@ -359,12 +360,34 @@ a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after 
 column, never on the fill. Mana shows from the first second.
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
-the preset's look), its name from the table (`companion.<preset>.name`), its role in a word
-(`role.*`: Vanguard, Healer, Striker, Scout), how it stands at the row's end (`order.*`: "at
-your side"; "Down" in red), and its health as a thin bar. **No digit stands in a row**: "1
+the preset's look), its name from the table (`companion.<preset>.name`) and its role in a word
+(`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
+thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
+the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
 name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
-On the record a row says the table's sentence (`squad.row`: "Mender, Healer, at your side").
+On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
+
+**What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
+row's end was the word of its standing order, which is "follow" whatever happens, so all three
+were "at your side" while they fought the Warden a room away. `SquadEntry::doing` (PROTOCOL.md
+48) carries what the companion's own mind decided this moment, and the row words it, the first
+that holds:
+
+| The zone and the snapshot | The row (`order.*`) |
+|---|---|
+| its health is 0 | "Down", in red |
+| `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
+| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Hold`, `Move` | "holding here", "on the way" |
+| `Follow`, within 8 m (once there, until 10) | "at your side" |
+| `Follow`, further | "follows you, 23 m" |
+
+Before the first snapshot that has it, a row says nothing of what it does. *Rejected:* a client
+that reads it from the blows it sees (`Hit`): it cannot tell a companion that holds back from
+one with nothing to do, and one on its way to a fight says nothing until its first blow lands;
+"coming, 23 m" for a follower: in a passage its place is 11 m behind, and it stands there.
 
 ### 3.2 Bottom centre: the hotbar
 
@@ -388,13 +411,24 @@ shaded from the top by what is left, the seconds in the middle when more than on
 **Locked cells are on the bar, in their places** (START.md 7.3). The second move while
 `Worn.locked` has `SECOND`, the weapon's spell while it has `SPELL` (where the weapon in hand
 brings one), the signature until the Essence has woken, and until the ladder gives the
-body's skill from the start (J4) that one too: each under a padlock (`IconState::Locked`),
-off, with the stage that opens it under the name ("the Yard", "the Gate", "the Rite":
-`journey.toml`'s `opens`, worded by `place.<stage>.the`), and the first of them on the
-journey lit (`cell_next`, the stage in gold). The skills not earned stand after the ones
-that are, with the keys they will have. A locked cell says the ability's name where it fits
-one line beside the stage, else the cell's own (`cell.secondary.name`, "Second move"): the
-kit's cell keeps one line of a name beside a note, and no name is cut. `--report` has them
+body's skill from the start (J4) that one too. The skills not earned stand after the ones
+that are, with the keys they will have. **One rule for all of them** (2026-12-24, HUD-2):
+
+- the **name plate** says what any cell's says, in the dim ink: the ability that will sit
+  there, whole, in two lines where it needs them ("Shield Bash", "Illusion Slash"); the
+  cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
+  signature, whose form is chosen at the Rite). Earning it changes no word of it;
+- the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
+  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
+  does not fit the box; nothing where neither does, and the tip has it);
+- the first of them on the journey is lit (`cell_next`, the place in gold).
+
+(Until then the place took the second line of the name plate, so a name of two lines gave way
+to the cell's own name, and that, a dot too wide itself, to "Locked": "Shield Bash / the
+Yard" beside "Locked / the Gate" though the hub had named the spell. *Rejected:* a third line
+on the plate: the bar would stand 12 dots higher in every frame for three cells.)
+`--report` has them
 too (`2:kick:locked:0.00`). For four seconds after `FromZone::Unlocked` the cell it names is
 lit (`cell_new`). With a free pointer resting on a cell (the Classic style, a finger held)
 a tip stands over it: the name, what it is, the table's line, its rules in plain numbers
@@ -425,6 +459,11 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
+**One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
+"Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
+person's body, a companion's role with its health in green. One that cannot be hurt has no
+health there or over its head.
+
 ### 3.5 Top right: the tracker, and the way
 
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
@@ -434,7 +473,8 @@ title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<k
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet); under a rule, where the objective is and how far in metres, or "Here",
+is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
@@ -442,20 +482,26 @@ The first stage (`arrival`: strike a dummy) is taken as done once the own hand h
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5). A stage is the player's when its part of its own party's
-work reaches the trial's `own` (per mille, data by the trial's key), or by the last blow.
-**The number is the zone's and the client counts nothing**: what counts (blows blocked,
-healing that was needed, a window after a body last acted) is the ledger's alone to know.
-One function takes it (`HudState::set_part(trial, per mille)`); today the zone says it with
-the verdict (`TrialResult::own_part`), so the tracker shows the part of the last fight of
-the stage's own trial once there was one (a stage not yet won: the number that was not
-enough); when the zone says it while a fight runs, that word goes through the same
-function. It is drawn as "Your part 31%", a bar with a line where the trial puts it, and
-the table's sentence with the trial's number in it; **nothing on the HUD says "a
-quarter"**. A trial that asks nothing (`own = 0`: the Hall, the Antechamber) shows neither
-the part nor the rule. (A count of the client's own from `Hit` and `Healed` was built on
-2026-12-24 and taken out the same day at the owner's word: the measure became more than
-those two messages tell.)
+**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
+`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+
+- Nothing of the player's counts yet: one sentence, no number and no bar, of what would
+  count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
+  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
+  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
+  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
+  sentence is the shrine's.
+
+The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
+trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
+said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+is `stage.antechamber.do_2` and the way leads to the nearest shrine.
+Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
+it yours") under the part of the *last* verdict, which stood there until the zone was left:
+the review build's player read it through the whole of the Warden's fight. The client had no
+arm for `FromZone::Part` at all.
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
@@ -473,6 +519,33 @@ The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and 
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
+
+### 3.7 Whose side a body is on, and what keeps clear of what (2026-12-24, HUD-2)
+
+**One function says friend, foe or neither** (`hud_view/side.rs`, `side_of`), and the plate
+over a head, the frame and the bar of the one fought and the ring at its feet are all coloured
+by it:
+
+| Side | Who | Plate and frame | Bar | Ring when chosen |
+|---|---|---|---|---|
+| friend | the own squad, party and team, the party's companions | blue line; bronze frame | green | the squad's, dashed blue |
+| foe | a creature that fights (a dummy too: it is there to be hit), another team's, and whoever the own body has exchanged a blow with in the last 8 s | dark; red frame | red | double red |
+| neither | the smith and everybody else the content marks `npc`, a stranger, a stranger's companion | dark; bronze frame | none: nobody's health is known, or there is none to lose | one thin pale line |
+
+(Until then the plate, the frame and the ring each had a rule of its own: a creature was a foe on
+the plate whoever it was, so the smith had the red rule of an enemy, and a stranger one clicked
+had the red frame.)
+
+**A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
+squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
+moved off it by the least that will do (it stops at the plate's edge), and one that would have to
+go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
+body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
+that they are the plate at the frame's edge, which itself stands beside whatever is at that
+edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+they last a second and belong to a wound.
 
 ## 4. The screens as grids
 
@@ -850,6 +923,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 | `max_page_ms` | 0.8 | inventory with the paperdoll, a frame on the iGPU (today 0.36–0.47 ms for a page) |
 | `max_hud_ms` | 0.15 | the hotbar, statuses, portrait and party frames, a frame on the iGPU |
 | `max_prop_draw_ms` | 0.5 | 100 bodies holding props in the town over the same scene without (the avatars gate's scene); the real GPU's number (`check-look.sh --gate-fps`): the software GPU pays per triangle, and the 712-triangle sword of 2026-10-13 costs it 13 ms over 48 bodies, reported there and not gated |
+| `max_fx_draw_ms` (2026-12-24) | 1.5 | the effects of 48 bodies in a fight (`--crowd-fx all`) over the same bodies with none (`--crowd-fx none`), the town at 1920×1080, on the reference iGPU (`check-look.sh --gate-fps`; on the build machine `WGPU_POWER_PREF=low`, whose default adapter is the GTX 1070 Ti): measured 0.84 ms there, and room for the first kit's recipes (13.6). The software GPU's cost is reported, not gated: it is fill, 5 ms near the camera |
 | `min_fps` | 60 | the avatars gate with every body armed |
 
 `scripts/check-look.sh [--desktop] [--browser] [--gate-fps]`: (1) `gm-tools content check
@@ -859,7 +933,13 @@ check`'s verdict, with a self-check that one byte over the cap fails and that cl
 count; every atlas's and every prop's bytes against `[content]`; (2) the unit tests of the format, the ingestion, the baked icons, the looks,
 the grids and the scripts; (3) the offline town with 48 synthetic avatars, all holding the
 sword, against the same crowd bare: the prop draw cost (`--gate-fps`: on the real GPU, with
-the fps budget); (4) `--desktop`: own Xvfb, own hub and town, a walker with a hammer build;
+the fps budget); and (since 2026-12-24) the same crowd in a fight (`--crowd-fx all`, 13.6)
+against it with none of the fight's effects (`--crowd-fx none`: the same bodies), at
+1920×1080, five pairs (of 240 frames on the software GPU, 1,200 on a GPU, whose frames are ten
+times shorter) and the middle of the differences: the effects' cost, printed with the
+triangles and bytes a frame of the fight drew and uploaded (`--gate-fps`: against
+`max_fx_draw_ms`); a fight that drew nothing, or a calm half that drew something, fails;
+(4) `--desktop`: own Xvfb, own hub and town, a walker with a hammer build;
 a character made by script, handed a sword and a cuirass; by UI script it opens the
 inventory (a grid of pictures: `expect image item/sword`), **drags the sword onto the weapon
 slot** and the zone answers `worn`, hovers for a tooltip; its last `--report` line says the
@@ -1075,7 +1155,7 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
 | a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
 | an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
-| a body's health drops (where the frame knows it: the own, the party's, the squad's, a creature's) | a spark at its chest, the body lit for 0.14 s; the own: the frame's edge red for a third of a second, and the number lost (13.8) |
+| the zone says a blow took health from a body (any body since 2026-12-24; until then a body whose health the frame knew, the own, the party's, the squad's, a creature's, as its health dropped) | the body lit for 0.14 s; the own: a spark at its chest, the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
 | the zone says the own hand's Regen gave another body health back | the number, in green over the body healed (13.8) |
 | the zone says another's hand landed on another body, or another's Regen gave one health back (since v32) | a small, pale number where it landed or over the head, and the spark (13.13); nothing for a block |
@@ -1084,6 +1164,15 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 | always | **the ring of its aspects** at a body's feet (one colour, or a half each) instead of v1's square plate |
 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
+
+**When the zone's words are shown** (2026-12-24, FEEL.md 3.5). What the zone says of a blow
+or a healing is kept with the newest snapshot tick at its arrival and shown, spark, light
+and number together, by the first frame whose render tick has reached that tick, a blow
+of another's hand no sooner than its striker's drawn strike: on the drawn blow, once. The
+own hand's is shown as its word comes, a bolt's when the drawn bolt gets there (13.8). A
+body's health dropping shows nothing of its own: every loss is told as a word. Until then
+every word was shown as it came, a render delay before its drawn blow, and a body whose
+health the frame knew showed a second spark and its light when its health dropped.
 
 ### 13.3 Stances and the view model
 
@@ -1132,11 +1221,11 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
   (MODELS.md 9), which stays.
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
-  "Resisted" after it in small print where the blow's element met its match in a creature's
-  own (`Aspects::mult_against`). The zone's `Hit` does not say which ability a blow was of:
-  the client takes the element of the ability the own body was last seen acting, for three
-  seconds (`HudState::cast`), so a bolt still in the air when another spell begins is read
-  as that one. "Blocked" and the minus sign are the table's.
+  "Resisted" after it in small print where the blow's element met its match in the body it
+  landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24
+  the client guessed it from the element of the ability the own body was last seen acting,
+  so a bolt still in the air when another spell began was read as that one, and a sword's
+  blow a second after a spell was "Weak!"). "Blocked" and the minus sign are the table's.
 
 `--report` has `hud_ms`: the mean time a frame the client spent reading the HUD's facts and
 laying it out since the last report (the CPU's part of `[look].max_hud_ms`).
@@ -1176,8 +1265,11 @@ clips.
   the party and the sound pass with their desktop clients, the look's and the web's with
   the browser; the published page was opened in headless Chromium at 1920 × 1080 on the
   restarted play stack (60 fps, WebGPU, a fight by script).
-- Not measured: what the effects cost a frame on the iGPU (no display was logged in; they
-  are one draw call of a few hundred triangles).
+- Not measured then: what the effects cost a frame (no display was logged in). They were
+  called one draw call of a few hundred triangles; it is one draw call, but counted from
+  the code (2026-12-24) every body with an element draws 216 triangles of its own in it
+  each frame (its ring 192, its shadow 24), so twenty bodies are 4,320 before any blow.
+  Measured since 2026-12-24 by the effects' bench below.
 - By eye, on the software GPU at 1920 × 1080 and 1280 × 720, on a private stack: the
   wedge, the slash and the names in third person; the swing across the view in first
   person; a firebolt's head at its end. A bolt in flight was not caught by the captures
@@ -1188,6 +1280,145 @@ clips.
 - **A bolt seen end-on is a dot**: the first streak was a few pixels to its own shooter.
   The head got its halo and the tracer from the hand.
 - The view model at 14 units filled the lower half of the frame once it moved.
+
+**The effects' bench (2026-12-24, FEEL.md 8).** Nothing could measure the effects: the offline
+client, which every frame-time gate runs, drew none, and nothing turned them off. Now
+`gm-client --crowd N --crowd-fx KINDS` (BUILDING.md, "Client flags") makes the offline crowd
+fight, through the code the online frame draws a fight with (`fx::crowd::CrowdFight`: the
+zone's word of a blow, `Effects::seen_hit`, then each body's `fighter`, its bolt's
+`projectile`, its area's `area`, the rings, `draw` and `end`), its shadows the frame's as
+always. Each member's round lasts two seconds and is a function of the frame's number and the
+member's index alone (37 frames apart, so no two of a crowd under 120 are at one moment): the
+sword's blow (a wind-up of 150 ms, 60 active, a recovery of 300: its wedge, then its slash), a
+cast of 0.2 s and its bolt for 0.4 s at 1,200 units a second across the crowd, an area of
+radius 128 under it for 0.6 s with its burst (a foe's hurts, a friend's helps), and a blow
+landing on it (its spark, its light; its number is the HUD's, which no bench draws). The
+first member is the one fought (two red lines at its feet), the next three friends the squad
+(dashes): one ring of each side a fight has but the own body's. The kinds are `rings`,
+`shadow`, `wedge`, `slash`, `bolt`, `area` and `hit`, any of them, `all` or `none`, and the
+bodies are the same whichever are drawn (they take the fight's stances, standing), so each
+kind is priced against `none` by difference. A frame drawn twice (a bench's first, while its
+crowd's models load) draws the same; one begun at any frame draws what it would have drawn
+there, with a round of the fight behind it, so the first frame is one of a fight under way
+and every round draws what the round before drew: a bench's means are a round's, whatever
+its length (`fx::crowd`'s tests). A member draws, a frame on average, 192 triangles of ring,
+24 of shadow, 5.5 of wedge, 23.8 of slash, 2.0 of bolt, 110.0 of area and burst and 1.9 of
+spark: 359 a body, a third of it the areas, and the crowd's four side rings 408 more
+(counted by the bench's `fx_tris_avg` over a round, one kind at a time: the kinds add up to
+`all`, 6,154.4 for 16 bodies and 17,647.2 for 48).
+
+What a frame's effects come to is counted where they go to the renderer (`Avatars::
+effects_made`, after the shadows): the triangles of its one draw of them and the bytes it
+uploads (28 a vertex), a frame's mean and its most, on the `bench:` line (`fx_frames=
+fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the last line on
+`--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
+(its round of stances by the clock, its shadows), and what an online frame draws through
+`fx.rs` is pinned by a test to its vertices' bits before the bench came
+(`the_online_frame_draws_what_it_drew`).
+
+**The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
+the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the
+gate's scene, with the synthetic avatars of `gm-tools model synth --count 48 --ingest --side
+256`; headless, `gm-client --map assets/maps/built/town.bsp --bench F --no-vsync --crowd N
+--crowd-dir DIR --headless --size 1920x1080 --crowd-fx KIND`, 240 frames a run on the software
+GPU (`--software`: llvmpipe, LLVM 20.1.2, on the 32 threads of the build machine's Ryzen 9
+9950X), 1,200 on the GTX 1070 Ti (wgpu's default adapter there, NVIDIA 580.159.03) and on the
+Ryzen's own iGPU (RADV Raphael, Mesa 25.2.8, chosen by `WGPU_POWER_PREF=low`). The client of
+7985ecc8 (of ac3f52a3, the same fight with a kind's start, for the software GPU's second pass
+and the first frames). The machine was never quiet (other agents' builds, a stage, a sampler): the
+one-minute load at the runs' start was 2.3 to 9 on the GPUs and 5 to 20 on the software GPU,
+whose single kinds of 48 bodies are not resolved from its noise (about ±0.7 ms: "~"). The
+triangles and the bytes uploaded are a frame's mean (its most), over a round.
+
+| 16 bodies | triangles | bytes uploaded | software GPU | GTX 1070 Ti | iGPU |
+|---|---|---|---|---|---|
+| none: the frame | 0 | 0 | 11.78 ms | 0.321 ms | 1.427 ms |
+| rings | 3,480 | 292,320 | +0.42 | +0.068 | +0.062 |
+| shadow | 384 | 32,256 | ~ | +0.035 | +0.052 |
+| wedge | 88 (152) | 7,392 | ~ | +0.016 | +0.013 |
+| slash | 381 (532) | 31,987 | ~ | +0.028 | +0.042 |
+| bolt | 32 (40) | 2,666 | ~ | +0.009 | +0.013 |
+| area | 1,760 (2,016) | 147,840 | +0.85 | +0.123 | +0.288 |
+| hit | 30 (48) | 2,509 | ~ | +0.009 | +0.008 |
+| all | 6,154 (6,472) | 516,970 (543,648) | +1.98 | +0.214 | +0.436 |
+
+| 48 bodies | triangles | bytes uploaded | software GPU | GTX 1070 Ti | iGPU |
+|---|---|---|---|---|---|
+| none: the frame | 0 | 0 | 24.59 ms | 0.429 ms | 1.809 ms |
+| rings | 9,624 | 808,416 | +0.80 | +0.164 | +0.180 |
+| shadow | 1,152 | 96,768 | ~ | +0.072 | +0.150 |
+| wedge | 264 (304) | 22,176 | ~ | +0.008 | +0.032 |
+| slash | 1,142 (1,448) | 95,962 | ~ | +0.028 | +0.086 |
+| bolt | 95 (120) | 7,997 | ~ | +0.007 | +0.041 |
+| area | 5,280 (5,760) | 443,520 | +1.19 | +0.206 | +0.480 |
+| hit | 90 (128) | 7,526 | ~ | +0.009 | +0.018 |
+| all | 17,647 (18,124) | 1,482,365 (1,522,416) | +3.67 | +0.490 | +0.787 |
+
+`all` ran from 0.420 to 0.564 ms over its five pairs on the 1070 Ti and from 0.267 to 1.532 on
+the iGPU; ten more pairs of 6,000 frames on the iGPU (load 1.0 to 4.4) gave 0.838 (0.753 to
+1.107) for 48 bodies and 0.461 for 16; a first pass on the software GPU 4.44 and 2.92 (load 7
+to 17). The kinds add up to `all` within the noise on every GPU.
+
+*Where the cost is.* (1) **Fill**, for the GPU's own part, on every GPU: the same 17,647
+triangles a frame drawn near the camera and some 36 times smaller on the screen (the arena
+from `--start -1250,0,40,0`, the crowd from 160 units out with `--crowd-at -1250,0,40,0` and
+from 960 with `--crowd-at -450,0,40,0`, seven pairs) cost the software GPU 5.12 ms near and
+0.21 far; the iGPU's wait for the GPU 0.59 near and 0.12 far (0.84 and 0.38 in all); the 1070
+Ti's 0.15 and 0.03 (0.43 and 0.31). The study's guess holds: on the software GPU the cost is
+large blended shapes near the camera, not triangles. The areas are a third of the triangles
+and most of the pixels, the dearest kind on every GPU. (2) **The processor**, building every
+vertex anew each frame (a sine and a cosine at the corners of every segment of a ring) and
+copying it for the upload: by `bench: cpu_ms_avg`'s difference 0.21 to 0.32 ms of the 48
+bodies' cost on the GPUs, the same near or far, two thirds of it on the 1070 Ti; about 5 ns
+a vertex (the rings: 28,872 vertices, 0.15 ms, and nearly nothing of the GPU's). On a 2014
+processor, three or so times slower a thread, that part would be about three times as long
+(an estimate: the director's PC was not run). (3) **The upload** as such, 1.48 MB a frame for
+48 bodies: its copy is in the processor's part, and no GPU here shows a cost that follows the
+bytes apart from the vertices. (4) **Triangles** as such are cheap: 17,647 of them far off cost
+the software GPU 0.2 ms.
+
+So for what comes: a telegraph in its true shape is cheaper than today's area for a cone (a
+cone of 60 or 70 degrees is drawn today as a disc of its length, five or six times its
+surface) and dearer where a footprint lies under a cast before its area lands (a floor shape
+more, for the cast's time); a mark on every body is processor time (30 triangles on each of
+48 bodies is 4,320 vertices, some 0.02 ms here); a large blended wall or dome near the camera
+is what the iGPU and the software GPU pay for most, the burst's wall being today's.
+
+*First frames* (asked after the tester saw frames of 150 to 220 ms on a stage when an area first
+appeared, the software GPU, a loaded machine). A kind begins at frame 120 (`--crowd-fx
+shadow,area@120` and its like, 48 bodies, 1920×1080, five runs each), and the bench line says
+its first frame against the middle of the 30 after it (`fx_first_ms`, `fx_after_ms`). Once
+any effect has been drawn, the first frame of an area (with its burst, which begins with it),
+of a slash or of a bolt costs nothing over the frames after it: −0.9 to −0.2 ms on the
+software GPU, −0.04 to +0.03 on the 1070 Ti, −0.12 to +0.01 on the iGPU (a first frame draws
+less: its burst's wall and its running ring start from nothing); the windowed client on a
+display of its own the same, within 3 ms. Two costs are paid once. The first draw with the
+effects' pipeline in a process, on the software GPU: 22.9 ms over its frame (22.6 to 24.6)
+with Mesa's shader cache empty, 3 ms with it warm, for llvmpipe compiles a pipeline's
+fragment shader when it is first drawn with, not when wgpu makes it; the GPUs compile it at
+the making (0.01 to 0.13 ms). And the effects' buffer growing past its 6,144 vertices
+(`render.rs`, `render_with_doll`): 0.09 to 0.13 ms on the 1070 Ti, nothing measurable on the
+iGPU or the software GPU. Neither is 150 ms, and in a zone the effects' pipeline is drawn
+with from the first frame that shows a body's shadow or a fire. What made the stage's frames
+was not found here; any pipeline first drawn with on the software GPU pays the compile, and
+the box at the head of another's bolt (`app/online.rs`, `other_projectile`) is drawn with the
+entities' pipeline, which a town may not have used before.
+
+*The line* (2026-12-24, for the architect to fix: FEEL.md 9). `[look] max_fx_draw_ms` 1.5,
+held by `check-look.sh --gate-fps` on the reference iGPU (on the build machine
+`WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps`): today's 0.84 ms, and room for the
+first kit's recipes. By its designer's count of the busiest fight of 16 bodies (a draft
+nobody has reviewed) they lay some 60 % more on the floor (footprints and a circle under
+casts, a cone in its true shape) and draw some 40 % more triangles in small pieces (glows at
+the hands, marks, the teeth of a foe's shapes): by today's costs a kind, about 0.3 ms of fill
+and 0.1 of processor, 1.2 ms in all, with the gate's own noise between (its five pairs on a
+loaded machine: some 0.2 ms either way). Rejected: 1.0 (today and its noise; the first kit
+would not fit), 2.0 (two kits' worth: a line that would hold nothing for long), a cap of
+triangles beside it (the cost is fill and the processor's vertices, not triangles drawn).
+The gate itself held it on 2026-12-24, on the code this line came with
+(`WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps`, load 2.4 to 4.5): 0.799 ms (0.781 to
+0.858 over its five pairs), the fight's 17,647 triangles and the calm half's none, beside the
+props' 0.115 ms and 719 fps.
 
 ### 13.7 Code review (Gemini 3.1 Pro, 2026-10-03, over the change's diff and `fx.rs`)
 
@@ -1212,7 +1443,7 @@ units of screen), gone over the last 0.35 s, a shade behind for any wall.
 | Which | Where it is known | Colour, size |
 |---|---|---|
 | what the own hand dealt | the zone's word of it: `FromZone::Hit { target, amount, absorbed }` to the attacker (PROTOCOL.md 22) | gold, the largest (1.4 × the UI scale) |
-| what the own body lost | the own health, which every snapshot carries | red `-n`, the scale |
+| what the own body lost | the zone's `Hit` on the own body, on the drawn blow (since 2026-12-24, FEEL.md 3.5; until then the own health, which every snapshot carries) | red `-n`, the scale |
 | what the own body got back | the own health going up from a living body (a respawn is not a healing) | green `+n`, the scale |
 | what the own hand gave another body back (a Regen's pulse) | the zone's word of it: `FromZone::Healed { target, amount }` to the healer (PROTOCOL.md 22) | green `+n`, the largest |
 | a blow of the own hand all taken by a block | `amount` 0 with `absorbed` over 0 | grey `blocked`, small |
@@ -1227,8 +1458,10 @@ enemy team, a sparring bot) is not on the wire at all (13.5): without it, no num
 ever show over the body one is fighting. A healing was told the same way and for the same
 reason: a mender's dart lands on a teammate who is in no party, whose health the wire does
 not carry; the number is one a pulse (four a second) for the Regen's time. Since v32 both
-messages go to everyone in the zone (13.13). The own hurts come from the own health and not
-from a message, so that what is lost to a burn or a fall shows the same as a blow.
+messages go to everyone in the zone (13.13). The own hurts came from the own health and not
+from a message, so that what is lost to a burn or a fall shows the same as a blow; since
+2026-12-24 they come from the message, on the drawn blow (FEEL.md 3.5), and still show the
+same, since every loss of health is told as a `Hit`, a burn's pulse too.
 
 In the first person the own head is not in the frame: the own numbers rise from under the
 aim instead (100 scale units under the dot, up 40). In the third person the own numbers
@@ -1355,13 +1588,14 @@ The zone tells **everyone in the zone** each `Hit` and each `Healed`, with whose
 | Whose | Shown as |
 |---|---|
 | the own hand's | as before: gold, the largest, where it landed; green `+n` the largest over the head; grey `blocked` |
-| on the own body | nothing from the message: the own health draws the red `-n` and the green `+n` already |
+| on the own body | the red `-n`, the frame's red edge and the body lit, on the drawn blow (since 2026-12-24, FEEL.md 3.5; the own health drew them until then); the green `+n` is the own health's |
 | another's on another | `Blow::Seen`: the number alone in a pale gold at 0.7 alpha, 0.7 × the scale, where it landed, with the spark; a blow all blocked says nothing. `Blow::SeenHealed`: pale green `+n`, the same size, over the head |
 
 A number a hit for everyone in the zone: an arena of ten bodies at some blows a second
 each is some tens of small reliable messages a second a client, of no account beside the
 snapshots. The spark of a stranger's hit, which was never seen (its health is not on the
-wire), comes with the message now.
+wire), comes with the message now; since 2026-12-24 the stranger is lit by it too, and
+every one of these is shown on the drawn blow, not as the message comes (FEEL.md 3.5).
 
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 

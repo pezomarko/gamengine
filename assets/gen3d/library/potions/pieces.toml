@@ -9,6 +9,7 @@ beside = "crate"
 key = "potion_red"
 height = 0.22
 motif = "a round-bellied glass potion bottle filled with bright red liquid, a short thick neck, a big cork, a brown cord with a small tag round the neck."
+grade = "holds"
 
 [[piece]]
 key = "potion_blue"

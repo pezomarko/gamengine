@@ -12,11 +12,13 @@ flat = true
 key = "dagger_iron"
 height = 0.45
 motif = "a plain dagger: a wide short double-edged grey iron blade, a thick straight iron guard, a brown leather grip, a round pommel."
+grade = "holds"
 
 [[piece]]
 key = "dagger_bronze"
 of = "dagger_iron"
 change = "the blade, guard and pommel of warm golden brown bronze, the grip wrapped in red cord"
+grade = "holds"
 
 [[piece]]
 key = "dagger_steel"

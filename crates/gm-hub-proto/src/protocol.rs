@@ -985,10 +985,11 @@ pub struct ItemSummary {
     /// Its holder wears it now; and where (`PLACE_*`, `PLACE_NONE` when not). v8.
     pub worn: bool,
     pub worn_in: u8,
-    /// What it is, in words: `a weapon, 220 of 250`; `a core, for crafting`.
+    /// The kind of thing it is, by its name (WORDS.md 2.11): `Weapon`, `Supplies`,
+    /// `Element Stone`.
     pub what: String,
-    /// What it does, in words, the strongest first: `slash +11.0%`. A screen shows these
-    /// and works nothing out.
+    /// What it does, in the words table's sentences, the strongest first, then how good it
+    /// is: `Slash damage +18%`, `Quality 195 of 250`. A screen shows these as they are.
     pub does: Vec<String>,
     /// A stack (MODES.md 11.1): how many, and the most its holder may carry; `cap` 0 for
     /// what is not a stack (gear, a part). v11.
@@ -996,8 +997,7 @@ pub struct ItemSummary {
     pub cap: u32,
     /// Whether the asking character's build holds a weapon like it (ITEMS.md 2: an
     /// ability of the build has the template's model as its prop); true for anything that
-    /// is not a weapon. False, `does` ends with the hub's words for it, and the hub
-    /// refuses to wear it. Player protocol v5.
+    /// is not a weapon. False, the hub refuses to wear it, and says why. Player protocol v5.
     pub fits: bool,
     /// Whose hands a weapon is for, true for everyone and whoever asks (ITEMS.md 2,
     /// EQUIPMENT.md 2): the presets whose kits hold its model, by their class names,

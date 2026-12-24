@@ -14,7 +14,7 @@ use gm_core::sim::{Input, Spawn, buttons};
 use gm_core::tick::TickRate;
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
-use gm_net::control::{self, BuildChoice, FromClient, FromZone, Order, SquadEntry};
+use gm_net::control::{self, BuildChoice, Doing, FromClient, FromZone, Order, SquadEntry};
 use gm_net::transport::{Identity, SERVER_NAME, client_config, server_config};
 use gm_server::{ZoneConfig, ZoneWorld};
 use quinn::rustls::pki_types::CertificateDer;
@@ -55,7 +55,8 @@ impl Walker {
         let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         endpoint.set_default_client_config(client_config(&[cert]).unwrap());
         let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         let hello = FromClient::Hello {
             version: PROTOCOL_VERSION as u16,
             name: "walker".into(),
@@ -64,11 +65,11 @@ impl Walker {
             team: 0,
         };
         control::send(&mut send, &hello).await.unwrap();
-        let (id, hz) = match control::recv(&mut recv).await.unwrap() {
+        let (id, hz) = match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
             other => panic!("no welcome: {other:?}"),
         };
-        let sheet = match control::recv(&mut recv).await.unwrap() {
+        let sheet = match recv.recv().await.unwrap() {
             Some(FromZone::Content {
                 pack, own, team, ..
             }) => Sheet::new(own, &pack, team),
@@ -119,7 +120,7 @@ impl Walker {
                         }
                         Err(_) => return,
                     },
-                    msg = control::recv(&mut recv) => match msg {
+                    msg = recv.recv() => match msg {
                         Ok(Some(FromZone::Squad(entries))) => {
                             client.set_squad(entries.iter().map(|e| e.id));
                             seen.lock().unwrap().squad = entries;
@@ -231,6 +232,13 @@ async fn a_commander_walks_through_its_tank_in_a_doorway_without_a_correction() 
     let commander = Walker::join(addr, identity.cert.clone(), bsp.clone()).await;
     // Whichever spawn it got: along the middle of the passage, the tank ahead of it.
     let tank = commander.post_the_tank(door).await;
+    // Its commander is told what each does, though no order changed when the tank got there
+    // (`SquadEntry::doing`): all three are at their posts.
+    commander
+        .until("the squad said to be at its posts", |s| {
+            s.squad.iter().all(|m| m.doing == Doing::Hold)
+        })
+        .await;
     let (before, start) = commander.with(|s| (s.corrections, s.origin));
     assert!(start.y.abs() < 1.0 && start.x > door.x + 60.0, "{start}");
     commander.with(|s| s.forward = 1.0);

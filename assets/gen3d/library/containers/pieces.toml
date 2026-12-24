@@ -9,11 +9,13 @@ beside = "barrel"
 key = "barrel_oak"
 height = 0.95
 motif = "a big closed oak barrel standing upright: warm brown staves bulging in the middle, four wide dark iron hoops, a flat plank lid set a little below the rim."
+grade = "holds"
 
 [[piece]]
 key = "barrel_old"
 of = "barrel_oak"
 change = "old and wet: dark grey-brown staves with green moss patches, hoops rusted orange"
+grade = "holds"
 
 [[piece]]
 key = "barrel_fine"

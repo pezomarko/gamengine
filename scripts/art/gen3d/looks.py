@@ -125,7 +125,9 @@ def shoot(keys):
                 radius = math.sqrt(sum(s * s for s in size)) / 2
                 middle = (0, 0, size[2] / 2)
                 up = 20 if size[2] < 40 else 10
-                near = 2 * UNITS + max(size[0], size[1]) / 2
+                # What lies on a counter or in a palm is looked at from a metre, the rest from two.
+                metres = 1 if max(size) < 13 else 2
+                near = metres * UNITS + max(size[0], size[1]) / 2
                 model = str(gmm / f"{k}.gmm")
                 shots = [("front", near, radius, f"eye={around(middle, 32, up, near)} stand={model}@0,0,0"),
                          ("back", near, radius, f"eye={around(middle, 212, up, near)} stand={model}@0,0,0")]
@@ -134,13 +136,13 @@ def shoot(keys):
                     grip = f"hold={tmp}/hand/{k}.gmm"
                     shots += [("hand", 74, 34, f"eye={around((6, -12, 34), -62, 8, 74)} {grip}"),
                               ("far", far, 52, f"eye={around((6, -12, 34), -62, 6, far)} {grip}")]
-                    facts[k] = dict(f, bytes=hand[k]["bytes"], etc_bytes=hand[k]["etc_bytes"])
+                    facts[k] = dict(f, bytes=hand[k]["bytes"], etc_bytes=hand[k]["etc_bytes"], metres=metres)
                 else:
                     aside = size[1] / 2 + 26
                     kit = rows[k].get("beside", "crate")
                     shots += [("kit", 100 + near - 64, max(radius, 24) + 18, f"eye={around((0, aside / 2, 16), 20, 12, 100 + near - 64)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0"),
                               ("far", far, max(radius + 14, 52), f"eye={around((0, aside / 2, size[2] / 2), 20, 8, far)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0")]
-                    facts[k] = f
+                    facts[k] = dict(f, metres=metres)
                 plan[k] = shots
                 book += [f"{tmp}/{k}.{name}.png {words}" for name, _, _, words in shots]
             (tmp / "book.txt").write_text("\n".join(book) + "\n")
@@ -208,7 +210,7 @@ def page(out):
             cards.append(
                 f'<article class="{grade or "none"}"><header><h3>{html.escape(k.replace("_", " "))}</h3>'
                 f'<b>{grade or "not graded"}</b></header><img loading="lazy" src="looks/{k}.jpg" alt="">'
-                f'<p class="under"><span>front, 2 m</span><span>back, 2 m</span><span>{"in a hand, 2 m" if prop else "beside the kit, 3 m"}</span>'
+                f'<p class="under"><span>front, {f.get("metres", 2)} m</span><span>back, {f.get("metres", 2)} m</span><span>{"in a hand, 2 m" if prop else "beside the kit, 3 m"}</span>'
                 f'<span>10 m</span></p><footer><img loading="lazy" src="concepts/{k}.jpg" alt=""><p>{f["triangles"]} triangles, '
                 f'{f["bytes"] / 1000:.1f} KB<br>{size} m{"<br>repaint of " + row["of"].replace("_", " ") if "of" in row else ""}'
                 f'{"<br><i>" + html.escape(note) + "</i>" if note else ""}</p></footer></article>')
@@ -294,7 +296,7 @@ dialog::backdrop {{ background: rgba(0, 0, 0, .8); }}
 </style></head><body>
 <div class="top"><h1>Generated pieces for the game</h1>
 <p>{total} pieces: {told}. Every picture is the game's own renderer; none of this is in the game yet.</p>
-<p>In each row: the piece from its front and from behind at two metres, then beside one of the kit's own pieces (a weapon: in a hand), then at ten metres. The small square is the painted picture it was made from. A click enlarges a row.</p></div>
+<p>In each row: the piece from its front and from behind at two metres (small things at one), then beside one of the kit's own pieces (a weapon: in a hand), then at ten metres. The small square is the painted picture it was made from. A click enlarges a row.</p></div>
 <nav>{menu}<button data-only="holds">Only what holds</button><button data-only="weak">Only weak</button><button data-only="failed">Only failed</button></nav>
 {parts}
 <dialog><img alt=""></dialog>

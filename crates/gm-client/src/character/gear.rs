@@ -39,6 +39,22 @@ fn worn_in(items: &[ItemSummary], code: u8) -> Option<&ItemSummary> {
 }
 
 impl MyCharacter {
+    /// The tab beside the inventory in a frame with no room for both whole: the well alone,
+    /// where a drag lands. What is worn, what it does and the ways to change it are the
+    /// inventory's own there.
+    pub(super) fn gear_places<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        inner: Rect,
+        v: &SheetView<'_>,
+    ) -> GearEvents {
+        GearEvents {
+            dropped_on: places(ui, inner, v.gear.items.unwrap_or(&[]), v),
+            shown: true,
+            ..GearEvents::default()
+        }
+    }
+
     pub(super) fn gear<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -247,7 +263,7 @@ fn detail<C: Canvas>(
     if let Some(item) = item {
         let mut said: Vec<String> = goods::line(item).map(str::to_string).into_iter().collect();
         if kinds.is_empty() {
-            said.extend(goods::facts(item));
+            said.extend(goods::facts(item).iter().cloned());
         }
         for text in said.iter().take(3) {
             let rest = col.rest();

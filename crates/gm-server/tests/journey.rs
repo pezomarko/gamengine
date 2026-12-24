@@ -36,7 +36,7 @@ struct Wire {
     _endpoint: quinn::Endpoint,
     _conn: quinn::Connection,
     send: quinn::SendStream,
-    recv: quinn::RecvStream,
+    recv: control::Reader,
     pack: ContentPack,
     worn: Worn,
 }
@@ -52,7 +52,8 @@ impl Wire {
             .unwrap()
             .await
             .expect("the zone answers");
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         let hello = FromClient::Hello {
             version: PROTOCOL_VERSION as u16,
             name: name.to_string(),
@@ -61,11 +62,11 @@ impl Wire {
             team: 0,
         };
         control::send(&mut send, &hello).await.unwrap();
-        match control::recv(&mut recv).await.unwrap() {
+        match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { .. }) => {}
             other => panic!("{name}: no welcome: {other:?}"),
         }
-        let (pack, worn) = match control::recv(&mut recv).await.unwrap() {
+        let (pack, worn) = match recv.recv().await.unwrap() {
             Some(FromZone::Content { pack, worn, .. }) => (pack, worn),
             other => panic!("{name}: no content: {other:?}"),
         };
@@ -83,7 +84,7 @@ impl Wire {
     async fn next<T>(&mut self, what: &str, pick: impl Fn(FromZone) -> Option<T>) -> T {
         let wait = async {
             loop {
-                match control::recv(&mut self.recv).await {
+                match self.recv.recv().await {
                     Ok(Some(msg)) => {
                         if let Some(got) = pick(msg) {
                             return got;
@@ -119,10 +120,7 @@ struct Stand {
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -539,6 +537,20 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     assert_eq!(first.reward.coin, 1);
     assert_eq!((first.own_part, first.last_blow), (1000, true));
     assert!(first.helpers.is_empty() && first.failure.is_none());
+    // The master rests, beaten, and says so (START.md 5, 2026-12-24: he was up again after
+    // five seconds and struck the winner while he read).
+    assert_eq!(
+        (first.back, first.wash),
+        (Some(30), control::Wash::NotAsked)
+    );
+    let rests = "The Sparring Master rests for 30 s. Then he waits for your first blow.";
+    assert!(
+        b.heard
+            .iter()
+            .any(|(from, text)| *from == 0 && text == rests),
+        "{:?}",
+        b.heard
+    );
     for again in &yards[1..] {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
@@ -558,6 +570,12 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     );
     assert!(
         told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        "{told:?}"
+    );
+    // (What counts for him is said by what his kit makes him; no wash is asked here.)
+    assert!(
+        told.iter()
+            .all(|p| p.role == first.role && p.wash == control::Wash::NotAsked && !p.over),
         "{told:?}"
     );
     let first_told = b.parts.iter().position(Option::is_some).unwrap();
@@ -750,7 +768,8 @@ mod moments {
             let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
             endpoint.set_default_client_config(client_config(&[cert]).unwrap());
             let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
-            let (mut send, mut recv) = conn.open_bi().await.unwrap();
+            let (mut send, recv) = conn.open_bi().await.unwrap();
+            let mut recv = control::Reader::new(recv);
             let hello = FromClient::Hello {
                 version: PROTOCOL_VERSION as u16,
                 name: name.to_string(),
@@ -759,11 +778,11 @@ mod moments {
                 team: 0,
             };
             control::send(&mut send, &hello).await.unwrap();
-            let (id, hz) = match control::recv(&mut recv).await.unwrap() {
+            let (id, hz) = match recv.recv().await.unwrap() {
                 Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
                 other => panic!("{name}: no welcome: {other:?}"),
             };
-            let sheet = match control::recv(&mut recv).await.unwrap() {
+            let sheet = match recv.recv().await.unwrap() {
                 Some(FromZone::Content {
                     pack, own, team, ..
                 }) => Sheet::new(own, &pack, team),
@@ -799,7 +818,7 @@ mod moments {
                             }
                             Err(_) => return,
                         },
-                        msg = control::recv(&mut recv) => match msg {
+                        msg = recv.recv() => match msg {
                             Ok(Some(msg)) => seen.lock().unwrap().heard.push(msg),
                             _ => return,
                         },

@@ -10,6 +10,7 @@ key = "key_iron"
 height = 0.16
 pose = "standing upright, its ring at the top, seen flat from the front"
 motif = "a big old iron key: a thick round shaft, a round ring bow with a hole, two chunky square teeth."
+grade = "holds"
 
 [[piece]]
 key = "key_gold"

@@ -11,6 +11,7 @@ back = "#6a4a2e"
 key = "sign_tavern"
 height = 0.75
 motif = "a hanging tavern sign: a thick wooden shield-shaped board with a big golden beer mug carved on it, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_smith"

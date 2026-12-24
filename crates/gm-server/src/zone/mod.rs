@@ -525,6 +525,14 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 .player(m.id)
                 .map_or(0, |p| p.max_health().clamp(0, u16::MAX as i32) as u16),
             recruit: m.recruit,
+            doing: match m.mind.doing() {
+                gm_ai::Doing::Follow => control::Doing::Follow,
+                gm_ai::Doing::Hold => control::Doing::Hold,
+                gm_ai::Doing::Move => control::Doing::Move,
+                gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
+                gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
+                gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+            },
         })
         .collect()
 }
@@ -771,6 +779,11 @@ pub struct ZoneReport {
     pub dropped_frames: u64,
     pub oversize_drops: u64,
     pub send_failures: u64,
+    /// Snapshots built for the clients whose session is over, and how many of them QUIC put
+    /// on the wire (its own count of frames). The rest waited in the send buffer until newer
+    /// ones pushed them out (PROTOCOL.md 1): a line that does not take a tick's datagrams.
+    pub snapshots_built: u64,
+    pub snapshots_left: u64,
     pub malformed: u64,
     pub hits_melee: u64,
     pub hits_projectile: u64,
@@ -907,6 +920,14 @@ fn resolve_build(
         Some(BuildChoice::Custom(b)) => Ok(b.clone()),
         Some(BuildChoice::Body(choice)) => choice.build(&zone.content),
     }
+}
+
+/// A session's counters into the totals, when it is over.
+fn fold_session(report: &mut ZoneReport, s: &Session) {
+    report.oversize_drops += s.oversize_drops;
+    report.send_failures += s.send_failures;
+    report.snapshots_built += s.snapshots_sent;
+    report.snapshots_left += s.conn.stats().frame_tx.datagram;
 }
 
 fn fill_report(

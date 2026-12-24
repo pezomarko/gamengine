@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v38 (the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v42 (the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -27,6 +27,16 @@ Section 10 records the independent design review this version went through and w
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
+  Whoever waits for datagrams beside it reads it through `control::Reader`, which keeps the
+  bytes of a message that has not all come. (Until 2026-12-24 the native client, the zone and
+  the bots raced `control::recv` against the datagrams in one `select!`. That is two reads that
+  must not be dropped half way, and a snapshot that came first dropped them: what had been read
+  was gone, the next two bytes of the stream were taken for a length, and the connection heard
+  nothing of the zone any more, or ended on a message that did not decode. Every message in two
+  packets with a snapshot between them did it. Of 72 players joining a zone one after another,
+  23 no longer heard everything within ten seconds on a line of 20 ms that loses nothing; at 1%
+  loss 69, of whom 11 never got the content pack and 16 were cut off. The browser client keeps
+  a buffer of its own and never had it.)
 - **Congestion control**: a fixed window (64 KiB, `FixedWindow`) that never shrinks. The traffic
   is a small application-limited rate; a loss-based controller would throttle 64 Hz datagrams
   under the random loss we must survive (3% loss halves NewReno's window every few seconds) and
@@ -456,7 +466,8 @@ enum FromZone {
 enum BodyKind { Human, Companion { owner: u32 }, Creature { def: u16 } }
 enum Order { Follow, Hold, MoveTo([f32; 3]), Attack(u32) }
 enum EncounterState { Engaged, Reset, Cleared { secs: u32 } }
-struct SquadEntry { id: u32, name: String, role: u8, order: Order, max_health: u16, recruit: bool }
+struct SquadEntry { id: u32, name: String, role: u8, order: Order, max_health: u16, recruit: bool, doing: Doing }
+enum Doing { Follow, Hold, Move, Fight(u32), Heal(u32), Wait(u32) }   // v42: 48
 struct PlayerEntry { id: u32, name: String, team: u8, model: Option<[u8; 32]>, kind: BodyKind }
 struct StallEntry { id: i64, pos: [f32; 3], yaw: f32, owner: String, frame: u8, armour: u8,
                     model: Option<[u8; 32]> }
@@ -546,10 +557,38 @@ loss each way, and asserts:
    caused by the server pushing the player (knockback, body-blocks against players whose
    positions the client only had a few ticks stale) are counted and reported but are legitimate.
 2. Input starvation: under 1% of server ticks per bot.
-3. Snapshot gaps seen by a bot: never more than 4 consecutive ticks (62 ms) missing.
+3. Snapshots: the wire may lose them, the game may not. Every snapshot the zone builds leaves
+   it (`ZoneReport::snapshots_built` and `snapshots_left`, the second by QUIC's count of
+   frames), and every one that reaches a client is shown, or is late, a newer one having come
+   (`BotReport::snapshots_arrived`). In a row a bot misses 6 at most (94 ms).
 4. Melee with lag compensation: a swing aimed at where the attacker *sees* a target moving at
    full speed registers on the server.
 5. Bytes per player per second in both directions under the budget.
+6. Every word of the reliable stream, on the same line: 24 players join one after another,
+   each racing its messages against its snapshots as the client does, and each hears the pack,
+   the roster and everybody who joins after it.
+
+**The bar of 4 missing in a row, until 2026-12-24.** It failed on GitHub three times in two
+days ("max gap 5"), each time for another bot, and the question was whether a client drops
+good snapshots after a loss. It does not. In 556 instrumented runs of that test, two of which
+failed, a client missed what the wire dropped (886 a run) and what a newer one had overtaken
+(235 a run), and the first to arrive after a gap was always decoded: its baseline is the
+client's own last ack, which no loss takes away. The five of one failing run were the
+16,298th, 16,315th, 16,334th, 16,352nd and 16,374th datagram of the zone's socket, all
+dropped; those of the other the 22,168th, 22,186th, 22,204th and 22,222nd, dropped, and the
+snapshot after them, overtaken by a millisecond. That is this test's luck: the socket draws
+every client's losses from one seeded stream, the zone sends about 18 datagrams a tick (16
+snapshots and two of QUIC's own), and the stream of seed 7 has several places where four or
+five losses lie 16 to 24 apart. Whichever client's turn falls on them misses as many in a row
+(45 of the 556 runs had four, 17 of those at the 22,168th). By independent loss alone five in
+a row come in one run of 1,000, six in one of 27,000 and seven in one of some 700,000. So the
+bar is where luck does not reach, and what the game answers for is counted and not guessed
+from a gap. Rejected: another seed (its stream has its own places), a loss model that spares a
+client (then it is not the independent loss of 11.8), a rerun.
+
+One loss is neither, and is QUIC's: about a round trip after a join quinn moves the connection
+to its second id and retires the first, and a snapshot still under the first that is overtaken
+by that packet is thrown away (one snapshot in every third run, at most one a connection).
 
 Expected at 64 Hz with 16 players in one room: snapshot ≈ 14 B header + 16 × ~6 B records ≈
 110 B payload + ~45 B QUIC/UDP/IP framing ≈ 155 B × 64 ≈ 10 KB/s down; inputs ≈ 46 B payload
@@ -1201,10 +1240,9 @@ to the client of the character they are about, and to nobody else.
   trial; until v40 the Hall and the Antechamber, which ask 1 since: any work at all): `own_part` is still sent as a fact, but a client shows
   neither the part nor a rule for such a trial; it reads `own` from the pack
   (`ContentPack.trials`, by `key`) and says the rule only where `own` is above 0 (10 per mille is 1%), and
-  never as a share: at 1% the rule is "you took part", so the tracker says "Strike or heal to
-  make this fight yours." until the player has, "This fight counts for you." after, and a
-  result that did not count says "Strike an enemy or heal an ally yourself, and it is yours."
-  (`stagecard.join_in`, `took_part`, `not_counted_how`, `trialcard.own`; WORDS.md). `last_blow`: its own hand felled the last creature of the
+  never as a share: the rule is "you took part". The sentences are `gm_words::part`'s since
+  v41 (section 47): what counts, by `role`, until the player has a part, that it counts
+  after, and why a fight that was won did not pass. `last_blow`: its own hand felled the last creature of the
   encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
   other bodies of its party on the ledger (companions, and the people of its party), the
   most damage first, five at most, each with its share of the party's damage and of the
@@ -1339,3 +1377,49 @@ zone tells it.
   passes it); the mix as four raw numbers of health (the client would need the party's
   total to make anything of them).
 
+## 47. Changes in v41 (the fight is the player's, 2026-12-24)
+
+`PROTOCOL_VERSION` 41 (START.md 5, COMPANIONS.md 9.2). Facts a client could not know, so
+that a stage that was fought and not passed can say why, what would have counted and what now.
+
+- **`TrialResult`** gains, at its end: `role: u8` (what the candidate's kit makes it, as in
+  `SquadEntry`: 0 heal, 1 tank, 2 scout, 3 dps: which sentence says what counts), `wash:
+  Wash`, and `back: Option<u16>`: the seconds until the encounter's creatures stand on their
+  posts again, as the zone knows it (`None`: they stand). A client does not work that out of
+  the content's `respawn_s`.
+- **`TrialFailure`** gains `NotThere` (its squad won the fight without it: it neither acted
+  there nor was struck at; `OwnShare` is now only "it was there and did too little") and
+  `Unwashed` (all but the wash: the shape of a verdict nobody is told, see below).
+- **`Wash { NotAsked, Owed, Done }`**: the act the Antechamber's trial asks for beside its
+  fight (`TrialDef::wash`, START.md 5).
+- **`TakingPart`** gains `role`, `wash` and `over`. `over`: the fight is won and its stage
+  waits for the wash. Then no `TrialResult` comes at the clearing; `Part` stands with `over`
+  true until the body has washed (or has left, or fights there anew), then `Part(None)` and
+  the `TrialResult` of the pass.
+- The numbers of `OwnShare` are for a log. No client prints them.
+- *Rejected:* a `TrialResult` that fails with `Unwashed` at the clearing and a second one at
+  the shrine (two cards for one stage, the first of them a failure of somebody who had won).
+- The content pack's `TrialDef` has two fields more (`wash`, `rest_s`), and the pack is on
+  the wire.
+
+## 48. Changes in v42 (the HUD tells the truth, 2026-12-24)
+
+`PROTOCOL_VERSION` 42 (LOOK.md 3.1, 13.4). Two things a client's HUD said by guessing, because
+no message told them:
+
+- **`SquadEntry` gains `doing: Doing`** after `recruit`: `Follow` (beside its commander or on
+  its way there), `Hold`, `Move`, `Fight(id)` (it fights this body, or goes for it),
+  `Heal(id)`, `Wait(id)` (it would fight this body and holds back: its commander is to open
+  that fight). It is what the companion's mind decided in its last frame
+  (`gm_ai::Companion::doing`). `Squad` goes out when who is in the squad or what they were
+  ordered changes, as before; for a change of `doing` alone, on the quarter seconds (four a
+  second at most). About 30 bytes a companion. Whether one is down, and how far away, the
+  snapshot says: a commander's own companions are always in it.
+- **`Hit` gains `matchup: Option<bool>`** at its end: how the blow's element met the target by
+  the matrix (`Aspects::matchup`): `Some(true)` where the target is weak to it, `Some(false)`
+  where it shrugs it off, `None` for a blow of no element and one that is neither. One byte a
+  blow at most.
+- *Rejected:* a client that reads what a companion does from the `Hit` and `Healed` it sees:
+  one that holds back looks like one with nothing to do, which is the thing a player must be
+  told; the ability's index in `Hit` (the client would then need the target's elements as the
+  zone counts them, and who a pulse of a status was cast by).

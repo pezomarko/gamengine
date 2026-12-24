@@ -4153,6 +4153,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_humans: 1,
         lens,
         own: 0,
+        wash: false,
+        rest_s: 0,
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
     // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
@@ -4172,6 +4174,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "hall" | "antechamber" => 1,
             _ => 0,
         },
+        // The Antechamber's lesson is the cleanse; the sparring master rests, beaten.
+        wash: key == "antechamber",
+        rest_s: if key == "yard" { 30 } else { 0 },
     };
     pack.trials = vec![
         trial(

@@ -12,11 +12,12 @@ flat = true
 key = "sword_iron"
 height = 1.0
 motif = "a plain broad arming sword: a wide straight double-edged grey iron blade with one groove down the middle, a thick straight iron crossguard, a brown leather-wrapped grip, a round iron pommel."
+grade = "holds"
 
 [[piece]]
 key = "sword_tin"
 of = "sword_iron"
-change = "the blade, guard and pommel of dull pale whitish tin with dents, the grip wrapped in rough rope"
+change = "the blade, guard and pommel of dull light grey tin with dents, the grip wrapped in rough rope"
 
 [[piece]]
 key = "sword_bronze"

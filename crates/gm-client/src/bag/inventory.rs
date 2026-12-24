@@ -187,7 +187,9 @@ impl Bag {
                         }
                     }
                 };
-                thing.count = Some(carried.map_or(0, |it| it.quantity));
+                // (How many there are is not known before the hub has said what is carried.)
+                let known = self.items.is_some();
+                thing.count = known.then(|| carried.map_or(0, |it| it.quantity));
                 thing.mark = None;
                 Some(thing)
             })
@@ -240,10 +242,21 @@ impl Bag {
         };
         acts[SELL].off = worn_first
             .clone()
-            .or_else(|| (!keeps_stall).then(|| w(W::UiInventorySellStall).to_string()))
+            .or_else(|| (!keeps_stall).then(|| self.no_stall()))
             .or_else(|| held.clone());
         acts[STORE].off = worn_first.or(held);
         acts
+    }
+
+    /// Why nothing can be sold without a stall of one's own, and the key that opens one
+    /// where these hands have it.
+    fn no_stall(&self) -> String {
+        let (style, platform) = (self.hands.style, self.hands.platform);
+        let key = crate::keys::cap(crate::keys::Action::StallOpen, style, platform);
+        if key.is_empty() {
+            return w(W::UiInventorySellStall).to_string();
+        }
+        crate::words::caps(w(W::UiInventorySellStallKey), style, platform)
     }
 }
 

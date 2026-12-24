@@ -185,7 +185,8 @@ async fn session(
             return Ok(());
         }
     };
-    let (mut send, mut recv) = greeted?;
+    let (mut send, recv) = greeted?;
+    let mut recv = control::Reader::new(recv);
     loop {
         tokio::select! {
             input = input_rx.recv() => {
@@ -209,7 +210,7 @@ async fn session(
                     Err(e) => return Err(e.into()),
                 }
             }
-            msg = control::recv(&mut recv) => {
+            msg = recv.recv() => {
                 match msg? {
                     Some(FromZone::Kick(reason)) => return Err(format!("kicked: {reason}").into()),
                     Some(msg) => {

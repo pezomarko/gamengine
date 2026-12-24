@@ -36,8 +36,10 @@ struct Shop {
 
 struct Hub(RefCell<Shop>);
 
+/// A thing as the hub says it (gm-content `item_words`): `does`, then how good it is.
 fn item(id: i64, template: &str, does: &[&str], parts: &[&str]) -> ItemSummary {
     let whole = parts.len() > 1;
+    let quality = whole.then_some("Quality 250 of 250");
     ItemSummary {
         id,
         template: if whole { template } else { "component" }.to_string(),
@@ -55,13 +57,20 @@ fn item(id: i64, template: &str, does: &[&str], parts: &[&str]) -> ItemSummary {
         fits: true,
         hands: String::new(),
         both_hands: false,
-        what: if whole {
-            "a weapon, 250 of 250".to_string()
-        } else {
-            "a catalyst, for crafting".to_string()
-        },
-        does: does.iter().map(|d| d.to_string()).collect(),
+        what: if whole { "Weapon" } else { "Element Stone" }.to_string(),
+        does: does
+            .iter()
+            .copied()
+            .chain(quality)
+            .map(str::to_string)
+            .collect(),
     }
+}
+
+/// The same thing of another quality.
+fn of_quality(mut thing: ItemSummary, n: u32) -> ItemSummary {
+    *thing.does.last_mut().expect("a made thing") = format!("Quality {n} of 250");
+    thing
 }
 
 const BEST: [&str; 5] = [
@@ -173,12 +182,22 @@ impl HubApi for Hub {
 }
 
 fn shop() -> Hub {
-    let mut worn = item(2, "sword", &["slash +2.0%"], &["core/iron", "frame/oak"]);
-    worn.what = "a weapon, 40 of 250".into();
+    let worn = item(
+        2,
+        "sword",
+        &["Slash damage +2%"],
+        &["core/iron", "frame/oak"],
+    );
+    let worn = of_quality(worn, 40);
     Hub(RefCell::new(Shop {
         coin: 215,
         items: vec![
-            item(1, "sword", &["slash +11.0%", "electric +9.5%"], &BEST),
+            item(
+                1,
+                "sword",
+                &["Slash damage +11%", "Electric damage +10%"],
+                &BEST,
+            ),
             worn,
             item(3, "", &[], &["catalyst/ember"]),
         ],
@@ -381,12 +400,12 @@ impl Run {
 
 /// A healing stack of three, as a new character carries (START.md 4).
 fn kit() -> ItemSummary {
-    let mut kit = item(7, "kit", &["heals 30, used with F"], &[]);
+    let mut kit = item(7, "kit", &["Heals 30 health"], &[]);
     kit.template = "kit".into();
     kit.components.clear();
     kit.quantity = 3;
     kit.cap = 5;
-    kit.what = "kit, a stack".into();
+    kit.what = "Supplies".into();
     kit
 }
 
@@ -408,12 +427,17 @@ fn coin_is_said_in_units_and_never_as_a_row_of_digits() {
     assert_eq!(colours, [GOLD, SILVER]);
 }
 
-/// What the inventory says of the things a new character carries (`goods.rs` words them:
-/// its own tests hold every sentence of the content): a stack by its name and how many,
+/// What the inventory says of the things a new character carries (the hub words what they
+/// do, gm-content `item_words`): a stack by its name and how many,
 /// a made thing by its numbers, a part by its material, nothing by its id.
 #[test]
 fn the_things_a_new_character_carries_are_said_in_the_table_s_words() {
-    let sword = item(1, "sword", &["slash +11.0%", "electric +9.5%"], &BEST);
+    let sword = item(
+        1,
+        "sword",
+        &["Slash damage +11%", "Electric damage +10%"],
+        &BEST,
+    );
     assert_eq!(
         facts(&sword),
         [
@@ -431,14 +455,6 @@ fn the_things_a_new_character_carries_are_said_in_the_table_s_words() {
     assert_eq!(carried(&sword), None);
     let part = item(3, "", &[], &["catalyst/ember"]);
     assert_eq!(title(&part), "Ember");
-    // A weapon the hub says does not fit: its last line is the hub's sentence for that,
-    // and is not one of the things it does.
-    let mut dagger = item(4, "dagger", &["slash +1.8%"], &["core/tin", "frame/oak"]);
-    dagger.fits = false;
-    dagger
-        .does
-        .push("an FPS build's hands are for a weapon that shoots: not a dagger".into());
-    assert_eq!(facts(&dagger), ["Slash damage +2%", "Quality 250 of 250"]);
     // A template the table does not know is its id without the underscore, never a key.
     let odd = item(8, "moon_blade", &[], &BEST);
     assert_eq!(title(&odd), "moon blade");
@@ -451,12 +467,14 @@ fn the_things_a_new_character_carries_are_said_in_the_table_s_words() {
 #[test]
 fn a_weapon_the_hands_cannot_use_says_why_and_is_not_worn() {
     let hub = shop();
-    let mut dagger = item(4, "dagger", &["slash +1.8%"], &["core/tin", "frame/oak"]);
-    dagger.what = "a weapon, 20 of 250".into();
+    let dagger = item(
+        4,
+        "dagger",
+        &["Slash damage +2%"],
+        &["core/tin", "frame/oak"],
+    );
+    let mut dagger = of_quality(dagger, 20);
     dagger.fits = false;
-    dagger
-        .does
-        .push("an FPS build's hands are for a weapon that shoots: not a dagger".into());
     hub.0.borrow_mut().items.push(dagger);
     let mut run = Run::new(false);
     run.hands.style = gm_core::vocab::Mode::Fps;
@@ -467,12 +485,14 @@ fn a_weapon_the_hands_cannot_use_says_why_and_is_not_worn() {
     run.look(&mut bag, &hub);
     let why = "First Person has no use for Dagger. It takes bows and guns.";
     assert!(run.shows(why), "{}", run.st.dump());
-    assert!(!run.shows("FPS") && !run.shows("hands are for"));
     assert!(run.shows("Slash damage +2%") && run.shows("Quality 20 of 250"));
     assert!(run.off("bag.wear") && run.on("bag.store"));
     assert!(run.st.find_id("bag.item.dagger").is_some_and(|s| s.off));
     let tip = run.tip_of(&mut bag, "bag.wear", &hub).expect("a reason");
     assert!(tip.starts_with("Wear / First Person has no use"), "{tip}");
+    // Nothing is sold without a stall: the button says where one is opened, and with what.
+    let tip = run.tip_of(&mut bag, "bag.sell", &hub).expect("a reason");
+    assert!(tip.contains("in the Market and press B."), "{tip}");
     // In another style the hub refuses a gun and nothing else: the sentence is that one.
     run.hands.style = gm_core::vocab::Mode::Action;
     run.look(&mut bag, &hub);
@@ -622,9 +642,15 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
                 i.off = true;
             }
         }
-        let mut cuirass = item(9, "cuirass", &["physical -9.9%"], &BEST[..2]);
+        let cuirass = item(
+            9,
+            "cuirass",
+            &["Weapon damage taken \u{2212}10%"],
+            &BEST[..2],
+        );
+        let mut cuirass = of_quality(cuirass, 220);
         cuirass.place = PLACE_ARMOUR;
-        cuirass.what = "an armour, 220 of 250".into();
+        cuirass.what = "Armour".into();
         shop.items.push(cuirass);
     }
     let mut run = Run::new(false);
@@ -691,10 +717,12 @@ fn a_sword_dropped_on_the_left_hand_is_worn_there() {
 }
 
 /// My character's window and the inventory's stand together (CLIENT.md 4.5.1): the
-/// inventory docked at the frame's right edge, the gear's places in sight left of it
-/// (in a frame of 640 dots the window is cut at the inventory's edge); a wearable thing
-/// dragged out of the grid while the gear is not shown asks for it, and lands on its
-/// hand once it is.
+/// inventory docked at the frame's right edge, the gear's places in sight left of it. A
+/// frame of 640 dots has room for one of them whole: beside the inventory the window is
+/// the gear's places alone, whole and with its close button; another of its tabs puts the
+/// inventory away, and the inventory opened over another tab turns it to the gear. Where
+/// both fit, a wearable thing dragged out of the grid while the gear is not shown asks for
+/// it, and lands on its hand once it is.
 #[test]
 fn the_gear_stands_beside_the_inventory() {
     let hub = shop();
@@ -713,19 +741,31 @@ fn the_gear_stands_beside_the_inventory() {
             .rect;
         assert!(at.x + at.w < docked.x, "{place} is under the inventory");
     }
-    // What the inventory covers is not there to press.
-    assert!(run.st.find_id("sheet.close").is_none());
+    // Nothing of the window is under the inventory, and none of it is cut.
+    let left = run.st.find_id("bag").map_or(docked.x, |b| b.rect.x);
+    for id in ["sheet.close", "sheet.tab.journey"] {
+        let at = run.st.find_id(id).expect("the window is whole").rect;
+        assert!(at.x + at.w < left, "{id} {at:?}");
+    }
+    assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
     assert_eq!(
         run.drag(&mut bag, "#bag.item.sword", "#sheet.place.weapon", &hub),
         BagAction::Wear { item: 1 }
     );
     assert_eq!(bag.worn(&hub, 1, Ok(())), None);
     run.pass(ZONE_GAP + Duration::from_millis(1));
-    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    // Another tab puts the inventory away, and is whole the frame after.
+    run.click(&mut bag, "#sheet.tab.me", &hub);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.shows("#sheet.points.str.plus"));
+    // The inventory opened over it brings the gear's places back.
+    bag.show_grid = true;
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#sheet.place.weapon") && run.st.find_id("bag.close").is_some());
+    // The window opened on a tab of its own over the inventory: that is what was asked for.
     run.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
-    run.asked.clear();
-    run.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub);
-    assert!(run.asked.contains(&BagAction::Gear), "{:?}", run.asked);
+    run.look(&mut bag, &hub);
+    assert!(run.st.find_id("bag.close").is_none() && run.shows("#sheet.skill.0"));
     // In a frame wide enough the two stand side by side, whole.
     let mut wide = Run::beside(Tab::Gear);
     wide.size = (1920.0, 1080.0);
@@ -738,6 +778,11 @@ fn the_gear_stands_beside_the_inventory() {
         .expect("the window beside it")
         .rect;
     assert!(close.x + close.w < docked.x - 270.0 * 2.0 + 22.0 * 2.0);
+    // On another tab the places are not shown: a sword lifted out of the grid asks for them.
+    wide.beside = Some(Bench::new(Scene::of("soldier"), Tab::Skills));
+    wide.asked.clear();
+    wide.drag(&mut bag, "#bag.item.sword.2", "#bag.storage", &hub);
+    assert!(wide.asked.contains(&BagAction::Gear), "{:?}", wide.asked);
 }
 
 #[test]
@@ -810,12 +855,11 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     assert_eq!(run.asked, [BagAction::TakeOff { item: 1 }]);
     // The zone's refusal is said as the zone said it, and the screen is usable again.
     assert_eq!(
-        bag.worn(&hub, 1, Err("not in a fight: wait a moment".into())),
+        bag.worn(&hub, 1, Err(w(W::SaidNotInFightText).into())),
         None
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("Not in a fight: wait a moment"));
-    assert!(run.shows("Not in a fight: wait a moment") && run.on("bag.wear"));
+    assert!(run.shows(w(W::SaidNotInFightText)) && run.on("bag.wear"));
     // A zone that never answers is not waited for for ever.
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.click(&mut bag, "#bag.wear", &hub);
@@ -894,9 +938,14 @@ fn what_is_asked_faster_than_the_zone_takes_it_waits_its_turn() {
     let hub = shop();
     {
         let mut shop = hub.0.borrow_mut();
-        let mut cuirass = item(9, "cuirass", &["physical -9.9%"], &BEST[..2]);
+        let mut cuirass = item(
+            9,
+            "cuirass",
+            &["Weapon damage taken \u{2212}10%"],
+            &BEST[..2],
+        );
         cuirass.place = PLACE_ARMOUR;
-        let mut helm = item(8, "helm", &["physical -3.5%"], &BEST[..2]);
+        let mut helm = item(8, "helm", &["Weapon damage taken \u{2212}4%"], &BEST[..2]);
         helm.place = PLACE_HEAD;
         shop.items.extend([cuirass, helm]);
     }
@@ -940,7 +989,7 @@ fn what_is_asked_faster_than_the_zone_takes_it_waits_its_turn() {
     assert_eq!(run.asked[1..], [BagAction::Wear { item: 9 }]);
     // The zone calls it too soon all the same (its clock, not ours): it goes again by
     // itself after the second, and nothing is said of it.
-    let too_soon = Err("one thing at a time: try again in a moment".to_string());
+    let too_soon = Err(w(W::SaidOneAtATimeText).to_string());
     assert_eq!(bag.worn(&hub, 9, too_soon), None);
     run.look(&mut bag, &hub);
     assert!(
@@ -952,11 +1001,11 @@ fn what_is_asked_faster_than_the_zone_takes_it_waits_its_turn() {
     // A refusal of the thing itself is said at that thing: it is picked, and the lines
     // under the grid are its; the line goes on with the next.
     assert_eq!(
-        bag.worn(&hub, 9, Err("not in a fight: wait a moment".into())),
+        bag.worn(&hub, 9, Err(w(W::SaidNotInFightText).into())),
         None
     );
     run.look(&mut bag, &hub);
-    assert!(run.shows("#bag.item.cuirass picked") && run.shows("Not in a fight: wait a moment"));
+    assert!(run.shows("#bag.item.cuirass picked") && run.shows(w(W::SaidNotInFightText)));
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
     assert_eq!(run.asked[3..], [BagAction::Wear { item: 1 }]);
@@ -1104,7 +1153,7 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     let hub = shop();
     hub.0.borrow_mut().listings = vec![ListingSummary {
         id: 71,
-        item: item(11, "sword", &["slash +11.0%"], &BEST),
+        item: item(11, "sword", &["Slash damage +11%"], &BEST),
         price: 5,
     }];
     let mut run = Run::new(false);
@@ -1112,7 +1161,12 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
     run.look(&mut bag, &hub);
     hub.0.borrow_mut().listings = vec![ListingSummary {
         id: 72,
-        item: item(12, "dagger", &["slash +1.0%"], &["core/tin", "frame/oak"]),
+        item: item(
+            12,
+            "dagger",
+            &["Slash damage +1%"],
+            &["core/tin", "frame/oak"],
+        ),
         price: 40_000,
     }];
     assert_eq!(
@@ -1124,12 +1178,12 @@ fn what_was_picked_and_is_gone_is_not_replaced_by_its_neighbour() {
         }
     );
     assert_eq!(
-        bag.bought(&hub, 71, Err("it is no longer for sale here".into())),
+        bag.bought(&hub, 71, Err(w(W::SaidNotForSaleText).into())),
         None
     );
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.shows("It is no longer for sale here"));
+    assert!(run.shows(w(W::SaidNotForSaleText)));
     assert!(
         run.shows("#stall.item.dagger says \"400 gold\""),
         "the other thing is listed: {}",
@@ -1186,19 +1240,29 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
                 item: item(
                     11,
                     "axe",
-                    &["slash +3.0%"],
+                    &["Slash damage +3%"],
                     &["core/dragonbone", "frame/oak"],
                 ),
                 price: 5,
             },
             ListingSummary {
                 id: 72,
-                item: item(12, "sword", &["slash +11.0%", "electric +9.5%"], &BEST),
+                item: item(
+                    12,
+                    "sword",
+                    &["Slash damage +11%", "Electric damage +10%"],
+                    &BEST,
+                ),
                 price: 120,
             },
             ListingSummary {
                 id: 73,
-                item: item(13, "dagger", &["slash +1.0%"], &["core/tin", "frame/oak"]),
+                item: item(
+                    13,
+                    "dagger",
+                    &["Slash damage +1%"],
+                    &["core/tin", "frame/oak"],
+                ),
                 price: 200,
             },
         ];
@@ -1248,9 +1312,9 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     }
     let asked = hub.0.borrow().asked.len();
     assert_eq!(
-        bag.bought(&hub, 71, Err("it is no longer for sale here".into()))
+        bag.bought(&hub, 71, Err(w(W::SaidNotForSaleText).into()))
             .as_deref(),
-        Some("An earlier purchase did not go through: it is no longer for sale here")
+        Some("An earlier purchase did not go through. That is no longer for sale.")
     );
     run.look(&mut bag, &hub);
     assert!(run.off("stall.act") && run.st.find_id("stall.item.axe").is_some());
@@ -1280,7 +1344,10 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
             price: 200
         }
     );
-    assert_eq!(bag.bought(&hub, 73, Err("not enough coin".into())), None);
+    assert_eq!(
+        bag.bought(&hub, 73, Err(w(W::SaidNoCoinPlainText).into())),
+        None
+    );
     run.look(&mut bag, &hub);
     assert!(
         run.shows("Not enough coin. It costs 2 gold and you have 95 silver."),
@@ -1405,15 +1472,21 @@ fn every_page_is_whole_at_every_size() {
             let mut crossbow = item(
                 4,
                 "crossbow",
-                &["electric -11.1%", "other elements -9.9%"],
+                &[
+                    "Electric damage taken \u{2212}11%",
+                    "Other spell damage taken \u{2212}10%",
+                ],
                 &BEST,
             );
-            crossbow.what = "an armour, 250 of 250".into();
+            crossbow.what = "Armour".into();
             crossbow.fits = false;
-            crossbow.does.push("a crossbow is a firearm".into());
             shop.items.push(crossbow.clone());
             shop.items[1].worn = true;
-            shop.items[1].does = vec!["slash +11.0%".into(), "air +9.5%".into()];
+            shop.items[1].does = vec![
+                "Slash damage +11%".into(),
+                "Air damage +10%".into(),
+                "Quality 250 of 250".into(),
+            ];
             // A part of the layer and the material with the longest names, and a stack
             // on the bar.
             shop.items[2] = item(3, "", &[], &["catalyst/thunderstone"]);
@@ -1521,8 +1594,8 @@ fn every_page_is_whole_at_every_size() {
 }
 
 /// My character's window beside the inventory's, every tab at every size, with the
-/// bundle's faces: whole where the frame holds both, cut clean at the inventory's edge
-/// where it does not; no id twice, nothing outside its window, every text readable.
+/// bundle's faces: whole where the frame holds both, and where it does not the gear's
+/// places beside the inventory or the tab alone, whole too; no id twice, nothing outside its window, every text readable.
 #[test]
 fn the_window_and_the_inventory_are_whole_together_at_every_size() {
     for size in SIZES {

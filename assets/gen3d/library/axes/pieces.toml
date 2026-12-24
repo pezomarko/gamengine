@@ -12,11 +12,12 @@ flat = true
 key = "axe_iron"
 height = 0.85
 motif = "a one-handed battle axe: a broad curved single grey iron blade with a bright edge, a short square hammer back, a thick brown ash wood haft with a leather-wrapped grip and an iron cap."
+grade = "holds"
 
 [[piece]]
 key = "axe_bronze"
 of = "axe_iron"
-change = "the head and cap of warm golden brown bronze with a green patina in the corners, the haft pale wood"
+change = "the head and cap of warm golden brown bronze, the haft of pale wood"
 
 [[piece]]
 key = "axe_steel"

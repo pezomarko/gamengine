@@ -19,6 +19,7 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "journey-test-secret";
@@ -35,10 +36,7 @@ struct Stand {
 
 /// A wiped database and a hub on it; `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -111,6 +109,7 @@ async fn zone_asking(stand: &Stand, map: &str, requires: &[&str]) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -770,10 +769,10 @@ async fn an_unbound_character_s_build_is_set_and_a_bound_one_s_is_not() {
     );
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
-    assert!(matches!(
-        set_build(&town, c.id, &greedy).await,
-        Err(HubError::Invalid(why)) if why.contains("points")
-    ));
+    assert_eq!(
+        set_build(&town, c.id, &greedy).await.unwrap_err(),
+        HubError::Invalid("That is 1 point more than you have. Take one back first.".into())
+    );
     assert_eq!(summary(&client, session, c.id).await.build, fps);
 
     // The rite binds: from then on nothing is redone.
@@ -822,14 +821,14 @@ async fn a_set_build_keeps_the_body() {
     .unwrap();
     assert_eq!(
         set_build(&town, c.id, &other).await.unwrap_err(),
-        invalid(gm_hub::words::BODY_FOR_KEEPS)
+        invalid(w(W::SaidBuildBodyKeptText))
     );
     // An ability slotted by hand: refused (MATRIX.md 20).
     let mut bought = was.clone();
     bought.actives = vec![stand.content.find("blink").unwrap()];
     assert_eq!(
         set_build(&town, c.id, &bought).await.unwrap_err(),
-        invalid(gm_hub::words::NOTHING_BOUGHT)
+        invalid(w(W::SaidBuildNothingBoughtText))
     );
     assert_eq!(summary(&client, session, c.id).await.build, was);
 

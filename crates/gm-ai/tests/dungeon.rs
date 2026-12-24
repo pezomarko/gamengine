@@ -104,6 +104,13 @@ fn run_tuned(
             squad,
             party: true,
         }),
+        // `GM_SILENT`: no orders, as a player; `GM_LATE_MS`: how long it looks on first.
+        shrines: bsp.points("gm_shrine"),
+        silent: std::env::var("GM_SILENT").is_ok(),
+        late_ms: std::env::var("GM_LATE_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
     })
 }
 
@@ -111,7 +118,7 @@ fn run_tuned(
 /// both of the leader's tactics. `cargo test -p gm-ai --release --test dungeon -- --ignored
 /// --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a tuning aid that prints a table and judges nothing: run by hand"]
 fn gate_tuning_matrix() {
     for health in [240u16, 200, 160, 120] {
         for split in [false, true] {
@@ -165,13 +172,14 @@ const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief
 /// last blow was its own, per step, over seeds; and the same of a leader who never acts,
 /// standing back and standing in the fight. Not a gate. Lines that begin with `M` are
 /// for a script: `M <who> <leader> <step> <seed> <part per mille> <last blow 0|1>
-/// <secs>`.
+/// <secs>`; `V`: whether the step was passed (the Antechamber asks for the wash too); `R`:
+/// the run as a whole.
 ///
 /// `GM_BODIES=soldier,elder GM_LEADERS=fights,stands,back GM_SEEDS=8 cargo test -p gm-ai
 /// --test dungeon -- --ignored --nocapture own_part`; `preset:blade` among the bodies
 /// is a preset's full kit.
 #[test]
-#[ignore]
+#[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn own_part_of_a_starter_beside_three_recruits() {
     let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| BODIES.into());
     let leaders = std::env::var("GM_LEADERS").unwrap_or_else(|_| "fights".into());
@@ -215,6 +223,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         "M {body} {how} {step} {seed} {} {} {}",
                         s.own, s.last_blow as u8, s.secs
                     );
+                    println!("V {body} {how} {step} {seed} {}", o.passed(step) as u8);
                     // What the part was made of: fought, guarded, mended, helped; and how
                     // much of what was aimed at it counted.
                     println!(
@@ -247,6 +256,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
                     "{line} | done {} resets {} deaths {}",
                     o.done, o.resets, o.party_deaths
                 );
+                // The run as a whole: seconds, resets, party deaths, whether it cleared.
+                println!(
+                    "R {body} {how} {seed} {:.1} {} {} {}",
+                    o.secs, o.resets, o.party_deaths, o.done as u8
+                );
             }
             println!(
                 "{body} {how}: {done} of {seeds} runs cleared the dungeon, {deaths} party deaths, the leader's trial passed in {led}"
@@ -259,7 +273,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
 /// Warden ask of its own hand (START.md 5) in at least seven runs of eight. A few seconds a
 /// body in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
 #[test]
-#[ignore]
+#[ignore = "minutes in debug: the nightly journey gate runs it in release (check-journey.sh)"]
 fn every_starter_passes_the_gate_and_the_warden() {
     let mut short = Vec::new();
     for body in BODIES.split(',') {
@@ -284,7 +298,7 @@ fn every_starter_passes_the_gate_and_the_warden() {
 /// fight judged, whatever was aimed at it, and no pass where a part is asked. The journey
 /// gate runs it with the test above (the same filter).
 #[test]
-#[ignore]
+#[ignore = "minutes in debug: the nightly journey gate runs it in release (check-journey.sh)"]
 fn every_starter_who_does_nothing_passes_nothing() {
     let mut wrong = Vec::new();
     for (how, leader) in [
@@ -435,6 +449,9 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
                 squad: &REFERENCE,
                 party: true,
             }),
+            shrines: bsp.points("gm_shrine"),
+            silent: false,
+            late_ms: 0,
         });
         report(&format!("two people, seed {seed}"), &o);
         assert!(
