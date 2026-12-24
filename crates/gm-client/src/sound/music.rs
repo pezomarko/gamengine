@@ -784,7 +784,8 @@ impl Conductor {
 
     fn sting(&mut self, kind: u8) {
         let Some(set) = self.set else { return };
-        if self.off {
+        // 9: nothing plays after the death's sting until the body stands again.
+        if self.off || (self.dead && kind != DEATH) {
             return;
         }
         let now = self.now;
@@ -1284,7 +1285,9 @@ impl Music {
     }
 
     fn tell(&mut self) {
-        let place = if self.title {
+        // A zone's welcome comes while the front screens still stand: its place is the place
+        // from then on (until the zone is left, the screens' is the title).
+        let place = if self.title && self.zone_name.is_empty() {
             Place {
                 piece: Set::index("title"),
                 round: None,

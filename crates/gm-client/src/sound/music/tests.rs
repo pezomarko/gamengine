@@ -365,6 +365,10 @@ fn a_sting_ducks_the_piece_and_a_death_silences_it_until_the_body_stands() {
             .iter()
             .any(|(_, s)| *s == Said::Began(n("city")))
     );
+    // A trial's sting while the body lies dead is not played (9).
+    p.apply(Order::Sting(TRIAL));
+    let _ = run(&mut p, 1.0, 512);
+    assert!(!said(&mut p).iter().any(|(_, s)| *s == Said::Began(TRIAL)));
     p.apply(Order::Stands);
     let _ = run(&mut p, 1.0, 512);
     assert!(
