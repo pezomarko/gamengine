@@ -324,7 +324,7 @@ obj = "helms/Helmet1.obj"
 bone = "head"
 width = 1.45
 at = [0.0, 0.0, 0.03]
-tint = [0.55, 0.56, 0.62]
+tint = [0.70, 0.71, 0.78]
 
 [marker.great_helm]       # the closed helm with the cross slit, black
 kind = "plate"
@@ -332,8 +332,8 @@ obj = "helms/Helmet3.obj"
 bone = "head"
 width = 1.42
 at = [0.0, 0.0, 0.03]
-tint = [0.50, 0.50, 0.56]
-paint = { Golden = [0.42, 0.17, 0.10] }     # its trim rusted
+tint = [0.62, 0.62, 0.70]
+paint = { Golden = [0.50, 0.18, 0.10] }     # its trim rusted
 
 [marker.open_helm]        # a friend's: the face shown
 kind = "plate"
@@ -348,7 +348,7 @@ obj = "helms/ShoulderPads.obj"
 bone = "chest"
 width = 2.3
 at = [0.0, 0.0, 0.30]
-tint = [0.55, 0.56, 0.62]
+tint = [0.70, 0.71, 0.78]
 
 [marker.great_plates]     # the Warden's: half as wide again
 kind = "plate"
@@ -356,8 +356,8 @@ obj = "helms/ShoulderPads.obj"
 bone = "chest"
 width = 2.9
 at = [0.0, 0.0, 0.31]
-tint = [0.50, 0.50, 0.56]
-paint = { Golden = [0.42, 0.17, 0.10] }
+tint = [0.62, 0.62, 0.70]
+paint = { Golden = [0.50, 0.18, 0.10] }
 
 [marker.bright_plates]    # the Ironclad's, as the pack painted them
 kind = "plate"
@@ -370,15 +370,15 @@ at = [0.0, 0.0, 0.30]
 kind = "crest"
 height = 0.09
 length = 0.8
-colour = [128, 34, 22]
+colour = [160, 40, 24]
 
 [marker.warden_cape]      # rust red, to the heels
 kind = "cape"
 bottom = 1.42
-width = 0.95
-flare = 1.25
-wrap = 0.10
-colour = [112, 30, 22]
+width = 1.05
+flare = 1.30
+wrap = 0.16
+colour = [150, 40, 26]
 hem = [40, 36, 38]
 
 [marker.venom_mantle]     # the venomer's: sick green, to the calves
@@ -388,6 +388,15 @@ width = 0.82
 wrap = 0.08
 colour = [70, 96, 40]
 hem = [22, 30, 20]
+
+[marker.rust_mantle]      # the pack's: a rust-red cloth over the shoulders, the Warden's colour
+kind = "cape"
+bottom = 0.30
+width = 1.10
+flare = 1.05
+wrap = 0.17
+colour = [150, 44, 28]
+hem = [70, 26, 20]
 
 [marker.apron_shawl]      # the keeper's: warm wool over the shoulders
 kind = "cape"
@@ -726,14 +735,14 @@ hair_tint = [0.40, 0.26, 0.16]
 scale = [1.0, 1.0, 1.0]
 clothes = ["shirt", "sleeves", "legs", "shoes"]
 cloth = "P1"
-cloth_tint = [1.0, 0.82, 0.62]
+cloth_tint = [1.0, 0.72, 0.50]
 markers = ["apron_shawl"]
 ratios = {}
 armour = []
 holds = ""
 
 [[person]]
-key = "quartermaster"     # a tidy man of the stores: parted hair, a green jerkin, two belts, a shoulder plate
+key = "quartermaster"     # a tidy man of the stores: parted hair, a slate-blue jerkin, two belts, a shoulder plate
 cast = true
 frame = "striker"
 base = "man"
@@ -746,11 +755,13 @@ hair_tint = [0.12, 0.10, 0.09]
 scale = [1.0, 1.0, 1.0]
 clothes = ["coat", "long_sleeves", "legs", "boots"]
 cloth = "P2"
-cloth_tint = [0.75, 0.80, 0.70]
+cloth_tint = [0.70, 0.80, 1.05]
 markers = ["pauldron", "belts"]
 ratios = {}
 armour = []
 holds = ""
+greys = { MI_Ranger = 0.6 }
+tints = { MI_Ranger = [0.80, 1.0, 1.45] }
 
 [[person]]
 key = "ironclad"          # the lent Ironclad: the brute's size, an open helm (a friend's face), bright shoulder plates, an iron-grey jerkin
@@ -794,10 +805,10 @@ ratios = {}
 armour = []
 holds = ""
 greys = { MI_Ranger = 0.85 }
-tints = { MI_Ranger = [0.42, 0.43, 0.50], skin_face = [0.42, 0.38, 0.36], skin_head = [0.42, 0.38, 0.36] }
+tints = { MI_Ranger = [0.88, 0.90, 1.04], skin_face = [0.42, 0.38, 0.36], skin_head = [0.42, 0.38, 0.36] }
 
 [[person]]
-key = "cutthroat"         # one of the pack: a lean man, the hood up over a face in shadow, charcoal, two belts
+key = "cutthroat"         # one of the pack: a lean man, the hood up over a face in shadow, charcoal, two belts, a rust-red cloth on the shoulders
 cast = true
 frame = "infiltrator"
 base = "man"
@@ -811,12 +822,12 @@ scale = [0.88, 0.90, 0.88]
 clothes = ["coat", "long_sleeves", "hose", "boots"]
 cloth = "P2"
 cloth_tint = [0.45, 0.45, 0.50]
-markers = ["hood_up", "belts"]
+markers = ["hood_up", "belts", "rust_mantle"]
 ratios = {}
 armour = []
 holds = ""
 greys = { MI_Ranger = 0.8 }
-tints = { MI_Ranger = [0.40, 0.40, 0.46], skin_face = [0.34, 0.30, 0.30], skin_head = [0.34, 0.30, 0.30] }
+tints = { MI_Ranger = [0.82, 0.82, 0.94], skin_face = [0.34, 0.30, 0.30], skin_head = [0.34, 0.30, 0.30] }
 
 [[person]]
 key = "venomer"           # a poisoner: a woman, the hood up, long sleeves, a sick-green mantle to the calves over black
@@ -859,7 +870,7 @@ ratios = {}
 armour = []
 holds = ""
 greys = { MI_Ranger = 0.9 }
-tints = { MI_Ranger = [0.34, 0.34, 0.40], skin_face = [0.3, 0.28, 0.28], skin_head = [0.3, 0.28, 0.28] }
+tints = { MI_Ranger = [0.78, 0.78, 0.92], skin_face = [0.3, 0.28, 0.28], skin_head = [0.3, 0.28, 0.28] }
 
 # ---------------------------------------------------------------------------------------
 # The things: what the zone drives that is no person. A model the repository already has

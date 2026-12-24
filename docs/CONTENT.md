@@ -457,6 +457,16 @@ counted twice (the smaller of two caps is the only one that holds).
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
 | **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
+**The cast is cut under the ceiling on purpose** (2026-12-24, 7.3): the nine people a zone
+drives are 5,444 to 6,000 triangles on a 512² atlas, 175 to 210 KB as BC1 and 146 to 191 KB
+as ETC2, and the dummy 1,477 triangles on 256², 69 KB. The reason is the characters' share
+of `[art]`: with all ten named by rows (measured on the branch that gives rows the `model`
+field, the two town's people on rows made for the measure) it goes from 4,889,757 to
+**6,120,345 of 8,388,608** bytes on a desktop and from 3,893,930 to **4,991,291 of
+5,242,880** on a phone, whose share then has 251,589 bytes left. At the eight's weight
+(8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
+is charged for would have put the phone's at 6.3 MB.
+
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
 prop from 1,000 (the first-person guns and the maul). Textures and bytes did not move; what it
@@ -686,7 +696,8 @@ scripts/art/build.py props  [KEY ...] [--verify]
 scripts/art/build.py check  [--self-test]
 ```
 
-`people` makes the rows of `scripts/art/people.toml` (all eight by default): it fetches
+`people` makes the rows of `scripts/art/people.toml` (all of them by default: the eight a
+player may be, the nine people of the cast and the dummy, below): it fetches
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 
@@ -707,7 +718,42 @@ Pillow at the versions that made the committed files), and per row runs
 its work directory: the way a row is shaped (about 25 s) before its armour is cut (two
 minutes).
 
-The files land in `models/avatars/` and `models/armour/`; **a file that comes out as it is
+**The cast (2026-12-24).** A row with `cast = true` is somebody the zone drives: the
+sparring master, the smith, the keeper, the quartermaster, the lent Ironclad, the
+shield-bearer, the cutthroat, the venomer, the Warden. It is made by the same steps and
+differs in four things:
+
+- **It is lighter**, by `[cast]`: 6,000 triangles (every part's ratio times `parts =
+  0.55`, so the clothes give way and the face and the hands do not) and a 512 texel atlas,
+  the layout of `[atlas]` at half the scale. They are met at fighting distance and never
+  on the creation screen, and the characters' share of `[art]` (4) charges a first session
+  for its heaviest fourteen bodies: at the eight's weight six more of them would not fit
+  a phone's 5 MiB. Measured: 175 to 210 KB a model against the eight's 470 to 530.
+- **It is written to `models/creatures/<model>.glb`**, which is where a `model =` of
+  `creatures.toml` or `builds.toml` looks for a look no row of `avatars.toml` has (3.2).
+  No armour is cut for it: it wears what its model has.
+- **It may wear what hides a face or names a rank**, as markers: a `plate` (a
+  flat-coloured `.obj` of the knight pack, a helm or the shoulder plates, fitted to what a
+  bone moves: `width` times as wide, moved `at`; its materials' colours, times `tint` or
+  replaced by name in `paint`, go to a palette of sixteen cells in the atlas, `palette.py`),
+  a `crest` of ours (a fin along the top of the helm, one colour), and the ranger's hood
+  as a part of the person (`hood_up`: pushed out and cleared from the head as the
+  armour's hood is). The ranger's jerkin and trousers are clothes for them (`coat`,
+  `hose`), not armour over a shirt.
+- **Its colours are the row's**: `tints` (a colour a region of the atlas is multiplied by:
+  the leather dyed, a face put in a hood's shadow), `greys` (a region taken towards its own
+  grey first: iron) and `images` (another picture for a region: the ranger's brown
+  colourway). "The Warden's people hide their faces and wear black iron and rust; friends
+  show theirs" is these three fields and a helm.
+
+**A thing** is a `[[thing]]` row: a model the repository already has, bound whole to bones
+of a person's skeleton in bands of its height (`blender-thing.py`), so that it is a model
+like any other to the client, the animator and the ingest. The Yard's straw dummy is the
+scenery's own baked `assets/scenery/src/dummy.glb` (14), its post the hips' and its straw
+body the chest's: 1,477 triangles, its own 256 texel texture, 69 KB. Nothing bends inside
+a band; what rocks a chest rocks the straw, and what kills a body lays it down.
+
+The files land in `models/avatars/`, `models/armour/` and `models/creatures/`; **a file that comes out as it is
 committed is not touched**, so `git status` after a run is exactly what changed. Then
 `gm-tools content build` (5.2) and `scripts/art/licenses.py` (7.5), and the change is
 committed with what they wrote. Work files go to `$GM_ART_WORK` (a temporary directory by
@@ -744,9 +790,10 @@ file, skins, beard), `[part.*]` (every piece of the packs by a name: its file fo
 base, the meshes and the material taken, its ratio, and for armour how it is laid over
 the person), `[marker.*]` (what names a person at a glance: a part worn, a cape of ours
 by its numbers and colours, a rigid thing on a bone), `[armour.*]` (each piece: an
-overlay, a patch, a helm, the cape) and one `[[person]]` row a model: key, frame, base,
-skin and its greying, head, hair and its tint, beard, scale, clothes, colourway and tint,
-markers, ratios, the armour cut for it. A new person is a row (and its row in
+overlay, a patch, a helm, the cape), `[cast]` (the cast's numbers) and one `[[person]]`
+row a model: key, frame, base, skin and its greying, head, hair and its tint, beard, scale,
+clothes, colourway and tint, markers, ratios, the armour cut for it, and for the cast
+`cast`, `tints`, `greys`, `images`; and `[[thing]]` rows. A new person is a row (and its row in
 `avatars.toml` or `creatures.toml`), the command, a look at the result, a commit; a new
 base (the paid tier's Teen or Regular) is a `[base.*]` table and its files under its name
 in `[part.*]`, and `base = "..."` in the row. `holds` (the prop in a rendered portrait) is

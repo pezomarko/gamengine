@@ -85,7 +85,13 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         // `--crowd-props`, `--crowd-offs`: a member's own, an empty entry nothing.
         let mut each = |keys: &[String]| -> Vec<Option<Option<usize>>> {
             keys.iter()
-                .map(|k| Some(if k.is_empty() { None } else { slot_of(&Some(k.clone())) }))
+                .map(|k| {
+                    Some(if k.is_empty() {
+                        None
+                    } else {
+                        slot_of(&Some(k.clone()))
+                    })
+                })
                 .collect()
         };
         avatars.crowd_props = each(&opts.crowd_props);
