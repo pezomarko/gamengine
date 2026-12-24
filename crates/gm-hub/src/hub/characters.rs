@@ -150,7 +150,9 @@ pub(super) async fn enter(
         }
     };
     row.build.validate(&hub.cfg.content).map_err(|e| {
-        HubError::Invalid(format!("this character's build is no longer valid: {e}"))
+        // What broke is the log's; the player is told what to do about it.
+        warn!(character = row.id, "a stored build is no longer valid: {e}");
+        HubError::Invalid(gm_words::w(gm_words::W::SaidBuildOldText).into())
     })?;
     let web = conn.is_web();
     let zone = if zone.is_empty() {

@@ -288,6 +288,18 @@ pub struct Air {
     pub sun: Option<(Vec3, [f32; 3])>,
 }
 
+/// How long the air takes to become a room's, about: its time constant, in seconds.
+const ROOM_AIR_SECONDS: f32 = 0.25;
+
+/// The fog an eye should see: the first room's with fog of its own that it is in, or the
+/// map's. Density per unit and linear colour.
+fn fog_at_eye(map: &Air, rooms: &[gm_bsp::RoomFog], eye: Vec3) -> (f32, [f32; 3]) {
+    match rooms.iter().find(|r| r.contains(eye)) {
+        Some(room) => (room.fog.density, linear(room.fog.color)),
+        None => (map.fog_density, map.fog_color),
+    }
+}
+
 impl Air {
     /// No sky, no sun, no fog: a map that says nothing is drawn as maps always were.
     pub const NONE: Air = Air {
@@ -615,6 +627,10 @@ pub struct Renderer {
     pub lightmap_scale: f32,
     /// The air of the map being drawn (LOOK.md 14), set with the map.
     pub air: Air,
+    /// The map's own air, and its rooms that have fog of their own (LOOK.md 14.7): what
+    /// `air` is eased between by where the eye is (`air_at`).
+    map_air: Air,
+    rooms: Vec<gm_bsp::RoomFog>,
     /// The light on the paperdoll's bodies; the world's is the map's.
     pub doll_light: BodyLight,
     pub faces_drawn: usize,
@@ -1433,6 +1449,7 @@ impl Renderer {
         let scenery = crate::scenery::Scenery::new(gpu, color_format, &globals_layout);
         let hud = Hud::new(gpu, color_format);
         let air = Air::of(&world.air);
+        let rooms = world.rooms.clone();
         let world = world_gpu(
             gpu,
             &textures_layout,
@@ -1442,6 +1459,8 @@ impl Renderer {
         );
         Renderer {
             air,
+            map_air: air,
+            rooms,
             doll_light: BodyLight::PLAIN,
             doll_fx: Default::default(),
             doll_fx_buf,
@@ -1511,6 +1530,8 @@ impl Renderer {
 
     pub fn set_world(&mut self, gpu: &Gpu, world: &WorldMesh) {
         self.air = Air::of(&world.air);
+        self.map_air = self.air;
+        self.rooms = world.rooms.clone();
         self.world = world_gpu(
             gpu,
             &self.textures_layout,
@@ -1519,6 +1540,19 @@ impl Renderer {
             world,
         );
         self.faces_drawn = self.world.faces_drawn;
+    }
+
+    /// Move the air towards that of the room the eye is in, or the map's outside every
+    /// room with its own (LOOK.md 14.7): the fog's density and colour, over about half a
+    /// second, so that a doorway is walked through and not switched at. `dt` of infinity
+    /// is there at once (a still picture).
+    pub fn air_at(&mut self, eye: Vec3, dt: f32) {
+        let (density, color) = fog_at_eye(&self.map_air, &self.rooms, eye);
+        let k = 1.0 - (-dt.max(0.0) / ROOM_AIR_SECONDS).exp();
+        self.air.fog_density += (density - self.air.fog_density) * k;
+        for (have, want) in self.air.fog_color.iter_mut().zip(color) {
+            *have += (want - *have) * k;
+        }
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: (u32, u32)) {
@@ -1967,5 +2001,31 @@ mod tests {
             mean_colour(&[10, 20, 30, 255, 30, 40, 50, 255]),
             [20, 30, 40]
         );
+    }
+
+    #[test]
+    fn the_fog_is_the_rooms_the_eye_is_in_and_the_maps_outside() {
+        let map = Air {
+            fog_density: 0.0007,
+            fog_color: [0.1, 0.1, 0.2],
+            ..Air::NONE
+        };
+        let rooms = [gm_bsp::RoomFog {
+            min: Vec3::new(0.0, 0.0, 0.0),
+            max: Vec3::new(100.0, 100.0, 100.0),
+            fog: gm_bsp::atmosphere::Fog {
+                density: 0.002,
+                color: [1.0, 1.0, 1.0],
+            },
+        }];
+        assert_eq!(
+            fog_at_eye(&map, &rooms, Vec3::new(50.0, 50.0, 50.0)),
+            (0.002, [1.0; 3])
+        );
+        assert_eq!(
+            fog_at_eye(&map, &rooms, Vec3::new(150.0, 50.0, 50.0)),
+            (0.0007, [0.1, 0.1, 0.2])
+        );
+        assert_eq!(fog_at_eye(&map, &[], Vec3::ZERO), (0.0007, [0.1, 0.1, 0.2]));
     }
 }

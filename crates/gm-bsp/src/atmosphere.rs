@@ -92,10 +92,53 @@ pub fn atmosphere_in(entities: &[Entity]) -> Atmosphere {
     Atmosphere { sky, sun, fog }
 }
 
+/// A room with air of its own: a `gm_area` that says `fog_density` (and `fog_color`), as
+/// the box between two corners. An eye inside it sees the map through this fog and not
+/// the worldspawn's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoomFog {
+    pub min: Vec3,
+    pub max: Vec3,
+    pub fog: Fog,
+}
+
+impl RoomFog {
+    pub fn contains(&self, point: Vec3) -> bool {
+        point.cmpge(self.min).all() && point.cmple(self.max).all()
+    }
+}
+
+/// The rooms among `entities` that have air of their own, in entity order. A `gm_area`
+/// without an origin, a size of three positive numbers or a density above zero has none.
+pub fn room_fogs_in(entities: &[Entity]) -> Vec<RoomFog> {
+    entities
+        .iter()
+        .filter(|e| e.classname() == "gm_area")
+        .filter_map(|e| {
+            let density = e.f32("fog_density").filter(|d| *d > 0.0 && d.is_finite())?;
+            let half = e.vec3("size").filter(|s| s.min_element() > 0.0)? * 0.5;
+            let origin = e.origin()?;
+            Some(RoomFog {
+                min: origin - half,
+                max: origin + half,
+                fog: Fog {
+                    density,
+                    color: rgb(e, "fog_color").unwrap_or([0.5; 3]),
+                },
+            })
+        })
+        .collect()
+}
+
 impl Bsp {
     /// The map's air, from its worldspawn ([`atmosphere_in`]).
     pub fn atmosphere(&self) -> Atmosphere {
         atmosphere_in(&self.entities)
+    }
+
+    /// The rooms that have air of their own ([`room_fogs_in`]).
+    pub fn room_fogs(&self) -> Vec<RoomFog> {
+        room_fogs_in(&self.entities)
     }
 }
 
@@ -161,5 +204,32 @@ mod tests {
             r#"{ "classname" "worldspawn" "gm_sky_zenith" "58 112 999" "gm_sky_horizon" "1 2 3" }"#,
         );
         assert!(air.sky.is_none());
+    }
+
+    #[test]
+    fn a_room_with_a_density_has_air_of_its_own() {
+        let entities = parse_entities(
+            r#"{ "classname" "worldspawn" "gm_fog_density" "0.0007" "gm_fog_color" "5 5 8" }
+               { "classname" "gm_area" "origin" "832 256 -176" "size" "512 640 160" "key" "antechamber"
+                 "fog_density" "0.002" "fog_color" "14 30 12" }
+               { "classname" "gm_area" "origin" "0 0 0" "size" "64 64 64" "key" "hall" }
+               { "classname" "gm_area" "origin" "0 0 0" "size" "64 64 64" "fog_density" "0" }
+               { "classname" "gm_area" "size" "64 64 64" "fog_density" "0.1" }"#,
+        )
+        .unwrap();
+        let rooms = room_fogs_in(&entities);
+        assert_eq!(rooms.len(), 1);
+        let room = rooms[0];
+        assert_eq!(
+            (room.min, room.max),
+            (
+                Vec3::new(576.0, -64.0, -256.0),
+                Vec3::new(1088.0, 576.0, -96.0)
+            )
+        );
+        assert_eq!(room.fog.density, 0.002);
+        assert_eq!(room.fog.color, [14.0 / 255.0, 30.0 / 255.0, 12.0 / 255.0]);
+        assert!(room.contains(Vec3::new(832.0, 0.0, -200.0)));
+        assert!(!room.contains(Vec3::new(832.0, 0.0, 0.0)));
     }
 }
