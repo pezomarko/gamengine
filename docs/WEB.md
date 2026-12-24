@@ -745,6 +745,48 @@ letter is drawn), 38,958 bytes as they lie. With the glue the JavaScript is 144,
 face its `fpgm`, `prep` and `cvt` and the programs in every glyph; the canvas draws the same
 outlines unhinted.
 
+### 9.1 The stages before the first frame (2026-12-24)
+
+The sixth deploy read 36 and 42 seconds on "entering town" in a browser on a CPU adapter,
+against 1.5 and 2.2 on a GPU. That was the build before the tiles' stream (4.1), on a
+machine at a load of 140 to 420. What it is now, and where it goes:
+
+- On the nightly lane's runner (quiet; Chromium's software GL): **612 ms** from navigation
+  to the town's first frame on a first visit (23 files of tiles, 1,005,008 bytes, behind
+  it), **283 ms** on the second.
+- The client marks the end of each stage (`marks.rs`) and the report line carries them:
+  `marks=wasm:..,map:..,content:..,mesh:..,gpu:..,pipelines:..,world_gpu:..,renderer:..,
+  scenery:..,window:..,first_frame:..`, milliseconds from navigation; entering a zone adds
+  `welcome`, `zone_map`, `zone_mesh`, `zone_world`, `zone_scenery`, `in_zone`.
+  `scripts/check-web.sh` prints them beside the town's first frame, which it holds to
+  `[web] max_town_first_frame_ms` (2,000) on both visits.
+
+The town's offline walk on the development machine at a load of 160 (two runs each; every
+figure several times a quiet machine's; a stage's own time, ms):
+
+| Stage | WebGL2, software GPU | WebGL2, iGPU | WebGPU, iGPU |
+|---|---|---|---|
+| until the wasm runs | 938, 694 | 1,633, 945 | 860, 2,444 |
+| the map and the pack's index | 284, 170 | 189, 175 | 224, 206 |
+| the content bundle | 253, 290 | 225, 190 | 295, 186 |
+| the map's mesh and lightmaps | 74, 60 | 81, 94 | 73, 54 |
+| the adapter and the device | 1,543, 2,001 | 730, 577 | 990, 667 |
+| shaders and pipelines | 912, 1,042 | 1,037, 433 | 70, 103 |
+| the world on the GPU (the tiles' array in its average colours, the lightmaps) | 66, 101 | 44, 30 | 71, 147 |
+| scenery (19 models) | 71, 56 | 38, 25 | 62, 89 |
+| the rest of the window | 37, 50 | 60, 26 | 45, 51 |
+| the first frame itself | 324, 302 | 314, 259 | 41, 19 |
+| **navigation to the first frame** | **4,503, 4,766** | 4,352, 2,757 | 2,732, 3,966 |
+
+What a CPU adapter pays more than a GPU is the browser's own: making the device (1.5 to 2
+seconds there against 0.6 to 1) and the first frame through freshly compiled shaders
+(0.3 s; WebGPU 0.03). What is the world's (the mesh, the array, the scenery) is under a
+quarter of a second on either, and nothing on that path was found to cut: the tiles are
+not fetched, decoded or uploaded before the first frame since 4.1, and a CPU adapter is
+sent the base chain alone. Without scenery (`no-scenery=1`) the software run is 3,902 and
+3,916 ms: about 0.6 s less, of which 0.06 is the stage itself and the rest the first
+frame's draw.
+
 ## 10. Deliberately absent
 
 - The game master's page and its build editor (since 2026-12-23, 9): a game master uses the

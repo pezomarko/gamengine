@@ -1496,8 +1496,12 @@ to the Warden's Chamber, 600 units off, the door stays a shape and the red room 
 it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
 on should read through it, the room's density is the number to lower (about 0.0012 leaves
 half), in the dungeon's generator (`HAZE`).
+
 The director's word on it (2026-12-24): the way on must read through the haze. It is
-0.0012 since: HAZE_LOOKED
+0.0012 since. Looked at from the room's entry and from its middle looking back: the far
+end and the alcove are plain from the entry, still green and still deeper than the map's
+own air; from the middle the Chamber's red brick shows through its door, where it was a
+dark green shape.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 

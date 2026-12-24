@@ -86,6 +86,7 @@ max_wasm_memory_bytes = 67108864        # linear memory in the 8v8 arena; measur
 min_snapshots_per_s = 55                # of the zone's 64, as the browser client counts them
 min_fps = 55                            # headless Chromium presents at 60 on the reference iGPU
 max_first_frame_ms = 3000               # navigation to the first frame on loopback
+max_town_first_frame_ms = 2000          # the same into the town (tiles, scenery), offline, either build, also on the software GPU; measured 612 (first visit) and 283 (second) on the lane's runner, 2026-12-24 (run 51542781462): three times the first; WEB.md 9.1
 
 [anticheat]
 # ANTICHEAT.md 10 (scripts/check-anticheat.sh): the arena with `honest` bots whose view moves
