@@ -585,8 +585,8 @@ mod tests {
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
-        // whatever he holds; the sparring master and the lent Ironclad while their
-        // weapons rest on their backs, and in the stance of what they hold once drawn;
+        // whatever he holds; the sparring master while his sword rests on his back, and
+        // in the stance of what he holds once it is drawn; the lent Ironclad as anybody;
         // anybody else as before; and a look's blow is everybody's.
         let idle = |held: u8, look: Option<&str>| {
             let p = set
@@ -599,7 +599,8 @@ mod tests {
         assert_eq!(idle(hold::EMPTY, Some("keeper")), "talk");
         assert_eq!(idle(hold::EMPTY, Some("yard_master")), "arms_folded");
         assert_eq!(idle(sword, Some("yard_master")), "idle_blade");
-        assert_eq!(idle(hold::EMPTY, Some("ironclad")), "akimbo");
+        assert_eq!(idle(hold::EMPTY, Some("armourer")), "akimbo");
+        assert_eq!(idle(hold::EMPTY, Some("ironclad")), "idle");
         assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
         assert_eq!(idle(hold::EMPTY, None), "idle");
         assert_eq!(idle(sword, None), "idle_blade");

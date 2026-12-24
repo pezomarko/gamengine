@@ -339,6 +339,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
         thing: Option<&SlotThing>,
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> Option<(String, i64)> {
+        self.drop_slot_ghost(id, r, (name, name), thing, tooltip)
+    }
+
+    /// The same, the picture of what goes in it named apart from the words it says: an
+    /// empty slot draws the skin's `slot_ghost_<ghost>` ("core", "gem": the same picture
+    /// for "Gem 1" and "Gem 2"), and where the skin has none, `name` in the box.
+    pub fn drop_slot_ghost(
+        &mut self,
+        id: Id,
+        r: Rect,
+        (name, ghost): (&str, &str),
+        thing: Option<&SlotThing>,
+        tooltip: &dyn Fn(&SlotThing) -> TipLines,
+    ) -> Option<(String, i64)> {
         self.claim(&id);
         let focused = self.focusable(id.as_str());
         let s = self.scale;
@@ -425,12 +439,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 // the slot.
                 // The silhouette of what goes in a place of the equipment (the skin's
                 // `slot_ghost_<place>`), else the word.
-                let ghost = (24.0 * s).min(r.w);
-                let (gx, gy) = (r.x + (r.w - ghost) * 0.5, r.y + (r.h - ghost) * 0.5);
-                let piece = format!("slot_ghost_{name}");
-                let drawn =
-                    self.canvas
-                        .image(gx.round(), gy.round(), ghost, ghost, &piece, [1.0; 4]);
+                let side = (24.0 * s).min(r.w);
+                let (gx, gy) = (r.x + (r.w - side) * 0.5, r.y + (r.h - side) * 0.5);
+                let piece = format!("slot_ghost_{ghost}");
+                let drawn = self
+                    .canvas
+                    .image(gx.round(), gy.round(), side, side, &piece, [1.0; 4]);
                 let room = if drawn { 0.0 } else { r.w - 2.0 * s };
                 let face = if self.text_width(name) <= room {
                     self.face

@@ -610,7 +610,7 @@ procedural pose for the same moments.
 | `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
 | `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
 | `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
-| `akimbo` | keyed | at ease: the armour's seller, the lent Ironclad | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
+| `akimbo` | keyed | at ease: the armour's seller (the lent Ironclad had it for an hour: with his tower shield on that arm it swung across his belly) | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
 
 **Tried and not shipped** (the clips are not in the set): the library's armed idle on
 standing legs (bowed forward with the arms spread: its lean belongs to its crouch), the

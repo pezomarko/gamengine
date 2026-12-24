@@ -359,3 +359,15 @@ file = "slot_ghost_legs.png"
 
 [piece.slot_ghost_accessory]
 file = "slot_ghost_accessory.png"
+
+[piece.slot_ghost_core]
+file = "slot_ghost_core.png"
+
+[piece.slot_ghost_frame]
+file = "slot_ghost_frame.png"
+
+[piece.slot_ghost_catalyst]
+file = "slot_ghost_catalyst.png"
+
+[piece.slot_ghost_gem]
+file = "slot_ghost_gem.png"

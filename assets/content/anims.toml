@@ -612,11 +612,12 @@ clip = "aim"
 carry = true
 
 # Nobody in town stands in a fighting stance (2026-12-24): the rows that go by the look.
-# The smith and the traders, whatever is in their hands; the sparring master and the lent
-# Ironclad while their weapons rest on their backs (`hold = "empty"`: the zone sheathes
-# them out of a fight, LOOK.md 6.7), so that the first blow finds them in the stance of
-# what they hold. The lent Mender and Frostweaver wear a body's look, which is no key
-# here: at ease they stand in everybody's idle.
+# The smith and the traders, whatever is in their hands; the sparring master while his
+# sword rests on his back (`hold = "empty"`: the zone sheathes him out of a fight, LOOK.md
+# 6.7), so that the first blow finds him in the stance of what he holds. The lent squad
+# stands in everybody's idle, arms at the sides: the Ironclad's tower shield stays on his
+# arm (a hand on the hip swung it across his belly), and the Mender and the Frostweaver
+# wear a body's look, which is no key here.
 [[play]]
 state = "idle"
 model = "smith"
@@ -652,12 +653,6 @@ state = "idle"
 model = "yard_master"
 hold = "empty"
 clip = "arms_folded"
-
-[[play]]
-state = "idle"
-model = "ironclad"
-hold = "empty"
-clip = "akimbo"
 
 # The flinch laid over the procedural stagger, which reels for as long as the stagger lasts.
 [[play]]
