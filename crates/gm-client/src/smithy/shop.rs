@@ -32,7 +32,7 @@ struct View {
     shelves: Vec<(&'static str, Vec<SlotThing>, usize)>,
     have: String,
     /// The picked part: its name, its lines, its price; else one line of what to do.
-    told: Result<(String, Vec<(String, [f32; 4])>), &'static str>,
+    told: Result<(String, ui::TipLines), &'static str>,
     essence: String,
     said: (String, [f32; 4]),
     buy_off: Option<String>,

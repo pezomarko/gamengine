@@ -3,7 +3,6 @@ use super::*;
 impl People {
     /// Take the answers that have come.
     pub(super) fn answers(&mut self, hub: &dyn HubApi) {
-        let now = self.now;
         let mut i = 0;
         while i < self.asks.len() {
             let Some(answer) = self.asks[i].1.take() else {
@@ -24,31 +23,15 @@ impl People {
                         theirs,
                     })),
                 ) => {
-                    let Some(t) = &mut self.trade else { continue };
-                    t.seen_at = Some(now);
-                    t.with = with;
-                    // A version is looked at from the moment it is first on the screen;
-                    // what the hub last answered was about the version before, unless it
-                    // answered this player's own change, which made this version.
-                    if t.version_since.is_none_or(|(v, _)| v != version) {
-                        t.version_since = Some((version, now));
-                        if t.shown.is_some() && !std::mem::take(&mut t.own_word) {
-                            self.notice.clear();
-                        }
-                    }
-                    match state {
-                        TRADE_COMMITTED => t.over = Some(W::UiTradeDone),
-                        TRADE_CANCELLED => t.over = Some(W::UiTradeOff),
-                        _ => {}
-                    }
-                    t.shown = Some(Shown {
+                    let shown = Shown {
                         state,
                         version,
                         wait_ms,
                         together,
                         mine,
                         theirs,
-                    });
+                    };
+                    self.trade_came(shown, with);
                 }
                 (
                     What::View,
@@ -96,38 +79,70 @@ impl People {
                     self.look_again(hub);
                 }
                 (What::Accept(_), Ok(_)) => self.tell(w(W::SaidServerTroubleText), true),
-                // (What is picked is picked by whose or which it is: a list that is
-                // read again moves nothing under the pick, and what is gone unpicks.)
-                (What::Tavern, Ok(PlayerResponse::Econ(PlayerEconReply::Tavern(list)))) => {
-                    let t = &mut self.tavern;
-                    t.picked = t.picked.filter(|p| list.iter().any(|r| r.character == *p));
-                    t.list = Some(list);
-                }
-                (What::Hires, Ok(PlayerResponse::Econ(PlayerEconReply::Hires(hires)))) => {
-                    let t = &mut self.tavern;
-                    t.hired = t.hired.filter(|h| hires.iter().any(|r| r.hire == *h));
-                    t.hires = Some(hires);
-                }
-                (What::Listed, Ok(PlayerResponse::Econ(PlayerEconReply::Id(price)))) => {
-                    self.tavern.listed = Some(price);
-                }
-                (What::Tavern | What::Hires | What::Listed, Err(e)) => {
-                    self.tell(goods::refusal(&e), true)
-                }
-                (What::Tavern | What::Hires | What::Listed, Ok(_)) => {
-                    self.tell(w(W::SaidServerTroubleText), true)
-                }
-                (What::Tavernly(done), Ok(_)) => {
-                    self.tell(w(done), false);
-                    self.tavern.price = Default::default();
-                    self.read_tavern(hub);
-                }
-                (What::Tavernly(_), Err(e)) => {
-                    self.tell(goods::refusal(&e), true);
-                    self.read_tavern(hub);
-                }
+                (what, answer) => self.tavern_came(hub, what, answer),
             }
         }
+    }
+
+    /// The tavern's lists, or what became of something done there.
+    fn tavern_came(&mut self, hub: &dyn HubApi, what: What, answer: Answer) {
+        match (what, answer) {
+            // (What is picked is picked by whose or which it is: a list that is
+            // read again moves nothing under the pick, and what is gone unpicks.)
+            (What::Tavern, Ok(PlayerResponse::Econ(PlayerEconReply::Tavern(list)))) => {
+                let t = &mut self.tavern;
+                t.picked = t.picked.filter(|p| list.iter().any(|r| r.character == *p));
+                t.list = Some(list);
+            }
+            (What::Hires, Ok(PlayerResponse::Econ(PlayerEconReply::Hires(hires)))) => {
+                let t = &mut self.tavern;
+                t.hired = t.hired.filter(|h| hires.iter().any(|r| r.hire == *h));
+                t.hires = Some(hires);
+            }
+            (What::Listed, Ok(PlayerResponse::Econ(PlayerEconReply::Id(price)))) => {
+                self.tavern.listed = Some(price);
+            }
+            (What::Tavern | What::Hires | What::Listed, Err(e)) => {
+                self.tell(goods::refusal(&e), true)
+            }
+            (What::Tavern | What::Hires | What::Listed, Ok(_)) => {
+                self.tell(w(W::SaidServerTroubleText), true)
+            }
+            (What::Tavernly(done), Ok(_)) => {
+                self.tell(w(done), false);
+                self.tavern.price = Default::default();
+                self.read_tavern(hub);
+            }
+            (What::Tavernly(_), Err(e)) => {
+                self.tell(goods::refusal(&e), true);
+                self.read_tavern(hub);
+            }
+            // (The trade's own are taken above.)
+            _ => {}
+        }
+    }
+
+    /// The trade as the hub has it now.
+    fn trade_came(&mut self, shown: Shown, with: String) {
+        let now = self.now;
+        let Some(t) = &mut self.trade else { return };
+        t.seen_at = Some(now);
+        t.with = with;
+        // A version is looked at from the moment it is first on the screen; what the hub
+        // last answered was about the version before, unless it answered this player's
+        // own change, which made this version.
+        if t.version_since.is_none_or(|(v, _)| v != shown.version) {
+            t.version_since = Some((shown.version, now));
+            if t.shown.is_some() && !std::mem::take(&mut t.own_word) {
+                self.notice.clear();
+            }
+        }
+        match shown.state {
+            TRADE_COMMITTED => t.over = Some(W::UiTradeDone),
+            TRADE_CANCELLED => t.over = Some(W::UiTradeOff),
+            _ => {}
+        }
+        t.shown = Some(shown);
     }
 
     /// After something the player did in a trade: what it looks like now, at once.
