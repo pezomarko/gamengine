@@ -614,6 +614,11 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn script_seen(&mut self, seen: &Seen, own_anim: u8) {
         use crate::script::stage::Body as Drawn;
+        // Only a script reads it (its lines, and the table beside its bursts): without one
+        // no frame pays for the bodies' names and their order.
+        if self.screens.ui_script.is_none() {
+            return;
+        }
         let Some(o) = self.online.as_ref() else {
             return;
         };
