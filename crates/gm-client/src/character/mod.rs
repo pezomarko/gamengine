@@ -11,7 +11,6 @@ use gm_core::matrix::{Aspects, Attributes, Element};
 use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
 
-use crate::showcase;
 use crate::ui::{self, Canvas, Column, Id, Key, Rect, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui::{ListEvent, RowMark};

@@ -70,7 +70,10 @@ pub fn build_editor<C: Canvas>(
 
 /// The creation screen's editor (BODIES.md 6.7): the body's attributes with the thirty
 /// points to place, the element wheel and the mode; no lists of the hands (the gear's)
-/// and no spells (the weapons').
+/// and no spells (the weapons'). (Creation stopped asking for points and elements on
+/// 2026-12-24, START.md 3: nothing calls this until the character window's own page takes
+/// its column, or deletes it.)
+#[allow(dead_code)]
 pub fn creation_editor<C: Canvas>(
     ui: &mut Ui<'_, C>,
     area: Rect,
@@ -589,7 +592,7 @@ pub(super) fn element_wheel<C: Canvas>(
         let r = Rect::new(x, y, cell, cell_h);
         let on = picked.contains(*e);
         let off = (!on && full).then_some("two at most: let one go first");
-        let name = showcase::capitalised(e.name());
+        let name = crate::front::capitalised(e.name());
         let icon = format!("elem_{}", e.name());
         let tip = || element_words(pack, *e);
         if ui.picture_box(
@@ -613,7 +616,7 @@ pub(super) fn element_wheel<C: Canvas>(
     let mut names: Vec<String> = b
         .aspects
         .iter()
-        .map(|e| showcase::capitalised(e.name()))
+        .map(|e| crate::front::capitalised(e.name()))
         .collect();
     // (Short words: the middle is a cell and a half wide.)
     let (head, under, ink) = match names.len() {
