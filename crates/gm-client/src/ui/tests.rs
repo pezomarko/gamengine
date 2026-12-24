@@ -1440,7 +1440,9 @@ fn the_record_as_a_table_has_a_line_a_thing_and_the_text_last() {
     );
     assert!(lines[2].starts_with("Label\t\t100\t200\t"));
     assert!(lines[2].ends_with("\tHead\tWood\t0\t0\ttwo words"));
+}
 
+#[test]
 fn what_is_scrolled_out_of_sight_is_not_drawn_pressed_or_on_the_record() {
     let mut state = UiState::default();
     let r = Rect::new(100.0, 100.0, 300.0, 100.0);
