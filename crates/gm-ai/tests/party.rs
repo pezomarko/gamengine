@@ -58,6 +58,9 @@ fn run(together: bool, seed: u64) -> Outcome {
             squad: &SQUAD,
             party: together,
         }),
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     })
 }
 
