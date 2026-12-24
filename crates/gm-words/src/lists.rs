@@ -21,3 +21,25 @@ pub struct Lists {
     /// The placeholders a string may use (`k.*` is always allowed).
     pub placeholders: Vec<String>,
 }
+
+/// The sections whose second name is a content key, found by string at run time
+/// (`find("ability", "fire_blow", "name")`).
+pub const FAMILIES: &[&str] = &[
+    "ability",
+    "attribute",
+    "body",
+    "cell",
+    "companion",
+    "creature",
+    "element",
+    "item",
+    "layer",
+    "material",
+    "person",
+    "place",
+    "stage",
+    "stat",
+    "status",
+    "style",
+    "trial",
+];

@@ -21,7 +21,7 @@ pub(super) fn hud_hotbar(
     // The cells without a picture show their ability's name (LOOK.md 3.4), all in one
     // face: the small one, a word a line, when any of them is wider than a cell.
     let name_room = side - 8.0 * s;
-    let name_face = if cells.iter().all(|c| hud.width(s, &c.ability) <= name_room) {
+    let name_face = if cells.iter().all(|c| hud.width(s, &c.name) <= name_room) {
         hud.words()
     } else {
         hud.small()
@@ -138,7 +138,7 @@ pub(super) fn hud_item_cell(
             side,
             s,
             hud::WHITE,
-            &cell.ability,
+            &cell.name,
         );
     }
     let n = format!("×{count}");
@@ -185,7 +185,7 @@ pub(super) fn hud_ability_cell(
         } else {
             hud::DIM
         };
-        cell_words(hud, name_face, (x, y0), side, s, ink, &cell.ability);
+        cell_words(hud, name_face, (x, y0), side, s, ink, &cell.name);
     }
     match cell.state {
         "cooling" => {
