@@ -486,6 +486,28 @@ pub struct SquadEntry {
     pub max_health: u16,
     /// Lent by the zone rather than hired.
     pub recruit: bool,
+    /// v42: what it does now.
+    pub doing: Doing,
+}
+
+/// v42 (LOOK.md 3.1): what a companion does at this moment, as its own mind has it, for
+/// its row on its commander's HUD. (That it is down, and how far away it is, the snapshot
+/// says.)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Doing {
+    /// Beside its commander, or on its way there.
+    #[default]
+    Follow,
+    /// At its post.
+    Hold,
+    /// On the way to where it was sent.
+    Move,
+    /// It fights this body, or goes for it.
+    Fight(u32),
+    /// It heals this body, or goes to.
+    Heal(u32),
+    /// It holds back from this body until its commander has opened the fight.
+    Wait(u32),
 }
 
 /// What an encounter did (COMPANIONS.md 9).
@@ -910,6 +932,10 @@ pub enum FromZone {
         /// v13 (LOOK.md 13.11): where the blow landed, in world units; the number is
         /// drawn there, not over the head.
         at: [f32; 3],
+        /// v42 (LOOK.md 13.8): how its element met the target, by the matrix: `true` where
+        /// the target is weak to it, `false` where it shrugs it off, `None` for a blow of
+        /// no element and one that is neither.
+        matchup: Option<bool>,
     },
     /// v10 (LOOK.md 13.8): a Regen gave `target` `amount` health back this pulse. Since
     /// v32 (LOOK.md 13.13) to everyone in the zone, with whose Regen: the own hand's
@@ -1080,12 +1106,55 @@ pub async fn send<T: Encode>(stream: &mut quinn::SendStream, msg: &T) -> Result<
     send_any(stream, msg).await
 }
 
-/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream.
+/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream. To be waited for
+/// to its end: a loop that waits for datagrams too reads through a [`Reader`].
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn recv<T: for<'a> Decode<'a>>(
     stream: &mut quinn::RecvStream,
 ) -> Result<Option<T>, ControlError> {
     recv_any(stream).await
+}
+
+/// The receiving half of a control stream, read beside other things. [`Reader::recv`] may be
+/// dropped before it is done, as `tokio::select!` drops what it raced: the bytes that had come
+/// wait here for the next call. [`recv`] loses them, and the stream is out of step for good.
+/// That is any message whose end comes a packet after its beginning, with a snapshot in
+/// between (PROTOCOL.md 1).
+#[cfg(not(target_arch = "wasm32"))]
+pub struct Reader {
+    stream: crate::link::RecvHalf,
+    /// What has come and is no whole message yet, or not taken yet.
+    buf: Vec<u8>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Reader {
+    /// The most taken from the stream at once.
+    const CHUNK: usize = 16 * 1024;
+
+    pub fn new(stream: impl Into<crate::link::RecvHalf>) -> Reader {
+        Reader {
+            stream: stream.into(),
+            buf: Vec::new(),
+        }
+    }
+
+    /// The next message; `Ok(None)` on a clean end of stream.
+    pub async fn recv<T: for<'a> Decode<'a>>(&mut self) -> Result<Option<T>, ControlError> {
+        loop {
+            if let Some((msg, used)) = decode_framed(&self.buf)? {
+                self.buf.drain(..used);
+                return Ok(Some(msg));
+            }
+            // (Dropped here, `read_chunk` has taken nothing: quinn calls it cancel-safe.)
+            match self.stream.read_chunk(Self::CHUNK, true).await {
+                Ok(Some(chunk)) => self.buf.extend_from_slice(&chunk.bytes),
+                Ok(None) if self.buf.is_empty() => return Ok(None),
+                Ok(None) => return Err(quinn::ReadExactError::FinishedEarly(self.buf.len()).into()),
+                Err(e) => return Err(quinn::ReadExactError::from(e).into()),
+            }
+        }
+    }
 }
 
 /// The longest chat line, in characters (PROTOCOL.md 8, CLIENT.md 5).
@@ -1279,6 +1348,7 @@ mod tests {
                 amount: 40,
                 absorbed: 5,
                 at: [1.0, 2.0, 3.0],
+                matchup: Some(true),
             },
             FromZone::Healed {
                 source: 2,

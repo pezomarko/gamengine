@@ -644,7 +644,7 @@ Built as section 5 says, with these readings:
   to the point a round trip before the target did and missed every walker, while the
   tracer, led from the client's older picture, flew true, and the director saw his
   shard go to the target and the zone's bolt fly on elsewhere.
-- **Marks**: a ring where the body is going, a red one under the target.
+- **Marks**: a ring where the body is going, one under the target in its side's colour (red a foe's, LOOK.md 3.7).
 - **The buttons** (2026-10-08, the director: "LMB and RMB now seem completely removed
   from 3rd person mouse rpg ... maybe first click highlights target and then cursor
   changes into attack cursor which activates normal attack? it does so in tales of

@@ -109,7 +109,8 @@ pub struct SheetView<'a> {
     /// The HUD can lead to a stage ("Show the way").
     pub ways: bool,
     /// The left edge of the inventory's window when it is up: this window stands beside
-    /// it where the frame is wide enough, and under it where not.
+    /// it, whole where the frame is wide enough and with the gear's places alone where not
+    /// (`MyCharacter::place`).
     pub dock: Option<f32>,
     pub now: Instant,
 }
@@ -168,6 +169,8 @@ pub struct MyCharacter {
     pub(super) skill: usize,
     pub(super) place: usize,
     pub(super) stage: Option<usize>,
+    /// Whether the inventory's window was up in the last frame; `None` before the first.
+    beside: Option<bool>,
 }
 
 impl MyCharacter {
@@ -184,24 +187,26 @@ impl MyCharacter {
     }
 
     /// Where the window stands: in the middle of the frame, or of what the inventory's
-    /// window leaves of it when that is enough; and what of it is in sight (under the
-    /// inventory's window it is cut: a frame of 640 dots has room for one of them).
-    fn place<C: Canvas>(ui: &Ui<'_, C>, dock: Option<f32>) -> (Rect, Option<Rect>) {
+    /// window leaves of it when that is enough; and whether it is a narrow one, as wide as
+    /// the inventory leaves it (a frame of 640 dots has room for one of them whole): then
+    /// it is the gear's places and nothing else (CLIENT.md 4.5.1).
+    fn place<C: Canvas>(ui: &Ui<'_, C>, dock: Option<f32>) -> (Rect, bool) {
         let s = ui.scale;
         let (fw, fh) = ui.size();
         let (w, h) = (WIDE * s, (HIGH * s).min(fh));
         let y = ((fh - h) * 0.5).round();
         let room = dock.map_or(fw, |x| x - BESIDE * s);
         if room >= w {
-            return (Rect::new(((room - w) * 0.5).round(), y, w, h), None);
+            return (Rect::new(((room - w) * 0.5).round(), y, w, h), false);
         }
-        // (Cut at the inventory's very edge: its window lies on this one, with nothing
-        // of the world between them.)
-        let rect = Rect::new(((fw - w) * 0.5).round().max(0.0), y, w, h);
-        (
-            rect,
-            Some(Rect::new(0.0, 0.0, dock.unwrap_or(fw).max(0.0), fh)),
-        )
+        let x = ((fw - w) * 0.5).round().max(0.0);
+        match dock {
+            Some(_) => {
+                let x = x.min(BESIDE * s);
+                (Rect::new(x, y, (room - x).max(0.0), h), true)
+            }
+            None => (Rect::new(x, y, w, h), false),
+        }
     }
 
     /// One frame. `ui` was fitted to the window (`Ui::fit_window(WIDE, HIGH)`) by whoever
@@ -213,31 +218,54 @@ impl MyCharacter {
         link: &mut BuildLink,
     ) -> SheetOut {
         link.tick(v.now);
-        let (rect, sight) = MyCharacter::place(ui, v.dock);
-        let mut out = SheetOut::default();
-        match sight {
-            Some(sight) => ui.clipped(sight, |ui| out = self.window(ui, rect, v, link)),
-            None => out = self.window(ui, rect, v, link),
+        let (rect, narrow) = MyCharacter::place(ui, v.dock);
+        // Where the two do not fit side by side, the one asked for last is what is shown:
+        // the inventory brings the gear's places, and another tab puts it away.
+        if narrow && self.beside == Some(false) {
+            self.tab = Tab::Gear;
         }
+        self.beside = Some(v.dock.is_some());
+        let mut out = self.window(ui, rect, narrow, v, link);
+        out.gear.want_inventory |= narrow && self.tab != Tab::Gear;
         out
+    }
+
+    /// How wide the window's tabs are together.
+    fn tabs_wide<C: Canvas>(ui: &mut Ui<'_, C>, tabs: &[(&str, &str)]) -> f32 {
+        let s = ui.scale;
+        ui.dry_run(|ui| {
+            let far = Rect::new(0.0, 0.0, 4096.0 * s, 20.0 * s);
+            ui.tabs(&id!("sheet.measure"), far, tabs, &mut 0);
+        })
+        .0
     }
 
     fn window<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         rect: Rect,
+        narrow: bool,
         v: &SheetView<'_>,
         link: &mut BuildLink,
     ) -> SheetOut {
+        let s = ui.scale;
         let tabs = Tab::ALL.map(|t| (t.key(), t.words()));
         let mut at = Tab::ALL.iter().position(|t| *t == self.tab).unwrap_or(0);
         let id = id!("sheet");
-        let title = say(W::UiMeTitle, &[("name", v.name.into())]);
+        let mut title = say(W::UiMeTitle, &[("name", v.name.into())]);
+        // (A narrow one has its tabs whole before the name: 55 dots are the bar's own.)
+        let tabs_w = MyCharacter::tabs_wide(ui, &tabs);
+        if ui.measure(Style::Head, &title) + tabs_w + 55.0 * s > rect.w {
+            title.clear();
+        }
         let win = ui.window(&id, rect, (Style::Head, &title), &tabs, &mut at);
         self.tab = Tab::ALL[at];
-        self.subtitle(ui, rect, &title, &tabs, v, link);
+        self.subtitle(ui, rect, &title, tabs_w, v, link);
         let mut out = SheetOut::default();
         match self.tab {
+            Tab::Gear if narrow => out.gear = self.gear_places(ui, win.inner, v),
+            // (The inventory is on its way out, and the whole window in the next frame.)
+            _ if narrow => {}
             Tab::Me => self.me(ui, win.inner, v, link),
             Tab::Gear => out.gear = self.gear(ui, win.inner, v),
             Tab::Skills => self.skills(ui, win.inner, v),
@@ -257,17 +285,13 @@ impl MyCharacter {
         ui: &mut Ui<'_, C>,
         rect: Rect,
         title: &str,
-        tabs: &[(&str, &str)],
+        tabs_w: f32,
         v: &SheetView<'_>,
         link: &BuildLink,
     ) {
         let s = ui.scale;
         // The bar's own measures (`Ui::window`): three dots of frame, the title ten in,
         // the tabs twelve after it, the close button twenty-two wide three from the end.
-        let (tabs_w, _) = ui.dry_run(|ui| {
-            let far = Rect::new(0.0, 0.0, 4096.0 * s, 20.0 * s);
-            ui.tabs(&id!("sheet.measure"), far, tabs, &mut 0);
-        });
         let left = rect.x + 13.0 * s + ui.measure(Style::Head, title) + 12.0 * s + tabs_w;
         let right = rect.x + rect.w - 3.0 * s - 3.0 * s - 22.0 * s - 8.0 * s;
         let binding = w(match v.bound() {
