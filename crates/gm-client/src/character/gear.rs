@@ -288,11 +288,18 @@ fn detail<C: Canvas>(
     col.take(4.0 * s);
     let head = col.take(ui.line_of(Style::Text) + 2.0 * s);
     ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiGearBrings));
+    // Rows of 20 dots, a little closer where that lets the last one in.
+    let shared = (col.rest().h / brings.len() as f32).floor();
+    let high = if shared >= 16.0 * s {
+        shared.min(20.0 * s)
+    } else {
+        20.0 * s
+    };
     for cell in brings {
-        if col.rest().h < 20.0 * s {
+        if col.rest().h < high {
             break;
         }
-        brought(ui, col.take(20.0 * s), cell);
+        brought(ui, col.take(high), cell);
     }
 }
 
@@ -300,7 +307,7 @@ fn detail<C: Canvas>(
 /// where it is earned when it is not yet.
 fn brought<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, cell: &SkillCell) {
     let s = ui.scale;
-    let side = 18.0 * s;
+    let side = at.h - 2.0 * s;
     let state = match cell.locked {
         true => IconState::Locked,
         false => IconState::Ready,

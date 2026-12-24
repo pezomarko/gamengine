@@ -277,11 +277,13 @@ you_move = "you move at {pct}"
 [style.action]
 name = "Action"
 line = "The camera sits over your shoulder. You aim with the mouse and fight with its buttons."
+line_touch = "The camera sits over your shoulder. Drag to aim, tap to strike."      # a phone: there is no mouse
 hands = ["Mouse: look and aim", "Left and right button: attack, second move", "Number keys: skills"]
 
 [style.rpg]
 name = "Classic"
 line = "The pointer is free. Click an enemy and your character walks up and fights it."
+line_touch = "Tap an enemy and your character walks up and fights it."
 hands = ["Click: target or walk", "Number keys: attack and skills", "Right drag: turn the camera"]
 
 [style.fps]
@@ -2200,6 +2202,8 @@ no_draw = "This browser cannot draw the game. Use a current Chrome, Edge or Fire
 no_connect = "This browser cannot connect to the game. Use a current Chrome or Edge."
 fullscreen = "Fullscreen"
 tap_fullscreen = "Tap here for fullscreen"
+turn = "Turn your phone on its side."                                 # a phone held upright, over the game
+turn_later = "You play with the phone on its side."                   # the same under the login form
 download_failed = "The game did not finish loading. Reload the page."
 stopped = "The game stopped. Reload the page to play again."
 disconnected = "The connection to the game was lost. Reload the page to play again."
@@ -2267,6 +2271,7 @@ in_hands = "In hand: {a} and {b}."
 gun_too = "In your inventory: {item} and {list}."
 gun_instead = "These hands take only what shoots: your {item} waits in your inventory, with {list}."
 touch = "Best with a mouse and a keyboard."
+easiest = "The easiest on a phone."
 not_sure = "Not sure? Take any. In the Yard you can switch as often as you like, until the Rite."
 
 # ---------- creation, step 3: the name (front.rs:934-944, 1074-1089) ----------
@@ -2338,6 +2343,7 @@ reset_tip = "Every point back in your hand, to place again."
 one_more = "One more point:"
 one_less = "One point less:"
 style_note = "Your keys change with the style. Try it on the training dummies."
+style_note_touch = "Try it on the training dummies."
 changing = "Changing..."
 wait = "Wait for the answer to your last change."
 dead = "Not while you are dead."
@@ -2536,6 +2542,7 @@ title = "No game server"
 [ui.settings]
 title = "Settings"
 sensitivity = "Mouse speed"
+look_speed = "Look speed"                 # the same number, under a finger
 sensitivity_value = "{n}"                 # 1 to 10, never 0.07
 volume = "Volume"
 volume_value = "{n}%"                     # never 70.00
@@ -2543,6 +2550,7 @@ mute = "No sound"
 text_size = "Text size"
 text_auto = "Fits the window"
 invert = "Invert mouse up and down"
+invert_look = "Invert look up and down"   # the same, under a finger
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -2609,6 +2617,8 @@ command = "Command: pick a companion, then a place or a target"   # hud_view.rs:
 touch_menu = "Menu"
 touch_jump = "Jump"
 touch_sit = "Sit"
+touch_use = "Use"
+touch_sights = "Sights"
 view_first = "First person"
 view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,

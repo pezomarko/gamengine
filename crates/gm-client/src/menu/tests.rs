@@ -113,6 +113,8 @@ struct Bench {
     stages: Vec<StageDef>,
     /// The last frame's canvas, for `tidy`.
     drawn: Option<Recorder>,
+    /// Under fingers (`Ui::touch`).
+    touch: bool,
 }
 
 impl Bench {
@@ -127,6 +129,7 @@ impl Bench {
             need: 620.0,
             stages: stages(),
             drawn: None,
+            touch: false,
         }
     }
 
@@ -134,6 +137,7 @@ impl Bench {
         let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let name = self.menu.page.name();
         let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, self.need);
+        ui.touch = self.touch;
         let place = Place {
             here: self.here,
             character: Some(5),
@@ -251,6 +255,59 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     b.offers.platform = Platform::Touch;
     b.idle(Some(&hub));
     assert!(!b.st.seen.iter().any(|s| s.text == "C" || s.text == "Esc"));
+}
+
+/// CLIENT.md 3, "Under fingers": on a phone (780 by 360 dots) every page of the menu is whole
+/// at the phone's own scale, no words run into others, and what one presses is a finger's:
+/// the menu's rows 40 dots high in two columns, everything else 24 at least, which with the
+/// 12 dots a finger reaches beside a thing (`touch::REACH_DOTS`) is a finger's width.
+#[test]
+fn under_fingers_every_page_is_whole_and_a_finger_wide() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.size = (1560.0, 720.0);
+    b.touch = true;
+    b.offers.platform = Platform::Touch;
+    b.offers.page_fullscreen = Some(true);
+    b.idle(Some(&hub));
+    b.tidy("the menu under fingers");
+    let row = |b: &Bench, id: &str| b.st.find_id(id).unwrap_or_else(|| panic!("no #{id}")).rect;
+    let (back, bag) = (row(&b, "menu.back"), row(&b, "menu.inventory"));
+    assert!(back.h >= 80.0 && bag.h >= 80.0, "{back:?} {bag:?}");
+    assert!(back.x + back.w < bag.x, "the game's windows at the right");
+    assert_eq!(row(&b, "menu.travel").x, bag.x);
+    assert_eq!(row(&b, "menu.settings").x, back.x);
+    for page in [
+        None,
+        Some("menu.settings"),
+        Some("menu.keys"),
+        Some("menu.travel"),
+    ] {
+        if let Some(id) = page {
+            b.click(id, Some(&hub));
+            b.idle(Some(&hub));
+        }
+        let what = format!("{:?} under fingers", b.menu.page);
+        b.tidy(&what);
+        crate::ui::tests::words_apart(&b.st, &what);
+        for s in b.st.seen.iter().filter(|s| s.id.is_some() && !s.off) {
+            if matches!(
+                s.kind,
+                crate::ui::SeenKind::Button | crate::ui::SeenKind::Check
+            ) {
+                let least = s.rect.w.min(s.rect.h) / 2.0;
+                let close =
+                    s.id.as_ref()
+                        .is_some_and(|i| i.as_str().ends_with(".close"));
+                assert!(
+                    least >= if close { 22.0 } else { 24.0 },
+                    "{what}: {:?} is {least} dots",
+                    s.text
+                );
+            }
+        }
+        b.menu.page = Page::Main;
+    }
 }
 
 #[test]

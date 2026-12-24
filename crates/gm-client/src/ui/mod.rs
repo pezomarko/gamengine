@@ -561,8 +561,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.ascent_dots * self.scale
     }
 
+    /// Under fingers a button is seven dots higher: with what a finger reaches beside it
+    /// (`touch::REACH_DOTS`) that is a finger's width.
     pub fn button_height(&self) -> f32 {
-        (self.line_dots + 8.0) * self.scale
+        let more = if self.touch { 15.0 } else { 8.0 };
+        (self.line_dots + more) * self.scale
     }
 
     /// The height of a list that shows `rows` rows.

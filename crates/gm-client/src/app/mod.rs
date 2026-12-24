@@ -328,6 +328,12 @@ struct Pointer {
     fingers: Fingers,
     touch_buttons: Vec<(TouchButton, ui::Rect)>,
     tap_fire: Option<Instant>,
+    /// The finger on a screen: where it landed and where that counts (`touch::aimed`). It
+    /// presses there until it has moved further than a tap does.
+    aimed: Option<((f32, f32), (f32, f32))>,
+    /// It lifted: from the next frame on nothing is under it (a tip stays for a mouse that
+    /// rests; a finger is gone).
+    lifted: bool,
     /// A finger dragged the look since the last frame, whether or not it is still down: a
     /// swipe shorter than a slow frame (a phone on a software GPU, 2026-10-16) lifts before
     /// the frame that applies it, and its turn must not be thrown away with it.
