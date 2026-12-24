@@ -490,25 +490,50 @@ impl Hand {
         self.shared.lock().unwrap().health
     }
 
-    /// A kit of the bar's first cell, used once health is missing: the key pressed until
-    /// the body has more health than it had. What it had before.
+    /// A kit of the bar's first cell, used once health is missing: the key pressed, and
+    /// pressed again, until the body has more health than it had. What it had before.
+    ///
+    /// `USE` is a press, not a wish (`item_step`): a blow that staggers the body in the
+    /// second and a half a kit takes drops the use with the kit kept, and a key held down
+    /// asks for nothing more. The one who fights back here strikes about that often, so a
+    /// single press was lost in two CI runs of three; a player presses again, and so does
+    /// this. A use that ends heals at once, so no second kit is ever begun.
     async fn use_a_kit(&self, whole: i32) -> i32 {
         self.within(Duration::from_secs(30), "a blow to mend", |s| {
             (s.health < whole).then_some(())
         })
         .await;
         let hurt = self.health();
-        {
-            let mut s = self.shared.lock().unwrap();
-            (s.buttons, s.use_slot) = (buttons::USE, 1);
+        let started = Instant::now();
+        loop {
+            {
+                let mut s = self.shared.lock().unwrap();
+                (s.buttons, s.use_slot) = (buttons::USE, 1);
+            }
+            // Longer than the use itself: a press that took is healed inside this.
+            let pressed = Instant::now();
+            let mut healed = false;
+            while pressed.elapsed() < Duration::from_millis(2500) {
+                if self.shared.lock().unwrap().health > hurt {
+                    healed = true;
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            {
+                let mut s = self.shared.lock().unwrap();
+                (s.buttons, s.use_slot) = (0, 0);
+            }
+            if healed {
+                return hurt;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(45),
+                "pressed the kit's key for 45 s and was never healed above {hurt}"
+            );
+            // Let go long enough for the zone to see the key up, so the next is a press.
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
-        self.within(Duration::from_secs(15), "the kit's healing", |s| {
-            (s.health > hurt).then_some(())
-        })
-        .await;
-        let mut s = self.shared.lock().unwrap();
-        (s.buttons, s.use_slot) = (0, 0);
-        hurt
     }
 
     /// Hang up without a goodbye.
