@@ -194,13 +194,28 @@ that is not marked "by design, because".
   stops running first is dropped (rejected: hearing it from the drawn own stance, which
   would lose the charge's blow, a cast until its own package; and a sound that waits and
   plays whatever became of its script, which sounds a strike nobody saw).
+- 2026-12-24. Rule 4's first half (AP3): one's own bolt is heard at its predicted release
+  (`cast`) and its copy from the zone, which came a round trip and a render delay later
+  as a `launch`, is silent, when the prediction made that shot; the two are told apart by
+  the client tick that fired it (`input_tick`), as the drawing tells them apart.
+  A shot the prediction did not make is still heard when its copy comes. Others' bolts
+  are unchanged. Rejected: silencing every own bolt's copy, which would leave a shot the
+  prediction missed unheard though drawn.
 - Open, for the architect, after AP3:
-  1. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
+  1. rule 4's second half, the own bolt's impact heard when its drawn flight ends, is not
+     done: the drawn flight is `fx::Tracer`, in `crates/gm-client/src/fx.rs`, which tells
+     nobody when or where it ends, and the package was not given that file. The impact is
+     still heard at the zone's removal at render time, as before. What it takes: the
+     effects report the own bolts whose drawn flight ended on the world or a body this
+     frame, and where; `online.rs` hands them to the sound as impacts; the zone's
+     removal of a predicted shot's copy is then silent (the shot tick tells it, as
+     above);
+  2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
      its first sample before the render tick reaches it), a render delay (94 to 250 ms)
      before its burst is heard; drawing it from its tick, as a bolt is drawn since
      2026-12-24, keeps rule 1 for areas and shows every area that much later, its
      telegraph included;
-  2. the replay viewer keeps the nearer sample (`crates/gm-replay/src/play.rs:22`); it is
+  3. the replay viewer keeps the nearer sample (`crates/gm-replay/src/play.rs:22`); it is
      silent and draws no slash, so nothing disagrees with it, and its stances turn half a
      tick early.
 - Open, for the owner:

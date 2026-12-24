@@ -63,6 +63,9 @@ pub struct Sample {
     pub harmful: bool,
     /// A projectile's direction of flight (unit; zero for anything else).
     pub dir: Vec3,
+    /// A projectile's shot: its owner's client tick that fired it (PROTOCOL.md 5
+    /// `input_tick`), by which the own body's prediction of it is known; 0 otherwise.
+    pub shot: u32,
 }
 
 /// The own body this frame.
@@ -154,8 +157,14 @@ pub struct Scene {
     /// The own body's blows predicted and not struck yet: the script's ability (its slot
     /// in the kit) and the predicted tick the blow becomes active on.
     strikes: Vec<(u8, u32)>,
+    /// The own body's latest shots as it predicted them, by the client tick that fired
+    /// each: heard as they were let go, so their copies from the zone are not heard again.
+    shots: Vec<u32>,
     heard: Vec<Heard>,
 }
+
+/// The own shots remembered: far more than are in the air in a round trip.
+const SHOTS_KEPT: usize = 32;
 
 impl Scene {
     /// `dt`: seconds a tick (the samples' clock).
@@ -166,6 +175,7 @@ impl Scene {
             own: None,
             own_id: None,
             strikes: Vec::new(),
+            shots: Vec::new(),
             heard: Vec::new(),
         }
     }
@@ -176,6 +186,7 @@ impl Scene {
         self.own = None;
         self.own_id = None;
         self.strikes.clear();
+        self.shots.clear();
         self.heard.clear();
     }
 
@@ -233,10 +244,13 @@ impl Scene {
 
     /// Where a projectile's first sample was launched from, if here: the listener for the
     /// own body's; its owner's body, when that body is behind it on its line of flight
-    /// (`LAUNCH_OFF_LINE`, `LAUNCH_BEHIND`); nothing for one that came into sight.
+    /// (`LAUNCH_OFF_LINE`, `LAUNCH_BEHIND`); nothing for one that came into sight. An own
+    /// shot the prediction made was heard as it was let go (`own`), a round trip and a
+    /// render delay before this copy of it: it is heard once (FEEL.md 3.4), and this copy
+    /// is silent, as it is not drawn either. One the prediction did not make is heard here.
     fn launched_by(&self, s: &Sample) -> Option<Option<Vec3>> {
         if self.own_id == Some(s.owner) {
-            return Some(None);
+            return (!self.shots.contains(&s.shot)).then_some(None);
         }
         let o = self.seen.get(&s.owner).filter(|o| o.kind == Kind::Body)?;
         let to_owner = o.pos - s.pos;
@@ -366,16 +380,24 @@ impl Scene {
             return;
         };
         // What it did, as it predicted it: a cast and a shot are heard as they are let
-        // go; a blow waits for its strike (`predicted`), as its slash and its clip do.
-        for (_, a) in actions {
+        // go (a shot only then: `launched_by`); a blow waits for its strike
+        // (`predicted`), as its slash and its clip do.
+        for &(tick, a) in actions {
             match a {
                 Action::Swing {
                     ability,
                     active_from,
                     ..
-                } => self.strikes.push((*ability, *active_from)),
+                } => self.strikes.push((ability, active_from)),
                 Action::ParryOpened => {}
-                Action::Fire { .. } | Action::Area { .. } => self.cue(Cue::Cast, None, o.id),
+                Action::Fire { .. } => {
+                    if self.shots.len() == SHOTS_KEPT {
+                        self.shots.remove(0);
+                    }
+                    self.shots.push(tick);
+                    self.cue(Cue::Cast, None, o.id);
+                }
+                Action::Area { .. } => self.cue(Cue::Cast, None, o.id),
             }
         }
         // What the zone said of it: a stagger, a death, a parry that met a blow (the
@@ -506,6 +528,7 @@ mod tests {
             owner: 0,
             harmful: false,
             dir: Vec3::ZERO,
+            shot: 0,
         }
     }
 
@@ -700,6 +723,7 @@ mod tests {
             owner: 1,
             harmful: true,
             dir: Vec3::X,
+            shot: 0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -748,25 +772,47 @@ mod tests {
         });
         assert!(s.take(o).is_empty());
         // The own body's bolt: the own body is not among the samples, and is always here.
-        s.own(
-            0.5,
-            OwnNow {
-                id: 42,
-                pos: Vec3::new(1000.0, 0.0, 24.0),
-                on_ground: true,
-                travel: 0.0,
-                health: 100,
-                alive: true,
-            },
-            &[(32, anim::CAST)],
-            &[],
-        );
+        // A shot the prediction made is heard as it is let go, and the zone's copy of it
+        // (named by the client tick that fired it) is not heard again (FEEL.md 3.4); a
+        // shot the prediction did not make is heard when its copy comes, at the listener.
+        let me = OwnNow {
+            id: 42,
+            pos: Vec3::new(1000.0, 0.0, 24.0),
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        s.own(0.5, me, &[(32, anim::CAST)], &[]);
+        let fire = Action::Fire {
+            ability: 1,
+            step: 0,
+            turn: (0.0, 0.0),
+            kick: (0.0, 0.0),
+            cone_deg: 0.0,
+            headshot: 1.0,
+            target: 0,
+        };
+        s.own(0.6, me, &[], &[(700, fire)]);
+        assert_eq!(cues(&s.take(o)), [Cue::Cast], "at its release");
         s.sample(Sample {
             id: 95,
             owner: 42,
+            shot: 700,
             ..bolt(21, 1900.0)
         });
-        assert_eq!(cues(&s.take(o)), [Cue::Launch]);
+        assert!(s.take(o).is_empty(), "once: not again from the zone's copy");
+        s.sample(Sample {
+            id: 96,
+            owner: 42,
+            shot: 705,
+            ..bolt(21, 1900.0)
+        });
+        assert_eq!(
+            cues(&s.take(o)),
+            [Cue::Launch],
+            "not predicted: heard as it comes"
+        );
         // A harmful area by somebody in sight bursts; a helpful one, or a stranger's, is
         // silent.
         let area = |id: u32, owner: u32, harmful: bool| Sample {
@@ -780,6 +826,7 @@ mod tests {
             owner,
             harmful,
             dir: Vec3::ZERO,
+            shot: 0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));

@@ -125,8 +125,8 @@ correction), not travel.
 | Projectiles and areas | Cue |
 |---|---|
 | a projectile's first sample with its owner's body **behind it on its line of flight** (the bolt's direction is on the wire; the body within **96 units** of the line and no more than **1,500** back): it was launched here. A bolt's first sample is its shooter's lag ahead of the muzzle (PROTOCOL.md 7.4's forward step: hundreds of units), so no distance from the body would do | `launch`, at the owner's body |
-| the own body's projectile's first sample (the own body is not among the samples, and is always here) | `launch`, at the listener |
-| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed | `impact`, where it was last |
+| the own body's projectile's first sample (the own body is not among the samples, and is always here), of a shot its prediction did not make; one it made was heard as it was let go (`cast`, below) and its copy from the zone is not heard again (FEEL.md 3.4, since 2026-12-24): the two are told apart by the client tick that fired it, as the drawing tells them apart | `launch`, at the listener |
+| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed (the own bolt's too, for now: FEEL.md 9) | `impact`, where it was last |
 | a projectile gone otherwise (it went out of sight), or first seen with no owner in sight behind it (it came into sight) | nothing |
 | a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | `burst` |
 
