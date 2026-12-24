@@ -353,22 +353,42 @@ A page of the menu (ECONOMY.md 11 is the rule; the hub had the requests since Ph
 
 ## 8. Screens
 
+**2026-12-24: on the new window.** The page of people, the trade and the tavern are drawn with
+the kit (CLIENT.md 3): `ui.window`, each window as large as a dry run of its content says, at
+most 620 by 352 dots; every widget has an id; every word is the table's (`ui.people`,
+`ui.trade`, `ui.tavern`), and **every button that is off says why in a sentence**. No rule of
+this document changed. What the hub and the zone still say in their own words is made the
+table's by `goods::heard` until the servers take their sentences from it (WORDS.md 7).
+
 ### 8.1 People (`P`, or the menu; script name `people`)
 
-One list: the party first, then whoever asked something, then every other person in the
-zone. Beside each name what is to be known of it: `leads`, `party`, `invites you`, `asks
-to trade`, `away` (of the party, and not in this zone), `elsewhere` (asking from another
-zone), `gone` (it left while the page was up). The buttons are what applies to the row
-that is picked: **Invite**, **Join**, **Decline**, **Remove**, **Trade** (only in reach),
-**Whisper** (opens the chat line at `/w NAME `), and always **Leave** (in a party),
-**Tavern**, **Close**. A button that asks the zone is off for a second after any that did
-(the zone takes one a second, whichever page or line it came from; the client's own
-declining of an invitation from somebody not heard counts too). A row is picked by its
-name; when it is gone, nothing is picked. An invitation stays on the page until the party
-itself answers it (a join the zone refused is still there to answer); declining takes it
-off at once. An invitation made again begins its minute anew. **The rows keep their places while the page is up**: whoever arrives is added at
-the end, and the row of whoever left stays, empty of buttons, until the page is closed.
-Nothing slides under the pointer.
+Two lists. **Party** (`people.party.<name>`): the other members, the leader first, each with
+`Leader`, `Away` (not in this zone) or `Wants to trade`; without a party the place says how one
+is made. **Players here** (`people.near.<name>`): whoever asked something, then every other
+player of the zone; beside a name `Invites you`, `Wants to trade`, `Elsewhere` (asking from
+another zone), `Gone` (left while the page was up); a row that waits for an answer is lit.
+
+**Who is not listed (2026-12-24).** The interface's decision: party, players here, and nothing
+else. Creatures and people of the content (the smith, the masters) have never been in the list:
+the wire says what drives a body (`BodyKind`). A **merchant**, who keeps an open stall
+(`StallEntry.owner`), is left out too, unless they are of the party or ask something of this
+player: they are met at their stall. What is left in are the town's bots that keep none
+(strollers, the one who joins and trades): they play over an account as a person does, and
+nothing on the wire tells them apart; the hub itself has nothing it can trust to (`gm-hub`
+`resolve_build`). `PlayerEntry.body` is absent for a character made of a preset, which every bot
+is, but also for a person's character from before the bodies: rejected as a test, it would hide
+people. Telling them apart takes a mark on the account and a field on the wire.
+
+The buttons act on the row that is picked, in either list: **Invite**, **Join**, **Decline**,
+**Trade** (only in reach), **Whisper** (opens the chat line at `/w NAME `), **Remove**; and
+always **Leave party** and **Tavern**. A button that asks the zone is off for a second after any
+that did (the zone takes one a second, whichever page or line it came from; the client's own
+declining of an invitation from somebody not heard counts too). A row is picked by its name. An
+invitation stays on the page until the party itself answers it (a join the zone refused is still
+there to answer); declining takes it off at once. An invitation made again begins its minute
+anew. **The rows keep their places while the page is up**: whoever arrives is added at the end,
+and the row of whoever left stays, its buttons off, until the page is closed. Nothing slides
+under the pointer, but that somebody who joins the party moves to its list.
 
 An invitation or a request to trade is also a line of the chat (`* Ana invites you to a
 party: P`), so that it is seen without the page; an invitation lapses after a minute, a
@@ -381,28 +401,33 @@ body when it does (`Bojan  140`; `down` at none), the name alone when its body i
 and the wire carries none (out of sight, or fighting as itself under a closed roster),
 and `away` when no body of its is here.
 
-### 8.3 Trade (`trade with NAME`; opened by the zone's `TradeOpened`, over whatever screen was up)
+### 8.3 Trade (`trade`; opened by the zone's `TradeOpened`, over whatever screen was up)
 
-Two offers one above the other, each as wide as the panel (a row has room for the
-longest name the content has, what the thing does and, of gear, how much of it is left,
-and its mark: `sword  slash +11.0%, 250 of 250  new`); the coin is the last row of each.
-A header says whose offer it is and `accepted` when they have. Below, the inventory to
-offer from. **Offer**, **Take back**, a price in three fields and **Set coin**, **Accept**
-(6), **Cancel**. The two lines above the buttons say what matters most at the moment:
-how it ended; that the other is not here any more; the hub's answer to the last thing
-done (which the next version of the offer clears, it was about the one before; the answer
-to one's own change stays through the version that change made); that the other changed
-the offer since it was looked at; how long until the offer can be accepted; that
-one's own accept waits for the other's. When it is over, only **Close** is left. The
-window opens over an open chat line (which is dropped), and a second word of the same
-trade does not open it again.
+On the left the two offers one above the other, each a row of six slots (`trade.yours`,
+`trade.theirs`) under whose it is and `Accepted` when they have, its coin on a line of its own
+(`Coin: 50 silver`). On the right the inventory to offer from (`trade.carried`), four rows of
+six; what is worn or offered already is dim. A thing is offered by picking it and **Offer**, or by
+a drag across, and comes back by **Take back** or a drag. The coin is named in two fields and
+sent by **Set coin**. A thing's mark is a sign on its cell and a word in its tip: `New`,
+`Changed`, `Taken back` (6); the coin's is on its line.
+
+The two lines above the buttons say what matters most at the moment: how it ended; that the
+other is not here any more; the hub's answer to the last thing done (which the next version of
+the offer clears, it was about the one before; the answer to one's own change stays through the
+version that change made); that the other changed the offer since it was looked at; how long
+until the offer can be accepted; that one's own accept waits for the other's; else how a thing is
+offered. **Accept**, while off, says the same of itself. When it is over only **Close** is left.
+The window's × and Escape cancel, as **Cancel** does. The window opens over an open chat line
+(which is dropped), and a second word of the same trade does not open it again.
 
 ### 8.4 Tavern (`tavern`; from the page of people)
 
-As 7: the rule, the list (name, role, price, how often hired) with the picked one in full
-under it (`what, role` and `NAME for PRICE`: the longest name and the dearest price fit
-the line together), the character's hires and when each ends, and its own listing with a
-price in three fields. **Hire**, **Dismiss**, **List**, **Withdraw**, **Back**.
+As 7: the rule; the companions for hire (`tavern.row.<name>`: name, role, price, how often hired)
+with the picked one in full under them (what the role does, and the whole price), **Hire** beside
+it; the character's hires and how long each has left, **Send away** beside them; and its own
+listing with a price in two fields, **Offer for hire** and **Withdraw**. **Back** and Escape go to
+the page of people, the window's × closes. The hub's words for what a companion is (`ironclad:
+colossus`, a preset and a frame) are not shown: a player reads the role (`Vanguard`).
 
 ## 9. Acceptance (`scripts/check-party.sh`)
 
