@@ -298,6 +298,9 @@ PIECES = {
     "focus_ring": (box(8, 8, [None, C["gold"]], CLEAR), [2, 2, 2, 2]),
     "seg": (box(8, 8, [C["oak_deep"]], C["oak_rise"]), [1, 1, 1, 1]),
     "seg_on": (box(8, 8, [C["bronze"]], C["paper"]), [1, 1, 1, 1]),
+    # On a card the picked one is the dark one: paper on paper is told apart by a line only.
+    "seg_paper": (box(8, 8, [C["paper_edge"]], C["paper_shade"]), [1, 1, 1, 1]),
+    "seg_on_paper": (box(8, 8, [C["ink"], C["gold"]], C["oak"]), [2, 2, 2, 2]),
     "step": (box(8, 8, [C["oak_line"]], C["oak"]), [1, 1, 1, 1]),
     "step_on": (box(8, 8, [C["bronze_lo"]], C["gold"]), [1, 1, 1, 1]),
     "step_done": (box(8, 8, [C["bronze"]], C["oak_rise"]), [1, 1, 1, 1]),
@@ -316,6 +319,8 @@ PIECES = {
     "slider_knob": (button(C["oak_rise"], C["bronze"], C["rise_top"]), [2, 3, 2, 2]),
     "scroll_rail": (box(8, 8, [C["pit"]], C["oak_deep"]), [1, 1, 1, 1]),
     "scroll_knob": (box(8, 8, [C["oak_deep"], C["bronze_lo"]], C["oak_rise"]), [2, 2, 2, 2]),
+    "scroll_rail_paper": (box(8, 8, [C["paper_edge"]], C["paper_shade"]), [1, 1, 1, 1]),
+    "scroll_knob_paper": (box(8, 8, [C["ink_dim"]], C["paper_edge"]), [1, 1, 1, 1]),
     # Bars.
     "bar_track": (box(8, 8, [C["pit"]], C["oak_deep"]), [1, 1, 1, 1]),
     "bar_track_paper": (box(8, 8, [C["ink_dim"]], C["bar_paper"]), [1, 1, 1, 1]),
