@@ -67,7 +67,7 @@ enum HubRequest {
     Login { email: String, password: String },
     // accounts (session: the Login response's session id, 24 h, in-memory)
     Characters { session: SessionId },
-    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // preset name or full build
+    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought, or a preset name; a whole build is refused since 2026-12-24 (BODIES.md 3.5)
     // (The players' `SetBuild` of an offline character went with `HUB_VERSION` 22, MATRIX.md 20;
     //  since 25 a zone asks `SetBuild { character, build }` for a character playing in it, 3.9.)
     ListZones { session: SessionId },

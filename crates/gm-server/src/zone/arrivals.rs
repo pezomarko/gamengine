@@ -213,7 +213,6 @@ impl Run {
             reading = kept;
         }
         self.zone.set_gear(id, reading.gear);
-        self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
         self.parties.joined(h.character, h.party);
         let templates = reading.templates.clone();
         self.hub_slots.insert(
@@ -239,6 +238,8 @@ impl Run {
         );
         // The kit its worn things bring (GEAR.md 2), before the client is greeted with it.
         self.refit(id, &templates);
+        // Then the stacks: a gun's reserve is the stack of the gun it holds.
+        self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
     }
 
     /// The session admitted: a game master's word (GM.md 1, the hub's or the zone's own

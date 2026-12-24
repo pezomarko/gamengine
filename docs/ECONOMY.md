@@ -93,8 +93,10 @@ and append the log row, in the caller's transaction. One lock order everywhere: 
 movements cannot deadlock. Creation and destruction (drops, crafting, decomposition) write
 `item_moves` rows with a null side. Reasons are an enum: `drop`,
 `trade`, `stall_sale`, `buy_order`, `escrow_lock`, `escrow_pay`, `escrow_refund`, `hire`,
-`hire_burn`, `craft`, `decompose`, `deposit`, `withdraw`, `pickup`, `ground`, and `grant` (an
-operator's hand, ITEMS.md 4: out of the source like a drop).
+`hire_burn`, `craft`, `decompose`, `deposit`, `withdraw`, `pickup`, `ground`, `grant` (an
+operator's hand, ITEMS.md 4: out of the source like a drop) and `starter` (a new character's
+kit, 9.1: out of the source; a stack's row carries its quantity in `ref`, as under `grant`,
+and the coin's row the character).
 
 A **worn** item (ITEMS.md 2) is moved by nothing and destroyed by nothing: `move_item` and
 decomposition refuse it in words, an offer refuses it, and the database refuses whatever else
@@ -228,6 +230,36 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
    that brought companions draws from the boss's `standard` list, a party of humans only
    from its `top` list (the loot ceiling of PLAN.md 5.6); the companions themselves, hired
    or lent, receive nothing.
+
+### 9.1 The starter kit (START.md 4; built 2026-12-24)
+
+A character with a body of its own owns, from its first second, its body's weapon (and what
+the left hand holds), three kits and 20 silver; in the FPS mode also a musket and 30 balls.
+What is in it is content (`bodies.toml` `start`, `journey.toml` `[start]`); the hub names
+none of it. `gm-hub/src/starter.rs` gives it:
+
+- **One transaction, once a character.** It locks the character's row, reads what is still
+  owed (the kit while `characters.starter_at` is null; the FPS set while the mode is FPS and
+  `starter_fps` is false), makes the things, wears them, moves the purse out of the source
+  (reason `starter`) and marks both columns. Whoever asks at the same moment waits on the row
+  and finds it given. A bag without room refuses all of it and marks nothing.
+- **Asked at four moments, by the one function**: at creation; at every `Enter`, for a
+  character whose grant failed after it was made; at `SetBuild`, whose first switch to FPS
+  owes the musket; and by a sweep at the hub's start, before it answers anybody, for the
+  characters of before the kit.
+- **Who gets nothing**: a preset's character (every bot; a preset is a body too, BODIES.md
+  7.5, and is told by the abilities slotted on its build, which no player's has had since
+  MATRIX.md 20) and one the rite has bound.
+- **What is worn stays worn.** A thing of the kit goes on only where nothing is. The FPS
+  mode's musket alone takes the right hand, and only from a weapon that mode's hands do not
+  hold; what it replaces stays in the bag. Stacks fill up to their cap and no further.
+
+**This is a faucet, accepted knowingly** (the director, 2026-12-23). An account makes ten
+characters, and each brings 20 silver and gear of tin and oak that can be sold, traded,
+stored or broken down: 200 silver an account, and accounts are free, bounded by
+`--auth-per-minute` alone. `gm-hub --audit` shows the coin of it as `starter=`. The fix for
+later is a `starter` mark on items that the stall, the trade and the salvage refuse; it is
+not built.
 
 ## 10. Crafting and decomposition (PLAN.md 5.3, 5.4)
 

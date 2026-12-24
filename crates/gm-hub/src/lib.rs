@@ -11,6 +11,7 @@ pub mod ladder;
 pub mod models;
 pub mod party;
 pub mod rite;
+pub mod starter;
 pub mod words;
 
 pub use db::Db;

@@ -139,8 +139,11 @@ started $town_pid "the town" "$tmp/town.log"
 [[ "$running" == 1 ]] || { show "$tmp/town.log"; echo "FAIL: the town did not come up"; exit 1; }
 # The keeper walks to the first tile of the market, opens its stall there, says where it
 # stands, and puts up for sale whatever comes to its hands, at one gold and twenty silver.
-# A buyer is given two listings' worth and thirty silver over.
+# A buyer has two listings' worth and thirty silver over: the purse a new character arrives
+# with (journey.toml [start], START.md 4, since 2026-12-24) and the rest from the operator.
 PRICE=120; PURSE=270
+START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
+number "$START_PURSE" || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
 target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --register --character Keeper \
   --zone town --bots 1 --stalls 1 --sell-at $PRICE --secs 900 --behaviour stroll --maps-dir assets/maps/built \
   > "$tmp/keeper.log" 2>&1 &
@@ -175,10 +178,12 @@ listings() { # n: wait until the keeper has listed n things
   echo "$n"
 }
 atleast "$(listings 3)" 3 "swords the keeper put up for sale"
-# And three stacks of three kits (MODES.md 11.1): a stack never splits and two stacks of a
+# And three stacks of two kits (MODES.md 11.1): a stack never splits and two stacks of a
 # kind merge in a holder, so each is listed (moved to the stall) before the next is granted.
+# (Two, not three, since 2026-12-24: a buyer arrives with three of its own, and a stack of
+# kits holds five.)
 for i in 1 2 3; do
-  "${hub[@]}" --grant-item Keeper kit 3 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "kits for the keeper"; }
+  "${hub[@]}" --grant-item Keeper kit 2 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "kits for the keeper"; }
   atleast "$(listings $((3 + i)))" $((3 + i)) "listings with stack $i of kits"
 done
 # What the operator does for a buyer made by a client: coin, and a place at the counter.
@@ -192,7 +197,7 @@ provide() { # character
     sleep 0.2
   done
   [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed at the counter"; return 1; }
-  "${hub[@]}" --grant-coin "$1" $PURSE > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
+  "${hub[@]}" --grant-coin "$1" $((PURSE - START_PURSE)) > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What a buyer does once it stands in the game: looks, buys a sword and the kits, wears the
 # sword, drags the kits onto the item bar's second cell (LOOK.md 3.2: the hub keeps it),
@@ -201,7 +206,9 @@ provide() { # character
 # needs.
 # (An edge of 40 is 40 / 1100 = 3.6% of slash since the gear term widened, MATRIX.md 19,
 # 2026-10-19; it was 40 / 2000 = 2.0%.)
-KIT_ROW="kit ×3  heals 30, used with F"
+KIT_ROW="kit ×2  heals 30, used with F"
+# What is in the bag after them: the three it arrived with and these two.
+KITS_ROW="kit ×5  heals 30, used with F"
 purchase() {
   cat <<EOS
 wait screen game
@@ -212,7 +219,7 @@ wait screen stall
 expect "Keeper's stall"
 expect "2 g 70 s"
 expect "a weapon, 40 of 250"
-expect "you wear nothing in its place"
+expect "you wear: slash +1.8%"
 click "sword  slash +3.6%"
 click Buy
 expect "bought: it is in the inventory"
@@ -226,8 +233,8 @@ wait screen game
 key I
 wait screen inventory
 expect "30 s"
-expect "$KIT_ROW"
-drag "$KIT_ROW" "bar 8"
+expect "$KITS_ROW"
+drag "$KITS_ROW" "bar 8"
 expect "the bar is set"
 click "sword  slash +3.6%"
 click Wear
@@ -271,7 +278,7 @@ key Escape
 wait screen game
 key I
 wait screen inventory
-expect "$KIT_ROW"
+expect "$KITS_ROW"
 key Escape
 wait screen game
 key F
@@ -292,12 +299,16 @@ quiet() { # log, label
   if [[ -z "$first" ]]; then ok "$2: the client logged no error"; else fail "$2: the client logged an error: ${first:0:200}"; fi
 }
 # What the hub and the zone hold after `swords` swords and `kits` stacks of kits were bought.
+# Worn, since the starter kit (START.md 4, 2026-12-24): a soldier's bought sword, in its tin
+# one's place, and its shield; a sorceress's staff. A buyer of a sword is a soldier, and
+# `kits` counts every buyer.
 books() { # swords, kits
   local line; line="$("${hub[@]}" --audit 2>/dev/null | /usr/bin/grep -a "^audit:" || true)"
   [[ -n "$line" ]] || { fail "the hub's audit said nothing"; return; }
   echo "$line"
   equal "$(echo "$line" | sed -n 's/.* unsound=\([0-9-]*\).*/\1/p')" 0 "balances that disagree with the ledger, worn items astray"
-  equal "$(echo "$line" | sed -n 's/.* worn=\([0-9]*\).*/\1/p')" "$1" "items worn"
+  equal "$(echo "$line" | sed -n 's/.* worn=\([0-9]*\).*/\1/p')" "$((2 * $1 + $2 - $1))" "items worn"
+  equal "$(echo "$line" | sed -n 's/.* starter=\([0-9]*\).*/\1/p')" "$(($2 * START_PURSE))" "coin the starter kits brought"
   equal "$(echo "$line" | sed -n 's/.* stall_sale=\([0-9]*\).*/\1/p')" "$((($1 + $2) * PRICE))" "coin the keeper was paid"
   local told; told="$(plain "$tmp/town.log" | /usr/bin/grep -a " gear " | /usr/bin/grep -aEc 'dealt=\[40(, 0)+\]' || true)"
   atleast "$told" "$1" "times the zone applied a sword's edge on its own kind (40 per mille of slash)"
@@ -352,7 +363,7 @@ EOS
   t_stall="$(stamp "$tmp/buy.log" "ui-script: at the stall" $pid)" || t_stall=""
   t_worn="$(stamp "$tmp/buy.log" "ui-script: worn" $pid)" || t_worn=""
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/buy.log"; then
-    ok "by script: the stall at the counter, a sword and three kits bought at the prices shown, the purse 2 g 40 s lighter, the sword worn, the same through the menu, the storage empty"
+    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse 2 g 40 s lighter, the sword worn, the same through the menu, the storage empty"
   else
     show "$tmp/buy.log"; fail "the purchase by script did not reach its end"; return
   fi
@@ -378,7 +389,7 @@ wait screen game
 say press i
 wait screen inventory
 expect "sword  slash +3.6%  worn"
-expect "$KIT_ROW"
+expect "$KITS_ROW"
 say press escape again
 wait screen game
 say press f

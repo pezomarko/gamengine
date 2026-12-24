@@ -69,6 +69,8 @@ struct Shared {
     /// (MODES.md 11.3).
     bar: [u16; gm_core::sim::BAR_CELLS],
     using: Option<u8>,
+    /// The rounds behind the gun in hand (MODES.md 11.2).
+    reserve: u16,
     /// The cell the next frames' `USE` names (1-based).
     use_slot: u8,
     synced: bool,
@@ -138,6 +140,7 @@ impl Hand {
                             s.health = client.own_health;
                             s.alive = client.own_alive;
                             s.bar = client.mover.bar;
+                            s.reserve = client.mover.guns[0].reserve;
                             s.using = client.mover.using_item(client.tick);
                             s.synced = client.synced();
                             let input = Input {
@@ -1234,6 +1237,13 @@ async fn the_mode_changes_live_and_the_client_is_told() {
     assert_eq!(bran.stored_build(&town.db).await, fps);
     // And the kit the zone compiled for it follows, as after any change of what is worn.
     assert!(hand.shared.lock().unwrap().alive, "where it stood, alive");
+    // The musket the switch brought (START.md 4) has its thirty balls behind it, at once
+    // and after an arrival: the stacks are counted for the gun in hand (it had none until
+    // 2026-12-24, when they were counted before the gun was in it).
+    hand.until("the shot", |s| s.reserve == 30).await;
+    hand.leave().await;
+    let hand = Hand::join(&bran.ticket().await, "Bran", 0.0, town.map.clone()).await;
+    hand.until("the shot on arrival", |s| s.reserve == 30).await;
 
     // The classic style, on the same connection.
     assert_eq!(hand.ask_when_calm(ask(Mode::Rpg)).await, Ok(()));
@@ -1245,6 +1255,13 @@ async fn the_mode_changes_live_and_the_client_is_told() {
     hand.leave().await;
     let hand = Hand::join(&bran.ticket().await, "Bran", 0.0, town.map.clone()).await;
     assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&rpg));
+
+    // It arrived with the musket in a hand that does not fire it, and thirty balls: the
+    // switch back has all of them behind the gun.
+    assert_eq!(hand.shared.lock().unwrap().reserve, 0);
+    assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
+    hand.until("the shot after the switch", |s| s.reserve == 30)
+        .await;
 }
 
 /// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the

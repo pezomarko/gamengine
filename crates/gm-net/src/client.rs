@@ -147,6 +147,8 @@ pub struct ClientState {
     pub own_anims: Vec<(u32, u8)>,
     pub stats: ClientStats,
     synced: bool,
+    /// The yaw the zone last put the own body down with, until it is taken.
+    placed_yaw: Option<f32>,
     /// Server tick until which corrections count as explained by a hit, death or respawn.
     explained_until: u32,
     /// Actions the local prediction produced this tick (for cosmetic previews).
@@ -186,6 +188,7 @@ impl ClientState {
             own_anims: Vec::new(),
             stats: ClientStats::default(),
             synced: false,
+            placed_yaw: None,
             explained_until: 0,
             actions: Vec::new(),
         }
@@ -193,6 +196,14 @@ impl ClientState {
 
     pub fn synced(&self) -> bool {
         self.synced
+    }
+
+    /// The way the zone faced the own body when it put it somewhere: at the first snapshot
+    /// (a login, a travel, a reconnect) and at a respawn. Once each; `None` between. The
+    /// zone turns the body by the input frames, so it is the zone's own word only while no
+    /// frame was sent before the first snapshot.
+    pub fn take_placed_yaw(&mut self) -> Option<f32> {
+        self.placed_yaw.take()
     }
 
     /// Switch to a new build (a respec took effect at the respawn). Only the sheet changes:
@@ -405,6 +416,9 @@ impl ClientState {
             self.own_anims.push((server_tick, own.anim));
         }
         let respawned = !was_alive && self.own_alive && self.synced;
+        if respawned || !self.synced {
+            self.placed_yaw = Some(quant::wire_to_yaw(own.yaw));
+        }
         // A hit (knockback), a death or a status the server put on us (a parry's stagger, a
         // freeze) lands on a server tick; the frame whose comparison reveals it may only run a
         // few ticks later (dejitter reserve, starvation), so the explanation stays valid for a
@@ -966,6 +980,31 @@ mod tests {
         }
         assert!(c.mover.mv.origin.x > 130.0, "{:?}", c.mover.mv.origin);
         assert_eq!(c.stats.inputs_sent, 32);
+    }
+
+    #[test]
+    fn the_placed_yaw_is_told_at_the_first_snapshot_and_at_a_respawn_once_each() {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        assert_eq!(
+            c.take_placed_yaw(),
+            None,
+            "nothing is known before a snapshot"
+        );
+        let mut at = |tick: u32, alive: bool, yaw: f32| {
+            let mut own = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, alive, true);
+            own.yaw = quant::yaw_to_wire(yaw);
+            let s = snap(tick, 0, 0, vec![own]);
+            c.on_snapshot(&world, &s.encode(None)).unwrap();
+            c.take_placed_yaw()
+        };
+        assert_eq!(at(10, true, 90.0), Some(90.0), "the entry");
+        // The body turning under the player's own frames is no placing.
+        assert_eq!(at(11, true, 45.0), None);
+        assert_eq!(at(12, false, 45.0), None, "the death");
+        assert_eq!(at(13, false, 45.0), None);
+        assert_eq!(at(14, true, 270.0), Some(270.0), "the respawn");
+        assert_eq!(at(15, true, 270.0), None);
     }
 
     #[test]

@@ -16,7 +16,8 @@
 #                                            from the cache, and a travel to the arena. Needs
 #                                            GM_TEST_DATABASE_URL (a Postgres this run wipes).
 # Environment: SECS (default 40), SKIP_BUILD=1, CHROME (default chromium), KEEP=DIR (keep logs
-# and screenshots there).
+# and screenshots there), PHONE_ONLY=1 (with --browser: the phone's part alone, on the build that
+# is there), PHONE_THROTTLE=N (the phone's page on a processor N times slower).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -46,6 +47,7 @@ check_min() { # value min label
   elif (( v < m )); then echo "FAIL: $l $v is under $m"; status=1; else echo "OK: $l $v at least $m"; fi
 }
 
+if [[ "${PHONE_ONLY:-}" != 1 ]]; then
 # 1. Nothing that only compiles for the browser may tell the time through std: it builds and
 #    then panics at run time (WEB.md 3.3).
 #    The crates the client links are in the search; what is native-only by its cfg is listed.
@@ -88,11 +90,12 @@ tests() { # label, cargo test arguments: the tests must exist and pass
 tests "a WebTransport session carries streams and datagrams" -p gm-net --features web link::
 tests "QUIC and WebTransport clients share a zone" -p gm-server --test loopback
 
+fi
 [[ "$BROWSER" == 1 ]] || exit $status
 
 # 4. The acceptance run: a browser client and native clients in the same zone.
 command -v node >/dev/null || { echo "check-web: --browser needs node"; exit 1; }
-[[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-server -p gm-bot --locked -q
+[[ "${SKIP_BUILD:-}" == 1 || "${PHONE_ONLY:-}" == 1 ]] || cargo build --release -p gm-server -p gm-bot --locked -q
 tmp="${KEEP:-$(mktemp -d)}"; mkdir -p "$tmp"
 pids=()
 cleanup() {
@@ -168,22 +171,28 @@ run() { # build name, query flag
     check_min "$(f fps)" "$(budget web min_fps)" "$build frames per second"
   fi
 }
-run webgpu ""
-run webgl "&gl=1"
+if [[ "${PHONE_ONLY:-}" != 1 ]]; then
+  run webgpu ""
+  run webgl "&gl=1"
+fi
 
 # 4b. A phone (WEB.md 3.5): the page as a touch screen of a Galaxy S23 held sideways,
 #     the WebGL2 build (a phone's Firefox has no WebGPU), the offline arena, and fingers
 #     on the controls: the stick walks the body, a swipe turns the camera, the UI is drawn
-#     at the scale the device's pixel ratio asks for.
+#     at the scale the device's pixel ratio asks for. The fingers are played by the frames
+#     the client draws and each is judged by a report made after it, so the frame rate of a
+#     software GPU decides how long this takes and nothing else.
 phone() {
-  local page="http://127.0.0.1:$http/?offline=1&map=arena&report=1&gl=1&seconds=16"
+  local page="http://127.0.0.1:$http/?offline=1&map=arena&report=1&gl=1"
   local soft=(); [[ "$SOFTWARE" == 1 ]] && soft=(--software)
-  timeout 120 node scripts/web-run.mjs --url "$page" --seconds 16 --mobile --touch 6 \
-    --screenshot "$tmp/browser-phone.png" --at 12 ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-phone.log" 2>&1 || true
-  local done_line first
-  done_line="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-phone.log" | tail -1 || true)"
+  timeout 260 node scripts/web-run.mjs --url "$page" --seconds 180 --mobile --touch 4 \
+    ${PHONE_THROTTLE:+--throttle "$PHONE_THROTTLE"} --screenshot "$tmp/browser-phone.png" ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-phone.log" 2>&1 || true
+  local first stick swipe done_line
   first="$(/usr/bin/grep -a '^GM-STATS' "$tmp/browser-phone.log" | head -1 || true)"
-  if [[ -z "$done_line" || -z "$first" ]]; then
+  stick="$(sed -n 's/^web-run: stick //p' "$tmp/browser-phone.log" | tail -1)"
+  swipe="$(sed -n 's/^web-run: swipe //p' "$tmp/browser-phone.log" | tail -1)"
+  done_line="$(sed -n 's/^web-run: flick //p' "$tmp/browser-phone.log" | tail -1)"
+  if [[ -z "$first" || -z "$stick" || -z "$swipe" || -z "$done_line" ]]; then
     tail -15 "$tmp/browser-phone.log"; echo "FAIL: the phone run did not finish (or reported nothing)"; status=1; return
   fi
   echo "phone: $done_line"
@@ -202,10 +211,22 @@ phone() {
   # until the first tap (WEB.md 3.5, 2026-10-08 night).
   [[ "$(f touch "$first")" == 1 && "$(f ui_scale "$first")" == 3 ]] && echo "OK: the UI is a finger's (scale 3) from the first frame" \
     || { echo "FAIL: before the first tap the UI was touch=$(f touch "$first") at scale $(f ui_scale "$first"), not a finger's at 3"; status=1; }
-  [[ -n "$(f yaw "$first")" && "$(f yaw "$first")" != "$(f yaw "$done_line")" ]] && echo "OK: the swipe turned the camera ($(f yaw "$first") to $(f yaw "$done_line"))" \
-    || { echo "FAIL: the camera did not turn (yaw $(f yaw "$first") then $(f yaw "$done_line"))"; status=1; }
-  [[ -n "$(f pos "$first")" && "$(f pos "$first")" != "$(f pos "$done_line")" ]] && echo "OK: the stick walked the body ($(f pos "$first") to $(f pos "$done_line"))" \
-    || { echo "FAIL: the body did not walk (pos $(f pos "$first") then $(f pos "$done_line"))"; status=1; }
+  # A swipe over 0.3 of 892 CSS pixels is 268 x 3 counts (touch.rs LOOK_GAIN) x 0.066 degrees
+  # (settings.rs DEFAULT_SENSITIVITY): 53 degrees, to the right a smaller yaw. It read 40 until
+  # 2026-12-24, when a run's end cut the swipe short.
+  turned() { # from, to, degrees wanted, what
+    local by; by="$(awk -v a="$1" -v b="$2" 'BEGIN { if (a == "" || b == "") print "nothing"; else { d = (b - a) % 360; if (d > 180) d -= 360; if (d <= -180) d += 360; print d } }')"
+    if [[ "$by" != nothing ]] && awk -v d="$by" -v w="$3" 'BEGIN { exit !(d >= w - 4 && d <= w + 4) }'; then
+      echo "OK: $4 turned the camera by $by degrees ($1 to $2)"
+    else
+      echo "FAIL: $4 turned the camera by $by degrees (yaw '$1' then '$2'), not by $3"; status=1
+    fi
+  }
+  turned "$(f yaw "$stick")" "$(f yaw "$swipe")" -53 "the swipe"
+  turned "$(f yaw "$swipe")" "$(f yaw "$done_line")" 53 "the swipe back within a frame"
+  # On the floor plan: the first report may be of a body still landing.
+  local walked; walked="$(awk -v a="$(f pos "$first")" -v b="$(f pos "$stick")" 'BEGIN { split(a, p, ","); split(b, q, ","); printf "%.0f", sqrt((q[1] - p[1])^2 + (q[2] - p[2])^2) }')"
+  check_min "$walked" 64 "units the stick walked the body ($(f pos "$first") to $(f pos "$stick"))"
   # The page's keyboard box (WEB.md 3.6): told of a field holding "ab" it takes the focus
   # and the value; a correction to "abc", a backspace and Enter reach the client's queue as
   # text, key, key; told the field is gone it lets the keyboard go, emptied.
