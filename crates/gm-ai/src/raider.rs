@@ -22,6 +22,10 @@ const ORDER_AT_MS: u32 = 350;
 const SECOND_ORDER_MS: u32 = 200;
 /// A post counts as cleared when nothing lives near it for this long.
 const CLEAR_MS: u32 = 1500;
+/// And for this long when it stands near the post and has no view of it: the Antechamber's
+/// is a gallery, and a leader below its edge walked about there till the creatures came back,
+/// in one run of six (2026-12-24, 100 seeds a body).
+const BLIND_CLEAR_MS: u32 = 6000;
 /// The raider judges a post from this near, with the post in view.
 const POST_RADIUS: f32 = 640.0;
 /// The squad is ordered again this often while it has members without an order.
@@ -117,7 +121,8 @@ pub struct Raider {
     /// Where it came from: the way back out of trouble.
     home: Option<Vec3>,
     target: Option<EntityId>,
-    clear_since: Option<Tick>,
+    /// Since when nothing has lived at the post, and whether it was in view.
+    clear_since: Option<(Tick, bool)>,
     last_order: Tick,
     /// Fight with its own kit after ordering, instead of staying back.
     pub fights: bool,
@@ -267,7 +272,8 @@ impl Raider {
         // The post is cleared when the raider stands before it, looks at it, and nothing has
         // lived there for a while. (From afar an empty view proves nothing: a client is not
         // shown what is round the corner.)
-        let before_it = (me - objective).truncate().length() < POST_RADIUS
+        let near = (me - objective).truncate().length() < POST_RADIUS;
+        let in_view = near
             && s.world
                 .trace(
                     gm_core::trace::Hull::Point,
@@ -276,9 +282,14 @@ impl Raider {
                 )
                 .fraction
                 >= 1.0;
-        if living.is_empty() && before_it {
-            let since = *self.clear_since.get_or_insert(s.tick);
-            if tick_delta(s.tick, since) >= s.ticks(CLEAR_MS) as i32 {
+        if living.is_empty() && near {
+            let since = match self.clear_since {
+                Some((since, view)) if view == in_view => since,
+                _ => s.tick,
+            };
+            self.clear_since = Some((since, in_view));
+            let long = if in_view { CLEAR_MS } else { BLIND_CLEAR_MS };
+            if tick_delta(s.tick, since) >= s.ticks(long) as i32 {
                 self.at += 1;
                 self.clear_since = None;
                 self.target = None;
