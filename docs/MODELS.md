@@ -450,27 +450,30 @@ three: the largest component dropped and made positive, the other three in 15 bi
 ±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
-manifest format 7; the set's own version is 2 since 2026-12-23, CH-13):
+manifest format 7; the set's own version is 3 since 2026-12-24, CH-11: a play may be a
+look's own; it was 2 since CH-13):
 
 ```
-magic "GMK1" | version u16 (2) | flags u16 (0) | raw_len u32
+magic "GMK1" | version u16 (3) | flags u16 (0) | raw_len u32
 payload, one zlib stream:
-  clip_count u16, play_count u16, hold_count u16, ability_count u16
+  clip_count u16, play_count u16, hold_count u16, ability_count u16, look_count u16
   per clip:    key (u8 length + bytes), rate u8, loop u8, frames u16,
                strike u16, rest u16 (frames; 0xffff for none), stride f32,
                frames × 132 B
   per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
                table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
-               ability u16 (an index into the abilities; 0xffff any), flags u8
-               (1 laid over the procedural pose, 2 carried on the move), 1 zero byte
+               ability u16 (an index into the abilities; 0xffff any), look u16 (an
+               index into the looks; 0xffff anybody's), flags u8 (1 laid over the
+               procedural pose, 2 carried on the move), 1 zero byte
   per hold:    hold u8, prop key (u8 length + bytes)
   per ability: key (u8 length + bytes)
+  per look:    key (u8 length + bytes)
 ```
 
 The reader checks every count and length against its bounds before it allocates, every
-mark inside its clip, every play's clip, legs and ability, and refuses a set of another
-version (the client then plays the procedural poses and says so once: a client of before
-CH-13 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
+mark inside its clip, every play's clip, legs, ability and look, and refuses a set of
+another version (the client then plays the procedural poses and says so once: a client of
+before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
 raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
@@ -546,6 +549,16 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   inside `[strike, rest)`; a parry is up at three times the speed.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
+- **A look's own rows** (2026-12-24, CH-11: nobody in town stands in a fighting stance).
+  A `[[play]]` row with `model = "<key>"` is for whoever is drawn in that official look
+  (CONTENT.md 3.2: the key the zone names in `Look.body`; the client hands the animator
+  the key of the body's named look, `Motion.look`). Of the rows a stance could play, in
+  this order: the acted ability's own; the look's for what the hand holds; the look's for
+  any hold; the hold's; anybody's. A look without a row for a stance plays everybody's, so
+  a smith who is hit reels as anybody does, and a row for `hold = "empty"` is a look's
+  stance while its weapon rests on its back and no longer once it is drawn (LOOK.md 6.7).
+  The stride goes by nobody's look: people walk alike. The tool refuses a `model` that is
+  no look of the content.
 - **A thing** (2026-12-24: a look some creature's row calls `rigid`, the Yard's straw
   dummy) plays no clip at all: it stands as it was made in every stance, without breath,
   stride, crouch or look, reels by the procedural stagger and falls by the procedural

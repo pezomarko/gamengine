@@ -186,7 +186,10 @@ start() {
   # The arena is for the bound (the trial `rite`). Until the rite is an act a player can
   # perform (START.md 3.2), the Warden's fall opens it too: any one of the two.
   zone arena $((P + 4)) --replay-dir "$D/replays" --requires warden,rite
-  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
+  # (GM_PLAY_DUNGEON_ENTRY set empty: a saved place in the dungeon stands, for a stage that
+  # puts a character before the Warden for a picture. Nobody's play stack sets it.)
+  # shellcheck disable=SC2086
+  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
   # The zones are up when each has written its certificate and ticks (a loaded machine
   # takes longer than the second and a half this used to sleep: the people then found
   # no town to enter).

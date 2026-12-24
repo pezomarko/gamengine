@@ -1355,6 +1355,7 @@ fn a_boss_is_hit_as_large_as_it_is_drawn() {
         .creature("warden")
         .expect("the fixture's Warden");
     let mut def = def.clone();
+    def.scale = 1.0;
     let plain = crate::build::Sheet::creature(&def, &zone.content, crate::sim::TEAM_WILD);
     def.scale = 1.3;
     let large = crate::build::Sheet::creature(&def, &zone.content, crate::sim::TEAM_WILD);

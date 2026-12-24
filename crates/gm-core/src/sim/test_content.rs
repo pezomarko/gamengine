@@ -3946,7 +3946,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 900.0,
             leash: 1100.0,
             boss: true,
-            scale: 1.0,
+            scale: 1.3,
             respawn_s: 120,
             loot: Some(Loot {
                 components: 3,

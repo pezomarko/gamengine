@@ -579,8 +579,35 @@ mod tests {
                 "idle_blade",
                 "idle_heavy",
                 "idle_spear",
+                "arms_folded",
+                "talk",
+                "akimbo",
             ]
         );
+        // Nobody in town stands in a fighting stance: the looks' own idles. The smith
+        // whatever he holds; the sparring master and the lent Ironclad while their
+        // weapons rest on their backs, and in the stance of what they hold once drawn;
+        // anybody else as before; and a look's blow is everybody's.
+        let idle = |held: u8, look: Option<&str>| {
+            let p = set
+                .play(anim::IDLE, held, None, look, None)
+                .expect("an idle");
+            set.clips[p.clip as usize].key.as_str()
+        };
+        let (sword, hammer) = (set.hold_of("practice_sword"), set.hold_of("hammer"));
+        assert_eq!(idle(hammer, Some("smith")), "arms_folded");
+        assert_eq!(idle(hold::EMPTY, Some("keeper")), "talk");
+        assert_eq!(idle(hold::EMPTY, Some("yard_master")), "arms_folded");
+        assert_eq!(idle(sword, Some("yard_master")), "idle_blade");
+        assert_eq!(idle(hold::EMPTY, Some("ironclad")), "akimbo");
+        assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
+        assert_eq!(idle(hold::EMPTY, None), "idle");
+        assert_eq!(idle(sword, None), "idle_blade");
+        let blow = |look| {
+            set.play(anim::WINDUP, hammer, None, look, None)
+                .map(|p| p.clip)
+        };
+        assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
         assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());

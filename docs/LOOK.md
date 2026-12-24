@@ -725,6 +725,17 @@ itself. The fitting room of the sheath: `gm-tools content look KEY --back` on th
 mannequin, and offline `gm-client --offline --prop KEY --sheathed` (own body and crowd,
 `--headless` for a picture).
 
+**The director's bodies that rest** (2026-12-24, CH-11). A lent companion and a creature
+whose row says `sheathes = true` (the sparring masters) carry theirs as a player does:
+on the back until the body swings, casts or is hit, in the hands for the fight lock's ten
+seconds after. The zone judges them by the same rule (`sheathed_now`) ten times a second,
+announces them at ease (`directed_look`: a body the pass has not judged stands at ease)
+and sends `FromZone::Look` when it changes. Before, a squad stood armed at the dungeon's
+door beside a player who was not, and a master waited for his pupil with his sword up.
+Every other creature stands ready, as before: the Warden's people are never at ease.
+With the weapon on the back the hand is empty, so the body plays the idle of an empty
+hand, or its look's own (MODELS.md 9.1).
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =

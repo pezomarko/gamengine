@@ -663,9 +663,13 @@ mod tests {
             frame("ironclad"),
             Some(gm_core::vocab::ArchetypeFrame::Colossus)
         );
-        // The keeper is nobody's row yet.
-        assert_eq!(frame("keeper"), None);
+        // A trader's is a `[[look]]` of avatars.toml; a model no row names has no frame.
+        assert_eq!(
+            frame("keeper"),
+            Some(gm_core::vocab::ArchetypeFrame::Striker)
+        );
+        assert_eq!(frame("nobody"), None);
         let report = check_creature(&dir.join("keeper.glb")).expect("the file reads");
-        assert!(report.violations.is_empty() && report.summary.contains("no row names it yet"));
+        assert!(report.violations.is_empty(), "{:?}", report.violations);
     }
 }

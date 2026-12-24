@@ -47,14 +47,17 @@ fn a_creature_is_announced_by_its_row() {
     assert_eq!(said(&looks, of("cutthroat"))[2], Some("cutthroat"));
     // The sentinel is one of the Warden's men: the shield-bearer's look.
     assert_eq!(said(&looks, of("sentinel"))[2], Some("shieldbearer"));
+    let warden = of("warden");
+    assert_eq!(said(&looks, warden), [Some("maul"), None, Some("warden")]);
+    // The Warden's people stand ready; the sparring master is at ease until somebody
+    // comes at him (`sheathes`, LOOK.md 6.7).
+    assert!(!warden.sheathed);
+    let master = of("yard_master");
     assert_eq!(
-        said(&looks, of("warden")),
-        [Some("maul"), None, Some("warden")]
-    );
-    assert_eq!(
-        said(&looks, of("yard_master")),
+        said(&looks, master),
         [Some("practice_sword"), Some("buckler"), Some("yard_master")]
     );
+    assert!(master.sheathed);
     assert_eq!(
         said(&looks, of("venomer")),
         [Some("thorn_staff"), None, Some("venomer")]
@@ -83,10 +86,13 @@ fn a_lent_companion_holds_what_its_preset_says() {
         )
     };
     let ironclad = pack.build("ironclad").unwrap().clone();
+    let lent = of(ironclad.clone());
     assert_eq!(
-        said(&looks, of(ironclad.clone())),
+        said(&looks, lent),
         [Some("greatsword"), Some("tower_shield"), Some("ironclad")]
     );
+    // A lent companion is announced at ease, as its commander stands at the door.
+    assert!(lent.sheathed);
     assert_eq!(
         said(&looks, of(pack.build("mender").unwrap().clone())),
         [Some("wand"), Some("focus"), None]
@@ -95,6 +101,41 @@ fn a_lent_companion_holds_what_its_preset_says() {
     let mut own = ironclad;
     own.attributes.str_ -= 1;
     assert_eq!(said(&looks, of(own)), [Some("greatsword"), None, None]);
+}
+
+#[test]
+fn a_body_that_rests_draws_when_the_sheath_pass_says_so() {
+    let (looks, pack) = content();
+    let mut zone = zone(&pack);
+    let sheet = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 1);
+    let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
+    let kind = gm_ai::BodyKind::Companion { owner: 7 };
+    let look = |sheaths: &HashMap<EntityId, bool>| {
+        directed_look_as(&looks, &pack, &zone, id, kind, Some(sheaths))
+    };
+    let mut sheaths = HashMap::new();
+    assert!(look(&sheaths).sheathed, "not judged yet: at ease");
+    sheaths.insert(id, false);
+    assert!(!look(&sheaths).sheathed, "in a fight: drawn");
+    sheaths.insert(id, true);
+    assert!(look(&sheaths).sheathed);
+    // The pass's rule is the player's: armed from the tick it acts or is hit, for the
+    // fight lock.
+    let p = zone.player(id).unwrap();
+    let mut armed = Some(100);
+    assert!(!sheathed_now(p, &mut armed, 150, 640));
+    assert!(sheathed_now(p, &mut armed, 800, 640));
+    // A creature that does not rest is never sheathed, whatever the map says.
+    let def = pack
+        .creatures
+        .iter()
+        .position(|c| c.key == "warden")
+        .unwrap();
+    let sheet = Sheet::creature(&pack.creatures[def], &pack, 2);
+    let warden = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
+    sheaths.insert(warden, true);
+    let kind = gm_ai::BodyKind::Creature { def: def as u16 };
+    assert!(!directed_look_as(&looks, &pack, &zone, warden, kind, Some(&sheaths)).sheathed);
 }
 
 #[test]
