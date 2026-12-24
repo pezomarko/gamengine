@@ -192,6 +192,9 @@ struct Run {
     hands: Hands,
     /// The frame's time for the toolkit's own clocks (a tip's 150 ms).
     time: f32,
+    /// Everything the frames asked of the app, in order (a wear that waited its turn is
+    /// asked by a later frame than the click).
+    asked: Vec<BagAction>,
 }
 
 impl Run {
@@ -202,6 +205,7 @@ impl Run {
             keeps,
             hands: Hands::default(),
             time: 0.0,
+            asked: Vec::new(),
         }
     }
 
@@ -219,6 +223,9 @@ impl Run {
         let looks = ItemLooks::default();
         let action = bag.frame_with(&mut ui, hub, self.keeps, self.t, looks, wearer);
         ui.end();
+        if action != BagAction::None {
+            self.asked.push(action.clone());
+        }
         action
     }
 
@@ -746,17 +753,21 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     run.look(&mut bag, &hub);
     assert!(run.shows("#bag.item.sword says \"Worn\"") && run.shows("Worn."));
     assert!(run.shows("Weapon \u{b7} Worn: Main hand"));
-    // One change a second: the button rests, then is there again. What is worn is
-    // not for sale and not for the storage; it comes off.
+    // What is worn is not for sale and not for the storage; it comes off. Asked inside
+    // the zone's second, the take-off waits its turn: the cell and the lines say so, and
+    // it is sent when the second has passed, once.
     run.keeps = true;
-    assert!(run.off("bag.wear") && run.shows("#bag.wear says \"Take off\""));
+    assert!(run.on("bag.wear") && run.shows("#bag.wear says \"Take off\""));
+    assert!(run.off("bag.sell") && run.off("bag.store"));
+    run.asked.clear();
+    assert_eq!(run.click(&mut bag, "#bag.wear", &hub), BagAction::None);
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#bag.item.sword says \"Taking off...\""));
+    assert!(run.shows("Weapon \u{b7} Taking off...") && run.off("bag.wear"));
+    assert!(run.asked.is_empty(), "{:?}", run.asked);
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.look(&mut bag, &hub);
-    assert!(run.off("bag.sell") && run.off("bag.store"));
-    assert_eq!(
-        run.click(&mut bag, "#bag.wear", &hub),
-        BagAction::TakeOff { item: 1 }
-    );
+    assert_eq!(run.asked, [BagAction::TakeOff { item: 1 }]);
     // The zone's refusal is said as the zone said it, and the screen is usable again.
     assert_eq!(
         bag.worn(&hub, 1, Err("not in a fight: wait a moment".into())),
@@ -764,6 +775,7 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     );
     run.look(&mut bag, &hub);
     assert!(run.shows("Not in a fight: wait a moment"));
+    assert!(run.shows("Not in a fight: wait a moment") && run.on("bag.wear"));
     // A zone that never answers is not waited for for ever.
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.click(&mut bag, "#bag.wear", &hub);
@@ -830,6 +842,152 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     }));
     // Escape closes.
     assert_eq!(run.key(&mut bag, Key::Escape, &hub), BagAction::Close);
+}
+
+/// The zone takes one wear a session at a time and one a second (ITEMS.md 5), and a
+/// player drags faster: a helm and then a jerkin, a dagger and then a sword into the same
+/// hand. Nothing is lost and nothing is asked twice: what cannot go yet waits its turn,
+/// is shown as on its way on its cell and in its place, and is sent when the zone would
+/// take it, in the order it was asked.
+#[test]
+fn what_is_asked_faster_than_the_zone_takes_it_waits_its_turn() {
+    let hub = shop();
+    {
+        let mut shop = hub.0.borrow_mut();
+        let mut cuirass = item(9, "cuirass", &["physical -9.9%"], &BEST[..2]);
+        cuirass.place = PLACE_ARMOUR;
+        let mut helm = item(8, "helm", &["physical -3.5%"], &BEST[..2]);
+        helm.place = PLACE_HEAD;
+        shop.items.extend([cuirass, helm]);
+    }
+    let mut run = Run::new(false);
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    bag.show_equip = true;
+    run.look(&mut bag, &hub);
+    // Three drags, one after another, no time between them.
+    let first = run.drag(&mut bag, "#bag.item.helm", "#bag.place.head", &hub);
+    assert_eq!(first, BagAction::Wear { item: 8 });
+    let second = run.drag(&mut bag, "#bag.item.cuirass", "#bag.place.armour", &hub);
+    let third = run.drag(&mut bag, "#bag.item.sword", "#bag.place.weapon", &hub);
+    assert_eq!((second, third), (BagAction::None, BagAction::None));
+    // The same thing dragged again is not asked twice.
+    run.drag(&mut bag, "#bag.item.cuirass", "#bag.place.armour", &hub);
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked, [BagAction::Wear { item: 8 }], "one ask is out");
+    // Each is on its way: its cell says so, its place shows it and says so.
+    for cell in ["helm", "cuirass", "sword"] {
+        assert!(
+            run.shows(&format!("#bag.item.{cell} says \"Wearing...\"")),
+            "{cell}"
+        );
+    }
+    assert!(run.shows("#bag.place.armour says \"cuirass\""));
+    assert!(run.shows("#bag.place.weapon says \"sword\""));
+    // The zone answers the first; the hub's lists are asked again; inside the zone's
+    // second nothing more is sent.
+    hub.0.borrow_mut().items[4].worn = true;
+    hub.0.borrow_mut().items[4].worn_in = PLACE_HEAD;
+    assert_eq!(bag.worn(&hub, 8, Ok(())), None);
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked.len(), 1);
+    assert!(
+        run.shows("#bag.item.helm says \"Worn\"")
+            && !run.shows("#bag.item.helm says \"Wearing...\"")
+    );
+    // The second passes: the next goes, and only it.
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[1..], [BagAction::Wear { item: 9 }]);
+    // The zone calls it too soon all the same (its clock, not ours): it goes again by
+    // itself after the second, and nothing is said of it.
+    let too_soon = Err("one thing at a time: try again in a moment".to_string());
+    assert_eq!(bag.worn(&hub, 9, too_soon), None);
+    run.look(&mut bag, &hub);
+    assert!(
+        !run.shows("One thing at a time") && run.shows("#bag.item.cuirass says \"Wearing...\"")
+    );
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[2..], [BagAction::Wear { item: 9 }]);
+    // A refusal of the thing itself is said at that thing: it is picked, and the lines
+    // under the grid are its; the line goes on with the next.
+    assert_eq!(
+        bag.worn(&hub, 9, Err("not in a fight: wait a moment".into())),
+        None
+    );
+    run.look(&mut bag, &hub);
+    assert!(run.shows("#bag.item.cuirass picked") && run.shows("Not in a fight: wait a moment"));
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked[3..], [BagAction::Wear { item: 1 }]);
+    assert_eq!(bag.worn(&hub, 1, Ok(())), None);
+    // Nothing is left to send.
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked.len(), 4);
+
+    // What is not sent yet is dropped when the body dies or the page is left.
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    run.asked.clear();
+    run.click(&mut bag, "#bag.item.sword.2", &hub);
+    assert_eq!(
+        run.click(&mut bag, "#bag.wear", &hub),
+        BagAction::Wear { item: 2 }
+    );
+    run.click(&mut bag, "#bag.item.cuirass", &hub);
+    assert_eq!(run.click(&mut bag, "#bag.wear", &hub), BagAction::None);
+    bag.drop_unsent();
+    assert_eq!(bag.worn(&hub, 2, Ok(())), None);
+    run.pass(ZONE_GAP + Duration::from_millis(1));
+    run.look(&mut bag, &hub);
+    assert_eq!(run.asked, [BagAction::Wear { item: 2 }]);
+
+    // The bar the same way: arranged twice while the hub has not answered the first, the
+    // hub is told the last arrangement, once.
+    let hub = shop();
+    hub.0.borrow_mut().items.push(kit());
+    hub.0.borrow_mut().bar = vec![None; 4];
+    let mut bag = Bag::inventory(&hub, S, ME, run.t);
+    run.look(&mut bag, &hub);
+    hub.0.borrow_mut().hold = true;
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.8", &hub);
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.9", &hub);
+    run.drag(&mut bag, "#bag.item.kit", "#bag.quick.0", &hub);
+    run.look(&mut bag, &hub);
+    assert!(
+        run.shows("#bag.quick.0 says \"Bandage\""),
+        "shown before the hub has answered"
+    );
+    let held: Vec<_> = hub.0.borrow_mut().held.drain(..).collect();
+    hub.0.borrow_mut().hold = false;
+    for (filler, answer) in held {
+        filler.fill(answer);
+    }
+    run.look(&mut bag, &hub);
+    run.look(&mut bag, &hub);
+    let set: Vec<PlayerEcon> = hub
+        .0
+        .borrow()
+        .asked
+        .iter()
+        .filter(|op| matches!(op, PlayerEcon::SetBar { .. }))
+        .cloned()
+        .collect();
+    let cells = |at: usize| {
+        let mut cells = vec![None; 4];
+        cells[at] = Some("kit".to_string());
+        PlayerEcon::SetBar { cells }
+    };
+    assert_eq!(
+        set,
+        [cells(1), cells(3)],
+        "the first, then the last; never the one between"
+    );
+    assert_eq!(
+        hub.0.borrow().bar,
+        vec![None, None, None, Some("kit".to_string())]
+    );
 }
 
 /// The keyboard reaches the inventory (mockup 15): Tab to the grid, the arrows move the

@@ -97,6 +97,10 @@ impl Bag {
                 Err(why) => say(W::UiInventoryLateNo, &[("why", (&why).into())]),
             });
         }
+        // Too soon for the zone, and nothing else: it goes again by itself.
+        if self.wear_answered(&result) {
+            return None;
+        }
         // What the lists say until they are asked again is how it was: worn then, it
         // was taken off.
         let was_worn = self
@@ -107,7 +111,16 @@ impl Bag {
         match (result, was_worn) {
             (Ok(()), true) => self.say(w(W::UiInventoryTakenOff), false),
             (Ok(()), false) => self.say(w(W::SaidWearDoneText), false),
-            (Err(why), _) => self.say(goods::heard(&why), true),
+            (Err(why), _) => {
+                // A refusal is said at the thing it concerns: that thing is picked, and
+                // the lines under the grid are its.
+                let at = self
+                    .items
+                    .as_ref()
+                    .and_then(|l| l.iter().position(|i| i.id == item));
+                self.picked = at.unwrap_or(self.picked);
+                self.say(goods::heard(&why), true);
+            }
         }
         self.refresh(hub);
         None
@@ -158,7 +171,8 @@ impl Bag {
                 }
                 (Ask::Read(list), Ok(_)) => self.old[list as usize] = true,
                 (Ask::Bar, Ok(PlayerResponse::Econ(PlayerEconReply::Bar(cells)))) => {
-                    if serial >= self.bar_filled {
+                    // (Cells arranged since and not sent yet are what is shown.)
+                    if serial >= self.bar_filled && self.bar_wanted.is_none() {
                         self.bar_filled = serial;
                         self.bar = Some(cells);
                     }

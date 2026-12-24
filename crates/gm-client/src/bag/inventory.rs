@@ -66,9 +66,7 @@ impl Bag {
         if self.show_grid && old_w > 0.0 && old_w + between + (PACK_W + DOCK) * s > fw {
             self.show_grid = false;
         }
-        let may_change = self.ready() && self.wearing.free(self.now);
         let picked = items.get(self.picked).cloned();
-        let worn = picked.as_ref().is_some_and(|i| i.worn);
         let style = self.hands.style;
         let tips = |t: &SlotThing| {
             items
@@ -80,7 +78,7 @@ impl Bag {
         let mut pack_rect = None;
         let mut events = PackEvents::default();
         if self.show_grid {
-            let things: Vec<SlotThing> = items.iter().map(|i| looks.slot(i)).collect();
+            let things: Vec<SlotThing> = items.iter().map(|i| self.cell(i, looks)).collect();
             let pack = Pack {
                 things: &things,
                 items: &items,
@@ -88,15 +86,18 @@ impl Bag {
                 detail: self.detail_of(picked.as_ref(), &items, looks),
                 quick: self.bar_things(&items, looks),
                 hands: self.hands,
-                acts: self.acts(picked.as_ref(), keeps_stall, may_change),
+                acts: self.acts(picked.as_ref(), keeps_stall),
             };
             let (rect, said) = pack.frame(ui, self.coin);
             pack_rect = Some(rect);
             events = said;
         }
         let old = self.old_panels(ui, pack_rect, old_w, between);
+        let may_take_off = picked
+            .as_ref()
+            .is_some_and(|i| i.worn && self.may_not_want(i).is_none());
         let equip = match self.show_equip {
-            true => self.equip_panel(ui, &old, &items, looks, wearer, &tips, may_change && worn),
+            true => self.equip_panel(ui, &old, &items, looks, wearer, &tips, may_take_off),
             false => EquipEvents {
                 dropped_on: Vec::new(),
                 take_off: false,
@@ -160,6 +161,17 @@ impl Bag {
         }
     }
 
+    /// An item's cell in the grid: marked, and said to be on its way, while a wear or a
+    /// take-off of it waits for the zone.
+    fn cell(&self, item: &ItemSummary, looks: ItemLooks<'_>) -> SlotThing {
+        let mut thing = looks.slot(item);
+        if let Some(want) = self.wants.of(item.id) {
+            thing.mark = Some(SlotMark::New);
+            thing.said = format!("{}  {}", thing.said, want.words());
+        }
+        thing
+    }
+
     /// What the lines under the grid say: the picked thing, or that there is none.
     fn detail_of(
         &self,
@@ -178,6 +190,9 @@ impl Bag {
         };
         let on_bar = self.bar_cell(item);
         let sits = match (item.worn, on_bar) {
+            _ if self.wants.of(item.id).is_some() => {
+                self.wants.of(item.id).map_or("", Want::words).to_string()
+            }
             (true, _) => say(
                 W::UiInventorySitsWorn,
                 &[("slot", slot_name(item.worn_in).into())],
@@ -239,7 +254,7 @@ impl Bag {
     /// is worn comes off whatever it is; what is not must have a place to go and fit
     /// these hands (ITEMS.md 2: the hub said so); what is worn is not for sale or for
     /// the storage, and there must be a stall to sell at.
-    fn acts(&self, picked: Option<&ItemSummary>, keeps_stall: bool, may_change: bool) -> [Act; 4] {
+    fn acts(&self, picked: Option<&ItemSummary>, keeps_stall: bool) -> [Act; 4] {
         let worn = picked.is_some_and(|i| i.worn);
         let wear = match worn {
             true => w(W::UiGearTakeOff),
@@ -267,17 +282,17 @@ impl Bag {
             (false, PLACE_NONE) => Some(w(W::UiInventoryUsePart).to_string()),
             (false, _) => Some(named(W::UiInventoryUseWorn)),
         };
+        // (A wear waits its turn for the zone, `wants.rs`: the button is off only for the
+        // thing that is on its way already.)
+        let may_not = || self.may_not_want(item).map(str::to_string);
         acts[WEAR].off = if worn {
-            held.clone()
-                .or_else(|| (!may_change).then(|| w(W::UiInventoryWhyWait).to_string()))
+            may_not()
         } else if item.cap > 0 {
             Some(named(W::UiInventoryWearSupplies))
         } else if item.place == PLACE_NONE {
             Some(w(W::UiInventoryWearPart).to_string())
         } else {
-            fit(item, self.hands.style)
-                .or_else(|| held.clone())
-                .or_else(|| (!may_change).then(|| w(W::UiInventoryWhyWait).to_string()))
+            fit(item, self.hands.style).or_else(may_not)
         };
         acts[SELL].off = worn_first
             .clone()
@@ -364,6 +379,13 @@ impl Bag {
                         }),
                         (None, false) => None,
                     };
+                    // (2026-12-24) What is on its way into this place is shown in it
+                    // before the zone has answered, and said to be on its way; so is
+                    // what is on its way out of it.
+                    let coming = self.wanted_in(code, items);
+                    let going = worn_in(code).and_then(|i| self.wants.of(i.id));
+                    let thing = coming.map(|i| looks.thing(i)).or(thing);
+                    let on_its_way = coming.and_then(|i| self.wants.of(i.id)).or(going);
                     dropped_on.push((
                         code,
                         ui.drop_slot(
@@ -376,6 +398,9 @@ impl Bag {
                     ));
                     if ghost {
                         ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, "both hands");
+                    }
+                    if let Some(want) = on_its_way {
+                        ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, want.words());
                     }
                 }
             }
@@ -491,7 +516,7 @@ impl Bag {
         }
         let picked = items.get(self.picked).cloned();
         let worn = picked.as_ref().is_some_and(|i| i.worn);
-        self.set_bar(hub, items, &events);
+        self.set_bar(items, &events);
         if equip.close {
             self.show_equip = false;
         }
@@ -517,11 +542,7 @@ impl Bag {
         if events.entered
             && let Some(item) = &picked
         {
-            let acts = self.acts(
-                Some(item),
-                false,
-                self.ready() && self.wearing.free(self.now),
-            );
+            let acts = self.acts(Some(item), false);
             used |= item.cap > 0 && acts[USE].off.is_none();
             change |= item.cap == 0 && !worn && acts[WEAR].off.is_none();
         }
@@ -547,27 +568,34 @@ impl Bag {
             self.notice.clear();
             self.read(hub, List::Storage);
         }
-        if let Some(action) = self.dropped(items, &events, &equip) {
-            return action;
+        // A wear or a take-off, by a button or by a drop, takes its turn for the zone
+        // (`wants.rs`); so does the bar for the hub.
+        if (change || equip.take_off)
+            && let Some(item) = &picked
+        {
+            let want = match worn {
+                true => Want::TakeOff { item: item.id },
+                false => Want::Wear {
+                    item: item.id,
+                    place: None,
+                },
+            };
+            self.want(want, items);
         }
-        match (change || equip.take_off, picked) {
-            (true, Some(item)) => {
-                self.wearing.begin(item.id, self.now);
-                self.notice.clear();
-                if worn {
-                    BagAction::TakeOff { item: item.id }
-                } else {
-                    BagAction::Wear { item: item.id }
-                }
-            }
-            _ => BagAction::None,
+        self.dropped(items, &events, &equip);
+        // Another page: what is not sent yet is not wanted any more.
+        if self.page != Page::Inventory {
+            self.drop_unsent();
+            return BagAction::None;
         }
+        self.send_bar(hub);
+        self.send_next(items).unwrap_or(BagAction::None)
     }
 
     /// The bar set by a drag (LOOK.md 3.2, ITEMS.md 4): a stack dragged from the grid onto
     /// a cell sets it, a cell dragged into the grid empties it, a cell dragged onto
     /// another swaps them.
-    fn set_bar(&mut self, hub: &dyn HubApi, items: &[ItemSummary], events: &PackEvents) {
+    fn set_bar(&mut self, items: &[ItemSummary], events: &PackEvents) {
         let mut arranged: Vec<Option<String>> = self.bar.clone().unwrap_or_default();
         arranged.resize(gm_core::sim::BAR_CELLS, None);
         // The cell a thing was dragged out of: the one its kind sits on; a stack that ran
@@ -611,33 +639,23 @@ impl Bag {
             arranged[k] = None;
             changed = true;
         }
-        if changed && self.ready() {
+        // Shown at once; the hub is told when it would take it (`send_bar`), and of the
+        // last arrangement only.
+        if changed {
             self.bar = Some(arranged.clone());
-            self.ask(
-                hub,
-                Ask::Change(w(W::UiInventoryBarSet)),
-                PlayerEcon::SetBar { cells: arranged },
-            );
+            self.bar_wanted = Some(arranged);
             self.notice.clear();
         }
     }
 
-    /// Drops do what the buttons do, through the same gate: an unworn thing onto its
+    /// Drops do what the buttons do, through the same line: an unworn thing onto its
     /// place wears it; a worn thing dragged into the grid comes off. A thing dropped on a
     /// slot must be for that slot (a cuirass on the weapon slot is nothing; the zone
     /// would refuse it, and the screen does not ask). The left hand takes what goes
     /// there by nature (a shield) and what may go there beside the right hand's (a
     /// one-handed weapon, `off`).
-    fn dropped(
-        &mut self,
-        items: &[ItemSummary],
-        events: &PackEvents,
-        equip: &EquipEvents,
-    ) -> Option<BagAction> {
-        let may_change = self.ready() && self.wearing.free(self.now);
+    fn dropped(&mut self, items: &[ItemSummary], events: &PackEvents, equip: &EquipEvents) {
         let for_place = |i: &ItemSummary, code: u8| i.place == code || (code == PLACE_OFF && i.off);
-        let mut dropped_to_wear: Option<(ItemSummary, u8)> = None;
-        let mut refused: Option<String> = None;
         for (code, dropped) in &equip.dropped_on {
             let Some((from, id)) = dropped else { continue };
             if from != "items" {
@@ -649,38 +667,26 @@ impl Bag {
             // A weapon dropped on a hand that is not for it says why (EQUIPMENT.md 2): a
             // drop that is silently nothing reads as "can't equip".
             if !i.fits {
-                refused = fit(i, self.hands.style);
-            } else if !i.worn && for_place(i, *code) && dropped_to_wear.is_none() {
-                dropped_to_wear = Some((i.clone(), *code));
+                if let Some(why) = fit(i, self.hands.style) {
+                    self.picked = items
+                        .iter()
+                        .position(|x| x.id == i.id)
+                        .unwrap_or(self.picked);
+                    self.say(why, true);
+                }
+            } else if !i.worn && for_place(i, *code) {
+                let place = Some(*code).filter(|code| *code != i.place);
+                self.want(Want::Wear { item: i.id, place }, items);
             }
         }
-        if let Some(why) = refused {
-            self.say(why, true);
-        }
-        let dropped_to_take_off = events
+        let taken_off = events
             .dropped_in_grid
             .as_ref()
             .filter(|(from, _)| PLACE_NAMES.contains(&from.as_str()))
             .and_then(|(_, id)| items.iter().find(|i| i.id == *id))
-            .filter(|i| i.worn)
-            .cloned();
-        if may_change && let Some((item, place)) = dropped_to_wear {
-            self.wearing.begin(item.id, self.now);
-            self.notice.clear();
-            return Some(if place == item.place {
-                BagAction::Wear { item: item.id }
-            } else {
-                BagAction::WearIn {
-                    item: item.id,
-                    place,
-                }
-            });
+            .filter(|i| i.worn);
+        if let Some(item) = taken_off {
+            self.want(Want::TakeOff { item: item.id }, items);
         }
-        if may_change && let Some(item) = dropped_to_take_off {
-            self.wearing.begin(item.id, self.now);
-            self.notice.clear();
-            return Some(BagAction::TakeOff { item: item.id });
-        }
-        None
     }
 }

@@ -1011,6 +1011,11 @@ impl App {
                 (class, ribbon)
             })
             .unwrap_or_default();
+        let alive = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_none_or(|c| c.own_alive);
         let hands = crate::bag::Hands {
             style: self.style(),
             platform: self.input.platform(),
@@ -1038,6 +1043,10 @@ impl App {
                 stats: &stats,
                 hands,
             };
+            // What a dead body still wanted to put on is not wanted any more.
+            if !alive {
+                bag.drop_unsent();
+            }
             actions.bag = bag.frame_with(ui, hub, keeps_stall, Instant::now(), looks, wearer);
         }
     }
