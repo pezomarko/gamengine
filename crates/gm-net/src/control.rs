@@ -1054,6 +1054,11 @@ pub enum FromZone {
     /// back before their time: once, and again when it changes; `None` when they stand
     /// there, nobody is coming after all, or this body has left the room.
     Returning(Option<Returning>),
+    // v44 (START.md 3.2, the rite).
+    /// The hub has not answered a `Bind` yet, and may have performed the rite: nothing can
+    /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
+    /// was done, or a line of the zone when it was not.
+    RiteLate,
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1484,6 +1489,7 @@ mod tests {
             })),
             FromZone::Rite(Err("the Warden still stands".into())),
             FromZone::Bound { form: None },
+            FromZone::RiteLate,
             FromZone::Part(Some(TakingPart {
                 key: "gate".into(),
                 part: 131,

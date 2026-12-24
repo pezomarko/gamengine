@@ -2150,7 +2150,6 @@ late_once = "It wakes once, and what it becomes is for good."
 wake = "Wake it"
 wake_prompt = "Wake your Essence"
 # What the altar says instead of a card, and the banner once it is done.
-not_ready = "The Rite is the end of the journey. Finish {stage} first."
 no_weapon = "Nothing you carry can hold an Essence. Bring a weapon that can."
 done_over = "You are bound · Signature unlocked"
 done_late = "Signature unlocked"
@@ -3097,7 +3096,7 @@ text = "That weapon is up for sale at your stall. Take it back first."
 [said.rite_done]
 text = "You are bound already."
 [said.rite_not_ready]
-text = "You are not ready for the Rite. Finish {stage} first."      # a stage before the Rite is not passed (the Warden has rite_warden_stands)
+text = "The Rite is the end of the journey. Finish {stage} first."  # a stage before the Rite is not passed (the Warden has rite_warden_stands); the altar's word and the client's (gm-words order.rs)
 [said.rite_build_changed]
 text = "Your build changed since the altar showed it. Look at the altar again."
 [said.rite_build_bought]
@@ -3111,7 +3110,7 @@ text = "Your Essence is awake already. Bind without choosing a weapon."
 [said.rite_no_card]
 text = "Look at the altar before you bind."                       # a Bind no card came before (a client never sends one)
 [said.rite_late]
-text = "No answer yet. You are told when the Rite is done."        # the answer to a Bind is late; it is still waited for
+text = "No answer yet. You are told when the Rite is done."        # the answer to a Bind is late (FromZone::RiteLate); it is still waited for
 [said.rite_late_refused]
 text = "The Rite was not performed."                              # the late answer was a refusal; its own sentence follows
 [said.rite_no_answer]

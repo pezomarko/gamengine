@@ -401,7 +401,7 @@ async fn the_rite_needs_the_six_stages() {
     assert_eq!(form.form, "break_armor");
     assert_eq!(
         said(bind(&town, p.id, None, seq).await),
-        "You are not ready for the Rite. Finish Arrival first."
+        "The Rite is the end of the journey. Finish Arrival first."
     );
     // Each of the six missing in its turn, the others passed: the missing one is named.
     for (at, missing) in SIX.iter().enumerate() {
@@ -413,11 +413,8 @@ async fn the_rite_needs_the_six_stages() {
         if *missing == WARDEN {
             assert_eq!(why, WARDEN_STANDS);
         } else {
-            let name = &stand.content.stages[at].name;
-            assert_eq!(
-                why,
-                format!("You are not ready for the Rite. Finish {name} first.")
-            );
+            let stage = &stand.content.stages[at].key;
+            assert_eq!(why, gm_words::order::rite_waits(stage));
         }
         assert_eq!(why, said(bind(&town, p.id, None, seq).await));
     }
@@ -425,7 +422,7 @@ async fn the_rite_needs_the_six_stages() {
     passes(&stand, p.id, &["arrival", "yard", "hall", WARDEN]).await;
     assert_eq!(
         said(bind(&town, p.id, None, seq).await),
-        "You are not ready for the Rite. Finish The Gate first."
+        "The Rite is the end of the journey. Finish the Gate first."
     );
     assert_eq!(books(&stand, p.id).await, (None, None, None, 0));
     assert!(logged(&stand, "rite").await.is_empty());

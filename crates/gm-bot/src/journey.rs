@@ -34,6 +34,9 @@ const TAKEN: f32 = 240.0;
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
+/// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
+/// is late (`FromZone::RiteLate`), and then the wait begins again.
+const BIND_S: u32 = 15;
 /// The altar is asked for its card this often at most, this far apart, when it refuses
 /// (a blow dealt or taken within ten seconds is "not during a fight").
 const ALTAR_ASKS: u8 = 6;
@@ -444,6 +447,9 @@ impl Newcomer {
             FromZone::Worn(worn) => self.on_locked(worn.locked),
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::Rite(answer) => self.on_card(answer),
+            FromZone::RiteLate if matches!(self.step, Step::Bind(_)) => {
+                self.step = Step::Bind(self.tick);
+            }
             FromZone::Bound { form } => {
                 self.report.form = form
                     .and_then(|f| pack.abilities.get(f as usize))
@@ -679,7 +685,11 @@ impl Newcomer {
                 self.say.push(FromClient::Practice(PracticeAsk::End));
                 self.step = Step::End(self.tick);
             }
-            Step::Card(since) | Step::Bind(since) if self.waited(since, ANSWER_S) => {
+            Step::Card(since) if self.waited(since, ANSWER_S) => {
+                self.report.rite = nobody();
+                self.step = Step::Done;
+            }
+            Step::Bind(since) if self.waited(since, BIND_S) => {
                 self.report.rite = nobody();
                 self.step = Step::Done;
             }

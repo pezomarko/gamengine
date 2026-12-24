@@ -760,7 +760,7 @@ fn rounds_kept(rounds: &[(u16, u8)], p: &mut gm_core::sim::Player) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use gm_core::build::locked;
     use gm_core::vocab::Mode;
@@ -777,10 +777,15 @@ mod tests {
 
     /// A wild zone of the test room under the town's name, with the shipped content, no
     /// hub behind it and nobody connected: a rack at its first spawn, a sparring master
-    /// of the trial `yard` beside it, and (`ground`) all of it a practice ground. In it a
+    /// of the trial `yard` and an altar beside it, and (`ground`) all of it a practice ground. In it a
     /// body of `body` in `mode` with a hub's slot that wears `weapon`, the ladder's cells
     /// unearned, 29 balls carried.
-    fn a_yard(ground: bool, body: &str, mode: Mode, weapon: &str) -> (Run, EntityId) {
+    pub(in crate::zone) fn a_yard(
+        ground: bool,
+        body: &str,
+        mode: Mode,
+        weapon: &str,
+    ) -> (Run, EntityId) {
         let mut world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room");
         let spawn = world.spawns[0];
         world.name = "town".into();
@@ -788,6 +793,7 @@ mod tests {
             origin: spawn.origin,
             family: String::new(),
         }];
+        world.altars = vec![spawn.origin];
         world.areas = vec![gm_bsp::Area {
             key: "yard".into(),
             practice: ground,

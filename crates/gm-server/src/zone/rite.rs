@@ -30,14 +30,13 @@ use super::*;
 use crate::hub_link::BindAnswer;
 
 impl Run {
-    /// Who may ask an altar for anything, and of whom: a hub's character, alive and in
+    /// Who may ask an altar for anything, and as whom: a hub's character, alive and in
     /// person, within reach of a `gm_altar` (the stall's rule), out of the fight lock,
-    /// and neither it nor its squad on an engaged encounter's ledger. `Err`: the words
-    /// for the player.
-    fn at_altar(&self, id: EntityId) -> Result<(Arc<HubLink>, CharacterId), &'static str> {
-        let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&id)) else {
-            return Err(w(W::SaidNotNowText));
-        };
+    /// neither it nor its squad on an engaged encounter's ledger, and with its own things
+    /// in its hands (a map may put an altar on its practice ground, and the card is of the
+    /// weapon it carries). `Err`: the words for the player.
+    fn at_altar(&self, id: EntityId) -> Result<CharacterId, &'static str> {
+        let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotNowText))?;
         let p = self
             .zone
             .player(id)
@@ -62,7 +61,16 @@ impl Run {
         if self.director.engaged(id) {
             return Err(w(W::SaidBuildFightGoesOnText));
         }
-        Ok((link, slot.character))
+        if slot.lent() {
+            return Err(w(W::SaidPracticeWearText));
+        }
+        Ok(slot.character)
+    }
+
+    /// The same, with the hub to ask.
+    fn may_ask(&self, id: EntityId) -> Result<(Arc<HubLink>, CharacterId), &'static str> {
+        let link = self.cfg.hub.clone().ok_or(w(W::SaidNotNowText))?;
+        Ok((link, self.at_altar(id)?))
     }
 
     /// `ClientEvent::Altar`: the card is asked of the hub. Looking changes nothing and
@@ -70,7 +78,7 @@ impl Run {
     /// asks a second, `net.rs`); an answer that does not come in the zone's patience is
     /// said so and dropped.
     pub(super) fn on_altar(&mut self, id: EntityId) {
-        let asked = self.at_altar(id);
+        let asked = self.may_ask(id);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -145,7 +153,7 @@ impl Run {
     /// `ClientEvent::Bind`: the rite is asked of the hub, for the build of the card this
     /// body was last shown.
     pub(super) fn on_bind(&mut self, id: EntityId, item: Option<i64>) {
-        let asked = self.at_altar(id);
+        let asked = self.may_ask(id);
         let shown = self.hub_slots.get(&id).and_then(|slot| slot.rite_card);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
@@ -193,10 +201,11 @@ impl Run {
     }
 
     /// `ClientEvent::RiteLate`: the zone's patience with the hub is over. The player is
-    /// told; the gates stay shut until the answer is in (`on_rite_bound`).
+    /// told, and not as a refusal: the rite may be done. The gates stay shut until the
+    /// answer is in (`on_rite_bound`).
     pub(super) fn on_rite_late(&mut self, id: EntityId) {
         if let Some(s) = self.sessions.get(&id) {
-            s.send_control(FromZone::Rite(Err(w(W::SaidRiteLateText).into())));
+            s.send_control(FromZone::RiteLate);
         }
     }
 
@@ -282,5 +291,73 @@ impl Run {
                 })
                 .await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::zone::practice::tests::a_yard;
+    use gm_core::sim::HitKind;
+    use gm_core::vocab::Mode;
+
+    /// The moment is the zone's to see, and each wrong one has its sentence: away from the
+    /// altar, down, on the way to another zone, a blow dealt or taken within the fight lock, a
+    /// fight that goes on (its own, long after its last blow), a weapon of the rack in the
+    /// hand. And the right one is right again as soon as nothing is wrong.
+    #[tokio::test]
+    async fn an_altar_answers_in_words_at_every_wrong_moment() {
+        let (mut run, id) = a_yard(true, "soldier", Mode::Action, "sword");
+        assert_eq!(run.at_altar(id), Ok(7));
+        let wrong = |run: &Run, why| assert_eq!(run.at_altar(id), Err(w(why)));
+
+        let here = run.zone.player(id).unwrap().mover.mv.origin;
+        run.zone.player_mut(id).unwrap().mover.mv.origin = here + Vec3::Y * 400.0;
+        wrong(&run, W::SaidRiteFarText);
+        run.zone.player_mut(id).unwrap().mover.mv.origin = here;
+
+        run.zone.player_mut(id).unwrap().alive = false;
+        wrong(&run, W::SaidNotNowText);
+        run.zone.player_mut(id).unwrap().alive = true;
+        run.zone.set_ghost(id, true);
+        wrong(&run, W::SaidNotNowText);
+        run.zone.set_ghost(id, false);
+        // Nobody of the hub's: a body without a character.
+        assert_eq!(run.at_altar(id + 1000), Err(w(W::SaidNotNowText)));
+
+        let lock = run.cfg.gear_after_fight.as_millis() as u32;
+        let lock = run.zone.rate.ms_to_ticks(lock);
+        run.zone.tick = 10 * lock;
+        run.zone.player_mut(id).unwrap().fought_at = Some(9 * lock + 1);
+        wrong(&run, W::SaidNotInFightText);
+        run.zone.player_mut(id).unwrap().fought_at = Some(9 * lock);
+        assert_eq!(run.at_altar(id), Ok(7));
+
+        // A rack's weapon in the hand; without one the practice is no hindrance.
+        let ask = |weapon: &str| control::PracticeAsk::Take {
+            weapon: weapon.into(),
+            off: String::new(),
+        };
+        run.on_practice(id, ask("greatsword"));
+        assert!(run.hub_slots[&id].lent());
+        wrong(&run, W::SaidPracticeWearText);
+        run.on_practice(id, control::PracticeAsk::End);
+        assert_eq!(run.at_altar(id), Ok(7));
+
+        // It strikes the master, and the fight is on until one of them has it.
+        let (master, _) = run.director.creatures_of(&run.zone, "yard#2")[0];
+        let hit = ZoneEvent::Hit {
+            attacker: id,
+            target: master,
+            amount: 5,
+            kind: HitKind::Melee,
+            absorbed: 0,
+            at: Vec3::ZERO,
+            matchup: None,
+        };
+        run.director
+            .post_step(&mut run.zone, &run.world.bsp, &[hit]);
+        assert!(run.director.engaged(id));
+        wrong(&run, W::SaidBuildFightGoesOnText);
     }
 }

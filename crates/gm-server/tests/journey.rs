@@ -608,7 +608,6 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
 const FAR: &str = "Walk up to the altar first.";
 const NO_CARD: &str = "Look at the altar before you bind.";
 const ONE_AT_A_TIME: &str = "One thing at a time. Try again in a moment.";
-const LATE: &str = "No answer yet. You are told when the Rite is done.";
 const DONE: &str = "You are bound already.";
 
 /// A Soldier that has passed the six stages before the rite (as their zones would have
@@ -737,6 +736,7 @@ fn of_the_rite(m: FromZone) -> Option<FromZone> {
     matches!(
         m,
         FromZone::Rite(_)
+            | FromZone::RiteLate
             | FromZone::Bound { .. }
             | FromZone::Journey(_)
             | FromZone::Worn(_)
@@ -891,7 +891,7 @@ async fn a_bind_whose_answer_is_late_is_still_the_rite() {
     wire.say(FromClient::Bind { item: None }).await;
     assert_eq!(
         wire.next("the word that it is late", of_the_rite).await,
-        FromZone::Rite(Err(LATE.into()))
+        FromZone::RiteLate
     );
     // Nothing else is asked for the character until the answer is in.
     wire.say(FromClient::Altar).await;

@@ -89,10 +89,19 @@ impl App {
         let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
         let stage = pack
             .and_then(|pack| pack.current_stage(self.passed()))
-            .map(|(_, s)| find("stage", &s.key, "name").unwrap_or(&s.name))
-            .map(gm_words::in_sentence)
-            .unwrap_or_default();
-        say(W::RiteNotReady, &[("stage", stage.as_str().into())])
+            .map_or(gm_net::control::WARDEN, |(_, s)| s.key.as_str());
+        gm_words::order::rite_waits(stage)
+    }
+
+    /// `FromZone::RiteLate`: the hub is slow and may have performed the rite. The card goes
+    /// (its "Not yet" would promise what nobody can keep now), a line says that the word is
+    /// still to come, and `Bound` raises its banner as ever.
+    pub(in crate::app) fn on_rite_late(&mut self) {
+        if let Some((card, _)) = self.screens.cards.rite() {
+            self.screens.notices.answer(card);
+            self.screens.cards.forget(card);
+        }
+        self.toast("rite", Tone::Plain, w(W::SaidRiteLateText));
     }
 
     fn rite_facts(&self, card: &RiteCard) -> Option<rite::Facts> {
@@ -154,11 +163,9 @@ impl App {
         if cell != opens::SIGNATURE {
             return;
         }
-        // (No rite was performed: the Warden's fall woke it, as it does until the rite is an
-        // act. The banner says the skill and nothing of being bound.)
-        let performed = self.screens.moments.bound.take();
-        let bound = performed.is_some();
-        let (form, weapon) = performed.unwrap_or_default();
+        // (Nothing here: the word of a rite whose answer was lost, read by the zone since. The
+        // weapon it woke in is not known then.)
+        let (form, weapon) = self.screens.moments.bound.take().unwrap_or_default();
         let manifest = self.content.manifest.as_ref();
         let icon = |key: &str| manifest.and_then(|m| m.ability(key)?.icon.clone());
         let Some(o) = &self.online else { return };
@@ -167,7 +174,7 @@ impl App {
         };
         let facts = unlock::Facts::of(cell, ability.or(form), pack, &c.sheet.kit, icon);
         let Some(mut facts) = facts else { return };
-        let late = !bound || self.screens.moments.late;
+        let late = self.screens.moments.late;
         facts.over = w(if late {
             W::RiteDoneLate
         } else {
@@ -175,7 +182,7 @@ impl App {
         })
         .to_string();
         let mut done = String::new();
-        if ability.is_none() && bound {
+        if ability.is_none() && !weapon.is_empty() {
             facts.action = None;
             done = say(W::RiteDoneElsewhere, &[("item", weapon.as_str().into())]);
         }

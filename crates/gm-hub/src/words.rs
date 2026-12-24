@@ -6,7 +6,6 @@
 use gm_core::build::{Build, BuildError, ContentPack};
 use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault, NameFault};
 use gm_hub_proto::protocol::HubError;
-use gm_net::control::WARDEN;
 use gm_words::{W, say, w};
 
 use crate::rite::Refused;
@@ -63,17 +62,13 @@ pub const RITE_IS_AN_ACT: &str = "the rite is performed at an altar, not reporte
 
 /// Why the rite was not performed (START.md 3.2), as the player reads it, from the
 /// words table: `None` for what is no sentence of the rite's (the character plays
-/// elsewhere by now; a fault of the hub's own). A stage is named as the pack names it.
+/// elsewhere by now; a fault of the hub's own).
 pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
     Some(match why {
         Refused::Elsewhere | Refused::Other(_) => return None,
-        // The commonest way to be early has its own sentence.
-        Refused::Stage(trial) if trial == WARDEN => w(W::SaidRiteWardenStandsText).into(),
         Refused::Stage(trial) => {
-            let stage = pack
-                .stage_of(trial)
-                .map_or(trial.as_str(), |(_, stage)| stage.name.as_str());
-            say(W::SaidRiteNotReadyText, &[("stage", stage.into())])
+            let stage = pack.stage_of(trial);
+            gm_words::order::rite_waits(stage.map_or(trial, |(_, stage)| &stage.key))
         }
         Refused::BuildChanged => w(W::SaidRiteBuildChangedText).into(),
         Refused::Bought => w(W::SaidRiteBuildBoughtText).into(),
