@@ -1554,3 +1554,108 @@ fn tidy_fails_bone_words_on_paper() {
     skinned(&mut canvas, &mut state, true);
     tidy(&canvas, &state, 620.0);
 }
+
+/// The kit's second asks (the menus' builder): a row with its key at the right, a button
+/// with its key after its words, a chip, a slider that says its value as a player reads
+/// it, on both grounds and held to contrast by `tidy`.
+#[test]
+fn rows_caps_chips_and_a_slider_that_says_its_value() {
+    for paper in [false, true] {
+        let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+        let mut state = UiState::default();
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "asks", 620.0);
+        let s = ui.scale;
+        let frame = Rect::centred(ui.size(), 400.0 * s, 200.0 * s);
+        let inner = if paper {
+            ui.paper(frame)
+        } else {
+            let mut tab = 0;
+            ui.window(&id!("t.win"), frame, (Style::Head, "Menu"), &[], &mut tab)
+                .inner
+        };
+        let mut col = Column::new(inner, 6.0 * s);
+        let row = col.take(19.0 * s);
+        ui.button_row(&id!("t.settings"), row, "Settings", Some("O"), None);
+        let line = Row::new(col.take(30.0 * s), 8.0 * s).split(2);
+        ui.button_key(&id!("t.close"), line[0], "Close", "Esc", None);
+        ui.button_lead_key(&id!("t.go"), line[1], "Go", "Enter", None);
+        let at = col.take(13.0 * s);
+        let w = ui.chip(at.x, at.y, "Regen", true);
+        ui.chip(at.x + w + 4.0 * s, at.y, "Bleeding", false);
+        let mut volume = 0.7;
+        let slide = col.take(26.0 * s);
+        ui.slider_said(
+            id!("t.volume"),
+            slide,
+            "Volume",
+            &mut volume,
+            (0.0, 1.0),
+            "70%",
+        );
+        let mut picked = 1;
+        let seg = col.take(19.0 * s);
+        ui.segmented(
+            &id!("t.style"),
+            seg,
+            &[("action", "Action"), ("classic", "Classic")],
+            &mut picked,
+        );
+        ui.end();
+        // The row's words are at its left and its cap at its right.
+        let words = canvas.texts.iter().find(|t| t.2 == "Settings").unwrap();
+        assert_eq!(words.0, row.x + 8.0 * s);
+        let cap = state.seen.iter().find(|x| x.text == "O").expect("the cap");
+        assert!(cap.rect.x > row.x + row.w * 0.8 && cap.rect.x + cap.rect.w <= row.x + row.w);
+        // A cap stands after its button's words, both inside the button.
+        let esc = state.seen.iter().find(|x| x.text == "Esc").unwrap().rect;
+        let close = canvas.texts.iter().find(|t| t.2 == "Close").unwrap();
+        assert!(close.0 >= line[0].x && esc.x > close.0 && esc.x + esc.w <= line[0].x + line[0].w);
+        assert!(state.shows("#t.close") && state.shows("#t.go") && state.shows("#t.settings"));
+        // The slider says what a player reads, not what is stored.
+        assert_eq!(state.find_id("t.volume").unwrap().text, "Volume: 70%");
+        assert!(!canvas.texts.iter().any(|t| t.2.contains("0.7")));
+        tidy(&canvas, &state, 620.0);
+    }
+}
+
+#[test]
+fn a_stepper_s_marks_are_bars_and_an_off_cell_s_name_is_on_the_record_where_it_is_drawn() {
+    let mut canvas = Recorder::new(1280.0, 720.0);
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "marks", 300.0);
+    ui.stepper(
+        &id!("t.points"),
+        Rect::new(100.0, 100.0, 200.0, 40.0),
+        "14",
+        None,
+        None,
+    );
+    let off = CellView {
+        icon: None,
+        kind: "spell",
+        cap: "",
+        name: "Earthshaker",
+        note: "",
+        state: IconState::Off,
+        next: false,
+        cooling: None,
+        count: None,
+    };
+    ui.cell(&id!("t.cell"), 100.0, 200.0, 88.0, &off);
+    ui.end();
+    // On the record the marks are still a minus and a plus; on the canvas they are bars.
+    assert_eq!(state.find_id("t.points.minus").unwrap().text, "−");
+    assert_eq!(state.find_id("t.points.plus").unwrap().text, "+");
+    assert!(!canvas.texts.iter().any(|t| t.2 == "−" || t.2 == "+"));
+    // The cell's box has no words to be found by; its name is a label under the box.
+    let boxed = state.find_id("t.cell").unwrap();
+    assert_eq!((boxed.kind, boxed.off), (SeenKind::Off, true));
+    let name = state
+        .seen
+        .iter()
+        .find(|x| x.kind == SeenKind::Label && x.text == "Earthshaker")
+        .expect("the name's line");
+    assert!(name.rect.y >= 200.0 + 88.0);
+}

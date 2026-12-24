@@ -51,6 +51,34 @@ pub struct CellView<'v> {
     pub count: Option<u32>,
 }
 
+/// What a kit button looks like, and its pieces by state (at rest, hot, down, off).
+#[derive(Clone, Copy)]
+enum Look {
+    Lead,
+    Plain,
+}
+const LEAD: [&str; 4] = [
+    "button_lead",
+    "button_lead_hot",
+    "button_lead_down",
+    "button_lead_off",
+];
+const PLAIN: [&str; 4] = ["button", "button_hot", "button_down", "button_off"];
+
+/// What is inside a kit button.
+#[derive(Clone, Copy)]
+enum Inside<'i> {
+    /// Its words, in the middle.
+    Words,
+    /// Its words and a key cap after them, together in the middle.
+    Cap(&'i str),
+    /// Its words at the left and a key cap at the right (empty: none).
+    Row(&'i str),
+    /// A stepper's marks, drawn as bars.
+    Minus,
+    Plus,
+}
+
 impl<'a, C: Canvas> Ui<'a, C> {
     /// The first of `pieces` the skin has, as a nine-slice over `r`; else flat. Returns
     /// the ground the words on it stand on: the piece's own (a key cap is paper wherever it
@@ -388,6 +416,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         for (i, l) in lines.iter().enumerate() {
             let at = Rect::new(plate.x, plate.y + s + line * i as f32, plate.w, line);
             self.put(Style::Small, ink, at, l);
+            // The name is on the record where it is drawn (the contrast probe reads the
+            // picture there), the box below as the thing pressed.
+            self.note_in(SeenKind::Label, l, at, Style::Small);
         }
         if !v.note.is_empty() {
             let y = plate.y + s + line * lines.len() as f32;
@@ -400,7 +431,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
             );
             self.note_in(SeenKind::Label, v.note, at, Style::Small);
         }
-        let kind = if off { SeenKind::Label } else { SeenKind::Cell };
+        // (An off cell's box has no words of its own for a script to find it by.)
+        let kind = if off { SeenKind::Off } else { SeenKind::Cell };
         self.note_widget(kind, id, v.name, r, off, false);
         self.ground = was;
         pressed && !off
@@ -421,10 +453,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let plus = Rect::new(r.x + r.w - side, r.y, side, side);
         let mid = Rect::new(r.x + side, r.y, (r.w - 2.0 * side).max(0.0), r.h);
         let mut step = 0;
-        if self.button_or(Id::of(id, "minus"), minus, "−", minus_off) {
+        // The marks are bars, not glyphs: a minus sign of the text face is eight pixels.
+        let (less, more) = (Id::of(id, "minus"), Id::of(id, "plus"));
+        if self.pressed_button(&less, minus, "−", Inside::Minus, minus_off, Look::Plain) {
             step -= 1;
         }
-        if self.button_or(Id::of(id, "plus"), plus, "+", plus_off) {
+        if self.pressed_button(&more, plus, "+", Inside::Plus, plus_off, Look::Plain) {
             step += 1;
         }
         self.canvas.layer(LAYER_INK);
@@ -453,11 +487,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
             }
             let on = i == *picked;
             self.canvas.layer(LAYER_PLATES);
-            let (pieces, flat): (&[&str], _) = match (on, down, hot) {
-                (true, ..) => (&["seg_on", "button_down"], PICKED),
-                (false, true, _) => (&["seg", "button_down"], BUTTON_DOWN),
-                (false, false, true) => (&["seg", "button_hot"], BUTTON_HOT),
-                _ => (&["seg", "button"], BUTTON),
+            // The picked one stands out from its ground: paper on wood, wood on paper.
+            let (pieces, flat): (&[&str], _) = match (self.ground, on, down, hot) {
+                (Ground::Wood, true, ..) => (&["seg_on"], PICKED),
+                (Ground::Paper, true, ..) => (&["seg_on_paper", "seg_on"], PICKED),
+                (Ground::Paper, false, ..) => (&["seg_paper", "seg"], BUTTON),
+                (Ground::Wood, false, true, _) => (&["seg"], BUTTON_DOWN),
+                (Ground::Wood, false, false, true) => (&["seg"], BUTTON_HOT),
+                _ => (&["seg"], BUTTON),
             };
             let ground = self.piece(at, pieces, flat, Some(EDGE));
             if focused {
@@ -655,8 +692,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let knob_h = (r.h * r.h / content_h).max(8.0 * s);
             let knob = Rect::new(rail.x, r.y + (r.h - knob_h) * at / most, rail.w, knob_h);
             self.canvas.layer(LAYER_INK);
-            self.piece(rail, &["scroll_rail"], WELL, None);
-            self.piece(knob, &["scroll_knob"], EDGE, None);
+            let (rails, knobs): (&[&str], &[&str]) = match self.ground {
+                Ground::Paper => (
+                    &["scroll_rail_paper", "scroll_rail"],
+                    &["scroll_knob_paper", "scroll_knob"],
+                ),
+                Ground::Wood => (&["scroll_rail"], &["scroll_knob"]),
+            };
+            self.piece(rail, rails, WELL, None);
+            self.piece(knob, knobs, EDGE, None);
         }
         at
     }
@@ -689,29 +733,99 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// is why it cannot be pressed now, said beside it (`tip_on`: rest, hold or focus).
     /// 30 dots high in the mockups.
     pub fn button_lead(&mut self, id: &Id, r: Rect, words: &str, off: Option<&str>) -> bool {
+        self.pressed_button(id, r, words, Inside::Words, off, Look::Lead)
+    }
+
+    /// The lead button with the key that presses it after its words ("Go [Enter]"):
+    /// `cap` is the action map's word (`keys::cap(action, style, platform)`).
+    pub fn button_lead_key(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        words: &str,
+        cap: &str,
+        off: Option<&str>,
+    ) -> bool {
+        self.pressed_button(id, r, words, Inside::Cap(cap), off, Look::Lead)
+    }
+
+    /// A plain button with the key that presses it after its words ("Close [Esc]").
+    pub fn button_key(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        words: &str,
+        cap: &str,
+        off: Option<&str>,
+    ) -> bool {
+        self.pressed_button(id, r, words, Inside::Cap(cap), off, Look::Plain)
+    }
+
+    /// A row of a menu: its words at the left, the key that does the same at the right
+    /// (`None`: no cap).
+    pub fn button_row(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        words: &str,
+        cap: Option<&str>,
+        off: Option<&str>,
+    ) -> bool {
+        let inside = Inside::Row(cap.unwrap_or(""));
+        self.pressed_button(id, r, words, inside, off, Look::Plain)
+    }
+
+    /// One button for all of the above: the piece by its look and state, what is inside
+    /// laid out, the reason beside it when off, the record.
+    fn pressed_button(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        words: &str,
+        inside: Inside<'_>,
+        off: Option<&str>,
+        look: Look,
+    ) -> bool {
         let s = self.scale;
-        let (mut pressed, mut focused, mut piece) = (false, false, "button_lead_off");
+        let (mut pressed, mut focused, mut state) = (false, false, 3);
         if off.is_none() {
             let (hot, down, press, focus) = self.press(id, r);
             (pressed, focused) = (press, focus);
-            piece = match (down, hot) {
-                (true, _) => "button_lead_down",
-                (false, true) => "button_lead_hot",
-                _ => "button_lead",
+            state = match (down, hot) {
+                (true, _) => 2,
+                (false, true) => 1,
+                _ => 0,
             };
         } else {
             self.claim(id);
         }
+        let (piece, style, flat) = match look {
+            Look::Lead => (LEAD[state], Style::Head, BUTTON),
+            Look::Plain => (
+                PLAIN[state],
+                Style::Text,
+                [BUTTON, BUTTON_HOT, BUTTON_DOWN, BUTTON][state],
+            ),
+        };
         self.canvas.layer(LAYER_PLATES);
-        let ground = self.piece(r, &[piece], BUTTON, Some(EDGE));
+        let ground = self.piece(r, &[piece], flat, Some(EDGE));
         let was = self.set_ground(ground);
         if focused {
-            // Gold on gold would not show: the line is the words' ink, two dots in.
-            self.outline(r.inset(2.0 * s), theme::ink_of(Ink::Bone, ground));
+            // Gold on gold would not show: on the lead button the line is the words' ink,
+            // two dots in.
+            match look {
+                Look::Lead => self.outline(r.inset(2.0 * s), theme::ink_of(Ink::Bone, ground)),
+                Look::Plain => self.outline(r, FOCUS),
+            }
         }
         self.canvas.layer(LAYER_INK);
-        // The off piece is dull gold: its words stay in ink (the off ink is 2 to 1 on it).
-        self.put(Style::Head, Ink::Bone, r, words);
+        // The lead's off piece is dull gold: its words stay in ink (the off ink is 2 to 1
+        // on it). A plain button that is off writes in the off ink.
+        let ink = match (look, off) {
+            (Look::Plain, Some(_)) => Ink::Off,
+            _ => Ink::Bone,
+        };
+        self.button_inside(r, words, inside, style, ink);
         self.ground = was;
         match off {
             None => self.note_widget(SeenKind::Button, id, words, r, false, false),
@@ -723,6 +837,66 @@ impl<'a, C: Canvas> Ui<'a, C> {
             Some(_) => self.note_widget(SeenKind::Off, id, words, r, true, false),
         }
         pressed
+    }
+
+    /// What a kit button holds, laid out in `r` on the ground already set.
+    fn button_inside(&mut self, r: Rect, words: &str, inside: Inside<'_>, style: Style, ink: Ink) {
+        let s = self.scale;
+        let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+        let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
+        match inside {
+            Inside::Words => self.put(style, ink, r, words),
+            Inside::Minus | Inside::Plus => {
+                let color = theme::ink_of(ink, self.ground);
+                let (cx, cy) = r.centre();
+                let (long, thick) = (8.0 * s, 2.0 * s);
+                let (x, y) = ((cx - long * 0.5).round(), (cy - thick * 0.5).round());
+                self.canvas.rect(x, y, long, thick, color);
+                if matches!(inside, Inside::Plus) {
+                    let (x, y) = ((cx - thick * 0.5).round(), (cy - long * 0.5).round());
+                    self.canvas.rect(x, y, thick, long, color);
+                }
+            }
+            Inside::Cap(cap) => {
+                // Words and cap together in the middle, the cap after the words.
+                let (gap, cw) = (5.0 * s, cap_w(self, cap));
+                let ww = self.measure(style, words);
+                let x = (r.x + (r.w - ww - gap - cw) * 0.5).round();
+                self.put(style, ink, Rect::new(x, r.y, ww, r.h), words);
+                self.keycap(x + ww + gap, cap_y, cap);
+            }
+            Inside::Row(cap) => {
+                let (face, scale) = self.face_of(style);
+                let (_, ascent) = self.canvas.metrics(face);
+                let y = (r.y + (r.h - ascent * scale) * 0.5).round();
+                let color = theme::ink_of(ink, self.ground);
+                self.canvas
+                    .text_in(face, r.x + 8.0 * s, y, scale, color, words);
+                if !cap.is_empty() {
+                    let cw = cap_w(self, cap);
+                    self.keycap(r.x + r.w - 6.0 * s - cw, cap_y, cap);
+                }
+            }
+        }
+    }
+
+    /// A chip: a few words on a small plate of their own, lined green or red (a status
+    /// that helps or harms, a mark on a row: "your next stage"). At `(x, y)`, 13 dots
+    /// high; returns its width.
+    pub fn chip(&mut self, x: f32, y: f32, words: &str, good: bool) -> f32 {
+        let s = self.scale;
+        let w = self.measure(Style::Small, words) + 8.0 * s;
+        let r = Rect::new(x.round(), y.round(), w, 13.0 * s);
+        self.canvas.layer(LAYER_PLATES);
+        let piece = if good { "chip_good" } else { "chip_bad" };
+        let edge = if good { GOOD } else { WARN };
+        let ground = self.piece(r, &[piece], PLATE, Some(edge));
+        self.canvas.layer(LAYER_INK);
+        let was = self.set_ground(ground);
+        self.put(Style::Small, Ink::Bone, r, words);
+        self.note_in(SeenKind::Label, words, r, Style::Small);
+        self.ground = was;
+        w
     }
 
     /// Words in a style and an ink, wrapped at words into `r`: a sentence on a card, a
