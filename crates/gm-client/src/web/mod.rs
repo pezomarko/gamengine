@@ -64,7 +64,9 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// Tell the page something (its status line): `globalThis.gmStatus(kind, text)` if the
-/// loader defined it. Kinds: "status", "error", "stats", "done".
+/// loader defined it. Kinds: "status" (what it waits for, a sentence of the table, or
+/// nothing), "ended" (it gave up, and the sentence says why), "error" (it gave up for a
+/// reason of the machine's: the page has its own sentence), "stats", "done".
 pub fn tell_page(kind: &str, text: &str) {
     let global = js_sys::global();
     if let Ok(f) = Reflect::get(&global, &"gmStatus".into())

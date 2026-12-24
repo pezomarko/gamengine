@@ -170,6 +170,13 @@ pub fn drawn(text: &str, lists: &Lists) -> Vec<Finding> {
     for rule in shapes(text, lists) {
         add(rule, format!("{text:?}"));
     }
+    // The chat log's own lines begin `* `: one that goes on in lower case is a fragment
+    // some code wrote. (A lower-case start is otherwise a wrapped row's right.)
+    if let Some(rest) = text.strip_prefix("* ")
+        && rest.starts_with(|c: char| c.is_lowercase())
+    {
+        add(Rule::LowerStart, format!("{text:?}"));
+    }
     if text.contains(['{', '}']) {
         add(Rule::Brace, format!("{text:?}"));
     }
@@ -412,6 +419,7 @@ mod tests {
         refused("volume 70.00", Rule::FloatNoise);
         refused("Hold {k.guard} to guard.", Rule::Brace);
         refused("coin \u{25c9} 0 s", Rule::Charset);
+        refused("* not hearing Bojan any more", Rule::LowerStart);
         // A person's name in Gaj's letters is not the game's word to judge.
         assert_eq!(
             drawn("\u{17d}anamarija \u{160}krinjari\u{107}", &lists),

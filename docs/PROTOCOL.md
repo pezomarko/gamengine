@@ -323,6 +323,27 @@ wire changed.
    (the server runs exactly those values), run `gm-core` (`sim::step_mover`) for the own entity
    against the newest known positions of other players, store `(tick, input, predicted mover
    state)` in a ring of 128.
+   **A wire yaw's direction is the same bits on every target** (2026-12-24, the architect,
+   under Josip's delegation): for each of the 3,600 yaws the wire carries,
+   `movement::yaw_vectors` gives the bits the Linux server has always given, on the server, on
+   a native client of any system and in both browser builds (gm-core's `movement/yaw.rs`: the
+   angle taken as before, its sine and cosine worked in f64 by `+ - * /` alone and rounded
+   once, the nearest f32 at all 7,200 values, then moved one unit in the last place at the 84
+   where glibc's sine or cosine is not the nearest; pinned by
+   `every_wire_yaw_gives_the_servers_bits`). Until then a browser build's sine,
+   compiler-builtins' own, was a unit in the last place from the server's at 82 of the 3,600
+   yaws, and its prediction left the server's by a hair on every tick at one of them. A yaw
+   the wire cannot carry still takes the platform's sine; a held turn (`lock_yaw`: the
+   magnet, a turn toward a target, a taunt, from `yaw_toward`'s `atan2`) is one, so a dash
+   begun under it may still differ by a hair. On `main` at 21997202 the browser builds' wasm
+   grew by 888 and 881 bytes (WebGPU, WebGL; packed +806 and +1,498, brotli's noise: the same
+   change gave +323 and -136 on 673404b5) and the native client by 64. Rejected, measured on
+   673404b5: a table of the 3,600 (+29,006 and +29,011 bytes, +15,067 and +13,050 packed); a
+   quarter of it (today's bits have no symmetry, the angle being rounded before the sine: the
+   half turn's fails at 1,746 of 1,800 yaws); the libm crate on every target with its 82 corrections (+3,994 bytes
+   in the WebGPU build, which links none of it yet; +580 in the WebGL build, where naga does);
+   a sine new on every target (every pinned movement hash and replay would move for a
+   difference nobody can see); and leaving it (the land's contract promises agreement).
 2. On a snapshot with `last_input_tick = t`: compare the server's own-entity state with the
    predicted state stored for `t`. If position differs by more than **2 u** or velocity by more
    than **16 u/s**, replace the state at `t` with the server's and replay inputs `t + 1 ..= now`.

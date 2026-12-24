@@ -1018,12 +1018,17 @@ impl Effects {
 
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
     /// Returns where the drawn flights that ended on the world or on a body this frame
-    /// ended: the own bolts' impacts, heard there and then (FEEL.md 3.4).
-    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) -> Vec<Vec3> {
+    /// ended, each with the client tick that let its bolt go (`Shot::tick`): the own bolts'
+    /// impacts, heard there and then by the ability of that shot (FEEL.md 3.4).
+    pub fn fly(
+        &mut self,
+        world: &dyn CollisionWorld,
+        bodies: &[(u32, Capsule)],
+    ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
         self.tracers
             .iter_mut()
-            .filter_map(|t| t.fly(dt, world, bodies))
+            .filter_map(|t| t.fly(dt, world, bodies).map(|at| (at, t.shot.tick)))
             .collect()
     }
 
@@ -2399,7 +2404,7 @@ mod tests {
             for n in 1..120 {
                 fx.begin(1.0 / 60.0);
                 told(&mut fx, n as f32 / 60.0);
-                for at in fx.fly(&world, bodies) {
+                for (at, _) in fx.fly(&world, bodies) {
                     ends.push((at, fx.bolts_drawn()));
                 }
             }

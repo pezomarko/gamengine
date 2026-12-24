@@ -46,7 +46,7 @@ pub struct Filter {
 }
 
 /// One part of a patch: a source at a pitch (which may sweep and shake), shaped by an
-/// envelope and a filter.
+/// envelope and a filter, from its start.
 #[derive(Clone, Copy, Debug)]
 pub struct Part {
     pub source: Source,
@@ -56,6 +56,10 @@ pub struct Part {
     pub sweep_to: Option<f32>,
     /// Vibrato: (rate in Hz, depth as a fraction of the pitch).
     pub vibrato: Option<(f32, f32)>,
+    /// When the part begins, after the patch does (SOUND.md 2, since 2026-12-24: a fire's
+    /// crackle is short bursts laid over its roar). Everything of the part runs on its own
+    /// clock from here: its envelope, sweeps and vibrato. A loop's parts begin with it.
+    pub start_ms: f32,
     pub attack_ms: f32,
     pub hold_ms: f32,
     /// To -60 dB.
@@ -71,12 +75,18 @@ impl Part {
             freq,
             sweep_to: None,
             vibrato: None,
+            start_ms: 0.0,
             attack_ms: 2.0,
             hold_ms: 0.0,
             decay_ms: 100.0,
             gain: 1.0,
             filter: None,
         }
+    }
+
+    const fn start(mut self, ms: f32) -> Part {
+        self.start_ms = ms;
+        self
     }
 
     const fn sweep(mut self, to: f32) -> Part {
@@ -106,8 +116,19 @@ impl Part {
         self
     }
 
+    /// The envelope's length: attack, hold and decay.
     fn millis(&self) -> f32 {
         self.attack_ms + self.hold_ms + self.decay_ms
+    }
+
+    /// The sample of the patch the part begins on.
+    fn begins(&self) -> usize {
+        ((self.start_ms / 1000.0) * RATE as f32).round() as usize
+    }
+
+    /// How many samples it lasts from its start: its envelope.
+    fn lasts(&self) -> usize {
+        ((self.millis() / 1000.0) * RATE as f32).round() as usize
     }
 }
 
@@ -145,9 +166,28 @@ pub enum Cue {
     Wind,
     Murmur,
     Drone,
+    // The first two kits' families (FEEL.md 9, AP7a): the Sorceress's nine...
+    FireCharge,
+    FireRelease,
+    FireImpact,
+    FireOut,
+    BluntSwing,
+    BluntHit,
+    BoonLand,
+    BoonEnd,
+    SilenceLand,
+    // ...and the Soldier's eight.
+    SlashSwing,
+    SlashHit,
+    PierceHit,
+    ShieldWood,
+    ShieldIron,
+    Gunshot,
+    Ram,
+    Crack,
 }
 
-pub const CUES: usize = 20;
+pub const CUES: usize = 37;
 
 impl Cue {
     /// Every patch, in its order (the client's tests and the content check read them all).
@@ -172,6 +212,23 @@ impl Cue {
         Cue::Wind,
         Cue::Murmur,
         Cue::Drone,
+        Cue::FireCharge,
+        Cue::FireRelease,
+        Cue::FireImpact,
+        Cue::FireOut,
+        Cue::BluntSwing,
+        Cue::BluntHit,
+        Cue::BoonLand,
+        Cue::BoonEnd,
+        Cue::SilenceLand,
+        Cue::SlashSwing,
+        Cue::SlashHit,
+        Cue::PierceHit,
+        Cue::ShieldWood,
+        Cue::ShieldIron,
+        Cue::Gunshot,
+        Cue::Ram,
+        Cue::Crack,
     ];
 
     pub fn patch(self) -> Patch {
@@ -414,6 +471,442 @@ pub static PATCHES: [Patch; CUES] = [
                 .gain(0.5),
         ],
     ),
+    // The first two kits' patches (FEEL.md 9, AP7a), each part as its designer's table has
+    // it (`drafts/abilities/sorceress/patches.toml`, SORCERESS-KIT.md 3; `soldier/
+    // patches.toml`, SOLDIER-KIT.md 3), in their tables' order. The Sorceress's nine:
+    // The cast's gathering roar, crackling; stretched to a cast by its charge's pitch.
+    one(
+        "fire_charge",
+        0.6,
+        &[
+            Part::new(Source::Noise, 0.0).env(300.0, 20.0, 20.0).filter(
+                Mode::Band,
+                420.0,
+                1500.0,
+                0.55,
+            ),
+            Part::new(Source::Noise, 0.0)
+                .env(240.0, 60.0, 40.0)
+                .gain(0.7)
+                .filter(Mode::Low, 260.0, 520.0, 0.8),
+            Part::new(Source::Sine, 70.0)
+                .sweep(110.0)
+                .env(280.0, 30.0, 30.0)
+                .gain(0.35),
+            Part::new(Source::Noise, 0.0)
+                .start(35.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.45)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(95.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.35)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(150.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.5)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(225.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.4)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(290.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.55)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+        ],
+    ),
+    // The whoomph of a release: a bolt leaves, a cone bursts.
+    one(
+        "fire_release",
+        0.8,
+        &[
+            Part::new(Source::Sine, 150.0)
+                .sweep(60.0)
+                .env(3.0, 18.0, 150.0)
+                .gain(0.55),
+            Part::new(Source::Noise, 0.0)
+                .env(3.0, 25.0, 190.0)
+                .gain(2.6)
+                .filter(Mode::Band, 1800.0, 450.0, 0.5),
+            Part::new(Source::Noise, 0.0).env(2.0, 10.0, 120.0).filter(
+                Mode::Low,
+                1200.0,
+                300.0,
+                0.8,
+            ),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 1.0, 10.0)
+                .gain(0.4)
+                .filter(Mode::High, 3000.0, 3000.0, 0.8),
+            Part::new(Source::Noise, 0.0)
+                .start(60.0)
+                .env(0.5, 0.5, 9.0)
+                .gain(0.35)
+                .filter(Mode::High, 2400.0, 2400.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(120.0)
+                .env(0.5, 0.5, 9.0)
+                .gain(0.25)
+                .filter(Mode::High, 2400.0, 2400.0, 0.7),
+        ],
+    ),
+    // The burst where fire lands: a body, the world, the cone's catch, the fireball.
+    one(
+        "fire_impact",
+        0.9,
+        &[
+            Part::new(Source::Sine, 160.0)
+                .sweep(45.0)
+                .env(2.0, 25.0, 260.0)
+                .gain(0.6),
+            Part::new(Source::Noise, 0.0)
+                .env(1.0, 20.0, 260.0)
+                .gain(1.6)
+                .filter(Mode::Low, 2400.0, 450.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .env(2.0, 15.0, 200.0)
+                .gain(1.4)
+                .filter(Mode::Band, 900.0, 300.0, 0.6),
+            Part::new(Source::Noise, 0.0)
+                .env(30.0, 0.0, 230.0)
+                .gain(0.18)
+                .filter(Mode::High, 2000.0, 2800.0, 1.0),
+            Part::new(Source::Noise, 0.0)
+                .start(25.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.45)
+                .filter(Mode::High, 2800.0, 2800.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(70.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.38)
+                .filter(Mode::High, 2800.0, 2800.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(130.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.3)
+                .filter(Mode::High, 2800.0, 2800.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .start(200.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.22)
+                .filter(Mode::High, 2800.0, 2800.0, 0.7),
+        ],
+    ),
+    // A fire put out: the Burn's end, a cast snuffed, a bolt dying in the air, a refused
+    // cast's fizzle.
+    one(
+        "fire_out",
+        0.5,
+        &[
+            Part::new(Source::Noise, 0.0).env(12.0, 25.0, 160.0).filter(
+                Mode::High,
+                1800.0,
+                700.0,
+                0.9,
+            ),
+            Part::new(Source::Noise, 0.0)
+                .env(6.0, 10.0, 110.0)
+                .gain(1.1)
+                .filter(Mode::Band, 1000.0, 350.0, 0.6),
+        ],
+    ),
+    // A stick, a boot, a mace through the air (the blunt family).
+    one(
+        "blunt_swing",
+        0.45,
+        &[
+            Part::new(Source::Noise, 0.0).env(18.0, 22.0, 95.0).filter(
+                Mode::Band,
+                380.0,
+                1300.0,
+                0.5,
+            ),
+            Part::new(Source::Sine, 92.0)
+                .sweep(62.0)
+                .env(12.0, 18.0, 85.0)
+                .gain(0.3),
+        ],
+    ),
+    // A blunt blow landing on a body (the blunt family).
+    one(
+        "blunt_hit",
+        0.85,
+        &[
+            Part::new(Source::Sine, 165.0)
+                .sweep(70.0)
+                .env(1.0, 6.0, 100.0)
+                .gain(0.6),
+            Part::new(Source::Noise, 0.0)
+                .env(1.0, 4.0, 60.0)
+                .gain(1.3)
+                .filter(Mode::Low, 1400.0, 450.0, 0.8),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 1.0, 18.0)
+                .gain(1.4)
+                .filter(Mode::Band, 1100.0, 1100.0, 0.35),
+            Part::new(Source::Triangle, 480.0)
+                .sweep(320.0)
+                .env(0.5, 2.0, 45.0)
+                .gain(0.45),
+        ],
+    ),
+    // A boon lands (Quickened at 1.2); at 1.5 and half its gain, a bane lifts.
+    one(
+        "boon_land",
+        0.45,
+        &[
+            Part::new(Source::Triangle, 520.0)
+                .sweep(1040.0)
+                .vibrato(7.0, 0.015)
+                .env(25.0, 60.0, 230.0),
+            Part::new(Source::Sine, 1040.0)
+                .sweep(2080.0)
+                .env(40.0, 40.0, 200.0)
+                .gain(0.4),
+            Part::new(Source::Noise, 0.0)
+                .env(60.0, 0.0, 220.0)
+                .gain(0.12)
+                .filter(Mode::High, 3500.0, 3500.0, 1.0),
+        ],
+    ),
+    // A boon ends (Quickened at 1.2).
+    one(
+        "boon_end",
+        0.35,
+        &[
+            Part::new(Source::Triangle, 1040.0)
+                .sweep(620.0)
+                .env(8.0, 25.0, 200.0),
+            Part::new(Source::Sine, 2080.0)
+                .sweep(1240.0)
+                .env(8.0, 15.0, 150.0)
+                .gain(0.3),
+        ],
+    ),
+    // Silence lands: a bell with a hand over it (the Seal's strike, a body silenced).
+    one(
+        "silence_land",
+        0.7,
+        &[
+            Part::new(Source::Sine, 233.0).env(1.0, 3.0, 260.0).filter(
+                Mode::Low,
+                2400.0,
+                260.0,
+                1.0,
+            ),
+            Part::new(Source::Sine, 597.0)
+                .env(1.0, 3.0, 170.0)
+                .gain(0.6)
+                .filter(Mode::Low, 2400.0, 260.0, 1.0),
+            Part::new(Source::Sine, 1071.0)
+                .env(1.0, 2.0, 110.0)
+                .gain(0.45)
+                .filter(Mode::Low, 2400.0, 260.0, 1.0),
+            Part::new(Source::Sine, 150.0)
+                .sweep(75.0)
+                .env(1.0, 6.0, 100.0)
+                .gain(0.6),
+            Part::new(Source::Noise, 0.0)
+                .env(20.0, 30.0, 150.0)
+                .gain(0.25)
+                .filter(Mode::Low, 700.0, 200.0, 0.9),
+        ],
+    ),
+    // The Soldier's eight. A blade through the air: every sword stroke, the knife, the
+    // thrust pitched up. (Its band's sweep to 4,000 Hz passes the filter's top, 3,675, for
+    // its last 6 ms, and stays there, as in the designer's port.)
+    one(
+        "slash_swing",
+        0.5,
+        &[
+            Part::new(Source::Noise, 0.0).env(5.0, 15.0, 110.0).filter(
+                Mode::Band,
+                700.0,
+                4000.0,
+                0.5,
+            ),
+            Part::new(Source::Sine, 2200.0)
+                .sweep(1400.0)
+                .env(8.0, 10.0, 60.0)
+                .gain(0.12),
+            Part::new(Source::Noise, 0.0)
+                .env(2.0, 6.0, 30.0)
+                .gain(0.25)
+                .filter(Mode::High, 3000.0, 3000.0, 0.8),
+        ],
+    ),
+    // A blade into a body: a high bite, two steel partials, the thump of flesh.
+    one(
+        "slash_hit",
+        0.85,
+        &[
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 4.0, 30.0)
+                .gain(0.9)
+                .filter(Mode::High, 2500.0, 2500.0, 0.8),
+            Part::new(Source::Sine, 2200.0)
+                .env(0.5, 2.0, 120.0)
+                .gain(0.18),
+            Part::new(Source::Sine, 3400.0)
+                .env(0.5, 1.0, 90.0)
+                .gain(0.12),
+            Part::new(Source::Sine, 140.0)
+                .sweep(90.0)
+                .env(1.0, 6.0, 60.0)
+                .gain(0.7),
+            Part::new(Source::Noise, 0.0)
+                .env(1.0, 3.0, 50.0)
+                .gain(0.8)
+                .filter(Mode::Low, 1800.0, 500.0, 0.8),
+        ],
+    ),
+    // A point into a body: a click and a short falling tock (the thrust, every bullet,
+    // later every arrow).
+    one(
+        "pierce_hit",
+        0.8,
+        &[
+            Part::new(Source::Noise, 0.0).env(0.3, 1.0, 4.0).filter(
+                Mode::High,
+                1500.0,
+                1500.0,
+                0.7,
+            ),
+            Part::new(Source::Sine, 420.0)
+                .sweep(260.0)
+                .env(0.5, 3.0, 45.0)
+                .gain(0.8),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 2.0, 30.0)
+                .gain(0.5)
+                .filter(Mode::Band, 900.0, 400.0, 0.6),
+            Part::new(Source::Sine, 120.0)
+                .sweep(80.0)
+                .env(1.0, 4.0, 40.0)
+                .gain(0.4),
+        ],
+    ),
+    // A shield's planks struck: a hollow wooden knock (blocks, the bash's face).
+    one(
+        "shield_wood",
+        0.8,
+        &[
+            Part::new(Source::Triangle, 180.0)
+                .sweep(150.0)
+                .env(0.5, 4.0, 110.0)
+                .gain(0.6),
+            Part::new(Source::Sine, 410.0)
+                .sweep(380.0)
+                .env(0.5, 2.0, 70.0)
+                .gain(0.5),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 3.0, 40.0)
+                .filter(Mode::Band, 900.0, 500.0, 0.4),
+            Part::new(Source::Noise, 0.0)
+                .env(1.0, 5.0, 90.0)
+                .gain(0.6)
+                .filter(Mode::Low, 400.0, 300.0, 0.8),
+        ],
+    ),
+    // A shield's boss and rim: a dull clank, lower and darker than the parry's clang.
+    one(
+        "shield_iron",
+        0.6,
+        &[
+            Part::new(Source::Sine, 920.0)
+                .env(0.5, 2.0, 140.0)
+                .gain(0.5)
+                .filter(Mode::Low, 3000.0, 1200.0, 1.0),
+            Part::new(Source::Sine, 1475.0)
+                .env(0.5, 1.0, 110.0)
+                .gain(0.35)
+                .filter(Mode::Low, 3000.0, 1200.0, 1.0),
+            Part::new(Source::Sine, 2290.0)
+                .env(0.5, 1.0, 70.0)
+                .gain(0.25)
+                .filter(Mode::Low, 3000.0, 1200.0, 1.0),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 1.0, 12.0)
+                .gain(0.5)
+                .filter(Mode::High, 2500.0, 2500.0, 0.9),
+        ],
+    ),
+    // The musket: a crack, a falling boom, the powder's roar (the Carbine pitched up).
+    one(
+        "gunshot",
+        1.0,
+        &[
+            Part::new(Source::Noise, 0.0)
+                .env(0.3, 2.0, 25.0)
+                .gain(1.4)
+                .filter(Mode::High, 1800.0, 1800.0, 0.9),
+            Part::new(Source::Noise, 0.0)
+                .env(1.0, 15.0, 380.0)
+                .gain(1.6)
+                .filter(Mode::Low, 1200.0, 200.0, 0.7),
+            Part::new(Source::Sine, 75.0)
+                .sweep(38.0)
+                .env(1.0, 10.0, 300.0)
+                .gain(0.8),
+            Part::new(Source::Noise, 0.0)
+                .env(2.0, 20.0, 250.0)
+                .gain(0.7)
+                .filter(Mode::Band, 600.0, 250.0, 0.5),
+        ],
+    ),
+    // A stroke of the ramrod: a scrape down the barrel, a tap and the iron's ring at the
+    // bottom, 125 ms on.
+    one(
+        "ram",
+        0.5,
+        &[
+            Part::new(Source::Noise, 0.0)
+                .env(30.0, 40.0, 60.0)
+                .gain(0.6)
+                .filter(Mode::Band, 2500.0, 1800.0, 0.6),
+            Part::new(Source::Noise, 0.0)
+                .start(125.0)
+                .env(0.3, 1.0, 8.0)
+                .filter(Mode::High, 2800.0, 2800.0, 0.8),
+            Part::new(Source::Sine, 1300.0)
+                .start(125.0)
+                .sweep(1100.0)
+                .env(0.5, 2.0, 40.0)
+                .gain(0.3),
+        ],
+    ),
+    // A glassy fracture: armour broken (Exposed lands); later any shell or crust that cracks.
+    one(
+        "crack",
+        0.55,
+        &[
+            Part::new(Source::Noise, 0.0).env(0.3, 1.0, 8.0).filter(
+                Mode::High,
+                3500.0,
+                3500.0,
+                0.6,
+            ),
+            Part::new(Source::Sine, 3150.0)
+                .env(0.3, 1.0, 60.0)
+                .gain(0.4),
+            Part::new(Source::Sine, 4470.0)
+                .env(0.3, 1.0, 45.0)
+                .gain(0.3),
+            Part::new(Source::Sine, 5800.0)
+                .env(0.3, 0.5, 30.0)
+                .gain(0.2),
+            Part::new(Source::Sine, 2400.0)
+                .sweep(900.0)
+                .env(0.5, 2.0, 50.0)
+                .gain(0.3),
+        ],
+    ),
 ];
 
 /// A small, fast, seedable noise.
@@ -461,14 +954,19 @@ fn saw_table(lowest: f32) -> Vec<f32> {
 }
 
 /// How many samples a patch renders to before a loop's fold (`render`): what a charge is
-/// timed by (SOUND.md 2.1: the patch's length over the cast's).
+/// timed by (SOUND.md 2.1: the patch's length over the cast's). A one-shot is as long as
+/// its latest part's start and envelope, each a whole number of samples (with every start
+/// at 0, as long as its longest envelope, the same number as before starts were).
 pub fn samples(patch: &Patch) -> usize {
-    let secs = if patch.looped {
-        LOOP_SECS
-    } else {
-        patch.parts.iter().map(Part::millis).fold(0.0_f32, f32::max) / 1000.0
-    };
-    (secs * RATE as f32).round() as usize
+    if patch.looped {
+        return (LOOP_SECS * RATE as f32).round() as usize;
+    }
+    patch
+        .parts
+        .iter()
+        .map(|p| p.begins() + p.lasts())
+        .max()
+        .unwrap_or(0)
 }
 
 /// Render a patch to mono samples at `RATE`, its peak at 0.8 times its level.
@@ -495,12 +993,16 @@ pub fn render(patch: &Patch) -> Vec<f32> {
     out
 }
 
+/// One part summed into `out`, from its start, on its own clock: the samples it writes are
+/// those it writes at the patch's start, moved (a loop's begin with the loop).
 fn render_part(patch: &Patch, part: &Part, seed: u32, out: &mut [f32]) {
     let rate = RATE as f32;
+    let start = if patch.looped { 0 } else { part.begins() }.min(out.len());
+    let out = &mut out[start..];
     let total = if patch.looped {
         out.len()
     } else {
-        ((part.millis() / 1000.0) * rate).round() as usize
+        part.lasts()
     }
     .min(out.len());
     if total == 0 {
@@ -778,4 +1280,115 @@ pub fn verb_index(verb: &gm_core::vocab::Verb) -> usize {
 /// The set a verb's beats are heard by when a row names none.
 pub fn verb_set(verb: usize) -> String {
     format!("verb/{}", VERBS[verb.min(VERBS.len() - 1)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A patch of this one part, named `name` (its noise is seeded by the name and the part).
+    fn alone(name: &'static str, part: Part) -> Patch {
+        one(name, 0.5, Box::leak(Box::new([part])))
+    }
+
+    /// SOUND.md 2 (AP7a): a part with a start renders as the same part without one, moved:
+    /// silence until its start, then the same samples to the bit, and the patch as long as
+    /// the start and the envelope; for every source, with everything a part's own clock
+    /// drives (a sweep, a vibrato, the envelope, a filter whose cutoff sweeps). (The pins of
+    /// today's twenty, whose parts all start at 0, are the client's test: `sound::synth`.)
+    #[test]
+    fn a_part_with_a_start_renders_as_the_same_part_moved() {
+        let parts = [
+            Part::new(Source::Sine, 440.0)
+                .sweep(220.0)
+                .vibrato(6.0, 0.02)
+                .env(3.0, 10.0, 80.0)
+                .filter(Mode::Low, 3000.0, 400.0, 0.7),
+            Part::new(Source::Noise, 0.0)
+                .env(0.5, 0.5, 8.0)
+                .gain(0.5)
+                .filter(Mode::High, 2600.0, 2600.0, 0.7),
+            Part::new(Source::Saw, 110.0)
+                .sweep(55.0)
+                .env(5.0, 20.0, 60.0)
+                .filter(Mode::Band, 500.0, 2500.0, 0.5),
+            Part::new(Source::Triangle, 880.0)
+                .sweep(660.0)
+                .env(1.0, 2.0, 30.0),
+        ];
+        for part in parts {
+            let at_once = render(&alone("moved", part));
+            for ms in [0.5, 35.0, 125.0, 290.0] {
+                let late = render(&alone(
+                    "moved",
+                    Part {
+                        start_ms: ms,
+                        ..part
+                    },
+                ));
+                let s = ((ms / 1000.0) * RATE as f32).round() as usize;
+                assert_eq!(late.len(), s + at_once.len(), "{part:?} from {ms} ms");
+                assert!(late[..s].iter().all(|v| v.to_bits() == 0), "{ms} ms");
+                assert!(
+                    late[s..]
+                        .iter()
+                        .zip(&at_once)
+                        .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    "{part:?} from {ms} ms"
+                );
+            }
+        }
+    }
+
+    /// A part that starts later is laid over the others: the patch's samples, before they are
+    /// normalised together, are the first part's alone and the second's alone, moved, summed.
+    #[test]
+    fn a_late_part_is_laid_over_the_others() {
+        let roar = Part::new(Source::Noise, 0.0).env(300.0, 20.0, 20.0).filter(
+            Mode::Band,
+            420.0,
+            1500.0,
+            0.55,
+        );
+        let tick = Part::new(Source::Noise, 0.0)
+            .env(0.5, 0.5, 8.0)
+            .gain(0.5)
+            .filter(Mode::High, 2600.0, 2600.0, 0.7);
+        let late = Part {
+            start_ms: 150.0,
+            ..tick
+        };
+        let patch = one("laid", 0.6, Box::leak(Box::new([roar, late])));
+        let n = samples(&patch);
+        assert_eq!(n, roar.lasts(), "the roar is the longest");
+        let (mut both, mut first, mut second) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+        render_part(&patch, &roar, 7, &mut both);
+        render_part(&patch, &late, 9, &mut both);
+        render_part(&patch, &roar, 7, &mut first);
+        render_part(&patch, &tick, 9, &mut second);
+        let s = late.begins();
+        assert!(second[..tick.lasts()].iter().any(|v| *v != 0.0));
+        for i in 0..n {
+            let want = first[i] + if i >= s { second[i - s] } else { 0.0 };
+            assert_eq!(both[i], want, "sample {i}");
+        }
+        // A late part that is the latest makes the patch as long as its start and envelope.
+        let ring = Part {
+            start_ms: 125.0,
+            ..Part::new(Source::Sine, 1300.0).env(0.5, 2.0, 40.0)
+        };
+        let patch = one("laid", 0.5, Box::leak(Box::new([roar, ring])));
+        assert_eq!(samples(&patch), roar.lasts());
+        let patch = one("laid", 0.5, Box::leak(Box::new([tick, ring])));
+        assert_eq!(samples(&patch), ring.begins() + ring.lasts());
+        assert_eq!(render(&patch).len(), 2756 + 937);
+    }
+
+    /// A loop's parts begin with it: it has no start of its own to be late from.
+    #[test]
+    fn a_loop_s_parts_begin_with_it() {
+        for p in PATCHES.iter().filter(|p| p.looped) {
+            assert!(p.parts.iter().all(|x| x.start_ms == 0.0), "{}", p.name);
+        }
+    }
 }

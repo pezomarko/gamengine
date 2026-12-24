@@ -1,0 +1,21 @@
+# A sting: the own body died. Composed 2026-12-24 (package C2); SET-NOTES.md 6. Heard once;
+# the piece under it goes out. Only A and D: the low strings fall the fifth the title's
+# harp tolls, and one soft stroke of the big drum lands with the D.
+
+piece   death
+kind    sting
+centre  D
+mode    dorian
+metre   5/4
+unit    1/8
+tempo   120
+gain    3
+
+track vla     violas       base    gain  0    pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track drum    drum         base    gain  0    pan  0.00
+
+== fall 1
+vla    | mp A3:3 D3:7 |
+vc     | mp A2:3 D2:7 |
+drum   | r:3 p C2 r:6 |

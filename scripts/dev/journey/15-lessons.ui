@@ -35,7 +35,7 @@ shot 19b-lesson-walk
 hold W 0.7
 
 step the next is to strike
-expect #notice.teach says "Training Dummy"
+expect #notice.teach says "training dummy"
 wait frames 3
 shot 19c-lesson-attack
 quit

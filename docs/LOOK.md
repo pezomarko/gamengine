@@ -428,7 +428,7 @@ that are, with the keys they will have. **One rule for all of them** (2026-12-24
   cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
   signature, whose form is chosen at the Rite). Earning it changes no word of it;
 - the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
-  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  foot, on a dark band, where it opens ("The Yard", "The Gate", "The Rite":
   `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
   does not fit the box; nothing where neither does, and the tip has it);
 - the first of them on the journey is lit (`cell_next`, the place in gold).
@@ -500,7 +500,7 @@ stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held i
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
-  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+  on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
 - It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
   of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
   never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the

@@ -15,10 +15,13 @@ pub use crate::web::hub::Hub;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Hub;
 
-/// Why a request failed: the hub said no, or it never got an answer.
+/// Why a request failed: the hub said no, it is of another build than this program, or
+/// it never got an answer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RpcError {
     Refused(HubError),
+    /// The version of the players' messages the hub speaks.
+    Version(u8),
     Other(String),
 }
 
@@ -26,6 +29,7 @@ impl std::fmt::Display for RpcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RpcError::Refused(e) => write!(f, "{e}"),
+            RpcError::Version(hub) => f.write_str(&gm_hub_proto::player::version_words(*hub)),
             RpcError::Other(e) => write!(f, "{e}"),
         }
     }
@@ -172,7 +176,10 @@ mod native {
                 Ok(Err(e)) => {
                     // A broken line is opened again by the next request.
                     *self.conn.lock().await = None;
-                    Err(RpcError::Other(format!("the hub: {e}")))
+                    Err(match e {
+                        HubClientError::PlayerVersion(hub) => RpcError::Version(hub),
+                        e => RpcError::Other(format!("the hub: {e}")),
+                    })
                 }
                 Err(_) => Err(RpcError::Other("the hub does not answer".into())),
             }

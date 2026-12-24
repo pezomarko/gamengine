@@ -860,6 +860,7 @@ fn checkboxes_and_sliders_change_by_mouse_and_keys() {
             "speed",
             v,
             (0.0, 2.0),
+            "middling",
         );
         ui.end();
     };
@@ -1669,7 +1670,7 @@ fn rows_caps_chips_and_a_slider_that_says_its_value() {
         ui.chip(at.x + w + 4.0 * s, at.y, "Bleeding", false);
         let mut volume = 0.7;
         let slide = col.take(26.0 * s);
-        ui.slider_said(
+        ui.slider(
             id!("t.volume"),
             slide,
             "Volume",

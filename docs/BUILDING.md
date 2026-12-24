@@ -108,7 +108,8 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--ui-script FILE` | a script that clicks through the screens (docs/CLIENT.md 9): gates use it, a bug report can carry one |
 | `--shots DIR` | with `--ui-script`: where the script's `shot NAME` lines write `NAME.png`, the frame the window showed (docs/CLIENT.md 9; "A stage per slot" below) |
 
-Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall.
+Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall;
+the zone's answer is a toast.
 
 Companions (COMPANIONS.md) follow and fight on their own; the tactical viewport that gave
 them orders was removed on 2026-10-06 (COMPANIONS.md 6). The HUD
@@ -180,8 +181,10 @@ on a body targets it, on the ground walks there, **Tab** cycles the enemies in s
 button** held turns the camera and the **wheel** moves it. Players are boxes coloured by team (blue own side, red the other), a white
 nose box shows their facing, blocking bodies turn blue-ish, staggered or frozen bodies darken,
 hasted ones brighten; corpses are flat grey, bolts small yellow boxes, area effects flat orange
-discs. The window title shows the build, team and viewport, health, stamina, focus, kills,
-deaths, interpolation delay, the correction count, fps and the last respec reply.
+discs. The window's title is the game's name; with `--report` (a developer's flag: it also
+prints a line of numbers a second) it is the zone, the build, team and viewport, health,
+stamina, mana, kills, deaths, interpolation delay, the correction count and fps, as every
+window's was until 2026-12-24.
 
 Server flags: `--content DIR` (default `assets/content`), `--default-build NAME` (default
 `blade`), `--hz 64|20`, `--report-secs N`, `--ticks N` (stop after N ticks),
@@ -1488,6 +1491,25 @@ cargo run --release -p gm-tools -- land build pair --pin
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
 pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
+
+## Music (2026-12-24)
+
+The music's contract is `docs/MUSIC.md`; its sources are the scores in
+`assets/music/scores/` and the bank `assets/music/music.gmb`, committed as built.
+
+```sh
+cargo run -q -p gm-tools -- music build     # every score to its stream in assets/built/music
+cargo run -q -p gm-tools -- music check     # what the fast lane runs: streams, test vector, the bank's pin
+# One sitting of a piece by the game's own code, to a file (nothing is played):
+cargo run -q -p gm-tools -- music render valley --out target/valley.wav --with holy --with danger
+cargo run -q -p gm-tools -- music render sting-trial --out target/trial.wav --rate 48000 --float
+```
+
+A changed score is built and its stream committed with it, in one commit; a stream is never
+edited by hand. The bank is not rebuilt here or in CI: `scripts/music/bank.py build --out DIR`
+is the composer's script that cut it from the libraries (MUSIC.md 4.3; Python with numpy,
+scipy and pyworld, the libraries fetched as `assets/music/sources.toml` names them), and a new
+bank is committed with its new pin in `assets/music/bank.toml`.
 
 ## Development helper: independent reviews
 

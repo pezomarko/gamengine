@@ -5,6 +5,7 @@ use std::rc::Rc;
 use gm_core::build::{StageDef, StartDef};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
+use gm_hub_proto::player::PLAYER_VERSION;
 use gm_hub_proto::protocol::{LocationSummary, SessionToken, TokenPayload};
 
 use super::stage::Arrival;
@@ -521,6 +522,14 @@ fn every_refusal_of_the_login_is_said_in_words() {
             "The game server does not answer. Check your connection and try again.",
         ),
         (
+            Err(RpcError::Version(PLAYER_VERSION + 1)),
+            "This copy of the game is out of date. Download the new one to play.",
+        ),
+        (
+            Err(RpcError::Version(PLAYER_VERSION - 1)),
+            "The game server had a problem. Try again in a moment.",
+        ),
+        (
             refused(HubError::Internal),
             "The game server had a problem. Try again in a moment.",
         ),
@@ -585,10 +594,11 @@ fn a_zone_that_refuses_and_a_session_that_ended_lead_back() {
     run.click("#roster.play");
     run.settle();
     assert_eq!(run.front.screen, Screen::Entering);
-    run.front.back_to_characters("kicked: zone stopped");
+    let closing = gm_words::w(gm_words::W::SaidKickedStoppedText);
+    run.front.back_to_characters(closing);
     run.settle();
     assert_eq!(run.front.screen, Screen::Characters);
-    assert!(run.says("kicked: zone stopped"));
+    assert!(run.reads(closing), "{:?}", run.said());
     assert!(
         run.says("Last seen in the Town."),
         "the list was asked for again"

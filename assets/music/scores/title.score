@@ -1,0 +1,70 @@
+# The title. Composed 2026-12-24 (package C2) for gamengine; how it was built is in
+# SET-NOTES.md 2. D dorian, 12/8, 132 eighths a minute (a bar is 5.45 s), 18 bars. The
+# first two are an opening heard once; bars 3 to 18 repeat (88.9 s). It is the valley seen
+# from outside: its theme at half speed, its ground under a choir, and then its first two
+# bars as they will be heard there.
+#
+#   opening 1-2   the harp tolls the fifth A to D; the drone enters
+#   A       3-8   the celli sing the valley's theme at half speed, as far as its high B
+#   B       9-14  strings and choir on the valley's ground, one note of the tune a bar,
+#                 to the piece's one loud place (B over the chord on G)
+#   A2     15-18  the flute gives the valley's first two bars and stops on A; the harp
+#                 tolls the fifth again, slowing: it is the opening again, and the close
+#
+# No fight is heard here: the piece has no `danger` line.
+
+piece   title
+centre  D
+mode    dorian
+metre   12/8
+unit    1/8
+tempo   132
+gain    0
+loop    3 18
+plays   2
+rest    6
+
+at 3 tempo 132
+at 14.7 tempo 120
+at 15 tempo 132
+at 17 tempo 124
+at 18 tempo 112
+
+track harp    harp         base    gain  0    pan -0.30
+track flute   flute        base    gain  0    pan  0.00
+track vln     violins      base    gain  0    pan -0.40
+track vln2    violins      base    gain  0    pan -0.20
+track vla     violas       base    gain  0    pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track cb      basses       base    gain  0    pan  0.15
+track chw     choir_women  base    gain  0    pan -0.15
+track chm     choir_men    base    gain  0    pan  0.15
+
+== opening 1
+harp   | p A3:6+ D3:6 | A3:6+ D3:6 |
+vln    | r:12 | pp A4:12 |
+vla    | r:12 | pp D4:12 |
+
+== A 3
+harp   | p D3:6+ A3:3 D4:3 | C3:6+ G3:3 C4:3 | B2:6+ G3:3 D4:3 | A2:6+ E3:3 A3:3 | F3:6+ C4:3 F4:3 | G3:6+ D4:3 G4:3 |
+vc     | mp F3:6 A3:4 G3:2 | E3:6 G3:4 F3:2 | D3:6 G3:4 D3:2 | C3:4 D3:2 E3:4 r:2 | F3:6 A3:4 G3:2 | B3:8+ A3:4 |
+vln    | pp A4:12~ | A4:12 | A4:12~ | A4:12 | A4:12~ | A4:12 |
+vla    | pp D4:12~ | D4:12 | D4:12 | D4:6 C4:6 | C4:12 | D4:12 |
+
+== B 9
+harp   | mp D3+ A3 D4 F4 A4 D5 r:6 | C3+ G3 C4 E4 G4 C5 r:6 | B2+ G3 B3 D4 G4 B4 r:6 | A2+ E3 A3 C4 E4 A4 r:6 |
+harp   | mf F3 C4 F4 A4 C5 F5 G3 D4 G4 B4 D5 r | mp A2+ E3 A3 C4 E4 A4 D3+ A3 D4 F4 A4 r |
+vln    | mp F5:12 | E5:12 | D5:12 | mf C5:12 | f A5:6 B5:6+ | mf A5:12 |
+vln2   | p A4:12~ | A4:12 | A4:12~ | A4:12 | mp A4:12~ | A4:12 |
+vla    | mp D4:12~ | D4:12 | D4:12 | D4:6 C4:6 | mf C4:6 B3:6 | mp C4:6 D4:6 |
+vc     | mf D3:12 | C3:12 | B2:12 | A2:12 | f F2:6 G2:6 | mf A2:6 D3:6 |
+cb     | mp D2:12 | C2:12 | B1:12 | A1:12 | mf F1:6 G1:6 | mp A1:6 D2:6 |
+chw    | mp F4:12 | E4:12 | D4:12 | C4:12 | f A4:6 B4:6 | mf A4:12 |
+chm    | p A3:12~ | A3:12 | A3:12~ | A3:12 | mp A3:12 | p A3:12 |
+
+== A2 15
+harp   | p D3+ A3 D4 F4 D4 A3 C3+ G3 C4 E4 C4 G3 | B2+ G3 B3 D4 B3 G3 A2+ E3 A3 C4 r:2 | A3:6+ D3:6 | pp A3:6 D3:6 |
+flute  | p F5:3 A5:2 G5:1 E5:3 G5:2 F5:1 | A5:9 r:3 | r:12 | r:12 |
+vc     | p D3:6 C3:6 | B2:6 A2:6 | pp D3:12 | r:12 |
+vln    | pp A4:12~ | A4:12 | A4:12~ | A4:12 |
+vla    | pp D4:12 | D4:6 D4:3 C4:3 | D4:12~ | D4:12 |
