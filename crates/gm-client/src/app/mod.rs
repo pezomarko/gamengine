@@ -38,7 +38,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::CursorGrabMode;
 use winit::window::{CursorIcon, Window, WindowId};
 
-use crate::avatars::{Avatars, Body, DOLL, OWN, stall_boxes, stall_keeper};
+use crate::avatars::{Avatars, Body, DOLL, OWN, stall_boxes, stall_keeper, stall_stand};
 use crate::bag::{Bag, BagAction};
 use crate::character::{MyCharacter, SheetOut, Tab};
 use crate::characters::CharacterDraw;

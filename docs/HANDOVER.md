@@ -8,16 +8,16 @@ The last section is about models made by a generator on a graphics card, for who
 go on with that.
 
 **State of main on the day.** The start-phase campaign has stopped working in these three
-areas. Two pull requests were still landing when this was written; the text below describes
-them as merged:
+areas. One pull request was still landing when this was written; the text below describes it
+as merged:
 
 - 150: clip set version 3 (`[[play]] model = ...`), the clips `arms_folded`, `talk` and
-  `akimbo`, the idle's arms at the sides, a sheath for lent companions, the Warden drawn and
-  hit at 1.3.
-- 168: the town's stalls, well, signposts, anvil, rack, fence and lanterns as scenery models.
+  `akimbo`, the idle's arms at the sides, a sheath for lent companions, a shield that stays on
+  the arm when the weapon is sheathed, the Warden drawn and hit at 1.3.
 
-The last change to a map is on main: the Antechamber's haze at 0.0012 with the dungeon
-rebuilt, and the web gate's own budget for the town's first frame (pull request 175).
+The last changes to a map are on main: the town's well, signposts, lanterns, anvil, rack and
+fence as scenery models with its stalls drawn as the pack's `stall` and `stall_cart` (pull
+request 168), and the Antechamber's haze at 0.0012 with the dungeon rebuilt (175).
 
 Nothing else is open in these files, and nothing new of the campaign depends on the town's
 layout: its tests build their own scenes or find things by key.
@@ -191,15 +191,165 @@ The dungeon, the arena and the title scene are maps of their own (`dungeon`, `ar
   (`scripts/dev/stage.sh run`, BUILDING.md). Judge pictures at native pixels: a small sheet
   hides shadows and tiling.
 
-### 1.8 Scenery: what exists for a map to place
+### 1.8 Scenery: from a model to a placed prop, and what exists
 
-`assets/scenery/` and CONTENT.md 14. A piece is a row of `assets/scenery/scenery.toml`, built
-by `scripts/art/scenery.py`, placed by a generator as a `gm_prop` (or `Map::prop` with its
-colliders). Besides the town's and the dungeon's own pieces there are six that stand in no
-map yet and were made for the next one to place: `bread_basket`, `fish_crate`, `cloth_bolts`,
-`pots`, `cheese` and `bell` (generated from concept pictures: section 4 and CONTENT.md 7.8; a good's front
-is +X, towards the buyer; their backs are guesses, so stand them front to the buyer). Pieces
-marked `detail` are never fetched by a phone and cost its share nothing.
+The repository's own account is `docs/CONTENT.md` 14 (the pack), `docs/LOOK.md` 16 and 17 (the
+drawing, the town's models) and `docs/BUILDING.md` "Props: collision and shadow are brushes".
+This is the short way in, by the builder of the pack, its drawing and the town's models.
+
+Besides the 48 pieces of the pack below there are six generated ones that stand in no map yet
+and were made for the next one's market: `bread_basket`, `fish_crate`, `cloth_bolts`, `pots`,
+`cheese` and `bell` (section 4 and CONTENT.md 7.8; a good's front is +X, towards the buyer;
+their backs are guesses, so stand them front to the buyer). Pieces marked `detail` are never
+fetched by a phone and cost its share nothing.
+
+#### From a source model to a placed prop (the commands, in order)
+
+1. **The kits.** Three CC0 Quaternius kits are the sources (`scripts/art/sources.toml`: fantasy props `fp`, medieval
+   village `mv`, stylized nature `sn`). `scripts/art/fetch-sources.sh` puts them in the cache (the directory in `GM_ART_CACHE`).
+2. **A recipe** in `scripts/art/scenery.py`, in `recipes()`: `model('key', parts, ...)`. A part is a kit file
+   (`'fp:Barrel'`, or `kit('mv:Prop_Crate', scale=0.8, turn=(..), move=(..), tint=(..))`) or made geometry (`box`,
+   `prism`, `cylinder`, `panel` over a kit's trim sheet: `WOOD`, `WOOD_DARK`, `IRON`, `STONE`, `CLOTH`...). Recipes are in
+   metres, Blender's axes: **Blender -Y is the model's +X (its front); Blender X runs along the model's Y: confirm with
+   `art look`**; 32 units are a metre. Options: `triangles=` (1,500; hero 3,000), `texture=` (256; hero 512), `hero=True`,
+   `mount='wall'|'drape'`, `origin=(0,0,0)` to keep your own origin, `fill='near'` (say it for anything with thin limbs).
+3. **A row** in `assets/scenery/scenery.toml`: `python3 -I scripts/art/scenery.py --row key` prints a starter; write
+   `place`, `boxes` (hand-fitted, whole units, in the model's space) and `blocks` by hand. Measured columns are written
+   by the build.
+4. **Bake and build**: `GM_ART_CACHE=... GM_TOOLS=$PWD/target/debug/gm-tools python3 -I scripts/art/scenery.py key [key..]`
+   (Blender in Docker by digest through `scripts/art/blender.sh`; about 3 min a model on the loaded machine; without
+   keys: all 48, 4 at a time). It writes `assets/scenery/src/<key>.glb`, then runs `gm-tools art build` (writes
+   `assets/built/content/world/scenery/<key>.gmm` and `.etc.gmm`, and the measured columns) and `art check --built`.
+5. **Look**: `gm-tools art look key --out x.png` (the model beside a body with its boxes), `gm-tools art sheet --out
+   sheet.png`, `gm-tools art report` (the totals).
+6. **Credit it**: add `key.glb` to its kit's row in `assets/content/LICENSES.md` ("Scenery": a hand-kept table; `art
+   check` fails a model not named there). `python3 scripts/art/build.py check` must say OK.
+7. **Place it** in a generator (below), regenerate (`gm-tools map gen-<name>`), compile (`gm-tools map build
+   assets/maps/src/<name>.map`: pinned ericw-tools through the `tools/` symlink, one thread; the town took 11 min on the
+   loaded machine, `--fast --no-light` 25 s for iterating on geometry and the nav graph), `gm-tools map check
+   assets/maps/built/*.bsp`, `gm-tools map gen-<name> --check`.
+8. **See it**: `gm-client --offline --map assets/maps/built/<name>.bsp --headless --size 1920x1080 --start X,Y,Z,YAW
+   --bench 2 --screenshot out.ppm` (the iGPU; add `--software` for a CPU adapter; the last line `scenery: props= models=
+   instances= triangles= draws=` says what was drawn). `gm-tools map gen-props` + `map build` gives a court with every
+   model of the table.
+9. **Budgets**: `gm-tools budget check` (the `[art]` lines), `gm-tools content check --built assets/built/content`.
+   Bump `assets/content/VERSION` and run `gm-tools content build` when the bundle changes.
+
+#### What a generator's `gm_prop` needs
+
+- The entity: `classname gm_prop`, `model` (a key of `scenery.toml`), `origin` (the model's origin: ground models the
+  middle of the footprint on the ground; `wall` models on the wall's face at their lowest point, reaching out along +X;
+  `drape` on top of a block), `angle` (yaw; +X of the model is its front), optional `scale` (uniform), `tier "detail"`
+  (not drawn on a phone; such a model never blocks), `when "open:<zone>"` / `"locked:<zone>"`.
+- In Rust: `Map::prop(&Prop { model, at, yaw, scale, detail, when }, &colliders)` (`crates/gm-tools/src/mapgen.rs`).
+  **The model is not solid by itself**: collision and the baked shadow are brushes, the row's `boxes` turned with the
+  yaw: `shadowed` (stops bodies, arrows, the camera; shadows), `plain`, `clip` (stops bodies, not arrows), `shadow_only`.
+  `town/props.rs` (`Things::put` / `cored` / `over`) and `dungeon.rs` show the three ways.
+- Unseen brushes wear `trigger` (solid + shadow) / `skip` / `clip`; `map check` lets those names pass its tile rule.
+  **An unseen brush must be a detail** (`m.detail(..)`): one of the world cuts a hole in the floor under it.
+- A stall is not a `gm_prop`: the client stands `stall` / `stall_cart` on a tile of the map's `gm_stall_grid` when a
+  keeper opens one (LOOK.md 17.3). A new market only needs the grid entity; keep tiles clear overhead.
+- A signpost: a `sign_post` at the post, a `sign_arm` at the same origin raised to the board's foot, `angle` = the
+  `gm_sign`'s; LOOK.md 17.4 has the board's rectangle for the words.
+- Light: a prop takes the lightmap's light around its foot, read once at load (no floor: dark where the map is dark);
+  the client's flames are `gm_flame`s of the map, not of the model (a `lantern_post`'s lamp is at 33 out, 74 up at
+  scale 1).
+
+#### What a piece costs
+
+- **Bytes**: a 256-atlas model is 24 to 70 KB, a hero (512 atlas) 127 to 184 KB; the ETC2 file a phone takes is a few
+  per cent smaller; a cutout (leaves) has no ETC2 file and a phone decodes its BC1. A client fetches only the models a
+  map places (plus the two stalls where there is a `gm_stall_grid`); a phone skips models only `detail` props are of.
+  `[art]` charges the WHOLE pack to the world's share (12,582,912 desktop), **phone 6,179,496 of
+  6,291,456: 111,960 bytes left** with 34 tiles, 48 models and six maps (measured with the title's map; desktop then 10,803,018).
+  A new map adds its own `.bsp` + `.lit` to that share (the town is 1.23 MB).
+- **Triangles**: 1,500 a model, 3,000 a hero. On the iGPU 50 to 70 props in view cost 0.05 to 0.2 ms. On a CPU adapter
+  (the gates' software GPU, a browser's software GL) triangles are the cost: a prop is drawn from 10 times its radius,
+  at least 768 and at most 3,072 units; `detail` from 384; the market's street with eight stalls was a fifth dearer
+  than without (LOOK.md 17.6). Culling is by the eye's PVS leaf first: closed rooms and winding streets are free,
+  one open square shows everything.
+- **Instances** are 80 bytes each; one draw a model in view.
+
+#### Which pieces the pack has (48; size in units X×Y×Z, triangles, bytes, ETC2 bytes)
+
+| Key | Size | Triangles | Bytes | ETC2 | |
+|---|---|---|---|---|---|
+| `barrel` | 24×24×29 | 824 | 48,575 | 46,514 |  |
+| `crate` | 28×28×28 | 230 | 36,111 | 34,354 |  |
+| `crate_big` | 38×34×38 | 1476 | 57,327 | 55,379 |  |
+| `weapon_stand` | 32×46×36 | 2955 | 183,979 | 175,285 | hero |
+| `tool_rack` | 6×42×39 | 1477 | 59,529 | 58,510 | detail wall |
+| `dummy` | 20×26×60 | 1477 | 69,260 | 69,283 |  |
+| `hay_target` | 26×42×36 | 1428 | 56,425 | 54,239 |  |
+| `bench` | 18×90×18 | 404 | 31,627 | 29,842 |  |
+| `fence` | 4×70×27 | 40 | 24,633 | 23,360 | 64 a length |
+| `banner_yard` | 52×8×77 | 448 | 35,980 | 33,434 | wall |
+| `well_roof` | 60×86×104 | 1656 | 154,087 | 137,574 | hero; posts 32 either side |
+| `signpost` | 70×70×91 | 88 | 23,854 | 21,298 | four fixed arms |
+| `sign_post` | 8×8×100 | 24 | 9,053 | 5,958 |  |
+| `sign_arm` | 41×2×10 | 16 | 18,893 | 18,179 |  |
+| `rack_long` | 21×180×88 | 1477 | 70,631 | 68,244 |  |
+| `cart` | 130×64×49 | 1672 | 147,995 | 132,793 | hero |
+| `lantern_post` | 49×12×102 | 1477 | 61,376 | 57,874 |  |
+| `bucket` | 14×14×10 | 976 | 48,318 | 48,700 | detail |
+| `anvil` | 14×36×18 | 744 | 32,899 | 26,005 | detail |
+| `anvil_log` | 28×30×35 | 1473 | 62,530 | 60,316 |  |
+| `workbench` | 34×66×29 | 1368 | 55,631 | 52,796 |  |
+| `chimney` | 32×32×102 | 618 | 41,804 | 41,360 |  |
+| `stall` | 30×60×85 | 1496 | 143,563 | 128,185 | hero; red banners take a dye |
+| `stall_cart` | 34×98×85 | 2955 | 159,695 | 145,594 | hero |
+| `sack` | 18×22×26 | 858 | 46,752 | 44,715 | detail |
+| `apple_crate` | 18×30×11 | 1476 | 67,850 | 64,382 | detail |
+| `table` | 36×92×27 | 986 | 44,852 | 42,829 |  |
+| `portcullis` | 4×64×162 | 216 | 27,046 | 21,910 | a bay of 64 |
+| `portcullis_chained` | 8×64×162 | 888 | 46,784 | 44,713 |  |
+| `torch` | 13×8×21 | 959 | 46,274 | 42,308 | wall |
+| `lantern` | 42×12×43 | 1477 | 60,501 | 57,932 | wall |
+| `brazier` | 28×30×35 | 1477 | 52,432 | 48,022 |  |
+| `banner_red` | 52×8×77 | 448 | 34,747 | 32,330 | wall |
+| `banner_blue` | 52×8×67 | 429 | 30,399 | 29,479 | wall |
+| `sign_hanging` | 52×8×53 | 422 | 36,540 | 34,733 | wall |
+| `door` | 7×36×75 | 1228 | 53,965 | 53,797 | wall |
+| `fence_iron` | 6×64×92 | 1477 | 58,019 | 56,133 |  |
+| `pine_a` | 180×186×252 | 1494 | 55,309 | none | cutout |
+| `pine_b` | 146×159×235 | 1489 | 61,719 | none | cutout |
+| `tree_bare` | 148×158×245 | 2955 | 127,011 | 123,890 | hero |
+| `bush` | 64×62×51 | 900 | 32,718 | none | cutout |
+| `rock_a` | 48×52×37 | 342 | 37,904 | 33,447 |  |
+| `bedroll` | 60×28×7 | 428 | 27,411 | 21,983 | detail |
+| `campfire_logs` | 48×48×23 | 1204 | 66,237 | 66,545 |  |
+| `altar_cloth` | 34×31×38 | 1313 | 53,977 | 50,271 | drape |
+| `shrine_bowl` | 22×24×10 | 1068 | 42,053 | 36,522 |  |
+| `table_tipped` | 28×92×36 | 986 | 45,574 | 43,372 |  |
+| `rubble` | 46×54×20 | 1016 | 47,599 | 46,511 | detail |
+
+For a forest the pack has two pines, a bare tree, a bush and one rock: the stylized nature kit (`sn`) has many more
+(trees, ferns, flowers, mushrooms, rocks, grass) and none are baked yet. Leaves are cutouts (alpha test, BC1 only).
+
+#### Pitfalls paid for
+
+- **The pack is at a body's scale** (a body is 56 units; a counter 27, a stall 60 wide). Brushes built before it were
+  larger. Scale the model (`scale` is uniform only) or build the place to the models from the start.
+- **Do not put a model over old brushes unless you must.** PR 168 did, to keep the town's nav graph (3,916 nodes) and
+  test coordinates: every replaced brush stayed, unseen. A new map has no such debt: place props with their rows'
+  colliders and nothing invisible sticks out. Changing a collider by a few units can move the nav graph (the anvil:
+  +3 nodes), and `gm-ai/tests/maps.rs`, `gm-bsp/tests/*` and the zone's tests hold coordinates.
+- **Decimation shreds thin limbs** (the bare tree at 1,477 triangles was slivers): make it a hero, and say
+  `fill='near'` or the bake leaves black texels on faces smaller than a texel (CONTENT.md 14.6a).
+- **Pale albedo stands out in the dark**: a prop is lit by the lightmap with no floor; the kit's pale stone (rubble)
+  and bright cloth needed a `tint`.
+- **A tall model's foot may be in shade**: the client takes a tall thing's light from wider rings (LOOK.md 17.5); a
+  tree hard against a wall still comes out dark.
+- **A state the player must read (a gate barred or open) needs a `when`**: such a prop is drawn to the far limit on
+  every adapter; anything else of its size disappears at 768 units on a CPU adapter.
+- **Offline headless captures draw no flames** in their two frames; a brazier's coals are a `gm_flame`.
+- **`art check` and CI reproduce everything**: the built `.gmm`, the `.map` from its generator, the `.bsp` from the
+  `.map` (pinned tools, one thread), the bundle. Regenerate and rebuild after ANY merge that touched a generator, and
+  only commit maps you built from the merged generator.
+- **Tools**: a debug `gm-tools` is enough for the whole art and map pipeline. Frame times are only worth measuring by
+  difference, turn about, on a quiet machine: say the load beside every number.
+- **Not verified**: the town's models and the stalls in a browser build (both wasm targets compile and lint; the
+  first drawing of scenery was seen in both), any phone.
 
 ### 1.9 Numbers nobody has yet
 
