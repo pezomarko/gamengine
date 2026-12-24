@@ -1738,3 +1738,28 @@ fn a_dump_says_a_button_s_words_its_key_and_why_it_is_off() {
     );
     assert!(dump.ends_with("#t.plain Button \"Back\""), "{dump}");
 }
+
+#[test]
+fn an_empty_slot_draws_the_ghost_it_is_told_and_says_its_own_words() {
+    // On the skin the ghost is there and the word is not written into the box; the
+    // record still says the slot by its words.
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "slots", 300.0);
+    let none = |_: &SlotThing| TipLines::new();
+    let at = Rect::new(100.0, 100.0, 72.0, 72.0);
+    ui.drop_slot_ghost(id!("t.gem"), at, ("Gem 2", "gem"), None, &none);
+    let at = Rect::new(200.0, 100.0, 72.0, 72.0);
+    ui.drop_slot_ghost(id!("t.odd"), at, ("Odd", "no_such_ghost"), None, &none);
+    ui.end();
+    assert!(
+        !canvas.texts.iter().any(|t| t.2 == "Gem 2"),
+        "the ghost stands for the word"
+    );
+    assert!(
+        canvas.texts.iter().any(|t| t.2 == "Odd"),
+        "without a ghost, the word"
+    );
+    assert!(state.find_id("t.gem").unwrap().text.contains("Gem 2"));
+}

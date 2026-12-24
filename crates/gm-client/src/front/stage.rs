@@ -201,6 +201,34 @@ pub fn thing<C: Canvas>(
     used.max(side) + 3.0 * s
 }
 
+/// A sum of coin as a row of `thing`s is laid out: the skin's coin (12 dots, at its own
+/// size, in the middle of the picture's place) and the words beside it. Without the
+/// skin, the picture of an item's kind. Returns the row's height.
+pub fn coin<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, piece: &str, words: &str) -> f32 {
+    let s = ui.scale;
+    let (side, own) = (20.0 * s, 12.0 * s);
+    let at = Rect::new(r.x + (side - own) * 0.5, r.y + (side - own) * 0.5, own, own);
+    ui.canvas.layer(crate::ui::LAYER_INK);
+    if ui.canvas.image(at.x, at.y, at.w, at.h, piece, [1.0; 4]) {
+        ui.saw(crate::ui::Seen {
+            kind: crate::ui::SeenKind::Image,
+            text: piece.into(),
+            rect: at,
+            ..crate::ui::Seen::default()
+        });
+    } else {
+        ui.icon(
+            Rect::new(r.x, r.y, side, side),
+            None,
+            "item",
+            IconState::Ready,
+        );
+    }
+    let x = r.x + side + 6.0 * s;
+    let room = Rect::new(x, r.y, (r.x + r.w - x).max(0.0), 0.0);
+    para(ui, Style::Text, Ink::Bone, room, words).max(side) + 3.0 * s
+}
+
 /// The steps of creation in the middle of the strip at the top: done, here, to come.
 pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
     let s = ui.scale;

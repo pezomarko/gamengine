@@ -22,12 +22,23 @@ const ORDER_AT_MS: u32 = 350;
 const SECOND_ORDER_MS: u32 = 200;
 /// A post counts as cleared when nothing lives near it for this long.
 const CLEAR_MS: u32 = 1500;
+/// And for this long when it is near the post and has it in view now and then at most: the
+/// Antechamber's is a gallery, and a leader below its edge walked round and round there till
+/// the creatures came back, in one run of six (2026-12-24, 100 seeds a body).
+const BLIND_CLEAR_MS: u32 = 6000;
 /// The raider judges a post from this near, with the post in view.
 const POST_RADIUS: f32 = 640.0;
 /// The squad is ordered again this often while it has members without an order.
 const REORDER_MS: u32 = 4000;
 /// A second creature seen after the orders went out is answered no sooner than this.
 const RESPLIT_MS: u32 = 1000;
+/// Where a leader whose Attack is a shot fights from: nearer than a companion of its kind
+/// (380). Past a squad in the way few shots land from there (COMPANIONS.md 11, 100 seeds a
+/// body: from 380 the ranged bodies did their part at the Gate in 88 to 95, from 250 in 99 to
+/// 100).
+const RANGE: f32 = 250.0;
+/// A companion with less than this of its health (per mille) is mended by a leader who can.
+const HURT: u16 = 800;
 /// After a post falls the leader sits, and its squad with it (SKILLS.md 2): until the
 /// wounds it is shown have closed and its own MP is back, no sooner than `REST_MIN_MS` (a
 /// caster's MP comes back slower than health, and the leader is not shown it) and no later
@@ -110,7 +121,9 @@ pub struct Raider {
     /// Where it came from: the way back out of trouble.
     home: Option<Vec3>,
     target: Option<EntityId>,
+    /// Since when nothing has lived at the post, seen from before it; and from near it.
     clear_since: Option<Tick>,
+    empty_since: Option<Tick>,
     last_order: Tick,
     /// Fight with its own kit after ordering, instead of staying back.
     pub fights: bool,
@@ -135,6 +148,7 @@ impl Raider {
             home: None,
             target: None,
             clear_since: None,
+            empty_since: None,
             last_order: 0,
             fights: false,
             stands: false,
@@ -166,6 +180,7 @@ impl Raider {
     /// One frame. `squad`: the companions it commands, as the zone's `Squad` message lists
     /// them.
     pub fn think(&mut self, s: &Senses<'_>, squad: &[Mate]) -> (Input, Option<Request>) {
+        self.fighter.lanes = self.fights;
         let me = s.pos();
         let home = *self.home.get_or_insert(me);
         let kit = &s.sheet.kit;
@@ -184,9 +199,15 @@ impl Raider {
         };
         // What lives at this post and can be seen, by the raider or through its squad: a
         // creature belongs to the post nearest to it.
+        // (Among the posts still to clear: the creatures of a cleared post are dead, and
+        // a boss that another leader's fight has drawn towards an earlier room is still
+        // this post's. The people gate of 2026-12-24: one of two leaders took the
+        // Warden's post for cleared while the other fought him by the antechamber, and
+        // walked out of the raid.)
+        let ahead = &self.objectives[self.at..];
         let near_post = |b: &Body| {
             let d = (b.pos - objective).length();
-            d < 1400.0 && self.objectives.iter().all(|o| (b.pos - *o).length() >= d)
+            d < 1400.0 && ahead.iter().all(|o| (b.pos - *o).length() >= d)
         };
         // One the fight is on belongs to this post wherever the fight has carried it (a
         // boss that followed a leader who fights toward the last room is not gone).
@@ -259,7 +280,8 @@ impl Raider {
         // The post is cleared when the raider stands before it, looks at it, and nothing has
         // lived there for a while. (From afar an empty view proves nothing: a client is not
         // shown what is round the corner.)
-        let before_it = (me - objective).truncate().length() < POST_RADIUS
+        let near = (me - objective).truncate().length() < POST_RADIUS;
+        let in_view = near
             && s.world
                 .trace(
                     gm_core::trace::Hull::Point,
@@ -268,17 +290,21 @@ impl Raider {
                 )
                 .fraction
                 >= 1.0;
-        if living.is_empty() && before_it {
-            let since = *self.clear_since.get_or_insert(s.tick);
-            if tick_delta(s.tick, since) >= s.ticks(CLEAR_MS) as i32 {
-                self.at += 1;
-                self.clear_since = None;
-                self.target = None;
-                self.phase = Phase::Rest { since: s.tick };
-                self.home = Some(me);
+        let nobody = living.is_empty();
+        let lasts = |since: &mut Option<Tick>, holds: bool, ms: u32| {
+            if !holds {
+                *since = None;
+                return false;
             }
-        } else {
-            self.clear_since = None;
+            tick_delta(s.tick, *since.get_or_insert(s.tick)) >= s.ticks(ms) as i32
+        };
+        let seen_empty = lasts(&mut self.clear_since, nobody && in_view, CLEAR_MS);
+        if lasts(&mut self.empty_since, nobody && near, BLIND_CLEAR_MS) || seen_empty {
+            self.at += 1;
+            (self.clear_since, self.empty_since) = (None, None);
+            self.target = None;
+            self.phase = Phase::Rest { since: s.tick };
+            self.home = Some(me);
         }
 
         match self.phase {
@@ -425,10 +451,13 @@ impl Raider {
                 }
                 if self.fights && s.health_frac() > 0.45 {
                     // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
-                    // fights from where a companion of its kind does; one that swings
+                    // fights from `RANGE`; one that swings
                     // closes in, whatever it can also throw (a dagger's knife).
                     let shoots = matches!(self.fighter.plan.primary, Some((_, Use::Shot { .. })));
-                    let range = if shoots { crate::companion::RANGE } else { 0.0 };
+                    let range = if shoots { RANGE } else { 0.0 };
+                    if let Some(ally) = self.patient(s, &squad_bodies) {
+                        return (self.fighter.mend(s, &ally, &hostile), None);
+                    }
                     let input = self.fighter.fight(
                         s,
                         &Engage {
@@ -455,6 +484,25 @@ impl Raider {
                 }
             }
         }
+    }
+
+    /// The companion to mend now, for a kit whose second move or spell mends another: the
+    /// one it is casting at, else the worst hurt it has a mend ready for.
+    fn patient(&self, s: &Senses<'_>, squad: &[&Body]) -> Option<Body> {
+        let Some((slot, Use::Shot { mends: true, .. })) = self.fighter.plan.secondary else {
+            return None;
+        };
+        let casting = s.me.script.as_ref().is_some_and(|r| r.ability == slot);
+        if s.me.script.is_some() && !casting || !casting && !s.ready(slot) {
+            return None;
+        }
+        let hurt = |b: &Body| b.health_for(s.party).unwrap_or(1000);
+        squad
+            .iter()
+            .filter(|b| casting || (hurt(b) < HURT && !b.has(gm_core::vocab::Status::Regen)))
+            .filter(|b| s.dist(b) < 700.0 && s.sees(b))
+            .min_by_key(|b| hurt(b))
+            .map(|b| **b)
     }
 
     /// A frame in the command stance: the button held, nothing else.
