@@ -30,32 +30,32 @@ key O
 wait #sheet.place.weapon
 pointer 4 4
 wait frames 3
-shot 22-inventory-and-equipment
+shot 22-inventory-and-gear
 key I
 wait screen character
 wait #sheet.take_off
 wait frames 3
-shot 23-equipment
+shot 23-gear
 
 step the build
 key C
 wait #sheet.points.str
 pointer 4 4
 wait frames 3
-shot 24-stats
+shot 24-build
 
 step the skills
 key K
 wait #sheet.skill.0
 wait frames 3
-shot 25-character
+shot 25-skills
 
 step the journey
 click #sheet.tab.journey
 wait #sheet.stage.0
 pointer 4 4
 wait frames 3
-shot 25-character-journey
+shot 25-journey
 key Escape
 wait screen game
 
