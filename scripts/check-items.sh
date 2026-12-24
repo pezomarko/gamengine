@@ -241,9 +241,10 @@ key I
 wait screen inventory
 expect "30 silver"
 expect $KITS
-expect #bag.use off
 drag #bag.item.kit #bag.quick.8
 expect "The bar is set."
+click #bag.item.kit
+expect "On your bar"
 expect #bag.use on
 click "$SWORD"
 expect #bag.sell off
