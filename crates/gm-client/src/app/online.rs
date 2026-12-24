@@ -467,7 +467,7 @@ impl App {
                     front.back_to_characters(&told);
                 }
             }
-            Err((why, _)) => self.fail(event_loop, &why),
+            Err((why, told)) => self.give_up(event_loop, &why, &told),
         }
     }
 
@@ -800,11 +800,7 @@ impl App {
             self.session.zone_ended = Some(told.to_string());
             return Cut::Here;
         }
-        log::error!("{why}");
-        #[cfg(target_arch = "wasm32")]
-        crate::web::tell_page("ended", told);
-        self.clock.exit_requested = true;
-        event_loop.exit();
+        self.give_up(event_loop, why, told);
         Cut::End
     }
 

@@ -705,7 +705,7 @@ impl App {
             Action::Enter { ticket, name } => self.enter_zone(*ticket, name, event_loop),
             Action::CancelEntering => self.hang_up(),
             Action::Quit => event_loop.exit(),
-            Action::Failed(why) => self.fail(event_loop, &why),
+            Action::Failed(why) => self.give_up(event_loop, &why, &why),
         }
     }
 

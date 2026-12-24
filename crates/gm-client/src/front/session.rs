@@ -310,9 +310,8 @@ impl Front {
                         self.create(auto.character, BuildChoice::Preset(preset))
                     }
                     (None, None) => {
-                        return Action::Failed(
-                            "no such character; name a build to create it".into(),
-                        );
+                        log::info!("no such character: with a build named it is created");
+                        return Action::Failed(w(W::UiLoginErrorNoSuchCharacter).into());
                     }
                 }
             }
