@@ -18,6 +18,14 @@ pub struct Budgets {
     pub client: ClientBudget,
     pub content: ContentBudget,
     pub art: art::ArtBudget,
+    pub sound: SoundBudget,
+}
+
+/// What `[sound]` caps of a file under `assets/` (the rest of it is the sound gate's).
+#[derive(Debug, Deserialize)]
+pub struct SoundBudget {
+    /// The music's bank (MUSIC.md 4.3): its own line, outside a first session's files.
+    pub max_music_bank_bytes: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -494,6 +502,30 @@ pub fn check_creature(path: &Path) -> Result<Report> {
     })
 }
 
+/// The music's bank (MUSIC.md 4): a `GMB1` file within `[sound] max_music_bank_bytes`.
+pub fn check_music_bank(path: &Path, b: &SoundBudget) -> Result<Report> {
+    let bytes = fs::metadata(path)
+        .with_context(|| format!("reading {}", path.display()))?
+        .len();
+    let mut head = [0u8; 4];
+    let read = fs::File::open(path).and_then(|mut f| std::io::Read::read(&mut f, &mut head))?;
+    let mut violations = Vec::new();
+    if read < 4 || &head != b"GMB1" {
+        violations.push("not a music bank: it does not begin with GMB1".to_string());
+    }
+    if bytes > b.max_music_bank_bytes {
+        violations.push(format!(
+            "music bank of {bytes} bytes exceeds [sound] max_music_bank_bytes = {}",
+            b.max_music_bank_bytes
+        ));
+    }
+    Ok(Report {
+        path: path.to_path_buf(),
+        summary: format!("music bank, {bytes} bytes of {}", b.max_music_bank_bytes),
+        violations,
+    })
+}
+
 pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> {
     let mut reports = Vec::new();
     for root in paths {
@@ -526,6 +558,7 @@ pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> 
                 Some("gmm") if p.components().any(|c| c.as_os_str() == "world") => {}
                 Some("gmm") => reports.push(check_gmm(p, &budgets.character)?),
                 Some("bsp") => reports.push(check_bsp(p, &budgets.map)?),
+                Some("gmb") => reports.push(check_music_bank(p, &budgets.sound)?),
                 _ => {}
             }
         }
@@ -614,6 +647,23 @@ pub fn self_test(budgets_path: &Path) -> Result<()> {
                 "self-test FAIL: the in-budget model was rejected: {:?}",
                 within_report.violations
             );
+        }
+        // A music bank one byte over its line fails; one at it passes.
+        let bank = dir.join("over.gmb");
+        let mut bytes = b"GMB1".to_vec();
+        bytes.resize(budgets.sound.max_music_bank_bytes as usize + 1, 0);
+        fs::write(&bank, &bytes)?;
+        let over = check_music_bank(&bank, &budgets.sound)?;
+        bytes.pop();
+        fs::write(&bank, &bytes)?;
+        let at = check_music_bank(&bank, &budgets.sound)?;
+        println!(
+            "over-budget bank:   {} -> {} violations",
+            over.summary,
+            over.violations.len()
+        );
+        if over.ok() || !at.ok() {
+            bail!("self-test FAIL: the music bank's line did not judge a bank one byte over it");
         }
         art::self_test(&dir, &budgets)?;
         println!(

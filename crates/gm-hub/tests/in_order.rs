@@ -55,7 +55,8 @@ impl Books {
         .unwrap()
     }
 
-    /// A character of `account` with a sword in hand, which an Essence can wake in.
+    /// A character of `account` with a sword in hand, which an Essence can wake in (no pass
+    /// wakes one: `trace` looks).
     async fn character(&self, account: i64, name: &str) -> i64 {
         let id: i64 = sqlx::query_scalar(
             "insert into characters (account_id, name, name_key, build) \
@@ -77,11 +78,10 @@ impl Books {
         id
     }
 
-    /// A zone's report, of a fight whose every pass would wake the Essence.
+    /// A zone's report.
     async fn pass(&self, character: i64, trial: &str) -> Passed {
-        let form_of = |template: &str| (template == "sword").then(|| "break_armor".to_string());
         self.econ
-            .pass_trial(character, trial, "dungeon", 30, |_| None, form_of)
+            .pass_trial(character, trial, "dungeon", 30, |_| None)
             .await
             .unwrap()
     }

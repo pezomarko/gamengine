@@ -1,0 +1,422 @@
+# The libraries' files the music's note bank is cut from (tools/bank.py), in the form of
+# scripts/art/sources.toml: one row a file, what it must be. Written by tools/licence_rows.py
+# from bank/SOURCES.sha256.
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_A2_v1_1.wav"
+file = "susvib_A2_v1_1.wav"
+bytes = 2336738
+sha256 = "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_A2_v3_1.wav"
+file = "susvib_A2_v3_1.wav"
+bytes = 3082676
+sha256 = "b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_B1_v1_1.wav"
+file = "susvib_B1_v1_1.wav"
+bytes = 2372492
+sha256 = "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_B1_v3_1.wav"
+file = "susvib_B1_v3_1.wav"
+bytes = 3372962
+sha256 = "8331a0e13f41243efab111f9b5e9185524c27ee48631269acecafc954ab7eaa8"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_E1_v3_1.wav"
+file = "susvib_E1_v3_1.wav"
+bytes = 3080426
+sha256 = "ee190b95be4f2416b9f41d248d255a4d7067b722f9b21482b30bc9872a9bb0d1"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusVib/BKCtbss_SusVib_A%230_v1_rr1.wav"
+file = "BKCtbss_SusVib_A#0_v1_rr1.wav"
+bytes = 1336820
+sha256 = "bfed36e434e4f8a10abecf9ef8875a409ed32a698ab0faad7e253337c7bc6bf6"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusVib/BKCtbss_SusVib_A%230_v3_rr1.wav"
+file = "BKCtbss_SusVib_A#0_v3_rr1.wav"
+bytes = 2193316
+sha256 = "f5fca51ec4a3c1d03fcd6a9d94784bf84384c05e309838d6d8929d076762f991"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Violin%20Section/susVib/VlnEns_susVib_A3_v1.wav"
+file = "VlnEns_susVib_A3_v1.wav"
+bytes = 1890316
+sha256 = "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Violin%20Section/susVib/VlnEns_susVib_A3_v2.wav"
+file = "VlnEns_susVib_A3_v2.wav"
+bytes = 1671704
+sha256 = "3fc4a9e22037643fce11e755da72c61c664893f83e637c24a7b5c2d3824ab986"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Violin%20Section/susVib/VlnEns_susVib_B4_v1.wav"
+file = "VlnEns_susVib_B4_v1.wav"
+bytes = 2056964
+sha256 = "ec4cea41ac77f251bf5f4158fe9cbeeae13755e3785106e505808de18fdddc0d"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Violin%20Section/susVib/VlnEns_susVib_B4_v2.wav"
+file = "VlnEns_susVib_B4_v2.wav"
+bytes = 1923744
+sha256 = "bdb85532f47e4ebd681f9617a415116e7e5aeb786dce2eeab5ab9b93c1b31644"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav"
+file = "LDFlute_susvib_A4_v1_1.wav"
+bytes = 1942296
+sha256 = "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav"
+file = "LDFlute_susvib_C4_v1_1.wav"
+bytes = 2009832
+sha256 = "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Oboe/Vib/Oboe_Vib_A%233_v3_Main.wav"
+file = "Oboe_Vib_A#3_v3_Main.wav"
+bytes = 1276400
+sha256 = "2cd7ec2634bd595fc5398a3f2d3c3f4035f685972a680632a829f6665a2d09ce"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vsco2-ce"
+name = "VS Chamber Orchestra: Community Edition, by Versilian Studios: Sam Gossner, Simon Dalzell"
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Oboe/Vib/Oboe_Vib_F4_v3_Main.wav"
+file = "Oboe_Vib_F4_v3_Main.wav"
+bytes = 1290652
+sha256 = "ba2b452b415683cbbd6b39ba1cd87b3c42834bb3177721b0fecbebbd87f3ddc4"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_D2_v2_RR1.wav"
+file = "EWHarp_Normal_D2_v2_RR1.wav"
+bytes = 1177714
+sha256 = "e1c5d39e0b41430df0d277249be01f2a5d4ffc58ac70508a7a14097b8a39808d"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_D3_v2_RR1.wav"
+file = "EWHarp_Normal_D3_v2_RR1.wav"
+bytes = 1008386
+sha256 = "362b3e4c876a6723501f7176ebce88e6eadcfad7471bd1cf2fdd0039bc789416"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_D4_v2_RR1.wav"
+file = "EWHarp_Normal_D4_v2_RR1.wav"
+bytes = 955322
+sha256 = "9ee0b906221272c8a51389742048158306da5f69573e57962eb62ee3c1a6ae5a"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_C4_v2_1.wav"
+file = "TB_hit_C4_v2_1.wav"
+bytes = 2486736
+sha256 = "a0a3cb432ed46c166ee5228c67b8a8a88a06fe24550a5b954547ef1528ffb0fd"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Bass%20Drum%202/bassdrum_hit_mf1.wav"
+file = "bassdrum_hit_mf1.wav"
+bytes = 1888698
+sha256 = "9cfa91a11fad6c843e001ad6365949200e2d5b4237cf1193a1493310f0f6c3c1"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vcsl"
+name = "Versilian Community Sample Library, by Versilian Studios"
+url = "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumS_Hit_v3_rr1_Sum.wav"
+file = "HDrumS_Hit_v3_rr1_Sum.wav"
+bytes = 370992
+sha256 = "09721cec12ab8d2336cddd60953a2505ea1c8c8324d0b4ed245b9c5ea4561c33"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female1/long_tones/straight/f1_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "f1_long_straight_o.wav"
+bytes = 938526
+sha256 = "6bca6f86e963cb79dfdb9729c2577ebda5a89779959a17c844f3868a40d94e5f"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female2/long_tones/straight/f2_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "f2_long_straight_u.wav"
+bytes = 782770
+sha256 = "4824d66bfc3e0b618e40fd9fdbad4c3551ad4daec51daba84936a48982da2caa"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female4/long_tones/straight/f4_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "f4_long_straight_o.wav"
+bytes = 983662
+sha256 = "6f22e12f8e2833cc88654d3c0c605c0ec6a3ed27e04490def5b8f0534931d636"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female4/long_tones/straight/f4_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "f4_long_straight_u.wav"
+bytes = 1061574
+sha256 = "233bd9345d28c272ef1cdd39a4c10c09c27caf196b012eb9e01a308a79791fd3"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female5/long_tones/straight/f5_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "f5_long_straight_o.wav"
+bytes = 1468380
+sha256 = "56cc70a14de45c3b2f30f6ccc740808c77a6e5c4338bb8db7f540720a3fc2da8"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female5/long_tones/straight/f5_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "f5_long_straight_u.wav"
+bytes = 1361142
+sha256 = "d6cf7a184f0aaad8d964191f4a6bce2b8631f31a7da2b33943847ca5205cc69d"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female6/long_tones/straight/f6_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "f6_long_straight_o.wav"
+bytes = 610634
+sha256 = "742ccd161aad25c09bc0a15a83db0ebdca1a775ad85e5a96e5ccbe9a3485a438"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female6/long_tones/straight/f6_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "f6_long_straight_u.wav"
+bytes = 628080
+sha256 = "53d1b61b1770467168d5883b5e0e74ca1c91fc599288149458a884a0313f1595"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/female9/long_tones/straight/f9_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "f9_long_straight_o.wav"
+bytes = 688788
+sha256 = "3611795a79da6b6c949aff42795ed55a43f4330fd9149518f0a6f95bd95c7b7b"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male10/long_tones/straight/m10_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "m10_long_straight_u.wav"
+bytes = 621126
+sha256 = "84f2cd24972487cd4410b687c237063d48639192e794db0e978197cdb157cefd"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male11/long_tones/straight/m11_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "m11_long_straight_u.wav"
+bytes = 689588
+sha256 = "b42060e4ea8ee34d67e886b5368cc6790346529687cb3339f123fe0c73214b04"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male1/long_tones/straight/m1_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "m1_long_straight_o.wav"
+bytes = 897668
+sha256 = "20d9d4a9a1cccc3df4ff2308ad663cefb6b95e731f271b1e4b40e0b14c70cc39"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male1/long_tones/straight/m1_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "m1_long_straight_u.wav"
+bytes = 834120
+sha256 = "533177fc95db9c7272195d310b20603f7cd7a895bb1d3ca0acd9b27afeb4fc25"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male2/long_tones/straight/m2_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "m2_long_straight_o.wav"
+bytes = 694876
+sha256 = "a992349c744f67efd6f15ab1167a38df65fc4d6dc7ff38b3104014385b031118"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male2/long_tones/straight/m2_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "m2_long_straight_u.wav"
+bytes = 764362
+sha256 = "1da7e550015119636d15c09585fb59aae00471145e161e1c0da4b6273c22c3a7"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male3/long_tones/straight/m3_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "m3_long_straight_o.wav"
+bytes = 1085660
+sha256 = "45aaec927edaccd42d7d65c1c9d6b111787eed868e1d622f89ef21d21b3fa9d8"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male3/long_tones/straight/m3_long_straight_u.wav (tools/remotezip.py takes it out by range requests)"
+file = "m3_long_straight_u.wav"
+bytes = 1128442
+sha256 = "46ea405124a2763cc1acfa92a00878fc5ee8f1bb9b00f592b1ca2c2e4d053f7f"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male4/long_tones/straight/m4_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "m4_long_straight_o.wav"
+bytes = 649850
+sha256 = "f6d869d5011481ed3a574dcc0a2bd12ae38653545ffd9e48f127c2fee4a0b19f"
+licence = "CC-BY-4.0"
+unpack = ""
+
+[[source]]
+key = "music-vocalset"
+name = "VocalSet: A Singing Voice Dataset 1.1, by Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513"
+url = "https://zenodo.org/records/1442513/files/VocalSet11.zip"
+hand = "a member of the 2 GB archive: FULL/male5/long_tones/straight/m5_long_straight_o.wav (tools/remotezip.py takes it out by range requests)"
+file = "m5_long_straight_o.wav"
+bytes = 791896
+sha256 = "ccfdfaa4cda651f4a92c39da3d481b26cef37c137189098c0cd73d0f593fda8b"
+licence = "CC-BY-4.0"
+unpack = ""

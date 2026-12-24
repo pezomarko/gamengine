@@ -963,8 +963,8 @@ the build's rules read now.
   build sent by a changed client was worn as it came, three abilities of its choosing with
   it, against people in builds a player can have. A zone without a hub takes any that adds
   up, for tuning.
-  Whether a bound character may wear the arena's presets at all is the owner's to decide
-  (START.md 14). A game master's respec (GM.md 2) is a costume of the same kind.
+  The bound wear them like anybody (START.md 3.2, "What a bound character is"; an open
+  question until 2026-12-24). A game master's respec (GM.md 2) is a costume of the same kind.
 - **Refused, in the words table's sentences** (the zone's and the hub's are the same rows,
   WORDS.md 5.4): a preset or a whole build asked for in the world (`said.build_own_only`);
   another body (`said.build_body_kept`); actives (`said.build_nothing_bought`); in a fight

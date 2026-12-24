@@ -32,6 +32,18 @@ pub fn out_of_turn(stage: &str) -> String {
     say(W::SaidOutOfTurnText, &[("stage", stage.as_str().into())])
 }
 
+/// The altar, to one who comes before the journey is walked (3.2): `stage` is the first that
+/// is missing, by its key. The hub refuses a bind with it, and the client says it in place of
+/// a card. (The stage by its own name: the place of the first is the training dummies, and
+/// nobody finishes those.)
+pub fn rite_waits(stage: &str) -> String {
+    if stage == "warden" {
+        return w(W::SaidRiteWardenStandsText).to_string();
+    }
+    let name = crate::in_sentence(find("stage", stage, "name").unwrap_or(stage));
+    say(W::SaidRiteNotReadyText, &[("stage", name.as_str().into())])
+}
+
 /// A room's creatures are on their way back: for whoever is told (`who` empty), or for
 /// somebody else. `bare`: they would have carried something, and do not.
 pub fn returns(room: &str, who: &str, bare: bool) -> String {
@@ -78,6 +90,17 @@ mod tests {
         assert_eq!(
             out_of_turn("yard"),
             "The Yard comes first. Win there, then fight here again."
+        );
+        assert_eq!(
+            [rite_waits("hall"), rite_waits("arrival")],
+            [
+                "The Rite is the end of the journey. Finish the Hall first.",
+                "The Rite is the end of the journey. Finish Arrival first."
+            ]
+        );
+        assert_eq!(
+            rite_waits("warden"),
+            "The Warden still lives. The Rite is for those who killed it."
         );
         assert_eq!(
             returns("hall", "", false),

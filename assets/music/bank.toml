@@ -1,0 +1,395 @@
+# The note bank of the first set (gamengine, package C2, 2026-12-24).
+# Written by tools/bank.py from the fetched libraries: never edited by hand.
+
+form = "one channel, signed 16-bit little-endian PCM, 22,050 Hz"
+notes = 20
+samples = 975189
+bytes = 1950378          # the samples alone
+gmb_bytes = 1950828
+gmb_sha256 = "db7efbccd53972c53487ea5e332f381baaf1d41bfcb0c068710a2f4e700ac8a4"
+
+[[instrument]]
+name = "harp"
+number = 0
+family = "harp"
+kind = "rings"
+release_ms = 0
+lead_ms = 0
+level_db = -4.5
+
+[[instrument]]
+name = "flute"
+number = 1
+family = "flute"
+kind = "held"
+release_ms = 160
+lead_ms = 30
+level_db = -4.0
+
+[[instrument]]
+name = "violins"
+number = 2
+family = "strings"
+kind = "held"
+release_ms = 550
+lead_ms = 100
+level_db = -5.0
+
+[[instrument]]
+name = "violas"
+number = 3
+family = "strings"
+kind = "held"
+release_ms = 550
+lead_ms = 100
+level_db = -4.0
+
+[[instrument]]
+name = "celli"
+number = 4
+family = "strings"
+kind = "held"
+release_ms = 550
+lead_ms = 100
+level_db = -3.5
+
+[[instrument]]
+name = "basses"
+number = 5
+family = "strings"
+kind = "held"
+release_ms = 550
+lead_ms = 100
+level_db = -7.0
+
+[[instrument]]
+name = "choir_women"
+number = 6
+family = "choir"
+kind = "held"
+release_ms = 650
+lead_ms = 120
+level_db = -2.5
+
+[[instrument]]
+name = "choir_men"
+number = 7
+family = "choir"
+kind = "held"
+release_ms = 650
+lead_ms = 120
+level_db = -1.5
+
+[[instrument]]
+name = "lowstrings"
+number = 8
+family = "lowstrings"
+kind = "rings"
+release_ms = 0
+lead_ms = 0
+level_db = -3.5
+
+[[instrument]]
+name = "drum"
+number = 9
+family = "drum"
+kind = "asis"
+release_ms = 0
+lead_ms = 0
+level_db = 4.0
+
+[[instrument]]
+name = "oboe"
+number = 10
+family = "oboe"
+kind = "held"
+release_ms = 140
+lead_ms = 30
+level_db = -5.5
+
+[[instrument]]
+name = "bell"
+number = 11
+family = "bell"
+kind = "rings"
+release_ms = 0
+lead_ms = 0
+level_db = 1.0
+
+[[instrument]]
+name = "lute"
+number = 12
+family = "harp"
+kind = "stopped"
+release_ms = 250
+lead_ms = 0
+level_db = -3.5
+
+[[instrument]]
+name = "handdrum"
+number = 13
+family = "handdrum"
+kind = "tuned"
+release_ms = 0
+lead_ms = 0
+level_db = 4.0
+
+[[note]]
+name = "harp_50"
+file = "harp_50.wav"
+family = "harp"
+nominal = 50                # the note it stands for: the nearest of a family is taken
+root = 50.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 52920
+loop = [0, 0]
+bytes = 105840
+sha256 = "712d1d8e2167cbd8351e4cbe2cb0425cbb644311979dadb41f5f38e0119826f4"
+sources = ["VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D2_v2_RR1.wav"]
+
+[[note]]
+name = "harp_62"
+file = "harp_62.wav"
+family = "harp"
+nominal = 62                # the note it stands for: the nearest of a family is taken
+root = 62.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 48510
+loop = [0, 0]
+bytes = 97020
+sha256 = "989e4dee5ba53e30f8ee4dc54f3fca8e0aca9ce87d45d81ded3fa40a58718d81"
+sources = ["VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D3_v2_RR1.wav"]
+
+[[note]]
+name = "harp_74"
+file = "harp_74.wav"
+family = "harp"
+nominal = 74                # the note it stands for: the nearest of a family is taken
+root = 73.99               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 35280
+loop = [0, 0]
+bytes = 70560
+sha256 = "642d1643d747aa757aab8d0861e534a2f015d10c4140c8840e91666a5e91d842"
+sources = ["VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D4_v2_RR1.wav"]
+
+[[note]]
+name = "flute_72"
+file = "flute_72.wav"
+family = "flute"
+nominal = 72                # the note it stands for: the nearest of a family is taken
+root = 71.98               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 42591
+loop = [7717, 42591]
+bytes = 85182
+sha256 = "f28178094e9d129ec8c8d5040ab666ffa5cc8925eba5e9fba73568e10a750eb9"
+sources = ["VSCO-2-CE/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav"]
+
+[[note]]
+name = "flute_79"
+file = "flute_79.wav"
+family = "flute"
+nominal = 79                # the note it stands for: the nearest of a family is taken
+root = 79.03               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 43431
+loop = [7717, 43431]
+bytes = 86862
+sha256 = "5d36285a2e47fb6d56bde43ba7a9f1a857e8ddc04aa01b6f0dec663598c89bd0"
+sources = ["VSCO-2-CE/Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav"]
+
+[[note]]
+name = "basses_33"
+file = "basses_33.wav"
+family = "strings"
+nominal = 33                # the note it stands for: the nearest of a family is taken
+root = 33.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 52920
+loop = [13230, 52920]
+bytes = 105840
+sha256 = "67d2fa3549bc0ba2420ff5eb6791b51f7fbc0f5f2c61cf268df57707c4f6d8bb"
+sources = ["VSCO-2-CE/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v1_rr1.wav", "VSCO-2-CE/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v3_rr1.wav"]
+
+[[note]]
+name = "celli_45"
+file = "celli_45.wav"
+family = "strings"
+nominal = 45                # the note it stands for: the nearest of a family is taken
+root = 45.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 61390
+loop = [13230, 61390]
+bytes = 122780
+sha256 = "f1c4c2bfc4a634188c3db484eeab22d4025627fa2cd8e0161a24a5703d86d9de"
+sources = ["VSCO-2-CE/Strings/Cello Section/susvib/susvib_B1_v1_1.wav", "VSCO-2-CE/Strings/Cello Section/susvib/susvib_B1_v3_1.wav"]
+
+[[note]]
+name = "celli_57"
+file = "celli_57.wav"
+family = "strings"
+nominal = 57                # the note it stands for: the nearest of a family is taken
+root = 57.01               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 61348
+loop = [13230, 61348]
+bytes = 122696
+sha256 = "581a3febe7b58044b4a0ac476b10624de4a0e0effe0d3a39ca333d697fa26848"
+sources = ["VSCO-2-CE/Strings/Cello Section/susvib/susvib_A2_v1_1.wav", "VSCO-2-CE/Strings/Cello Section/susvib/susvib_A2_v3_1.wav"]
+
+[[note]]
+name = "violins_69"
+file = "violins_69.wav"
+family = "strings"
+nominal = 69                # the note it stands for: the nearest of a family is taken
+root = 69.01               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 62132
+loop = [13230, 62132]
+bytes = 124264
+sha256 = "1b37a2b4389e6a1db4f63d5cce1221df6cfd60e3b607d49901a5e1fb647048a4"
+sources = ["VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav", "VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav"]
+
+[[note]]
+name = "violins_81"
+file = "violins_81.wav"
+family = "strings"
+nominal = 81                # the note it stands for: the nearest of a family is taken
+root = 81.02               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 61754
+loop = [13230, 61754]
+bytes = 123508
+sha256 = "1efbf025a3328887e72652e98d59e03ecd565bbecb289446a5601964b2437cf8"
+sources = ["VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav", "VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav"]
+
+[[note]]
+name = "choir_men_50"
+file = "choir_men_50.wav"
+family = "choir"
+nominal = 50                # the note it stands for: the nearest of a family is taken
+root = 50.02               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 65954
+loop = [13230, 65954]
+bytes = 131908
+sha256 = "012b677c1519cf9a448e46332021f50eac228e084c8b80a8a8e5d89ee85fd3d0"
+sources = ["VocalSet/long_tones/m10_long_straight_u.wav", "VocalSet/long_tones/m1_long_straight_o.wav", "VocalSet/long_tones/m1_long_straight_u.wav", "VocalSet/long_tones/m3_long_straight_o.wav", "VocalSet/long_tones/m3_long_straight_u.wav", "VocalSet/long_tones/m4_long_straight_o.wav", "VocalSet/long_tones/m5_long_straight_o.wav"]
+
+[[note]]
+name = "choir_men_57"
+file = "choir_men_57.wav"
+family = "choir"
+nominal = 57                # the note it stands for: the nearest of a family is taken
+root = 57.02               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 66269
+loop = [13230, 66269]
+bytes = 132538
+sha256 = "ed883b5d1ae7c4596f0dad10ce1b5d9b5ccaf6c2aa1af96d990280fad41cf3d0"
+sources = ["VocalSet/long_tones/m10_long_straight_u.wav", "VocalSet/long_tones/m11_long_straight_u.wav", "VocalSet/long_tones/m1_long_straight_o.wav", "VocalSet/long_tones/m1_long_straight_u.wav", "VocalSet/long_tones/m2_long_straight_o.wav", "VocalSet/long_tones/m2_long_straight_u.wav", "VocalSet/long_tones/m3_long_straight_u.wav"]
+
+[[note]]
+name = "choir_women_62"
+file = "choir_women_62.wav"
+family = "choir"
+nominal = 62                # the note it stands for: the nearest of a family is taken
+root = 62.03               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 65877
+loop = [13230, 65877]
+bytes = 131754
+sha256 = "e99064cac6ad4fc10c08feb665066c78b0eb7a480cdc4bdd902cb43b23790b70"
+sources = ["VocalSet/long_tones/f4_long_straight_o.wav", "VocalSet/long_tones/f4_long_straight_u.wav", "VocalSet/long_tones/f5_long_straight_o.wav", "VocalSet/long_tones/f5_long_straight_u.wav", "VocalSet/long_tones/f6_long_straight_o.wav", "VocalSet/long_tones/f6_long_straight_u.wav", "VocalSet/long_tones/f9_long_straight_o.wav"]
+
+[[note]]
+name = "choir_women_69"
+file = "choir_women_69.wav"
+family = "choir"
+nominal = 69                # the note it stands for: the nearest of a family is taken
+root = 68.99               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 65814
+loop = [13230, 65814]
+bytes = 131628
+sha256 = "a6922ca894bd2a4755ec4467bcf565b1edb194f7e4d7ccdf5fa9cbe67ba1a708"
+sources = ["VocalSet/long_tones/f1_long_straight_o.wav", "VocalSet/long_tones/f2_long_straight_u.wav", "VocalSet/long_tones/f4_long_straight_o.wav", "VocalSet/long_tones/f4_long_straight_u.wav", "VocalSet/long_tones/f5_long_straight_o.wav", "VocalSet/long_tones/f5_long_straight_u.wav", "VocalSet/long_tones/f6_long_straight_o.wav"]
+
+[[note]]
+name = "lowstrings_38"
+file = "lowstrings_38.wav"
+family = "lowstrings"
+nominal = 38                # the note it stands for: the nearest of a family is taken
+root = 37.99               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 11025
+loop = [0, 0]
+bytes = 22050
+sha256 = "73175ebac310c31117a68e41710cc460c0825664ef0e9cabe5b6408dbeda4175"
+sources = ["VSCO-2-CE/Strings/Cello Section/susvib/susvib_E1_v3_1.wav"]
+
+[[note]]
+name = "drum_36"
+file = "drum_36.wav"
+family = "drum"
+nominal = 36                # the note it stands for: the nearest of a family is taken
+root = 36.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 26460
+loop = [0, 0]
+bytes = 52920
+sha256 = "34cd5cbb6028aba7e516b99ff618494f9b317e3b018bd935aaf4d404f0032d05"
+sources = ["VCSL/Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mf1.wav"]
+
+[[note]]
+name = "oboe_70"
+file = "oboe_70.wav"
+family = "oboe"
+nominal = 70                # the note it stands for: the nearest of a family is taken
+root = 70.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 42780
+loop = [7717, 42780]
+bytes = 85560
+sha256 = "061e9b136665d6cae9b51c7570ff50e2062cdd01d6443e9826f63ca9ad60b9f0"
+sources = ["VSCO-2-CE/Woodwinds/Oboe/Vib/Oboe_Vib_A#3_v3_Main.wav"]
+
+[[note]]
+name = "oboe_77"
+file = "oboe_77.wav"
+family = "oboe"
+nominal = 77                # the note it stands for: the nearest of a family is taken
+root = 76.99               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 42584
+loop = [7717, 42584]
+bytes = 85168
+sha256 = "5871b1392e7624bf30e1f08dbb9ed4eb157d3e8a8fc66b7206da288be3222aaa"
+sources = ["VSCO-2-CE/Woodwinds/Oboe/Vib/Oboe_Vib_F4_v3_Main.wav"]
+
+[[note]]
+name = "bell_60"
+file = "bell_60.wav"
+family = "bell"
+nominal = 60                # the note it stands for: the nearest of a family is taken
+root = 60.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 55125
+loop = [0, 0]
+bytes = 110250
+sha256 = "893a7e33f55a68d5df2eb76f1ea4eb317eabd25f857f9f5bad05c17da4f1deea"
+sources = ["VCSL/Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v2_1.wav"]
+
+[[note]]
+name = "handdrum_60"
+file = "handdrum_60.wav"
+family = "handdrum"
+nominal = 60                # the note it stands for: the nearest of a family is taken
+root = 60.00               # its pitch as measured, a MIDI number with cents
+rate = 22050
+samples = 11025
+loop = [0, 0]
+bytes = 22050
+sha256 = "10b1ac08292cf1a64edf8b9094515b4dc3bff99e935cfcd1625f93b2dbd8fdeb"
+sources = ["VCSL/Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav"]

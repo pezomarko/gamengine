@@ -227,6 +227,27 @@ pub enum ClientEvent {
         id: EntityId,
         item: Option<i64>,
     },
+    /// The hub's answer to `Altar`: the card and the number of the build it shows, or
+    /// why not, in words.
+    RiteShown {
+        id: EntityId,
+        character: CharacterId,
+        result: Result<(control::RiteCard, u64), String>,
+    },
+    /// The hub has not answered a bind within the zone's patience: the player is told
+    /// so, once, and the answer is waited for still.
+    RiteLate {
+        id: EntityId,
+    },
+    /// The hub's answer to `Bind`: the rite is done, or why not. `tell`: the client is
+    /// waiting for this answer (one that came after the zone's patience was told then,
+    /// `RiteLate`).
+    RiteBound {
+        id: EntityId,
+        character: CharacterId,
+        result: Result<crate::hub_link::BindAnswer, String>,
+        tell: bool,
+    },
     Forge {
         id: EntityId,
         template: String,

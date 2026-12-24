@@ -132,7 +132,8 @@ max_secs_party_to_traded = 60         # from being in a party to the trade being
 # [client] and [web] with their moving baselines; a fixed "before" fails on the next phase.
 webgpu_wasm_bytes_before = 977242     # the WebGPU wasm before the phase (Phase 12)
 native_bytes_before = 9483040         # the native client before the phase (ci/baselines/gm-client-size of Phase 12)
-max_patch_bytes = 2097152             # the rendered patches in memory; measured 1,228,060 (rendered in 32 ms, release)
+max_patch_bytes = 2097152             # the rendered patches a native client holds, 16 bits a sample since 2026-12-24 (SOUND.md 2, a test holds the line): measured 758,626 for 37 patches; a browser holds them as floats, 1,517,252 (1,228,060 for v1's 20 as floats, rendered in 32 ms, release, 2026-10-03)
+max_music_bank_bytes = 2097152        # the music's bank, assets/music/music.gmb (MUSIC.md 4.3): its own line, outside a first session's files (a client fetches it behind them; the music is silent until it has come); decided 2026-12-24; measured 1,950,828
 max_block_us = 200                    # microseconds per 512-frame stereo block with 32 voices, release; measured 92 in the bench, 40-91 in the client's dump, 25-39 on the device
 min_walk_steps = 20                   # steps heard in five seconds of running (a stride is 64 units at ~300 units/s); measured 25
 min_quiet_db = 60                     # a standing body: the loudest 100 ms window at least this far under full scale; measured digital silence

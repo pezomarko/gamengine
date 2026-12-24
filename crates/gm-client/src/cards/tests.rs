@@ -1296,9 +1296,21 @@ fn the_rite_s_card_says_the_build_and_the_forms() {
             .iter()
             .any(|t| t.starts_with("A gun holds no Essence"))
     );
+    // Nothing is said of a weapon it would stay in.
+    let says = |state: &UiState, words: W| texts(state).iter().any(|t| t.contains(w(words)));
+    assert!(says(&state, W::RiteAfter2None) && !says(&state, W::RiteAfter2));
     let press = click(&state, "rite.bind");
     assert_eq!(
         one_frame(&mut cards, card, 1.1, press, &mut state),
         CardAction::Bind(None)
     );
+    // The waking later is of one whose build is fixed: nobody is asked whether he keeps it,
+    // or sent away to change it.
+    let late = rite_facts(&pack, "veteran", &["bow"], None, true);
+    let (mut cards, card, _notices) = hold(Body::Rite(Box::new(late)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 0.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    assert!(says(&state, W::RiteLateTick) && says(&state, W::RiteLateNotYetLine));
+    assert!(!says(&state, W::RiteTick) && !says(&state, W::RiteNotYetLine));
 }

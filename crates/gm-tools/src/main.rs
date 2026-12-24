@@ -14,6 +14,7 @@ mod mapbuild;
 mod mapcheck;
 mod mapgen;
 mod model;
+mod music;
 mod northgate;
 mod propsmap;
 mod replay;
@@ -94,6 +95,12 @@ enum Cmd {
     Content {
         #[command(subcommand)]
         cmd: content::ContentCmd,
+    },
+    /// Music (docs/MUSIC.md 13): the streams built from their scores and checked, the bank
+    /// against its pin, a piece rendered to a WAV by the game's own code.
+    Music {
+        #[command(subcommand)]
+        cmd: music::MusicCmd,
     },
     /// World art (docs/CONTENT.md 14): the scenery models, their table, pictures of them.
     Art {
@@ -397,6 +404,7 @@ fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
+        Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
         Cmd::Wad {

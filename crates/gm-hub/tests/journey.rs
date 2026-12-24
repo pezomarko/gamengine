@@ -1,7 +1,7 @@
 //! The journey over the hub protocol (START.md 5): what a summary and a zone's reading say
 //! of where a character stands, the rite as a trial no zone reports, the Warden's fall
-//! that binds nobody, the requests that are not built yet, and what migrations 0022 and
-//! 0023 made of the characters of before. Needs
+//! that binds nobody, and what migrations 0022 and 0023 made of the characters of before
+//! (the rite itself: `tests/rite.rs`). Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
 mod bots;
@@ -327,8 +327,8 @@ async fn a_summary_carries_the_journey() {
 
 /// START.md 5: the reading a zone is given carries the journey. START.md 3.2: the
 /// Warden's fall binds nobody (it did for a day, unasked): the character that felled him
-/// is not bound, the rite is pending, its build is still its own to change, and until
-/// the rite is an act the arena opens to it.
+/// is not bound, the rite is pending, its build is still its own to change, and the
+/// arena, which asks for the rite alone, stays shut to it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reading_carries_the_journey() {
     let _database = DATABASE.lock().await;
@@ -337,8 +337,8 @@ async fn a_reading_carries_the_journey() {
     };
     let town = zone(&stand, "town").await;
     let dungeon = zone(&stand, "dungeon").await;
-    // The arena as the stack runs it until the rite is an act (play.sh).
-    let _arena = zone_asking(&stand, "arena", &["warden", RITE]).await;
+    // The arena as the stack runs it (play.sh): for the bound.
+    let _arena = zone_asking(&stand, "arena", &[RITE]).await;
     let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
     let purse = silver(&stand, c.id).await;
@@ -371,7 +371,7 @@ async fn a_reading_carries_the_journey() {
     );
     assert_eq!(
         knock(&client, session, c.id, "arena").await,
-        Err(HubError::Locked("warden or rite".into()))
+        Err(HubError::Locked(RITE.into()))
     );
     let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
     assert_eq!(reading.journey.passed, keys(&[ARRIVAL, "yard"]));
@@ -404,14 +404,17 @@ async fn a_reading_carries_the_journey() {
     assert_eq!(state.build.attributes, wanted.attributes);
     let listed = summary(&client, session, c.id).await;
     assert!(!listed.journey.bound && listed.journey.rite_pending());
-    // The arena's gate lets it through; a newcomer still waits.
+    // The Warden's fall does not open the arena: the rite does (tests/rite.rs), and the
+    // refusal names the one trial as before.
     leave(&dungeon, c.id, &state).await;
-    assert_eq!(knock(&client, session, c.id, "arena").await, Ok(()));
-    let (other, other_session, d) = newcomer(&stand, "Dara", "thief").await;
-    assert!(matches!(
-        knock(&other, other_session, d.id, "arena").await,
-        Err(HubError::Locked(_))
-    ));
+    assert_eq!(
+        knock(&client, session, c.id, "arena").await,
+        Err(HubError::Locked(RITE.into()))
+    );
+    assert_eq!(
+        HubError::Locked(RITE.into()).to_string(),
+        "locked: pass one of rite first"
+    );
 }
 
 /// E-01 of the review of 2026-12-24, over the wire: a character made a moment ago hires
@@ -663,42 +666,6 @@ async fn the_migration_unbinds_who_the_warden_s_fall_bound() {
         old_times.contains(&(RITE.to_string(), 131)),
         "{old_times:?}"
     );
-}
-
-/// The requests of the journey that are on the wire and not built yet are refused in
-/// words, to the zone that holds the character and to no other.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn what_is_not_built_yet_is_refused_in_words() {
-    let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up().await else {
-        return;
-    };
-    let town = zone(&stand, "town").await;
-    let dungeon = zone(&stand, "dungeon").await;
-    let (client, session, c) = newcomer(&stand, "Mira", "huntress").await;
-    let (state, _) = enter(&client, session, c.id, &town, "town").await;
-    let not_built = HubError::Invalid(gm_hub::words::NOT_BUILT.into());
-    let refused = |r: Result<HubResponse, HubClientError>| match r {
-        Err(HubClientError::Refused(e)) => e,
-        other => panic!("unexpected {other:?}"),
-    };
-    for op in [
-        ZoneEconOp::RiteView { character: c.id },
-        ZoneEconOp::Bind {
-            character: c.id,
-            item: None,
-        },
-    ] {
-        assert_eq!(
-            refused(town.request(&HubRequest::ZoneEcon(op.clone())).await),
-            not_built
-        );
-        assert_eq!(
-            refused(dungeon.request(&HubRequest::ZoneEcon(op)).await),
-            HubError::Unauthorized
-        );
-    }
-    assert_eq!(summary(&client, session, c.id).await.build, state.build);
 }
 
 // ---------- bound and unbound (MATRIX.md 25, START.md 3.1) ----------
