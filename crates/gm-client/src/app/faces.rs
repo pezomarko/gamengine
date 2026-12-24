@@ -80,6 +80,23 @@ fn who_is<'a>(pack: Option<&'a ContentPack>, props: &'a [String], seen: Announce
     }
 }
 
+/// The body somebody is seen to be: their own, unless the zone draws them in a look (a
+/// trader is a character of some body and is drawn as the trader), whose body it is not.
+pub(crate) fn seen_body(o: &Online, id: u32) -> Option<&gm_core::build::BodyDef> {
+    let look = o.looks.get(&id).copied().unwrap_or_default();
+    body_in(o.pack.as_ref()?, &o.props, look, *o.bodies.get(&id)?)
+}
+
+fn body_in<'a>(
+    pack: &'a ContentPack,
+    props: &[String],
+    look: Look,
+    body: u16,
+) -> Option<&'a gm_core::build::BodyDef> {
+    let own = props.get(look.body as usize).is_none();
+    pack.bodies.get(body as usize).filter(|_| own)
+}
+
 /// The people of the zone by this name (the ones that are people: a hired copy of somebody
 /// bears their name too).
 pub(crate) fn person_named(o: &Online, name: &str) -> Option<u32> {

@@ -104,6 +104,12 @@ fn every_trader_has_a_face_of_their_own() {
         assert_eq!(game.face(seen), Some(own.as_str()));
     }
     assert_eq!(game.face(trader(Look::EMPTY)), Some("portrait/brute"));
+    // And nobody calls them by the body they are not seen to be: "Armour Seller Marta,
+    // Brute" stood under her face for the evening the two rules first met.
+    let brute = game.body("brute").unwrap();
+    let named = |look| body_in(&game.pack, &game.looks.props, look, brute);
+    assert!(named(game.in_look("armourer")).is_none());
+    assert_eq!(named(Look::EMPTY).map(|b| b.key.as_str()), Some("brute"));
 }
 
 /// The squad's rows: one lent wears the look its preset names, or its body's; one hired is

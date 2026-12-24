@@ -469,8 +469,9 @@ off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
-person's body, a companion's role with its health in green. One that cannot be hurt has no
-health there or over its head.
+person's body, a companion's role with its health in green. Somebody the zone draws in a look
+(a trader) is not called by the body behind it (`seen_body`): a line of its own for them is
+not written yet. One that cannot be hurt has no health there or over its head.
 
 ### 3.5 Top right: the tracker, and the way
 

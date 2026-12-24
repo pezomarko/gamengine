@@ -493,7 +493,7 @@ fn target_facts(
         portrait: face_of(o, manifest, t.id),
         side: t.side,
         line: (t.side != BodySide::Foe)
-            .then(|| what_it_is(o, pack, def, t.id))
+            .then(|| what_it_is(o, def, t.id))
             .flatten(),
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
@@ -502,20 +502,15 @@ fn target_facts(
 }
 
 /// What one that is no foe is, in a line under its name: what a townsman does, a
-/// companion's role, a person's body.
-fn what_it_is(
-    o: &Online,
-    pack: &ContentPack,
-    def: Option<&gm_core::build::CreatureDef>,
-    id: u32,
-) -> Option<String> {
+/// companion's role, a person's body where that is what one sees (`seen_body`).
+fn what_it_is(o: &Online, def: Option<&gm_core::build::CreatureDef>, id: u32) -> Option<String> {
     if let Some(d) = def {
         return find("person", &d.role, "line").map(str::to_string);
     }
     if let Some(m) = o.squad.iter().find(|m| m.id == id) {
         return Some(role_word(m.role).to_string());
     }
-    let body = pack.bodies.get(*o.bodies.get(&id)? as usize)?;
+    let body = seen_body(o, id)?;
     Some(
         find("body", &body.key, "name")
             .unwrap_or(&body.name)
