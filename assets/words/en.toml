@@ -2330,6 +2330,16 @@ lock_stage = "Opens after {stage}."
 walk_instead = "You can also walk: {route}"
 going = "Travelling to {the}..."
 refused = "You cannot go to {the} yet: {reason}"
+close = "Close"
+next = "Your next stage"
+lock_either = "Opens after {a} or {b}."
+pick = "Pick a place to go to."
+asking = "Reading the sign..."
+no_answer = "The sign could not be read. Close it and try again."
+
+# ---------- the screen of a client with no game server named (menu/title.rs) ----------
+[ui.offline]
+title = "No game server"
 
 # ---------- settings (menu.rs:333-373; ui.rs:1681 prints sliders as {value:.2}) ----------
 [ui.settings]
@@ -2344,6 +2354,11 @@ text_auto = "Fits the window"
 invert = "Invert mouse up and down"
 fullscreen = "Fullscreen"
 back = "Back"
+size_small = "Small"
+size_medium = "Medium"
+size_large = "Large"
+lowest = "This is as low as it goes."
+highest = "This is as high as it goes."
 
 # ---------- controls page: built from the character's style and platform (menu.rs:190-221 is one fixed list) ----------
 [ui.controls]
@@ -2381,6 +2396,10 @@ report = "Report the player you look at"
 stall_open = "Open or close your stall on a market tile"
 menu = "Menu"
 back = "Back"
+walk_slow = "Walk quietly, at half speed"
+quick_skill = "First skill, held"
+gear = "Gear"
+skills_window = "Skills and points"
 
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]
