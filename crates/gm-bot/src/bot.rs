@@ -387,6 +387,15 @@ impl BotRun {
         let raid = match cfg.behaviour {
             Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
             Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
+            Behaviour::Dash => {
+                // The last fought stage of this map's journey, by the pack's word.
+                let last = pack.stages.iter().rev().find_map(|s| {
+                    let trial = pack.trials.iter().find(|t| t.key == s.trial)?;
+                    let fought = trial.map == map_name && !trial.encounter.is_empty();
+                    fought.then(|| trial.encounter.clone())
+                });
+                Some(Raid::of(&world, cfg.seed, last.as_deref()))
+            }
             _ => None,
         };
         let tiles: Vec<glam::Vec3> = world

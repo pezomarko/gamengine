@@ -42,6 +42,10 @@ pub enum Behaviour {
     /// brain): the first blow, the rack and a master in the town, the posts and the altar
     /// in a dungeon.
     Journey,
+    /// Somebody in a hurry (START.md 5, "In order"): the raid brain on the last fight of the
+    /// map's journey alone. It runs past every creature on the way and fights the last one
+    /// if it gets there; the journey's order is what must stop it.
+    Dash,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -64,6 +68,7 @@ impl Behaviour {
             "yard" => Behaviour::Yard,
             "spar" => Behaviour::Spar,
             "journey" => Behaviour::Journey,
+            "dash" => Behaviour::Dash,
             _ => return None,
         })
     }
@@ -345,7 +350,7 @@ impl Brain {
         let shot = shot_of(v.kit);
         match self.behaviour {
             // A raid leader that lost its `raid::Raid` (it never does) stands still.
-            Behaviour::Raid | Behaviour::Yard | Behaviour::Journey => {}
+            Behaviour::Raid | Behaviour::Yard | Behaviour::Journey | Behaviour::Dash => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);
