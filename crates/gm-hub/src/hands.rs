@@ -108,12 +108,10 @@ impl Economy {
         // The character's row first (ECONOMY.md 5's order), held to the end: a rite, a
         // handoff or another change waits here, or came first and is seen.
         let row = sqlx::query(
-            "select c.build, c.build_seq, c.location_kind, c.location_zone, \
-             exists (select 1 from trials t where t.character_id = c.id and t.trial = $2) \
-             as bound from characters c where c.id = $1 for no key update of c",
+            "select build, build_seq, location_kind, location_zone from characters \
+             where id = $1 for no key update",
         )
         .bind(character)
-        .bind(gm_net::control::RITE)
         .fetch_optional(&mut *tx)
         .await
         .map_err(internal)?
@@ -123,7 +121,21 @@ impl Economy {
         if kind != "zone" || at.as_deref() != Some(zone) {
             return Err(Refused::Elsewhere);
         }
-        if row.try_get::<bool, _>("bound").map_err(internal)? {
+        // Whether the rite has bound it is asked in a statement of its own, after the
+        // lock is held. Asked inside the locking statement it was read as of that
+        // statement's start: a change that had waited here for the rite (`rite.rs`
+        // holds this row to its commit) did not see the `rite` it had waited for, and
+        // changed the build of a bound character (found by `tests/rite.rs`,
+        // `the_bind_and_a_change_of_build_never_cross`, 2026-12-24).
+        let bound: bool = sqlx::query_scalar(
+            "select exists (select 1 from trials where character_id = $1 and trial = $2)",
+        )
+        .bind(character)
+        .bind(gm_net::control::RITE)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        if bound {
             return Err(Refused::Bound);
         }
         let was: Build =

@@ -8,6 +8,7 @@ mod build;
 mod characters;
 mod market;
 mod moderation;
+mod rite;
 mod zones;
 
 use zones::Hello;
@@ -2009,27 +2010,12 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 .map_err(econ_err)
         }
         // The rite (START.md 3.2): the zone saw the body at an altar.
-        ZoneEconOp::RiteView { character } => {
-            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
-                return Err(HubError::Unauthorized);
-            }
-            e.rite_view(character, |t| form_of(hub, t))
-                .await
-                .map(EconReply::Rite)
-                .map_err(econ_err)
-        }
-        ZoneEconOp::Bind { character, item } => {
-            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
-                return Err(HubError::Unauthorized);
-            }
-            e.bind(character, item, |t| form_of(hub, t))
-                .await
-                .map_err(econ_err)?;
-            e.gear(character, &hub.cfg.items)
-                .await
-                .map(|r| EconReply::Gear(reading(r)))
-                .map_err(econ_err)
-        }
+        ZoneEconOp::RiteView { character } => rite::view(hub, zone, character).await,
+        ZoneEconOp::Bind {
+            character,
+            item,
+            build_seq,
+        } => rite::bind(hub, zone, character, item, build_seq).await,
         // The smith and the forge (ITEMS.md 6.6): the zone saw the body standing there;
         // the price and the fee are the content's, and what the buyer saw must be them.
         ZoneEconOp::SmithBuy {
