@@ -1320,7 +1320,8 @@ zone tells it.
   right now. To the body it is about and nobody else, while it is on the ledger of an
   engaged encounter that a trial of this map with `own` above 0 judges (the Yard's
   masters and every room of the dungeon: `need` is 10, or 1 at the Hall and the
-  Antechamber, where any work passes; never a dummy). `part` is of the body's party's
+  Antechamber, where any work passes; never a dummy, and not while somebody practises in
+  the fight: it passes no trial). `part` is of the body's party's
   work, or of everybody's who fights the encounter when the body is a party of one, and
   is at least 1 when the body has done any work. The zone
   looks four times a second and sends when anything changed, so the first comes within a

@@ -76,6 +76,10 @@ impl Run {
         let pm = |v: u32| v.min(1000) as u16;
         let mut now: BTreeMap<EntityId, control::TakingPart> = BTreeMap::new();
         for (human, encounter, standing, holding) in self.director.taking_part(&self.zone) {
+            // A fight somebody practised in passes no trial (START.md 5): no part is told.
+            if self.practised.marked(encounter).is_some() {
+                continue;
+            }
             let base = encounter_base(encounter);
             let asks = self
                 .pack
