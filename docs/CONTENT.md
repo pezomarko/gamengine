@@ -1497,7 +1497,14 @@ a content version number in README.md; the built bundle committed and verified b
    only, on the client's toolkit, over these same files; this phase builds its engine (5).
 3. **The gun**: the `musket` ability and template as proposed; the numbers stay the
    director's to tune.
-4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md).
+4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md). **Amended
+   2026-12-24** (the architect, under the director's delegation, for the music's bank:
+   MUSIC.md 4.3): **CC0, CC BY with its attribution, and ours.** A CC BY source is credited
+   in LICENSES.md as its licence asks (its authors, the licence, what was changed); the first
+   is the bank's choir, built from *VocalSet* (CC BY 4.0). The director's order allowed CC0
+   and CC BY; the line above was written before it. Rejected: a licence that asks for more
+   (share-alike on the sources, no commercial use), which the official content's CC-BY-SA
+   4.0 could not carry.
 
 Still open: nothing in this document.
 

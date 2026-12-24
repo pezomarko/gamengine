@@ -1,8 +1,9 @@
 # Licences of the content's files
 
-Every file under `assets/content/` that is not written by this project, and every scenery
-model under `assets/scenery/src/`, is listed here with where it came from and under what
-terms (CONTENT.md 2 and 11: CC0 and ours only). The
+Every file under `assets/content/` that is not written by this project, every scenery
+model under `assets/scenery/src/` and the music's bank under `assets/music/` are listed here
+with where they came from and under what terms (CONTENT.md 2 and 11: CC0, CC BY with its
+attribution, and ours, since 2026-12-24). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
 
 ## Models (`models/`)
@@ -259,3 +260,30 @@ are in `icons/src/` and the build cuts their makers' frames off) as references,
 and trimmed, lifted and rimmed by `scripts/art/icons-gen.py` (CONTENT.md 8); the statuses'
 (`icons/status_*.png`) were drawn by that script from the table's paths. All are this project's,
 under the licence of this section; a picture a person draws replaces a master file by file.
+
+## Music (`assets/music/`)
+
+The music's bank (MUSIC.md 4): twenty single notes cut from 40 files of three libraries by
+the composer's scripts (`scripts/music/bank.py`, 2026-12-24). Every file is a row of
+`assets/music/sources.toml` (its address at the library's commit or record, its bytes, its
+SHA-256 and its licence) and a line of `assets/music/SOURCES.sha256`; the two repositories
+were read by sparse checkout and the VocalSet archive by range requests for its long tones,
+so the hashes are of the files read, one by one, and a row's hash below is that of its part
+of the list.
+
+| Source | Licence | From | Files | Bytes | SHA-256 |
+|---|---|---|---|---|---|
+| *VS Chamber Orchestra: Community Edition* (Versilian Studios: Sam Gossner, Simon Dalzell) (`music-vsco2-ce`) | CC0 1.0 | https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e | 15 files (flute, oboe, solo contrabass, cello and violin sections) | 31,837,338 | `a63c506e8f944437989287968e365a9986c3bbc4fe6f812f94f02789c791ae1b` (of those lines of the list) |
+| *Versilian Community Sample Library* (Versilian Studios) (`music-vcsl`) | CC0 1.0 | https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e | 6 files (folk harp, bass drum, tubular bell, frame drum) | 7,887,848 | `80446548cb1615289462521eb08c7451a55d4ba2ddee294c032ba6ce0b4cf0d3` (of those lines of the list) |
+| *VocalSet: A Singing Voice Dataset* 1.1 (Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo, 2018; DOI 10.5281/zenodo.1442513) (`music-vocalset`) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | https://zenodo.org/records/1442513 (`VocalSet11.zip`, 2,077,243,579 bytes, MD5 `0c09396242f946e7111ad7d8fc649b81` as Zenodo gives it) | 19 long tones of `FULL/*/long_tones/straight/` | 16,681,144 | `876c0d329ae15b0bde37b2fd00abe0b2d9831d8a5b3cdaf8fa3178bd8c1d7688` (of those lines of the list) |
+
+| File | From | Licence |
+|---|---|---|
+| `assets/music/music.gmb` | twenty single notes cut by `scripts/music/bank.py` (the nearest recorded note turned to the pitch, levelled, looped, 16-bit at 22,050 Hz): the harp, bell, big drum and hand drum from 6 files of *Versilian Community Sample Library* (Versilian Studios); the flute, oboe and strings from 15 files of *VS Chamber Orchestra: Community Edition* (Versilian Studios: Sam Gossner, Simon Dalzell); the four choir notes from 19 long tones of *VocalSet: A Singing Voice Dataset 1.1* by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; changed: each tone cut to a held note, re-pitched with the WORLD vocoder, seven voices laid over each other, levelled, looped) | CC0 1.0; the four choir notes (`choir_men_50`, `choir_men_57`, `choir_women_62`, `choir_women_69`) CC BY 4.0 |
+| `assets/music/scores/*.score`, `assets/built/music/*.gms` | ours: composed for this game (package C2, 2026-12-24), the streams written from the scores by `gm-tools music build` | CC-BY-SA 4.0 |
+
+The credit CC BY asks for, wherever the game credits its content: "Choir: built from
+VocalSet: A Singing Voice Dataset by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan
+Pardo (CC BY 4.0, changed)." VSCO 2 CE's older readme asks, without making it a condition,
+for credit to Versilian Studios, Sam Gossner and Ivy Audio, Simon Dalzell, and a link to its
+page (https://versilian-studios.com/vsco-community/): the rows above give it.

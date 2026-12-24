@@ -1463,6 +1463,25 @@ The generator's tests (`cargo test -p gm-tools land`) build the pair once and ho
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
 pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
 
+## Music (2026-12-24)
+
+The music's contract is `docs/MUSIC.md`; its sources are the scores in
+`assets/music/scores/` and the bank `assets/music/music.gmb`, committed as built.
+
+```sh
+cargo run -q -p gm-tools -- music build     # every score to its stream in assets/built/music
+cargo run -q -p gm-tools -- music check     # what the fast lane runs: streams, test vector, the bank's pin
+# One sitting of a piece by the game's own code, to a file (nothing is played):
+cargo run -q -p gm-tools -- music render valley --out target/valley.wav --with holy --with danger
+cargo run -q -p gm-tools -- music render sting-trial --out target/trial.wav --rate 48000 --float
+```
+
+A changed score is built and its stream committed with it, in one commit; a stream is never
+edited by hand. The bank is not rebuilt here or in CI: `scripts/music/bank.py build --out DIR`
+is the composer's script that cut it from the libraries (MUSIC.md 4.3; Python with numpy,
+scipy and pyworld, the libraries fetched as `assets/music/sources.toml` names them), and a new
+bank is committed with its new pin in `assets/music/bank.toml`.
+
 ## Development helper: independent reviews
 
 `scripts/dev/gemini-review.py --prompt "..." --file docs/PROTOCOL.md --file crates/...` sends a
