@@ -1837,21 +1837,25 @@ impl App {
                 .collect();
         // The one whose plate the HUD shows (LOOK.md 3.4): the target the player chose
         // (the Classic style), else the body the own hand hit or that hit the own body
-        // in the last seconds; never the nearest hurt creature.
+        // in the last seconds; never the nearest hurt creature, nor one of the own side
+        // that a blow met by accident.
         let chosen = self
             .rpg
             .target
-            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg)
-            .or(o.hud.fought_now());
-        self.scene.target_view = chosen.and_then(|id| {
+            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        self.scene.target_view = chosen.or(o.hud.fought_now()).and_then(|id| {
             let e = others.iter().find(|e| e.id == id && e.alive())?;
             let (aspects, team) = match e.spawn {
                 SpawnInfo::Player { aspects, team, .. } => (aspects, team),
                 _ => (0, 0),
             };
+            let side = side_of(o, id, team);
+            if chosen.is_none() && side == BodySide::Friend {
+                return None;
+            }
             Some(TargetSeen {
                 id,
-                side: side_of(o, id, team),
+                side,
                 health: e.health,
                 aspects,
             })

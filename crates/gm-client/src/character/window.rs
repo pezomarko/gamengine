@@ -201,7 +201,10 @@ impl MyCharacter {
         }
         let x = ((fw - w) * 0.5).round().max(0.0);
         match dock {
-            Some(_) => (Rect::new(x, y, (room - x).max(0.0), h), true),
+            Some(_) => {
+                let x = x.min(BESIDE * s);
+                (Rect::new(x, y, (room - x).max(0.0), h), true)
+            }
             None => (Rect::new(x, y, w, h), false),
         }
     }
