@@ -402,7 +402,38 @@ impl Db {
         .map_err(internal)
     }
 
-    /// Change the build of an offline character (builds in a zone change through the zone).
+    /// `SetBuild` (MATRIX.md 25): the build of a character playing in `zone`, changed while
+    /// the rite has not bound it and its body is still `body`. One statement, so that a
+    /// rite performed meanwhile wins. `false`: nothing was written (it is bound, it is not
+    /// in that zone any more, or its body is another).
+    pub async fn set_build_unbound(
+        &self,
+        id: CharacterId,
+        zone: &ZoneId,
+        body: u16,
+        build: &Build,
+    ) -> Result<bool, HubError> {
+        let build_json = serde_json::to_value(build).map_err(|_| HubError::Internal)?;
+        let n = sqlx::query(
+            "update characters set build = $3, updated = now() \
+             where id = $1 and location_kind = 'zone' and location_zone = $2 \
+             and build->'body' = to_jsonb($4::int) \
+             and not exists (select 1 from trials t where t.character_id = characters.id \
+             and t.trial = $5)",
+        )
+        .bind(id)
+        .bind(zone)
+        .bind(build_json)
+        .bind(body as i32)
+        .bind(gm_net::control::RITE)
+        .execute(&self.pool)
+        .await
+        .map_err(internal)?
+        .rows_affected();
+        Ok(n == 1)
+    }
+
+    /// Change the build of an offline character (the repair at `Enter`, MATRIX.md 9.1).
     pub async fn set_build(
         &self,
         account: AccountId,
@@ -498,7 +529,9 @@ impl Db {
     }
 
     /// `Save` by `zone`: only the zone the character is in may write (HUB.md 3.2). With
-    /// `leaving` the character goes offline.
+    /// `leaving` the character goes offline. The build is not a save's to write
+    /// (MATRIX.md 25, since 2026-12-23): `state.build` is ignored, so that what a body
+    /// wore in a team zone is never the character's.
     pub async fn save(
         &self,
         id: CharacterId,
@@ -506,30 +539,28 @@ impl Db {
         state: &CharacterState,
         leaving: bool,
     ) -> Result<(), HubError> {
-        let build_json = serde_json::to_value(&state.build).map_err(|_| HubError::Internal)?;
         // The zone the character is in may write; so may the origin of a transit that the
         // target never claimed (the ghost timed out). Streams are unordered: a periodic save
         // sent just before a handoff may arrive after it, so only a transit older than 5 s
         // can be reverted (the ghost timeout is 10 s).
         let n = if leaving {
             sqlx::query(
-                "update characters set build = $3, pos_zone = $2, pos_x = $4, pos_y = $5, pos_z = $6, yaw = $7, viewport = $8, \
-                 play_seconds = $9, location_kind = 'offline', location_zone = null, transit_to = null, \
+                "update characters set pos_zone = $2, pos_x = $3, pos_y = $4, pos_z = $5, yaw = $6, viewport = $7, \
+                 play_seconds = $8, location_kind = 'offline', location_zone = null, transit_to = null, \
                  transit_since = null, updated = now() where id = $1 and location_zone = $2 \
                  and (location_kind = 'zone' or (location_kind = 'transit' \
                  and extract(epoch from (now() - transit_since)) > 5))",
             )
         } else {
             sqlx::query(
-                "update characters set build = $3, pos_zone = $2, pos_x = $4, pos_y = $5, pos_z = $6, yaw = $7, viewport = $8, \
-                 play_seconds = $9, location_kind = 'zone', transit_to = null, transit_since = null, \
+                "update characters set pos_zone = $2, pos_x = $3, pos_y = $4, pos_z = $5, yaw = $6, viewport = $7, \
+                 play_seconds = $8, location_kind = 'zone', transit_to = null, transit_since = null, \
                  updated = now() where id = $1 and location_zone = $2 and (location_kind = 'zone' or (location_kind = 'transit' \
                  and extract(epoch from (now() - transit_since)) > 5))",
             )
         }
         .bind(id)
         .bind(zone)
-        .bind(build_json)
         .bind(state.position[0])
         .bind(state.position[1])
         .bind(state.position[2])
@@ -547,7 +578,8 @@ impl Db {
         }
     }
 
-    /// `Handoff` by `from`: saves the state and marks the character in transit to `to`.
+    /// `Handoff` by `from`: saves the state (not the build: `save`) and marks the
+    /// character in transit to `to`.
     pub async fn begin_handoff(
         &self,
         id: CharacterId,
@@ -555,16 +587,14 @@ impl Db {
         to: &ZoneId,
         state: &CharacterState,
     ) -> Result<(), HubError> {
-        let build_json = serde_json::to_value(&state.build).map_err(|_| HubError::Internal)?;
         let n = sqlx::query(
-            "update characters set build = $4, pos_zone = $2, pos_x = $5, pos_y = $6, pos_z = $7, yaw = $8, viewport = $9, \
-             play_seconds = $10, location_kind = 'transit', location_zone = $2, transit_to = $3, transit_since = now(), \
+            "update characters set pos_zone = $2, pos_x = $4, pos_y = $5, pos_z = $6, yaw = $7, viewport = $8, \
+             play_seconds = $9, location_kind = 'transit', location_zone = $2, transit_to = $3, transit_since = now(), \
              updated = now() where id = $1 and location_kind = 'zone' and location_zone = $2",
         )
         .bind(id)
         .bind(from)
         .bind(to)
-        .bind(build_json)
         .bind(state.position[0])
         .bind(state.position[1])
         .bind(state.position[2])

@@ -35,8 +35,8 @@ mod stall;
 mod storage;
 
 /// A colour for each unit of coin (ECONOMY.md 2: silver and gold, nothing smaller).
-pub const GOLD: [f32; 4] = [0.96, 0.80, 0.26, 1.0];
-pub const SILVER: [f32; 4] = [0.80, 0.83, 0.88, 1.0];
+pub const GOLD: [f32; 4] = crate::ui::palette::GOLD;
+pub const SILVER: [f32; 4] = crate::ui::palette::SILVER;
 
 /// Silver in a gold.
 pub const SILVER_PER_GOLD: i64 = 100;

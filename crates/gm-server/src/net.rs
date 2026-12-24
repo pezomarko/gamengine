@@ -130,11 +130,13 @@ pub enum ClientEvent {
     LeftSaved {
         character: CharacterId,
     },
-    /// The save that followed an accepted respec has been answered (MATRIX.md 9.1): the
-    /// build the player chose is the hub's now, or it is not and the player is told why.
-    RespecSaved {
+    /// The hub answered a change of build asked for in the world (MATRIX.md 25): the
+    /// build is the character's now, with the reading after it, or why not.
+    BuildSet {
         id: EntityId,
-        result: Result<(), String>,
+        character: CharacterId,
+        build: Build,
+        result: Result<GearReading, String>,
     },
     /// The hub says this character must leave (logout, operator).
     HubKick {

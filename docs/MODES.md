@@ -22,6 +22,12 @@ Code follows this document; changes to both go in one commit. The numbers are pr
    archetype at creation (CLIENT.md 4.3). `V`, `--third-person` and the `third_person`
    setting go. A respec at the trainer may change the mode as it changes anything else
    of the build (MATRIX.md 9.1: never in a fight); it takes effect at the `Respawned`.
+   (Since 2026-12-23, MATRIX.md 25 and START.md 3.1: there is no trainer, and until the
+   rite binds its build a character changes its mode itself, with its points and its
+   elements, as often as it wants, out of a fight. It changes **live**: the zone's
+   `BuildApplied` carries the build with the new mode, and the camera, the keys and the
+   bare hands follow on the connection the client has. From the rite on the mode is
+   fixed with the rest.)
 2. **One simulation, one vocabulary** (VOCABULARY.md 1) still: the verbs, the matrix, the
    bodies, the zone are the same for all three. What a mode adds on the server is listed
    here and nowhere else: a firearm's magazine, recoil and inaccuracy (section 3), the
