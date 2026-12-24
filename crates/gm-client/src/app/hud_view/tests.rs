@@ -156,6 +156,22 @@ fn arrival() -> HudFacts {
     facts
 }
 
+/// Somebody who ran through the emptied Hall to the door it opens (START.md 5, "In
+/// order"): the tracker says what shuts it and when the Hall's enemies are back.
+fn held() -> HudFacts {
+    use gm_words::order;
+    let mut facts = arrival();
+    let tracker = facts.tracker.as_mut().expect("a tracker");
+    tracker.title = "The Hall".to_string();
+    tracker.task = "Kill the cutthroats in the Hall.".to_string();
+    let note = [
+        order::shut("antechamber", "hall"),
+        order::back_in("hall", 4_000),
+    ];
+    tracker.note = Some(note.join(" "));
+    facts
+}
+
 /// A camera at the origin looking along +Y, and three bodies before it.
 fn view() -> glam::Mat4 {
     crate::render::view_proj_zoomed(Vec3::new(0.0, 0.0, 40.0), 90.0, 0.0, 16.0 / 9.0, 1.0)
@@ -274,7 +290,7 @@ fn apart(a: Rect, b: Rect) -> bool {
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
     for size in SIZES {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival())] {
+        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);

@@ -465,9 +465,10 @@ After it the map points at what the world offers next: the arena, the smith, hir
     called; the Yard's masters keep their own time.
   - **No farm.** What was called back carries nothing: no parts, no coin. And the ordinary return
     keeps its own clock beside it, so a Warden who pays never stands sooner than he would have with
-    nobody calling. An hour of somebody who fells him whenever he stands, beside one who needs him
-    and never strikes: two to six times the kills and never one drop more
-    (`gm-ai/tests/in_order.rs`). The price, said when he is called and again as the fight with him
+    nobody calling. Measured (`gm-ai/tests/in_order.rs`: an hour of somebody
+    who fells him whenever he stands, alone, and beside one who needs him and never strikes): with a
+    fight of 1 s 30 kills and 30 drops against 173 and 29; of 45 s, 22 and 22 against 55 and 19; of
+    150 s, 13 and 13 against 21 and 11. The price, said when he is called and again as the fight with him
     begins: a newcomer who comes within two minutes of the Warden's last fall passes his stage on a
     Warden without a drop.
   - **A party of mixed progress**: each is held at his own stage. The room stands again for the one

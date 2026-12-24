@@ -1283,6 +1283,34 @@ mod tests {
         }
     }
 
+    /// START.md 5, "In order": the edge of a shut room is seen by whoever stands before it,
+    /// on the face he stands before and nowhere else; not from afar, and not from inside.
+    #[test]
+    fn a_shut_room_s_edge_is_drawn_before_whoever_it_stops() {
+        let room = gm_core::collide::Aabb::new(
+            Vec3::new(100.0, -400.0, 0.0),
+            Vec3::new(900.0, 400.0, 256.0),
+        );
+        let drawn = |x: f32, y: f32| {
+            let mut mesh = FxMesh::default();
+            ward(&mut mesh, &room, Vec3::new(x, y, 0.0), 1.0);
+            mesh.verts
+        };
+        let near = drawn(84.0, 0.0);
+        assert!(!near.is_empty() && near.iter().all(|v| v.pos[0] == 100.0));
+        assert!(near.iter().all(|v| (0.0..=128.0).contains(&v.pos[2])));
+        let brightest = |verts: &[FxVertex]| verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        assert!(
+            (0.3..0.6).contains(&brightest(&near)),
+            "{}",
+            brightest(&near)
+        );
+        assert!(brightest(&drawn(-100.0, 0.0)) < brightest(&near) * 0.3);
+        for (x, y) in [(-400.0, 0.0), (84.0, 700.0), (500.0, 0.0)] {
+            assert!(drawn(x, y).is_empty(), "from {x} {y}");
+        }
+    }
+
     /// Every vertex of what a body's frame drew.
     fn frame(fx: &mut Effects, f: &Fighter, dt: f32) -> Vec<FxVertex> {
         let mut mesh = FxMesh::default();

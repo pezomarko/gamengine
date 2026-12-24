@@ -21,7 +21,7 @@ fn begins(key: &str) -> String {
 
 /// At the edge of `room`: `stage` is what opens it.
 pub fn shut(room: &str, stage: &str) -> String {
-    let args = [("room", begins(room)), ("stage", the(stage).to_string())];
+    let args = [("place", begins(room)), ("stage", the(stage).to_string())];
     let args = args.each_ref().map(|(k, v)| (*k, v.as_str().into()));
     say(W::SaidRoomShutText, &args)
 }
@@ -37,9 +37,9 @@ pub fn out_of_turn(stage: &str) -> String {
 pub fn returns(room: &str, who: &str, bare: bool) -> String {
     let said = if who.is_empty() {
         let room = begins(room);
-        say(W::SaidRoomEmptyText, &[("room", room.as_str().into())])
+        say(W::SaidRoomEmptyText, &[("place", room.as_str().into())])
     } else {
-        let args = [("room", the(room).into()), ("who", who.into())];
+        let args = [("place", the(room).into()), ("who", who.into())];
         say(W::SaidRoomReturnsForText, &args)
     };
     if bare {
@@ -51,14 +51,14 @@ pub fn returns(room: &str, who: &str, bare: bool) -> String {
 
 /// The fight that begins is with enemies that came back early: they drop nothing.
 pub fn bare_fight(room: &str) -> String {
-    say(W::SaidRoomBareFightText, &[("room", the(room).into())])
+    say(W::SaidRoomBareFightText, &[("place", the(room).into())])
 }
 
 /// The tracker's countdown: the enemies of a room are back in `ms`.
 pub fn back_in(room: &str, ms: u32) -> String {
     // (Whole seconds, and the last one is a second, not nothing.)
     let secs = crate::num::secs(ms.div_ceil(1000).max(1) * 1000);
-    let args = [("room", the(room).into()), ("secs", secs.as_str().into())];
+    let args = [("place", the(room).into()), ("secs", secs.as_str().into())];
     say(W::SaidRoomBackInText, &args)
 }
 
