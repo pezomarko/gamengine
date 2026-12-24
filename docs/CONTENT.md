@@ -1641,6 +1641,35 @@ baked again a notch darker (`tint` 0.6: 47,599 bytes): the kit's pale brick stoo
 of the dungeon's dark floors. The set is 48 models, six of them hero; desktop
 **2,837,448 bytes**, phone (41 files) **2,359,840**.
 
+### 14.6c Two blocked-out trees (2026-12-24, W7)
+
+The generated zones of docs/WORLD.md place trees by rule in their thousands (the first
+two: 13,433 pines and 652 broadleaves), opaque and low, because leaf cards pay for every
+card behind them and a processor pays most. Two models made by recipe, not from a kit:
+
+| Model | What | Triangles, vertices, atlas | Bytes (ETC2) |
+|---|---|---|---|
+| `bo_pine` | a six-sided trunk and three uneven seven-sided tiers, the upper two leaning | 48, 108, 64 | 2,367 (2,243) |
+| `bo_tree` | an eight-sided trunk and a faceted crown of three rings and an apex, uneven | 62, 152, 64 | 2,276 (2,146) |
+
+Each face is its `tint` over one white stripe of the fantasy kit's cloth sheet (`WHITE`,
+`flat()`), so the 64 atlas is two flat colours of the blocked-out palette; no occlusion
+(`ao=0`), `fill='near'`, `island_margin=0.16` (at the default 0.012 a crown's edge read
+the trunk's brown). Closed (`hull()`) and one-sided: the client culls their backs, and
+every texel is opaque, so a pipeline without `discard` can draw them. **Stored at half
+size**, because a model reaches at most 256 units from its origin (`MAX_EXTENT`): a map
+stands them at twice its rule's scale (a pine of 12 to 20 m at 1.5 to 2.5), and whoever
+reads their bounds and boxes in the table doubles them. Boxes: a `shadowed` trunk, which
+stops bodies and arrows, and one `shadow_only` crown. Base tier: a phone draws them and
+pays 4,389 bytes. The set is 56 models; desktop **3,173,095 bytes**, phone (44 files)
+**2,417,455**.
+
+Rejected: the stall's dye for the crown (no map prop carries one, and it replaces only
+pure red); a 256 atlas (the same two colours at sixteen times the texels); two crown
+boxes as `pine_a` has (a third brush a tree); two tiers, as first drawn (three read more
+as a conifer at the same triangles); raising `MAX_EXTENT` (a format change for two
+placeholders).
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
