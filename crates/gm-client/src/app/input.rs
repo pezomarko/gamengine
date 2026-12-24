@@ -271,6 +271,12 @@ pub(super) fn screen_keys(
     keys::actions(keys::Input::Key(code), style, platform).filter_map(keys::screen_key)
 }
 
+/// Whether an id of the frame's record is the HUD's: what is under a window is on the
+/// record too, and takes no press there.
+fn on_the_hud(id: &ui::Id) -> bool {
+    id.as_str().starts_with("hud.")
+}
+
 /// The refusal the item cells show (MODES.md 11.3): the last press's words, within
 /// `KIT_NOTE_SECS` of it.
 pub(super) fn kit_note_of(note: Option<(Instant, &'static str)>) -> Option<&'static str> {
@@ -450,11 +456,7 @@ impl App {
             .seen
             .iter()
             .filter(|s| s.off || !matches!(s.kind, ui::SeenKind::Label | ui::SeenKind::Image))
-            // (The HUD under a window is in the record, and takes no press there.)
-            .filter(|s| {
-                s.id.as_ref()
-                    .is_some_and(|i| !i.as_str().starts_with("hud."))
-            })
+            .filter(|s| s.id.as_ref().is_some_and(|i| !on_the_hud(i)))
             .map(|s| s.rect)
             .collect();
         touch::aimed(at, &things, touch::REACH_DOTS * self.ui_scale())
@@ -478,15 +480,18 @@ impl App {
     }
 
     /// The frame after a finger lifted from a screen: nothing is under it any more, so no
-    /// tip stays over what stands beside. On a thing that is off it stays until the next
-    /// touch: the tip there is why (CLIENT.md 3).
-    fn lift_pointer(&mut self, up: bool) {
-        if !std::mem::take(&mut self.pointer.lifted) || !up {
+    /// tip stays over what stands beside, nor over the HUD when the tap closed the screen.
+    /// On a thing of the screen that is off it stays until the next touch: the tip there is
+    /// why (CLIENT.md 3).
+    fn lift_pointer(&mut self) {
+        if !std::mem::take(&mut self.pointer.lifted) {
             return;
         }
         let at = self.pointer.cursor;
-        let off = self.screens.ui.seen.iter();
-        if !off.into_iter().any(|s| s.off && s.rect.contains(at)) {
+        let off = |s: &ui::Seen| {
+            s.off && s.rect.contains(at) && s.id.as_ref().is_some_and(|i| !on_the_hud(i))
+        };
+        if !self.screens.ui.seen.iter().any(off) {
             self.pointer.cursor = (-1.0e6, -1.0e6);
         }
     }
@@ -508,7 +513,7 @@ impl App {
             .as_ref()
             .map_or(1.0, |a| a.window.scale_factor() as f32)
             .max(0.5);
-        self.lift_pointer(up);
+        self.lift_pointer();
         let reach = touch::STICK_DOTS * self.ui_scale();
         self.input.stick = self.pointer.fingers.stick(reach);
         for event in self.pointer.fingers.drain() {

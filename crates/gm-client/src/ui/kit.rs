@@ -873,7 +873,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
         match inside {
-            Inside::Words => self.put(style, ink, r, words),
+            // (No key does it here: under fingers none has a cap.)
+            Inside::Words | Inside::Cap("") => self.put(style, ink, r, words),
             Inside::Minus | Inside::Plus => {
                 let color = theme::ink_of(ink, self.ground);
                 let (cx, cy) = r.centre();

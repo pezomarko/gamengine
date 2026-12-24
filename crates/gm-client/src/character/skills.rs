@@ -150,7 +150,13 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, cell: &SkillCell, v: &SheetView<
         true => IconState::Locked,
         false => IconState::Ready,
     };
-    let picture = Rect::new(at.x + 40.0 * s, mid(side), side, side);
+    // The caps' column, where hands with keys look at it.
+    let caps = if v.cells.iter().any(|c| !c.cap.is_empty()) {
+        40.0
+    } else {
+        8.0
+    };
+    let picture = Rect::new(at.x + caps * s, mid(side), side, side);
     ui.icon(picture, cell.icon.as_deref(), cell.kind, state);
     let ink = if cell.locked { Ink::Off } else { Ink::Bone };
     let x = picture.x + side + 7.0 * s;
