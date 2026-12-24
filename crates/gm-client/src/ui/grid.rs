@@ -439,12 +439,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 // the slot.
                 // The silhouette of what goes in a place of the equipment (the skin's
                 // `slot_ghost_<place>`), else the word.
-                let ghost = (24.0 * s).min(r.w);
-                let (gx, gy) = (r.x + (r.w - ghost) * 0.5, r.y + (r.h - ghost) * 0.5);
+                let side = (24.0 * s).min(r.w);
+                let (gx, gy) = (r.x + (r.w - side) * 0.5, r.y + (r.h - side) * 0.5);
                 let piece = format!("slot_ghost_{ghost}");
-                let drawn =
-                    self.canvas
-                        .image(gx.round(), gy.round(), ghost, ghost, &piece, [1.0; 4]);
+                let drawn = self
+                    .canvas
+                    .image(gx.round(), gy.round(), side, side, &piece, [1.0; 4]);
                 let room = if drawn { 0.0 } else { r.w - 2.0 * s };
                 let face = if self.text_width(name) <= room {
                     self.face
