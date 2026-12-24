@@ -394,7 +394,7 @@ impl Pack<'_> {
         &self,
         ui: &mut Ui<'_, C>,
         r: Rect,
-        tip: &dyn Fn(&SlotThing) -> Vec<(String, [f32; 4])>,
+        tip: &dyn Fn(&SlotThing) -> ui::TipLines,
         events: &mut PackEvents,
     ) {
         let s = ui.scale;
@@ -410,9 +410,8 @@ impl Pack<'_> {
         );
         let x0 = r.x + label_w + 6.0 * s;
         let pitch = side + 3.0 * s;
-        for cell in 0..gm_core::sim::BAR_CELLS {
+        for (cell, key) in crate::app::BAR_KEYS.iter().enumerate() {
             let at = Rect::new(x0 + cell as f32 * pitch, top, side, side);
-            let key = crate::app::BAR_KEYS[cell];
             events.dropped_on_bar.push(ui.drop_slot(
                 Id::of("bag.quick", key),
                 at,

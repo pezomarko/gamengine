@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use gm_hub_proto::protocol::PLACE_WEAPON;
 
 use super::*;
+use crate::front::PANEL_UNITS;
 use crate::ui::tests::{Recorder, SIZES, assert_contrast, tidy};
 use crate::ui::{SeenKind, UiInput, UiState};
 
@@ -381,8 +382,8 @@ fn coin_is_said_in_units_and_never_as_a_row_of_digits() {
     assert_eq!(coin_row(215, 14), "2 g 15 s");
     assert_eq!(coin_row(123_456_789, 14), "1,234,567 g+");
     for silver in [1, 99, 100, 9_999, 123_456, MAX_PRICE - 1, MAX_PRICE] {
-        let row = coin_row(silver, PRICE_CHARS);
-        assert!(row.chars().count() <= PRICE_CHARS, "{silver}: {row}");
+        let row = coin_row(silver, 14);
+        assert!(row.chars().count() <= 14, "{silver}: {row}");
     }
 }
 

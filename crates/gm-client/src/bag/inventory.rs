@@ -300,7 +300,7 @@ impl Bag {
         items: &[ItemSummary],
         looks: ItemLooks<'_>,
         wearer: Wearer<'_>,
-        tip: &dyn Fn(&SlotThing) -> Vec<(String, [f32; 4])>,
+        tip: &dyn Fn(&SlotThing) -> ui::TipLines,
         may_take_off: bool,
     ) -> EquipEvents {
         let s = ui.scale;
@@ -427,7 +427,6 @@ impl Bag {
     /// the character sheet's rows, name on the left and value on the right, as many as
     /// the panel holds, and Close. Returns whether it was closed.
     fn stats_panel<C: Canvas>(ui: &mut Ui<'_, C>, old: &OldPanels, wearer: Wearer<'_>) -> bool {
-        let s = ui.scale;
         let line = ui.line();
         let h = ui.button_height();
         let (_, fh) = ui.size();
@@ -462,7 +461,6 @@ impl Bag {
             let buttons = ui.buttons(row, &["Close"]);
             close_stats = ui.button(id!("bag.sheet.close"), buttons[0], "Close");
         }
-        let _ = s;
         close_stats
     }
 }

@@ -445,7 +445,7 @@ What every page shares:
 - **What was just done, or why not**, is said in those same lines until the next pick or
   act (WORDS.md 3.7: where the player was looking), a refusal in the ink for bad news. The
   inventory's window has no line to spare for it at 352 dots. *Rejected:* two lines kept
-  free under the buttons (the window would be 378 dots); a tip under the button pressed
+  free under the buttons (the window would pass the 352 dots); a tip under the button pressed
   (it would stand outside the window and over the HUD). The answers that are no refusal
   (`Bought. It is in your inventory.`, `Stored.`, `Worn.`) go to the toast lane when the
   notices package has one.
@@ -510,7 +510,7 @@ worn in words, **Take off**, **Bag**, **Close**) and the **stats**. `O` opens th
 equipment alone (its screen is named `equipment`), `C` with the stats (`sheet`), `I` the
 inventory alone; each key shows or hides its own while another is up; a wearable thing
 dragged out of the grid while the equipment is hidden opens it; panels that do not fit
-beside the inventory's window set it aside (three of them under 800 dots of width);
+beside the inventory's window set it aside (the three need 800 dots of width);
 Escape closes the screen whole, and each window's own button closes it alone, the last one
 ending the screen. A thing dragged onto its place is worn (`Wear`); a one-handed weapon
 dragged onto the left hand is worn there (`WearIn`, 2: the second sword); a worn thing

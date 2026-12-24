@@ -25,7 +25,6 @@ use gm_hub_proto::protocol::{
 use web_time::{Duration, Instant};
 
 use crate::font::ADVANCE;
-use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
 use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
@@ -57,9 +56,6 @@ const STALL_SLOTS: usize = 12;
 /// answers is given up after `PATIENCE`.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
 const PATIENCE: Duration = Duration::from_secs(12);
-/// What a row has room for of a price: the units that do not fit are in the line under
-/// the list, and the row says that there are more.
-const PRICE_CHARS: usize = 14;
 /// The equipment's panel, in units (EQUIPMENT.md 4): the body between two columns of
 /// places, `EQUIP_ROWS` slots tall. (The inventory's own window is `pack::PACK_W`.)
 pub const EQUIP_UNITS: f32 = 300.0;

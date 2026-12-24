@@ -231,7 +231,7 @@ pub(crate) fn tip(
     worn: Option<&[ItemSummary]>,
     style: Mode,
     width: usize,
-) -> Vec<(String, [f32; 4])> {
+) -> ui::TipLines {
     let ink = |ink: ui::Ink| ui::ink_of(ink, ui::Ground::Wood);
     let mut lines = vec![(title(item), ink(ui::Ink::Gold))];
     let mut add = |text: &str, colour: [f32; 4]| {
