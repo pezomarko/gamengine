@@ -110,8 +110,8 @@ seed = 1
 [[icon]]
 key = "ab_staff"
 kind = "attack"
-motif = "a plain wooden quarterstaff swung in a wide arc, blunt ends, a pale arc of its swing"
-seed = 1
+motif = "a plain wooden quarterstaff, large, straight and diagonal across the whole square, blunt ends bound in iron, a short pale motion streak at its upper end"
+seed = 2
 
 [[icon]]
 key = "ab_wand"
@@ -320,8 +320,8 @@ seed = 1
 [[icon]]
 key = "ab_dispel"
 kind = "second"
-motif = "a glowing circle of magic runes breaking apart into fragments"
-seed = 1
+motif = "a plain ring of glowing golden light breaking apart into flying shards, nothing written on it, no runes and no symbols"
+seed = 2
 
 [[icon]]
 key = "ab_mend"
@@ -448,8 +448,8 @@ seed = 1
 [[icon]]
 key = "ab_shadow_slash"
 kind = "signature"
-motif = "a black crescent slash of shadow cutting across the square, a dagger's silhouette inside it"
-seed = 1
+motif = "a crescent slash of black shadow edged in bright violet light cutting across the square, a small dagger at its middle"
+seed = 2
 
 [[icon]]
 key = "ab_arrow_rain"
@@ -466,8 +466,8 @@ seed = 1
 [[icon]]
 key = "ab_seal_of_silence"
 kind = "signature"
-motif = "a glowing round arcane seal stamped over a pair of closed lips"
-seed = 1
+motif = "a pair of closed lips with a glowing golden bar laid across them like a seal, inside a plain glowing ring, nothing written, no runes and no symbols"
+seed = 2
 
 [[icon]]
 key = "ab_sanctuary"

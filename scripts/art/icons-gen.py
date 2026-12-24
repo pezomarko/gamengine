@@ -6,7 +6,9 @@ written at the four densities the icon sheets are built from.
     scripts/art/icons-gen.py paint KEY...     ask the model for these rows again (their seed
                                               and words as the table has them) and file the
                                               masters; `--missing`: every painted row without
-                                              a master; `--raw DIR` keeps what came back
+                                              a master; `--raw DIR` keeps what came back, and
+                                              with `--again` files the masters from what DIR
+                                              kept, asking nobody
     scripts/art/icons-gen.py build            every row of the table at 32, 64, 96 and 128
                                               pixels beside it (`<key>.png`, `@2x`, `@3x`,
                                               `@4x`), from the masters and the shapes
@@ -154,9 +156,15 @@ def trimmed(img):
 
 
 def master_of(img):
-    """A trimmed picture as a master: 128 pixels, its edge drawn into the ground's colour so
-    that every icon meets its cell the same way."""
+    """A trimmed picture as a master: 128 pixels, a dim one lifted until its lights are
+    light (a motif painted in the ground's own browns is not read at 38 dots), its edge
+    drawn into the ground's colour so that every icon meets its cell the same way."""
     img = img.resize((MASTER, MASTER), Image.LANCZOS)
+    rgb = img.tobytes()
+    lights = sorted(max(rgb[i:i + 3]) for i in range(0, len(rgb), 3))[int(MASTER * MASTER * 0.97)]
+    if 0 < lights < 215:
+        gain = min(1.5, 215 / lights)
+        img = img.point(lambda v: min(255, round(v * gain)))
     edge = Image.new("L", (MASTER, MASTER), 0)
     d = ImageDraw.Draw(edge)
     fade = 10
@@ -182,12 +190,20 @@ def paint(args):
         raw.mkdir(parents=True, exist_ok=True)
     failed = []
     for row in rows:
-        img, why = ask(doc, row)
-        if img is None:
-            failed.append(f"{row['key']}: {why}")
-            continue
-        if raw:
-            img.save(raw / f"{row['key']}-seed{row['seed']}.png")
+        kept = raw / f"{row['key']}-seed{row['seed']}.png" if raw else None
+        if args.again:
+            # What the model returned for this row and seed, kept by an earlier `--raw`.
+            if not kept or not kept.is_file():
+                failed.append(f"{row['key']}: no kept picture of seed {row['seed']} in {raw}")
+                continue
+            img = Image.open(kept).convert("RGB")
+        else:
+            img, why = ask(doc, row)
+            if img is None:
+                failed.append(f"{row['key']}: {why}")
+                continue
+            if kept:
+                img.save(kept)
         cut = trimmed(img)
         if cut is None:
             failed.append(f"{row['key']}: seed {row['seed']} came on a light ground or in a frame too wide to trim")
@@ -309,6 +325,7 @@ def main():
     p.add_argument("keys", nargs="*")
     p.add_argument("--missing", action="store_true")
     p.add_argument("--raw")
+    p.add_argument("--again", action="store_true")
     sub.add_parser("build")
     c = sub.add_parser("contact")
     c.add_argument("file")
