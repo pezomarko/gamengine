@@ -71,13 +71,16 @@ pub struct ClientStats {
     pub replayed_ticks: u64,
 }
 
+/// An entity's record at a server tick.
+pub type Told = (u32, EntityState);
+
 /// Samples of one other entity (PROTOCOL.md 7.3): the record at each tick it changed on the
 /// wire, never the carry-forward of a tick its distance band skipped. Interpolating between
 /// two real updates is what makes a far body glide; between a real update and its five
 /// carried copies it would stand for five ticks and cross the whole gap in one.
 #[derive(Clone, Debug, Default)]
 pub struct Track {
-    pub samples: VecDeque<(u32, EntityState)>,
+    pub samples: VecDeque<Told>,
     /// The newest server tick whose table held the entity, changed or not. A body standing
     /// still gets no samples, and this is what keeps it shown.
     pub seen: u32,
@@ -87,7 +90,7 @@ pub struct Track {
 
 impl Track {
     /// The newest sample at or before `t`, and the oldest after it.
-    fn around(&self, t: f64) -> (Option<&(u32, EntityState)>, Option<&(u32, EntityState)>) {
+    fn around(&self, t: f64) -> (Option<&Told>, Option<&Told>) {
         let after = self.samples.partition_point(|s| s.0 as f64 <= t);
         let before = after.checked_sub(1).and_then(|i| self.samples.get(i));
         (before, self.samples.get(after))

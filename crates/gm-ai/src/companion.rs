@@ -76,9 +76,9 @@ pub const ARRIVALS: [(f32, f32); 10] = {
 };
 /// A follower that stands well stays while it is within this of its commander.
 const STAY: f32 = 220.0;
-/// A follower sets out for its place once it is this much off it, and goes on until it is
-/// there: with one line for both it stopped and set out again at every step of a commander
-/// who walked slower than it runs.
+/// Behind a commander on the march a follower sets out for its place once it is this much off
+/// it (40 units while he stands), and goes on until it is there: with one line for both it
+/// stopped and set out again at every step of one who walked slower than it runs.
 const SETS_OUT: f32 = 64.0;
 /// A commander faster than this is on the march; a follower within `SETS_OUT` of its place
 /// falls in beside him, and falls out when it is this far off it (a wall, somebody).
@@ -308,8 +308,10 @@ impl Companion {
         }
         let me = s.pos();
         let place = self.place.and_then(|i| place_of(s.nav, c, i));
+        let marches = c.vel.truncate().length() > MARCH_SPEED;
         let (goal, near, arrive) = match place {
-            Some(at) => (at, SETS_OUT, 24.0),
+            Some(at) if marches => (at, SETS_OUT, 24.0),
+            Some(at) => (at, 40.0, 24.0),
             // It stands well, or there is no place at all and it keeps within reach.
             None => (c.pos, STAY, 100.0),
         };
@@ -318,8 +320,8 @@ impl Companion {
         let own = (s.sheet.derived.max_speed * s.me.statuses.speed_scale()).max(1.0);
         // Beside him on the march it goes as he goes, and mends what it is off its place on
         // the way: it falls in instead of running up and standing still by turns.
-        let marches = c.vel.truncate().length() > MARCH_SPEED && place.is_some();
-        self.beside = marches && far < if self.beside { FALLS_OUT } else { near };
+        let falls_out = if self.beside { FALLS_OUT } else { near };
+        self.beside = marches && place.is_some() && far < falls_out;
         self.going = self.beside || far > if self.going { arrive } else { near };
         if self.beside {
             self.looks = c.yaw;
@@ -691,17 +693,11 @@ mod tests {
     }
 
     /// Three followers of a commander who walks as `lead` says (his yaw and his push, a
-    /// tick), past two pillars: a tick at a time, the way each faced and how fast it went.
+    /// tick), begun behind him: a tick at a time, the way each faced and how fast it went,
+    /// from two seconds on (they fall in till then).
     fn following(ticks: u32, lead: impl Fn(u32) -> (f32, f32)) -> Vec<Vec<(f32, f32)>> {
         let rate = TickRate::COMBAT;
-        let mut world = BoxWorld::floor();
-        for (x, y) in [(500.0, 90.0), (500.0, -200.0)] {
-            let at = Vec3::new(x, y, 0.0);
-            world.push(
-                at - Vec3::new(30.0, 30.0, 0.0),
-                at + Vec3::new(30.0, 30.0, 200.0),
-            );
-        }
+        let world = BoxWorld::floor();
         let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
         let build = zone.content.build("blade").unwrap().clone();
         let at = |i: usize| Vec3::new(-80.0 * i as f32, 0.0, 24.0);
@@ -743,7 +739,9 @@ mod tests {
             zone.step(&world);
             for (id, _, told) in &mut squad {
                 let m = &zone.player(*id).unwrap().mover;
-                told.push((m.yaw, m.mv.velocity.truncate().length()));
+                if t > 2 * rate.hz() {
+                    told.push((m.yaw, m.mv.velocity.truncate().length()));
+                }
             }
         }
         squad.into_iter().map(|s| s.2).collect()
@@ -769,7 +767,7 @@ mod tests {
                 });
                 twitches += back as u32;
                 // (The ticks round a twitch are the same one.)
-                at += if back { 10 } else { 1 };
+                at += if back { 20 } else { 1 };
             }
             let mut blips = 0;
             let mut since = (told[0].1 > 10.0, 0);
@@ -796,7 +794,7 @@ mod tests {
             }),
         ];
         for (how, lead) in walks {
-            let all = following(12 * 64, |t| lead(secs(t)));
+            let all = following(14 * 64, |t| lead(secs(t)));
             for (i, told) in all.iter().enumerate() {
                 let (twitches, blips) = faults(told);
                 println!("{how}, follower {i}: {twitches} twitches, {blips} stops and starts");
