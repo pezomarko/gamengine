@@ -147,6 +147,11 @@ GLYPHS = {
     "head": [("fill", "M4.5 14a7.5 7.5 0 0 1 15 0v6h-5v-6h-1.5v6H4.5z")],
     "legs": [("fill", "M7 2.5h10l1.5 19h-5.5L12 11l-1 10.5H5.5z")],
     "accessory": [("ring", 12, 14, 6, 2.6), ("fill", "M12 2l3 3-3 3-3-3z")],
+    # The parts of a craft (the forge's empty slots): two ingots, a shaft, a crystal, a cut stone.
+    "core": [("fill", "M7 4.5h10l3 5.5H4z"), ("fill", "M7 13h10l3 6.5H4z")],
+    "frame": [("fill", "M17.5 2.5l4 4L6.5 21.5l-4-4z")],
+    "catalyst": [("fill", "M12 2l6 7.5L12 22 6 9.5z")],
+    "gem": [("fill", "M8 3h8l5 5v8l-5 5H8l-5-5V8z")],
 }
 
 
@@ -364,7 +369,8 @@ PIECES = {
     "cursor_drag": (lambda k: cursor(k, True), [0, 0, 0, 0]),
 }
 # The silhouette of what goes in an empty place of the equipment (gm-content `Place`).
-for place in ("weapon", "off", "armour", "head", "legs", "accessory"):
+# And of what goes in an empty slot of a craft (the layers of gm-content's materials).
+for place in ("weapon", "off", "armour", "head", "legs", "accessory", "core", "frame", "catalyst", "gem"):
     PIECES[f"slot_ghost_{place}"] = (mark(place, 24, C["ghost"], 2.0), [0, 0, 0, 0])
 
 
