@@ -283,6 +283,7 @@ fn walk(world: &dyn CollisionWorld, among: Among, w: &Walk, dt: f32, h: &mut Fnv
                         world,
                         solids,
                         own: Some(m.aabb()),
+                        wards: &[],
                     };
                     frame(&c, &mut m, leg, k, dt);
                 }
@@ -293,6 +294,7 @@ fn walk(world: &dyn CollisionWorld, among: Among, w: &Walk, dt: f32, h: &mut Fnv
                         ignore: 0,
                         passes: &[],
                         own: Some(m.aabb()),
+                        wards: &[],
                         grid: None,
                     };
                     frame(&e, &mut m, leg, k, dt);

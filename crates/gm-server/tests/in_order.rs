@@ -4,6 +4,9 @@
 //! him, and had the Warden's pass and his Essence while his journey still stood at the Hall.
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it it is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,10 +38,7 @@ struct Stand {
 /// of the fights). `squads`: it lends its three companions. `None` without
 /// `GM_TEST_DATABASE_URL`.
 async fn stand_up(squads: bool, change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");

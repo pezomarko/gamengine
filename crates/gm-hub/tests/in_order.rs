@@ -3,6 +3,8 @@
 //! leaves no trace of itself: no pass, no coin, no thing, no cell, no Essence. Needs
 //! `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it it is skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_core::build::{ContentPack, Reward};
@@ -24,10 +26,7 @@ struct Books {
 }
 
 async fn setup() -> Option<Books> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
