@@ -230,10 +230,12 @@ this is what is seen there:
 - **A player** is sent out of the game: the zone's last word (`zone stopped`) or a lost
   connection, and the login. Entering again fails while the stack is down (no zone is up,
   or no hub answers).
-- **The operator**: `play.sh status` shows the zones gone; each zone's log in the play
-  directory ends with `the connection to the hub is lost (...): the zone ends`, and the
-  hub's own log says why it went. What was played since each character's last save (at
-  most half a minute) is lost with the hub, as before.
+- **The operator**: `play.sh status` says whether the hub is up and prints each zone's
+  last report, which no longer moves (it does not say that a zone's process is gone);
+  each zone's log (`log/town.log` and its like in the play directory) ends with `the
+  connection to the hub is lost (...): the zone ends`, and the hub's own log says why it
+  went. What was played since each character's last save (at most half a minute) is lost
+  with the hub, as before.
 - **To bring it back**: `play.sh stop`, then `play.sh start` with the arguments it had
   (`--lan`). A `start` beside a hub that still runs does nothing; the zones do not connect
   again by themselves and nothing starts them one by one.
