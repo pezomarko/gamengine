@@ -876,7 +876,7 @@ server of ours, which gets no GPU beside his: neither is done.
 **What the script does.** From the build machine it copies the release client, `assets/built`,
 `assets/maps/built`, `assets/textures`, a hundred generated avatars at the triangle ceiling
 (`gm-tools model synth`, made here, kept in `target/avatars/100` as `check-avatars.sh` keeps
-them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; the directory was 124 MB
+them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; the directory is 102 MB
 after a morning's runs; `--delete` only inside `build/` and `avatars/` there), then runs its
 other half there. The standard set, at 1920×1080 and at the size of his screen (read from
 `/var/log/Xorg.0.log`, a file anyone may read; his display is never asked):
