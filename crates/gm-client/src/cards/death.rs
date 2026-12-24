@@ -405,9 +405,20 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     y = rule(ui, r, y);
     ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathTryHead));
     y += ui.line_of(Style::Text);
-    for text in &facts.tries {
-        y += sentence(ui, Ink::Bone, Rect::new(r.x, y, r.w, 0.0), text, f);
-    }
+    // On an inset of the paper, measured first.
+    let (pad_x, pad_y) = (8.0 * s, 4.0 * s);
+    let room = Rect::new(r.x + pad_x, y + s + pad_y, r.w - 2.0 * pad_x, 0.0);
+    let lines = |ui: &mut Ui<'_, C>| {
+        facts.tries.iter().fold(0.0, |high, text| {
+            let at = Rect::new(room.x, room.y + high, room.w, 0.0);
+            high + sentence(ui, Ink::Bone, at, text, f)
+        })
+    };
+    let mut high = 0.0;
+    ui.dry_run(|ui| high = lines(ui));
+    ui.inset(Rect::new(r.x, y + s, r.w, high + 2.0 * pad_y));
+    lines(ui);
+    y += high + 2.0 * pad_y + 2.0 * s;
     y = rule(ui, r, y);
     // Where, and when.
     let x = r.x + ui.text(Style::Text, Ink::Bone, r.x, y, facts.place()) + 5.0 * s;

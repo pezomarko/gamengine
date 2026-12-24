@@ -1101,21 +1101,26 @@ impl App {
         }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
-            c.rearm(sheet);
-            let name = |i: Option<u8>| {
-                i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
-                    .map(|a| a.name.clone())
+            // What is in the two hands, in words.
+            let hands = |c: &ClientState| {
+                let kit = &c.sheet.kit;
+                let names: Vec<&str> = [kit.primary, kit.guard]
+                    .into_iter()
+                    .filter_map(|i| Some(kit.abilities.get(i? as usize)?.name.as_str()))
+                    .collect();
+                names.join(w(W::RulesJoin))
             };
-            let hands: Vec<String> = [c.sheet.kit.primary, c.sheet.kit.guard]
-                .into_iter()
-                .filter_map(name)
-                .collect();
-            let hands = hands.join(w(W::RulesJoin));
-            log::info!("worn: {hands}");
-            let lead = w(W::UiControlsWeaponInHand);
-            self.screens
-                .notices
-                .toast_from("worn", Tone::Plain, lead, hands);
+            let before = hands(c);
+            c.rearm(sheet);
+            let now = hands(c);
+            log::info!("worn: {now}");
+            // (A stage's pass changes the kit and not the hands: its banner says it.)
+            if now != before {
+                let lead = w(W::UiControlsWeaponInHand);
+                self.screens
+                    .notices
+                    .toast_from("worn", Tone::Plain, lead, now);
+            }
         }
     }
 

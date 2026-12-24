@@ -844,7 +844,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 
 | The zone says | The player gets |
 |---|---|
-| `Journey` with `arrival` new in it | a banner: "You have arrived" (the first blow is no fight and has no verdict) |
+| `Journey` with `arrival` new in it, after a blow | a banner: "Your first blow", and the way to the Yard (it is no fight and has no verdict) |
 | `TrialResult`, a stage's first pass, fought alone, that opens a cell | the unlock's banner says all of it: the skill, its key, its line, what was paid, what is next (the Yard) |
 | `TrialResult`, any other first pass | the result card, with the unlock on it when one follows |
 | `TrialResult`, a stage passed before | a toast: done again, and that it pays nothing |

@@ -129,7 +129,10 @@ impl App {
     /// line; the tracker has the next one.
     pub(super) fn on_journey_step(&mut self, now: &Journey) {
         let has = |j: &Journey| j.passed.iter().any(|t| t == ARRIVAL);
-        if self.journey().is_some_and(|was| !has(was)) && has(now) {
+        // (A new character's journey is not told before it changes: what tells its first
+        // blow from a login of one long arrived is the blow.)
+        let struck = self.online.as_ref().is_some_and(|o| o.hud.struck);
+        if struck && has(now) && !self.journey().is_some_and(has) {
             let said = |field| find("stage", ARRIVAL, field).unwrap_or_default();
             let banner = Banner::news(said("done"), said("said"));
             self.screens.notices.banner("result.arrival", banner);

@@ -209,9 +209,6 @@ impl Facts {
                 W::StagecardReturns,
                 &[("secs", num::secs(secs.saturating_mul(1000)).as_str().into())],
             ));
-            if !self.soon {
-                self.how.push(w(W::StagecardMeanwhile).to_string());
-            }
         }
     }
 }
