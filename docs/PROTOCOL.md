@@ -249,6 +249,15 @@ Rules:
 - An entity that is unchanged since the baseline is not listed at all (carry-forward costs zero
   bytes). An entity that is not scheduled this tick by its distance band is likewise not listed
   and is **not** in `removed`.
+- **Which of the two an unlisted record is, the client has to know** (2026-12-24): the first says
+  how the body is now, the second how it was at the baseline, which is what the client acked some
+  ticks ago and so older than what it has seen since. Until then it took both for news, and every
+  body in the half and the far band (from 512 u, in the arena and the dungeon) was put back two to
+  four ticks on every tick between two updates: 18 u of a runner's way at 1,000 u, thirty times a
+  second. The client reads the schedule the zone keeps (`gm_net::bands`, by its own distance and
+  128 u more, for the two may differ): on a tick the body is not listed for certain, an unlisted
+  record is no sample. A body that is again exactly as the baseline had it is shown so at the next
+  tick it is listed for certain, six ticks at the most.
 - `vel`, the `jump held`, `script running` and `commanding` flags and the own block are sent
   for the **own entity only**. `health` is sent for the own entity, for the bodies of the
   viewer's party (its companions) and for creatures (COMPANIONS.md 13); a record that is not
@@ -358,14 +367,31 @@ carried copies instead would hold a far body for five ticks and cross the whole 
 the walk cycle stalling and the body jumping forward. When a body changes after more than one
 band interval of rest, a rest sample one interval back is added first (the body was where it
 was through the last tick its band listed it), so the move starts from there rather than
-snapping to where it already is. When only the older sample exists (a gap, or a body standing
+snapping to where it already is; no later than a snapshot that said so, since a tick lost on
+the way is not a tick of rest (2026-12-24: a runner stood for it). When only the older sample exists (a gap, or a body standing
 still), the entity holds its last position; no extrapolation. **A projectile is the exception**
 (2026-12-24): it never rests, so it is shown from the tick of its first sample to the last
 tick whose table had it, and not before or after. (Every other entity is shown at its first
 sample until the render time gets there. A bolt so shown hung in the air for the delay, and at
 its end for a round trip more: a removal is only listed against a baseline that had the
-entity, and one that lives a tick or two is in none.) (Draining the buffer by
-time-scaling instead of stepping is a Phase 3 refinement.)
+entity, and one that lives a tick or two is in none.)
+
+**Time runs, it does not step** (2026-12-24; the refinement Phase 3 left). The render time
+above is read off the newest snapshot, and that wanders: a snapshot is read by the first frame
+after it came (up to a frame late, twenty times a second in a town), it comes when the line and
+the zone's own clock let it, and the delay grows and shrinks by whole ticks (50 ms in a town).
+Until now every body was moved by as much each time: the owner's "they stutter a bit". A client
+that draws goes through `gm_net::client::Shown`: the shown tick advances by the frame's own
+length, at a pace up to a quarter faster or slower until the error is made good (an error of
+50 ms: a tenth faster), jumps only when it is 250 ms out (the line was away), and never passes
+the newest snapshot. The `view_tick` of the input frames is the stepped one still: it says what
+the client has, and the two differ by a fraction of a tick. Ticks a client compares are doubles:
+in singles a zone up for eighteen hours at 64 Hz had half ticks left between two numbers.
+
+**The way a body goes** is not `vel`, the step between two samples: a place is told to a quarter
+of a unit, and of the three units a stroller goes in a town's tick that is some five degrees
+either way, another five every tick. `ClientState::travel` reads it from 90 ms before the shown
+tick to 90 ms after (as far as it is known), and is what a drawing is turned by (LOOK.md 13.9).
 
 ### 7.4 Lag compensation (melee)
 A `MeleeArc` activated by a frame is resolved against other entities' positions at the

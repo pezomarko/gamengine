@@ -264,14 +264,6 @@ pub(super) fn fight_input(
     input
 }
 
-/// A body turns toward its way of travel this fast when it is drawn (LOOK.md 13.9).
-pub(super) const FACING_TURN_DEG_PER_SEC: f32 = 720.0;
-
-/// A body runs facing its travel only while the travel is within this of where it
-/// looks: a side-step is a run to the side; backing off is a backpedal, the eyes on
-/// whom it backs off from.
-pub(super) const FACING_BACKPEDAL_DEG: f32 = 100.0;
-
 /// The view `(yaw, pitch)` when the zone puts the own body down facing `placed`: the body's
 /// way, level. The RPG mode's camera starts behind the body at its own starting tilt, or
 /// stays at the tilt the player gave it (CLIENT.md 4.4).
@@ -282,47 +274,6 @@ pub(crate) fn first_look(mode: gm_core::vocab::Mode, placed: f32, pitch: f32) ->
         _ => 0.0,
     };
     (placed.rem_euclid(360.0), pitch)
-}
-
-/// Where a body is drawn facing (LOOK.md 13.9): running or in the air, its way of
-/// travel, so that a side-step is a run to the side and not a slide of a body running
-/// ahead; in every other stance where it looks, which is where its blow lands. `drawn` is
-/// the yaw it was drawn at last frame: the turn is quick, not a snap.
-///
-/// An RPG body (`free`, MODES.md 5.1) does not turn with its camera: it runs facing its
-/// travel whichever way that is (no backpedal: `S` walks it toward the camera), turns to
-/// where it looks only for an action (the zone fires there, or at its target while the
-/// turn holds it, in which case the caller passes that yaw and `free` false), and in
-/// every other stance stands as it was left.
-pub(crate) fn facing(
-    drawn: Option<f32>,
-    view_yaw: f32,
-    vel: Vec3,
-    anim: u8,
-    free: bool,
-    dt: f32,
-) -> f32 {
-    use gm_core::sim::anim;
-    let flat = vel.truncate();
-    let mut target = view_yaw;
-    if matches!(anim, anim::RUN | anim::AIR) && flat.length() > 10.0 {
-        let travel = flat.y.atan2(flat.x).to_degrees();
-        let off = (travel - view_yaw + 180.0).rem_euclid(360.0) - 180.0;
-        if free || off.abs() <= FACING_BACKPEDAL_DEG {
-            target = travel;
-        }
-    } else if free
-        && !anim::acts(anim)
-        && let Some(drawn) = drawn
-    {
-        return drawn;
-    }
-    let Some(drawn) = drawn else {
-        return target.rem_euclid(360.0);
-    };
-    let delta = (target - drawn + 180.0).rem_euclid(360.0) - 180.0;
-    let step = FACING_TURN_DEG_PER_SEC * dt.max(0.0);
-    (drawn + delta.clamp(-step, step)).rem_euclid(360.0)
 }
 
 /// The wedge and the times of an ability's swing, when its script begins with one: what
@@ -407,68 +358,6 @@ mod tests {
         // The orbit starts tilted, and keeps the tilt a player gave it.
         assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
-    }
-
-    #[test]
-    fn a_running_body_faces_its_travel_and_an_acting_one_its_aim() {
-        use gm_core::sim::anim;
-        let side = Vec3::new(0.0, 200.0, 0.0);
-        // Looking along +x and stepping to the left (+y): drawn running that way, turned
-        // to it over a few frames rather than at once.
-        assert_eq!(facing(None, 0.0, side, anim::RUN, false, 0.016), 90.0);
-        let turned = facing(Some(0.0), 0.0, side, anim::RUN, false, 0.05);
-        assert!(turned > 30.0 && turned < 40.0, "{turned}");
-        let there = facing(Some(turned), 0.0, side, anim::RUN, false, 0.25);
-        assert_eq!(there, 90.0);
-        // Winding up a blow: back to the aim, where the blow lands. In the air, the travel.
-        assert_eq!(
-            facing(Some(90.0), 0.0, side, anim::WINDUP, false, 0.25),
-            0.0
-        );
-        assert_eq!(facing(Some(90.0), 0.0, side, anim::AIR, false, 0.25), 90.0);
-        // Standing still, or guarding: the aim. Backing off: a backpedal, the aim kept.
-        assert_eq!(
-            facing(None, 30.0, Vec3::ZERO, anim::RUN, false, 0.016),
-            30.0
-        );
-        assert_eq!(facing(None, 30.0, side, anim::GUARD, false, 0.016), 30.0);
-        let back = Vec3::new(-200.0, 50.0, 0.0);
-        assert_eq!(facing(None, 0.0, back, anim::RUN, false, 0.016), 0.0);
-        // The turn takes the short way round.
-        let near = facing(
-            Some(350.0),
-            0.0,
-            Vec3::new(200.0, 60.0, 0.0),
-            anim::RUN,
-            false,
-            0.01,
-        );
-        assert!(!(10.0..=350.0).contains(&near), "{near}");
-    }
-
-    #[test]
-    fn an_rpg_body_stands_as_it_was_left_and_turns_only_for_an_action() {
-        use gm_core::sim::anim;
-        let still = Vec3::ZERO;
-        // Standing, the camera orbits (the look turns): the body stays where it was drawn.
-        assert_eq!(facing(Some(90.0), 0.0, still, anim::IDLE, true, 0.25), 90.0);
-        assert_eq!(
-            facing(Some(90.0), 180.0, still, anim::GUARD, true, 0.25),
-            90.0
-        );
-        // Never drawn yet: the look, once.
-        assert_eq!(facing(None, 30.0, still, anim::IDLE, true, 0.016), 30.0);
-        // Walking toward the camera (S): a run that way, not a backpedal.
-        let back = Vec3::new(-200.0, 0.0, 0.0);
-        assert_eq!(facing(Some(180.0), 0.0, back, anim::RUN, true, 0.25), 180.0);
-        assert_eq!(facing(Some(180.0), 0.0, back, anim::RUN, false, 0.25), 0.0);
-        // An action without a target fires the camera's way: the body turns to it.
-        assert_eq!(facing(Some(90.0), 0.0, still, anim::CAST, true, 0.25), 0.0);
-        // A target-action's turn: the caller passes the mover's yaw and no freedom.
-        assert_eq!(
-            facing(Some(90.0), 45.0, still, anim::IDLE, false, 0.25),
-            45.0
-        );
     }
 
     #[test]

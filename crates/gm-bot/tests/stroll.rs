@@ -77,7 +77,7 @@ fn walk(seed: u64, secs: u32) -> Vec<Walk> {
             walk.gone += (me - *last).truncate().length();
             walk.highest = walk.highest.max(me.z - FEET);
             *last = me;
-            brain.toward = stroll.toward(&bsp, me, t, rate.hz());
+            brain.stride = Some(stroll.step(&bsp, me, brain.yaw(), t, rate.hz()));
             let input = brain.think(&View {
                 me: &p.mover,
                 kit: &p.sheet.kit,

@@ -202,6 +202,26 @@ picture. So:
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
+**How one follows** (2026-12-24, the evening; the owner: "erratic micro turning of character").
+Measured behind a commander in the dungeon, a lent companion turned and turned back 140 to 200
+times a minute, for three reasons, all answered in `Companion::follow` and `Fighter::march`,
+`bend`, `stand`:
+
+- it took itself for stuck whenever its goal was no nearer than three quarters of a second ago
+  (the navigator's rule), which is so of everybody who keeps up with somebody walking, and
+  stepped aside for a third of a second. Following, only one that hardly moves is stuck;
+- it stepped round whoever was within 76 u ahead, the neighbour that marched beside it too, on
+  and off as he crossed the line. Following, it minds only whom it would meet within 0.8 s by
+  both their ways, and goes as far aside as it must by then;
+- it set out for its place at 40 u and stopped at 40 u, and so stopped and started behind a
+  commander slower than it. Beside a commander on the march (over 40 u/s) it goes as he goes
+  and mends what it is off its place on the way; it falls out at 128 u.
+
+The way changes over 0.12 s and the body looks along it to four degrees. At its place it looks
+where he does and turns after him when he has turned 40°, at 240°/s: not at every glance. A
+fight, an order to go somewhere and a creature's walk home are as they were (`Fighter::walk`,
+`go`: the raids are balanced on them).
+
 What they do in a fight is as before, and an order is kept to the letter: a companion told to hold
 a doorway holds it, and its commander walks through. Rejected: fading out whoever stands before
 the camera (it hides the fault from the camera, not from the doorway), and pushing companions
