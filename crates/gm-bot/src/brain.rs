@@ -12,7 +12,7 @@ use gm_core::vocab::{
 use gm_net::client::RenderEntity;
 use gm_net::snapshot::EntityKind;
 
-use crate::stroll::{heading, keeps, turned};
+use crate::stroll::{heading, turned};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Behaviour {
@@ -333,7 +333,8 @@ impl Brain {
             let d = (goal - me).truncate().length();
             if d > 12.0 {
                 let off = self.wheel(heading(self.toward.unwrap_or(goal) - me));
-                forward = if d > 60.0 { 1.0 } else { 0.5 } * keeps(off);
+                // (Half its pace near the stall, and while it has far to turn.)
+                forward = if d > 60.0 && off < 60.0 { 1.0 } else { 0.5 };
                 // Where it stood a second ago: something is in the way; step around it.
                 if tick >= self.goal_check.0 {
                     if (me - self.goal_check.1).truncate().length() < 8.0 {

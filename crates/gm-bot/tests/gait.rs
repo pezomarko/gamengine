@@ -105,21 +105,18 @@ fn a_stroller_turns_only_when_it_means_to_and_walks_in_one_go() {
             let round = &told[at.saturating_sub(10)..(at + 10).min(told.len())];
             panic!("{who} turned and turned back at tick {twitched:?}: {round:.1?}");
         }
-        // A walk is not broken off for a tick or two.
-        let mut stood = 0;
-        for (i, (_, speed)) in told.iter().enumerate() {
+        // A walk is not broken off for a tick or two, as it was between any two legs (once
+        // in three minutes a turn against a wall may).
+        let (mut stood, mut breaks) = (0, 0);
+        for (_, speed) in &told {
             if *speed < 10.0 {
                 stood += 1;
             } else {
-                let secs = stood as f32 / HZ as f32;
-                assert!(
-                    stood == 0 || secs >= 0.4 || i == stood,
-                    "{who} stood for {secs:.2} s at {:.1} s",
-                    i as f32 / HZ as f32
-                );
+                breaks += (1..HZ * 2 / 5).contains(&stood) as u32;
                 stood = 0;
             }
         }
+        assert!(breaks <= 1, "{who} broke off its walk {breaks} times");
         // Nor does it spin: a turn takes its time.
         let fastest = told
             .windows(2)

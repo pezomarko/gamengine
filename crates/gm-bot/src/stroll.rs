@@ -61,12 +61,11 @@ const TURN: f32 = 150.0;
 const TURN_SECS: f32 = 0.25;
 /// Its way wanders by less than this without turning it.
 const ALONG: f32 = 3.0;
-/// It walks on while it turns by less than this, and turns round on the spot for a turn as
-/// wide as the second; the push goes down between the two, so it does not flutter, and not
-/// to nothing: it turns by small steps, on its feet, and does not stop to turn.
-const WALKS_UNDER: f32 = 40.0;
-const TURNS_OVER: f32 = 90.0;
-const SMALL_STEPS: f32 = 0.35;
+/// While it has so far to turn it goes at this much of its pace: the bend is tighter by as
+/// much and keeps off the walls. (Not less: of a push of under forty units a second the
+/// floor's friction leaves half.)
+const WIDE_TURN: f32 = 45.0;
+const WIDE_PACE: f32 = 0.7;
 /// A new leg is one that begins no further round than this from the way it goes, when
 /// there is one: people do not turn on their heel at every corner.
 const ROUND: f32 = 100.0;
@@ -106,11 +105,6 @@ pub fn turned(yaw: f32, want: f32, most: f32, secs: f32, hz: u32) -> (f32, f32) 
     let turn = off.signum() * (off.abs() - ALONG).max(0.0);
     let step = (turn * (dt / secs).min(1.0)).clamp(-most * dt, most * dt);
     ((yaw + step).rem_euclid(360.0), off.abs())
-}
-
-/// The share of its pace a body keeps while it is `off` degrees from its way.
-pub fn keeps(off: f32) -> f32 {
-    ((TURNS_OVER - off) / (TURNS_OVER - WALKS_UNDER)).clamp(SMALL_STEPS, 1.0)
 }
 
 impl Stroll {
@@ -158,7 +152,7 @@ impl Stroll {
             Some(to) => {
                 let (mut faces, off) = turned(yaw, heading(to - me), TURN, TURN_SECS, hz);
                 let bend = (faces - yaw + 180.0).rem_euclid(360.0) - 180.0;
-                if bend != 0.0 {
+                if bend.abs() > 0.01 {
                     let since = tick.wrapping_sub(self.bent.1) as f32 / hz.max(1) as f32;
                     if bend * self.bent.0 < 0.0 && since < TURNS_BACK_SECS {
                         faces = yaw;
@@ -167,8 +161,12 @@ impl Stroll {
                     }
                 }
                 self.on_the_spot &= off > SETS_OFF;
-                let push = if self.on_the_spot { 0.0 } else { keeps(off) };
-                (faces, PACE * push)
+                let push = match off {
+                    _ if self.on_the_spot => 0.0,
+                    WIDE_TURN.. => PACE * WIDE_PACE,
+                    _ => PACE,
+                };
+                (faces, push)
             }
             None => (yaw, 0.0),
         }
@@ -186,6 +184,7 @@ impl Stroll {
         let home = *self.home.get_or_insert(me);
         let (faces, _) = gm_core::movement::yaw_vectors(yaw);
         let mut from = me;
+        self.on_the_spot |= self.way.is_empty();
         if !self.way.is_empty() {
             let mut held = false;
             if tick >= self.watch.0 {
@@ -196,6 +195,7 @@ impl Stroll {
                 Some(to) if !held => return Some(to),
                 // Somebody stands there: away from it, whichever way that is.
                 Some(to) => {
+                    self.on_the_spot = true;
                     let away = |go: Vec3| go.dot(to - me) < 0.0;
                     return self.set_out(world, me, me, home, tick, hz, away);
                 }
@@ -247,8 +247,7 @@ impl Stroll {
                 break;
             }
         }
-        self.on_the_spot = from == me;
-        if !self.on_the_spot && !found.is_empty() {
+        if from != me && !found.is_empty() {
             found.insert(0, me);
         }
         self.way = self.rounded(world, from, &found);
@@ -302,7 +301,8 @@ impl Stroll {
         }
         let mut nodes = self.nav.path_between(me, goal)?;
         nodes.insert(0, me);
-        // From each corner straight to the farthest node that can be walked to so.
+        // From each corner straight to the farthest node that can be walked to so, with room
+        // to the walls if it can be had.
         let mut way = vec![me];
         let mut i = 0;
         while i + 1 < nodes.len() {
@@ -310,9 +310,12 @@ impl Stroll {
                 let (a, b) = (nodes[i], nodes[*j]);
                 low(world, a, b)
                     && self.unseen(me, a, b)
-                    && (*j == i + 1 || (self.nav.walkable_line(world, a, b) && roomy(world, a, b)))
+                    && (*j == i + 1 || self.nav.walkable_line(world, a, b))
             };
-            i = (i + 1..nodes.len()).rev().find(open)?;
+            let far = || (i + 1..nodes.len()).rev();
+            i = far()
+                .find(|j| roomy(world, nodes[i], nodes[*j]) && open(j))
+                .or_else(|| far().find(open))?;
             way.push(nodes[i]);
         }
         let long: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
