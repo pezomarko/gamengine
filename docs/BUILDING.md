@@ -125,6 +125,14 @@ parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. `slowest_frame
 of the frame behind `frame_ms_max`: a hitch at the start is a warm-up, one in the middle a stall.
 With a crowd wearing models, frames count once every model is on the GPU. Frame times
 in windowed mode are CPU-side (submit to submit) and, with vsync off, they track GPU throughput.
+A headless frame ends by waiting for the GPU to finish it, and since 2026-12-24 the headless
+bench says the two apart in one more line: `cpu_ms_*` (from the frame's start until its
+commands are submitted: the processor's work) and `gpu_wait_ms_*` (from there until the GPU is
+done), each as mean, median, 99th percentile and maximum, and `process_cpu_ms_avg`, the
+processor time the process was given a frame (user and system time of all its threads from
+`/proc/self/stat`, so the driver's too). The first two are by the clock and hold whatever
+time the client was kept off a busy processor; the third does not. No gate reads the line
+("The reference machine" below does).
 A monitor in DPMS standby lowers iGPU clocks; wake it (`xset dpms force on`) before measuring.
 
 Running from a terminal without a display (ssh, tty): set `DISPLAY=:0` to use the desktop
@@ -798,6 +806,98 @@ hotbar identical to the bit in all ten; what differed was the world behind them 
 1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
 screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
 of four hashes.
+
+## The reference machine: the director's own PC (2026-12-24)
+
+The machine the game is played on is where its frames are measured: an AMD A10-7800 (four
+threads, a 2014 processor), 23 GB of memory, an NVIDIA GTX 1060 6 GB (driver 550.163.01,
+Vulkan), Arch Linux, two screens of 2560×1440. A slow processor and a decent GPU: what a
+player has. The build machine's own iGPU is the other reference (`--gate-fps` in the gate
+scripts, "the reference iGPU" in `budgets.toml`), and it is rarely quiet enough to measure on.
+
+```sh
+cargo build --release -p gm-client -p gm-tools --locked   # here; nothing is ever built on the PC
+scripts/dev/reference-pc.sh status                        # its GPU, its load, whether anything of ours runs there
+scripts/dev/reference-pc.sh run                           # copy, wait for a free GPU, measure, print the table
+scripts/dev/reference-pc.sh run --bin DIR --tree DIR      # another build: its binaries, and the checkout whose assets it draws
+scripts/dev/reference-pc.sh run --extra "--air plain"     # every scene with more client arguments: a variant to compare
+MAX_LOAD=2 scripts/dev/reference-pc.sh run --wait 120     # also wait for a quiet processor (a nightly run)
+scripts/dev/reference-pc.sh table DIR                     # the table again from a run's directory
+```
+
+**How a bench runs there without a window.** `gm-client --headless` renders into a texture
+of its own on whatever adapter wgpu gives it, and has done so since Phase 1: `--software`
+only chooses the adapter. With no surface there is no window, no X connection, no settings
+file read, no sound device opened and no log beside his settings. On the PC the only Vulkan
+driver is NVIDIA's, which renders offscreen with no display server at all, so the adapter
+is the 1060 (`bench: mode=headless adapter="NVIDIA GeForce GTX 1060 6GB" backend=Vulkan
+device_type=DiscreteGpu`; the table refuses a row that says anything else). A headless
+frame ends by waiting for the GPU to finish it, so its time is the processor's work and the
+GPU's together, with no presentation and no vsync in it; since this date the bench also
+says them apart (`bench: cpu_ms_*`, `gpu_wait_ms_*`, `process_cpu_ms_avg`: "Client flags"
+above). What a headless bench does **not** draw: the HUD and the screens, a zone's effects,
+and the window's presentation. A window on that machine would be on his screen or on an X
+server of ours, which gets no GPU beside his: neither is done.
+
+**What the script does.** From the build machine it copies the release client, `assets/built`,
+`assets/maps/built`, `assets/textures`, a hundred generated avatars at the triangle ceiling
+(`gm-tools model synth`, made here, kept in `target/avatars/100` as `check-avatars.sh` keeps
+them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; about 105 MB; `--delete`
+only inside `build/` and `avatars/` there), then runs its other half there. The standard
+set, at 1920×1080 and at the size of his screen (read from `/var/log/Xorg.0.log`, a file
+anyone may read; his display is never asked):
+
+| Scene | What it is |
+|---|---|
+| town, arrival | where a newcomer first stands, in the Yard (`--start 0,-1632,40,90`); the camera turns once round in 1,080 frames |
+| town, the Square | `--start 0,-420,40,90`, once round |
+| dungeon, the Hall | `--start -520,0,-120,0`, once round |
+| dungeon, the Warden's Chamber | `--start 1152,-380,-344,270`, once round |
+| town, 48 bodies | the avatars gate's scene (`--crowd 48 --crowd-dir … --cache-mb 32`): 48 distinct avatars of 8,364 triangles, 1,200 frames |
+| town, 100 bodies | the same with 100: 836,400 triangles of bodies a frame |
+
+Each scene is run once without being timed (the files come off the disk, the driver's
+shader cache fills, the process's share of the GPU's memory is read five times a second
+with `nvidia-smi`, and the last frame is kept as a picture, so that what was measured can be
+looked at), then `--runs` times (three) with nothing reading over it. The table has the
+median of the timed runs for each figure of the client's `bench:` lines, the 99th percentile
+with the runs' lowest and highest, and the budgets beside them: `[client]` and `[avatars]`
+`min_fps` (60), `[avatars] max_frame_ms_p99` (16 ms), `[client] max_rss_bytes` (200 MiB).
+`--gate` makes a miss the script's exit status; by default it only says so. Everything is
+kept under `target/reference-pc/TIME/` (`results.tsv`, `table.md`, the client's logs, the
+pictures).
+
+**His session comes first.** The rules the script keeps, and anyone who runs anything there:
+
+- Nothing outside `~/gm-reference/` (and `~/gm-ai/` for the model-generation experiment).
+  The client he plays is `~/Downloads/gamengine-client`, which only `play.sh push` writes.
+  The driver's shader cache and anything a library would put in his home go to
+  `~/gm-reference/xdg/` (`XDG_CACHE_HOME` and its kin).
+- Never a `DISPLAY`, never his programs, no system package, no sudo. Nothing is built there.
+- Before every scene the GPU is read (`nvidia-smi`, the busiest of five readings a second
+  apart). More than 40 % busy, or less than 3 GB of its memory free: he is playing or
+  rendering, and the run waits, looks again every three minutes (`POLL`), and after an hour
+  in all (`--wait`) gives up, says what it saw and exits 3. `MAX_LOAD` adds the processor's
+  one-minute load to that test; it is off by default because he works on that machine all
+  day and a run would seldom start.
+- One campaign job on that GPU at a time: an exclusive `flock` on
+  `~/gm-reference/gpu.lock`, held for one scene at one size (seconds) and released between
+  scenes, so that another job can take its turn (`flock -w 3600
+  ~/gm-reference/gpu.lock nice -n 19 COMMAND` is all it needs).
+- Everything at `nice 19`. A client that does not end is killed after five minutes; when
+  the run ends, however it ends, nothing of ours is left running (`status` says so: it
+  lists every process whose program is under `~/gm-reference/`).
+- Removal: `rm -r ~/gm-reference` on the PC, by hand. Nothing else was written.
+
+**Reading the numbers.** He works on that machine (builds, a camera's stream, a browser), so
+its four threads are seldom free, and at `nice 19` the client is the first to be put aside:
+the table's last column but one says what the GPU held and what the load was when the scene
+began. A median frame survives that; a 99th percentile and a maximum are upper bounds, and
+the lowest of the runs is the nearest to the machine alone. `process_cpu_ms_avg` is the
+processor time the frames were given, whoever else wanted the processor, and is the figure
+to compare two builds by.
+
+MEASURED-PLACEHOLDER
 
 ## Where the long code went (2026-10-15)
 

@@ -173,16 +173,17 @@ pc_scene() { # index name map kind start frames size picture(0|1)
       client "$log" 0 "${args[@]}"; rc=$?
     fi
     adapter="$(command grep -a '^bench: mode=' "$log" | tail -1 | sed -n 's/.*adapter="\([^"]*\)".*device_type=\([A-Za-z]*\).*/\1 (\2)/p')"
-    printf 'REF\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf 'REF\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
       "$name" "$size" "$r" "$rc" "${adapter:-?}" \
       "$(val "$log" 'bench: frames=' fps_avg)" "$(val "$log" 'bench: frames=' frame_ms_avg)" \
       "$(val "$log" 'bench: frames=' frame_ms_p50)" "$(val "$log" 'bench: frames=' frame_ms_p99)" \
       "$(val "$log" 'bench: frames=' frame_ms_max)" \
-      "$(val "$log" 'bench: cpu_ms_avg=' cpu_ms_avg)" "$(val "$log" 'bench: cpu_ms_avg=' cpu_ms_p99)" \
-      "$(val "$log" 'bench: cpu_ms_avg=' gpu_wait_ms_avg)" "$(val "$log" 'bench: cpu_ms_avg=' gpu_wait_ms_p99)" \
+      "$(val "$log" 'bench: cpu_ms_avg=' cpu_ms_p50)" "$(val "$log" 'bench: cpu_ms_avg=' cpu_ms_p99)" \
+      "$(val "$log" 'bench: cpu_ms_avg=' gpu_wait_ms_p50)" "$(val "$log" 'bench: cpu_ms_avg=' gpu_wait_ms_p99)" \
       "$(val "$log" 'bench: peak_rss_bytes=' peak_rss_bytes)" "$peak_gpu" \
       "$(val "$log" 'avatars: ' models_ready)" "$(val "$log" 'avatars: ' triangles)" \
-      "$util% ${used}MiB" "$load"
+      "$util% ${used}MiB" "$load" "$(val "$log" 'bench: cpu_ms_avg=' process_cpu_ms_avg)" \
+      "$(val "$log" 'scenery: ' instances)" "$(val "$log" 'scenery: ' triangles)"
     ((rc == 0)) || { tail -5 "$log" | sed 's/^/REF-LOG /'; break; }
   done
   flock -u 8
@@ -265,7 +266,7 @@ for line in open(os.path.join(d, "results.tsv"), encoding="utf-8", errors="repla
         rows[key].append(f)
 num = lambda s: float(s) if s not in ("", "?") else None
 def med(runs, i):
-    v = [num(r[i]) for r in runs if num(r[i]) is not None]
+    v = [num(r[i]) for r in runs if len(r) > i and num(r[i]) is not None]
     return statistics.median(v) if v else None
 def cell(v, fmt="{:.2f}"):
     return "-" if v is None else fmt.format(v)
@@ -273,8 +274,8 @@ print(f"Machine: {machine}")
 print(f"Budgets: at least {min_fps:.0f} fps on average ([client] and [avatars] min_fps), the 99th percentile frame "
       f"within {max_p99:.0f} ms ([avatars] max_frame_ms_p99), peak RSS within {max_rss / 1048576:.0f} MiB ([client] max_rss_bytes).")
 print()
-print("| Scene | Size | fps | Frame ms: mean | median | p99 (runs) | max | Processor ms | GPU wait ms | Peak RSS MB | GPU MiB | GPU before, load | Budgets |")
-print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+print("| Scene | Size | fps | Frame ms: mean | median | p99 (runs) | max | To submit | GPU wait | CPU time | Peak RSS MB | GPU MiB | GPU before, load | Budgets |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 missed = 0
 for key in order:
     runs = rows[key]
@@ -282,19 +283,23 @@ for key in order:
     timed = [r for r in runs if r[2] != "0" and r[3] == "0"]
     failed = [r for r in runs if r[3] != "0"]
     if failed or not timed:
-        print(f"| {key[0]} | {key[1]} | not measured: the client ended with status {failed[0][3] if failed else '?'} |||||||||||")
+        print(f"| {key[0]} | {key[1]} | not measured: the client ended with status {failed[0][3] if failed else '?'} ||||||||||||")
         missed += 1
         continue
     fps, avg, p50, p99, mx = (med(timed, i) for i in (5, 6, 7, 8, 9))
     if None in (fps, avg, p50, p99, mx):
-        print(f"| {key[0]} | {key[1]} | not measured: the client printed no frame times |||||||||||")
+        print(f"| {key[0]} | {key[1]} | not measured: the client printed no frame times ||||||||||||")
         missed += 1
         continue
     p99s = [num(r[8]) for r in timed]
-    cpu, wait = med(timed, 10), med(timed, 12)
+    cpu, wait, own = med(timed, 10), med(timed, 12), med(timed, 20)
     rss = max(num(r[14]) or 0 for r in timed)
     gpu = num(cold[0][15]) if cold else None
-    bodies = f" ({cold[0][16]} models, {int(cold[0][17]):,} triangles)" if cold and cold[0][16] else ""
+    last = timed[-1]
+    drawn = []
+    if last[16]: drawn.append(f"{last[16]} models, {int(last[17]):,} triangles")
+    if len(last) > 22 and last[21]: drawn.append(f"scenery in the last frame: {last[21]} props, {int(last[22]):,} triangles")
+    bodies = f" ({'; '.join(drawn)})" if drawn else ""
     adapters = {r[4] for r in runs}
     bad = []
     if fps < min_fps: bad.append(f"{fps:.0f} fps under {min_fps:.0f}")
@@ -303,12 +308,16 @@ for key in order:
     if any("DiscreteGpu" not in a for a in adapters): bad.append("not the discrete GPU: " + ", ".join(sorted(adapters)))
     missed += bool(bad)
     print(f"| {key[0]}{bodies} | {key[1]} | {fps:.0f} | {avg:.2f} | {p50:.2f} | {p99:.2f} ({min(p99s):.2f} to {max(p99s):.2f}) | {mx:.2f} "
-          f"| {cell(cpu)} | {cell(wait)} | {rss / 1e6:.1f} | {cell(gpu, '{:.0f}')} | {timed[0][18]}, {timed[0][19]} | {'; '.join(bad) if bad else 'within'} |")
+          f"| {cell(cpu)} | {cell(wait)} | {cell(own)} | {rss / 1e6:.1f} | {cell(gpu, '{:.0f}')} | {timed[0][18]}, {timed[0][19]} | {'; '.join(bad) if bad else 'within'} |")
 print()
 adapters = sorted({r[4] for runs in rows.values() for r in runs})
 print("Adapter: " + "; ".join(adapters) + f". Each figure is the median of {max((len([r for r in v if r[2] != '0']) for v in rows.values()), default=0)} timed runs"
-      " (p99 with the runs' lowest and highest); RSS is the highest of them; GPU MiB is the process's share of the"
-      " GPU's memory, read during a first run that is not timed (it also writes the picture). \"GPU before, load\" is"
+      " (p99 with the runs' lowest and highest), in milliseconds; RSS is the highest of them. \"To submit\" and"
+      " \"GPU wait\" are a median frame's two parts by the clock (the processor's work until the frame is handed"
+      " over, then the wait until the GPU has finished it); \"CPU time\" is the processor time the process was"
+      " given a frame, all its threads, whoever else wanted the processor. GPU MiB is what the driver gave the"
+      " process (in the blocks it asks for), read during a first run that is not timed (it also writes the"
+      " picture). \"GPU before, load\" is"
       " what the owner's own programs held when the scene began: with the load near the machine's threads the"
       " processor was shared, and p99 and max are upper bounds (the benches run at nice 19).")
 for n in notes:
