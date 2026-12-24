@@ -11,6 +11,7 @@
 use std::path::Path;
 
 use gm_model::fx::{Beat, Chosen, Layer, Term, linear};
+use gm_model::manifest::{FxBeatEntry, FxEntry, FxField, InkEntry};
 use gm_model::sound::VERBS;
 
 use crate::looks::{AbilityLook, valid_key};
@@ -499,6 +500,52 @@ impl FxTable {
         }
         None
     }
+
+    /// The inks as the manifest carries them (CONTENT.md 5.2): in linear light.
+    pub fn ink_entries(&self) -> Vec<InkEntry> {
+        self.inks
+            .iter()
+            .map(|i| InkEntry {
+                key: i.key.clone(),
+                core: i.core,
+                main: i.main,
+                edge: i.edge,
+            })
+            .collect()
+    }
+
+    /// The recipes as the manifest carries them: beats by name, layers as their fields in
+    /// text, as the table has them.
+    pub fn entries(&self) -> Vec<FxEntry> {
+        self.recipes
+            .iter()
+            .map(|r| FxEntry {
+                key: r.key.clone(),
+                like: r.like.clone(),
+                beats: r
+                    .beats
+                    .iter()
+                    .map(|b| FxBeatEntry {
+                        beat: b.beat.name().to_string(),
+                        lasts: b.lasts.as_ref().map(|(text, _)| text.clone()),
+                        layers: b
+                            .layers
+                            .iter()
+                            .map(|l| {
+                                l.fields
+                                    .iter()
+                                    .map(|(name, value)| FxField {
+                                        name: name.clone(),
+                                        value: value.clone(),
+                                    })
+                                    .collect()
+                            })
+                            .collect(),
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -615,7 +662,8 @@ like = "base"
         assert_eq!(lasts, 0.10 + 0.24);
     }
 
-    /// LOOK.md 13.14: a recipe of its own is read layer by layer, each field as written.
+    /// LOOK.md 13.14: a recipe of its own is read layer by layer, each field as written,
+    /// and travels to the manifest as its fields in text.
     #[test]
     fn a_recipe_of_its_own_is_read_layer_by_layer() {
         let table = load(
@@ -652,6 +700,22 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
         let fire = table.ink("fire").unwrap();
         assert!((fire.main[0] - 0.871).abs() < 0.001 && (fire.main[2] - 0.010).abs() < 0.001);
         assert_eq!(table.ink("spark").unwrap().edge, [1.0, 0.8, 0.3]);
+        let entry = table
+            .entries()
+            .into_iter()
+            .find(|e| e.key == "firebolt")
+            .unwrap();
+        assert_eq!(entry.like.as_deref(), Some("verb/projectile"));
+        assert_eq!(entry.beats[1].beat, "impact");
+        assert_eq!(entry.beats[1].lasts.as_deref(), Some("0.3"));
+        let field = |name: &str| {
+            let f = entry.beats[0].layers[1].iter().find(|f| f.name == name);
+            f.map(|f| f.value.as_str())
+        };
+        assert_eq!(field("ink"), Some("fire | fire.C"));
+        assert_eq!(field("alpha"), Some("0 | 0.9"));
+        assert_eq!(field("half"), Some("4.8"));
+        assert_eq!(table.ink_entries().len(), 2);
     }
 
     /// CONTENT.md 5.1: a row that names a recipe the table does not have is refused, by the

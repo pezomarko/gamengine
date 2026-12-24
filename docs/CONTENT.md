@@ -721,6 +721,17 @@ a beat, its patch, beat, place and stopping beats by name, so that a client play
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
 read with the manifest. `content report` prints every line.
 
+**The effect recipes** (2026-12-24, LOOK.md 13.14, FEEL.md 4): `fx.toml`, checked (5.1), is
+carried in the manifest as it is (`Manifest.inks` and `Manifest.fx`, manifest format 11): an
+ink's key and its three tones in linear light; a recipe's key, its `like` and its beats, each
+beat its name, a moment's `lasts` and its layers, a layer its fields in text as the table has
+them (a name and a value each, a list's values joined by ` | `). The client reads a layer with
+the reader the check read it with (`gm_model::fx::Layer::parse`), so what the check accepts is
+what is drawn, and a client draws the layers it can read of a newer table. An ability's entry
+carries its `fx` key. The seven recipes of today's look (23 layers, 14 inks) are 3,294 bytes
+of the manifest, 19,603 in all; they are the interface's part of the bundle, read with the
+manifest. `content report` prints every layer and every ink.
+
 ### 5.3 Baking icons
 
 An icon baked from a model is **rendered by the tool's own rasteriser**
