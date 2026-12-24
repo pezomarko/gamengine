@@ -662,10 +662,72 @@ cost and its pop-in); distance alone (everything within 192 m through any wall).
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
-to 0.2 s to flood (computed), built when first needed, shared, and dropped when nothing
-uses it. A flood says when it was cut short. Long ways (a bot across nine zones, a signpost's
-road) go by a coarse graph of tiles and roads. A creature's post, leash and camp are inside
-its tiles.
+to 0.2 s to flood (computed; measured below: 1.1 to 1.3 MB and 0.2 to 0.25 s), built when
+first needed, shared, and dropped when nothing uses it. A flood says when it was cut short.
+Long ways (a bot across nine zones, a signpost's road) go by a coarse graph of tiles and
+roads. A creature's post, leash and camp are inside its tiles.
+
+**As built: nothing stops without a word (2026-12-24, package WN1).** A map's whole grid
+(`gm_nav::NavGrid`) stops its flood at 400,000 nodes and a search at 200,000 expansions, as
+before, and now says so: `NavGrid::cut`, and `NavGrid::search`, which answers a way, no way,
+or gave up (COMPANIONS.md 7). `map check` faults a cut flood. Every map's grid and ways are
+what they were, to the bit (below).
+
+**As built: the grid in tiles (2026-12-24, `gm_nav::tiles`, package WN1).** A tile of the
+grid is a tile of the land: its side over 32, at most 256 cells a side (a cell's index is a
+`u16`; the pair's tiles of 8,192 units are 256). Its nodes are found by the map's flood
+with the map's rules, the very functions (the lift, the sweep across, the settle, the
+drops, two floors a cell 28 units apart), bounded by the tile: a link that leaves it is
+kept as an **exit**, the height of the floor it lands on beyond the edge, and a way crosses
+it where the neighbouring tile has a node on that floor, so the flood on each side says
+where the edge is crossed. The flood is seeded at the places that stand in the tile (spawns,
+the start, creatures' posts), then at the ground of every one of its cells that no floor
+has yet (`LandWorld::ground_at`, a body's origin 24 over it), then at its **entries**: the
+floors of it that a neighbour's flood leads onto and its own did not reach (the half of a
+platform whose stairs are in the next tile). The first two seeds are the world's and the
+tile's alone, so what is found from them is the same to the bit whichever tiles were built
+before; the store remembers every entry it sees and builds a held tile again when a new one
+reaches it, so once the tiles around a floor have been built, every build of its tile has
+that floor. A tile is stored by cell, row by row, its floors in rising order: a node is its
+height (f32), its cell (u16), eight links of a byte (the floor of the neighbouring cell, an
+exit, or none) and a byte of drops, about 20 bytes a node with the cells' index and the
+exits. Its flood stops at four floors a cell on average and says so. One store a process
+(`Tiles`) builds a tile when it is first asked for, shares it (`Arc`), and drops it when
+nothing but the store holds it (`drop_unused`); a `Hold` keeps the tiles around a point. A
+search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs and its cap,
+building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
+tiles.
+
+Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
+to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
+across the edge between two rows, a house at 23 degrees across a column's edge, a wall with
+a door across a row's, a wood of 36 trunks, a kerb, and a platform across a column's edge
+whose six steps are all in its western tile): the map's flood of the whole land, seeded at
+the same places and every cell's ground, makes 9,333 nodes and 72,170 links; the tiles make
+the same nodes, cell for cell and floor for floor, and the same links with the same drops,
+4,439 of them across an edge; 60 nodes of the platform's eastern half come from entries. 376
+of the nodes lie in a ring of cells just outside the land, where a body's box rests on the
+land's very edge, which the collider leaves open as a face (section 4); the tiles beyond
+the land have them from their entries alone. Heights agree to 0.00003 units (1,149 of 9,333
+differ, by a few steps of the f32 at that height): a node's height is the end of the settle
+from whichever neighbour reached it first, and the map's flood itself, seeded the other way
+round, differs from itself by 0.000015 at 60 nodes. The tiles built in three orders (rows
+forward, backward, and columns from the east, which builds the platform's eastern tile
+before its stairs and builds it again for its entries) are the same to the bit, nodes,
+links, drops and exits, and every exit joins the same node. 60 ways between nodes of the
+land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
+committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
+`reachable`, `leads`) hash the same before and after the map's flood was put into the
+functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+
+Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
+by construction, but the half of a platform reached from a neighbour has no nodes, and the
+whole map's flood has); seeding a tile from every exit of its neighbours before its own
+ground (the heights it finds would depend on which neighbours were held when it was built);
+a node's x and y stored (they are its cell's centre, to the bit, and 8 bytes a node); links
+as node numbers (32 bytes a node where 8 name the floor of the neighbouring cell); a node's
+height made canonical by rounding (the map's grid would differ from the tiles' then, by
+design).
 
 ## 8. Drawing
 

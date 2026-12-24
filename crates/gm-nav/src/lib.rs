@@ -6,6 +6,8 @@
 //! all need the grid, and the client needs nothing else of the minds.
 #![forbid(unsafe_code)]
 
+pub mod tiles;
+
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 use glam::{Vec2, Vec3};
@@ -111,6 +113,53 @@ fn settle(world: &dyn CollisionWorld, from: Vec3, reach: f32) -> Option<Vec3> {
     Some(tr.end)
 }
 
+/// The flood's first node from a seed: the seed's own cell centre, or a neighbouring one when
+/// the seed hugs a wall, with the floor a body there stands on. The flood's rules, one place
+/// for the whole map's grid and the land's tiles alike.
+fn seed_node(world: &dyn CollisionWorld, seed: Vec3) -> Option<((i32, i32), Vec3)> {
+    let c = cell_of(seed);
+    let mut cells = vec![c];
+    cells.extend(DIRS.iter().map(|d| (c.0 + d.0, c.1 + d.1)));
+    for cell in cells {
+        let xy = centre(cell);
+        let from = Vec3::new(xy.x, xy.y, seed.z + STEP);
+        if world.point_contents(Hull::Player, from) != Contents::Empty {
+            continue;
+        }
+        if world.trace(Hull::Point, seed, from).fraction < 1.0 {
+            continue;
+        }
+        if let Some(pos) = settle(world, from, STEP + MAX_DROP) {
+            return Some((cell, pos));
+        }
+    }
+    None
+}
+
+/// A node at `a` lifted a step, once: every neighbour is tried from up there, as movement
+/// does.
+fn lift(world: &dyn CollisionWorld, a: Vec3) -> Vec3 {
+    world.trace(Hull::Player, a, a + Vec3::Z * STEP).end
+}
+
+/// Where a body standing at `a` (lifted to `lifted`) gets in the neighbouring cell `to`: swept
+/// across at the lifted height to the cell's centre and let down onto its floor; with whether
+/// that is a drop (one way down). `None` when the sweep is stopped or there is no floor.
+fn step_to(
+    world: &dyn CollisionWorld,
+    a: Vec3,
+    lifted: Vec3,
+    to: (i32, i32),
+) -> Option<(Vec3, bool)> {
+    let xy = centre(to);
+    let across = Vec3::new(xy.x, xy.y, lifted.z);
+    if world.trace(Hull::Player, lifted, across).fraction < 1.0 {
+        return None;
+    }
+    let b = settle(world, across, (lifted.z - a.z) + STEP + MAX_DROP)?;
+    Some((b, a.z - b.z > STEP + 0.5))
+}
+
 impl NavGrid {
     /// Flood the map from `seeds` (spawns, posts, anything known to be a place to stand). A
     /// flood that reaches [`MAX_NODES`] stops there and says so ([`NavGrid::cut`]).
@@ -123,25 +172,10 @@ impl NavGrid {
         let mut grid = NavGrid::default();
         let mut queue: VecDeque<NodeId> = VecDeque::new();
         for &seed in seeds {
-            // The seed's own cell centre, or a neighbouring one when the seed hugs a wall.
-            let c = cell_of(seed);
-            let mut cells = vec![c];
-            cells.extend(DIRS.iter().map(|d| (c.0 + d.0, c.1 + d.1)));
-            for cell in cells {
-                let xy = centre(cell);
-                let from = Vec3::new(xy.x, xy.y, seed.z + STEP);
-                if world.point_contents(Hull::Player, from) != Contents::Empty {
-                    continue;
-                }
-                if world.trace(Hull::Point, seed, from).fraction < 1.0 {
-                    continue;
-                }
-                if let Some(pos) = settle(world, from, STEP + MAX_DROP) {
-                    if grid.find(cell, pos.z).is_none() {
-                        queue.push_back(grid.add(cell, pos));
-                    }
-                    break;
-                }
+            if let Some((cell, pos)) = seed_node(world, seed)
+                && grid.find(cell, pos.z).is_none()
+            {
+                queue.push_back(grid.add(cell, pos));
             }
         }
         while let Some(id) = queue.pop_front() {
@@ -152,19 +186,12 @@ impl NavGrid {
             }
             let a = grid.nodes[id as usize].pos;
             let cell = cell_of(a);
-            // Lift a step once; every neighbour is tried from up there, as movement does.
-            let lifted = world.trace(Hull::Player, a, a + Vec3::Z * STEP).end;
+            let lifted = lift(world, a);
             for (i, d) in DIRS.iter().enumerate() {
                 let to = (cell.0 + d.0, cell.1 + d.1);
-                let xy = centre(to);
-                let across = Vec3::new(xy.x, xy.y, lifted.z);
-                if world.trace(Hull::Player, lifted, across).fraction < 1.0 {
-                    continue;
-                }
-                let Some(b) = settle(world, across, (lifted.z - a.z) + STEP + MAX_DROP) else {
+                let Some((b, drop)) = step_to(world, a, lifted, to) else {
                     continue;
                 };
-                let drop = a.z - b.z > STEP + 0.5;
                 let other = match grid.find(to, b.z) {
                     Some(n) => n,
                     None => {
