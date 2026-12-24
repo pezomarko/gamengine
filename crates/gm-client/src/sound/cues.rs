@@ -276,12 +276,12 @@ struct Seen {
     /// Of the sample before, for a projectile's way.
     prev_pos: Option<Vec3>,
     travel: f32,
-    last_step: f32,
+    last_step: f64,
     steps: u32,
     /// Since when in the air, and the highest it was there.
-    air_since: Option<f32>,
+    air_since: Option<f64>,
     peak_z: f32,
-    parry_since: Option<f32>,
+    parry_since: Option<f64>,
     /// A body's cast: the tick of its first `CAST` sample, and its ability.
     cast_since: Option<(u32, Of)>,
     /// Its statuses, a bit each; whether its parry was heard to close on nothing.
@@ -300,14 +300,14 @@ struct Seen {
 }
 
 impl Seen {
-    fn new(s: &Sample, at: f32, predicted: bool, of: Of) -> Seen {
+    fn new(s: &Sample, at: f64, predicted: bool, of: Of) -> Seen {
         Seen {
             tick: s.tick,
             anim: s.anim,
             pos: s.pos,
             prev_pos: None,
             travel: 0.0,
-            last_step: at - STEP_GAP_SECS,
+            last_step: at - STEP_GAP_SECS as f64,
             steps: 0,
             air_since: (!s.on_ground).then_some(at),
             peak_z: s.pos.z,
@@ -346,7 +346,7 @@ pub struct Scene {
     own: Option<OwnSeen>,
     /// When each body's hit was last heard, the own body's under its id, by the zone's
     /// clock (the words' stamps): a body hit is heard no oftener than `HURT_GAP_SECS`.
-    hit_at: HashMap<u32, f32>,
+    hit_at: HashMap<u32, f64>,
     /// The own body's id (it is not among the samples: the zone's word on it is read
     /// through `own`), for what it makes.
     own_id: Option<u32>,
@@ -592,7 +592,7 @@ impl Scene {
     /// sample of an entity reads no transition: nothing is inferred about what was not
     /// seen. Whether this was the first.
     pub fn sample(&mut self, s: Sample) -> bool {
-        let at = s.tick as f32 * self.dt;
+        let at = s.tick as f64 * self.dt as f64;
         self.newest = self.newest.max(s.tick);
         let Some(mut seen) = self.seen.get(&s.id).copied() else {
             let predicted = s.kind == Kind::Projectile
@@ -727,7 +727,7 @@ impl Scene {
             .then_some(Some(o.pos))
     }
 
-    fn body_sample(&mut self, seen: &mut Seen, s: &Sample, at: f32) {
+    fn body_sample(&mut self, seen: &mut Seen, s: &Sample, at: f64) {
         let here = Some(s.pos);
         let acted = Of::acting(s.acting);
         // A cast whose stance ended before it could have been let go was cut (the zone's
@@ -765,7 +765,7 @@ impl Scene {
             && !seen.whiffed
             && seen
                 .parry_since
-                .is_some_and(|since| at - since >= PARRY_LANDED_SECS)
+                .is_some_and(|since| at - since >= PARRY_LANDED_SECS as f64)
         {
             seen.whiffed = true;
             let maker = Maker::Verb(GUARD);
@@ -806,7 +806,7 @@ impl Scene {
             // wire: the guard's set.)
             if seen.anim == anim::PARRY
                 && let Some(since) = seen.parry_since.take()
-                && at - since < PARRY_LANDED_SECS
+                && at - since < PARRY_LANDED_SECS as f64
             {
                 let maker = Maker::Verb(GUARD);
                 self.beat(
@@ -833,7 +833,7 @@ impl Scene {
             seen.peak_z = seen.peak_z.max(s.pos.z);
         } else if let Some(since) = seen.air_since.take()
             && s.anim != anim::DEAD
-            && (seen.peak_z - s.pos.z >= FALL_UNITS || at - since >= AIR_SECS)
+            && (seen.peak_z - s.pos.z >= FALL_UNITS || at - since >= AIR_SECS as f64)
         {
             self.cue(Rule::Landing, Cue::Land, here, s.id);
         }
@@ -844,7 +844,7 @@ impl Scene {
             seen.travel = 0.0;
         } else if walks {
             seen.travel += moved;
-            if seen.travel >= STRIDE && at - seen.last_step >= STEP_GAP_SECS {
+            if seen.travel >= STRIDE && at - seen.last_step >= STEP_GAP_SECS as f64 {
                 seen.travel -= STRIDE;
                 seen.last_step = at;
                 seen.steps += 1;
@@ -1183,11 +1183,11 @@ impl Scene {
                 return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own, own);
             }
         };
-        let when = tick as f32 * self.dt;
+        let when = tick as f64 * self.dt as f64;
         if self
             .hit_at
             .get(&key)
-            .is_some_and(|&last| when - last < HURT_GAP_SECS)
+            .is_some_and(|&last| when - last < HURT_GAP_SECS as f64)
         {
             return;
         }
@@ -1866,6 +1866,31 @@ mod tests {
         dead.alive = false;
         s.own(4.5, dead, &[(288, anim::DEAD)], &[]);
         assert_eq!(cues(&s.take(o)), [Cue::Death]);
+    }
+
+    /// Review RA1, N3 (with RAF1's ticks): the scene's times by the zone's clock hold a
+    /// zone's age. Six days at 64 Hz (2^25 ticks), two words on one body 19 ticks apart
+    /// (0.297 s) are one hit, and a third 0.609 s after the first is heard, as on the zone's
+    /// first day; in singles the first pair was 0.3125 s apart, and heard twice.
+    #[test]
+    fn a_zone_days_old_spaces_its_hits_by_its_own_clock() {
+        for base in [0u32, 1 << 25] {
+            let mut s = scene();
+            let o = Vec3::ZERO;
+            let at = Vec3::new(300.0, 0.0, 32.0);
+            s.sample(body(9, base + 1, 300.0, anim::IDLE, true));
+            let word = |tick: u32| Struck::Body {
+                id: 9,
+                by: 5,
+                at,
+                tick,
+            };
+            s.struck(word(base));
+            s.struck(word(base + 19));
+            assert_eq!(cues(&s.take(o)), [Cue::Hit], "base {base}: 0.297 s apart");
+            s.struck(word(base + 39));
+            assert_eq!(cues(&s.take(o)), [Cue::Hit], "base {base}: 0.3125 s on");
+        }
     }
 
     #[test]
