@@ -2847,6 +2847,43 @@ text = "The Essence moves into your weapon."
 text = "Nobody can be called that."                               # a name the hub's rule refuses before anybody is asked
 [said.party_after_their_fight]
 text = "Your party is in a fight. You join it when the fight is over."   # zone/step.rs; said.party_after_fight is for one's own fight
+# the hub's party and whisper refusals (gm-hub/src/party.rs)
+[said.party_not_in_game]
+text = "Nobody called {who} is in the game."
+[said.party_self]
+text = "You cannot invite yourself."
+[said.party_leader_invites]
+text = "Only the party's leader invites."
+[said.party_already_in]
+text = "{who} is in the party already."
+[said.party_full]
+text = "The party is full."
+[said.party_asked_already]
+text = "{who} has been asked already."
+[said.party_too_many_invites]
+text = "{who} has too many invitations waiting."
+[said.party_room_asked]
+text = "You have asked as many as the party has room for. Wait for an answer."
+[said.party_invite_gone]
+text = "That invitation is gone."
+[said.party_leave_first]
+text = "Leave your party first."
+[said.party_gone_from_game]
+text = "{who} is not in the game any more."
+[said.party_none]
+text = "You are in no party."
+[said.party_leader_removes]
+text = "Only the party's leader removes."
+[said.party_not_in_party]
+text = "Nobody called {who} is in the party."
+[said.party_self_remove]
+text = "You cannot remove yourself. Leave instead."
+[said.whisper_self]
+text = "You cannot whisper to yourself."
+[said.password_length]
+text = "A password needs at least 8 characters, and no more than 256."   # hub/accounts.rs; the client says ui.login_error.short_password before it asks
+[said.report_self]
+text = "You cannot report yourself."
 [said.party_asked]
 text = "You asked {who} to join."
 [said.party_declined_own]
