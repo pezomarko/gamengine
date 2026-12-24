@@ -4545,7 +4545,7 @@ fn a_kit_heals_when_pressed_with_free_hands_and_a_refused_press_says_why() {
     );
     assert_eq!(p.mover.bar[0], 1);
     // In a move of the body's (the command stance is the shortest to stand in).
-    let mut m = p.mover.clone();
+    let mut m = p.mover;
     m.command_until = p.last_input_tick.wrapping_add(3);
     assert_eq!(
         item_refusal(&m, 0, p.last_input_tick, false),
