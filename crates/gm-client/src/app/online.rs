@@ -650,7 +650,10 @@ impl App {
         };
         if let Some(c) = &mut o.client {
             match c.on_snapshot(&self.bsp, bytes) {
-                Ok(()) => o.last_snapshot = Instant::now(),
+                Ok(()) => {
+                    o.last_snapshot = Instant::now();
+                    crate::trace::came(c.snapshots().back());
+                }
                 Err(e) => log::debug!("snapshot dropped: {e}"),
             }
         }
@@ -1682,6 +1685,7 @@ impl App {
         let dt = predicted.dt;
         let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
         let t = c.render_tick(extra);
+        crate::trace::frame(frame_dt, t);
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
@@ -1964,6 +1968,7 @@ impl App {
             frame_dt,
         );
         self.view.facings.insert(e.id, yaw);
+        crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
@@ -2659,6 +2664,7 @@ impl App {
             frame_dt,
         );
         self.view.facings.insert(OWN, yaw);
+        crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -2747,6 +2753,19 @@ impl App {
         {
             o.bar = cells.to_vec();
         }
+    }
+}
+
+/// Who a body is in a trace: its name, or what it is and whose.
+fn trace_name(o: &Online, id: u32) -> String {
+    match o.kinds.get(&id) {
+        Some(BodyKind::Creature { def }) => o
+            .pack
+            .as_ref()
+            .and_then(|p| p.creatures.get(*def as usize))
+            .map_or_else(|| format!("creature {def}"), |c| c.key.clone()),
+        Some(BodyKind::Companion { .. }) => format!("companion {}", name_of(o, id)),
+        _ => name_of(o, id),
     }
 }
 

@@ -8,9 +8,12 @@ license = "GPL-3.0-or-later"
 description = "gamengine client: wgpu forward renderer, Quake movement, fixed-step loop."
 
 [features]
-default = []
+default = ["trace"]
 # The browser build for browsers without WebGPU (WEB.md 3.2): wgpu's GLES backend on WebGL2.
 webgl = ["wgpu/webgl"]
+# What is drawn of every body, written to the file GM_TRACE_BODIES names (CLIENT.md 9.2):
+# a measuring build's, never a shipped one's.
+trace = []
 
 [dependencies]
 wgpu = { workspace = true }
