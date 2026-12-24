@@ -559,7 +559,7 @@ smithy (6.6, 2026-10-19).
 The director: "some blacksmith guy NPC ... who has some anvil, hammer and furnace. Put him
 near the training dummies. He gives shop for all materials for now, just so we can test
 everything out. Furnace+anvil is also interactive and gives dialog for crafting. Also
-crafting fee." Built (`smithy.rs`, two screens named `smithy` and `forge`):
+crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
 
 - **The smith** is a creature of the town (`creatures.toml`: `smith`, `still`, `npc`,
   `role = "smith"`, a striker with the hammer as his primary), standing before the
@@ -578,22 +578,25 @@ crafting fee." Built (`smithy.rs`, two screens named `smithy` and `forge`):
   160 u), the stall in reach; the corner says which (`Forge  E craft`, `Blacksmith  E
   talk`, `Keeper's stall  E look`). The smith stands out of the forge's reach so that
   each has its spot.
-- **The shop**: the purse and the picked part's price on one line; a shelf a layer
-  (cores, frames, catalysts, gems), every priced material of `items.toml` as a cell with
-  its price under it (`price`, in silver: GEAR.md 8's ladder by edge, the bosses' two at
-  5 gold so the test shop has them); the picked one in words (what it is, its edge and
-  its layer's job; the tooltip says all of it, GEAR.md 6); **Buy**, off with the reason
-  when the purse is short. A buy is said to the zone (`FromClient::SmithBuy`, the price
+- **On the new window (2026-12-24)**: both are drawn with the kit (CLIENT.md 3), their words are
+  the table's (`ui.smith`, `ui.forge`, `itemfact`; `goods.rs` says the content's sentences over
+  again: `edge 30 of 250` is "Adds 30 to an item's quality"), and every button that is off says
+  why. A layer is called by its name for a player: Core, Mount, Element Stone, Gem.
+- **The shop**: a shelf a layer, every priced material of `items.toml` as a cell
+  (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: GEAR.md 8's
+  ladder by edge, the bosses' two at 5 gold so the test shop has them); beside the shelves the
+  picked one in words (its name, its line, what it adds and its layer's job, the price); the
+  purse above; **Buy** and **Move Essence** (SKILLS.md 4). A buy is said to the zone (`FromClient::SmithBuy`, the price
   shown), which vouches that the body stands by the smith and asks the hub
   (`ZoneEconOp::SmithBuy`): the price must be the content's, the coin is **burned**
   (`smith` in the ledger), the part is made (`smith` from the source). Answered
   `SmithResult`, always; the screen asks for the purse again.
-- **The forge**: two panels. Left, the templates the content has room to make (every
+- **The forge**: one window. Left, the templates the content has room to make (every
   template with layers, none retired; a list with the kind beside), the picked one's
-  layers as slots (`core`, `catalyst`, `frame`, `gem 1`, `gem 2`, as the template has
-  them), what the slots would make in the hub's words, the **fee** beside the purse,
-  **Forge**, **Clear**, **Close**. Right, the parts: the loose components of the
-  inventory as a grid, the picked one in words. A part clicked goes into the first free
+  layers as slots (`forge.slot.core`, `.catalyst`, `.frame`, `.gem_1`, `.gem_2`, as the
+  template has them), what the slots would make and its numbers; under them the **fee**
+  beside the purse, **Forge** and **Clear**. Right, the parts: the loose components of the
+  inventory as a grid (`forge.part.<material>`). A part clicked goes into the first free
   slot of its layer (refused in words when the template has no room for it); dragged, it
   goes into the slot it is dropped on (its layer's only); dragged back onto the grid it
   is a part again. Whenever the slots change the hub is asked what they make

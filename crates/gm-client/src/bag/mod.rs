@@ -24,14 +24,12 @@ use gm_hub_proto::protocol::{
 };
 use web_time::{Duration, Instant};
 
-use crate::font::ADVANCE;
+use crate::goods::{self, carried, compared, facts, fit, item_name, kind, line, slot_name, title};
 use crate::hub::{Answer, HubApi, Pending, RpcError};
 use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
 mod items;
 pub use items::*;
-mod words;
-pub(crate) use words::*;
 mod asks;
 mod inventory;
 mod pack;
@@ -494,16 +492,6 @@ impl Bag {
         };
         if let Some((said, ink)) = said {
             ui.paragraph(r, ui::ink_of(ink, ui::Ground::Wood), &said);
-        }
-    }
-
-    /// `label`, then an amount of coin in its colours (nothing while it is not known).
-    /// (The smithy's and the trade window's, in the words they had: `2 g 15 s`.)
-    pub(crate) fn purse<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, label: &str, coin: Option<i64>) {
-        ui.label(r.x, r.y, 0.0, ui::FAINT, label);
-        if let Some(coin) = coin {
-            let x = r.x + ui.text_width(label) + 2.0 * ADVANCE * ui.scale;
-            ui.coins(x, r.y, &coin_parts(coin));
         }
     }
 

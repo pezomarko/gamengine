@@ -377,35 +377,13 @@ fn coin_is_said_in_units_and_never_as_a_row_of_digits() {
     assert_eq!(words(MAX_PRICE), "100,000,000 gold");
     let colours: Vec<[f32; 4]> = coin_words(215).into_iter().map(|p| p.1).collect();
     assert_eq!(colours, [GOLD, SILVER]);
-    // The helpers the trade window and the smithy still say coin with (`2 g 15 s`) are
-    // as they were until those screens take the table's words.
-    assert_eq!(coin_row(215, 14), "2 g 15 s");
-    assert_eq!(coin_row(123_456_789, 14), "1,234,567 g+");
-    for silver in [1, 99, 100, 9_999, 123_456, MAX_PRICE - 1, MAX_PRICE] {
-        let row = coin_row(silver, 14);
-        assert!(row.chars().count() <= 14, "{silver}: {row}");
-    }
 }
 
-/// The hub's lines about an item (`ItemSummary::what` and `does`, as `gm-content` writes
-/// them today) in the words table's words; a line of a shape not known here is the hub's
-/// own with a capital, so that nothing is lost the day the hub words them itself.
+/// What the inventory says of the things a new character carries (`goods.rs` words them:
+/// its own tests hold every sentence of the content): a stack by its name and how many,
+/// a made thing by its numbers, a part by its material, nothing by its id.
 #[test]
-fn the_hub_s_lines_are_said_in_the_table_s_words() {
-    assert_eq!(fact("slash +11.0%"), "Slash damage +11%");
-    assert_eq!(fact("electric +9.5%"), "Electric damage +10%");
-    assert_eq!(fact("physical -3.5%"), "Weapon damage taken \u{2212}4%");
-    assert_eq!(fact("elements -9.9%"), "Spell damage taken \u{2212}10%");
-    assert_eq!(
-        fact("other elements -9.9%"),
-        "Other spell damage taken \u{2212}10%"
-    );
-    assert_eq!(fact("heals 30, used with F"), "Heals 30 health");
-    assert_eq!(
-        fact("burns one blow in three for 2.0 s"),
-        "Burns one blow in three for 2.0 s"
-    );
-    assert_eq!(fact("Slash damage +11%"), "Slash damage +11%");
+fn the_things_a_new_character_carries_are_said_in_the_table_s_words() {
     let sword = item(1, "sword", &["slash +11.0%", "electric +9.5%"], &BEST);
     assert_eq!(
         facts(&sword),
@@ -415,22 +393,23 @@ fn the_hub_s_lines_are_said_in_the_table_s_words() {
             "Quality 250 of 250"
         ]
     );
-    assert_eq!(title(&sword), "Sword");
-    assert_eq!(kind(&sword), "Weapon");
-    assert_eq!(
-        made_of_words(&sword).as_deref(),
-        Some("Made of Dragonbone, Thunderstone, Whalebone, Opal, Opal")
-    );
+    assert_eq!((title(&sword).as_str(), kind(&sword)), ("Sword", "Weapon"));
     let kit = kit();
     assert_eq!(title(&kit), "Bandage \u{d7}3");
     assert_eq!(kind(&kit), "Supplies");
-    assert_eq!(facts(&kit), ["Heals 30 health", "3 of 5 carried"]);
+    assert_eq!(facts(&kit), ["Heals 30 health"]);
+    assert_eq!(carried(&kit).as_deref(), Some("3 of 5 carried"));
+    assert_eq!(carried(&sword), None);
     let part = item(3, "", &[], &["catalyst/ember"]);
-    assert_eq!(
-        (title(&part).as_str(), kind(&part)),
-        ("Ember", "Crafting part")
-    );
-    assert!(facts(&part).is_empty() && made_of_words(&part).is_none());
+    assert_eq!(title(&part), "Ember");
+    // A weapon the hub says does not fit: its last line is the hub's sentence for that,
+    // and is not one of the things it does.
+    let mut dagger = item(4, "dagger", &["slash +1.8%"], &["core/tin", "frame/oak"]);
+    dagger.fits = false;
+    dagger
+        .does
+        .push("an FPS build's hands are for a weapon that shoots: not a dagger".into());
+    assert_eq!(facts(&dagger), ["Slash damage +2%", "Quality 250 of 250"]);
     // A template the table does not know is its id without the underscore, never a key.
     let odd = item(8, "moon_blade", &[], &BEST);
     assert_eq!(title(&odd), "moon blade");
@@ -800,7 +779,7 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     run.click(&mut bag, "#bag.item.catalyst_ember", &hub);
     run.look(&mut bag, &hub);
     assert!(run.off("bag.wear"));
-    assert!(run.shows("Crafting part \u{b7} In your inventory"));
+    assert!(run.shows("Element Stone \u{b7} In your inventory"));
 
     // Into the storage, seen there, and out again.
     run.click(&mut bag, "#bag.store", &hub);
@@ -813,7 +792,7 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     assert_eq!(bag.page, Page::Storage);
     run.look(&mut bag, &hub);
     assert!(run.shows("#storage.item.catalyst_ember says \"Ember\""));
-    assert!(run.shows("Crafting part \u{b7} In your storage"));
+    assert!(run.shows("Element Stone \u{b7} In your storage"));
     run.click(&mut bag, "#storage.take", &hub);
     run.look(&mut bag, &hub);
     assert!(run.shows("It is in your inventory.") && run.off("storage.take"));
@@ -865,7 +844,7 @@ fn the_keyboard_picks_and_enter_is_the_lead_action() {
     let mut bag = Bag::inventory(&hub, S, ME, run.t);
     run.look(&mut bag, &hub);
     assert!(run.shows("Bandage \u{d7}3") && run.shows("Supplies \u{b7} On your bar"));
-    assert!(run.shows("Heals 30 health \u{b7} 3 of 5 carried"));
+    assert!(run.shows("Heals 30 health") && run.shows("3 of 5 carried"));
     assert!(run.on("bag.use") && run.off("bag.wear"));
     // (The window's own close button is the first thing Tab comes to.)
     run.key(&mut bag, Key::Tab, &hub);
@@ -1105,7 +1084,12 @@ fn a_stall_is_bought_from_through_the_zone_at_the_price_shown() {
     );
     assert_eq!(bag.bought(&hub, 73, Err("not enough coin".into())), None);
     run.look(&mut bag, &hub);
-    assert!(run.shows("Not enough coin") && run.st.find_id("stall.item.dagger").is_some());
+    assert!(
+        run.shows("Not enough coin. It costs 2 gold and you have 95 silver."),
+        "{}",
+        run.st.dump()
+    );
+    assert!(run.st.find_id("stall.item.dagger").is_some());
     // A zone that drops the request is not waited for for ever.
     run.pass(ZONE_GAP + Duration::from_millis(1));
     run.click(&mut bag, "#stall.act", &hub);

@@ -25,7 +25,7 @@ const PICTURE: f32 = 32.0;
 pub(super) const BODY_LINES: f32 = 3.0;
 pub(super) const BODY_LINES_MORE: f32 = 5.0;
 /// How wide a tip's lines are, in characters.
-pub(super) const TIP_CHARS: usize = 44;
+const TIP_CHARS: usize = 44;
 
 /// The four things done to what is picked, in the order of their buttons.
 pub(super) const USE: usize = 0;
@@ -78,12 +78,14 @@ impl Detail {
 
     /// An item: `sits` is where it is, in words; `worn` what its holder wears, for the line
     /// that judges it against that (a stall, the storage); `None` leaves the line out.
+    /// `carried_here`: it is in the inventory, and a stack says how many of the most.
     pub fn of(
         item: &ItemSummary,
         looks: ItemLooks<'_>,
         sits: &str,
         worn: Option<&[ItemSummary]>,
         style: Mode,
+        carried_here: bool,
     ) -> Detail {
         let join = w(W::RulesJoin);
         let mut body = Vec::new();
@@ -96,6 +98,9 @@ impl Detail {
         let facts = facts(item);
         if !facts.is_empty() {
             body.push((facts.join(join), Ink::Dim));
+        }
+        if let Some(count) = carried(item).filter(|_| carried_here) {
+            body.push((count, Ink::Dim));
         }
         if let Some(now) = compared(item, worn) {
             body.push((now, Ink::Dim));
@@ -274,10 +279,15 @@ pub(super) struct PackEvents {
     pub closed: bool,
 }
 
-/// The name a drag is from and onto a cell of the bar: `bar F`.
-pub(super) fn bar_name(cell: usize) -> String {
-    format!("bar {}", crate::app::BAR_KEYS[cell])
-}
+/// The name a drag is from and onto a cell of the bar: none. (`Ui::drop_slot` writes its
+/// name into an empty slot, and a cell of the bar has no word to show there: which cell a
+/// drag left is told by what was dragged, `Bag::set_bar`.)
+pub(super) const BAR: &str = "";
+
+/// How far a cell of the bar stands under the top of its row when the keys' caps are
+/// drawn over the cells, and when there are none (fingers), in dots.
+const UNDER_CAPS: f32 = 14.0;
+const NO_CAPS: f32 = 5.0;
 
 /// What a docked window is filled with: rows from the top down. `rows` says how tall each
 /// is, the window is sized by them, and `body` draws into the rectangles they then are: one
@@ -293,7 +303,7 @@ pub(super) trait Body {
 }
 
 /// The room between two rows of a docked window, in dots.
-const ROW_GAP: f32 = 4.0;
+const ROW_GAP: f32 = 3.0;
 
 /// A window at the inventory's place: `PACK_W` wide, as tall as its rows and its own
 /// frame, docked to the right edge in the middle of the frame's height. Returns where it
@@ -344,10 +354,14 @@ impl Body for Pack<'_> {
     fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
         let s = ui.scale;
         let side = ui.slot_side();
+        let caps = match self.hands.platform {
+            Platform::Touch => NO_CAPS,
+            _ => UNDER_CAPS,
+        };
         vec![
             4.0 * side + 3.0 * 2.0 * s,
             Detail::height(ui, BODY_LINES),
-            side + 5.0 * s,
+            side + caps * s,
             ui.button_height(),
         ]
     }
@@ -364,7 +378,7 @@ impl Body for Pack<'_> {
             items
                 .iter()
                 .find(|i| i.id == t.id)
-                .map(|i| tip(i, Some(items), style, TIP_CHARS))
+                .map(|i| goods::tip_for(i, Some(items), style))
                 .unwrap_or_default()
         };
         let event = ui.grid(
@@ -381,7 +395,7 @@ impl Body for Pack<'_> {
         events.entered = event == ListEvent::Activated;
         events.dropped_in_grid = ui.dropped("items");
         self.detail.draw(ui, detail);
-        ui.rule(Rect::new(bar.x, bar.y - 3.0 * s, bar.w, s));
+        ui.rule(Rect::new(bar.x, bar.y - 2.0 * s, bar.w, s));
         self.bar_row(ui, bar, &tips, &mut events);
         let mut row = Row::new(buttons, 4.0 * s);
         for (i, act) in self.acts.iter().enumerate() {
@@ -420,17 +434,14 @@ impl Pack<'_> {
             events.dropped_on_bar.push(ui.drop_slot(
                 Id::of("bag.quick", key),
                 at,
-                &bar_name(cell),
+                BAR,
                 self.quick.get(cell).and_then(Option::as_ref),
                 tip,
             ));
-        }
-        // The caps after the slots: a cap sits over its cell's corner.
-        for cell in 0..gm_core::sim::BAR_CELLS {
+            // Each key's cap over its cell, clear of the picture in it (a cap's plate
+            // would lie under the picture).
             let action = Action::Item(cell as u8 + 1);
-            let (style, platform) = (self.hands.style, self.hands.platform);
-            let x = x0 + cell as f32 * pitch - 3.0 * s;
-            ui.keycap_for(x, r.y, action, style, platform);
+            ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
         }
         let h = ui.button_height();
         let storage = w(W::UiInventoryOpenStorage);

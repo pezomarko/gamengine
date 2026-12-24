@@ -291,16 +291,23 @@ impl BodyGrid {
     }
 }
 
-/// A world plus the boxes of every mover, tagged by entity id, with one id ignored (the mover
-/// itself). The server builds the list once per tick and shares it across all players.
+/// A world plus the boxes of every mover, tagged by entity id, without the mover itself and
+/// without the bodies it walks through (its own squad's, PROTOCOL.md 7.5). The server builds the list once per tick and shares it across all players.
 pub struct EntityWorld<'a, W: CollisionWorld + ?Sized> {
     pub world: &'a W,
     pub solids: &'a [(u32, Aabb)],
     pub ignore: u32,
+    pub passes: &'a [u32],
     /// As [`Composite::own`]: the mover's box as the step begins.
     pub own: Option<Aabb>,
     /// The grid over `solids`, when the caller keeps one.
     pub grid: Option<&'a BodyGrid>,
+}
+
+impl<W: CollisionWorld + ?Sized> EntityWorld<'_, W> {
+    fn holds(&self, id: u32) -> bool {
+        id != self.ignore && !self.passes.contains(&id)
+    }
 }
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
@@ -323,7 +330,7 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
                 end,
                 near.iter()
                     .map(|&i| &self.solids[i as usize])
-                    .filter(|(id, _)| *id != self.ignore)
+                    .filter(|(id, _)| self.holds(*id))
                     .map(|(_, b)| b),
                 self.own,
             )
@@ -334,7 +341,7 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
                 end,
                 self.solids
                     .iter()
-                    .filter(|(id, _)| *id != self.ignore)
+                    .filter(|(id, _)| self.holds(*id))
                     .map(|(_, b)| b),
                 self.own,
             )
@@ -412,6 +419,7 @@ mod tests {
             world: &floor,
             solids: &tagged,
             ignore: 3,
+            passes: &[],
             own,
             grid: None,
         };
@@ -471,6 +479,7 @@ mod tests {
                             world: &floor,
                             solids: &solids,
                             ignore: solids[i].0,
+                            passes: &[],
                             own,
                             grid: None,
                         };

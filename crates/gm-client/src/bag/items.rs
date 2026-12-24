@@ -35,34 +35,28 @@ impl ItemLooks<'_> {
             .or_else(|| Some(KIND_GLYPH.to_string()))
     }
 
-    /// The thing a grid of the inventory, the storage or a stall shows for an item. What
-    /// its cell says for a script or a test is a row's cells: its name from the words
-    /// table (with how many of a stack), the strongest thing it does, `Worn` when it is.
+    /// The thing a grid of the inventory, the storage or a stall shows for an item:
+    /// `goods::thing` (its name from the words table, the strongest thing it does, how
+    /// many of a stack), with `Worn` said and marked when it is.
     pub fn slot(&self, item: &ItemSummary) -> SlotThing {
-        let mut cells = vec![title(item)];
-        cells.extend(facts(item).into_iter().next());
-        if item.worn {
-            cells.push(gm_words::w(gm_words::W::ItemfactWorn).to_string());
-        }
-        let said = cells.join("  ");
+        let worn = match item.worn {
+            true => gm_words::w(gm_words::W::ItemfactWorn),
+            false => "",
+        };
         SlotThing {
-            id: item.id,
-            key: key(item),
-            name: item_name(item),
-            said,
-            icon: self.icon(item),
             worn: item.worn,
             mark: item.worn.then_some(SlotMark::Worn),
             // A weapon these hands are not for looks it (EQUIPMENT.md 2): dim, with the
             // warning's rim. It is still picked, dragged (to store, to sell) and read.
             off: !item.fits,
             bad: !item.fits,
-            count: (item.cap > 0).then_some(item.quantity),
-            ..Default::default()
+            ..goods::thing(self, item, worn)
         }
     }
 
-    /// The thing a grid shows for an item, said as its row was (`sword  slash +2.0%  worn`).
+    /// The thing a place of the equipment's panel shows, said as its row was (`sword  slash
+    /// +2.0%  worn`): with `name` and `headline` it goes when the character's window takes
+    /// that panel.
     pub fn thing(&self, item: &ItemSummary) -> SlotThing {
         let worn = if item.worn { "  worn" } else { "" };
         SlotThing {
@@ -83,74 +77,18 @@ impl ItemLooks<'_> {
     }
 }
 
-/// The lines of an item's tooltip (LOOK.md 2.4): what it is, what it does, what is made
-/// of; and what is worn in its place, when `worn` (the inventory) is known.
-pub(crate) fn tooltip_lines(
-    item: &ItemSummary,
-    worn: Option<&[ItemSummary]>,
-) -> Vec<(String, [f32; 4])> {
-    let mut lines = vec![(name(item), ui::FOCUS), (item.what.clone(), ui::TEXT)];
-    for d in &item.does {
-        lines.push((d.clone(), ui::TEXT));
-    }
-    // Whose hands a weapon is for (EQUIPMENT.md 2): the hub's words, true for everyone.
-    if !item.hands.is_empty() {
-        lines.push((format!("hands: {}", item.hands), ui::FOCUS));
-    }
-    if let (true, Some(worn)) = (item.place != PLACE_NONE && !item.worn, worn) {
-        let now = worn
-            .iter()
-            .find(|w| w.worn && w.place == item.place && w.id != item.id);
-        lines.push(match now {
-            Some(w) => (format!("you wear: {}", w.does.join("  ")), ui::FAINT),
-            None => ("you wear nothing in its place".to_string(), ui::FAINT),
-        });
-    }
-    lines.push((made_of(item), ui::FAINT));
-    lines
-}
-
-/// Silver as a person reads it (ECONOMY.md 2): its units, the largest first, each in its
-/// own colour, and never a long row of digits.
-pub fn coin_parts(silver: i64) -> Vec<(String, [f32; 4])> {
+/// Coin in words (`3 gold 20 silver`), each unit in its colour, for `Ui::coins`.
+pub(crate) fn coin_words(silver: i64) -> Vec<(String, [f32; 4])> {
     let silver = silver.max(0);
     let (gold, rest) = (silver / SILVER_PER_GOLD, silver % SILVER_PER_GOLD);
     let mut parts = Vec::new();
     if gold > 0 {
-        // Thousands of gold in threes: a digit more or less is seen.
-        let digits = gold.to_string();
-        let mut grouped = String::new();
-        for (i, c) in digits.chars().enumerate() {
-            if i > 0 && (digits.len() - i).is_multiple_of(3) {
-                grouped.push(',');
-            }
-            grouped.push(c);
-        }
-        parts.push((format!("{grouped} g"), GOLD));
+        parts.push((gm_words::num::coin(gold * SILVER_PER_GOLD), GOLD));
     }
     if rest > 0 || parts.is_empty() {
-        parts.push((format!("{rest} s"), SILVER));
+        parts.push((gm_words::num::coin(rest), SILVER));
     }
     parts
-}
-
-/// A price for a row with room for `room` characters: whole when it fits; otherwise its
-/// largest units and a `+` that says there is more (the line under the list has all of it,
-/// and that is the price a purchase is made at). Never a number cut in the middle.
-pub fn coin_row(silver: i64, room: usize) -> String {
-    let mut parts: Vec<String> = coin_parts(silver).into_iter().map(|(t, _)| t).collect();
-    let whole = parts.join(" ");
-    if whole.chars().count() <= room {
-        return whole;
-    }
-    while parts.len() > 1 {
-        parts.pop();
-        let short = format!("{}+", parts.join(" "));
-        if short.chars().count() <= room {
-            return short;
-        }
-    }
-    format!("{}+", parts[0])
 }
 
 /// What two fields of gold and silver say, in silver (an empty field is none of that
@@ -179,10 +117,15 @@ pub(crate) fn coin_fields<C: Canvas>(
     fields: &mut [String; 2],
 ) {
     let w = (r.w - gap) / 2.0;
-    for (i, (label, digits)) in [("gold", 10), ("silver", 2)].into_iter().enumerate() {
+    let units = [
+        ("gold", gm_words::W::CoinFieldGold, 10),
+        ("silver", gm_words::W::CoinFieldSilver, 2),
+    ];
+    for (i, (unit, label, digits)) in units.into_iter().enumerate() {
         let at = Rect::new(r.x + i as f32 * (w + gap), r.y, w, r.h);
+        let label = gm_words::w(label);
         ui.text_field(
-            Id::of(id, label),
+            Id::of(id, unit),
             at,
             label,
             &mut fields[i],
@@ -223,11 +166,6 @@ pub(super) fn place_name(code: u8) -> &'static str {
 
 pub(crate) fn headline(item: &ItemSummary) -> &str {
     item.does.first().unwrap_or(&item.what)
-}
-
-pub(crate) fn made_of(item: &ItemSummary) -> String {
-    let parts: Vec<String> = item.components.iter().map(|(_, m)| material(m)).collect();
-    format!("of {}", parts.join(", "))
 }
 
 /// The same thing stays picked when a list is filled again; when it is not in the list
