@@ -253,7 +253,7 @@ provide() { # character
 dressing() {
   cat <<'EOS'
 wait screen game
-expect "Blacksmith  E talk"
+expect #notice.prompt says "Smith"
 say in the town
 key I
 wait screen inventory

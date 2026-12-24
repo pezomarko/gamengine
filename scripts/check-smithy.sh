@@ -184,7 +184,7 @@ EOS
   # 4. The shop: by the smith, E, iron and oak bought at the prices shown.
   { echo "$login"; cat <<'EOS'
 wait screen game
-expect "Blacksmith  E talk"
+expect #notice.prompt says "Smith"
 say shot by-the-smith
 sleep 2
 key E
@@ -228,7 +228,7 @@ EOS
   place Crafter "$AT_FORGE" || return
   { echo "$login"; cat <<'EOS'
 wait screen game
-expect "Forge  E craft"
+expect #notice.prompt says "Forge"
 say shot at-the-forge
 sleep 2
 key E

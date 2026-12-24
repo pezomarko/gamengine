@@ -10,11 +10,11 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 
 step the keeper's stall
 # (Whoever keeps it: "Weapon Seller Mara" on a fresh stack, "Keeper" on one from before the names.)
-expect "'s stall  E look"
+expect #notice.prompt says "'s stall"
 sleep 1
 shot 40-stall-counter
 key E

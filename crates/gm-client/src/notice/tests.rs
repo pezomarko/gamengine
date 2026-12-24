@@ -1,0 +1,444 @@
+//! The lanes' tests, and what another package's tests draw its notices with (`lanes_on`,
+//! `sample`).
+
+use gm_words::{W, say, w};
+
+use super::*;
+use crate::keys::{Action, Platform, Style as Keys};
+use crate::ui::tests::{Recorder, SIZES, assert_contrast, tidy_in};
+use crate::ui::{PANEL_HIGH, Rect, Ui, UiInput, UiState, scale_for};
+
+/// A frame of the game with nothing over it, `time` seconds in.
+pub(crate) fn open(time: f32) -> Frame<'static> {
+    Frame {
+        time,
+        keys: Keys::Action,
+        platform: Platform::Native,
+        playing: true,
+        covered: false,
+        typing: false,
+        here: "town",
+    }
+}
+
+/// One frame of the lanes on a recorder, as the game draws them: the record a test reads
+/// (`state.find_id("notice.toast.0")`, `tidy_in(canvas, &state, PANEL_HIGH, true)`), and
+/// the card that has the slot with the slot.
+pub(crate) fn lanes_on(
+    canvas: &mut Recorder,
+    notices: &mut Notices,
+    frame: &Frame<'_>,
+    touch: bool,
+) -> (UiState, Option<(Card, Rect)>) {
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let size = canvas.size;
+    let mut ui = Ui::begin(canvas, &mut state, &input, "game", PANEL_HIGH);
+    ui.touch = touch;
+    let at = HudLayout::of(size, ui.scale, touch);
+    let card = notices.frame(&mut ui, &at, frame);
+    ui.end();
+    (state, card)
+}
+
+/// Every lane filled as the mockups fill them (`Notices::demo`).
+pub(crate) fn sample(notices: &mut Notices) {
+    notices.demo();
+}
+
+fn ids(notices: &Notices, lane: Lane) -> Vec<(String, u32)> {
+    notices
+        .shown(lane)
+        .map(|(n, count)| (n.id.clone(), count))
+        .collect()
+}
+
+fn all(_: Lane) -> bool {
+    true
+}
+
+#[test]
+fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
+    let mut n = Notices::default();
+    for (id, priority) in [
+        ("a", NORMAL),
+        ("b", NORMAL),
+        ("c", NORMAL + 50),
+        ("d", NORMAL),
+    ] {
+        n.push(Notice {
+            lane: Lane::Banner,
+            priority,
+            id: id.to_string(),
+            ttl: BANNER_SECS,
+            payload: Payload::Banner(Banner::line(id, "")),
+        });
+    }
+    // Nothing is up until the lane runs; then one, the most urgent, and the rest wait.
+    assert!(ids(&n, Lane::Banner).is_empty());
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("c".to_string(), 1)]);
+    assert_eq!(n.waiting(Lane::Banner), 3);
+    // A higher priority waits for the lane: it does not cut what is up.
+    n.push(Notice {
+        lane: Lane::Banner,
+        priority: 255,
+        id: "urgent".to_string(),
+        ttl: BANNER_SECS,
+        payload: Payload::Banner(Banner::line("urgent", "")),
+    });
+    n.tick(1.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("c".to_string(), 1)]);
+    // Four wait at most: the least urgent, latest one is gone (the log has it).
+    assert_eq!(n.waiting(Lane::Banner), BANNERS_WAITING);
+    n.push(Notice {
+        lane: Lane::Banner,
+        priority: NORMAL,
+        id: "e".to_string(),
+        ttl: BANNER_SECS,
+        payload: Payload::Banner(Banner::line("e", "")),
+    });
+    assert_eq!(n.waiting(Lane::Banner), BANNERS_WAITING);
+    // Each stays its five seconds, the urgent one next, then in the order pushed.
+    let mut order = Vec::new();
+    for _ in 0..40 {
+        n.tick(1.0, all);
+        if let Some((id, _)) = ids(&n, Lane::Banner).first()
+            && order.last() != Some(id)
+        {
+            order.push(id.clone());
+        }
+    }
+    assert_eq!(order, ["c", "urgent", "a", "b", "d"]);
+    assert!(ids(&n, Lane::Banner).is_empty());
+}
+
+#[test]
+fn the_same_toast_is_counted_and_not_repeated() {
+    let mut n = Notices::default();
+    n.toast("heal", Tone::Good, "+12");
+    n.tick(0.0, all);
+    n.tick(4.0, all);
+    n.toast("heal", Tone::Good, "+14");
+    n.toast("heal", Tone::Good, "+9");
+    n.toast("bought", Tone::Plain, "Bought.");
+    n.tick(0.0, all);
+    assert_eq!(
+        ids(&n, Lane::Toast),
+        [("heal".to_string(), 3), ("bought".to_string(), 1)]
+    );
+    // It says the newest and stays its five seconds again from the last time it was said.
+    let (heal, _) = n.shown(Lane::Toast).next().expect("the toast");
+    assert!(matches!(&heal.payload, Payload::Toast(t) if t.lead == "+9"));
+    n.tick(4.0, all);
+    assert_eq!(ids(&n, Lane::Toast).len(), 2);
+    n.tick(1.5, all);
+    assert!(ids(&n, Lane::Toast).is_empty());
+    // Once it is gone, the same id is a new line.
+    n.toast("heal", Tone::Good, "+12");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast), [("heal".to_string(), 1)]);
+    // The chat log has each thing once, not once a count.
+    assert_eq!(n.take_said(), ["+12", "Bought.", "+12"]);
+}
+
+#[test]
+fn three_toasts_show_and_the_fourth_waits_for_a_place() {
+    let mut n = Notices::default();
+    for id in ["a", "b", "c", "d"] {
+        n.toast(id, Tone::Plain, id);
+    }
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast).len(), TOAST_LINES);
+    assert_eq!(n.waiting(Lane::Toast), 1);
+    n.tick(TOAST_SECS, all);
+    assert_eq!(ids(&n, Lane::Toast), [("d".to_string(), 1)]);
+    // It waited with its whole time in hand.
+    n.tick(TOAST_SECS - 0.5, all);
+    assert_eq!(ids(&n, Lane::Toast).len(), 1);
+    n.tick(1.0, all);
+    assert!(ids(&n, Lane::Toast).is_empty());
+}
+
+#[test]
+fn lives_are_the_lanes_own_and_run_only_while_the_lane_is_drawn() {
+    let mut n = Notices::default();
+    n.place("town");
+    n.tick(0.0, all);
+    n.tick(PLACE_SECS - 0.1, all);
+    assert_eq!(ids(&n, Lane::Banner).len(), 1);
+    n.tick(0.2, all);
+    assert!(ids(&n, Lane::Banner).is_empty());
+    // A banner behind a window waits: its five seconds are seconds on screen.
+    n.banner("unlock", Banner::line("Sweep", ""));
+    n.tick(60.0, |lane| lane == Lane::Card);
+    assert!(ids(&n, Lane::Banner).is_empty());
+    assert_eq!(n.waiting(Lane::Banner), 1);
+    n.tick(0.0, all);
+    n.tick(BANNER_SECS - 0.1, all);
+    assert_eq!(ids(&n, Lane::Banner).len(), 1);
+    n.tick(0.2, all);
+    assert!(ids(&n, Lane::Banner).is_empty());
+    // A prompt has no clock: it is there while it is said, and gone when it is not.
+    let smith = Prompt {
+        action: Action::Use,
+        name: "Smith".into(),
+        does: "Talk".into(),
+    };
+    n.prompt(Some(smith.clone()));
+    n.tick(3600.0, all);
+    n.prompt(Some(smith));
+    assert_eq!(ids(&n, Lane::Prompt).len(), 1);
+    n.prompt(None);
+    assert!(ids(&n, Lane::Prompt).is_empty());
+}
+
+#[test]
+fn a_lesson_stays_until_done_or_twenty_seconds_and_does_not_come_back() {
+    let mut n = Notices::default();
+    n.teach(Some(("guard", "Hold {k.guard} to guard.".to_string())));
+    assert_eq!(n.teaching(), Some("guard"));
+    // Said every frame, it is one lesson on one clock.
+    for _ in 0..19 {
+        n.teach(Some(("guard", "Hold {k.guard} to guard.".to_string())));
+        n.tick(1.0, all);
+    }
+    assert_eq!(n.teaching(), Some("guard"));
+    n.tick(1.5, all);
+    assert_eq!(n.teaching(), None);
+    // Its time ran out: saying it again does not bring it back; another lesson shows.
+    n.teach(Some(("guard", "Hold {k.guard} to guard.".to_string())));
+    assert_eq!(n.teaching(), None);
+    n.teach(Some(("rest", "Sit.".to_string())));
+    assert_eq!(n.teaching(), Some("rest"));
+    // Done: it goes at once.
+    n.teach(None);
+    assert_eq!(n.teaching(), None);
+}
+
+#[test]
+fn nothing_cuts_a_card_and_the_most_urgent_is_next() {
+    let mut n = Notices::default();
+    let result = n.card("result.gate", CARD_RESULT, "The Gate: done");
+    assert_eq!(n.card_up(), Some(result));
+    let death = n.card("death", CARD_DEATH, "You died.");
+    let rite = n.card("rite", CARD_RITE, "");
+    assert_eq!(n.card("death", CARD_DEATH, "You died."), death);
+    assert_eq!(
+        n.card_up(),
+        Some(result),
+        "a card is not cut by a higher one"
+    );
+    // Under a card the other lanes stand still and show nothing new.
+    n.toast("loot", Tone::Good, w(W::UiStallBought));
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let (state, card) = lanes_on(&mut canvas, &mut n, &open(1.0), false);
+    assert_eq!(card.map(|c| c.0), Some(result));
+    assert!(state.find_id("notice.toast.0").is_none());
+    assert!(state.find_id("notice.corner").is_none());
+    n.answer(result);
+    assert_eq!(n.card_up(), Some(rite));
+    n.answer(rite);
+    assert_eq!(n.card_up(), Some(death));
+    // A card answered before its turn is gone from the line too.
+    n.answer(death);
+    assert_eq!(n.card_up(), None);
+    let (state, card) = lanes_on(&mut canvas, &mut n, &open(2.0), false);
+    assert!(card.is_none());
+    assert!(state.find_id("notice.toast.0").is_some());
+    assert_eq!(
+        n.take_said(),
+        ["The Gate: done", "You died.", w(W::UiStallBought)]
+    );
+}
+
+#[test]
+fn what_is_shown_is_written_to_the_chat_log_once() {
+    let mut n = Notices::default();
+    sample(&mut n);
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    lanes_on(&mut canvas, &mut n, &open(0.0), false);
+    lanes_on(&mut canvas, &mut n, &open(0.1), false);
+    let said = n.take_said();
+    assert_eq!(said.len(), 5, "{said:?}");
+    assert!(said.iter().any(|l| l == w(W::UiStallBought)));
+    assert!(said.iter().any(|l| l == "+12 Mender"));
+    // A lesson's line has the keys of who plays; a prompt is of the moment and has none.
+    assert!(
+        said.iter().any(|l| l.contains("Tap X just before")),
+        "{said:?}"
+    );
+    assert!(!said.iter().any(|l| l.contains(w(W::PersonSmithPrompt))));
+    assert!(said.iter().any(|l| l.starts_with("Sweep")), "{said:?}");
+}
+
+#[test]
+fn nothing_is_said_before_the_body_is_in_the_world() {
+    let mut n = Notices::default();
+    sample(&mut n);
+    let mut canvas = Recorder::with_bundle(1280.0, 720.0);
+    let away = Frame {
+        playing: false,
+        ..open(0.0)
+    };
+    let (state, _) = lanes_on(&mut canvas, &mut n, &away, false);
+    assert!(state.seen.is_empty(), "{:?}", state.seen);
+    // The clocks stood still: a minute later everything is still to come.
+    let later = Frame {
+        playing: false,
+        ..open(60.0)
+    };
+    lanes_on(&mut canvas, &mut n, &later, false);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(60.1), false);
+    for id in [
+        "notice.banner",
+        "notice.teach",
+        "notice.prompt",
+        "notice.toast.2",
+    ] {
+        assert!(state.find_id(id).is_some(), "{id} is not drawn");
+    }
+    // With a window over the game only a card would be drawn; with the chat line open,
+    // no prompt and no corner plate (the keys are text).
+    let covered = Frame {
+        covered: true,
+        ..open(60.2)
+    };
+    let (state, _) = lanes_on(&mut canvas, &mut n, &covered, false);
+    assert!(state.seen.is_empty(), "{:?}", state.seen);
+    let typing = Frame {
+        typing: true,
+        ..open(60.3)
+    };
+    let (state, _) = lanes_on(&mut canvas, &mut n, &typing, false);
+    assert!(state.find_id("notice.prompt").is_none());
+    assert!(state.find_id("notice.toast.0").is_some());
+}
+
+/// Where the mockups have the HUD's plates (05 and 06 and their 720p proofs), in pixels:
+/// the own plate with the squad under it, the tracker in a fight, the hotbar with its
+/// names. The lanes keep clear of them.
+fn hud_plates(size: (f32, f32), s: f32) -> [(&'static str, Rect); 3] {
+    let (w, h) = size;
+    let narrow = w < 760.0 * s;
+    let tracker_w = if narrow { 190.0 } else { 200.0 } * s;
+    let bar_w = (if narrow { 7.0 * 52.0 } else { 7.0 * 60.0 }) * s;
+    [
+        (
+            "the own plate",
+            Rect::new(10.0 * s, 10.0 * s, 218.0 * s, 70.0 * s),
+        ),
+        (
+            "the tracker",
+            Rect::new(w - 10.0 * s - tracker_w, 10.0 * s, tracker_w, 132.0 * s),
+        ),
+        (
+            "the hotbar",
+            Rect::new((w - bar_w) * 0.5, h - 85.0 * s, bar_w, 85.0 * s),
+        ),
+    ]
+}
+
+fn apart(a: &Rect, b: &Rect) -> bool {
+    a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y
+}
+
+#[test]
+fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut n = Notices::default();
+        sample(&mut n);
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), touch);
+        tidy_in(&canvas, &state, PANEL_HIGH, true);
+        assert_contrast(&canvas, "notices", 4.5, &[]);
+        let s = scale_for(size, PANEL_HIGH, 0);
+        let lanes: Vec<_> = state.seen.iter().filter(|seen| seen.id.is_some()).collect();
+        let plates = hud_plates(size, s);
+        for (i, lane) in lanes.iter().enumerate() {
+            let id = lane.id.as_ref().expect("an id");
+            for other in &lanes[..i] {
+                let b = other.id.as_ref().expect("an id");
+                assert!(apart(&lane.rect, &other.rect), "{size:?}: {id} is over {b}");
+            }
+            for (name, plate) in &plates {
+                // (A frame of 640 by 360 pixels is one dot a pixel: no HUD of the
+                // mockups fits it, and the lanes only have to fit the frame.)
+                let whole = size.0 >= 640.0 * s && size.1 >= 360.0 * s && s >= 2.0;
+                let banner_at_narrow = id.as_str() == "notice.banner" && size.0 < 760.0 * s;
+                if whole && !banner_at_narrow {
+                    assert!(
+                        apart(&lane.rect, plate),
+                        "{size:?}: {id} at {:?} is over {name} at {plate:?}",
+                        lane.rect
+                    );
+                }
+            }
+        }
+        // A phone has its buttons at the right edge: no toasts there, and no corner plate.
+        let toasts = lanes
+            .iter()
+            .filter(|l| {
+                l.id.as_ref()
+                    .is_some_and(|id| id.as_str().starts_with("notice.toast"))
+            })
+            .count();
+        assert_eq!(toasts, if touch { 0 } else { 3 }, "{size:?}");
+        assert_eq!(
+            state.find_id("notice.corner").is_some(),
+            !touch && size.0 >= 760.0 * s && size.1 >= 440.0 * s
+        );
+    }
+}
+
+#[test]
+fn a_prompt_says_the_key_the_name_and_what_it_does() {
+    let mut n = Notices::default();
+    n.prompt(Some(Prompt {
+        action: Action::Use,
+        name: String::new(),
+        does: say(W::UseStall, &[("name", "Keeper".into())]),
+    }));
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), false);
+    let prompt = state.find_id("notice.prompt").expect("the prompt");
+    assert_eq!(prompt.text, "Look at Keeper's stall");
+    assert!(state.shows("E"), "the key is drawn as a key");
+    // Fingers have a button for it: no cap. First person: under the aim itself.
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.1), true);
+    assert!(!state.shows("E"));
+    let at = HudLayout::of((1920.0, 1080.0), 2.0, false);
+    assert_eq!(at.first_person().prompt.0, 960.0);
+    assert!(at.prompt.0 > 960.0);
+}
+
+#[test]
+fn a_zone_newly_come_to_is_named_once() {
+    let mut n = Notices::default();
+    n.arrive("town");
+    n.arrive("town");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
+    let mut canvas = Recorder::with_bundle(1280.0, 720.0);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), false);
+    assert_eq!(
+        state.find_id("notice.banner").map(|b| b.text.as_str()),
+        Some("Town")
+    );
+    n.tick(PLACE_SECS + 0.1, all);
+    n.arrive("town");
+    n.tick(0.0, all);
+    assert!(ids(&n, Lane::Banner).is_empty());
+    n.arrive("dungeon");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.dungeon".to_string(), 1)]);
+    // Left and come back to: it is said again.
+    n.clear();
+    n.arrive("dungeon");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner).len(), 1);
+}

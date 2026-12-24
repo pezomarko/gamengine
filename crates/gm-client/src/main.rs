@@ -26,6 +26,7 @@ mod hud;
 mod keys;
 mod menu;
 mod net;
+mod notice;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;

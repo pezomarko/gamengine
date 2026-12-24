@@ -249,6 +249,8 @@ struct Screens {
     /// The game menu when it is open, and the chat (CLIENT.md 4.4, 5).
     menu: Option<GameMenu>,
     chat: Chat,
+    /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
+    notices: crate::notice::Notices,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.

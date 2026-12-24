@@ -11,7 +11,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 1.5
 
 step the dummies

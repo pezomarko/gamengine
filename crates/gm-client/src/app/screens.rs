@@ -1,4 +1,6 @@
 use super::*;
+use crate::notice::{HudLayout, Prompt, Tone};
+use gm_words::{W, say, w};
 
 impl App {
     /// A screen has the pointer and the keys: one before the game, or the game menu
@@ -80,27 +82,40 @@ impl App {
         self.in_reach(self.forges.iter().map(|f| f.origin))
     }
 
-    /// Standing by a campfire (SKILLS.md 5): the corner says how to rest.
-    pub(super) fn rest_hint(&self) -> Option<&'static str> {
+    /// Standing by a campfire (SKILLS.md 5): the prompt says how to rest.
+    pub(super) fn rest_prompt(&self) -> Option<Prompt> {
         let c = self.online.as_ref()?.client.as_ref()?;
-        (!c.mover.seated() && self.in_reach(self.campfires.iter().copied()))
-            .then_some("Campfire  Insert sit and rest")
+        (!c.mover.seated() && self.in_reach(self.campfires.iter().copied())).then(|| Prompt {
+            action: keys::Action::Sit,
+            name: String::new(),
+            does: w(W::UseCampfire).to_string(),
+        })
     }
 
-    /// What `E` would do where the body stands, and the corner's words for it: the shrine
-    /// (SKILLS.md 5), the forge, the smith, then a stall (ITEMS.md 6.6).
-    pub(super) fn use_hint(&self) -> Option<String> {
+    /// What `E` would do where the body stands, as the prompt lane says it (CLIENT.md
+    /// 4.7): the shrine (SKILLS.md 5), the forge, the smith, then a stall (ITEMS.md 6.6).
+    pub(super) fn use_prompt(&self) -> Option<Prompt> {
+        let at = |name: &str, does: String| Prompt {
+            action: keys::Action::Use,
+            name: name.to_string(),
+            does,
+        };
         if self.in_reach(self.shrines.iter().copied()) {
-            return Some("Shrine  E cleanse".to_string());
+            let name = crate::words::place("shrine").0;
+            return Some(at(name, w(W::UseShrine).to_string()));
         }
         self.session.hub.as_ref()?;
         if self.forge_in_reach() {
-            return Some("Forge  E craft".to_string());
+            let does = w(W::PersonForgePrompt).to_string();
+            return Some(at(w(W::PersonForgeName), does));
         }
         if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
-            return Some("Blacksmith  E talk".to_string());
+            let does = w(W::PersonSmithPrompt).to_string();
+            return Some(at(w(W::PersonSmithName), does));
         }
-        Self::stall_in_reach(self.online.as_ref()).map(|s| format!("{}'s stall  E look", s.owner))
+        // (A stall's sentence names whose it is: it needs no name before it.)
+        Self::stall_in_reach(self.online.as_ref())
+            .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
     }
 
     /// `E`: the shrine, the forge, the smith or the stall the body stands at.
@@ -604,7 +619,8 @@ impl App {
             MenuAction::Travel(zone) => {
                 if let Some(o) = &mut self.online {
                     o.net.send_control(FromClient::Travel(zone.clone()));
-                    o.say(format!("travel to {zone} requested"), hud::DIM);
+                    let the = [("the", crate::words::place(&zone).1.into())];
+                    self.toast("travel", Tone::Plain, say(W::UiTravelGoing, &the));
                 }
                 self.screens.menu = None;
             }
@@ -977,6 +993,54 @@ impl App {
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
+        self.notice_lanes(ui);
+    }
+
+    /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
+    /// thing in reach, toasts, a banner, a lesson and the corner plate while nothing is
+    /// over the game; with a window up, only a card. Nothing before the body is in the
+    /// world (START.md 14: the first view), and what was said goes to the chat log too.
+    pub(super) fn notice_lanes<C: ui::Canvas>(&mut self, ui: &mut Ui<'_, C>) {
+        let covered = self.screens.menu.is_some()
+            || self.screens.bag.is_some()
+            || self.screens.smithy.is_some()
+            || self.screens.forge.is_some()
+            || self.screens.people.is_some()
+            || self.screens.gm_up()
+            || self.screens.character_page.is_some();
+        let playing = self.in_zone();
+        let prompt = (playing && !covered)
+            .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
+            .flatten();
+        self.screens.notices.prompt(prompt);
+        let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
+        if playing {
+            self.screens.notices.arrive(here);
+            #[cfg(not(target_arch = "wasm32"))]
+            self.screens.notices.demo_once();
+        }
+        let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
+        if self.view.viewport == Viewport::First {
+            at = at.first_person();
+        }
+        let frame = crate::notice::Frame {
+            time: self.clock.started.elapsed().as_secs_f32(),
+            keys: self.style(),
+            platform: if self.pointer.fingers.seen {
+                Platform::Touch
+            } else {
+                self.input.platform()
+            },
+            playing,
+            covered,
+            typing: self.screens.chat.open,
+            here,
+        };
+        // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)
+        let _card = self.screens.notices.frame(ui, &at, &frame);
+        for line in self.screens.notices.take_said() {
+            self.screens.chat.heard(None, line, &[]);
+        }
     }
 
     /// The inventory or a stall (ITEMS.md 6), with who wears it for the equipment's
@@ -1155,9 +1219,9 @@ impl App {
         }
     }
 
-    /// The menu when it is open and nothing is over it; without one, in the game, the
-    /// corner's hints: where this is, the two keys nothing else tells of, and the stall
-    /// the body stands at, whose it is and the key.
+    /// The menu when it is open and nothing is over it. (Without one, in the game, the
+    /// corner's plate and the prompt at the thing in reach are the notices' lanes:
+    /// `notice_lanes`.)
     pub(super) fn menu_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1172,7 +1236,6 @@ impl App {
         } else {
             self.input.platform()
         };
-        let gm_up = self.screens.gm_up();
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1203,46 +1266,6 @@ impl App {
                 };
                 let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
                 actions.menu = menu.frame(ui, hub, offers, here, &mut self.settings);
-            }
-            None if self.screens.bag.is_some()
-                || self.screens.smithy.is_some()
-                || self.screens.forge.is_some()
-                || self.screens.people.is_some()
-                || gm_up
-                || self.screens.character_page.is_some() => {}
-            None if playing && !self.screens.chat.open => {
-                // (The zone is named once the body is in it: a script waits for that.)
-                let here = self
-                    .online
-                    .as_ref()
-                    .filter(|_| self.in_zone())
-                    .map_or("", |o| o.zone_name.as_str());
-                let style = self
-                    .online
-                    .as_ref()
-                    .and_then(|o| o.client.as_ref())
-                    .map_or(gm_core::vocab::Mode::Action, |c| c.sheet.kit.mode);
-                let hint = crate::words::corner(here, style, crate::keys::Platform::HERE);
-                // On a plate of their own in the corner: nothing is read off the world.
-                let (w, h) = ui.size();
-                let s = ui.scale;
-                let over = self
-                    .use_hint()
-                    .or_else(|| self.rest_hint().map(str::to_string));
-                let (hint_w, hint_h) = ui.small_size(&hint);
-                let over_w = over.as_deref().map_or(0.0, |t| ui.small_size(t).0);
-                let top = h - if over.is_some() { 27.0 } else { 17.0 } * s;
-                let wide = hint_w.max(over_w) + 12.0 * s;
-                ui.plate(ui::Rect::new(
-                    w - 16.0 - wide + 6.0 * s,
-                    top,
-                    wide,
-                    h - 14.0 * s + hint_h + 3.0 * s - top,
-                ));
-                ui.small(w - 16.0, h - 14.0 * s, ui::FAINT, &hint);
-                if let Some(over) = over {
-                    ui.small(w - 16.0, h - 24.0 * s, ui::TEXT, &over);
-                }
             }
             None => {}
         }
