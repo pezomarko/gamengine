@@ -332,9 +332,11 @@ impl App {
             self.world.mesh = Some(mesh);
         }
         self.sim = Sim::new(&bsp);
+        self.backdrop = Backdrop::of(&bsp);
         self.forges = bsp.forge_posts();
         self.shrines = bsp.points("gm_shrine");
         self.campfires = bsp.points("gm_campfire");
+        self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;
         log::info!(
             "switched map ({} faces, {} leaves)",

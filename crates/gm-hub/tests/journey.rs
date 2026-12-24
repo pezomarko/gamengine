@@ -340,23 +340,24 @@ async fn a_reading_carries_the_journey() {
     let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
     let purse = silver(&stand, c.id).await;
-    // The Yard pays its 30 silver at the first pass, and at no other (START.md 5). The
+    // The Yard pays its silver at the first pass, and at no other (START.md 5: one, at the
+    // owner's scale of 2026-12-24, ECONOMY.md 12; it was 30). The
     // answer says so, and carries the reading after it to the zone that reported:
     // the second move open, the journey moved, in that order behind the verdict.
     let yard = pass(&town, c.id, "yard").await.unwrap();
     assert!(yard.first);
-    assert_eq!(yard.paid.coin, 30);
+    assert_eq!(yard.paid.coin, 1);
     let after = yard.gear.expect("the reading after a stage's pass");
     assert_eq!(after.journey.passed, keys(&["yard"]));
     assert_eq!(after.locked, gm_core::build::locked::SPELL);
-    assert_eq!(silver(&stand, c.id).await, purse + 30);
+    assert_eq!(silver(&stand, c.id).await, purse + 1);
     // The same report again (an answer that was lost on its way): nothing more, and the
     // hub says what the first one paid and that it was a moment ago.
     let again = pass(&town, c.id, "yard").await.unwrap();
     assert!(!again.first);
     assert_eq!((yard.age_ms, again.paid), (0, yard.paid));
     assert!((1..60_000).contains(&again.age_ms), "{} ms", again.age_ms);
-    assert_eq!(silver(&stand, c.id).await, purse + 30);
+    assert_eq!(silver(&stand, c.id).await, purse + 1);
     leave(&town, c.id, &state).await;
     // It left in the moment of a pass: the town's report is still taken (it was there
     // last), another zone's is not, and nobody is told a reading.
@@ -409,6 +410,91 @@ async fn a_reading_carries_the_journey() {
         knock(&other, other_session, d.id, "arena").await,
         Err(HubError::Locked(_))
     ));
+}
+
+/// ECONOMY.md 12.1, the owner's scale of 2026-12-24 ("20 silver should be a lot in game,
+/// rewards should be more like 1-2 silver"): what a newcomer's purse holds after each
+/// stage of a first journey walked alone, over the hub's protocol and from the shipped
+/// content: nothing at creation, 1 after the Yard, 3 after the Hall, 5 once the Warden's
+/// drop is paid; no single payment above 2; and nothing made that the books do not name.
+/// **Nothing is given for making a character**: its ledger shows no coin before its
+/// first pass that pays (an account makes ten characters for nothing; a purse at
+/// creation is coin for clicking).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, c) = newcomer(&stand, "Mira", "huntress").await;
+    // Every payment the character was ever made, by the ledger.
+    let paid_so_far = || async {
+        sqlx::query_scalar::<_, i64>(
+            "select count(*) from coin_ledger l join holders h on h.id = l.to_holder \
+             where h.character_id = $1",
+        )
+        .bind(c.id)
+        .fetch_one(stand.db.pool())
+        .await
+        .unwrap()
+    };
+    let mut purse = vec![("creation", silver(&stand, c.id).await)];
+    assert_eq!(paid_so_far().await, 0, "coin for making a character");
+    let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    assert_eq!(paid_so_far().await, 0, "coin for entering the town");
+    pass(&town, c.id, ARRIVAL).await.unwrap();
+    purse.push((ARRIVAL, silver(&stand, c.id).await));
+    assert_eq!(paid_so_far().await, 0, "coin before the first fight won");
+    pass(&town, c.id, "yard").await.unwrap();
+    purse.push(("yard", silver(&stand, c.id).await));
+    leave(&town, c.id, &state).await;
+    enter(&client, session, c.id, &dungeon, "dungeon").await;
+    for step in ["gate", "hall", "antechamber", WARDEN] {
+        pass(&dungeon, c.id, step).await.unwrap();
+        purse.push((step, silver(&stand, c.id).await));
+    }
+    // The Warden's drop, as the dungeon reports the kill of one who felled him with the
+    // lent squad: the creature's whole coin to the one person (COMPANIONS.md 10).
+    let warden = &stand.content.creature("warden").expect("the Warden").1;
+    let coin = i64::from(warden.loot.as_ref().expect("his loot").coin);
+    let kill = ZoneEconOp::GrantKill {
+        reference: 1,
+        components: Vec::new(),
+        coin: vec![(c.id, coin)],
+    };
+    let paid = dungeon.request(&HubRequest::ZoneEcon(kill)).await;
+    assert!(matches!(paid, Ok(HubResponse::Econ(_))), "{paid:?}");
+    purse.push(("the Warden's drop", silver(&stand, c.id).await));
+    assert_eq!(
+        purse,
+        [
+            ("creation", 0),
+            (ARRIVAL, 0),
+            ("yard", 1),
+            ("gate", 1),
+            ("hall", 3),
+            ("antechamber", 3),
+            (WARDEN, 3),
+            ("the Warden's drop", 5),
+        ]
+    );
+    // On the books: three payments out of the source and their reasons, none above two
+    // silver, five made in all and nothing burned.
+    let ledger: Vec<(String, i64)> = sqlx::query_as(
+        "select l.reason, l.amount from coin_ledger l join holders h on h.id = l.from_holder \
+         where h.kind = 'source' order by l.id",
+    )
+    .fetch_all(stand.db.pool())
+    .await
+    .unwrap();
+    let ledger: Vec<(&str, i64)> = ledger.iter().map(|(r, a)| (r.as_str(), *a)).collect();
+    assert_eq!(ledger, [("journey", 1), ("journey", 2), ("drop", 2)]);
+    let econ = gm_hub::economy::Economy::new(stand.db.pool().clone());
+    assert_eq!(econ.audit().await.unwrap(), 0);
+    let supply = econ.supply().await.unwrap();
+    assert_eq!((supply.created, supply.burned), (5, 0));
 }
 
 /// Migration 0023 (HUB.md 3.9): a `rite` the interim rule of 2026-12-23 wrote beside a

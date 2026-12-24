@@ -28,6 +28,7 @@ mod hud;
 mod keys;
 mod menu;
 mod net;
+mod notice;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
@@ -60,6 +61,11 @@ pub struct Options {
     /// DER certificate of the zone (written by `gm-server --cert-out`).
     pub cert: PathBuf,
     pub name: String,
+    /// `--map` (the page's `map`) named the map: the screens stand in front of it and not of
+    /// the title scene.
+    pub map_named: bool,
+    /// The screens stand in front of the title scene: set at the start, for a person's run.
+    pub title_scene: bool,
     /// Preset build to ask the zone for (`None`: the zone's default).
     pub build: Option<String>,
     /// Team to ask for (0 = let the zone balance).
@@ -189,13 +195,15 @@ const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --c
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]]\n\
+[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
+            map_named: false,
+            title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
             connect: None,
             cert: PathBuf::from("zone-cert.der"),
@@ -270,7 +278,10 @@ fn parse_args() -> Result<Options, String> {
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "--map" => o.map = PathBuf::from(value("--map")?),
+            "--map" => {
+                o.map = PathBuf::from(value("--map")?);
+                o.map_named = true;
+            }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {
                 o.connect = Some(
@@ -470,6 +481,9 @@ fn parse_args() -> Result<Options, String> {
                 o.width = w.parse().map_err(|e| format!("--size: {e}"))?;
                 o.height = h.parse().map_err(|e| format!("--size: {e}"))?;
             }
+            // A finger's screen on a desk (WEB.md 3.5): the HUD and the scale of a touch
+            // device from the first frame, to look at and to capture.
+            "--touch" => o.touch = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 std::process::exit(0);
