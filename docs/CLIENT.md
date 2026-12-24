@@ -389,9 +389,28 @@ phone, where a list of six with a paragraph under it did not fit.
 ### 4.4 Entering
 
 "entering <zone>, waiting for the zone", and **Cancel** (also Escape), which hangs up and
-shows the characters. The screen steps aside when the zone has sent the character's
-content; a zone that refuses, or a map this client does not have, brings the characters
-back with the reason.
+shows the characters. The screen steps aside when the body is in the zone: the content,
+the map and the first snapshot of the own body are here (until 2026-12-24 the content was
+enough, and the frames until the snapshot were drawn from the map's origin). A zone that refuses, or a map
+this client does not have, brings the characters back with the reason.
+
+**The first view faces the way the body faces** (2026-12-24). Wherever the zone puts the
+own body down, a login, a travel, a reconnect or a respawn, the view starts at that body's
+yaw, taken from the first snapshot of it or from the snapshot in which it is alive again
+(`ClientState::take_placed_yaw`, `App::face_as_placed`); after that it is the player's. The
+action and the gun modes start level; the RPG camera starts behind the body, 20°
+down on a map just loaded (it was level, below its own range of 5° to 80°, and at the Yard's
+gateway the body then hid the arch), and keeps the player's own tilt after a respawn. Before, the view started
+at the map's `info_player_start` angle: 30 in the town, whose first spawns face 90, so a new
+character looked at the gateway's wall and not up the line from the Yard to the Dungeon Gate
+(START.md 8.3).
+
+- **No input frame is sent before that first snapshot.** The zone turns a body by its
+  frames, so a frame sent earlier, with the old view in it, was what the snapshot then said.
+- Rejected: a yaw in `Welcome` or `Content` (a protocol change for what the snapshot says
+  already).
+- Known limit: snapshots are datagrams. When the one of the respawn's own tick is lost, the
+  next already holds the player's frames, and the view stays as it was.
 
 ### 4.5 In the game
 

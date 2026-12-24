@@ -15,7 +15,6 @@ shot 70-characters-after-the-rite
 click Play
 wait screen game
 expect "Town · Esc"
-look 90
 sleep 1
 shot 71-hud-after-the-rite
 

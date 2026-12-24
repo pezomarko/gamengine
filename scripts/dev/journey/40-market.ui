@@ -13,7 +13,6 @@ wait screen game
 expect "Town · Esc"
 
 step the keeper's stall
-look 90
 # (Whoever keeps it: "Weapon Seller Mara" on a fresh stack, "Keeper" on one from before the names.)
 expect "'s stall  E look"
 sleep 1

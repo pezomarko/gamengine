@@ -1211,7 +1211,12 @@ impl App {
                 || gm_up
                 || self.screens.character_page.is_some() => {}
             None if playing && !self.screens.chat.open => {
-                let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
+                // (The zone is named once the body is in it: a script waits for that.)
+                let here = self
+                    .online
+                    .as_ref()
+                    .filter(|_| self.in_zone())
+                    .map_or("", |o| o.zone_name.as_str());
                 let style = self
                     .online
                     .as_ref()
