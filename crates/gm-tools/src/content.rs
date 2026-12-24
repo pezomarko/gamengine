@@ -487,6 +487,10 @@ pub const PIECES: &[&str] = &[
     "slot_ghost_head",
     "slot_ghost_legs",
     "slot_ghost_accessory",
+    "slot_ghost_core",
+    "slot_ghost_frame",
+    "slot_ghost_catalyst",
+    "slot_ghost_gem",
     "portrait_frame",
     "portrait_foe",
     // Paper: the game speaking.
