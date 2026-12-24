@@ -387,14 +387,14 @@ desktop() {
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
   { cat <<'EOS'
 wait screen login
-click "New account"
+click #login.tab.new_account
 field #login.account
 type cvita@gm.test
-field password
+field #login.password
 type a long password
-field "password again"
+field #login.password_again
 type a long password
-click "Create account"
+click #login.submit
 EOS
     creation_steps Cvita soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
@@ -407,11 +407,11 @@ EOS
   { cat <<'EOS'
 wait screen login
 expect "Account name: cvita@gm.test"
-field password
+field #login.password
 type a long password
 key Enter
 wait screen characters
-click Play
+click #roster.play
 EOS
     together Cvita "$thing"; echo quit; } > "$tmp/together.ui"
   local pid t_party t_traded
@@ -467,7 +467,7 @@ browser() {
     provide "$name" || continue
     # Something for the other to offer this one: an operator's dagger.
     "${hub[@]}" --grant-item Bojan dagger core/iron,frame/oak > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "a dagger for the one in the town"; }
-    script="$(printf '%s\n' 'wait screen characters' 'click Play'; together "$name" dagger; echo quit)"
+    script="$(printf '%s\n' 'wait screen characters' 'click #roster.play'; together "$name" dagger; echo quit)"
     if page "$tmp/browser-$build.log" "$script" --screenshot "$tmp/browser-$build.png"; then
       ok "$build: a party by the page, its line and a whisper answered, a dagger bought in the trade window, an avatar hired, the party left"
       done_n=$((done_n + 1))
