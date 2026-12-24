@@ -31,6 +31,7 @@ pub(super) struct Actions {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
     pub(super) character: SheetOut,
+    pub(super) journey: MapAction,
 }
 
 impl Default for Actions {
@@ -46,6 +47,7 @@ impl Default for Actions {
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
             character: SheetOut::default(),
+            journey: MapAction::None,
         }
     }
 }
@@ -815,7 +817,8 @@ impl App {
             || self.screens.forge.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
-            || self.screens.character_page.is_some();
+            || self.screens.character_page.is_some()
+            || self.screens.journey.is_some();
         // A free pointer rests on the HUD's cells (the Classic style, a finger): a tip
         // stands beside the one it is on. Under a screen, and with the pointer the
         // game's, the HUD has none.
@@ -830,8 +833,11 @@ impl App {
             .layout
             .as_ref()
             .and_then(|l| l.cells.iter().position(|r| r.contains(cursor)));
+        // (Under the journey's map, a card across the frame, its plates and the names over
+        // the bodies would only stick out at the edges.)
+        let mapped = self.screens.journey.is_some();
         let facts = match &self.online {
-            Some(o) => HudFacts::read(
+            Some(o) if !mapped => HudFacts::read(
                 o,
                 &FrameSeen {
                     manifest: self.content.manifest.as_ref(),
@@ -845,7 +851,7 @@ impl App {
                     hovered,
                 },
             ),
-            None => HudFacts::default(),
+            _ => HudFacts::default(),
         };
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
@@ -883,8 +889,8 @@ impl App {
             &facts,
             vp,
             HudView {
-                tags: &tags,
-                pops: &self.scene.pops,
+                tags: if mapped { &[] } else { &tags },
+                pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,
                 chosen,
@@ -1177,6 +1183,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         self.gm_act(actions.gm);
         self.character_act(actions.character);
+        self.journey_act(actions.journey);
         self.act(answered, actions.menu, actions.said, event_loop);
         self.act(clicked, MenuAction::None, None, event_loop);
     }

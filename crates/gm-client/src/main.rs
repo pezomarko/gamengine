@@ -26,6 +26,7 @@ mod goods;
 mod headless;
 mod hub;
 mod hud;
+mod journey_map;
 mod keys;
 mod marks;
 mod menu;
@@ -46,6 +47,7 @@ mod sound;
 mod stats;
 mod teach;
 mod touch;
+mod trace;
 mod ui;
 #[cfg(target_arch = "wasm32")]
 mod web;

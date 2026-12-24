@@ -54,6 +54,20 @@ struct Frame {
     aim: Option<Vec3>,
 }
 
+/// Walking with nobody to fight (`amble`), a body takes this long to change its way: a
+/// step round somebody, and back once past him, is a bend of the walk and not two corners.
+const AMBLE_SECS: f32 = 0.12;
+/// And looks where it goes to so many degrees: a way that wanders by less turns nobody.
+const LOOKS_ALONG_DEG: f32 = 4.0;
+/// Standing (`stand`), it turns so fast at most, and takes this long over a turn.
+const STAND_TURN_DEG_S: f32 = 240.0;
+const STAND_TURN_SECS: f32 = 0.2;
+
+/// Whoever it is to meet within so many seconds is walked round (`bend`), with this much room
+/// between the two middles (at 33 units they touch).
+const MEETS_SECS: f32 = 0.8;
+const PASSES: f32 = 48.0;
+
 /// A body this near on the way is walked round.
 const ROUND_RADIUS: f32 = 76.0;
 
@@ -63,6 +77,8 @@ pub struct Fighter {
     pub yaw: f32,
     pub pitch: f32,
     pub nav: Navigator,
+    /// The way it ambles, and how hard: what its walk is on the way to (`AMBLE_SECS`).
+    gait: Vec3,
     strafe: f32,
     next_strafe: Tick,
     /// Windups seen: who, and since which tick (the reaction time runs from there).
@@ -123,6 +139,7 @@ impl Fighter {
             yaw,
             pitch: 0.0,
             nav: Navigator::default(),
+            gait: Vec3::ZERO,
             strafe: 1.0,
             next_strafe: 0,
             windups: Vec::new(),
@@ -485,6 +502,123 @@ impl Fighter {
             ..Frame::default()
         };
         (self.finish(s, f), arrived)
+    }
+
+    /// The wish of an amble: the way to `goal` at `pace` of its speed, bent round whoever it
+    /// would walk into. Unlike `walk`, which a fight is balanced on, it minds only a body it
+    /// is about to meet, by both their ways (its neighbour in a squad on the march is not
+    /// in its way), and goes only as far aside as it must by then; and it takes itself for stuck only when it stands (the grid's
+    /// navigator does so whenever the goal is no nearer than before: whoever keeps up with
+    /// somebody walking stepped aside every second).
+    fn bend(&mut self, s: &Senses<'_>, goal: Vec3, arrive: f32, pace: f32) -> Vec3 {
+        let me = s.pos();
+        let steer = self
+            .nav
+            .steer(s.nav, s.world, me, goal, arrive, s.tick, s.hz);
+        if steer.arrived {
+            return Vec3::ZERO;
+        }
+        let dir = (steer.toward - me)
+            .truncate()
+            .extend(0.0)
+            .normalize_or_zero();
+        let right = Vec3::new(dir.y, -dir.x, 0.0);
+        let own = s.sheet.derived.max_speed * pace;
+        let side = self.nav.sidestep(s.tick);
+        if side != 0.0 && s.me.mv.velocity.truncate().length() < own * 0.25 {
+            return (dir * 0.3 + right * side).normalize_or_zero() * pace;
+        }
+        // Whom it meets first within the second, how near they would pass, and on what side.
+        let meets = s
+            .bodies
+            .iter()
+            .filter(|b| b.alive && b.id != s.id && (b.pos.z - me.z).abs() < 64.0)
+            .filter(|b| (b.pos - goal).truncate().length() > arrive.max(48.0))
+            .filter_map(|b| {
+                let to = (b.pos - me).truncate();
+                let closing = (dir * own - b.vel).truncate();
+                let when = to.dot(closing) / closing.length_squared().max(1.0);
+                let past = to - closing * when;
+                let near = (0.0..MEETS_SECS).contains(&when) && past.length() < PASSES;
+                near.then_some((when, b.id, past))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((when, id, past)) = meets else {
+            self.round = None;
+            return dir * pace;
+        };
+        let side = match self.round {
+            Some((of, side, _)) if of == id => side,
+            _ => {
+                let off = if past.dot(right.truncate()) > 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                [off, -off]
+                    .into_iter()
+                    .find(|side| {
+                        let probe = me + right * *side * 44.0 + dir * 28.0;
+                        s.nav.walkable_line(s.world, me, probe)
+                    })
+                    .unwrap_or(off)
+            }
+        };
+        self.round = Some((id, side, s.tick));
+        // As far aside as it lacks room on that side, by the time they meet.
+        let room = -side * past.dot(right.truncate());
+        let aside = ((PASSES - room) / when.max(0.1)).clamp(0.0, own);
+        (dir * own + right * side * aside).normalize_or_zero() * pace
+    }
+
+    /// Walk to `goal` as somebody who follows and does not fight, at `pace` of its speed,
+    /// looking where it goes.
+    pub fn amble(&mut self, s: &Senses<'_>, goal: Vec3, arrive: f32, pace: f32) -> Input {
+        let wish = self.bend(s, goal, arrive, pace.clamp(0.0, 1.0));
+        self.march(s, wish)
+    }
+
+    /// Go the way `wish` says (in the world, length 0..=1) as somebody who does not fight:
+    /// the way changes smoothly and the body turns with it, out of harm's way first.
+    pub fn march(&mut self, s: &Senses<'_>, wish: Vec3) -> Input {
+        self.gait = match self.flee_areas(s) {
+            Some(out) => out,
+            None => {
+                let wish = wish.clamp_length_max(1.0);
+                self.gait + (wish - self.gait) * (1.0 - (-s.dt() / AMBLE_SECS).exp())
+            }
+        };
+        // (On its way round there is a moment without a way to look.)
+        if self.gait.length() > 0.1 {
+            let way = self.gait.y.atan2(self.gait.x).to_degrees();
+            let off = angle_diff(way, self.yaw);
+            let most = TURN_RATE_DEG_S * s.dt();
+            let turn = off.signum() * (off.abs() - LOOKS_ALONG_DEG).max(0.0);
+            self.yaw = (self.yaw + turn.clamp(-most, most)).rem_euclid(360.0);
+        }
+        self.pitch = 0.0;
+        let f = Frame {
+            wish: self.gait,
+            ..Frame::default()
+        };
+        self.finish(s, f)
+    }
+
+    /// Stand at ease, turned toward `yaw` without haste.
+    pub fn stand(&mut self, s: &Senses<'_>, yaw: f32) -> Input {
+        self.gait = Vec3::ZERO;
+        if let Some(out) = self.flee_areas(s) {
+            let f = Frame {
+                wish: out,
+                ..Frame::default()
+            };
+            return self.finish(s, f);
+        }
+        let most = STAND_TURN_DEG_S * s.dt();
+        let turn = angle_diff(yaw, self.yaw) * (s.dt() / STAND_TURN_SECS);
+        self.yaw = (self.yaw + turn.clamp(-most, most)).rem_euclid(360.0);
+        self.pitch = 0.0;
+        self.finish(s, Frame::default())
     }
 
     /// Whether the kit has a ready way to fight at range.

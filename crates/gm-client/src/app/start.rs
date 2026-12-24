@@ -66,6 +66,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
             character_page: None,
+            journey: None,
             ui: UiState::default(),
             ui_input: UiInput::default(),
             ui_script: start.ui_script,
@@ -138,6 +139,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bench_yaw0: sim.yaw,
             last_vp: None,
             facings: HashMap::new(),
+            wish: Vec3::ZERO,
+            course: Default::default(),
         },
         sim,
         online: start.online,

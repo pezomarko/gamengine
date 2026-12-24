@@ -14,6 +14,7 @@ impl App {
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
+            || self.screens.journey.is_some()
             || self.screens.title.is_some()
     }
 
@@ -158,7 +159,7 @@ impl App {
 
     /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
     /// `want` is the zone a door leads to.
-    fn open_ways(&mut self, want: Option<String>) {
+    pub(super) fn open_ways(&mut self, want: Option<String>) {
         if let Some((hub, session, _)) = self.owner() {
             self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
             self.release_keys();
@@ -442,6 +443,16 @@ impl App {
             }
             return;
         }
+        // The map's key puts it away again, and opens it from the character's windows.
+        let mapped =
+            inventory || self.screens.character_page.is_some() || self.screens.journey.is_some();
+        if key == Key::Journey && mapped && self.screens.menu.is_none() {
+            match self.screens.journey.take() {
+                Some(_) => {}
+                None => self.open_journey_map(None),
+            }
+            return;
+        }
         if self.capturing() {
             self.screens.ui_input.keys.push(key);
             return;
@@ -465,6 +476,7 @@ impl App {
             Key::Equipment => self.open_equipment(),
             Key::Sheet => self.open_sheet(),
             Key::People => self.open_people(),
+            Key::Journey => self.open_journey_map(None),
             Key::Use => self.open_use(),
             #[cfg(not(target_arch = "wasm32"))]
             Key::Gm => self.open_gm(),
@@ -1088,6 +1100,9 @@ impl App {
                 .character_page
                 .as_ref()
                 .map_or("", |p| p.name()),
+            _ if self.screens.journey.is_some() => {
+                self.screens.journey.as_ref().map_or("", |m| m.name())
+            }
             _ if self.screens.chat.open => "chat",
             _ => "game",
         }
@@ -1126,6 +1141,7 @@ impl App {
             self.screens.smithy = None;
             self.screens.forge = None;
             self.screens.people = None;
+            self.screens.journey = None;
             self.screens.close_gm();
         }
         let me = self.opts.name.clone();
@@ -1133,6 +1149,7 @@ impl App {
         self.smithy_screen(ui, actions);
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
+        self.journey_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
         self.notice_lanes(ui);
     }
@@ -1148,6 +1165,10 @@ impl App {
         ui: &Ui<'_, C>,
         room: ui::Rect,
     ) -> Option<Option<ui::Rect>> {
+        // (The journey's map is a card across the frame: nothing of the log is in sight.)
+        if screens.journey.is_some() {
+            return Some(None);
+        }
         if screens.character_page.is_none() || screens.chat.open {
             return None;
         }
@@ -1197,7 +1218,8 @@ impl App {
             || self.screens.forge.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
-            || self.screens.character_page.is_some();
+            || self.screens.character_page.is_some()
+            || self.screens.journey.is_some();
         let playing = self.in_zone();
         let prompt = (playing && !covered)
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))

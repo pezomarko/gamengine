@@ -1,3 +1,4 @@
+use super::facing::Facing;
 use super::*;
 use crate::notice::{Banner, Tone};
 use gm_words::{W, find, say, w};
@@ -18,6 +19,8 @@ pub(crate) struct Online {
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
+    /// The zone's tick the others are shown at (PROTOCOL.md 7.3).
+    pub(super) shown: gm_net::client::Shown,
     pub(super) rate: TickRate,
     /// Everyone in the zone: name, team, avatar model.
     pub(super) names: HashMap<u32, (String, u8, Option<ModelId>)>,
@@ -264,6 +267,7 @@ pub(super) fn online(
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
+        shown: Default::default(),
         rate: TickRate::COMBAT,
         names: HashMap::new(),
         bodies: HashMap::new(),
@@ -324,6 +328,10 @@ struct Seen {
     centre: Vec3,
     eye: Vec3,
     camera: Vec3,
+    /// The render tick, and the whole one it has reached: a sample's state takes effect at
+    /// its own tick, for the picture and for the sound alike, and a single holds a whole
+    /// tick for days where it has no room left for its parts.
+    at: f64,
     t: f32,
     others: Vec<gm_net::client::RenderEntity>,
     my_team: u8,
@@ -639,7 +647,7 @@ impl App {
         o.prev_origin = c.mover.mv.origin;
         o.curr_origin = c.mover.mv.origin;
         (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
-        self.view.facings.insert(OWN, yaw);
+        self.view.facings.insert(OWN, Facing::placed(yaw));
         log::info!("placed facing {yaw:.0}");
     }
 
@@ -856,7 +864,10 @@ impl App {
         };
         if let Some(c) = &mut o.client {
             match c.on_snapshot(&self.bsp, bytes) {
-                Ok(()) => o.last_snapshot = Instant::now(),
+                Ok(()) => {
+                    o.last_snapshot = Instant::now();
+                    crate::trace::came(c.snapshots().back());
+                }
                 Err(e) => log::debug!("snapshot dropped: {e}"),
             }
         }
@@ -1863,6 +1874,8 @@ impl App {
                     o.kit_note = Some(note);
                 }
             }
+            let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
+            self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
@@ -1954,7 +1967,10 @@ impl App {
         let c = o.client.as_mut().expect("predicted");
         let dt = predicted.dt;
         let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
-        let t = c.render_tick(extra);
+        let t = o
+            .shown
+            .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
+        crate::trace::frame(frame_dt, t);
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
@@ -2021,7 +2037,8 @@ impl App {
             centre,
             eye,
             camera,
-            t,
+            at: t,
+            t: t.floor() as f32,
             others,
             my_team,
             viewport,
@@ -2291,15 +2308,17 @@ impl App {
                 (camera, taller),
             );
         }
-        let yaw = facing(
-            self.view.facings.get(&e.id).copied(),
-            e.yaw,
-            e.vel,
-            e.anim,
-            e.flags & gm_net::snapshot::flags::RPG != 0,
-            frame_dt,
-        );
-        self.view.facings.insert(e.id, yaw);
+        let free = e.flags & gm_net::snapshot::flags::RPG != 0;
+        let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
+        let travel = travel.unwrap_or(e.vel);
+        let facing = self
+            .view
+            .facings
+            .entry(e.id)
+            .or_insert_with(|| Facing::first(e.yaw, travel, e.anim, free));
+        let stance = facing.stance(e.anim, travel, frame_dt);
+        let yaw = facing.turn(e.yaw, travel, stance, free, frame_dt);
+        crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
@@ -2311,8 +2330,8 @@ impl App {
             wearer.as_deref(),
             frame,
         );
-        let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
-        if anim != e.anim
+        let anim = Self::npc_anim(o, clock_now, e.id, stance);
+        if anim != stance
             && let Some(a) = self.active.as_mut()
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
@@ -2484,7 +2503,7 @@ impl App {
             yaw: yaw.to_radians(),
         };
         self.sound.end_frame(frame_dt, listener);
-        c.prune(seen.t);
+        c.prune(seen.at);
     }
 
     /// The market: every stall with its keeper, who never moves and costs no snapshot.
@@ -2938,16 +2957,23 @@ impl App {
         let build = &c.sheet.build;
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
-        let yaw = facing(
-            self.view.facings.get(&OWN).copied(),
-            look,
-            c.mover.mv.velocity,
-            own_anim,
-            rpg && !locked,
-            frame_dt,
-        );
-        self.view.facings.insert(OWN, yaw);
+        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        // (In the air it goes where it jumped, whatever is held.)
+        let wish = if c.mover.mv.on_ground {
+            self.view.wish
+        } else {
+            Vec3::ZERO
+        };
+        let velocity = c.mover.mv.velocity;
+        let travel = self.view.course.travel(wish, velocity, frame_dt);
+        let facing = self
+            .view
+            .facings
+            .entry(OWN)
+            .or_insert_with(|| Facing::first(look, travel, own_anim, free));
+        let stance = facing.stance(own_anim, travel, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
+        crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -2961,7 +2987,7 @@ impl App {
             origin: seen.centre,
             yaw,
             pitch: self.sim.pitch,
-            anim: own_anim,
+            anim: stance,
             body: build.body,
             named: None,
             // The own body squats from the first frame of a crouch under way, as its eye
@@ -3036,6 +3062,19 @@ impl App {
         {
             o.bar = cells.to_vec();
         }
+    }
+}
+
+/// Who a body is in a trace: its name, or what it is and whose.
+fn trace_name(o: &Online, id: u32) -> String {
+    match o.kinds.get(&id) {
+        Some(BodyKind::Creature { def }) => o
+            .pack
+            .as_ref()
+            .and_then(|p| p.creatures.get(*def as usize))
+            .map_or_else(|| format!("creature {def}"), |c| c.key.clone()),
+        Some(BodyKind::Companion { .. }) => format!("companion {}", name_of(o, id)),
+        _ => name_of(o, id),
     }
 }
 
