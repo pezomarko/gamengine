@@ -353,8 +353,8 @@ def target_nodes(o, image):
 
 
 def emit(o, what):
-    """Every material's surface becomes an emission of its base colour (`what` = colour)
-    or of its alpha: a bake of EMIT is then exactly that, unlit."""
+    """Every material's surface becomes an emission of its base colour (`what` = colour),
+    of white, or of its alpha: a bake of EMIT is then exactly that, unlit."""
     for mat in o.data.materials:
         nt, bsdf, src, const, asrc, aconst = colour_source(mat)
         em = nt.nodes.get('bake_emit') or nt.nodes.new('ShaderNodeEmission')
@@ -366,6 +366,8 @@ def emit(o, what):
                 nt.links.new(src, em.inputs['Color'])
             else:
                 em.inputs['Color'].default_value = const
+        elif what == 'white':
+            em.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
         elif asrc is not None:
             nt.links.new(asrc, em.inputs['Color'])
         else:
@@ -399,6 +401,30 @@ def to_linear(c):
 
 def to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0.0), 1.0 / 2.4) - 0.055)
+
+
+def spread(rgb, have):
+    """`rgb` with every texel `have` does not hold filled from the nearest that it does:
+    a ring at a time, each new texel the mean of its neighbours already filled."""
+    rgb, have = rgb.copy(), have.copy()
+    while not have.all():
+        total = np.zeros_like(rgb)
+        count = np.zeros(have.shape)
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.roll(have, step, axis=axis)
+            colour = np.roll(rgb, step, axis=axis)
+            # No wrapping round the atlas's edge.
+            edge = [slice(None), slice(None)]
+            edge[axis] = 0 if step == 1 else -1
+            near[tuple(edge)] = False
+            total += np.where(near[:, :, None], colour, 0.0)
+            count += near
+        new = ~have & (count > 0)
+        if not new.any():
+            break
+        rgb[new] = total[new] / count[new][:, None]
+        have |= new
+    return rgb
 
 
 def png(rgba, alpha):
@@ -438,11 +464,29 @@ def atlas(scene, o, model, shared):
     for r in shared.values():
         x0, y0, x1, y1 = [int(round(c * side)) for c in r]
         shade[y0:y1, x0:x1] = 1.0
-    rgb = rgb * shade[:, :, None]
-    # What no face covers takes the mean of what is covered: the mip chain then never pulls
-    # black into an island's edge.
-    mean = rgb[covered].mean(axis=0) if covered.any() else np.zeros(3)
-    rgb[~covered] = mean
+    if model.get('fill') == 'near':
+        # A model of thin limbs has faces smaller than a texel. The bake leaves what it
+        # did not reach black, and a texel it reached in part dark by the part it missed:
+        # a bake of white says how much of each texel was reached, the colour and the
+        # occlusion are divided by it, and what was reached less than half takes the
+        # colour of the nearest texel that was.
+        emit(o, 'white')
+        cover = bake(scene, o, 'cover', side, 'Non-Color', COLOUR_SAMPLES, margin)[:, :, 0]
+        cover = np.clip(cover.astype(np.float64), 0.0, 1.0)
+        whole = cover >= 0.5
+        part = np.where(whole, cover, 1.0)
+        rgb = rgb / part[:, :, None]
+        shade = 1.0 - k + k * np.clip(ao.astype(np.float64) / part, 0.0, 1.0)
+        rgb = spread(rgb * shade[:, :, None], whole)
+    else:
+        rgb = rgb * shade[:, :, None]
+        # (Meant: what no face covers takes the mean of what is covered. The bake leaves
+        # alpha 1 everywhere, so nothing is "not covered" and those texels stay black: under
+        # the bake's margin of side/32 texels that is seen only where a face is smaller
+        # than a texel. Kept as it is so that the models baked this way keep their bytes;
+        # a new model says `fill='near'`.)
+        mean = rgb[covered].mean(axis=0) if covered.any() else np.zeros(3)
+        rgb[~covered] = mean
     out = np.empty((side, side, 4), dtype=np.uint8)
     out[:, :, :3] = np.clip(np.rint(to_srgb(rgb) * 255.0), 0, 255).astype(np.uint8)
     out[:, :, 3] = 255

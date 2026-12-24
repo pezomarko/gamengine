@@ -1921,11 +1921,11 @@ title_not = "{stage}: not yet"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
-your_share = "Your share of the damage: {pct}"
+your_share = "Your part of your party's work: {pct}"
 last_blow = "The last blow was yours."
 counted = "It counts: you did your part."
 not_counted = "It does not count yet: your squad did the work."
-not_counted_how = "Deal a quarter of the damage, or land the last blow."
+not_counted_how = "Do at least {need} of your party's work, or land the last blow."
 details = "Details"
 detail_damage = "Damage dealt by you: {pct}"
 detail_blows = "Of the enemy's blows, aimed at you: {pct}"
@@ -1945,6 +1945,7 @@ damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
 healing = "You did {have} of the healing. The trial asks for {need}."
 command = "{have} of the squad's damage came under your orders. The trial asks for {need}."
+own = "You did {have} of your party's work. It takes {need}, or the last blow."
 
 # ---------- loot (online.rs:804-814: "loot (warden): core/iron, frame/ash, catalyst/basalt, 30 silver") ----------
 [loot]
@@ -2084,6 +2085,13 @@ connecting = "Connecting..."
 entering = "Entering {the}..."
 waiting = "Waiting for {the}..."
 cancel = "Cancel"
+# the title and the two tabs (mockup 01; front/login.rs)
+pitch = "Three ways to fight. One world."
+pitch_more = "Pick a body, try every weapon and style in the Yard, go down under the town, and wake the power in your weapon."
+asking = "Asking the game server..."
+way_in = "Looking for a way in..."
+leaving = "Your character is still leaving its last place..."
+on_its_way = "On the way..."
 
 # login and account errors (front.rs:170-185 `words`, 773-777; HubError's Display, protocol.rs:1201-1215)
 [ui.login_error]
@@ -2104,6 +2112,8 @@ no_place_open = "Nowhere is open to enter right now. Try again in a moment."
 still_leaving = "Your character is still leaving its last place. Try again in a moment."
 place_full = "{place} is full. Try again in a moment."
 place_locked = "{place} is locked: {reason}"
+locked_until = "That place is still locked to this character. It opens after {stage}."
+locked = "That place is locked to this character."
 no_such_character = "That character no longer exists."
 offline_only = "No game server is set up, so only the offline walk works here."
 
@@ -2138,6 +2148,16 @@ played_new = "New"
 state_unbound = "Unbound"
 state_bound = "Bound"
 room = "An account holds ten characters."
+# the roster's card and its panel (front/roster.rs)
+asking = "Asking for your characters..."
+what = "{body}, {style}"
+stage = "Stage {n} of {max}: {stage}"
+walked = "The journey is walked."
+here = "Last seen in {the}."
+in_hand = "In hand: {item}."
+in_hands = "In hand: {a} and {b}."
+empty_handed = "Empty-handed."
+journey = "The journey"
 
 # ---------- creation, step 1: who are you? (front.rs:900-976; showcase.rs:118-160, 345-490) ----------
 [ui.create_body]
@@ -2148,6 +2168,17 @@ back = "Back"
 prev_body = "Previous"
 next_body = "Next"
 for_good = "The body and the name are for good."
+# the card on paper and the panel on wood (mockup 02; front/create.rs)
+waiting = "Asking for the bodies..."
+starts = "You start with"
+element = "Suggested element: {element}"
+element_none = "No element to begin with"
+element_free = "You can change it until the Rite."
+element_take = "You can take one until the Rite."
+made_of = "What you are made of"
+levels = ["Weak", "Low", "Fair", "Good", "Great"]
+points_note = "This is the body itself. Thirty more points are spread over it for you; those you may move until the Rite."
+fights = "How you fight best"
 
 # ---------- creation, step 2: how do you play? (character.rs:145: "mode" / action rpg fps) ----------
 [ui.create_style]
@@ -2155,6 +2186,18 @@ title = "How do you play?"
 note = "You can change this until the Rite."
 next = "Next"
 back = "Back"
+# the three cards (mockup 03; front/style.rs): what the hands do, a row a line, beside its
+# key caps (the caps are the action map's, never written here)
+rows_action = ["Look and aim", "Attack, second move", "Guard, dodge", "Your skills"]
+rows_rpg = ["Walk there, or pick a target", "Attack, second move, guard", "Your skills", "Turn and zoom the camera"]
+rows_fps = ["Aim", "Fire, look down the sights", "Long gun, pistol, knife", "Your skills"]
+suggested = "Suggested for this body"
+in_hand = "In hand: {item}."
+in_hands = "In hand: {a} and {b}."
+gun_too = "In your inventory: {item} and {list}."
+gun_instead = "These hands take only what shoots: your {item} waits in your inventory, with {list}."
+touch = "Best with a mouse and a keyboard."
+not_sure = "Not sure? Take any. In the Yard you can switch as often as you like, until the Rite."
 
 # ---------- creation, step 3: the name (front.rs:934-944, 1074-1089) ----------
 [ui.create_name]
@@ -2166,6 +2209,14 @@ back = "Back"
 for_good = "The name is for good."
 summary = "{body}, {style}"
 starts = "You start with {item}, {body_skill} and {coin}."
+# the window (mockup 04; front/name.rs)
+step = "Your name"
+free = "{name} is free."
+checking = "Checking..."
+type_first = "Type a name first."
+begin_as = "You begin as"
+arrive = "You arrive at the Yard with"
+stack = "{item} ×{n}"
 
 # name errors (gm-hub-proto names.rs character_name: the hub's words today)
 [ui.name_error]
@@ -2356,6 +2407,10 @@ back = "Back"
 size_small = "Small"
 size_medium = "Medium"
 size_large = "Large"
+world_detail = "World detail (from the next place)"   # how fine the maps' surfaces are drawn (CONTENT.md 15.2)
+detail_auto = "Fits the device"
+detail_low = "Low"
+detail_high = "High"
 lowest = "This is as low as it goes."
 highest = "This is as high as it goes."
 

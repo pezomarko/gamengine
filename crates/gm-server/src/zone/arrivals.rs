@@ -233,6 +233,7 @@ impl Run {
                 essence: reading.essence.clone(),
                 locked: reading.locked,
                 journey: reading.journey.clone(),
+                arrival_reported: false,
                 rounds: Vec::new(),
                 build_seq: h.build_seq,
                 character: h.character,

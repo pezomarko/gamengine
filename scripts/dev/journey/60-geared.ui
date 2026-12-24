@@ -6,11 +6,11 @@ step log in
 wait screen login
 field #login.account
 type {EMAIL}
-field password
+field #login.password
 type {PASSWORD}
-click "Log in"
+click #login.submit
 wait screen characters
-click Play
+click #roster.play
 wait screen game
 expect "Town · Esc"
 
