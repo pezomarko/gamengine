@@ -7,6 +7,7 @@ beside = "crate"
 
 [[piece]]
 key = "coin_gold"
+shape_seed = 2
 height = 0.12
 pose = "standing upright, its face to the viewer"
 motif = "one very thick big gold coin with a raised rim and a crown on its face."

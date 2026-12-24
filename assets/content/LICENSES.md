@@ -206,6 +206,18 @@ and Tripo AI; code and weights under the MIT licence); and that mesh cleaned, de
 repainted and written by `scripts/art/blender-gen3d.py`. No third party's model, texture
 or picture is in them. All are this project's, CC-BY-SA 4.0 with the content.
 
+## The library of generated pieces (`assets/gen3d/library/`)
+
+A shelf to choose from: nothing in the game reads it (CONTENT.md 7.9). Every `<key>.glb` and
+the small picture beside it (`<key>.jpg`) is from its row of its family's `pieces.toml`, made
+for this project on 2026-12-24 and 25: the picture painted from the row's words by FLUX.2
+[klein] 4B (Black Forest Labs; weights and code Apache-2.0) with the Qwen3-4B text encoder
+(Apache-2.0), run by stable-diffusion.cpp (MIT); the shape made from the picture by TripoSG
+(VAST-AI-Research; code and weights MIT, its DINOv2 eye Apache-2.0); the mesh, the atlas and
+the paint by `scripts/art/gen3d/pc/model.py`. No third party's model, texture or picture is in
+them, and no part of a generator is in this repository. All are this project's, CC-BY-SA 4.0
+with the content.
+
 ## The world's tiles (`assets/textures/src/`)
 
 The pictures the maps' faces wear (CONTENT.md 15): each a 512×512 PNG made by

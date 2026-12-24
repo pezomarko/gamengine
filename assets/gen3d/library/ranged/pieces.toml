@@ -10,7 +10,7 @@ grip = 0.5
 key = "bow_ash"
 height = 1.3
 pose = "standing upright, seen flat from the side"
-motif = "an archer's longbow of pale ash wood: a tall gently curved thick wooden limb with a leather-wrapped grip in its middle and dark horn tips, a straight thick white bowstring from tip to tip."
+motif = "a chunky fantasy bow of pale ash wood bent deeply into a half circle like a big capital letter D: very thick limbs, a leather-wrapped grip in the middle, dark horn tips, a straight thick white string from tip to tip."
 
 [[piece]]
 key = "bow_yew"
@@ -21,19 +21,19 @@ change = "of deep red-brown yew wood with green leather at the grip and golden t
 key = "bow_whalebone"
 height = 1.3
 pose = "standing upright, seen flat from the side"
-motif = "an archer's recurve bow of ivory-white whalebone: tall thick limbs whose tips curl forward, bound with blue cord, a dark leather grip in the middle, a straight thick white bowstring from tip to tip."
+motif = "a chunky fantasy bow of ivory-white whalebone bent deeply into a half circle like a big capital letter D: very thick limbs bound with blue cord, tips that curl outwards, a dark leather grip in the middle, a straight thick white string from tip to tip."
 
 [[piece]]
 key = "bow_elven"
 height = 1.4
 pose = "standing upright, seen flat from the side"
-motif = "an elven archer's bow: tall thick graceful double-curved limbs of silver-green wood carved with golden leaves, a white leather grip with a green gem, a straight thick golden bowstring from tip to tip."
+motif = "a chunky elven bow bent deeply into a half circle like a big capital letter D: very thick double-curved limbs of silver-green wood carved with golden leaves, a white leather grip with a green gem, a straight thick golden string from tip to tip."
 
 [[piece]]
 key = "bow_dragon"
 height = 1.4
 pose = "standing upright, seen flat from the side"
-motif = "a dragon archer's bow: two tall thick curved dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, a straight thick red bowstring from tip to tip."
+motif = "a chunky dragon bow bent deeply into a half circle like a big capital letter D: two very thick curved dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, a straight thick red string from tip to tip."
 
 [[piece]]
 key = "crossbow_oak"

@@ -35,6 +35,36 @@ def ground_of(rgb):
     return np.stack([xs / w, ys / h, np.ones((h, w))], -1) @ fit
 
 
+def with_shadow(rgb, ground):
+    """The ground and the shadow the painter laid on it though it was told not to: a flat, wide
+    patch of the ground's own hue, a little darker, even all over, at the very foot of the
+    thing. Stone and steel are of that hue too, but never so even nor so light."""
+    if not ground.any():
+        return ground
+    h, w = ground.shape
+    mid = np.median(rgb[ground], axis=0)
+    soft = ndimage.gaussian_filter(rgb, (0.7, 0.7, 0))
+    grey = soft.mean(axis=2)
+    light = grey / mid.mean()
+    hue = np.abs(soft / np.maximum(soft.mean(axis=2, keepdims=True), 1) - mid / mid.mean()).max(axis=2)
+    step = np.hypot(ndimage.sobel(grey, 0), ndimage.sobel(grey, 1)) / 8
+    label, n = ndimage.label((hue < 0.025) & (light > 0.72) & (light < 0.985) & (step < 3) & ~ground)
+    foot = np.nonzero(~ground)[0].max()
+    out = ground.copy()
+    near = ndimage.binary_dilation(ground, iterations=5)
+    for i in range(1, n + 1):
+        patch = label == i
+        if patch.sum() < 0.0015 * h * w:
+            continue
+        ys, xs = np.nonzero(patch)
+        tall, wide = ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+        if ys.max() < foot - 0.05 * h or wide < 1.3 * tall or grey[patch].std() > 5 or not (patch & near).any():
+            continue
+        # With the soft rim round it, as far as that is of the hue and no darker.
+        out |= ndimage.binary_dilation(patch, iterations=5) & (hue < 0.05) & (light > 0.7) & (light < 1.03)
+    return out
+
+
 def outline(img, tolerance=16):
     """The mask of the object, and what is wrong with it."""
     rgb = np.asarray(img.convert("RGB")).astype(np.float64)
@@ -43,6 +73,7 @@ def outline(img, tolerance=16):
     label, _ = ndimage.label(off <= tolerance)
     border = np.unique(np.concatenate([label[0], label[-1], label[:, 0], label[:, -1]]))
     ground = np.isin(label, border[border > 0])
+    ground = with_shadow(rgb, ground)
     # Enclosed ground: plainly the ground's own colour, flat, and not a speck.
     tight, m = ndimage.label((off <= 7) & ~ground)
     if m:

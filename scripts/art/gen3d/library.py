@@ -44,8 +44,8 @@ REPAINT = (
 FAMILY = {"kind": "scenery", "triangles": 1200, "steps": 20, "tokens": 1024, "smooth": 40}
 # What a piece has of its own, its base's or its family's, in that order.
 KNOWN = {"key", "of", "motif", "change", "height", "pose", "kind", "beside", "grip", "girth", "triangles", "seed", "shape_seed", "steps",
-         "tokens", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "note", "grade"}
-SHAPING = ("height", "kind", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back")
+         "tokens", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "shaft", "neck", "note", "grade"}
+SHAPING = ("height", "kind", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back", "shaft", "neck")
 
 
 def families():

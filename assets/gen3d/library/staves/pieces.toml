@@ -5,7 +5,8 @@ kind = "prop"
 triangles = 900
 beside = "staff"
 grip = 0.38
-pose = "standing upright and very tall and slender like a wizard's walking staff, its small head at the top, its shaft seven times as long as its head, seen from the front"
+pose = "standing upright, its head at the top, seen from the front, a short stout version with a very thick straight shaft only three times as long as its head"
+shaft = 0.07
 
 [[piece]]
 key = "staff_oak"
@@ -74,6 +75,7 @@ motif = "an elven staff: a thick smooth pale birch shaft, its top divided into t
 
 [[piece]]
 key = "wand_oak"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
@@ -81,6 +83,7 @@ motif = "a short wizard's wand: a thick smooth brown wooden stick, thicker at th
 
 [[piece]]
 key = "wand_ember"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -88,6 +91,7 @@ motif = "a short fire wand: a thick black wooden stick with copper rings, a big 
 
 [[piece]]
 key = "wand_rime"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -95,6 +99,7 @@ motif = "a short frost wand: a thick white wooden stick with silver rings, a big
 
 [[piece]]
 key = "wand_thunder"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -102,6 +107,7 @@ motif = "a short storm wand: a thick dark blue stick with golden rings, a big go
 
 [[piece]]
 key = "wand_umbra"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -109,6 +115,7 @@ motif = "a short dark wand: a thick twisted black stick, a small horned skull wi
 
 [[piece]]
 key = "wand_star"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -116,6 +123,7 @@ motif = "a fairy's wand: a thick white stick with a pink ribbon, a big chunky go
 
 [[piece]]
 key = "wand_nature"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
@@ -123,6 +131,7 @@ motif = "a short druid's wand: a thick knotty brown twig with a green vine wound
 
 [[piece]]
 key = "wand_bone"
+shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
