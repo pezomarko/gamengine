@@ -9,7 +9,6 @@ use gm_words::find;
 
 use super::stage::{self, Arrival};
 use super::*;
-use crate::ui::Ground;
 
 /// The five attributes in the order they are read, by their keys in the words table.
 const ATTRIBUTES: [&str; 5] = ["str", "agi", "con", "int", "spr"];
@@ -92,11 +91,11 @@ impl Front {
         let at = Rect::new(row.x, row.y + (side - bh) * 0.5, bw, bh);
         let leave = ui.button(back_id, at, back) || (!empty && ui.key(Key::Escape));
         let next = w(W::UiCreateBodyNext);
-        let (lw, lh) = (ui.measure(Style::Text, next) + 56.0 * s, 24.0 * s);
+        let (lw, lh) = (stage::lead_width(ui, next), stage::LEAD_H * s);
         let at = Rect::new(row.x + row.w - lw, row.y + (side - lh) * 0.5, lw, lh);
         let off = self.draft.is_none().then_some(w(W::UiCreateBodyWaiting));
         ui.focus_default(&id!("create.next"));
-        let mut go = stage::lead(ui, id!("create.next"), at, next, off);
+        let mut go = ui.button_lead(&id!("create.next"), at, next, off);
         // Enter that no button took is the screen's own: Next. The arrows go from body
         // to body, round the ends.
         go |= off.is_none() && ui.key(Key::Enter);
@@ -215,7 +214,7 @@ fn body_words<C: Canvas>(
     ui.text(head, Ink::Bone, r.x, y, &body.name);
     y += ui.line_of(head) + 2.0 * s;
     y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
-    stage::rule(ui, r, y, Ground::Paper);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
     y += ui.line_of(Style::Head) + 2.0 * s;
@@ -238,7 +237,7 @@ fn body_words<C: Canvas>(
         y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line);
     }
     y += 1.0 * s;
-    stage::rule(ui, r, y, Ground::Paper);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     let (icon, name, line) = match body.element {
         Some(e) => {
@@ -335,7 +334,7 @@ fn made_of_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, body: &BodyDef, detail:
         y += high + 2.0 * s;
     }
     y += 2.0 * s;
-    stage::rule(ui, r, y, Ground::Wood);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     y += stage::para(
         ui,
@@ -344,7 +343,7 @@ fn made_of_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, body: &BodyDef, detail:
         Rect { y, ..r },
         w(W::UiCreateBodyPointsNote),
     ) + 3.0 * s;
-    stage::rule(ui, r, y, Ground::Wood);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyFights));
     y += ui.line_of(Style::Head) + 2.0 * s;

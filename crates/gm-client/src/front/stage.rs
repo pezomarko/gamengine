@@ -11,7 +11,7 @@ use gm_hub_proto::protocol::PLACES;
 use gm_model::manifest::Manifest;
 use gm_words::{W, find, say, w};
 
-use crate::ui::{self, Canvas, Ground, IconState, Id, Ink, Rect, Seen, SeenKind, Style, Ui};
+use crate::ui::{Canvas, IconState, Ink, Rect, Style, Ui};
 
 /// The frame's margin and the gap between its parts, in dots.
 pub const MARGIN: f32 = 8.0;
@@ -150,28 +150,17 @@ pub fn body<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect) {
     );
 }
 
-/// The button that leads on (Log in, Next, Begin, Play): one a screen. Off for a reason,
-/// it says the reason. (The kit has no lead button yet: `progress/toolkit-asks.md`,
-/// 2026-12-24. When it has, this is the one line to change.)
-pub fn lead<C: Canvas>(
-    ui: &mut Ui<'_, C>,
-    id: Id,
-    r: Rect,
-    words: &str,
-    off: Option<&str>,
-) -> bool {
-    ui.button_or(id, r, words, off)
+/// The height of the button that leads on (Log in, Next, Begin, Play), in dots, and how
+/// wide its words ask it to be.
+pub const LEAD_H: f32 = 30.0;
+pub fn lead_width<C: Canvas>(ui: &Ui<'_, C>, words: &str) -> f32 {
+    ui.measure(Style::Head, words) + 48.0 * ui.scale
 }
 
-/// A paragraph in a style and an ink, wrapped at words into the width of `r`; returns its
-/// height. (The kit's own paragraph takes a colour: `progress/toolkit-asks.md`.)
+/// A paragraph in a style and an ink, wrapped at words into the width of `r` and as tall
+/// as it needs; returns its height.
 pub fn para<C: Canvas>(ui: &mut Ui<'_, C>, style: Style, ink: Ink, r: Rect, text: &str) -> f32 {
-    let line = ui.line_of(style);
-    let lines = ui::wrap_measured(text, r.w, |t| ui.measure(style, t));
-    for (i, l) in lines.iter().enumerate() {
-        ui.text(style, ink, r.x, r.y + i as f32 * line, l);
-    }
-    lines.len() as f32 * line
+    ui.words(style, ink, Rect { h: 0.0, ..r }, text)
 }
 
 /// A line of text in the middle of `r`'s width, at its top.
@@ -181,14 +170,8 @@ pub fn centred<C: Canvas>(ui: &mut Ui<'_, C>, style: Style, ink: Ink, r: Rect, t
 }
 
 /// A hairline across `r`'s width at `y`, in the colour of the ground's own lines.
-pub fn rule<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, y: f32, ground: Ground) {
-    let color = match ground {
-        Ground::Paper => [0.47, 0.38, 0.22, 0.6],
-        Ground::Wood => ui::EDGE,
-    };
-    ui.canvas.layer(ui::LAYER_PLATES);
-    ui.canvas.rect(r.x, y.round(), r.w, ui.scale, color);
-    ui.canvas.layer(ui::LAYER_INK);
+pub fn rule<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, y: f32) {
+    ui.rule(Rect::new(r.x, y.round(), r.w, ui.scale));
 }
 
 /// A picture with a name beside it and, where there is room, a line under the name:
@@ -218,7 +201,7 @@ pub fn thing<C: Canvas>(
     used.max(side) + 3.0 * s
 }
 
-/// The steps of creation across the strip at the top, on a plate: done, here, to come.
+/// The steps of creation in the middle of the strip at the top: done, here, to come.
 pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
     let s = ui.scale;
     let words = [
@@ -226,75 +209,17 @@ pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
         w(W::UiCreateStyleTitle),
         w(W::UiCreateNameStep),
     ];
-    let (chip, gap, link) = (16.0 * s, 6.0 * s, 22.0 * s);
-    let widths: Vec<f32> = words.iter().map(|t| ui.measure(Style::Text, t)).collect();
-    let total: f32 =
-        widths.iter().map(|tw| chip + gap + tw).sum::<f32>() + 2.0 * (link + 2.0 * gap);
-    let plate = Rect::new(
-        (top.x + (top.w - total) * 0.5 - 8.0 * s).round(),
-        top.y,
-        total + 16.0 * s,
-        top.h,
-    );
-    ui.plate(plate);
-    let mut x = plate.x + 8.0 * s;
-    let cy = plate.y + (plate.h - chip) * 0.5;
-    let ty = plate.y + (plate.h - ui.line_of(Style::Text)) * 0.5 + 2.0 * s;
-    for (i, text) in words.iter().enumerate() {
-        let r = Rect::new(x.round(), cy.round(), chip, chip);
-        step_chip(ui, r, i, at);
-        x += chip + gap;
-        let ink = if i == at { Ink::Bone } else { Ink::Dim };
-        x += ui.text(Style::Text, ink, x.round(), ty.round(), text);
-        if i + 1 < words.len() {
-            let y = plate.y + plate.h * 0.5;
-            rule(ui, Rect::new(x + gap, y, link, s), y, Ground::Wood);
-            x += link + 2.0 * gap;
-        }
-    }
-}
-
-/// One step's chip: its number, lit when it is the one being taken, ticked when it is done.
-fn step_chip<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, i: usize, at: usize) {
-    let s = ui.scale;
-    let (piece, flat, ground) = match i.cmp(&at) {
-        std::cmp::Ordering::Less => ("step_done", ui::WELL, Ground::Wood),
-        std::cmp::Ordering::Equal => ("step_on", ui::FOCUS, Ground::Paper),
-        std::cmp::Ordering::Greater => ("step", ui::WELL, Ground::Wood),
-    };
-    ui.canvas.layer(ui::LAYER_PLATES);
-    if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
-        ui.canvas.rect(r.x, r.y, r.w, r.h, flat);
-    }
-    ui.canvas.layer(ui::LAYER_INK);
-    let done = i < at;
-    let mark = Rect::new(r.x + 2.0 * s, r.y + 2.0 * s, 12.0 * s, 12.0 * s);
-    if done
-        && ui
-            .canvas
-            .image(mark.x, mark.y, mark.w, mark.h, "mark_done", [1.0; 4])
-    {
-        ui.saw(Seen {
-            kind: SeenKind::Image,
-            text: "mark_done".into(),
-            rect: mark,
-            ..Seen::default()
-        });
-        return;
-    }
-    // The number stands on its chip: the lit one is gold, and carries ink.
-    let was = ui.set_ground(ground);
-    let n = (i + 1).to_string();
-    let tw = ui.measure(Style::Small, &n);
-    let ink = if i == at { Ink::Bone } else { Ink::Dim };
-    ui.text(
-        Style::Small,
-        ink,
-        (r.x + (r.w - tw) * 0.5).round(),
-        r.y + 4.0 * s,
-        &n,
-    );
-    ui.set_ground(was);
+    // As wide as the three ask (the kit's own measure: a number, the words, six dots
+    // each side), where the strip has the room.
+    let need: f32 = words
+        .iter()
+        .enumerate()
+        .map(|(i, t)| ui.measure(Style::Text, &format!("{} {t}", i + 1)) + 12.0 * s)
+        .sum::<f32>()
+        + 2.0 * 2.0 * s;
+    let wide = need.min(top.w);
+    let at_rect = Rect::new((top.x + (top.w - wide) * 0.5).round(), top.y, wide, top.h);
+    ui.steps(&crate::id!("create.steps"), at_rect, &words, at);
 }
 
 /// How many of five pips a body's floor lights (leads/ui.md 3.3): 3 is one, 4 two, 5 and

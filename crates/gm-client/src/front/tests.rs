@@ -166,12 +166,7 @@ thread_local! {
             "/../../assets/built/content/manifest.gmc"
         );
         let bytes = std::fs::read(path).expect("the committed manifest");
-        let mut m = gm_model::manifest::Manifest::decode(&bytes).expect("the manifest reads");
-        // Without the faces: `tidy` takes a picture box's own picture for a second thing
-        // to click that lies over it (`progress/toolkit-asks.md`, 2026-12-24), so the
-        // rows of faces are laid out here with the initial that stands in for one.
-        m.portraits.clear();
-        m
+        gm_model::manifest::Manifest::decode(&bytes).expect("the manifest reads")
     };
 }
 

@@ -4,7 +4,7 @@
 //! every word one a player may read.
 
 use super::*;
-use crate::ui::tests::{SIZES, assert_contrast};
+use crate::ui::tests::SIZES;
 
 /// A run drawn with the bundle at `size`.
 fn at(size: (f32, f32), answers: Vec<Answer>) -> Run {
@@ -14,11 +14,10 @@ fn at(size: (f32, f32), answers: Vec<Answer>) -> Run {
     run
 }
 
-/// The screen as it stands is whole, and its words are read on their ground.
+/// The screen as it stands is whole; on the skin `tidy` holds every word to 4.5 to 1
+/// against what is under it, with no exception here.
 fn whole(run: &mut Run) {
     run.tidy();
-    let screen = format!("{} at {:?}", run.state.screen, run.size);
-    assert_contrast(&run.drawn, &screen, 4.5, &[]);
 }
 
 /// The longest of everything a person may bring: a name of 24 wide letters.

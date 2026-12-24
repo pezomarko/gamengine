@@ -124,7 +124,12 @@ fn the_body_step_says_who_in_words_and_no_number() {
         // No number of the engine, no frame, no group, no style on this step.
         for seen in &run.state.seen {
             let text = seen.text.as_str();
-            let bare = text.len() <= 1 || text.starts_with("pips/");
+            // (The steps at the top are numbered, and a picture's key is no word.)
+            let step = seen
+                .id
+                .as_ref()
+                .is_some_and(|id| id.as_str().starts_with("create.steps"));
+            let bare = step || text.starts_with("pips/");
             assert!(
                 bare || !text.chars().any(|c| c.is_ascii_digit()),
                 "{}: a number on the body step: {text:?}",

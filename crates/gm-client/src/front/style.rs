@@ -9,7 +9,6 @@ use gm_words::find;
 use super::stage::{self, Arrival};
 use super::*;
 use crate::keys::{Action as Does, Platform};
-use crate::ui::Ground;
 
 /// What the hands do in a style, a row a line: the actions whose keys are shown, and
 /// the words beside them.
@@ -75,7 +74,7 @@ impl Front {
         let top = Rect::new(m, 6.0 * s, fw - 2.0 * m, 24.0 * s);
         stage::steps(ui, top, 1);
         // The strip at the bottom: Back, the word about switching, Next.
-        let plate = Rect::new(m, fh - m - 32.0 * s, fw - 2.0 * m, 32.0 * s);
+        let plate = Rect::new(m, fh - m - 38.0 * s, fw - 2.0 * m, 38.0 * s);
         ui.plate(plate);
         let foot = plate.inset(4.0 * s);
         let styles = self.styles();
@@ -113,10 +112,10 @@ impl Front {
         let back_at = Rect::new(foot.x, foot.y + (foot.h - bh) * 0.5, bw, bh);
         let leave = ui.button(id!("create.back"), back_at, back) || ui.key(Key::Escape);
         let next = w(W::UiCreateStyleNext);
-        let lw = ui.measure(Style::Text, next) + 56.0 * s;
+        let lw = stage::lead_width(ui, next);
         let lead_at = Rect::new(foot.x + foot.w - lw, foot.y, lw, foot.h);
         ui.focus_default(&id!("create.next"));
-        let mut go = stage::lead(ui, id!("create.next"), lead_at, next, None);
+        let mut go = ui.button_lead(&id!("create.next"), lead_at, next, None);
         // The word about switching, between the two buttons, in the middle of both ways.
         let room = (lead_at.x - 2.0 * gap - (back_at.x + bw + 2.0 * gap)).max(0.0);
         let words = w(W::UiCreateStyleNotSure);
@@ -242,7 +241,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     y += small + 2.0 * s;
     let line = find("style", mode.name(), "line").unwrap_or("");
     y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, line) + 3.0 * s;
-    stage::rule(ui, r, y, Ground::Wood);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     let platform = if view.touch {
         Platform::Touch
@@ -279,7 +278,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
         }
     }
     y += 1.0 * s;
-    stage::rule(ui, r, y, Ground::Wood);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     let arrival = Arrival::of(view.pack, view.body, mode, view.looks);
     let holds = arrival.in_hand(W::UiCreateStyleInHand, W::UiCreateStyleInHands);

@@ -9,7 +9,6 @@ use gm_hub_proto::names::check_name;
 
 use super::stage::{self, Arrival};
 use super::*;
-use crate::ui::Ground;
 
 /// The window's width, in dots.
 const WINDOW: f32 = 330.0;
@@ -150,31 +149,31 @@ impl Front {
             && let Some(body) = pack.bodies.get(self.body)
         {
             let mode = self.style_now();
-            stage::rule(ui, r, y, Ground::Wood);
+            stage::rule(ui, r, y);
             y += 5.0 * s;
             y += begins_as(ui, Rect { y, ..r }, self.name.trim(), body, mode, looks) + 3.0 * s;
-            stage::rule(ui, r, y, Ground::Wood);
+            stage::rule(ui, r, y);
             y += 5.0 * s;
             let arrival = Arrival::of(pack, body, mode, looks);
             y += arrives_with(ui, Rect { y, ..r }, &arrival, looks) + 2.0 * s;
-            stage::rule(ui, r, y, Ground::Wood);
+            stage::rule(ui, r, y);
             y += 6.0 * s;
         }
         let back = w(W::UiCreateNameBack);
         let bh = ui.button_height();
-        let lh = 24.0 * s;
+        let lh = stage::LEAD_H * s;
         let bw = ui.measure(Style::Text, back) + 20.0 * s;
         let back_at = Rect::new(r.x, y + (lh - bh) * 0.5, bw, bh);
         let leave = ui.button(id!("create.back"), back_at, back);
         let begin = w(W::UiCreateNameBegin);
-        let lw = (r.w * 0.45).max(ui.measure(Style::Text, begin) + 40.0 * s);
+        let lw = (r.w * 0.45).max(stage::lead_width(ui, begin));
         let off = if self.draft.is_none() {
             Some(w(W::UiCreateBodyWaiting))
         } else {
             self.busy_reason()
         };
         let lead_at = Rect::new(r.x + r.w - lw, y, lw, lh);
-        let mut go = stage::lead(ui, id!("create.begin"), lead_at, begin, off);
+        let mut go = ui.button_lead(&id!("create.begin"), lead_at, begin, off);
         go |= off.is_none() && ui.key(Key::Enter);
         y += lh + 5.0 * s;
         let good = w(W::BodycardPermanent);

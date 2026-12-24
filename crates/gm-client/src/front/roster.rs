@@ -7,7 +7,7 @@ use gm_words::find;
 
 use super::stage;
 use super::*;
-use crate::ui::{Ground, Seen, SeenKind};
+use crate::ui::{Seen, SeenKind};
 
 impl Front {
     pub(super) fn characters<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, looks: Looks<'_>) -> Action {
@@ -38,7 +38,7 @@ impl Front {
         }
         let bar = self.bar(ui, st.top);
         let play = w(W::UiCharactersPlay);
-        let (lw, lh) = (ui.measure(Style::Text, play) + 56.0 * s, 24.0 * s);
+        let (lw, lh) = (stage::lead_width(ui, play), stage::LEAD_H * s);
         let at = Rect::new(row.x + row.w - lw, row.y + (side - lh) * 0.5, lw, lh);
         let off = if any {
             self.busy_reason()
@@ -46,7 +46,7 @@ impl Front {
             Some(w(W::UiCharactersNone))
         };
         ui.focus_default(&id!("roster.play"));
-        let mut go = stage::lead(ui, id!("roster.play"), at, play, off);
+        let mut go = ui.button_lead(&id!("roster.play"), at, play, off);
         // Enter that no button took is the screen's own: Play. The arrows go to the
         // next or the previous character, round the ends.
         go |= free && any && ui.key(Key::Enter);
@@ -235,7 +235,7 @@ fn character_words<C: Canvas>(
         y += stage::para(ui, Style::Text, Ink::Dim, Rect { y, ..r }, &what);
     }
     y += 3.0 * s;
-    stage::rule(ui, r, y, Ground::Paper);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     let (state, line) = if c.journey.bound {
         (w(W::UiCharactersStateBound), w(W::BindingBoundLine))
@@ -264,7 +264,7 @@ fn character_words<C: Canvas>(
         y += stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, task);
     }
     y += 3.0 * s;
-    stage::rule(ui, r, y, Ground::Paper);
+    stage::rule(ui, r, y);
     y += 5.0 * s;
     let place = match &c.last_zone {
         Some(zone) => say(

@@ -128,7 +128,8 @@ impl Front {
             w(W::UiLoginLogIn)
         };
         let off = self.busy_reason();
-        let mut submit = stage::lead(ui, id!("login.submit"), col.take(24.0 * s), go, off);
+        let lead = col.take(stage::LEAD_H * s);
+        let mut submit = ui.button_lead(&id!("login.submit"), lead, go, off);
         stage::para(
             ui,
             Style::Small,
