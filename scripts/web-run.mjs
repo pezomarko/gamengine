@@ -39,7 +39,8 @@
 // swipe back within one, a tap on the right. All of it is paced by the frames the page
 // draws, not by the clock. After each part it waits for a report of the client's that
 // began after it, and prints "web-run: stick|swipe|flick GM-STATS ..."; then
-// "web-run: touched", and the run is over (exit 0): the page needs no `seconds`, and
+// "web-run: touched", and where the page's elements lie before and after a tap on its way
+// to fullscreen ("web-run: element beside|fullscreen ID X Y W H"), and the run is over (exit 0): the page needs no `seconds`, and
 // --seconds is only the most the run may take.
 // --throttle N slows the page's processor N times (the DevTools protocol's own throttling).
 // Console lines go to stdout as they come. Exit 0 when the page reported GM-DONE, 1 on
@@ -495,6 +496,15 @@ async function main() {
         return got.join(" ");
       })()`, returnByValue: true })).result?.value;
       console.log(`web-run: keyboard ${typed}`);
+      // The way to fullscreen (docs/WEB.md 3.7): beside the picture and not over it, and
+      // a tap there makes the picture the whole screen.
+      if (mobile) {
+        await elements("beside");
+        await tap(...(await middle("fullscreen")));
+        for (let i = 0; i < 50 && !(await evaluate("!!document.fullscreenElement")); i++) await frames(1);
+        await frames(3);
+        await elements("fullscreen");
+      }
       verdict ??= 0;
     }
     await barsGo();

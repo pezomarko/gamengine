@@ -180,6 +180,10 @@ sleep 1
 say finger element fullscreen
 sleep 2.5
 say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
 where #menu.leave
 wait screen characters
 sleep 2.5

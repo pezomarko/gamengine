@@ -279,8 +279,8 @@ treats what it did as it treats the mouse and the keys (MODES.md 5.6 has the con
   swipe across a phone's width is half a turn at the default sensitivity.
 - **Buttons on the HUD**, drawn from the first finger seen: `menu` top right (Escape:
   the menu, or the target let go first in the RPG mode), and bottom right `jump` with the
-  secondary (`2`) in the action and gun modes, the secondary alone in the RPG mode, and
-  `E` above them while a forge, the smith or a stall is in reach (ITEMS.md 6.6); every
+  secondary (its own name; `Sights` in the gun mode) in the action and gun modes, the
+  secondary alone in the RPG mode, and `Use` above them while a forge, the smith or a stall is in reach (ITEMS.md 6.6); every
   cell of the hotbar is a button for its key (`1`–`8`, Shift, C, the mouse buttons), held
   while the finger is, the item cells too (LOOK.md 3.2: `F`, `8`, `9`, `0`, a tap uses
   the cell's stack; a phone has no `F`). The look's pointer lock is never asked for by a finger, nor by a
@@ -311,10 +311,9 @@ surface writes on the canvas: 2342 by 1082 in the gate, crisp on any display sca
 100 % (a 4K desktop at 150 % had the same stretch).
 
 The page (5) keeps a finger on the canvas for the game: `touch-action: none`, no
-selection, no tap highlight, no overscroll, `viewport-fit=cover` and no pinch zoom of the
-page; with a coarse pointer the fullscreen control is finger-sized and the form no wider
-than the screen; and fullscreen locks the orientation to landscape where the browser
-allows it. The **phone step of `scripts/check-web.sh`** runs the WebGL2 build offline in
+selection, no tap highlight, no overscroll and `viewport-fit=cover`; with a coarse pointer
+the fullscreen control is finger-sized (3.7) and the form fits what the browser's bars leave
+(3.8); and fullscreen locks the orientation to landscape where the browser allows it. The **phone step of `scripts/check-web.sh`** runs the WebGL2 build offline in
 headless Chromium as an S23 held sideways (`web-run.mjs --mobile`: 892 by 412 CSS pixels
 at 2.625, touch emulation on) and plays the fingers (`--touch 4`: the stick pushed forward
 and held, a swipe across the right, the same swipe back within one frame, a tap), reading
@@ -357,11 +356,16 @@ up covered the fields, so he typed blind. Two things, both in the page:
   lets the keyboard go. A mouse never focuses the box: the canvas keeps its keyboard.
 - **The view.** The stage holds a `#view`, and everything is placed in that. When the
   visual viewport is shorter than the window (a keyboard up) the page sizes the view to it
-  (`visualViewport` resize and scroll, `fitView`): the canvas shrinks, so the client's UI
-  fits what is left (CLIENT.md 3's fit rule; a 412-CSS-pixel phone with a keyboard leaves
-  about 200, scale 1 of the 360-unit panels), and the form, centred in the view with
+  (`visualViewport` resize and scroll, `fitView`), and the form, centred in the view with
   `max-height: 100%` and a scroll of its own, stays above the keyboard with its focused
-  field scrolled into view. The viewport also asks the browser for the same
+  field scrolled into view. **A field of the canvas is another matter (2026-12-24).** Until
+  then the canvas shrank with the view, so the client's UI was fitted into what was left:
+  the name's step of creation was drawn at scale 1 of a phone's 3, its letters a millimetre
+  high, for as long as one typed. Now the view keeps the size it had when the box took the
+  focus, the keyboard lies over its lower part, and the view is moved up only as far as the
+  field (the client says its place first in `gmFields`) and 40 pixels under it need: the
+  line that says whether the name is free is read while typing. A phone turned with its
+  keyboard up is a new picture and takes what is seen. The viewport also asks the browser for the same
   (`interactive-widget=resizes-content`, Chromium 108+; Firefox's default); the view is
   sized by the page because a browser sizes a fullscreen element to the screen whatever it
   is told, and fullscreen is where the director met it.
@@ -371,14 +375,37 @@ the box is focused with that value, a correction to `abc`, a backspace and Enter
 `gmTyped` as `tc`, `kBackspace`, `kEnter`, and `no-field` lets it go, emptied
 (`web-run: keyboard ...`). The page grew by 4,428 bytes (9, `max_js_bytes`).
 
-### 3.7 Fullscreen in the way, and from the menu (2026-10-08, late)
+### 3.7 Fullscreen: by the login's tap, beside the picture, from the menu (2026-12-24)
 
 The director asked for the fullscreen control to be "more invasive" on a phone, and for a
-way to switch in the game: a phone's browser bars take a third of the game and a small
-control top left was missed. On a coarse pointer the page's control is now a bar across
-the top (`#fullscreen`, 18 px bold, "tap here for fullscreen"), stopping 64 px short of the
-right edge where the game's own menu button sits, and gone in fullscreen as before. The
-game's menu has a **Fullscreen** / **Leave fullscreen** button in a browser
+way to switch in the game (2026-10-08): a phone's browser bars take a quarter to a third of
+the height and a small control top left was missed. It became a bar across the top, and as
+the screens grew the bar lay over them: over *New character* and *Log out* of the
+characters, the steps and every heading of creation, the three styles' heads (a tap on
+*Action* went fullscreen and picked nothing), the title, the tabs and the purse of every
+window, and in the game over the portrait, the name and the health until the HUD was moved
+under it. Three things replace it:
+
+- **The tap that logs in asks for fullscreen** (*Log in*, *Create account*: the form's
+  `submit` on a coarse pointer). It is the gesture a browser wants, every player makes it
+  once, and what comes after it is the game. A browser that says no is not argued with: no
+  message, and the strip stays. Nothing else takes fullscreen by itself: who leaves it (a
+  swipe, the menu) has left it.
+- **Until then, and after leaving it, the control is a strip down the right edge**
+  (`#stage.strip`, 48 px wide, the whole height, "Tap here for fullscreen" along it),
+  **beside the picture and never over it**: `#view`, and the canvas in it, end where it
+  begins. Along the side, because a phone on its side has width to spare and no height: a
+  bar of 48 px over the canvas would have left an S23 with its browser's bars 232 of 360
+  pixels, under what the panels need at scale 2. Rejected: a bar that each screen makes
+  room for (nineteen screens that know of a page's button), and a small icon in a corner
+  (it was missed once already).
+- **A phone held upright** gets a card over the game, *Turn your phone on its side*, with a
+  button that goes fullscreen and turns the picture by itself where the browser lets a page
+  lock the orientation (Chromium and Firefox on Android). The login form works upright, where
+  a phone's keyboard leaves it room, and says under itself how the game is held. A browser
+  without fullscreen (Safari on an iPhone) is shown neither strip nor button.
+
+The game's menu has a **Fullscreen** / **Leave fullscreen** button in a browser
 (`Offers::page_fullscreen`, `MenuAction::PageFullscreen`): the client tells the page
 (`gmStatus("fullscreen", "toggle")`, also `on` and `off`), and the page enters or leaves
 as its own control does (`enterFullscreen`, `leaveFullscreen`), which the browser allows
@@ -386,6 +413,35 @@ because the tap that pressed the button, a frame before, is still a gesture. The
 label follows `document.fullscreenElement` (`web::fullscreen_on`). Natively the menu keeps
 its fullscreen setting. Before the game (the characters) the way back is the phone's own
 (back, or a swipe), as it was.
+
+### 3.8 The first session, walked at a phone's size (2026-12-24)
+
+Nobody had walked it since the screens were rebuilt. `scripts/dev/stage.sh web --phone`
+does: the page as a Galaxy S23 on its side (780 by 360 CSS pixels at 3, 80 of them the
+browser's until the page is fullscreen), a new account, creation, the town, every window
+from the menu and back, the phone turned upright, fullscreen left and taken again
+(`scripts/dev/journey/phone.ui`, 25 pictures). **Everything after the page's first byte is a
+finger's**: a UI script asks for it (`say finger tap` and `where #id`, `say finger type
+WORDS`, `say finger stick X Y SECS`, `say page keyboard N`; `scripts/web-run.mjs` has the
+list) and the driver plays the browser's own touch events and keyboard, so that a widget no
+finger reaches stops the run. The driver looks at what lies on top where the finger lands: the
+run fails when that is the page's and not the game's, and when the form's button wants a
+second tap. `web-run.mjs --hand` takes the same lines from its standard input, for a fight.
+
+What it found, beside the bar (3.7) and the keyboard (3.6), and what stands now:
+
+- **"Create account" took two taps**, and with the browser's bars up "Log in" was out of
+  sight and four taps did nothing: whatever took the focus was scrolled to the form's middle,
+  the button too, from under the finger that was pressing it. Only a field is scrolled now;
+  and on a low frame the form is two columns with the button beside "Show the password", so
+  that both kinds of login are whole in 280 pixels. The wordmark stands beside it.
+- **A tip stayed after the finger had gone**, over the neighbours of what was tapped, and
+  **the buttons were three to five millimetres high**: CLIENT.md 3, "Under fingers", and the
+  menu's two columns (CLIENT.md 4.5). The settings were drawn at scale 2 of 3, because they
+  asked for 404 dots of height and needed 300.
+- **Words for a keyboard**: "you aim with the mouse", "Your keys change with the style",
+  "Mouse speed", the key caps "bar bar bar bar" and an empty one on the gear's Inventory
+  button (CLIENT.md 4.3).
 
 ## 4. The model cache without a filesystem
 
@@ -542,7 +598,7 @@ worded it.
 **The fullscreen control keeps off the game's corner hint** (2026-12-24: it stood on it,
 bottom right). With a mouse it is a button beside "Walk around offline", in the corner of
 the title, and goes with the form: in the game the Esc menu has Fullscreen (3.7), and every
-edge of the frame is the HUD's. Under a finger it is still the bar across the top until
+edge of the frame is the HUD's. Under a finger it is the strip beside the picture until
 fullscreen is on (3.7). A refusal of the browser's ("This browser refused fullscreen.")
 goes by itself after five seconds.
 
@@ -811,8 +867,10 @@ frame's draw.
 - Two tabs sharing one cap, and a last-use order that survives a reload (4).
 - Threads (`SharedArrayBuffer`, which needs cross-origin isolation headers on every host) and
   therefore off-thread model parsing.
-- Touch controls and a mobile layout; ETC2/ASTC model atlases (BC1 is decoded on the CPU on
-  GPUs without it, which costs memory: 4 MB per 1024² atlas instead of 0.7 MB).
+- A layout of a phone's own (3.5, 3.8: the screens are the desktop's, with a finger's reach
+  and larger buttons); a list scrolled by dragging its rows (its bar is dragged); the place of
+  a phone's camera hole (`viewport-fit=cover` draws under it; untried on a real one since the
+  screens were rebuilt); ASTC atlases.
 - `unadjustedMovement` under pointer lock (raw mouse input, 3.4).
 - Model upload from the browser (still `gm-tools model upload`). (The inventory, the trade
   window and sound, absent in v1, came with Phases 11, 12 and 13: 14, 15, 16.)
