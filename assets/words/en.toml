@@ -1921,11 +1921,11 @@ title_not = "{stage}: not yet"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
-your_share = "Your share of the damage: {pct}"
+your_share = "Your part of your party's work: {pct}"
 last_blow = "The last blow was yours."
 counted = "It counts: you did your part."
 not_counted = "It does not count yet: your squad did the work."
-not_counted_how = "Deal a quarter of the damage, or land the last blow."
+not_counted_how = "Do at least {need} of your party's work, or land the last blow."
 details = "Details"
 detail_damage = "Damage dealt by you: {pct}"
 detail_blows = "Of the enemy's blows, aimed at you: {pct}"
@@ -1945,6 +1945,7 @@ damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
 healing = "You did {have} of the healing. The trial asks for {need}."
 command = "{have} of the squad's damage came under your orders. The trial asks for {need}."
+own = "You did {have} of your party's work. It takes {need}, or the last blow."
 
 # ---------- loot (online.rs:804-814: "loot (warden): core/iron, frame/ash, catalyst/basalt, 30 silver") ----------
 [loot]

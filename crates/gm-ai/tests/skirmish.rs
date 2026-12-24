@@ -47,6 +47,7 @@ fn run(squad: &[&str], commander: &str, fights: bool, seed: u64) -> Outcome {
         squad,
         commander,
         fights,
+        stands: false,
         seed,
         // Six minutes: the fighting leader's squad kills the Warden in 258–300 s on the
         // reference machine (one seed of three ran out at 300 before and after the gear
