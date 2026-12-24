@@ -163,7 +163,9 @@ that is not marked "by design, because".
   every band at both rates and every phase of each band's schedule, with the rest sample,
   each snapshot 40 ms on its way; seven offsets of the first snapshot within a frame at
   each frame rate: 546 cases. Each frame is drawn as `online_frame` draws it: the render
-  tick from the time since the newest snapshot, the drawn state of
+  tick from the time since the newest snapshot, taken through `Shown` and handed on as
+  `App::seen` does (the picture at the tick, the words and the sound at the whole tick it
+  has reached; so since 2026-12-25, 9), the drawn state of
   `ClientState::others_at`, the effects of `Effects::fighter` (which keeps rule 2's last
   sentence itself since 2026-12-24; `struck_stance` did, before it), an `Animator` over a
   made-up blow that stands still to its strike mark and moves after it (the first frame
@@ -703,6 +705,18 @@ that is not marked "by design, because".
      swing, 8 cases; every snapshot 120 ms late for good, 36). It changes rule 5's first
      sentence and the tick the hit's sound is spaced by (`Struck`), which the sound's
      package is working in.
+- 2026-12-25. The strike test draws as the frame does (RAF1; the first review's N9). Since
+  the frame takes its render tick through `Shown` (the first owner's change, merged
+  2026-12-24) the strike test did not: it drew with the stepped tick, and 8 said "as
+  `online_frame` draws it". Its three frame loops (another body, the own hand's hit, the
+  own bolt) now take the tick through `Shown` and hand it on as `App::seen` does, as the
+  weather cases did from the start. Every case as before: none wrong, and the own hand's
+  and the own bolt's measured times (above) to the tenth of a millisecond. The own cases
+  are given their first snapshot before their clock starts, and a shown tick begun there
+  is half a second catching up, as after a join (within it the own bolt's word came 28
+  to 67 ms before its drawn end, not 67 to 100): theirs begins with the first snapshot
+  that comes in the flow. Rejected: changing the sentence and leaving the test on a tick
+  no frame is drawn at.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

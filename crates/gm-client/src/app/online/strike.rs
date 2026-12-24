@@ -415,6 +415,7 @@ fn other_case(o: &Other) -> Found {
     let mut carried_target = target_of(1);
     let mut next = 1;
     let mut arrived = 0.0;
+    let mut shown_tick = gm_net::client::Shown::default();
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -454,9 +455,11 @@ fn other_case(o: &Other) -> Found {
         // The frame, in the client's order (`online_frame`): the render tick from the
         // time since the newest snapshot came, the words due, the bodies and their
         // effects, the sound, the own body.
-        // The tick is handed on as `App::seen` hands it on: the picture at the render
-        // tick, the words and the sound at the whole tick it has reached.
-        let at = c.wanted_tick((now - arrived) / dt);
+        // The tick is taken and handed on as `App::seen` does: through `Shown`, the
+        // picture at the render tick, the words and the sound at the whole tick it has
+        // reached.
+        let want = c.wanted_tick((now - arrived) / dt);
+        let at = shown_tick.after(frame_dt, want, c.newest_tick, rate);
         let t = at.floor() as u32;
         effects.begin(frame_dt);
         let others = c.others_at(at);
@@ -727,6 +730,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     let mut active_from: Option<u32> = None;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut shown_tick = gm_net::client::Shown::default();
     let at = Vec3::new(target_x, 0.0, 32.0);
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
@@ -771,7 +775,15 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             accumulator -= dt;
             steps += 1;
         }
-        let at = c.wanted_tick((now - arrived) / dt);
+        // (The shown tick begins with the first snapshot that comes in the flow: the one
+        // given before the clock started came at no time of its own, and a shown tick
+        // begun there would be half a second catching up, as after a join.)
+        let want = c.wanted_tick((now - arrived) / dt);
+        let at = if next > 2 {
+            shown_tick.after(frame_dt, want, c.newest_tick, rate)
+        } else {
+            want
+        };
         let t = at.floor() as u32;
         effects.begin(frame_dt);
         let others = c.others_at(at);
@@ -948,6 +960,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
     let mut gone = false;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut shown_tick = gm_net::client::Shown::default();
     let fired_at = 0.3;
     let mut fired = false;
     for frame in 0..(3.0 * fps) as usize {
@@ -1004,7 +1017,15 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
-        let at = c.wanted_tick((now - arrived) / dt);
+        // (The shown tick begins with the first snapshot that comes in the flow: the one
+        // given before the clock started came at no time of its own, and a shown tick
+        // begun there would be half a second catching up, as after a join.)
+        let want = c.wanted_tick((now - arrived) / dt);
+        let at = if next > 2 {
+            shown_tick.after(frame_dt, want, c.newest_tick, rate)
+        } else {
+            want
+        };
         let t = at.floor() as u32;
         effects.begin(frame_dt);
         let seen = c.others_at(at);
