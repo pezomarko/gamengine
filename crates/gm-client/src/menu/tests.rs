@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::net::SocketAddr;
 
 use super::*;
-use crate::ui::tests::{Recorder, SIZES, tidy, tidy_in};
+use crate::ui::tests::{Recorder, SIZES, tidy};
 use crate::ui::{SeenKind, UiInput, UiState};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
@@ -107,6 +107,9 @@ struct Bench {
     offers: Offers,
     here: &'static str,
     size: (f32, f32),
+    /// The breadth the frame's scale is chosen for: the widest page's here, the app's
+    /// own (340 dots) in the test of a small frame.
+    need: f32,
     stages: Vec<StageDef>,
     /// The last frame's canvas, for `tidy`.
     drawn: Option<Recorder>,
@@ -121,6 +124,7 @@ impl Bench {
             offers: ALL,
             here: "town",
             size: (1280.0, 720.0),
+            need: 620.0,
             stages: stages(),
             drawn: None,
         }
@@ -129,7 +133,7 @@ impl Bench {
     fn frame(&mut self, input: &UiInput, hub: Option<&dyn HubApi>) -> MenuAction {
         let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let name = self.menu.page.name();
-        let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, 620.0);
+        let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, self.need);
         let place = Place {
             here: self.here,
             character: Some(5),
@@ -188,43 +192,22 @@ impl Bench {
         self.st.find_id(id).is_some()
     }
 
-    /// Everything the last frame drew is where it may be, in words the table knows:
-    /// the window or the card (what is drawn first over the shade) is no larger than
-    /// 620 by 352 dots and inside the frame, everything seen is inside it, nothing is cut
-    /// short, no two things to press overlap, and every text can be read on its ground.
+    /// Everything the last frame drew is where it may be, in words the table knows
+    /// (`tidy`: inside its window or card, no two things to press overlapping, every text
+    /// readable on its ground), the window or the card is no larger than 620 by 352 dots,
+    /// and nothing is cut short.
     fn tidy(&self, what: &str) {
         let canvas = self.drawn.as_ref().expect("a frame");
-        // (The shade is the frame's: the toolkit's own rule would take it for the panel.)
-        tidy_in(canvas, &self.st, 620.0, true);
-        let scale = crate::ui::scale_for(self.size, 620.0, 0);
-        let window = canvas.rects[1].0;
+        tidy(canvas, &self.st, self.need);
+        let scale = crate::ui::scale_for(self.size, self.need, 0);
+        let window = canvas.grounds.first().expect("a window or a card");
         assert!(
             window.w <= 620.0 * scale + 0.5 && window.h <= 352.0 * scale + 0.5,
             "{what}: {} by {} dots",
             window.w / scale,
             window.h / scale
         );
-        let inside = |r: &Rect| {
-            r.x >= window.x - 0.5
-                && r.y >= window.y - 0.5
-                && r.x + r.w <= window.x + window.w + 0.5
-                && r.y + r.h <= window.y + window.h + 0.5
-        };
-        assert!(inside(&Rect::new(0.0, 0.0, 0.0, 0.0)) || window.x >= 0.0 && window.y >= 0.0);
-        assert!(
-            window.x + window.w <= self.size.0 && window.y + window.h <= self.size.1,
-            "{what}: {window:?} leaves the frame"
-        );
-        for seen in &self.st.seen {
-            assert!(
-                inside(&seen.rect),
-                "{what}: {:?} at {:?} is outside {window:?}",
-                seen.text,
-                seen.rect
-            );
-        }
         assert!(self.st.clipped.is_empty(), "{what}: {:?}", self.st.clipped);
-        crate::ui::tests::assert_contrast(canvas, what, 4.5, &[]);
     }
 }
 
@@ -570,6 +553,34 @@ fn the_lock_is_what_the_hub_asks_and_opens_on_any_one_of_it() {
     b.idle(Some(&odd));
     b.idle(Some(&odd));
     assert!(b.st.shows("Locked") && !b.st.shows("skirmish"));
+}
+
+/// The app chooses a frame's scale for a window 340 dots wide: in a frame of 1024 by 768
+/// that is two pixels a dot, 512 dots across, and the controls and the card are wider.
+/// They ask for their room (`Ui::fit_window`) and are drawn whole, a pixel a dot.
+#[test]
+fn a_small_frame_steps_its_scale_down_for_the_wide_pages() {
+    let hub = hub(&["arrival"]);
+    let mut b = Bench::new();
+    b.size = (1024.0, 768.0);
+    b.need = 340.0;
+    assert_eq!(crate::ui::scale_for(b.size, b.need, 0), 2.0);
+    for page in [Page::Keys, Page::Travel, Page::Settings, Page::Main] {
+        b.menu.page = page;
+        if page == Page::Travel {
+            b.menu.travel.open(&hub, S, None, false);
+        }
+        for _ in 0..2 {
+            b.idle(Some(&hub));
+            b.tidy(page.name());
+        }
+        // (Two columns still: the windows' heading stands right of the hands'.)
+        if page == Page::Keys {
+            let at = |id: &str| b.st.find_id(id).expect("a heading").rect;
+            assert!(at("keys.group.windows").x > at("keys.group.move").x + 200.0);
+            assert_eq!(at("keys.group.windows").y, at("keys.group.move").y);
+        }
+    }
 }
 
 #[test]

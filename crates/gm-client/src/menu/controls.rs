@@ -173,7 +173,7 @@ impl GameMenu {
     /// The controls of the style played (the bar says which: it follows a change of
     /// style made while the page is up), on what the hands are on.
     pub(super) fn keys<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, offers: Offers) -> MenuAction {
-        let s = ui.scale;
+        let s = ui.fit_window(620.0, 352.0);
         let lines = lines(offers.style, offers.platform, offers.gm);
         let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
         let cols = columns(&lines, two);

@@ -216,7 +216,7 @@ impl GameMenu {
         offers: Offers,
         place: Place<'_>,
     ) -> MenuAction {
-        let s = ui.scale;
+        let s = ui.fit_window(260.0, 352.0);
         // What cannot be asked of anybody is not offered.
         let offers = Offers {
             travel: offers.travel && hub.is_some(),
@@ -267,7 +267,7 @@ impl GameMenu {
         offers: Offers,
         settings: &mut Settings,
     ) -> MenuAction {
-        let s = ui.scale;
+        let s = ui.fit_window(404.0, 352.0);
         let wide = 380.0 * s;
         let mut copy = settings.clone();
         let (_, tall) = ui.dry_run(|dry| {

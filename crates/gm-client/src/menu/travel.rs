@@ -241,7 +241,7 @@ impl Travel {
         if matches!(&self.going, Some((_, from)) if from != place.here) {
             return (MenuAction::Resume, false);
         }
-        let s = ui.scale;
+        let s = ui.fit_window(CARD, 352.0);
         let rows = self.zones.len().clamp(3, MOST) as f32;
         let tall = (16.0 + 40.0 + rows * ROW + 12.0) * s;
         ui.dim();

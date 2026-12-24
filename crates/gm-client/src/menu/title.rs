@@ -27,7 +27,7 @@ pub fn title<C: Canvas>(ui: &mut Ui<'_, C>, title: &Title) -> Option<bool> {
             title.settings
         );
     }
-    let s = ui.scale;
+    let s = ui.fit_window(324.0, 352.0);
     let wide = 300.0 * s;
     let words = w(W::UiLoginErrorOfflineOnly);
     let lines = ui::wrap_measured(words, wide, |t| ui.measure(Style::Text, t));
