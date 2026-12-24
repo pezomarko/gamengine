@@ -81,6 +81,7 @@ mod journey_view;
 pub(crate) mod keys_pin;
 mod lessons;
 mod looks;
+mod moments;
 mod online;
 mod report;
 mod screens;
@@ -97,6 +98,7 @@ use hud_view::*;
 pub(crate) use input::BAR_KEYS;
 use input::*;
 use looks::*;
+use moments::Moments;
 use online::*;
 #[cfg(target_arch = "wasm32")]
 use start::fetch_map;
@@ -266,6 +268,10 @@ struct Screens {
     chat: Chat,
     /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
     notices: crate::notice::Notices,
+    /// The cards that have or wait for the card lane (CLIENT.md 4.8), and what is kept of
+    /// the zone for them.
+    cards: crate::cards::Cards,
+    moments: Moments,
     /// What a newcomer is told once, in the teaching lane (CLIENT.md 4.10).
     lessons: crate::teach::Lessons,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
@@ -441,6 +447,8 @@ struct App {
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
     campfires: Vec<Vec3>,
+    /// The map's altars (START.md 3.2).
+    altars: Vec<Vec3>,
     /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
     /// the last frame put everything, and the map's goals and signs.
     hud_kept: HudKept,

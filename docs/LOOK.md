@@ -272,7 +272,8 @@ carries bone even on a card (`theme::ground_on`).
 - the journey's map (white, tinted by the client; 2026-12-24): `tick` (16 dots, larger than
   `mark_done`), `medal_cut` (what lies outside a round of 44 dots, laid in the card's colour
   over a square picture's corners), `medal_ring`, `medal_halo` (a second line, 48 across);
-- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
+- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `card_done` and `card_dead` (32 dots,
+  white, tinted: a card's head, CLIENT.md 4.8), `mark_new`, `mark_taken`,
   `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
   `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
   `coin_silver`, `cursor`, `cursor_drag`.
