@@ -179,10 +179,15 @@ impl Raider {
             let d = (b.pos - objective).length();
             d < 1400.0 && self.objectives.iter().all(|o| (b.pos - *o).length() >= d)
         };
+        // One the fight is on belongs to this post wherever the fight has carried it (a
+        // boss that followed a leader who fights toward the last room is not gone).
+        let target = self.target;
+        let fought =
+            |b: &Body| target == Some(b.id) || squad.iter().any(|m| m.attacking == Some(b.id));
         let living: Vec<&Body> = s
             .bodies
             .iter()
-            .filter(|b| b.alive && b.creature.is_some() && near_post(b))
+            .filter(|b| b.alive && b.creature.is_some() && (near_post(b) || fought(b)))
             .collect();
         let squad_bodies: Vec<&Body> = s
             .bodies
