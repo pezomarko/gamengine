@@ -231,7 +231,7 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
 | Computer fighters who follow you | **Squad**; one of them is a **companion** | bots, pets, minions, recruits | "squad" (kept), "companion" |
 | A companion from another player, for coin | **Hired companion** | hire, mercenary | "hired 2x" |
 | Squad roles | **Vanguard, Healer, Striker, Scout** | tank, heal, dps | "tank", "heal", "dps", "scout" |
-| Squad orders, as states | **at your side, holding here, on the way, attacking** | follow, hold, move, attack | the verbs, bare |
+| What a companion does | **at your side; follows you, 9 m; fights the Warden; heals you; waits for your first blow; holding here; on the way** | follow, hold, move, attack | its row in the squad (LOOK.md 3.1): what the zone says it does, a verb and whom |
 | Someone who sells | **Seller** (Weapon Seller, Armour Seller, Supplier, Fine Goods, the **smith**) | NPC, vendor, Keeper, Quartermaster, Outfitter | five job titles and "Blacksmith" for one of them |
 | The one who keeps your storage | **Storekeeper** | keeper, bank | "the keeper" |
 | The engine's teams and servers | *not shown* | hub, zone, team 0, server (except "the game server" in a connection error) | "asking the hub" |
