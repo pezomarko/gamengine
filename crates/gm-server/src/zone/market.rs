@@ -10,7 +10,15 @@ impl Run {
         let entries: Vec<StallEntry> = self
             .stalls
             .values()
-            .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
+            .filter_map(|s| {
+                stall_entry(
+                    &self.cfg.looks,
+                    &self.cfg.keeper_looks,
+                    &self.world,
+                    s,
+                    &self.revoked,
+                )
+            })
             .collect();
         info!(count = entries.len(), "market loaded");
         for s in self.sessions.values() {
@@ -72,9 +80,13 @@ impl Run {
     pub(super) fn on_stall_opened(&mut self, id: EntityId, result: Result<StallSummary, String>) {
         let answer = match result {
             Ok(stall) => {
-                if let Some(entry) =
-                    stall_entry(&self.cfg.looks, &self.world, &stall, &self.revoked)
-                {
+                if let Some(entry) = stall_entry(
+                    &self.cfg.looks,
+                    &self.cfg.keeper_looks,
+                    &self.world,
+                    &stall,
+                    &self.revoked,
+                ) {
                     for s in self.sessions.values() {
                         s.send_control(FromZone::StallOpened(entry.clone()));
                     }

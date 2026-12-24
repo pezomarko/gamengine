@@ -137,6 +137,11 @@ pub struct Options {
     /// entry: nothing; past the list: `--prop` and `--off`).
     pub crowd_props: Vec<String>,
     pub crowd_offs: Vec<String>,
+    /// `--crowd-looks KEY,KEY,..` and `--crowd-scales S,S,..`: offline, the look each
+    /// member of the crowd is (for a play row that goes by it: a smith's idle) and how
+    /// large it is drawn (a boss's 1.3), in the row's order.
+    pub crowd_looks: Vec<String>,
+    pub crowd_scales: Vec<f32>,
     /// `--crowd-only I`: offline, member I of the crowd alone, at the middle of its row
     /// (the fitting room of one body: member 9 of ten is the striker in mail, the
     /// official avatar, LOOK.md 6.6).
@@ -199,6 +204,7 @@ pub struct Options {
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] [--stalls N] [--stall-boxes] \
+[--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
@@ -252,6 +258,8 @@ impl Default for Options {
             crowd_at: None,
             crowd_props: Vec::new(),
             crowd_offs: Vec::new(),
+            crowd_looks: Vec::new(),
+            crowd_scales: Vec::new(),
             crowd_only: None,
             crowd_state: None,
             crowd_act: None,
@@ -432,6 +440,18 @@ fn parse_args() -> Result<Options, String> {
                 o.crowd_props = value("--crowd-props")?
                     .split(',')
                     .map(|k| k.trim().to_string())
+                    .collect()
+            }
+            "--crowd-looks" => {
+                o.crowd_looks = value("--crowd-looks")?
+                    .split(',')
+                    .map(|k| k.trim().to_string())
+                    .collect()
+            }
+            "--crowd-scales" => {
+                o.crowd_scales = value("--crowd-scales")?
+                    .split(',')
+                    .map(|k| k.trim().parse().unwrap_or(1.0))
                     .collect()
             }
             "--crowd-offs" => {

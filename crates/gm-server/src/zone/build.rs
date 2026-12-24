@@ -509,6 +509,7 @@ mod tests {
                 locked: 0,
                 journey: Default::default(),
                 rounds: Vec::new(),
+                look: Look::NONE,
                 practice: None,
             },
         );

@@ -425,6 +425,15 @@ wrap = 0.17
 colour = [150, 44, 28]
 hem = [70, 26, 20]
 
+[marker.fine_cape]        # the outfitter's: a short cape of good cloth, a gold hem
+kind = "cape"
+bottom = 0.46
+width = 0.85
+flare = 1.12
+wrap = 0.09
+colour = [64, 28, 48]
+hem = [176, 140, 64]
+
 [marker.apron_shawl]      # the keeper's: warm wool over the shoulders
 kind = "cape"
 bottom = 0.27
@@ -789,6 +798,71 @@ armour = []
 holds = ""
 greys = { MI_Ranger = 0.6 }
 tints = { MI_Ranger = [0.80, 1.0, 1.45] }
+
+# The market's other three traders (2026-12-24): five stalls in a row are five people.
+[[person]]
+key = "armourer"          # the armour's seller: a strong woman, black hair cropped, an iron-grey jerkin, a shoulder plate, bracers
+cast = true
+frame = "striker"
+base = "woman"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_BuzzedFemale"
+beard = false
+hair_tint = [0.10, 0.09, 0.08]
+scale = [1.04, 1.0, 1.02]
+clothes = ["coat", "long_sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.62, 0.66, 0.72]
+markers = ["pauldron", "bracers", "belt"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.88 }
+tints = { MI_Ranger = [1.05, 1.02, 1.10] }
+
+[[person]]
+key = "weaponsmith"       # the other weapons' seller: a red-bearded man, sleeves rolled, a dark green shirt, two belts
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.52, 0.22, 0.10]
+scale = [1.05, 1.0, 1.0]
+clothes = ["shirt", "sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.48, 0.74, 0.46]
+markers = ["belts"]
+ratios = {}
+armour = []
+holds = ""
+
+[[person]]
+key = "outfitter"         # the fine goods' seller: a fair woman, long pale hair, wine red, a short dark cape with a gold hem
+cast = true
+frame = "striker"
+base = "woman"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Long"
+beard = false
+hair_tint = [0.86, 0.72, 0.44]
+scale = [0.97, 1.0, 0.98]
+clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [1.05, 0.46, 0.52]
+markers = ["fine_cape"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.8 }
+tints = { MI_Ranger = [1.35, 0.72, 0.80] }
 
 [[person]]
 key = "ironclad"          # the lent Ironclad: the brute's size, an open helm (a friend's face), bright shoulder plates, an iron-grey jerkin

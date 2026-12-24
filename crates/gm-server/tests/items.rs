@@ -548,6 +548,7 @@ async fn add_zone(town: &Town, zone: &str, path: &str, wild: bool) -> Arc<ZoneWo
             hub: Some(link),
             gear_after_fight: LOCK,
             gm_names: Vec::new(),
+            keeper_looks: Vec::new(),
             tuning_file: None,
             wild,
             ..ZoneConfig::default()
@@ -657,6 +658,7 @@ async fn stand_up_with(
         hub: Some(link),
         gear_after_fight: LOCK,
         gm_names: Vec::new(),
+        keeper_looks: Vec::new(),
         tuning_file: None,
         wild,
         ..ZoneConfig::default()

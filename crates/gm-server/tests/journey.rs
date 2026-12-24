@@ -196,6 +196,7 @@ async fn stand_up() -> Option<Stand> {
             looks: looks(),
             hub: Some(link),
             gm_names: Vec::new(),
+            keeper_looks: Vec::new(),
             tuning_file: None,
             wild: true,
             ..ZoneConfig::default()

@@ -121,10 +121,12 @@ each the key of a file in 2:
 | `[[forge]]` (items.toml) | `edge`, `fee` | a tier of the forge's fee (ITEMS.md 6.6, 2026-12-24; it was a rule in `gm-content`): a craft whose whole edge is `edge` per mille or less, and above the row before, is forged for `fee` silver. Lowest first; a silver at least and no less than the row before; the last row's `edge` is the cap on a craft, 250, or more. Without a row the content has no forge. The scale the numbers are set against is ECONOMY.md 12.1 |
 | `[[creature]]` | `model` | who it is drawn as (3.2, 2026-12-23): the key of an official look, a row of `avatars.toml` or `models/creatures/<model>.glb`; absent: what stands in for its frame |
 | | `holds`, `off` | the templates in its right and left hand, drawn and nothing more (its blows are its abilities'); without `holds` the prop of its primary, with `""` nothing |
-| | `scale`, `rigid` | how large it is drawn (0.5 to 2, 1 as made; in the manifest, not drawn yet), and `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
+| | `scale`, `rigid` | `scale`: for a `boss` and nobody else (the pack refuses it on any other row), how large it is against its model, 0.5 to 2 and 1 as made: drawn that large about its feet with what it holds, and hit that large (3.2, since 2026-12-24; in the manifest and not drawn before). `rigid`: `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
+| | `sheathes` | `true`: out of a fight what it holds rests on its back as a player's does (LOOK.md 6.7; the sparring masters, since 2026-12-24). A lent companion's always does; everybody else of the director's stands ready |
 | | `icon` | its portrait; absent: baked from the model |
 | `[[build]]` | `model`, `holds`, `off` | as a creature's: a companion lent of the preset, which no hub dresses |
 | | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
+| `[[look]]` (`avatars.toml`, since 2026-12-24) | `model`, `frame` | an official look that no creature's and no preset's row names: `models/creatures/<model>.glb`, ingested for `frame` and listed as a named look (3.2). A trader's: the zone is told who wears it |
 | `[[avatar]]` (`avatars.toml`, since 2026-10-13) | `frame`, `armour`, `model` | `models/avatars/<model>.glb`: the official look of that frame in that armour class, worn by every character of the pair that has no model of its own; one row per pair at most |
 | | `body` | since 2026-10-23 (3.2): the key of the body (BODIES.md 3.1) whose look this row is, worn by every character of that body before the frame's row; one row per body, a model one row's |
 
@@ -247,6 +249,40 @@ in this order: a player's uploaded model, the look named, the body's, what stand
 frame, the mannequin while none has loaded. An older bundle without the look falls through
 to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
 hand is not what blocks.
+
+**A boss is larger than its frame** (2026-12-24, CH-11; the director, 2026-12-23: "bosses
+only"). `scale` on a `boss` creature's row (the Warden's: 1.3) is in the pack
+(`CreatureDef.scale`, `Derived.scale`) and in the manifest, and means two things that are
+kept one. *Drawn:* the client multiplies the body's world matrix by it about the feet
+(`Avatars::scaled`, told every frame from the creature's row, `looks::drawn_scale`), so
+the body, what it wears and what its hands hold are that much larger, and so is its blob
+shadow (`fx::blobs` takes each body's size); what stands over a body stands `(scale - 1) x`
+the frame's height higher (the name, the numbers of a heal) and a wound is drawn at the
+chest's height times it. *Hit:* the zone's hit capsule is the frame's times `scale` about
+the feet (`Capsule::scaled`, in `Player::capsule` and in every rewound capsule of the lag
+compensation), so a blade, a bolt and an area find the body where it is drawn. The Warden,
+a colossus of 18 by 60 units, is hit as 23.4 by 78. *Not scaled:* the hull it walks in
+(a BSP has its hulls: he goes where a colossus goes, and his drawn shoulders stand 7 units
+a side outside it), the radius the minds keep bodies apart by, its speed and what its
+abilities reach (a `reach` is the ability's, and a number of the fight: COMPANIONS.md 15).
+Any other creature with a `scale` is refused by the pack ("only a boss is larger than its
+frame"): a size is a claim about the fight, and the common creature makes none.
+
+**A trader's look** (2026-12-24). A trader is a character with a player's body, kept by a
+bot, so no row of the content says who it is. `[[look]]` rows of `avatars.toml` are
+official looks nobody's row names (the five traders': `keeper`, `quartermaster`,
+`armourer`, `weaponsmith`, `outfitter`, each a person of 7.3), ingested and listed as named
+looks like a creature's. The zone is told who wears which: `gm-server --keeper-look
+NAME=LOOK` (once a trader; `scripts/dev/play.sh` passes the five by the names its people
+have in that stack's database). A character of that name that the hub hands the zone is
+announced in that look (`Look.body`), at its stall and away from it, and so is the figure
+drawn at its stall while it is away. Nothing of the character changes, no row of a
+database is written, and a zone without the flag draws the trader as the body it is: the
+look is the stack's to give, like a game master's hand (`--gm`). *Rejected:* a preset
+`trader` with a `model` (the zone knows a companion's preset, not a character's: a stored
+build does not name the preset it was made from, and all five would be one preset's one
+look anyway); the look in the hub's stall summary (a migration and a protocol byte for
+five rows that a flag says).
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -1270,7 +1306,9 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
+farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
 moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
 would be, or to `--crowd-act W,A,R[,KEY]`: an ability's own wind-up, active and recovery

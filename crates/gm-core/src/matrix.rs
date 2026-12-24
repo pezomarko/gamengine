@@ -304,6 +304,9 @@ impl Default for Attributes {
 /// Everything the simulation reads per character (MATRIX.md 6).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Derived {
+    /// How large the body is against its frame (1 for everybody but a boss, COMPANIONS.md
+    /// 15): its hitbox and how near it lets others come, as the client draws it.
+    pub scale: f32,
     /// HP.
     pub health: i32,
     /// ST, the stamina: what a block takes (MATRIX.md 23).
@@ -358,6 +361,7 @@ impl Derived {
             attrs.spr as f32,
         );
         Derived {
+            scale: 1.0,
             health: 50 + 4 * attrs.con as i32,
             // ST and MP a tenth of what they were, as HP is (MATRIX.md 23, 2026-10-22).
             stamina: 6.0 + 0.3 * (con + agi),

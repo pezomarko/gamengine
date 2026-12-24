@@ -1897,6 +1897,12 @@ impl App {
             || mate.is_some()
             || (!name.is_empty() && self.scene.party_view.iter().any(|(n, _)| n == name));
         let foe = !friend && (creature || (my_team != 0 && team != 0));
+        // A boss is drawn larger (CONTENT.md 3.2): its body, and what stands round it.
+        let size = super::looks::drawn_scale(o.pack.as_ref(), o.kinds.get(&e.id));
+        let taller = (size - 1.0) * gm_model::rig::FRAMES[(frame as usize).min(3)].capsule().1;
+        if let Some(a) = self.active.as_mut() {
+            a.avatars.scaled(e.id, size);
+        }
         if e.alive() {
             let acted = o
                 .pack
@@ -1913,7 +1919,8 @@ impl App {
                 &crate::fx::Fighter {
                     key: e.id,
                     feet: e.pos + feet_under,
-                    chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0),
+                    chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0)
+                        * size,
                     yaw: e.yaw,
                     anim: e.anim,
                     swing,
@@ -1929,7 +1936,7 @@ impl App {
             // What a Regen gave it, as the zone said: a number over its head, large
             // for the own hand's, small for another's (LOOK.md 13.8, 13.13); a crouched
             // head is lower (MODES.md 3.5).
-            let over_head = e.pos + feet_under + Vec3::Z * (72.0 - crouch_drop_of(&e));
+            let over_head = e.pos + feet_under + Vec3::Z * (72.0 + taller - crouch_drop_of(&e));
             o.heals.retain(|&(target, amount, own)| {
                 if target != e.id {
                     return true;
@@ -1945,7 +1952,7 @@ impl App {
                 &shown,
                 (friend, creature, foe),
                 max_health,
-                camera,
+                (camera, taller),
             );
         }
         let yaw = facing(
@@ -1999,7 +2006,8 @@ impl App {
     }
 
     /// Its name over its head, when the head is in sight and near: whose side it is on
-    /// (`friend`, `creature`, `foe`), its element, its health where known.
+    /// (`friend`, `creature`, `foe`), its element, its health where known. `seen`: the
+    /// camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
     fn other_tag(
         bsp: &Bsp,
         tags: &mut Vec<Tag>,
@@ -2007,10 +2015,11 @@ impl App {
         name: &str,
         side: (bool, bool, bool),
         max_health: Option<u16>,
-        camera: Vec3,
+        seen: (Vec3, f32),
     ) {
         let (friend, creature, foe) = side;
-        let head = e.pos + Vec3::Z * (40.0 - crouch_drop_of(e));
+        let (camera, taller) = seen;
+        let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
         if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
             return;

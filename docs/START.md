@@ -620,7 +620,12 @@ The owner: "we can go with proper models."
   the Warden. **The Warden's people hide their faces** and wear black iron and rust; friends show
   theirs. Enemies are dressed humans in this phase; monsters come later.
 - **The Warden is drawn 1.30 times the size, and his hitbox with him.** For bosses only. It amends
-  COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11).
+  COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11). *Built
+  2026-12-24:* his maul's reach grew with him (96 to 125), measured on the raid (COMPANIONS.md 15).
+- **Nobody in town stands in a fighting stance** (CH-11, 2026-12-24). The smith, the five
+  traders (five people, each drawn as a trader: CONTENT.md 3.2), the sparring masters and the
+  lent squad stand at ease: an idle of their look's own (MODELS.md 9.1), their weapons on
+  their backs until the first blow (LOOK.md 6.7), and strollers walk.
 - **Clips, under the server's clock.** Authored CC0 animations play inside the server's timing: a
   blow's three parts are stretched to the ability's own ticks, so art cannot hide or shorten a
   wind-up (ARCH-09). Twelve first; thirty-two since CH-13, with a blow for every starter weapon,

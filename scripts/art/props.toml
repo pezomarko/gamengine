@@ -70,10 +70,9 @@ made = "import"
 
 [[prop]]
 key = "focus"
-source = "kaykit-adventurers"
-files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/spellbook_closed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/spellbook_closed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/mage_texture.png"]
-made = "import"
-note = "the caster's focus, worn in the left hand"
+ours = "scripts/art/made-prop.py focus"
+made = "script"
+note = "the caster's focus, a book for the left hand; until 2026-12-24 the KayKit Adventurers `spellbook_closed.gltf`, which was as large as a chest and pink"
 
 [[prop]]
 key = "spear"

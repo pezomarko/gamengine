@@ -850,6 +850,7 @@ mod tests {
                 journey: Default::default(),
                 rounds: Vec::new(),
                 practice: None,
+                look: Look::NONE,
             },
         );
         run.refit(id, &worn);

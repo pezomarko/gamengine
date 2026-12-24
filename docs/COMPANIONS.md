@@ -337,6 +337,8 @@ Everything else is the build rules (slot types, aspect gating, one ability per c
 group). Its frame is one of the four: the hitbox table has no fifth row yet, so the Warden
 is a colossus among colossi and told apart by its name, its team pip and its health bar. (A
 `Hull::Large` frame is a later phase: it needs a mannequin, a capsule and a doorway rule.)
+Since 2026-12-24 a **boss** is drawn and hit larger than its frame without a fifth row
+(section 15, CONTENT.md 3.2): the Warden at 1.3.
 
 ### 8.2 The creature mind
 
@@ -889,7 +891,8 @@ at the Warden are not taken in the back.
 - **The Warden** (encounter `warden`, boss): colossus, plate, Ground; 7,500 health, stagger
   threshold 400. Slash is halved by its plate and Electric by its ground; Blunt, Water and
   Grass are what a party should bring, which is the matrix lesson of the tutorial.
-  - `maul` (creature): a 120° frontal arc, 96 u reach, 550 ms windup, 55 blunt through magic
+  - `maul` (creature): a 120° frontal arc, 125 u reach (96 until he was drawn 1.3 times
+    his size, section 15), 550 ms windup, 55 blunt through magic
     shields, heavy knockback, one every 2 s; cleaves everything in front. Stand behind it,
     or block it.
   - `quake` (creature): after a 300 ms cast, a circle of 150 u appears under whatever it aims
@@ -1007,6 +1010,38 @@ instanced copies of a dungeon (a zone is a process; two parties in
 the same dungeon contest the same Warden, and the split of section 10 settles it), no
 companion in the town, no orders outside the stance, no order that names a human, no map
 view, no creature larger than a colossus.
+
+**Amended 2026-12-24 (CH-11; the director, 2026-12-23: "bosses only").** A `boss` may be
+larger than its frame: `scale` on its row (CONTENT.md 3.2). The Warden is 1.3: drawn that
+much larger about his feet with his maul, and hit as large (the hit capsule and its rewind:
+18 by 60 units become 23.4 by 78). He is still a colossus to the map: the hull he walks in
+is the frame's, so there is no doorway rule, and where he can go within his leash (the
+Chamber, the broad stair, the Antechamber, the passage behind the dais: `gm-tools`
+`dungeon.rs`) the lowest ceiling is 160 units over the floor and the narrowest opening 192
+wide, against the 89 he stands to his crest and the 47 of his shoulder plates. His drawn
+shoulders overhang his hull by 7 units a side: against a wall they are in it by that much.
+Every other creature is refused a `scale`.
+
+His **maul** grew with him: `reach` 96 to 125 and `half_height` 48 to 62 (both times
+1.3), because the arm and the maul's head, which swept 79 to 91 units from his middle at
+his model's size, sweep 103 to 118 at 1.3 (the rig's and the prop's own lengths), and a
+blow must not pass through somebody it does not hit. Quake, stomp and the thrown stone are
+areas and a missile with sizes of their own, and are as they were. What it did to the
+fight, on the raid of `scripts/check-dungeon.sh` over the protocol (a real zone, a leader
+of the `blade` preset with the three recruits; the Warden engaged to dead, the lane's
+budget 45 to 300 s), eight runs each on one build, the three variants side by side:
+
+| | cleared | the Warden's fall, s | median |
+|---|---|---|---|
+| main (b1e54b4): 1.0, reach 96 | 7 of 8 | 150 to 176 | 168 |
+| 1.3, reach 96 | 7 of 8 | 146 to 178 | 160 |
+| 1.3, reach 125 (as shipped) | 7 of 8 | 146 to 167 | 157 |
+
+In each variant one raid of the eight wiped once and did not finish inside its 420 s (the
+same as main's: it is the raid's own spread, not the Warden's size). The same three before
+main had the squad's new follow places (ten runs each): 9 of 10 in 143 to 177 s, 8 of 10 in
+141 to 172 s, 10 of 10 in 150 to 179 s. A larger target is hit a little more easily and a
+longer maul reaches a little farther, and the two are lost in the spread.
 
 ## 16. Proposed numbers and review log
 

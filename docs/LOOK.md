@@ -797,6 +797,29 @@ itself. The fitting room of the sheath: `gm-tools content look KEY --back` on th
 mannequin, and offline `gm-client --offline --prop KEY --sheathed` (own body and crowd,
 `--headless` for a picture).
 
+**A shield stays on the arm** (2026-12-24, CH-11; the director, of the owner's stack: "a
+shield with legs"). Flat on the back a shield was all the camera behind a Soldier saw of
+him, in his first second and at the forge. Since then what the manifest calls a shield
+(`Avatars::flat`: the shields, and the focus) is not moved when the weapon is sheathed:
+it is drawn in the left hand as in a fight, and with the arm hanging at the side out of
+one it hangs there, edge on to the camera behind. The weapon goes to the back as before,
+and the stance is still the empty hand's (the hold is the right hand's). *Rejected:* a
+smaller shield on the back (it is the same shield in the hand a moment later, and at any
+size that still reads as a shield it hides the back it is on); at the hip (the rig has
+one bone for the back and none at the hip). `prop_attach_back_flat` is left in
+`gm_model::pose` for a later rule and has no caller.
+
+**The director's bodies that rest** (2026-12-24, CH-11). A lent companion and a creature
+whose row says `sheathes = true` (the sparring masters) carry theirs as a player does:
+on the back until the body swings, casts or is hit, in the hands for the fight lock's ten
+seconds after. The zone judges them by the same rule (`sheathed_now`) ten times a second,
+announces them at ease (`directed_look`: a body the pass has not judged stands at ease)
+and sends `FromZone::Look` when it changes. Before, a squad stood armed at the dungeon's
+door beside a player who was not, and a master waited for his pupil with his sword up.
+Every other creature stands ready, as before: the Warden's people are never at ease.
+With the weapon on the back the hand is empty, so the body plays the idle of an empty
+hand, or its look's own (MODELS.md 9.1).
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =

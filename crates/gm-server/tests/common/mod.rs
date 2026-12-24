@@ -197,6 +197,7 @@ pub fn play(m: Match) -> Outcome {
                     replay: None,
                     gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
                     gm_names: Vec::new(),
+                    keeper_looks: Vec::new(),
                     tuning_file: None,
                     build_patience: gm_server::HUB_PATIENCE,
                 };

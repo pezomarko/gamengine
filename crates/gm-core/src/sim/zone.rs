@@ -162,7 +162,16 @@ impl Player {
     }
 
     pub fn capsule(&self) -> Capsule {
-        self.mover.capsule(self.frame())
+        self.mover
+            .capsule(self.frame())
+            .scaled(self.sheet.derived.scale)
+    }
+
+    /// The hitbox it had where the rewind found it (`origin`, crouched or not): as
+    /// `capsule`, a boss's as large as it is drawn.
+    fn capsule_then(&self, origin: Vec3, crouched: bool) -> Capsule {
+        capsule_at(origin, self.mover.mv.hull, self.frame(), crouched)
+            .scaled(self.sheet.derived.scale)
     }
 
     pub fn aabb(&self) -> Aabb {
@@ -1324,7 +1333,7 @@ impl Zone {
                     .history
                     .body_at(s.view_tick, target.id)
                     .unwrap_or((target.mover.mv.origin, target.mover.crouched));
-                let cap = capsule_at(origin, target.mover.mv.hull, target.frame(), crouched);
+                let cap = target.capsule_then(origin, crouched);
                 let Some(point) = melee_hit_point(eye, yaw, &s.arc, &cap) else {
                     continue;
                 };
@@ -1557,9 +1566,7 @@ impl Zone {
                 continue;
             }
             let cap = match rewind_to.and_then(|at| self.history.body_at(at, target.id)) {
-                Some((origin, crouched)) => {
-                    capsule_at(origin, target.mover.mv.hull, target.frame(), crouched)
-                }
+                Some((origin, crouched)) => target.capsule_then(origin, crouched),
                 None => target.capsule(),
             };
             if let Some(t) = sweep_sphere_capsule(start, end, proj.def.radius, &cap)
@@ -1584,9 +1591,7 @@ impl Zone {
                     && let Some(tp) = self.players.get(&target)
                 {
                     let cap = match rewind_to.and_then(|at| self.history.body_at(at, target)) {
-                        Some((origin, crouched)) => {
-                            capsule_at(origin, tp.mover.mv.hull, tp.frame(), crouched)
-                        }
+                        Some((origin, crouched)) => tp.capsule_then(origin, crouched),
                         None => tp.capsule(),
                     };
                     let top = cap.b.z.max(cap.a.z) + cap.radius;
@@ -1771,7 +1776,7 @@ impl Zone {
     ) -> Option<Vec3> {
         let t = self.target_seen(world, p, target)?;
         let centre = match self.history.body_at(at, t.id) {
-            Some((o, crouched)) => capsule_at(o, t.mover.mv.hull, t.frame(), crouched).center(),
+            Some((o, crouched)) => t.capsule_then(o, crouched).center(),
             None => t.capsule().center(),
         };
         let point = crate::sim::aim::lead(origin, centre, t.mover.mv.velocity, speed, gravity);
