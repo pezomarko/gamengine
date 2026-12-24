@@ -181,9 +181,9 @@ impl Run {
                 }));
             }
         }
-        self.order
-            .told
-            .retain(|id, _| self.sessions.contains_key(id));
+        let here = |id: &EntityId| self.sessions.contains_key(id);
+        self.order.told.retain(|id, _| here(id));
+        self.order.said.retain(|id, _| here(id));
         for (&id, s) in &self.sessions {
             let is = now.get(&id);
             if self.order.told.get(&id) == is {
