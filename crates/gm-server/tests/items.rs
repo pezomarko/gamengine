@@ -6,7 +6,9 @@
 //! the weapon switched to is what everyone is told the body holds. And a change of build
 //! (MATRIX.md 25): in the world an unbound character's own, out of a fight, held by the
 //! hub and worn at once with the pools it had, the mode with it; in a team zone a costume
-//! for the visit, of which nothing is saved.
+//! for the visit, of which nothing is saved. What the hub took is the body's build however
+//! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
+//! hub is gone ends.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -29,10 +31,10 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubConfig, HubKey, IngestMode};
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
-use gm_net::control::{self, FromClient, FromZone, StallEntry};
+use gm_net::control::{self, BodyKind, FromClient, FromZone, StallEntry};
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
 use gm_server::zone::words;
-use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
+use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneReport, ZoneWorld};
 use quinn::rustls::pki_types::CertificateDer;
 
 const TOWN: &str = concat!(
@@ -52,6 +54,29 @@ const LOCK: Duration = Duration::from_secs(3);
 const FIGHT: &str = "not in a fight: wait a moment";
 const GATE: &str = "one thing at a time: try again in a moment";
 
+/// What a body has that a change of build must leave as it was (MATRIX.md 25).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Pools {
+    health: i32,
+    stamina: f32,
+    focus: f32,
+    bar: [u16; gm_core::sim::BAR_CELLS],
+    /// The rounds in the gun of each hand and behind it (MODES.md 11.2).
+    guns: [(u8, u16); 2],
+}
+
+impl Pools {
+    fn of(client: &ClientState) -> Pools {
+        Pools {
+            health: client.own_health,
+            stamina: client.mover.stamina,
+            focus: client.mover.focus,
+            bar: client.mover.bar,
+            guns: client.mover.guns.map(|g| (g.magazine, g.reserve)),
+        }
+    }
+}
+
 /// What the test tells a client to do, and what the client has seen.
 #[derive(Default)]
 struct Shared {
@@ -64,6 +89,18 @@ struct Shared {
     held: u8,
     say: Vec<FromClient>,
     health: i32,
+    /// The stamina and the focus as the prediction has them (the zone's, to a point),
+    /// the rounds in the guns, and all of it as it was three snapshots after the zone
+    /// last said `BuildApplied`: just after a change of build, before time gives
+    /// anything back.
+    stamina: f32,
+    focus: f32,
+    guns: [(u8, u16); 2],
+    changed: Option<Pools>,
+    /// The active the next frames press (1-based; 0: none), and how hard they walk the
+    /// way the body looks (1: forward).
+    ability: u8,
+    forward: f32,
     alive: bool,
     /// The item bar the own block says it carries (LOOK.md 3.2), and the cell in use
     /// (MODES.md 11.3).
@@ -129,6 +166,8 @@ impl Hand {
         let task = tokio::spawn(async move {
             let _endpoint = endpoint;
             let mut next = tokio::time::Instant::now();
+            // Snapshots still to come before the pools after a change of build are read.
+            let mut settle = 0u8;
             loop {
                 tokio::select! {
                     _ = tokio::time::sleep_until(next) => {
@@ -136,6 +175,8 @@ impl Hand {
                         let (input, say) = {
                             let mut s = seen.lock().unwrap();
                             s.health = client.own_health;
+                            let now = Pools::of(&client);
+                            (s.stamina, s.focus, s.guns) = (now.stamina, now.focus, now.guns);
                             s.alive = client.own_alive;
                             s.bar = client.mover.bar;
                             s.using = client.mover.using_item(client.tick);
@@ -144,9 +185,9 @@ impl Hand {
                                 buttons: s.buttons,
                                 yaw: s.yaw,
                                 pitch: 0.0,
-                                forward: 0.0,
+                                forward: s.forward,
                                 side: 0.0,
-                                ability: 0,
+                                ability: s.ability,
                                 held: s.held,
                                 target: 0,
                                 use_slot: s.use_slot,
@@ -168,12 +209,24 @@ impl Hand {
                     dg = conn.read_datagram() => match dg {
                         Ok(bytes) => {
                             let _ = client.on_snapshot(world.as_ref(), &bytes);
+                            if settle > 0 {
+                                settle -= 1;
+                                if settle == 0 {
+                                    seen.lock().unwrap().changed = Some(Pools::of(&client));
+                                }
+                            }
                         }
                         Err(_) => return,
                     },
                     msg = control::recv(&mut recv) => match msg {
                         Ok(Some(msg)) => {
                             let mut s = seen.lock().unwrap();
+                            if matches!(msg, FromZone::BuildApplied(_)) {
+                                // (A snapshot on its way when the zone said so may still
+                                // show the body as it was: the third after is of after.)
+                                settle = 3;
+                                s.changed = None;
+                            }
                             match &msg {
                                 FromZone::Stalls(list) => s.stalls = list.clone(),
                                 FromZone::StallOpened(stall) => s.stalls.push(stall.clone()),
@@ -244,14 +297,15 @@ impl Hand {
         .unwrap()
     }
 
-    /// Ask until the zone no longer says "in a fight" (or that it is busy with the last
-    /// asking): what a person does who is told to wait a moment. `Err`: it said something
-    /// else.
+    /// Ask until the zone no longer says "in a fight" (its own, or the encounter's it is
+    /// part of, which is over fifteen seconds after its last blow), or that it is busy
+    /// with the last asking: what a person does who is told to wait a moment. `Err`: it
+    /// said something else.
     async fn ask_when_calm(&self, msg: FromClient) -> Result<(), String> {
         let started = Instant::now();
         loop {
             match self.ask(msg.clone()).await {
-                Err(why) if why == FIGHT || why == GATE => {
+                Err(why) if why == FIGHT || why == GATE || why == words::ENGAGED => {
                     assert!(
                         started.elapsed() < Duration::from_secs(30),
                         "still \"{why}\" after thirty seconds"
@@ -265,6 +319,20 @@ impl Hand {
 
     fn health(&self) -> i32 {
         self.shared.lock().unwrap().health
+    }
+
+    /// The pools just after the last change of build the zone told of (`Shared::changed`).
+    async fn pools_after_the_change(&self) -> Pools {
+        self.until("the pools after the change", |s| s.changed)
+            .await
+            .unwrap()
+    }
+
+    /// One press of an active's key (1-based): held for a fifth of a second.
+    async fn press_active(&self, slot: u8) {
+        self.shared.lock().unwrap().ability = slot;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        self.shared.lock().unwrap().ability = 0;
     }
 
     /// One swing of the primary: held for a fifth of a second.
@@ -481,9 +549,25 @@ async fn add_zone(town: &Town, zone: &str, path: &str, wild: bool) -> Arc<ZoneWo
     world
 }
 
+/// The tasks of a `Town`, for a test that ends one of them: the hub stops when `hub_stop`
+/// is sent to (not when it is dropped), and `zone` is the town zone's run.
+struct Running {
+    hub_stop: tokio::sync::oneshot::Sender<()>,
+    zone: tokio::task::JoinHandle<anyhow::Result<ZoneReport>>,
+}
+
 /// `wild`: the town's creatures (the smith, the dummies) stand on their posts and every
 /// human is team 1 (COMPANIONS.md 3.1); else a team zone on the town's map.
 async fn stand_up(url: &str, wild: bool) -> Town {
+    stand_up_with(url, wild, |_| {}).await.0
+}
+
+/// `stand_up`, the town zone's configuration touched by `tune` before it starts.
+async fn stand_up_with(
+    url: &str,
+    wild: bool,
+    tune: impl FnOnce(&mut ZoneConfig),
+) -> (Town, Running) {
     let db = Db::connect(url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -499,6 +583,7 @@ async fn stand_up(url: &str, wild: bool) -> Town {
     )
     .unwrap();
     let hub_addr = endpoint.local_addr().unwrap();
+    let (hub_stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let _hub = tokio::spawn(gm_hub::run(
         HubConfig {
             zone_secret: SECRET.into(),
@@ -521,7 +606,12 @@ async fn stand_up(url: &str, wild: bool) -> Town {
         },
         db.clone(),
         endpoint,
-        std::future::pending(),
+        async move {
+            // A test that does not keep the sender does not stop the hub by that.
+            if stopped.await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        },
     ));
 
     // The town, whose fight lock is short enough to wait out.
@@ -550,31 +640,34 @@ async fn stand_up(url: &str, wild: bool) -> Town {
     })
     .await
     .expect("the zone registers");
-    let _zone = tokio::spawn(gm_server::run(
-        ZoneConfig {
-            max_ticks: Some(64 * 120),
-            content,
-            looks: gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks"),
-            hub: Some(link),
-            gear_after_fight: LOCK,
-            gm_names: Vec::new(),
-            tuning_file: None,
-            wild,
-            ..ZoneConfig::default()
-        },
+    let mut cfg = ZoneConfig {
+        max_ticks: Some(64 * 120),
+        content,
+        looks: gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks"),
+        hub: Some(link),
+        gear_after_fight: LOCK,
+        gm_names: Vec::new(),
+        tuning_file: None,
+        wild,
+        ..ZoneConfig::default()
+    };
+    tune(&mut cfg);
+    let zone = tokio::spawn(gm_server::run(
+        cfg,
         world.clone(),
         zone_endpoint,
         std::future::pending(),
     ));
 
-    Town {
+    let town = Town {
         db,
         hub_addr,
         hub_cert,
         world,
         map,
         grid,
-    }
+    };
+    (town, Running { hub_stop, zone })
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1029,6 +1122,105 @@ async fn newcomer(town: &Town, name: &str, body: &str) -> (Someone, BodyChoice) 
     (someone, choice)
 }
 
+/// What gives a body something of everything to keep through a change of build: three
+/// kits, a musket (its id; not worn yet) and thirty balls, and the ladder's cells earned.
+async fn carry_a_musket(town: &Town, who: &Someone) -> i64 {
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let direct = Economy::new(town.db.pool().clone()).with_stacks(&items);
+    direct.grant_stack(who.character, "kit", 3).await.unwrap();
+    direct.grant_stack(who.character, "ball", 30).await.unwrap();
+    for (step, _) in gm_hub_proto::protocol::LADDER {
+        let zone = "town".to_string();
+        town.db
+            .trial_pass(who.character, step, &zone, 0)
+            .await
+            .unwrap();
+    }
+    direct
+        .grant_item(
+            who.character,
+            "musket",
+            &strings(&["core/iron", "frame/oak"]),
+            None,
+        )
+        .await
+        .unwrap()
+}
+
+/// A place to stand 96 units before a training dummy, where it faces, and the way to
+/// look at it from there: a bolt's way off. (The dummy furthest from anybody who would
+/// come and join in: a sparring master sees 220 units, and a fight that never ends is no
+/// test of a lock.)
+fn before_the_lone_dummy(town: &Town) -> (Vec3, f32) {
+    let posts = &town.world.creature_posts;
+    let alone = |p: &gm_bsp::CreaturePost| {
+        posts
+            .iter()
+            .filter(|o| o.creature != "dummy")
+            .map(|o| o.origin.distance(p.origin))
+            .fold(f32::MAX, f32::min)
+    };
+    let post = posts
+        .iter()
+        .filter(|p| p.creature == "dummy")
+        .max_by(|a, b| alone(a).total_cmp(&alone(b)))
+        .expect("the town posts a dummy");
+    assert!(
+        alone(post) > 300.0,
+        "nobody near the dummy: {}",
+        alone(post)
+    );
+    let (sin, cos) = post.yaw.to_radians().sin_cos();
+    let at = post.origin + Vec3::new(cos, sin, 0.0) * 96.0;
+    assert_eq!(
+        town.map.point_contents(Hull::Player, at),
+        gm_core::trace::Contents::Empty,
+        "a place to stand before the dummy"
+    );
+    (at, post.yaw + 180.0)
+}
+
+/// The way to look from `from` with none of the town's creatures anywhere near the line:
+/// a musket's ball flies until it finds something, six degrees off at worst, and a
+/// creature it found would make a fight of a test that wants none.
+fn a_clear_way(town: &Town, from: Vec3) -> f32 {
+    let off = |yaw: f32| {
+        town.world
+            .creature_posts
+            .iter()
+            .map(|p| {
+                let to = p.origin - from;
+                let bearing = to.y.atan2(to.x).to_degrees();
+                ((bearing - yaw + 540.0).rem_euclid(360.0) - 180.0).abs()
+            })
+            .fold(f32::MAX, f32::min)
+    };
+    let yaw = (0..72)
+        .map(|i| i as f32 * 5.0)
+        .max_by(|a, b| off(*a).total_cmp(&off(*b)))
+        .unwrap();
+    assert!(off(yaw) > 30.0, "{} degrees clear at best", off(yaw));
+    yaw
+}
+
+/// An operator puts a character that is not playing into `zone` at `at` (`gm-hub
+/// --place`). One that has only just hung up is put away by its zone in a moment: tried
+/// again until then.
+async fn put(town: &Town, who: &Someone, zone: &str, at: Vec3, yaw: f32) {
+    for _ in 0..50 {
+        if town
+            .db
+            .place(who.character, zone, at.into(), yaw)
+            .await
+            .unwrap()
+        {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the character was never put away");
+}
+
 /// The build the zone applied after the last asking (`BuildApplied`).
 async fn applied(hand: &Hand) -> Build {
     hand.until("the build applied", |s| {
@@ -1043,7 +1235,8 @@ async fn applied(hand: &Hand) -> Build {
 
 /// Until the rite a character changes its own build in the world: its points, here, as
 /// often as it wants, out of a fight; the hub holds what the zone applied; the body keeps
-/// the pools it had; and what is not its own build to change is refused in words.
+/// what it had, its health, its stamina, its focus, the kits on its bar, the rounds in its
+/// gun and behind it; and what is not its own build to change is refused in words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
@@ -1053,29 +1246,72 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let _one_at_a_time = DATABASE.lock().await;
     let town = stand_up(&url, true).await;
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
+    // Something of everything to keep: three kits (the bar's first cell), a musket and
+    // thirty balls, and the ladder's cells (the Quickening is the body's trick).
+    let musket = carry_a_musket(&town, &mage).await;
     let hand = Hand::join(&mage.ticket().await, "Mage", 0.0, town.map.clone()).await;
     let was = hand.shared.lock().unwrap().own.clone().unwrap();
     assert_eq!(was, mage.stored_build(&town.db).await);
     let whole = hand.health();
     assert_eq!(whole, 50 + 4 * was.attributes.con as i32, "a whole body");
-
-    // Eight points from the mind to the body: 32 more health to have.
-    let mut wanted = choice.clone();
-    wanted.attributes.int -= 8;
-    wanted.attributes.con += 8;
     let ask = |choice: &BodyChoice| FromClient::Respec(BuildChoice::Body(choice.clone()));
-    assert_eq!(hand.ask(ask(&wanted)).await, Ok(()));
+
+    // The first-person style, whose hands hold a musket: loaded, as a gun is issued,
+    // and the thirty balls behind it.
+    let gunner = BodyChoice {
+        mode: Mode::Fps,
+        ..choice.clone()
+    };
+    assert_eq!(hand.ask(ask(&gunner)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Fps);
+    let had = hand.pools_after_the_change().await;
+    assert_eq!((had.health, had.bar), (whole, [3, 0, 0, 0]));
+    let wear = FromClient::Wear { item: musket };
+    assert_eq!(hand.ask_when_calm(wear).await, Ok(()));
+    hand.until("the musket, loaded, and its balls", |s| {
+        s.guns[0] == (1, 30)
+    })
+    .await;
+    // The Quickening, for its three of focus: none comes back to a body on its feet.
+    let rested = hand.shared.lock().unwrap().focus;
+    hand.press_active(1).await;
+    hand.until("the Quickening's cost", |s| s.focus <= rested - 2.5)
+        .await;
+    let spent = hand.shared.lock().unwrap().focus;
+
+    // Six points from the spirit to the body: 24 more health to have, 1.8 more stamina.
+    let mut wanted = gunner.clone();
+    wanted.attributes.spr -= 6;
+    wanted.attributes.con += 6;
+    assert_eq!(hand.ask_when_calm(ask(&wanted)).await, Ok(()));
     let now = applied(&hand).await;
     assert_eq!(now.attributes, wanted.attributes);
     assert_eq!(
         (now.body, now.frame, now.mode),
-        (was.body, was.frame, was.mode)
+        (was.body, was.frame, Mode::Fps)
     );
     assert_eq!(mage.stored_build(&town.db).await, now, "the hub holds it");
-    // No free heal: the body has what it had, and standing gives no health back.
+    // No heal, no rest, no reload and nothing lost: the body has what it had, to the
+    // point (the prediction is the zone's to within one of stamina and of focus, and a
+    // pool filled to its new maximum would be further off than that).
+    let has = hand.pools_after_the_change().await;
+    assert_eq!(has.health, whole);
+    assert!(whole < 50 + 4 * now.attributes.con as i32);
+    assert!(
+        (has.stamina - had.stamina).abs() < 0.9,
+        "stamina {} before, {} after",
+        had.stamina,
+        has.stamina
+    );
+    assert!(
+        (has.focus - spent).abs() < 0.9 && has.focus < rested - 2.0,
+        "focus {spent} of {rested} before, {} after",
+        has.focus
+    );
+    assert_eq!((has.bar, has.guns), ([3, 0, 0, 0], [(1, 30), (0, 0)]));
+    // And standing gives no health back.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(hand.health(), whole);
-    assert!(whole < 50 + 4 * now.attributes.con as i32);
 
     // What is not its own build to change, in words; and nothing of it reaches the hub.
     let say = |words: &str| Err::<(), String>(words.to_string());
@@ -1122,8 +1358,9 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     println!("build: changed in the town, the hub holds it, the pools kept; bound: refused");
 }
 
-/// A build is not changed in a fight (the fight lock of ITEMS.md 5, as wearing): refused
-/// in words while the body fights, taken when the lock has passed.
+/// A build is not changed in a fight (the fight lock of ITEMS.md 5, as wearing, and the
+/// encounter the body is part of): refused in words while the body fights and while its
+/// encounter is engaged, taken when both are over.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_in_a_fight() {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
@@ -1134,35 +1371,8 @@ async fn a_build_is_not_changed_in_a_fight() {
     let town = stand_up(&url, true).await;
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
     let was = mage.stored_build(&town.db).await;
-    // In front of a training dummy, where it faces, looking back at it: a bolt's way off.
-    // (The dummy furthest from anybody who would come and join in: a sparring master
-    // sees 220 units, and a fight that never ends is no test of the lock.)
-    let posts = &town.world.creature_posts;
-    let alone = |p: &gm_bsp::CreaturePost| {
-        posts
-            .iter()
-            .filter(|o| o.creature != "dummy")
-            .map(|o| o.origin.distance(p.origin))
-            .fold(f32::MAX, f32::min)
-    };
-    let post = posts
-        .iter()
-        .filter(|p| p.creature == "dummy")
-        .max_by(|a, b| alone(a).total_cmp(&alone(b)))
-        .expect("the town posts a dummy");
-    assert!(
-        alone(post) > 300.0,
-        "nobody near the dummy: {}",
-        alone(post)
-    );
-    let (sin, cos) = post.yaw.to_radians().sin_cos();
-    let at = post.origin + Vec3::new(cos, sin, 0.0) * 96.0;
-    assert_eq!(
-        town.map.point_contents(Hull::Player, at),
-        gm_core::trace::Contents::Empty,
-        "a place to stand before the dummy"
-    );
-    let facing = post.yaw + 180.0;
+    // In front of a training dummy, where it faces, looking back at it.
+    let (at, facing) = before_the_lone_dummy(&town);
     assert!(
         town.db
             .place(mage.character, "town", at.into(), facing)
@@ -1194,7 +1404,22 @@ async fn a_build_is_not_changed_in_a_fight() {
     let ask = FromClient::Respec(BuildChoice::Body(wanted.clone()));
     assert_eq!(hand.ask(ask.clone()).await, Err(FIGHT.into()));
     assert_eq!(mage.stored_build(&town.db).await, was);
-    // The lock passes (three seconds in this test's zone) and the build is taken.
+    // The lock passes (three seconds in this test's zone), and the fight is not over by
+    // that: the dummy's encounter is engaged until fifteen seconds after its last blow,
+    // and whoever is in it does not change its build, lock or no lock.
+    let started = Instant::now();
+    let after_the_lock = loop {
+        match hand.ask(ask.clone()).await {
+            Err(why) if why == FIGHT || why == GATE => {
+                assert!(started.elapsed() < Duration::from_secs(20), "{why}");
+                tokio::time::sleep(Duration::from_millis(400)).await;
+            }
+            other => break other,
+        }
+    };
+    assert_eq!(after_the_lock, Err(words::ENGAGED.into()));
+    assert_eq!(mage.stored_build(&town.db).await, was);
+    // The encounter comes to rest and the build is taken.
     assert_eq!(hand.ask_when_calm(ask).await, Ok(()));
     assert_eq!(applied(&hand).await.attributes, wanted.attributes);
     assert_eq!(
@@ -1249,7 +1474,8 @@ async fn the_mode_changes_live_and_the_client_is_told() {
 
 /// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the
 /// next respawn, and is nobody's build: nothing of it is saved, for an unbound character
-/// and for a bound one alike, and the character enters the town as itself.
+/// and for a bound one alike, and the character enters the town as itself. The respawn
+/// is a real one: somebody of the other team stands before it and cuts it down.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
@@ -1272,6 +1498,22 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
     let own = student.stored_build(&town.db).await;
     let ironclad = FromClient::Respec(BuildChoice::Preset("ironclad".into()));
     assert_ne!(content.build("ironclad").unwrap().body, own.body);
+    // Where the student stands in the arena, and a sword's reach before it, where the one
+    // who cuts it down stands and looks back at it: a spawn of the map and the open floor
+    // in front of it.
+    let killer = Someone::new(town.hub_addr, &town.hub_cert, "Killer", "blade").await;
+    let (stands, faces, before) = world
+        .spawns
+        .iter()
+        .find_map(|spawn| {
+            let (sin, cos) = spawn.yaw.to_radians().sin_cos();
+            let before = spawn.origin + Vec3::new(cos, sin, 0.0) * 52.0;
+            let open = |at: Vec3| {
+                world.bsp.point_contents(Hull::Player, at) == gm_core::trace::Contents::Empty
+            };
+            (open(spawn.origin) && open(before)).then_some((spawn.origin, spawn.yaw, before))
+        })
+        .expect("a spawn of the arena with open floor before it");
 
     for bound in [false, true] {
         if bound {
@@ -1280,8 +1522,10 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
                 .await
                 .unwrap();
         }
+        put(&town, &student, "arena", stands, faces).await;
+        put(&town, &killer, "arena", before, faces + 180.0).await;
         let ticket = student.ticket_for("arena").await;
-        let hand = Hand::join(&ticket, "Student", 0.0, arena_map.clone()).await;
+        let hand = Hand::join(&ticket, "Student", faces, arena_map.clone()).await;
         assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&own));
         // Another body's preset, and a whole build of one's own making: both taken for
         // the next respawn here, and the hub is told neither.
@@ -1291,11 +1535,41 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
         chosen.attributes.str_ -= 1;
         chosen.attributes.con += 1;
         assert_eq!(
-            hand.ask(FromClient::Respec(BuildChoice::Custom(chosen)))
+            hand.ask(FromClient::Respec(BuildChoice::Custom(chosen.clone())))
                 .await,
             Ok(())
         );
-        assert!(hand.shared.lock().unwrap().alive, "never died in the arena");
+        // Worn there: it stands as itself until it falls, and what it stands up in is
+        // the build it chose last, on the connection it has.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        {
+            let s = hand.shared.lock().unwrap();
+            assert!(s.alive, "standing, as itself");
+            let told = s
+                .heard
+                .iter()
+                .any(|m| matches!(m, FromZone::BuildApplied(_)));
+            assert!(!told, "nothing is worn before the respawn");
+        }
+        let ticket = killer.ticket_for("arena").await;
+        let blade = Hand::join(&ticket, "Killer", faces + 180.0, arena_map.clone()).await;
+        // (Walking into it: a blow moves a Soldier back, out of a standing sword's reach.)
+        blade.shared.lock().unwrap().forward = 1.0;
+        let started = Instant::now();
+        while hand.shared.lock().unwrap().alive {
+            assert!(
+                started.elapsed() < Duration::from_secs(40),
+                "the student still stands, with {} health",
+                hand.health()
+            );
+            blade.swing().await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        hand.until("the student on its feet again", |s| s.alive)
+            .await;
+        assert_eq!(applied(&hand).await, chosen, "bound: {bound}");
+        assert_eq!(student.stored_build(&town.db).await, own);
+        blade.leave().await;
         // Leaving saves where it stood and how long it played: not what it had chosen.
         hand.leave().await;
         let hand = Hand::join(&student.ticket().await, "Student", 0.0, town.map.clone()).await;
@@ -1304,6 +1578,428 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
         hand.leave().await;
     }
     println!("respec: a costume in the arena, bound or not; the town gets the character's own");
+}
+
+// ---------- the change made safe (the review of 2026-12-24: J-02, J-05, J-09) ----------
+
+/// The hub is slow (J-02). The zone's patience ends and the player is told, once, that
+/// the answer is late; nothing else is asked for the character while it is out, so no two
+/// answers cross; and what the hub took in the end is the body's build, without the
+/// player asking again: the zone and the hub hold one build. A refusal that comes late is
+/// said in a line.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let (town, _running) = stand_up_with(&url, true, |cfg| {
+        cfg.build_patience = Duration::from_millis(500);
+    })
+    .await;
+    let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
+    let hand = Hand::join(&mage.ticket().await, "Mage", 0.0, town.map.clone()).await;
+    let was = hand.shared.lock().unwrap().own.clone().unwrap();
+    let mut wanted = choice.clone();
+    wanted.attributes.spr -= 4;
+    wanted.attributes.con += 4;
+    let ask = |choice: &BodyChoice| FromClient::Respec(BuildChoice::Body(choice.clone()));
+    let hold = async || {
+        let mut held = town.db.pool().begin().await.unwrap();
+        sqlx::query("select id from characters where id = $1 for update")
+            .bind(mage.character)
+            .execute(&mut *held)
+            .await
+            .unwrap();
+        held
+    };
+
+    // Somebody holds the character's row: the hub's write waits behind it, longer than
+    // the zone waits for the hub.
+    let held = hold().await;
+    assert_eq!(hand.ask(ask(&wanted)).await, Err(words::LATE.into()));
+    assert_eq!(mage.stored_build(&town.db).await, was);
+    // The ask is still out, a second later too (the gate's own second is over by then):
+    // nothing else is asked for the character, not its old build back and not a thing
+    // to wear.
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    assert_eq!(hand.ask(ask(&choice)).await, Err(GATE.into()));
+    assert_eq!(
+        hand.ask(FromClient::Wear { item: 1 }).await,
+        Err(GATE.into())
+    );
+    assert_eq!(mage.stored_build(&town.db).await, was);
+    // The row is let go: the hub writes, and its answer, late as it is, is applied.
+    held.rollback().await.unwrap();
+    let now = applied(&hand).await;
+    assert_eq!(now.attributes, wanted.attributes);
+    assert_eq!(
+        mage.stored_build(&town.db).await,
+        now,
+        "the zone and the hub hold one build"
+    );
+    // Told once: the late answer is the build itself, not a second `RespecResult`.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let results = |s: &Shared| {
+        s.heard
+            .iter()
+            .filter(|m| matches!(m, FromZone::RespecResult(_)))
+            .count()
+    };
+    assert_eq!(results(&hand.shared.lock().unwrap()), 0);
+
+    // A refusal that comes late. The hub's write waits again, and what it waited behind
+    // took the row out of its reach (another body, as far as the write can tell): the
+    // player, who was told the build would change, is told in a line that it did not.
+    let mut held = hold().await;
+    assert_eq!(
+        hand.ask_when_calm(ask(&choice)).await,
+        Err(words::LATE.into())
+    );
+    let body = now.body.expect("a body's build") as i32;
+    sqlx::query("update characters set build = jsonb_set(build, '{body}', '250') where id = $1")
+        .bind(mage.character)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    held.commit().await.unwrap();
+    hand.until("the late refusal, in a line", |s| {
+        s.heard.iter().any(|m| {
+            matches!(m, FromZone::ChatFrom { from: 0, text }
+                if text.starts_with(words::LATE_REFUSED))
+        })
+    })
+    .await;
+    sqlx::query(
+        "update characters set build = jsonb_set(build, '{body}', to_jsonb($2::int)) where id = $1",
+    )
+    .bind(mage.character)
+    .bind(body)
+    .execute(town.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(mage.stored_build(&town.db).await, now);
+    // The answer is in, and the gate is open: as often as it wants, again.
+    assert_eq!(hand.ask_when_calm(ask(&choice)).await, Ok(()));
+    assert_eq!(applied(&hand).await, was);
+    assert_eq!(mage.stored_build(&town.db).await, was);
+}
+
+/// A change of build resets no cooldown (J-09). The Quickening cools for twenty seconds:
+/// asked for the build it has, the body is answered and nothing happens to it at all;
+/// asked for other points, it has them, and the Quickening goes on cooling in the kit of
+/// the new build. (Until 2026-12-24 either was a reset: cast, ask, cast again.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let town = stand_up(&url, true).await;
+    let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
+    // (The body's trick is the ladder's to open, SKILLS.md 5.)
+    for (step, _) in gm_hub_proto::protocol::LADDER {
+        let zone = "town".to_string();
+        town.db
+            .trial_pass(mage.character, step, &zone, 0)
+            .await
+            .unwrap();
+    }
+    let hand = Hand::join(&mage.ticket().await, "Mage", 0.0, town.map.clone()).await;
+    let was = hand.shared.lock().unwrap().own.clone().unwrap();
+    let ask = |choice: &BodyChoice| FromClient::Respec(BuildChoice::Body(choice.clone()));
+    let rested = hand.shared.lock().unwrap().focus;
+    hand.press_active(1).await;
+    hand.until("the Quickening's cost", |s| s.focus <= rested - 2.5)
+        .await;
+    // Cast again while it cools: nothing, and no focus goes. (What the rest is
+    // measured against: three of focus a cast, none back to a body on its feet.)
+    let cast_again = async || {
+        hand.press_active(1).await;
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        hand.shared.lock().unwrap().focus
+    };
+    let spent = cast_again().await;
+    assert!(spent > rested - 4.0, "one cast: {spent} of {rested}");
+
+    // The build it has: answered, nothing applied, nobody told, and it still cools.
+    assert_eq!(hand.ask(ask(&choice)).await, Ok(()));
+    let still = cast_again().await;
+    {
+        let s = hand.shared.lock().unwrap();
+        let told = s
+            .heard
+            .iter()
+            .any(|m| matches!(m, FromZone::BuildApplied(_)));
+        assert!(!told, "the build it has is not applied again");
+    }
+    assert!(
+        (still - spent).abs() < 0.9,
+        "the same build let it cast again: {still} after {spent}"
+    );
+    assert_eq!(mage.stored_build(&town.db).await, was);
+
+    // Other points (the mind's stay, so the focus has the room it had): the build is
+    // the body's, and the Quickening cools on.
+    let mut wanted = choice.clone();
+    wanted.attributes.spr -= 4;
+    wanted.attributes.con += 4;
+    assert_eq!(hand.ask_when_calm(ask(&wanted)).await, Ok(()));
+    assert_eq!(applied(&hand).await.attributes, wanted.attributes);
+    let still = cast_again().await;
+    assert!(
+        (still - spent).abs() < 0.9,
+        "a change of build let it cast again: {still} after {spent}"
+    );
+}
+
+/// A commander whose squad fights is in the fight (J-09): it has dealt and taken nothing,
+/// so the fight lock does not hold it, and its build does not change all the same while
+/// the encounter its recruit struck is engaged.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_build_is_not_changed_while_the_squad_fights() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let (town, _running) = stand_up_with(&url, true, |cfg| {
+        cfg.squads = true;
+        cfg.recruits = vec!["blade".into()];
+    })
+    .await;
+    let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
+    let was = mage.stored_build(&town.db).await;
+    let (at, facing) = before_the_lone_dummy(&town);
+    put(&town, &mage, "town", at, facing).await;
+    let hand = Hand::join(&mage.ticket().await, "Mage", facing, town.map.clone()).await;
+    let recruit = hand
+        .until("the recruit the zone lends", |s| {
+            s.heard.iter().find_map(|m| match m {
+                FromZone::Squad(list) => list.first().map(|e| e.id),
+                _ => None,
+            })
+        })
+        .await
+        .unwrap();
+    let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
+    let dummy = content
+        .creatures
+        .iter()
+        .position(|c| c.key == "dummy")
+        .expect("the dummy ships");
+    let dummies: Vec<u32> = hand
+        .until("the town's people", |s| {
+            s.heard.iter().find_map(|m| {
+                match m {
+                FromZone::Roster(list) => Some(
+                    list.iter()
+                        .filter(|e| {
+                            matches!(e.kind, BodyKind::Creature { def } if def as usize == dummy)
+                        })
+                        .map(|e| e.id)
+                        .collect(),
+                ),
+                _ => None,
+            }
+            })
+        })
+        .await
+        .unwrap();
+    assert!(!dummies.is_empty(), "the zone told of its dummies");
+
+    // From the command stance: the recruit is set on a dummy the commander sees (the one
+    // before it, or another in sight; one it does not see is refused and the next named).
+    let struck = |s: &mut Shared| {
+        s.heard
+            .iter()
+            .any(|m| matches!(m, FromZone::Hit { attacker, .. } if *attacker == recruit))
+    };
+    hand.shared.lock().unwrap().buttons = buttons::COMMAND;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let mut ordered = false;
+    for dummy in dummies {
+        let order = FromClient::Order {
+            slots: 1,
+            order: control::Order::Attack(dummy),
+        };
+        {
+            let mut s = hand.shared.lock().unwrap();
+            s.heard.retain(|m| !matches!(m, FromZone::OrderRefused(_)));
+            s.say.push(order);
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let refused = hand
+            .shared
+            .lock()
+            .unwrap()
+            .heard
+            .iter()
+            .any(|m| matches!(m, FromZone::OrderRefused(_)));
+        if !refused {
+            ordered = true;
+            break;
+        }
+    }
+    assert!(ordered, "an order to attack a dummy was taken");
+    hand.shared.lock().unwrap().buttons = 0;
+    let started = Instant::now();
+    while !struck(&mut hand.shared.lock().unwrap()) {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the recruit never struck the dummy"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    // The commander stood back: no blow of its own, none taken. Refused, in the words of
+    // the encounter and not of the lock, and the hub holds what it held.
+    let mut wanted = choice.clone();
+    wanted.attributes.spr -= 4;
+    wanted.attributes.con += 4;
+    let ask = FromClient::Respec(BuildChoice::Body(wanted));
+    assert_eq!(hand.ask(ask).await, Err(words::ENGAGED.into()));
+    assert_eq!(mage.stored_build(&town.db).await, was);
+}
+
+/// A change of the control style is no reload (J-05). A Soldier in the first-person
+/// style puts on a musket, loaded as a gun is issued, with thirty balls behind it. Fired
+/// and put away, switched to the action style and back: the musket is as empty as it was
+/// left, the thirty are still thirty, and loading it takes one of them. And a body that
+/// arrives in the action style with the musket in hands that do not fire it has its balls
+/// behind the gun when it switches (none of them, while the stacks were counted before
+/// the gun was in the hand).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let town = stand_up(&url, true).await;
+    let (bran, choice) = newcomer(&town, "Bran", "soldier").await;
+    let musket = carry_a_musket(&town, &bran).await;
+    // Where no creature of the town is in the ball's way.
+    let (at, _) = before_the_lone_dummy(&town);
+    let away = a_clear_way(&town, at);
+    put(&town, &bran, "town", at, away).await;
+    let hand = Hand::join(&bran.ticket().await, "Bran", away, town.map.clone()).await;
+    let ask = |mode: Mode| {
+        FromClient::Respec(BuildChoice::Body(BodyChoice {
+            mode,
+            ..choice.clone()
+        }))
+    };
+    // (A firearm is put on by a body whose hands hold one: the hub's rule.)
+    assert_eq!(hand.ask(ask(Mode::Fps)).await, Ok(()));
+    let wear = FromClient::Wear { item: musket };
+    assert_eq!(hand.ask_when_calm(wear).await, Ok(()));
+    hand.until("the musket, loaded, and thirty balls", |s| {
+        s.guns[0] == (1, 30)
+    })
+    .await;
+    // One shot at nothing, and the knife in hand before the musket loads itself again
+    // (2.8 s; a gun that is not in hand is not loaded).
+    hand.shared.lock().unwrap().buttons = buttons::PRIMARY;
+    hand.until("the shot", |s| s.guns[0].0 == 0).await;
+    {
+        let mut s = hand.shared.lock().unwrap();
+        s.buttons = 0;
+        s.held = 2;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, 30));
+
+    // Away and back.
+    assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Action);
+    assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Fps);
+    let back = hand.pools_after_the_change().await;
+    assert_eq!(back.guns[0], (0, 30), "no free load, and no ball lost");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, 30));
+
+    // The musket in hand again loads itself, from the thirty: the hub's books follow.
+    hand.shared.lock().unwrap().held = 0;
+    let started = Instant::now();
+    while hand.shared.lock().unwrap().guns[0] != (1, 29) {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the musket never loaded: {:?}",
+            hand.shared.lock().unwrap().guns[0]
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let started = Instant::now();
+    loop {
+        let (_, has) = bran.inventory().await;
+        let balls = has.iter().find(|i| i.template == "ball").expect("balls");
+        if balls.quantity == 29 {
+            break;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the hub still holds {} balls",
+            balls.quantity
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    // Away again, and gone: it comes back in the action style, the musket worn in hands
+    // that do not fire it, and the switch finds every ball it carries behind the gun.
+    assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
+    hand.leave().await;
+    let hand = Hand::join(&bran.ticket().await, "Bran", away, town.map.clone()).await;
+    let arrived = hand.shared.lock().unwrap().own.clone().unwrap();
+    assert_eq!(arrived.mode, Mode::Action);
+    assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
+    hand.until("the balls behind the gun after the switch", |s| {
+        s.guns[0].1 == 29
+    })
+    .await;
+}
+
+/// A zone whose hub is gone ends, and not well: nothing it did from then on would be
+/// saved or reported to anybody, and no hub that starts again knows it. Whoever played
+/// there is sent away; what runs the stack starts it again whole.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_zone_whose_hub_is_gone_ends() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let (town, running) = stand_up_with(&url, true, |_| {}).await;
+    let (mage, _) = newcomer(&town, "Mage", "sorceress").await;
+    let hand = Hand::join(&mage.ticket().await, "Mage", 0.0, town.map.clone()).await;
+    assert!(!running.zone.is_finished(), "the zone runs under its hub");
+
+    running.hub_stop.send(()).expect("the hub runs");
+    let stopped = Instant::now();
+    let ended = tokio::time::timeout(Duration::from_secs(30), running.zone)
+        .await
+        .expect("the zone ends when its hub is gone")
+        .expect("the zone's task");
+    let why = ended
+        .expect_err("a zone without its hub does not end well")
+        .to_string();
+    assert!(why.contains("the hub is lost"), "{why}");
+    println!(
+        "hub lost: the zone ended {:.1} s after the hub stopped: {why}",
+        stopped.elapsed().as_secs_f32()
+    );
+    // And whoever played there is no longer held in a zone nobody hears.
+    let started = Instant::now();
+    while !hand.task.is_finished() {
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "the player was left in the zone"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }
 
 /// The kit (MODES.md 11.3) over the real protocol: bought at a stall (the zone learns the

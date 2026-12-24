@@ -251,3 +251,166 @@ impl Run {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_hub_proto::protocol::StackReading;
+    use gm_net::transport::{Identity, server_config};
+
+    const ROOM: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/test_room.bsp"
+    );
+    /// The character the tests' body is.
+    const WHO: CharacterId = 7;
+
+    /// A wild zone of the test room with no hub behind it and nobody connected, and in it
+    /// a musketeer of the test content with a hub's slot (thirty balls and three kits in
+    /// its last reading, number 10): what the hub's answers to a change of build meet.
+    fn a_zone() -> (Run, EntityId, Build) {
+        let world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room is built");
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let cfg = ZoneConfig {
+            wild: true,
+            ..ZoneConfig::default()
+        };
+        let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
+        let build = run.zone.content.build("musketeer").unwrap().clone();
+        let spawn = run.world.spawns[0];
+        let id = run
+            .zone
+            .add_player_at(build.clone(), 1, spawn.origin, spawn.yaw);
+        let stack = |item, template: &str, quantity, heals| StackReading {
+            item,
+            template: template.into(),
+            quantity,
+            heals,
+        };
+        run.hub_slots.insert(
+            id,
+            HubSlot {
+                character: WHO,
+                joined: Instant::now(),
+                play_seconds_before: 0,
+                last_save: Instant::now(),
+                ghost_since: None,
+                claimed_elsewhere: false,
+                gear_seq: 10,
+                worn: Default::default(),
+                stacks: vec![stack(1, "ball", 30, None), stack(2, "kit", 3, Some(50))],
+                bar: vec![Some("kit".into()), None, None, None],
+                essence: None,
+                locked: 0,
+                journey: Default::default(),
+                rounds: Vec::new(),
+            },
+        );
+        run.restock(id);
+        (run, id, build)
+    }
+
+    /// Two points from agility to constitution: eight more health to have.
+    fn sturdier(build: &Build) -> Build {
+        let mut wanted = build.clone();
+        wanted.attributes.agi -= 2;
+        wanted.attributes.con += 2;
+        wanted
+    }
+
+    /// J-08: the hub's answer finds a body that fell after it asked. Nobody is raised by
+    /// a change of build, and no health is made of none: the build waits in the body,
+    /// which wears it when it stands up.
+    #[tokio::test]
+    async fn a_build_answered_for_a_body_that_fell_waits_until_it_stands_up() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        let p = run.zone.player_mut(id).unwrap();
+        (p.alive, p.health) = (false, 0);
+        run.zone.events.clear();
+        run.build_asks.insert(WHO);
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(None), false);
+        let p = run.zone.player(id).unwrap();
+        assert!(!p.alive, "nobody is raised by a change of build");
+        assert_eq!(p.health, 0);
+        assert_eq!(p.sheet.build, was);
+        assert_eq!(p.pending_build.as_ref(), Some(&wanted));
+        assert!(run.zone.events.is_empty(), "nobody is told it stood up");
+        assert!(run.build_asks.is_empty(), "the answer is in");
+
+        // It stands up (so an encounter raises its dead; the timed respawn takes a
+        // pending build the same way).
+        let (origin, yaw) = (p.mover.mv.origin, p.mover.yaw);
+        run.zone.revive(id, origin, yaw, false);
+        let p = run.zone.player(id).unwrap();
+        assert!(p.alive);
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!(p.pending_build, None);
+    }
+
+    /// The same for a body on its way to another zone: it takes nothing while it is a
+    /// ghost (a claim there brings the build from the hub), and wears the build if it
+    /// comes back unclaimed, with the pools it had.
+    #[tokio::test]
+    async fn a_build_answered_for_a_body_on_its_way_is_worn_if_it_comes_back() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        run.zone.set_ghost(id, true);
+        run.zone.player_mut(id).unwrap().health = 31;
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(None), false);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, was);
+        assert_eq!(p.pending_build.as_ref(), Some(&wanted));
+        run.wear_waiting(id);
+        assert_eq!(
+            run.zone.player(id).unwrap().sheet.build,
+            was,
+            "a ghost still"
+        );
+
+        run.zone.set_ghost(id, false);
+        run.wear_waiting(id);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!((p.pending_build.as_ref(), p.health), (None, 31));
+    }
+
+    /// J-05: the reading that comes with the answer is skipped when the body has a newer
+    /// one, and the body carries what it carried all the same: its kits on the bar, the
+    /// balls behind its musket, the rounds in it. (Until 2026-12-24 the change made a
+    /// new body of it and only a reading put the bar and the reserve back.)
+    #[tokio::test]
+    async fn a_build_set_without_its_reading_leaves_the_bar_and_the_reserve() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        let p = run.zone.player_mut(id).unwrap();
+        p.mover.guns[0].magazine = 0;
+        let carried = (p.mover.guns, p.mover.bar);
+        assert_eq!((carried.0[0].reserve, carried.1[0]), (30, 3));
+        // The reading of the answer: older than the body's (5 before 10), and of a
+        // character that carries nothing.
+        let older = GearReading {
+            seq: 5,
+            gear: p.gear,
+            templates: Default::default(),
+            stacks: Vec::new(),
+            bar: vec![None; 4],
+            essence: None,
+            locked: 0,
+            journey: Default::default(),
+        };
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(Some(older)), true);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!((p.mover.guns, p.mover.bar), carried);
+        assert_eq!(run.hub_slots[&id].gear_seq, 10);
+    }
+}
