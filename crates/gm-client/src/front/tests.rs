@@ -563,7 +563,7 @@ fn a_zone_that_refuses_and_a_session_that_ended_lead_back() {
     run.settle();
     assert_eq!(run.front.screen, Screen::Characters);
     let locked =
-        "That place is still locked to this character. It opens after The Warden / The Rite.";
+        "That place is still locked to this character. It opens after the Warden or the Rite.";
     assert!(run.reads(locked), "{:?}", run.said());
     // The session has run out at the hub meanwhile.
     run.click("#roster.play");

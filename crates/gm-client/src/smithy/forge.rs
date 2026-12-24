@@ -185,7 +185,7 @@ impl Forge {
                 self.clear();
                 self.dirty = false;
             }
-            Err(why) => self.notice.say(goods::heard(&why), true),
+            Err(why) => self.notice.say(why, true),
         }
         self.hub.ask(hub, Ask::Inventory, PlayerEcon::Inventory);
         None
@@ -329,7 +329,7 @@ impl Forge {
         let fee = self.preview.as_ref().map(|(_, fee)| *fee);
         let money = |key: W, coin: Option<i64>| {
             coin.map_or(String::new(), |c| {
-                say(key, &[("coin", (&num::coin(c)).into())])
+                say(key, &[("coin", (&num::coin_in(c)).into())])
             })
         };
         let wait = !self.forging.free(now) || self.hub.waiting() || self.dirty;

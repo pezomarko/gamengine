@@ -552,7 +552,7 @@ async fn nothing_is_bought_at_creation() {
         let refused = client.request(&HubRequest::from(asked)).await;
         assert!(
             matches!(&refused, Err(HubClientError::Refused(HubError::Invalid(why)))
-                if why == gm_hub::words::NOTHING_BOUGHT),
+                if why == gm_words::w(gm_words::W::SaidBuildNothingBoughtText)),
             "{refused:?}"
         );
     }

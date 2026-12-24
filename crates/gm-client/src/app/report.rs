@@ -94,7 +94,7 @@ impl App {
                 .map(|i| format!("{}:{}:{}", i.key, i.ability, i.count.unwrap_or(0)))
                 .collect();
             line.push_str(&format!(" items={}", items.join(",")));
-            if let Some(why) = kit_note_of(o.kit_note) {
+            if let Some(why) = kit_note_of(o.kit_note.as_ref()) {
                 line.push_str(&format!(" item_refused={}", why.replace(' ', "-")));
             }
         }

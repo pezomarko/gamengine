@@ -142,7 +142,7 @@ impl Run {
     ) {
         let line = match &result {
             Ok(_) => w(W::SaidEssenceMovedText).to_string(),
-            Err(why) => words::sentence(why),
+            Err(why) => why.clone(),
         };
         if let Some(s) = self.sessions.get_mut(&id)
             && s.end_stall_request()

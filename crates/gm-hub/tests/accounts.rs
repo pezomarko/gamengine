@@ -347,7 +347,7 @@ async fn a_marked_account_logs_in_from_this_machine_only() {
 }
 
 /// S-03: a name in the bots' domain is made on the hub's own machine only. Elsewhere the
-/// answer is a wrong password's, whether the name is somebody's or nobody's.
+/// answer is that the name is kept for the game, whether it is somebody's or nobody's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
     let _one = DATABASE.lock().await;
@@ -363,7 +363,9 @@ async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
     ] {
         assert_eq!(
             register(&away, name).await,
-            Err(HubError::Credentials),
+            Err(HubError::Invalid(
+                "That account name is kept for the game. Choose another.".into()
+            )),
             "{name:?}"
         );
     }
