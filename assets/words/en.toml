@@ -1895,7 +1895,7 @@ text = "{k.cell} to try {signature}, your signature."
 text_touch = "Tap {signature} on the bar: your signature."
 
 [teach.squad]
-text = "Your squad follows you. Strike a foe and they fight beside you."
+text = "Your squad follows you. They wait for your first blow, then fight beside you."
 
 [teach.build]
 text = "You are unbound: until the Rite, {k.build} changes your points and elements."

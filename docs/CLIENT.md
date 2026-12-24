@@ -861,7 +861,7 @@ table.
 | `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
 | `harm` | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
 | `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
-| `squad` | companions follow, calm | read | Your squad follows you. Strike a foe and they fight beside you. |
+| `squad` | companions follow, calm | read | Your squad follows you. They wait for your first blow, then fight beside you. (COMPANIONS.md: in a room its commander has not passed, which the first one is.) |
 | `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight see the body | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
 | `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
 
