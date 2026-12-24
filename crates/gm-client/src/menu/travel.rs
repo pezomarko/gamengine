@@ -33,8 +33,8 @@ pub struct Travel {
     placed: bool,
     /// The zone asked for and where one stood then, until the zone's answer.
     going: Option<(String, String)>,
-    /// The zone's refusal of the last asking: where to, and why in its own words.
-    refusal: Option<(String, String)>,
+    /// The zone's refusal of the last asking: its sentence.
+    refusal: Option<String>,
 }
 
 /// Why a place cannot be gone to now.
@@ -55,19 +55,15 @@ fn lock_words(requires: &[String], stages: &[StageDef]) -> String {
         .iter()
         .map(|trial| {
             let stage = stages.iter().find(|s| s.trial == *trial)?;
-            find("stage", &stage.key, "name").map(crate::words::in_sentence)
+            find("stage", &stage.key, "name").map(gm_words::in_sentence)
         })
         .collect();
-    match names.as_deref() {
-        Some([one]) => say(W::UiTravelLockStage, &[("stage", one.as_str().into())]),
-        Some([first @ .., last]) if !first.is_empty() => {
-            let first = first.join(", ");
-            say(
-                W::UiTravelLockEither,
-                &[("a", first.as_str().into()), ("b", last.as_str().into())],
-            )
+    match names.filter(|n| !n.is_empty()) {
+        Some(names) => {
+            let stage = gm_words::joined(&names, W::ListOr);
+            say(W::UiTravelLockStage, &[("stage", (&stage).into())])
         }
-        _ => w(W::UiTravelLocked).to_string(),
+        None => w(W::UiTravelLocked).to_string(),
     }
 }
 
@@ -97,8 +93,8 @@ impl Travel {
     /// so. False when no travel of the card's was waiting (the words go where they went).
     pub fn refused(&mut self, reason: &str) -> bool {
         match self.going.take() {
-            Some((zone, _)) => {
-                self.refusal = Some((zone, reason.to_string()));
+            Some(_) => {
+                self.refusal = Some(reason.to_string());
                 true
             }
             None => false,
@@ -166,33 +162,11 @@ impl Travel {
             .unwrap_or(ui::NONE)
     }
 
-    /// The zone's refusal in the table's words (`said.travel_*`), by what its own words
-    /// were about; a lock is said as the row says it.
-    fn refusal_words(&self, zone: &str, reason: &str, place: Place<'_>) -> String {
-        let the = crate::words::capital(crate::words::place(zone).1);
-        let about = |what: &str| reason.to_ascii_lowercase().contains(what);
-        let of = |key: W| say(key, &[("place", the.as_str().into())]);
-        let lock = self
-            .zones
-            .iter()
-            .find(|z| z.id == zone && !z.requires.is_empty())
-            .map(|z| lock_words(&z.requires, place.stages));
-        match lock {
-            Some(lock) if about("locked") => lock,
-            _ if about("full") => of(W::SaidTravelFullText),
-            _ if about("already") => w(W::SaidTravelSameText).to_string(),
-            _ if about("browser") => of(W::SaidTravelNoBrowserText),
-            _ if about("claimed") => of(W::SaidTravelLostText),
-            _ if about("fight") => w(W::SaidTravelInFightText).to_string(),
-            _ => of(W::SaidTravelClosedText),
-        }
-    }
-
     /// What the card says under the picked place, and whether it is bad news: a
     /// refusal, the travel under way, why the place is shut.
-    fn status(&self, shut: Option<&Shut>, place: Place<'_>) -> Option<(String, Ink)> {
-        if let Some((zone, reason)) = &self.refusal {
-            return Some((self.refusal_words(zone, reason, place), Ink::Bad));
+    fn status(&self, shut: Option<&Shut>) -> Option<(String, Ink)> {
+        if let Some(reason) = &self.refusal {
+            return Some((reason.clone(), Ink::Bad));
         }
         if let Some((zone, _)) = &self.going {
             let the = crate::words::place(zone).1;
@@ -339,7 +313,7 @@ impl Travel {
             let line = find("place", &zone.id, "line").unwrap_or_default();
             y = para(ui, Style::Text, Ink::Bone, (inner.x, y, inner.w), line) + 3.0 * s;
         }
-        if let Some((words, ink)) = self.status(shut.as_ref(), place) {
+        if let Some((words, ink)) = self.status(shut.as_ref()) {
             para(ui, Style::Small, ink, (inner.x, y, inner.w), &words);
         }
         let close_words = if self.at_sign {
@@ -358,11 +332,11 @@ impl Travel {
         );
         // Why Go is off, said by the button itself: the place's own reason, or none picked.
         let off = match (&self.going, picked) {
-            (Some(_), _) => self.status(None, place).map(|(words, _)| words),
+            (Some(_), _) => self.status(None).map(|(words, _)| words),
             (None, None) => Some(w(W::UiTravelPick).to_string()),
             (None, Some(_)) => shut
                 .as_ref()
-                .and_then(|shut| self.status(Some(shut), place))
+                .and_then(|shut| self.status(Some(shut)))
                 .map(|(words, _)| words),
         };
         let go = key_button(

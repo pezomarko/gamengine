@@ -159,7 +159,9 @@ pub(super) fn stage<C: Canvas>(
         .map(|l| ui.measure(Style::Small, l))
         .fold(name_w, f32::max);
     let top = at.1 - (HALO * 0.5 + 3.0) * s;
-    let words_h = lines.name + (under.len().max(1) as f32) * lines.small;
+    // (In rows every place is as high as the next.)
+    let least = if plan.wide { 0 } else { 1 };
+    let words_h = lines.name + (under.len().max(least) as f32) * lines.small;
     let foot = at.1 + plan.to_name(s) + words_h + if tag_under { 3.0 * s } else { s };
     let over = if here && plan.wide { TAG_OVER * s } else { 0.0 };
     let hit = Rect::new(

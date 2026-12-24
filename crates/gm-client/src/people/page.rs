@@ -297,7 +297,7 @@ impl People {
         // What the zone answered to the last button is said here too: the page may lie
         // over the lines of the chat.
         let said = match word {
-            Some(word) if self.notice.is_empty() => (goods::heard(word), ui::TEXT),
+            Some(word) if self.notice.is_empty() => (word.to_string(), ui::TEXT),
             _ => self.said(),
         };
         View {

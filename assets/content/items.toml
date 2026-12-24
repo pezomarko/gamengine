@@ -455,7 +455,6 @@ id = "core/tin"
 icon = "mat_tin"
 price = 5
 edge = 10
-note = "light, soft"
 tint = [0.80, 0.82, 0.78]
 
 [[material]]
@@ -463,14 +462,12 @@ id = "core/iron"
 icon = "mat_iron"
 price = 15
 edge = 30
-note = "the standard"
 
 [[material]]
 id = "core/bronze"
 icon = "mat_bronze"
 price = 10
 edge = 20
-note = "warm, soft"
 tint = [0.80, 0.56, 0.32]
 
 [[material]]
@@ -478,7 +475,6 @@ id = "core/steel"
 icon = "mat_steel"
 price = 150
 edge = 45
-note = "hard"
 tint = [0.74, 0.78, 0.84]
 
 [[material]]
@@ -486,7 +482,6 @@ id = "core/dragonbone"
 icon = "mat_dragonbone"
 price = 500
 edge = 60
-note = "light and hard; boss core"
 tint = [0.92, 0.88, 0.76]
 
 # Frames: the stamina of the blows (a weapon) or of the blocks (a shield, an armour),
@@ -496,7 +491,6 @@ id = "frame/oak"
 icon = "mat_oak"
 price = 5
 edge = 10
-note = "steady"
 stamina = 100
 
 [[material]]
@@ -504,7 +498,6 @@ id = "frame/ash"
 icon = "mat_ash"
 price = 60
 edge = 25
-note = "quick"
 stamina = 90
 
 [[material]]
@@ -512,7 +505,6 @@ id = "frame/yew"
 icon = "mat_yew"
 price = 30
 edge = 18
-note = "springy"
 stamina = 95
 
 [[material]]
@@ -520,7 +512,6 @@ id = "frame/ironwood"
 icon = "mat_ironwood"
 price = 150
 edge = 35
-note = "heavy, hard"
 stamina = 100
 
 [[material]]
@@ -528,7 +519,6 @@ id = "frame/whalebone"
 icon = "mat_whalebone"
 price = 500
 edge = 45
-note = "stamina; boss frame"
 stamina = 75
 
 # Catalysts: the element (MATRIX.md 5), and its status (GEAR.md 6): on a weapon, put on
@@ -613,7 +603,6 @@ id = "gem/quartz"
 icon = "mat_quartz"
 price = 20
 edge = 10
-note = "plain"
 
 [[material]]
 id = "gem/garnet"
@@ -621,12 +610,10 @@ icon = "mat_garnet"
 price = 150
 edge = 20
 ward = "fire"
-note = "wards fire"
 
 [[material]]
 id = "gem/opal"
 icon = "mat_opal"
 price = 300
 edge = 30
-note = "resists one element"
 ward = "catalyst"

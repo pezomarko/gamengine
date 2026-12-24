@@ -43,7 +43,11 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         // What opens it, said where the eye is and not only by the grey button.
         State::Later => (walk.opens_after(), Ink::Dim),
     };
-    let part = walk.part_rule(stage);
+    // (The wash the Antechamber asks for as well is in the words of how it is won.)
+    let part = walk
+        .trial(stage)
+        .filter(|t| t.own > 0)
+        .map(|_| w(W::StagecardPartHow));
     let opens = walk.opens(stage);
     let gives = Fact {
         label: w(W::UiMapGives),
@@ -107,8 +111,8 @@ fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
         _ => &stage.key,
     };
     // "The Gate", "The training dummies": the place as a sentence has it, at its head.
-    let place = find("place", key, "the")
-        .map_or_else(|| stage_name(stage).to_string(), crate::words::capital);
+    let place =
+        find("place", key, "the").map_or_else(|| stage_name(stage).to_string(), gm_words::capital);
     let place = place.as_str();
     let way = v.ways.get(i).copied().flatten();
     let (words, small) = match way {
@@ -153,7 +157,7 @@ fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
 fn after_said(v: &MapView<'_>) -> Said {
     let bound = v.walk.bound();
     let rite = v.walk.stages().last().map_or("", |stage| stage_name(stage));
-    let rite = crate::words::in_sentence(rite);
+    let rite = gm_words::in_sentence(rite);
     let shut = say(W::UiTravelLockStage, &[("stage", rite.as_str().into())]);
     let after = &v.walk.pack.after;
     let rows = after

@@ -4,6 +4,7 @@
 //! two things of one stage.
 
 use gm_core::build::{AbilityDef, Build, ContentPack, StageDef, Worn, opens};
+use gm_core::trial::TrialDef;
 use gm_net::control::Journey;
 use gm_words::{W, find, say, w};
 
@@ -106,10 +107,15 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// The trial whose pass completes a stage.
+    pub fn trial(&self, stage: &StageDef) -> Option<&'a TrialDef> {
+        self.pack.trials.iter().find(|t| t.key == stage.trial)
+    }
+
     /// What makes a stage's fight one's own, in words (START.md 5: what the trial asks is no
     /// number of the player's); `None` where it asks for no part.
     pub fn part_rule(&self, stage: &StageDef) -> Option<&'static str> {
-        let trial = self.pack.trials.iter().find(|t| t.key == stage.trial)?;
+        let trial = self.trial(stage)?;
         match (trial.wash, trial.own) {
             (true, _) => Some(w(W::StagecardWash)),
             (false, 0) => None,
@@ -132,7 +138,7 @@ impl<'a> Walk<'a> {
     /// When a later stage opens, as a sentence: after the one the character stands at.
     pub fn opens_after(&self) -> String {
         let first = self.now().map_or("", |i| stage_name(&self.stages()[i]));
-        let first = crate::words::in_sentence(first);
+        let first = gm_words::in_sentence(first);
         say(W::UiTravelLockStage, &[("stage", first.as_str().into())])
     }
 }

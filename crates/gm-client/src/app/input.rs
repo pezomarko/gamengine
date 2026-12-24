@@ -1,4 +1,6 @@
 use super::*;
+use gm_core::sim::ItemRefusal;
+use gm_words::W;
 
 pub(super) struct Input {
     pub(super) keys: HashSet<KeyCode>,
@@ -218,11 +220,43 @@ impl Input {
     }
 }
 
-/// How long the HUD says why a press of an item key used nothing (MODES.md 11.3).
+/// How long the report says why a press of an item key used nothing (MODES.md 11.3).
 pub(super) const KIT_NOTE_SECS: f32 = 1.0;
 
-/// The zone's own refusal of a kit (MODES.md 11.3), in the HUD's words.
-pub(super) const KIT_FULL: &str = "at full health";
+/// A press of an item's key that used nothing (MODES.md 11.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct NotUsed {
+    pub(super) at: Instant,
+    /// `None` is the zone's own reason, which the client knows as well: full health.
+    pub(super) why: Option<ItemRefusal>,
+    /// The template set on that key, if one is.
+    pub(super) stack: Option<String>,
+}
+
+impl NotUsed {
+    /// For the log and the report.
+    pub(super) fn word(&self) -> &'static str {
+        self.why.map_or("at full health", ItemRefusal::word)
+    }
+
+    /// For the player: what is in the way, and when to press again (WORDS.md 3.7).
+    pub(super) fn said(&self) -> String {
+        gm_words::w(match (self.why, &self.stack) {
+            (None, _) => W::SaidItemFullHealthText,
+            (Some(ItemRefusal::Empty), Some(stack)) => {
+                let item = crate::words::item_name(stack);
+                return gm_words::say(W::SaidItemNoneText, &[("item", (&item).into())]);
+            }
+            (Some(ItemRefusal::Empty), None) => W::SaidItemNoStackText,
+            (Some(ItemRefusal::InTheAir), _) => W::SaidItemAirText,
+            (Some(ItemRefusal::Moving), _) => W::SaidItemMovingText,
+            (Some(ItemRefusal::Reloading), _) => W::SaidItemReloadingText,
+            (Some(ItemRefusal::Using), _) => W::SaidItemUsingText,
+            (Some(ItemRefusal::Staggered), _) => W::SaidItemStaggeredText,
+        })
+        .to_string()
+    }
+}
 
 /// The item cells' names in the bag (LOOK.md 3.2): the caps of the action map's keys for
 /// them (`keys::Action::Item`), which a test holds them to.
@@ -271,11 +305,11 @@ pub(super) fn screen_keys(
     keys::actions(keys::Input::Key(code), style, platform).filter_map(keys::screen_key)
 }
 
-/// The refusal the item cells show (MODES.md 11.3): the last press's words, within
+/// The refusal the report carries (MODES.md 11.3): the last press's word, within
 /// `KIT_NOTE_SECS` of it.
-pub(super) fn kit_note_of(note: Option<(Instant, &'static str)>) -> Option<&'static str> {
-    note.filter(|(at, _)| at.elapsed().as_secs_f32() < KIT_NOTE_SECS)
-        .map(|(_, why)| why)
+pub(super) fn kit_note_of(note: Option<&NotUsed>) -> Option<&'static str> {
+    note.filter(|n| n.at.elapsed().as_secs_f32() < KIT_NOTE_SECS)
+        .map(NotUsed::word)
 }
 
 impl App {

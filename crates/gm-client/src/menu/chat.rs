@@ -158,7 +158,7 @@ impl Chat {
     /// is what there is); the rest are said to the zone (PARTY.md 5). A name after `/w`
     /// is one word: a name with a space in it is written without.
     pub(super) fn command(&mut self, rest: &str, ignored: &mut Vec<String>) -> Option<Said> {
-        use gm_hub_proto::names::{character_name, skeleton};
+        use gm_hub_proto::names::{check_name, skeleton};
         let (word, rest) = rest.split_once(' ').unwrap_or((rest, ""));
         let rest = rest.trim();
         let line = |text: &str| gm_net::control::valid_chat(text);
@@ -166,10 +166,10 @@ impl Chat {
             ("p", false) => return line(rest).map(Said::Party),
             ("w", false) => {
                 let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
-                match (character_name(to), line(text)) {
+                match (check_name(to), line(text)) {
                     (Ok(to), Some(text)) => return Some(Said::Whisper { to, text }),
-                    (Err(_), _) => format!("nobody is called {to}"),
-                    (_, None) => "a whisper is /w NAME and what to say".to_string(),
+                    (Err(_), _) => w(W::SaidPartyNoSuchNameText).to_string(),
+                    (_, None) => w(W::UiChatWhisperHow).to_string(),
                 }
             }
             ("r", false) => match (&self.reply_to, line(rest)) {
@@ -178,30 +178,30 @@ impl Chat {
                     let to = to.replace(' ', "");
                     return Some(Said::Whisper { to, text });
                 }
-                (None, _) => "nobody has whispered to you".to_string(),
+                (None, _) => w(W::UiChatNoReply).to_string(),
                 (_, None) => return None,
             },
             ("leave", true) => return Some(Said::Leave),
-            ("invite" | "ignore" | "unignore", false) if character_name(rest).is_err() => {
-                format!("nobody is called {rest}")
+            ("invite" | "ignore" | "unignore", false) if check_name(rest).is_err() => {
+                w(W::SaidPartyNoSuchNameText).to_string()
             }
             ("invite", false) => return Some(Said::Invite(rest.to_string())),
             ("ignore", false) => {
                 if !ignores(ignored, rest) {
                     ignored.push(rest.to_string());
                 }
-                format!("not hearing {rest} any more")
+                say(W::UiChatIgnoring, &[("who", rest.into())])
             }
             ("unignore", false) => {
                 ignored.retain(|i| skeleton(i) != skeleton(rest));
-                format!("hearing {rest} again")
+                say(W::UiChatHearing, &[("who", rest.into())])
             }
-            ("ignore", true) if ignored.is_empty() => "nobody is ignored".to_string(),
-            ("ignore", true) => format!("ignored: {}", ignored.join(", ")),
-            _ => {
-                "/p TEXT, /w NAME TEXT, /r TEXT, /invite NAME, /leave, /ignore NAME, /unignore NAME"
-                    .to_string()
+            ("ignore", true) if ignored.is_empty() => w(W::UiChatIgnoringNone).to_string(),
+            ("ignore", true) => {
+                let list = ignored.join(", ");
+                say(W::UiChatIgnoringList, &[("list", (&list).into())])
             }
+            _ => w(W::UiChatHelp).to_string(),
         };
         self.keep(Voice::Zone, String::new(), said);
         None
@@ -218,12 +218,13 @@ impl Chat {
             // The game's own lines, the party's and the whispers are marked with what no
             // name can begin with (a star, a bracket), and drawn in colours of their own:
             // nothing somebody says aloud can look like one of them.
+            let line = |key| say(key, &[("who", who.into()), ("text", text.into())]);
             let (said, ink) = match voice {
                 Voice::Zone | Voice::Game => (format!("* {text}"), ui::FAINT),
                 Voice::Say => (format!("{who}: {text}"), ui::TEXT),
-                Voice::Party => (format!("[party] {who}: {text}"), PARTY_INK),
-                Voice::Whisper => (format!("[whisper] {who}: {text}"), WHISPER_INK),
-                Voice::Whispered => (format!("[to {who}] {text}"), WHISPER_INK),
+                Voice::Party => (line(W::UiChatParty), PARTY_INK),
+                Voice::Whisper => (line(W::UiChatWhisperFrom), WHISPER_INK),
+                Voice::Whispered => (line(W::UiChatWhisperTo), WHISPER_INK),
             };
             // A long line wraps (runs of spaces are one space): at most `CHAT_ROWS` rows,
             // and every row after the first is indented, so that nothing a person types
