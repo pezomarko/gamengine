@@ -1122,13 +1122,21 @@ async fn newcomer(town: &Town, name: &str, body: &str) -> (Someone, BodyChoice) 
     (someone, choice)
 }
 
-/// What gives a body something of everything to keep through a change of build: three
-/// kits, a musket (its id; not worn yet) and thirty balls, and the ladder's cells earned.
+/// What gives a body something of everything to keep through a change of build: kits, a
+/// musket (its id; not worn yet) and balls for it, and the ladder's cells earned. Three
+/// kits and thirty balls are handed to a character that carries none (one made with a
+/// starter kit has its own: `carried` says how many there are in the end).
 async fn carry_a_musket(town: &Town, who: &Someone) -> i64 {
     let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
     let direct = Economy::new(town.db.pool().clone()).with_stacks(&items);
-    direct.grant_stack(who.character, "kit", 3).await.unwrap();
-    direct.grant_stack(who.character, "ball", 30).await.unwrap();
+    for (stack, quantity) in [("kit", 3), ("ball", 30)] {
+        if carried(who, stack).await == 0 {
+            direct
+                .grant_stack(who.character, stack, quantity)
+                .await
+                .unwrap();
+        }
+    }
     for (step, _) in gm_hub_proto::protocol::LADDER {
         let zone = "town".to_string();
         town.db
@@ -1145,6 +1153,15 @@ async fn carry_a_musket(town: &Town, who: &Someone) -> i64 {
         )
         .await
         .unwrap()
+}
+
+/// How many of a stack the hub holds for a character, over all its rows.
+async fn carried(who: &Someone, template: &str) -> u32 {
+    let (_, has) = who.inventory().await;
+    has.iter()
+        .filter(|i| i.template == template)
+        .map(|i| i.quantity)
+        .sum()
 }
 
 /// A place to stand 96 units before a training dummy, where it faces, and the way to
@@ -1257,7 +1274,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let ask = |choice: &BodyChoice| FromClient::Respec(BuildChoice::Body(choice.clone()));
 
     // The first-person style, whose hands hold a musket: loaded, as a gun is issued,
-    // and the thirty balls behind it.
+    // and every ball it carries behind it (thirty, or more with a starter's own).
     let gunner = BodyChoice {
         mode: Mode::Fps,
         ..choice.clone()
@@ -1265,11 +1282,15 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     assert_eq!(hand.ask(ask(&gunner)).await, Ok(()));
     assert_eq!(applied(&hand).await.mode, Mode::Fps);
     let had = hand.pools_after_the_change().await;
-    assert_eq!((had.health, had.bar), (whole, [3, 0, 0, 0]));
+    let kits = carried(&mage, "kit").await as u16;
+    assert!(kits >= 3);
+    assert_eq!((had.health, had.bar), (whole, [kits, 0, 0, 0]));
     let wear = FromClient::Wear { item: musket };
     assert_eq!(hand.ask_when_calm(wear).await, Ok(()));
+    let balls = carried(&mage, "ball").await as u16;
+    assert!(balls >= 30);
     hand.until("the musket, loaded, and its balls", |s| {
-        s.guns[0] == (1, 30)
+        s.guns[0] == (1, balls)
     })
     .await;
     // The Quickening, for its three of focus: none comes back to a body on its feet.
@@ -1308,7 +1329,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
         "focus {spent} of {rested} before, {} after",
         has.focus
     );
-    assert_eq!((has.bar, has.guns), ([3, 0, 0, 0], [(1, 30), (0, 0)]));
+    assert_eq!((has.bar, has.guns[0]), ([kits, 0, 0, 0], (1, balls)));
     // And standing gives no health back.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(hand.health(), whole);
@@ -1865,9 +1886,9 @@ async fn a_build_is_not_changed_while_the_squad_fights() {
 }
 
 /// A change of the control style is no reload (J-05). A Soldier in the first-person
-/// style puts on a musket, loaded as a gun is issued, with thirty balls behind it. Fired
+/// style puts on a musket, loaded as a gun is issued, with its balls behind it. Fired
 /// and put away, switched to the action style and back: the musket is as empty as it was
-/// left, the thirty are still thirty, and loading it takes one of them. And a body that
+/// left, the balls are as many as they were, and loading it takes one of them. And a body that
 /// arrives in the action style with the musket in hands that do not fire it has its balls
 /// behind the gun when it switches (none of them, while the stacks were counted before
 /// the gun was in the hand).
@@ -1896,8 +1917,11 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
     assert_eq!(hand.ask(ask(Mode::Fps)).await, Ok(()));
     let wear = FromClient::Wear { item: musket };
     assert_eq!(hand.ask_when_calm(wear).await, Ok(()));
-    hand.until("the musket, loaded, and thirty balls", |s| {
-        s.guns[0] == (1, 30)
+    // (Thirty balls, or more where a starter's own came with the switch.)
+    let balls = carried(&bran, "ball").await as u16;
+    assert!(balls >= 30);
+    hand.until("the musket, loaded, and its balls", |s| {
+        s.guns[0] == (1, balls)
     })
     .await;
     // One shot at nothing, and the knife in hand before the musket loads itself again
@@ -1910,7 +1934,7 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
         s.held = 2;
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, 30));
+    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, balls));
 
     // Away and back.
     assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
@@ -1918,14 +1942,14 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
     assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
     assert_eq!(applied(&hand).await.mode, Mode::Fps);
     let back = hand.pools_after_the_change().await;
-    assert_eq!(back.guns[0], (0, 30), "no free load, and no ball lost");
+    assert_eq!(back.guns[0], (0, balls), "no free load, and no ball lost");
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, 30));
+    assert_eq!(hand.shared.lock().unwrap().guns[0], (0, balls));
 
-    // The musket in hand again loads itself, from the thirty: the hub's books follow.
+    // The musket in hand again loads itself, from what is carried: the hub's books follow.
     hand.shared.lock().unwrap().held = 0;
     let started = Instant::now();
-    while hand.shared.lock().unwrap().guns[0] != (1, 29) {
+    while hand.shared.lock().unwrap().guns[0] != (1, balls - 1) {
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "the musket never loaded: {:?}",
@@ -1935,15 +1959,13 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
     }
     let started = Instant::now();
     loop {
-        let (_, has) = bran.inventory().await;
-        let balls = has.iter().find(|i| i.template == "ball").expect("balls");
-        if balls.quantity == 29 {
+        let held = carried(&bran, "ball").await as u16;
+        if held == balls - 1 {
             break;
         }
         assert!(
             started.elapsed() < Duration::from_secs(5),
-            "the hub still holds {} balls",
-            balls.quantity
+            "the hub still holds {held} balls"
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -1957,7 +1979,7 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
     assert_eq!(arrived.mode, Mode::Action);
     assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
     hand.until("the balls behind the gun after the switch", |s| {
-        s.guns[0].1 == 29
+        s.guns[0].1 == balls - 1
     })
     .await;
 }
