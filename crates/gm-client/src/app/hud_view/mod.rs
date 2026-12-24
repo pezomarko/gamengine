@@ -92,9 +92,6 @@ pub(crate) struct HudView<'a> {
     pub touch: TouchHud<'a>,
     /// A finger was seen (WEB.md 3.5): no key caps, small print in the text face.
     pub fingers: bool,
-    /// Pixels at the top of the frame that something of the page's lies over (a phone's
-    /// "fullscreen" bar): the HUD begins under them.
-    pub top: f32,
     /// What the screens drew over the HUD in the frame before and may still be there: the
     /// plates of what the game says, the chat's.
     pub over: &'a [Rect],
@@ -175,8 +172,8 @@ pub(crate) fn build_hud<C: HudCanvas>(
     layout
 }
 
-/// Everything of the HUD, in the order it lies: a finger's controls, the hurt edge, the
-/// names and the numbers over the bodies, the way to the goal, the aim; then the plates:
+/// Everything of the HUD, in the order it lies: the hurt edge, the names and the numbers
+/// over the bodies, the way to the goal, the aim, a finger's controls; then the plates:
 /// the own body, the squad, the one fought, the tracker, the statuses and the bar.
 pub(crate) fn draw_hud<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
@@ -184,8 +181,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     vp: glam::Mat4,
     view: &HudView<'_>,
 ) -> HudPlaces {
-    let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()), view.top);
-    hud_touch(ui, &view.touch, facts);
+    let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
     hud_hurt(ui, view.hurt);
     // What follows the world keeps clear of the plates that stand still: the way first (one
     // more plate where it is off the frame), then the names, of it too.
@@ -208,6 +204,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
+    hud_touch(ui, &view.touch, facts);
     if let Some(gun) = &facts.gun {
         hud_gun(ui, gun, view.zoom, &layout);
     }

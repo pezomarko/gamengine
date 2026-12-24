@@ -4,11 +4,10 @@
 //! browser's own keys show by themselves), and what this body starts with in that style.
 
 use gm_core::build::BodyDef;
-use gm_words::find;
 
 use super::stage::{self, Arrival};
 use super::*;
-use crate::keys::{Action as Does, Platform};
+use crate::keys::{self, Action as Does, Platform};
 
 /// What the hands do in a style, a row a line: the actions whose keys are shown, and
 /// the words beside them.
@@ -213,7 +212,15 @@ fn cards<C: Canvas>(
     let names = styles.map(stage::style_name);
     let options = [0, 1, 2].map(|i| (styles[i].name(), names[i]));
     let bar = Rect::new(area.x, area.y, area.w, head);
-    let changed = ui.segmented(&id!("create.style"), bar, &options, at);
+    let mut changed = ui.segmented(&id!("create.style"), bar, &options, at);
+    // The card is as much its style as its head: a finger lands on what it reads.
+    for (i, (cell, (key, name))) in cells.iter().zip(options).enumerate() {
+        let card = Rect::new(cell.x, area.y + head, cell.w, card_h - head);
+        if ui.pressed_on(&Id::of("create.card", key), card, name) && *at != i {
+            *at = i;
+            changed = true;
+        }
+    }
     if let Some(cell) = cells.get(*at) {
         ui.mark(Rect::new(cell.x, area.y, cell.w, card_h));
     }
@@ -227,8 +234,12 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     let small = ui.line_of(Style::Small);
     let mut y = r.y;
     // A line kept on every card, so that the three read level.
-    if view.touch && mode != Mode::Rpg {
-        ui.text(Style::Small, Ink::Dim, r.x, y, w(W::UiCreateStyleTouch));
+    if view.touch {
+        let (ink, words) = match mode {
+            Mode::Rpg => (Ink::Gold, W::UiCreateStyleEasiest),
+            _ => (Ink::Dim, W::UiCreateStyleTouch),
+        };
+        ui.text(Style::Small, ink, r.x, y, w(words));
     } else if mode == view.body.mode {
         ui.text(
             Style::Small,
@@ -239,7 +250,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
         );
     }
     y += small + 2.0 * s;
-    let line = find("style", mode.name(), "line").unwrap_or("");
+    let line = crate::words::style_line(mode, view.touch);
     y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, line) + 3.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
@@ -257,7 +268,14 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     let drop = if face == Style::Text { 1.0 } else { 3.0 } * s;
     for (does, words) in rows(mode) {
         let mut x = r.x;
+        // (Four skills are four keys, and under a finger one bar: a cap is drawn once.)
+        let mut caps: Vec<&str> = Vec::new();
         for action in does {
+            let cap = keys::cap(*action, mode, platform);
+            if caps.contains(&cap) {
+                continue;
+            }
+            caps.push(cap);
             let wide = ui.keycap_for(x, y, *action, mode, platform);
             if wide > 0.0 {
                 x += wide + 3.0 * s;

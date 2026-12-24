@@ -266,6 +266,8 @@ impl Run {
     fn frame(&mut self, p: &mut People, input: &UiInput, hub: Option<&Hub>) -> PeopleAction {
         self.canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let mut ui = Ui::begin(&mut self.canvas, &mut self.st, input, p.page.name(), NEED);
+        // A phone's frame is a finger's.
+        ui.touch = self.size == (1560.0, 720.0);
         let hub = hub.map(|h| h as &dyn HubApi);
         let action = p.frame(
             &mut ui,
@@ -1063,6 +1065,9 @@ fn every_page_is_whole_at_every_size() {
                 assert!(run.shows(&price), "{:?}", run.said());
             }
             tidy(&run.canvas, &run.st, NEED);
+            if size == (1560.0, 720.0) {
+                ui::tests::words_apart(&run.st, p.page.name());
+            }
             // Every window fits 620 by 352 dots.
             let window = run.canvas.rects[0].0;
             let s = ui::scale_for(size, NEED, 0);

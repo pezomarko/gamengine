@@ -40,6 +40,17 @@ pub fn install_from_page() -> Result<(), String> {
     Ok(())
 }
 
+/// What a control style is like, in a sentence: under fingers its own where it has one
+/// (nobody aims a phone with a mouse).
+pub fn style_line(style: Mode, touch: bool) -> &'static str {
+    let key = style.name();
+    touch
+        .then(|| find("style", key, "line_touch"))
+        .flatten()
+        .or_else(|| find("style", key, "line"))
+        .unwrap_or("")
+}
+
 /// The cap of a `{k.NAME}` token for a control style on a platform: an action's own
 /// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking.
 pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
