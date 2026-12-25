@@ -5,8 +5,14 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license = "GPL-3.0-or-later"
-description = "gamengine navigation: the grid of standable cells found by walking the player hull over a map, A* over its links, and steering along a path."
+description = "gamengine navigation: the grid of standable cells found by walking the player hull over a map or a land's tiles, A* over its links, and steering along a path."
 
 [dependencies]
 gm-core = { workspace = true }
 glam = { workspace = true }
+
+[dev-dependencies]
+# The tiles' tests flood a small land (its ground, solids and the test room as a piece) both
+# whole and in tiles.
+gm-bsp = { workspace = true }
+gm-land = { workspace = true }

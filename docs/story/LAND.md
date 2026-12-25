@@ -8,7 +8,8 @@ WORLD.md 12 its content and takes nothing from its numbers: a land here is a zon
 Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). The compass points are proposals but for Pomer and
 Quarry Hills (STORY.md 11). A place named here is a place to build later, not a promise of
-when.
+when. Brought in step with the content
+(`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 
 ## 1. How the land is read
 
@@ -29,7 +30,9 @@ when.
 - **A stone, a Hand, a deep place.** Six lands have a silent stone to make speak (act II).
   Five lands hide one of the Five Hands, the men who set their hands to Zvonimir's bargain
   (HOSTS.md 3); each Hand's death opens one church door at the field (act III). Most lands
-  have a way down to the Deep.
+  have a way down to the Deep. (2026-12-25: the content names the five. The Seal is in
+  Queen's Vale, the Ford in the Saltmarsh, the Pen at Mirine, the Purse on the Unsworn
+  Shore, the Witness in the Ponor. CAMPAIGN.md 2 has the men and their kindreds.)
 
 ## 2. Pomer
 
@@ -228,19 +231,20 @@ the wall that closes the north of the map is the Gvozd itself, and the last king
 
 ## What the Mudflood left
 
-One trace in each land (`FLOOD.md` 3). The director's, provisional; the content places them.
+One trace in each land (`FLOOD.md` 3). The traces are the director's. The content placed
+them on 2026-12-25 (`content/BOSSES.md` 11), and the third column is where.
 
-| Land | The trace |
-|---|---|
-| Pomer | The Undercroft's lowest course: blocks no engine could set. |
-| Quarry Hills | The quarrymen cut through red earth to the white stone, and sometimes reach a rib. |
-| Perun's Brow | The Brow is a brow: the people say the mountain is a forehead. |
-| Five Churches | Five low mounds in a row under the five churches: the knuckles of a hand. |
-| The Saltmarsh | The Sunken Court is a first floor under the mud; its upper windows are its doors. |
-| Mirine | The empire's walls stand on older ones, of blocks five times the size. |
-| The Unsworn Shore | A reef that is a spine, running out to sea: the corsairs' breakwater. |
-| Queen's Vale | The long hill by the mill is called the Sleeper. Children are told not to dig there. |
-| The Ponor | The swallow-hole where the mud of this country drained, with whatever went down in it. |
+| Land | The trace | Where the content put it |
+|---|---|---|
+| Pomer | The Undercroft's lowest course: blocks no engine could set. | The Footing: behind one block, a sealed hall with a table laid in it. |
+| Quarry Hills | The quarrymen cut through red earth to the white stone, and sometimes reach a rib. | The Ribs: the diggers' gallery runs from the red cut to one, the height of the quarry face. |
+| Perun's Brow | The Brow is a brow: the people say the mountain is a forehead. | Two sockets under one shelf: the Tarn, and the Eye, where the Ring stands. Under the Old Oak a seam runs like the join in a skull. |
+| Five Churches | Five low mounds in a row under the five churches: the knuckles of a hand. | The Knuckles: a hand. The School dug it out and hung a dragon's skull on it. |
+| The Saltmarsh | The Sunken Court is a first floor under the mud; its upper windows are its doors. | The Sunken Court, and a buried roof under the Dog-king's Mound. |
+| Mirine | The empire's walls stand on older ones, of blocks five times the size. | The lowest course of the Cistern, the Arena's footing and the harbour mole. |
+| The Unsworn Shore | A reef that is a spine, running out to sea: the corsairs' breakwater. | The Giant's Causeway. It has no head, and nobody knows where the head went. |
+| Queen's Vale | The long hill by the mill is called the Sleeper. Children are told not to dig there. | The Jaw, under the Black Mill, is its skull. Its ribs are under the hawthorn hill. |
+| The Ponor | The swallow-hole where the mud of this country drained, with whatever went down in it. | The Sump, under the Mouth. The Maze is the cellar of a buried house. |
 
 ## 11. Rejected
 

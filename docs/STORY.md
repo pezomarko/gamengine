@@ -255,6 +255,9 @@ back, the dragons want their due, the Deep and the Tide take what is weak, and t
 Court and the Stonefolk have not decided about men. A foreign king waits beyond Gvozd. That
 is the unforgiving ecosystem of PLAN.md 0, as a story.
 
+The fourteenth host is dead and is ground to walk on: the Buried, the Giants of the Making
+(`docs/story/HOSTS.md`, `docs/story/FLOOD.md`).
+
 ## 9. What is built, and what it means now
 
 | In the game today | In the story |
@@ -283,7 +286,7 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 | The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24, before the fifth instruction. Its facts stand. Where its game-use notes read Zvonimir as the legend does, or name the king otherwise, section 2 wins. |
 | The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
 | The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1) |
-| Creatures, bosses, people, quests | `docs/story/content/` | being written |
+| Creatures, bosses, people, quests, the quest graph, the first build sheet | `docs/story/content/` (start at `INDEX.md`) | v0, 2026-12-25 |
 
 ## 11. Open with Josip
 

@@ -193,3 +193,63 @@ fn a_walk_far_from_the_origin_is_the_walk_at_the_origin_within_rounding() {
     }
     println!("largest drift from the same walk at the origin: {drift:.4} units");
 }
+
+/// What `f` gives, if it returns within `limit`.
+fn within<T: Send + 'static>(
+    limit: std::time::Duration,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.recv_timeout(limit).ok()
+}
+
+#[test]
+fn a_sweep_to_a_place_far_outside_the_land_returns() {
+    // Review RW1, F3: the tiles a sweep's box reaches were walked whether the land has them
+    // or not, 2^31 columns of them for a coordinate that is not finite, so the sweep never
+    // returned. Whatever the answer for such a place, it comes at once.
+    for (name, far) in [
+        ("4,194,304 units (the land's reach)", 4_194_304.0f32),
+        ("1e9 units", 1e9),
+        ("1e12 units", 1e12),
+        ("the largest f32", f32::MAX),
+        ("infinity", f32::INFINITY),
+        ("not a number", f32::NAN),
+    ] {
+        for to in [
+            Vec3::new(far, 100.0, 60.0),
+            Vec3::new(-far, far, 60.0),
+            Vec3::new(100.0, -far, -far),
+        ] {
+            let begun = std::time::Instant::now();
+            let done = within(std::time::Duration::from_secs(20), move || {
+                let g =
+                    Ground::new(vec![gm_land::Tile::flat([0, 0], 8192, 128, 0).unwrap()]).unwrap();
+                // The same ground with a box on it, as a world: its solids' buckets too.
+                let block = gm_land::make::block([900.0, 100.0], [40.0, 40.0], 30.0, 0.0, 96.0);
+                let w = gm_land::LandWorld::new(g.clone(), vec![block.unwrap()]).unwrap();
+                let start = Vec3::new(100.0, 100.0, 60.0);
+                let mut answers = Vec::new();
+                for hull in HULLS {
+                    answers.push(g.trace(hull, start, to).fraction);
+                    // And from there, and a point there: the same loop.
+                    answers.push(g.trace(hull, to, start).fraction);
+                    let _ = g.point_contents(hull, to);
+                    let _ = (w.trace(hull, start, to), w.trace(hull, to, start));
+                    let _ = w.point_contents(hull, to);
+                }
+                answers
+            });
+            match done {
+                Some(fractions) => println!(
+                    "{name}, to {to}: fractions {fractions:?} in {:.3} s",
+                    begun.elapsed().as_secs_f64()
+                ),
+                None => panic!("{name}, to {to}: the sweeps had not returned after 20 s"),
+            }
+        }
+    }
+}

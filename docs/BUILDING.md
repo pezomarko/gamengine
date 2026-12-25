@@ -1517,6 +1517,22 @@ The generator's tests (`cargo test -p gm-tools land`) build the pair once and ho
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
 pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
 
+The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
+`land nav` shows what it costs and proves it on a land's directory: what a tile costs in a
+street, a wood, open ground and at the gate's piece; the coarse graph of every tile the zones
+touch; the designer's walk from the West Pass to the Bell Tower found as a long way and walked
+by a mind with gm-core's movement at 64 and at 20 ticks a second, and how far it left the
+roads; and ways between random places of the City and of Quarry Hills that the land's check
+reaches, each found and walked to its end. A creature leashed in the land's densest wood is a
+test of gm-ai's that reads a built land:
+
+```sh
+# about four minutes on the pair, most of it the coarse graph (every tile flooded once)
+cargo run --release -p gm-tools -- land nav target/land/pair
+cargo run --release -p gm-tools -- land nav target/land/pair --ways 0 --tiles=4,10,-3,-6
+GM_LAND=target/land/pair cargo test --release -p gm-ai --test land -- --ignored
+```
+
 ## Music (2026-12-24)
 
 The music's contract is `docs/MUSIC.md`; its sources are the scores in

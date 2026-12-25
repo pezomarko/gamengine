@@ -327,6 +327,18 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   bodies are not in the grid: a body within 76 u on the way is walked round (section 4).
   (Before that rule a commander kneeling in the inside lane of a corridor's corner held
   its own tank there for a whole fight.)
+- **Its limits, and nothing stops without a word (2026-12-24, package WN1).** A flood makes
+  at most 400,000 nodes (about 632 m square of floor; `gm_nav::MAX_NODES`) and a search
+  expands at most 200,000 (`MAX_EXPANSIONS`). Until this package both stopped silently: a
+  cut flood left the floor beyond it without nodes, and a search that gave up answered as
+  if there were no way. Now a cut flood says so (`NavGrid::cut`), and a search says which of
+  the three it found (`NavGrid::search`: a way, no way, or gave up; `reaches` is `None` when
+  a search had to tell and gave up). `map check` faults a cut flood, and names a mark
+  whose search gave up apart from one nobody can walk to. Nothing else changes: every map's
+  grid, ways and minds are what they were, and the seven built maps check as before, line
+  for line (the largest grid is the arena's 4,586 nodes, and no map has more than 2,048
+  components, so no search runs where the table answers). Land is beyond both limits and
+  has a grid in tiles of its own (docs/WORLD.md 7).
 
 ## 8. Creatures
 

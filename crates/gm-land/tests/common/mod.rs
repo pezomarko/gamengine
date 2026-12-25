@@ -83,9 +83,16 @@ pub fn highest_on(tri: [[f64; 3]; 3], x0: f64, y0: f64, x1: f64, y1: f64) -> Opt
 
 /// How far the box of `hull` at `p` reaches into the ground, upward (positive: it overlaps;
 /// negative: the clearance under its lowest corner). The footprint is shrunk by `shrink` on
-/// every side, so a box only touching a cliff's face does not count as in it.
+/// every side, so a box only touching a cliff's face does not count as in it. A point has
+/// no footprint to shrink (shrunk, it was inside out and its depth minus infinity wherever
+/// it was: review RW1, F8): it is judged by the ground under it alone.
 pub fn depth(g: &Ground, hull: Hull, p: Vec3, shrink: f64) -> f64 {
     let (lo, hi) = (p + hull.mins(), p + hull.maxs());
+    let shrink = if hull == Hull::Point {
+        shrink.min(0.0)
+    } else {
+        shrink
+    };
     let (x0, y0) = (f64::from(lo.x) + shrink, f64::from(lo.y) + shrink);
     let (x1, y1) = (f64::from(hi.x) - shrink, f64::from(hi.y) - shrink);
     match highest_under(g, x0, y0, x1, y1) {

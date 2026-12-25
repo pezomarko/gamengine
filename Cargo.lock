@@ -1441,6 +1441,7 @@ dependencies = [
  "gm-bsp",
  "gm-content",
  "gm-core",
+ "gm-land",
  "gm-nav",
 ]
 
@@ -1620,7 +1621,9 @@ name = "gm-nav"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "gm-bsp",
  "gm-core",
+ "gm-land",
 ]
 
 [[package]]
