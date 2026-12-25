@@ -570,8 +570,11 @@ fn a_place_says_what_it_is_to_one_whose_journey_is_walked() {
         b.click("travel.row.dungeon", Some(&hub));
         b.idle(Some(&hub));
         b.tidy("travel");
+        // (A sentence over two lines is two on the record.)
+        let said: Vec<&str> = b.st.seen.iter().map(|s| s.text.as_str()).collect();
+        let said = said.join(" ");
         for other in ["Your journey runs through it", "leaves parts for the smith"] {
-            assert_eq!(b.st.shows(other), other == line, "{}", b.st.dump());
+            assert_eq!(said.contains(other), other == line, "{said}");
         }
     }
 }

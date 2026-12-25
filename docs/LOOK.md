@@ -254,7 +254,7 @@ carries bone even on a card (`theme::ground_on`).
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
-  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
+  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `tag_foe`, `chip_good`, `chip_bad`, `row_on`;
 - buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
   button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
   words), `focus_ring`, `seg`, `seg_on` (on a card `seg_paper` and `seg_on_paper`: there the
@@ -1239,7 +1239,7 @@ of its health where the frame knows the health and its whole (the squad's, a cre
 The cube over the head is gone.
 
 **2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
-(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+(`tag`; the own side's in the blue line, `tag_ally`; since 2026-12-25 a foe's in the red line, `tag_foe`): the side is the plate's line and the
 ring at the feet, not the colour of the words. Before the name: the picture of the body's
 element where it has one. Under it the health, where known. The name is the table's for a
 creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion

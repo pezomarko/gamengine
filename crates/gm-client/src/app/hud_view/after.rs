@@ -8,6 +8,7 @@
 
 use super::*;
 use gm_core::build::AfterDef;
+use gm_hub_proto::protocol::ESSENCE_FEE;
 use gm_words::{W, find, say};
 
 /// What the client keeps of a step the character has been shown (`settings::Taught`).
@@ -90,7 +91,7 @@ pub(super) fn tracker(
     let (costs, lacks) = offer.map_or((None, None), |offer| {
         let drops = smith::drops(pack);
         let drops = drops.as_ref().map(|(who, coin)| (who.as_str(), *coin));
-        smith::said(offer, drops, o.worn.essence.is_some())
+        smith::said(offer, drops, o.worn.essence.map(|_| ESSENCE_FEE))
     });
     let named = |row: &AfterDef| word(&row.key, "at").unwrap_or(&row.name).to_string();
     Some(match at {
@@ -100,7 +101,7 @@ pub(super) fn tracker(
             share: (fights != (0, 0)).then(|| ShareFacts {
                 line: say(
                     W::StageAfterTally,
-                    &[("felled", fights.0.into()), ("fell", fights.1.into())],
+                    &[("a", fights.0.into()), ("b", fights.1.into())],
                 ),
                 part: None,
             }),

@@ -88,6 +88,8 @@ impl App {
 
     /// The zone was left: its cards go, and what was kept for them.
     pub(super) fn clear_moments(&mut self) {
+        // (Taken from the altar in the middle of the rite: its banner is told where he comes to.)
+        self.act_ends();
         for card in self.screens.cards.all() {
             self.screens.notices.answer(card);
         }

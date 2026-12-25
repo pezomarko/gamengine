@@ -1223,7 +1223,6 @@ impl App {
         event_loop: &ActiveEventLoop,
     ) -> Option<(Vec3, f32, f32)> {
         self.respec_hotkeys();
-        self.viewport_of_mode();
         let o = self.online.as_mut()?;
         // The camera's jolts of the frames before return; one made in this frame (a word as
         // it comes, a word shown, the own contact) is whole in this frame's camera, which
@@ -1243,6 +1242,9 @@ impl App {
         if !self.in_zone() {
             return Some(self.here());
         }
+        // (The rite is over before anything of the frame is seen from its eye.)
+        self.act_step();
+        self.viewport_of_mode();
         self.face_as_placed();
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());

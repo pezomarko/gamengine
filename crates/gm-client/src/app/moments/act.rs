@@ -36,7 +36,11 @@ impl App {
     /// The build is bound: the act begins, and `name` is said in it. Nothing of it where the
     /// word came late: he has gone from the altar, fights, is down, or has a window open.
     pub(super) fn act_begins(&mut self, name: &str) {
-        let point = self.altars.iter().copied().find(|at| self.in_reach(std::iter::once(*at)));
+        let point = self
+            .altars
+            .iter()
+            .copied()
+            .find(|at| self.in_reach(std::iter::once(*at)));
         let calm = matches!(self.around(), Now::Calm);
         let (Some(point), true, false) = (point, calm, self.capturing()) else {
             return;
@@ -94,25 +98,22 @@ impl App {
         }
     }
 
+    /// Before the frame is made: the act whose time is up, or whose man is down, is over.
+    pub(in crate::app) fn act_step(&mut self) {
+        let Some(act) = &self.screens.moments.act else {
+            return;
+        };
+        let client = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let alive = client.is_some_and(|c| c.own_alive);
+        if !alive || self.seconds() - act.began >= act::LASTS {
+            self.act_ends();
+        }
+    }
+
     /// The act this frame: he looks at the altar whatever the mouse does, and is seen from
     /// the eye that stands beside him. `own` is the camera the frame has without it.
     pub(in crate::app) fn act_view(&mut self, own: (Vec3, f32, f32)) -> (Vec3, f32, f32) {
         let now = self.seconds();
-        let gone = |act: &Act| now - act.began >= act::LASTS;
-        let down = !self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref())
-            .is_some_and(|c| c.own_alive);
-        if self
-            .screens
-            .moments
-            .act
-            .as_ref()
-            .is_some_and(|a| gone(a) || down)
-        {
-            self.act_ends();
-        }
         let Some(act) = &mut self.screens.moments.act else {
             return own;
         };

@@ -8,7 +8,7 @@
 use super::*;
 use crate::hub::{Answer, Pending};
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
-use gm_hub_proto::protocol::{ESSENCE_FEE, ItemSummary, PLACE_NONE, PLACE_WEAPON};
+use gm_hub_proto::protocol::{ItemSummary, PLACE_NONE, PLACE_WEAPON};
 use gm_words::{W, find, num, say};
 
 /// The layers a weapon is not made without, as the content names them.
@@ -95,11 +95,11 @@ fn choices(items: &[ItemSummary]) -> Option<(String, Vec<Parts>)> {
 
 /// The two lines under the step: what it costs, or in red what is lacking and where it comes
 /// from; and what stays behind in the old weapon. `drops`: who leaves coin, and how much.
-/// `woke`: the character has an Essence.
+/// `moves`: what he asks for moving the Essence, for a character that has one.
 pub(super) fn said(
     offer: &Offer,
     drops: Option<(&str, i64)>,
-    woke: bool,
+    moves: Option<i64>,
 ) -> (Option<String>, Option<String>) {
     // The best he can pay; else the cheapest there is.
     let pays = offer.makes.iter().find(|m| m.fee <= offer.have);
@@ -117,14 +117,14 @@ pub(super) fn said(
         W::StageAfterSmithCosts,
         &[
             ("item", offer.item.as_str().into()),
-            ("parts", parts.as_str().into()),
+            ("list", parts.as_str().into()),
             ("coin", coin.as_str().into()),
             ("have", have.as_str().into()),
         ],
     );
     if pays.is_some() {
-        let stays = woke.then(|| {
-            let fee = num::coin(ESSENCE_FEE);
+        let stays = moves.map(|fee| {
+            let fee = num::coin(fee);
             say(W::StageAfterSmithEssence, &[("coin", fee.as_str().into())])
         });
         return (
@@ -331,7 +331,7 @@ mod tests {
             ],
         };
         let boss = Some(("The Warden", 2));
-        let (line, lacks) = said(&makes(5), boss, true);
+        let (line, lacks) = said(&makes(5), boss, Some(20));
         let line = line.unwrap();
         assert!(
             line.contains("Iron and Ash") && line.contains("5 silver"),
@@ -342,14 +342,14 @@ mod tests {
             "{line}"
         );
         assert_eq!(lacks, None);
-        let (line, _) = said(&makes(12), boss, false);
+        let (line, _) = said(&makes(12), boss, None);
         assert!(line.unwrap().contains("Basalt"));
-        let (line, lacks) = said(&makes(4), boss, true);
+        let (line, lacks) = said(&makes(4), boss, Some(20));
         let lacks = lacks.unwrap();
         assert_eq!(line, None);
         for part in ["5 silver", "4 silver", "The Warden", "2 silver"] {
             assert!(lacks.contains(part), "{part} in {lacks}");
         }
-        assert_eq!(said(&Offer::default(), boss, true), (None, None));
+        assert_eq!(said(&Offer::default(), boss, Some(20)), (None, None));
     }
 }
