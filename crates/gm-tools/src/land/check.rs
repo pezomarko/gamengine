@@ -417,12 +417,42 @@ impl Mesh<'_> {
     }
 }
 
+/// The walkable triangles the flood of the land's check reached from the fork (`reach`).
+pub struct Reached {
+    c0: i64,
+    r0: i64,
+    w: i64,
+    h: i64,
+    spacing: f32,
+    seen: Vec<bool>,
+}
+
+impl Reached {
+    /// Whether a triangle of the land's cell under `(x, y)` is reached.
+    pub fn at(&self, x: f32, y: f32) -> bool {
+        let (ci, cj) = (
+            (x / self.spacing).floor() as i64 - self.c0,
+            (y / self.spacing).floor() as i64 - self.r0,
+        );
+        if ci < 0 || cj < 0 || ci >= self.w || cj >= self.h {
+            return false;
+        }
+        let k = ((cj * self.w + ci) * 2) as usize;
+        self.seen[k] || self.seen[k + 1]
+    }
+}
+
+/// The land's check's flood alone: what it reaches from the fork.
+pub fn reached(view: &View, world: &LandWorld, inp: &Inputs) -> Result<Reached> {
+    reach(view, world, inp, &mut Report::default())
+}
+
 /// The flood of walkable triangles from the fork (W5's `edgecheck.mjs`), each step from a
 /// triangle into its neighbour across their shared edge open unless a body's box, at a
 /// step's height or a jump's over the ground, is stopped going from the one's middle to the
 /// edge's middle and on to the other's. Cells reached outside Quarry Hills and the City must
 /// lie by the tunnel's notch; every spawn, post, sign and goal must be on a reached cell.
-fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
+fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<Reached> {
     let side = i64::from(view.manifest.side);
     let spacing = i64::from(view.manifest.spacing);
     let cells = side / spacing;
@@ -631,10 +661,19 @@ fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result
             first.join(", ")
         ));
     }
+    let reached = Reached {
+        c0,
+        r0,
+        w,
+        h,
+        spacing: mesh.spacing,
+        seen,
+    };
     if leaked {
         r.say("not checked: the places (the flood stopped at a way out)".into());
-        return Ok(());
+        return Ok(reached);
     }
+    let seen = &reached.seen;
     // Every spawn, post, sign and goal on a reached cell, or by one.
     let mut missed = Vec::new();
     let mut checked = 0;
@@ -671,7 +710,7 @@ fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result
     for m in missed {
         r.fault(format!("places: no body walks from the fork to the {m}"));
     }
-    Ok(())
+    Ok(reached)
 }
 
 /// The roads' grades where they are built (W5 2.4, `diag.mjs` 5): along each road's line,

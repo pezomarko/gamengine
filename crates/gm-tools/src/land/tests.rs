@@ -818,37 +818,11 @@ fn spawn_origin(b: &Built) -> String {
     e.get("origin").unwrap().to_string()
 }
 
-/// The walk's route (W5 9.1): the West Pass road from 13 m inside its gate down to the fork,
-/// the North Road down to the gate, North Street through the gate to the square, the square
-/// to the Bell Tower's north face; in metres.
+/// The walk's route (W5 9.1), as `land nav` walks it too: the West Pass road from 13 m inside
+/// its gate down to the fork, the North Road down to the gate, North Street through the gate to
+/// the square, the square to the Bell Tower's north face; in metres.
 fn walk_route(b: &Built) -> Vec<geom::P> {
-    let along = |id: &str, from: f64, to: f64| -> Vec<geom::P> {
-        let pts = b.inputs.pts(id).unwrap();
-        let s = geom::arcs(&pts);
-        let n = ((from - to).abs() / 2.0).ceil() as usize;
-        (0..=n)
-            .map(|k| geom::point_at(&pts, &s, from + (to - from) * k as f64 / n as f64))
-            .collect()
-    };
-    let north = b.inputs.pts("road.north").unwrap();
-    let ns = geom::arcs(&north);
-    let fork = [-75.0, 2550.0];
-    let at_fork = north
-        .iter()
-        .zip(&ns)
-        .min_by(|a, b| geom::dist(*a.0, fork).total_cmp(&geom::dist(*b.0, fork)))
-        .map(|p| *p.1)
-        .unwrap();
-    let street = b.inputs.pts("street.north").unwrap();
-    let street_len = *geom::arcs(&street).last().unwrap();
-    let mut route = along("road.qhE", 1700.0, 0.0);
-    route.extend(along("road.north", at_fork, 0.0));
-    route.extend(along("street.north", 0.0, street_len));
-    // Across the square to the tower's north face (7 m from its middle), a body's half width
-    // and a little off it.
-    route.push([0.0, 7.0 + 0.5 + 0.25]);
-    route.dedup();
-    route
+    super::nav::walk_route(&b.inputs).unwrap()
 }
 
 #[test]
@@ -980,4 +954,32 @@ fn the_pair_is_its_pin() {
         "the pair is not its pin:\n{}",
         diff.join("\n")
     );
+}
+
+#[test]
+fn land_nav_walks_the_pair_s_301_tiles_and_w5_s_route() {
+    // What `land nav` builds its coarse graph from and walks: the tiles the zones touch (the
+    // pair's, as the check counts them) and the designer's route.
+    let view = check::View::of_files(&pair_files().0).unwrap();
+    let world = gm_land::LandWorld::from_parts(gm_land::Parts {
+        tiles: view
+            .tiles
+            .iter()
+            .map(|(t, d, _)| (t.clone(), d.clone()))
+            .collect(),
+        pieces: view.pieces.clone(),
+        zones: view.manifest.zones.clone(),
+        waters: view.manifest.waters.clone(),
+        places: view.places.clone(),
+    })
+    .unwrap();
+    let read = super::nav::Read {
+        world,
+        places: Vec::new(),
+        side: view.manifest.side,
+    };
+    assert_eq!(super::nav::zone_tiles(&read).len(), 301);
+    let route = super::nav::walk_route(&pair().inputs).unwrap();
+    let metres: f64 = route.windows(2).map(|w| geom::dist(w[0], w[1])).sum();
+    assert!((metres - 4254.0).abs() < 1.0, "{metres} m");
 }

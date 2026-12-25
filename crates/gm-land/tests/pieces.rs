@@ -287,6 +287,44 @@ fn outside_its_inner_bounds_the_piece_is_not_there() {
     );
 }
 
+#[test]
+fn outside_its_bounds_a_piece_is_not_there_for_a_sweep_that_starts_on_their_face() {
+    // The room at the origin with its bounds 64 units inside its walls (they stand at
+    // x = +-256 and y = +-192), level land far below, so nothing but the piece can answer.
+    // Review RW1, F1: a sweep that is within the bounds for no length is not the piece's.
+    let piece = Piece::new("test_room", room(), [0, 0, 0], MINS, MAXS).unwrap();
+    let ground = Ground::new(
+        [[0, 0], [-1, 0], [0, -1], [-1, -1]]
+            .map(|at| Tile::flat(at, 8192, 128, -40_000).unwrap())
+            .to_vec(),
+    )
+    .unwrap();
+    let w = LandWorld::with(ground, Vec::new(), vec![piece]).unwrap();
+    let mut wrong = Vec::new();
+    for hull in HULLS {
+        // From inside, on and outside the bounds' east face, eastward through where the
+        // room's wall and its sealing stand: outside the bounds the piece is not there.
+        for x in [191.5f32, 192.0, 192.5] {
+            let start = Vec3::new(x, 0.0, 60.0);
+            let t = w.trace(hull, start, Vec3::new(700.0, 0.0, 60.0));
+            if t.hit() || t.start_solid {
+                wrong.push((hull, start, t.fraction, t.end, t.plane_normal));
+            }
+        }
+        // Through one point of the bounds' north-east edge, at a slant, on to where the
+        // north wall stands: within the bounds at that point alone.
+        let start = Vec3::new(292.0, 28.0, 60.0);
+        let t = w.trace(hull, start, Vec3::new(92.0, 228.0, 60.0));
+        if t.hit() || t.start_solid {
+            wrong.push((hull, start, t.fraction, t.end, t.plane_normal));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "stopped outside the piece's bounds by what is not there: {wrong:?}"
+    );
+}
+
 /// The three parts of the land world on their own: the ground; a solid on the same ground
 /// far from here (so only the solid answers near the room); the piece likewise.
 fn parts(sill: i32, solid: &Solid) -> (LandWorld, Ground, LandWorld, LandWorld) {
