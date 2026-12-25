@@ -62,6 +62,7 @@ fn fight() -> HudFacts {
             name: "Vesna".to_string(),
             body: "Elder".to_string(),
             bound: Some(false),
+            practice: false,
             portrait: None,
             pools: [(54.0, 86.0), (6.0, 10.0), (5.0, 13.0)],
         }),

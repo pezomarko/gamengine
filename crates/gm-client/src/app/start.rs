@@ -65,6 +65,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bag: None,
             smithy: None,
             forge: None,
+            rack: None,
             people: None,
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
@@ -120,6 +121,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
         campfires: bsp.points("gm_campfire"),
+        racks: rack_view::racks_of(&bsp),
         altars: bsp.points("gm_altar"),
         hud_kept: HudKept {
             marks: HudMarks::of(&bsp),

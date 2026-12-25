@@ -1,0 +1,90 @@
+# The weapon rack of the practice ground (START.md 3.3): its prompt, its window, a weapon of
+# another control style refused in words, a bow taken and shot, and put back. (The operator put
+# the character in the Yard: journey.conf; it walks to the rack by itself.)
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+
+step the rack's prompt
+go to gm_rack 70
+expect #notice.prompt says "Try a weapon"
+wait frames 3
+shot 34d-rack-prompt
+
+step what hangs there
+key E
+wait screen rack
+expect #rack.take on
+expect #rack.back off
+pointer 4 4
+wait frames 3
+shot 34e-rack-window
+
+step a weapon of another control style
+@action click #rack.thing.musket
+@rpg click #rack.thing.musket
+@fps click #rack.thing.greataxe
+@action expect "A gun is only for the First Person style."
+@rpg expect "A gun is only for the First Person style."
+@fps expect "First Person has no use for Greataxe."
+expect #rack.take off
+expect #rack.style on
+wait frames 3
+shot 34f-rack-other-style
+
+step a bow is taken
+click #rack.thing.bow
+expect #rack.take on
+pointer 4 4
+wait frames 3
+shot 34g-rack-bow
+click #rack.take
+wait screen game
+expect "What you try stays here."
+expect #hud.mark says "Practice"
+expect #hud.cell.1 says "Bow"
+wait frames 3
+shot 34h-bow-in-hand
+
+step a dummy is shot with it
+go to "Training Dummy" 220
+look at "Training Dummy"
+@rpg look at "Training Dummy" 20
+@rpg key Tab
+@rpg hold 1 0.2
+@action hold Mouse1 0.5
+@fps hold Mouse1 0.5
+@action expect #hud.target says "Training Dummy"
+@rpg expect #hud.target says "Training Dummy"
+# (In First Person an arrow from here may end in the rack's own post.)
+@fps sleep 1
+wait frames 2
+shot 34i-dummy-shot
+
+step it is put back
+go to gm_rack 70
+expect #notice.prompt says "Try a weapon"
+key E
+wait screen rack
+expect #rack.thing.bow picked
+expect #rack.take off
+pointer 4 4
+wait frames 3
+shot 34j-rack-lent
+click #rack.back
+wait screen game
+expect "The Bow is back on the rack."
+expect #hud.mark says "Unbound"
+wait frames 3
+shot 34k-own-again
+quit
