@@ -334,7 +334,12 @@ there with the zone's yaw. `Esc`, a movement key or another key lets a waiting c
 movement key lets a placed one go but not the aim of one already pressed. The director,
 2026-10-19: "sanctuary should be placed with mouse, as many attacking skills ... if nothing
 is selected, or is deselected, then using skill changes cursor to skill cast cursor and it
-should attack where mouse clicks".
+should attack where mouse clicks". (2026-12-25: while a cast waits, a line over the bar says
+what to click, "Mend: click whom to heal", "an enemy", "where to use it", and the cast's
+picture hangs at the pointer, on a plate: the system's cell cursor is a thin cross, and a
+player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
+finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
+its caster; with somebody picked the key asks at him at once.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the
@@ -1287,6 +1292,10 @@ the simulation, and the FPS style never asks it.
   at 22 u: an even 4 by 4 pattern in the characters' shader (`characters::Veil`), its weapon
   and armour with it. It costs no blending, no order of drawing and no uniform: the share
   goes in two numbers of the block that were always 1.
+- **Who stands between the eye and the own body** is thinned to three tenths, in both styles, in
+  a tenth of a second and back (2026-12-25: a companion's back filled a quarter of the frame in
+  the first second of a fight); and whoever is as near to the eye as the own body may be, by the
+  own body's own rule (`Rig::shows`). His name stays.
 - **No body is drawn nearer than 8 u of depth**, and all of it from 16: the near plane at 4
   can cut none open. This is every body's, not the own one's alone: a companion standing
   where the eye is was seen from inside too. In the FPS style neither applies.
@@ -1325,13 +1334,28 @@ are as 14.1 to 14.4 have them.
 - **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 72
   degrees, until the whole distance is free; where no height has that (a low ceiling), it goes
   where the most of the distance is, and what is still missing is the boom's to give (14.1). It
-  is up in time for a wall that the turn or the walk brings (0.3 s ahead), and sinks again at a
-  slower pace. The pitch the player gave is kept, and is what it sinks to.
+  is up in time for a wall that the turn or the walk brings (0.45 s ahead), and sinks again
+  slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
+  pitch the player gave is kept, and is what it sinks to. The yaw is the player's alone: no walk
+  turns it (what looked so, in the dungeon, was the eye jumping before the walls).
 - **It starts 30 degrees down** (20 until then).
 - **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
   style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
   comes from the FPS style; a drag of the player's ends the first. The target and every order of
   this style are let go.
+
+Measured by `camera/tests.rs` and the same looks through the camera of the day before: 13,752 views,
+eight ways round at every spawn, goal and shrine of the ten built maps and at the walls round
+each; and the walk from the dungeon's entry through its goals, 12,848 frames at 60 a second in
+eight fixed directions (240 u off, a caster):
+
+| | until now | now |
+|---|---|---|
+| the whole body in the frame | 80% (11,000) | 99.7% (13,713) |
+| and over the lesson's lane and the bar | 0 | 99.1% (13,632) |
+| the walk: the whole body in the frame | 93.6% | 100% |
+| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 6.2% |
+| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 110 / 74 u |
 
 **Rejected.** The body in the middle of what the HUD leaves free: in a wide frame that is over the
 middle, and half of the picture is the ground behind it. A line that follows the lesson, up and

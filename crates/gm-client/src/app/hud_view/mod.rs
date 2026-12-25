@@ -35,6 +35,9 @@ mod tracker;
 use tracker::*;
 mod fingers;
 use fingers::*;
+mod waits;
+pub(crate) use waits::WaitFacts;
+use waits::hud_waits;
 
 /// What the HUD asks of its canvas beside what the toolkit's has: a disc or a part of
 /// one (a finger's stick and its round buttons), and one layer for everything. A canvas
@@ -224,6 +227,9 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     }
     if facts.commanding {
         hud_command(ui, &mut layout);
+    }
+    if let Some(waits) = &facts.waits {
+        hud_waits(ui, waits, &mut layout);
     }
     hud_statuses(ui, &facts.statuses, &layout);
     hud_hotbar(ui, facts, &layout);

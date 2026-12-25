@@ -408,6 +408,37 @@ fn the_settings_say_their_numbers_in_words_and_change_at_once() {
     assert_eq!(b.menu.page, Page::Main);
 }
 
+/// MODES.md 5.7: who plays the Classic style, and nobody else, finds its switch among the
+/// settings, off, in its words, the page whole at every size, under a mouse and under
+/// fingers; a click turns it on, another off.
+#[test]
+fn the_classic_style_s_switch_is_the_classic_style_s() {
+    const ID: &str = "settings.keep_striking";
+    for size in SIZES {
+        for touch in [false, true] {
+            for style in keys::Style::ALL {
+                let mut b = Bench::new();
+                (b.size, b.touch) = (size, touch);
+                b.menu.page = Page::Settings;
+                b.offers.style = style;
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
+                let classic = style == keys::Style::Rpg;
+                assert_eq!(b.has(ID), classic, "{style:?} at {size:?}, touch {touch}");
+                if !classic {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsKeepStriking)));
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(b.set.keep_striking);
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(!b.set.keep_striking);
+            }
+        }
+    }
+}
+
 /// The controls page is the action map's (`keys::page`) for the style played on what the
 /// hands are on, in the table's words, whole at every size: nothing cut short, nothing
 /// outside its window, no line running into the next column.

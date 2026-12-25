@@ -15,7 +15,7 @@ use gm_nav::{NavGrid, Navigator};
 
 mod fight;
 use fight::Field;
-pub use fight::{Sides, Word};
+pub use fight::{Sides, Word, harms};
 
 /// What the pointer is over in the RPG mode (MODES.md 5.5), which picks the cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ pub const PITCH_MAX: f32 = 80.0;
 pub const PITCH_START: f32 = 30.0;
 /// The line of the frame the body's feet stand on, from its middle (0) to its lower edge
 /// (1), where no HUD was drawn yet (`hud_view::HudPlaces::feet`).
-pub const FEET: f32 = 0.42;
+pub const FEET: f32 = 0.40;
 /// Somebody picked and not struck for this long: the next click is told.
 const TOLD_AFTER: f32 = 0.6;
 /// How far a click reaches into the world.

@@ -189,6 +189,8 @@ struct View {
     /// Another control style was taken: the look's pitch goes to that style's own, unless
     /// the player turns it himself.
     tilt_to: Option<f32>,
+    /// The other bodies that stand before the own one, and how much of each is drawn.
+    thinned: HashMap<u32, f32>,
     /// The scope's zoom this frame (1 without one): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,

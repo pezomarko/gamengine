@@ -17,6 +17,7 @@
 //! rise before it comes nearer (`Orbit`); the boom shortens only where it cannot rise.
 
 use glam::{Vec2, Vec3};
+use gm_core::geom::Capsule;
 use gm_core::movement::yaw_vectors;
 use gm_core::sim::view_dir;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -62,10 +63,11 @@ const NEAREST: f32 = 60.0;
 /// The whole distance, but for what the sweeps are rough by.
 const FREE: f32 = 0.99;
 /// It rises, and comes nearer, at this pace (a time constant), for a wall that is so far
-/// ahead of the turn and the walk; and goes back at that one.
+/// ahead of the turn and the walk; and goes back at that one, slowly: through a row of narrow
+/// rooms it stays up and does not nod.
 const RISE_SECS: f32 = 0.15;
 const SOON_SECS: [f32; 4] = [0.0, 0.15, 0.3, 0.45];
-const SINK_SECS: f32 = 0.4;
+const SINK_SECS: f32 = 1.5;
 /// Another style's eye takes over in this long.
 const SETTLE_SECS: f32 = 0.45;
 /// The own body is seen through when the eye is nearer to it than `WHOLE`, all but gone
@@ -73,6 +75,9 @@ const SETTLE_SECS: f32 = 0.45;
 const WHOLE: f32 = 46.0;
 const GONE: f32 = 22.0;
 const FAINT: f32 = 0.12;
+/// So much is drawn of another body that stands between the eye and the own one: who it is
+/// can still be seen.
+const THINNED: f32 = 0.3;
 /// Nothing of any body is drawn nearer to the third person's eye than this (units of
 /// depth), and all of it from twice that. It is over the near plane, which so never cuts a
 /// body open.
@@ -592,6 +597,35 @@ impl Rig {
         self.place(world, seat, self.stand(world, seat))
     }
 
+    /// How much is drawn of another body for an eye there: little of one that stands between
+    /// it and the own body, and as of the own body where the eye is as near.
+    pub fn shows(&self, eye: Vec3, other: &Capsule) -> f32 {
+        let Some(own) = self.last else { return 1.0 };
+        let feet = own.centre + Vec3::Z * (Hull::Player.mins().z + 10.0);
+        let hides = |p: Vec3| {
+            let to = p - eye;
+            let far = to.truncate().length();
+            let along = to.truncate() / far.max(1.0);
+            let by = (other.center() - eye).truncate();
+            let at = by.dot(along);
+            let z = eye.z + to.z * at / far.max(1.0);
+            let (low, high) = (other.a.z.min(other.b.z), other.a.z.max(other.b.z));
+            at > 0.0
+                && at < far - 8.0
+                && by.perp_dot(along).abs() < other.radius + 2.0
+                && z > low - other.radius
+                && z < high + other.radius
+        };
+        let between = [feet, own.centre, own.head].into_iter().any(hides);
+        let axis = Vec3::new(
+            other.a.x,
+            other.a.y,
+            eye.z
+                .clamp(other.a.z.min(other.b.z), other.a.z.max(other.b.z)),
+        );
+        near_seen(eye.distance(axis)).min(if between { THINNED } else { 1.0 })
+    }
+
     /// The seat with the orbit's answer to the walls in it.
     fn risen(&self, seat: &Seat) -> Seat {
         let Follow::Orbit(o) = seat.follow else {
@@ -785,7 +819,12 @@ fn body_seen(seat: &Seat, eye: Vec3) -> f32 {
     let feet = seat.centre.z + Hull::Player.mins().z;
     let crown = seat.head.z + seat.crown;
     let nearest = Vec3::new(seat.centre.x, seat.centre.y, eye.z.clamp(feet, crown));
-    let t = ((eye.distance(nearest) - GONE) / (WHOLE - GONE)).clamp(0.0, 1.0);
+    near_seen(eye.distance(nearest))
+}
+
+/// The same for an eye this far from the line through a body.
+fn near_seen(far: f32) -> f32 {
+    let t = ((far - GONE) / (WHOLE - GONE)).clamp(0.0, 1.0);
     FAINT + (1.0 - FAINT) * t * t * (3.0 - 2.0 * t)
 }
 

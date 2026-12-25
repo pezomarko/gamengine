@@ -378,7 +378,8 @@ mod tests {
         assert_eq!(first_look(Mode::Fps, 90.0, -40.0), (90.0, 0.0));
         assert_eq!(first_look(Mode::Fps, 360.0, 0.0), (0.0, 0.0));
         // The orbit starts tilted, and keeps the tilt a player gave it.
-        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
+        let start = crate::rpg::PITCH_START;
+        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, start));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
     }
 

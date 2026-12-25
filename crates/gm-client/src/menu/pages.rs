@@ -411,9 +411,26 @@ fn settings_body<C: Canvas>(
         settings.sensitivity = sensitivity_of(speed + step);
         changed = true;
     }
+    // The Classic style has a box of its own; under fingers, where the page is as high as it
+    // may be, two that stand under each other elsewhere share a row for it.
+    let classic = offers.style == keys::Style::Rpg;
+    let half = |r: Rect, k: f32| {
+        Rect::new(
+            r.x + (r.w + 8.0 * s) * 0.5 * k,
+            r.y,
+            (r.w - 8.0 * s) * 0.5,
+            r.h,
+        )
+    };
+    let row = col.take(h);
+    let (invert, jolt) = if classic && ui.touch {
+        (half(row, 0.0), half(row, 1.0))
+    } else {
+        (row, col.take(h))
+    };
     changed |= ui.checkbox(
         id!("settings.invert_mouse"),
-        col.take(h),
+        invert,
         w(if ui.touch {
             W::UiSettingsInvertLook
         } else {
@@ -424,12 +441,12 @@ fn settings_body<C: Canvas>(
     // The camera's jolt for heavy blows (FEEL.md 3.6): on unless turned off here.
     changed |= ui.checkbox(
         id!("settings.jolt"),
-        col.take(h),
+        jolt,
         w(W::UiSettingsJolt),
         &mut settings.jolt,
     );
     // The Classic style's own (MODES.md 5.7), for who plays it: off unless turned on here.
-    if offers.style == keys::Style::Rpg {
+    if classic {
         changed |= ui.checkbox(
             id!("settings.keep_striking"),
             col.take(h),

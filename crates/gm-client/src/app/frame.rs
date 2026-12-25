@@ -708,6 +708,7 @@ impl App {
             let near = crate::camera::DISSOLVE;
             let veil = |drawn: f32| crate::characters::Veil { drawn, near };
             a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+            a.avatars.thinned.clone_from(&self.view.thinned);
         }
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
@@ -877,6 +878,8 @@ impl App {
                     scoped: self.input.scoped,
                     fingers,
                     hovered,
+                    waits: self.rpg.cast,
+                    pointer: cursor,
                 },
             ),
             _ => HudFacts::default(),

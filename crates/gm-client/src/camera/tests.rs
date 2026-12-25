@@ -362,11 +362,9 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
         let shoulder = follow == Follow::Shoulder;
         let at_wall = if shoulder { 0.0..35.0 } else { 200.0..260.0 };
         assert!(at_wall.contains(&long[80]), "{follow:?}: {:.1}", long[80]);
-        assert!(
-            long[239] > whole * 0.98,
-            "{follow:?}: out again {:.1}",
-            long[239]
-        );
+        // (Still sinking, the orbit is a little nearer to the head than when it is down.)
+        let all = whole * if shoulder { 0.98 } else { 0.92 };
+        assert!(long[239] > all, "{follow:?}: out again {:.1}", long[239]);
         // It never comes in again on its way out.
         let out = long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01);
         assert!(out || !shoulder);
@@ -461,7 +459,7 @@ fn the_orbit_sinks_again_in_the_open() {
     let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 30.0, orbit(240.0));
     let mut last = rig.frame(world, &k, DT).pitch;
     assert!(last > 50.0);
-    for i in 0..180 {
+    for i in 0..300 {
         k.centre.x += 320.0 * DT;
         k.head.x += 320.0 * DT;
         let shot = rig.frame(world, &k, DT);
@@ -469,7 +467,7 @@ fn the_orbit_sinks_again_in_the_open() {
         assert!((shot.pitch - last).abs() < 4.0, "frame {i}");
         last = shot.pitch;
     }
-    assert!((last - 30.0).abs() < 1.0, "{last}");
+    assert!((last - 30.0).abs() < 3.0, "{last}");
 }
 
 /// Another control style takes the eye over (PLAY-A, A-17): it goes to its place, from the
@@ -505,6 +503,35 @@ fn another_style_s_eye_is_gone_to_and_not_jumped_to() {
     assert_eq!(first.body, 0.0, "nothing of the body from within it");
     let there = (0..30).map(|_| rig.frame(&world, &k, DT)).last().unwrap();
     assert_eq!(there, Rig::still(&world, &k));
+}
+
+/// PLAY-B, B-30: who stands between the eye and the own body is thinned, in both styles;
+/// who stands beside it, behind it or beyond it is not; and who is at the eye itself is
+/// all but gone, as the own body would be.
+#[test]
+fn a_body_before_the_own_one_gives_way() {
+    let world = BoxWorld::floor();
+    let of = |x: f32, y: f32| {
+        let at = Vec3::new(x, y, FEET);
+        gm_core::sim::capsule_at(at, Hull::Player, ArchetypeFrame::Striker, false)
+    };
+    for (follow, pitch) in [(Follow::Shoulder, 5.0), (orbit(240.0), 30.0)] {
+        let k = seat(ArchetypeFrame::Striker, false, 0.0, pitch, follow);
+        let mut rig = Rig::default();
+        let eye = rig.frame(&world, &k, DT).eye;
+        assert_eq!(
+            rig.shows(eye, &of(-45.0, 0.0)),
+            THINNED,
+            "{follow:?}: before it"
+        );
+        for (x, y) in [(60.0, 0.0), (0.0, 60.0), (-45.0, -70.0), (-600.0, 0.0)] {
+            assert_eq!(rig.shows(eye, &of(x, y)), 1.0, "{follow:?}: {x}, {y}");
+        }
+    }
+    let k = seat(ArchetypeFrame::Striker, false, 0.0, 0.0, Follow::Shoulder);
+    let mut rig = Rig::default();
+    let eye = rig.frame(&world, &k, DT).eye;
+    assert!(rig.shows(eye, &of(eye.x, eye.y)) < 0.2);
 }
 
 /// A door's jamb behind the body and to its left: the eye comes in until it hides neither

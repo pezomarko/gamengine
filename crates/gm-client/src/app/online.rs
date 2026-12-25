@@ -1047,6 +1047,10 @@ const SMITHING: gm_model::anim::Act = gm_model::anim::Act {
     recover: 0.4,
 };
 
+/// A body that comes between the eye and the own one is thinned at this pace (a time
+/// constant), and comes back at it.
+const THIN_SECS: f32 = 0.1;
+
 impl App {
     /// The zone is left (the person chose to, or its connection ended): the characters are
     /// shown again, with the reason if there is one.
@@ -1263,6 +1267,7 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
+        self.thin_out(frame_dt, &seen);
         self.at_the_door();
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
@@ -3919,6 +3924,30 @@ impl App {
             .chain([OWN])
             .collect();
         self.view.facings.retain(|k, _| drawn.contains(k));
+    }
+
+    /// Who stands between the third person's eye and the own body gives way to the view, as
+    /// the own body does to an eye that is near it (MODES.md 14.3): by and by, and back.
+    fn thin_out(&mut self, frame_dt: f32, seen: &Seen) {
+        let thinned = &mut self.view.thinned;
+        if seen.viewport != Viewport::Third {
+            thinned.clear();
+            return;
+        }
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let part = 1.0 - (-frame_dt / THIN_SECS).exp();
+        for b in self.scene.bodies.iter().filter(|b| b.key != OWN) {
+            let size = super::looks::drawn_scale(o.pack.as_ref(), o.kinds.get(&b.key));
+            let frame = crate::rpg::frame_of(b.frame);
+            let body = gm_core::sim::capsule_at(b.origin, Hull::Player, frame, b.crouched);
+            let to = self.view.rig.shows(seen.camera, &body.scaled(size));
+            let now = thinned.entry(b.key).or_insert(1.0);
+            *now += (to - *now) * part;
+        }
+        let here = |id: &u32| self.scene.bodies.iter().any(|b| b.key == *id);
+        thinned.retain(|id, now| *now < 0.99 && here(id));
     }
 
     /// The own body as the viewport shows it: in the first person the view model

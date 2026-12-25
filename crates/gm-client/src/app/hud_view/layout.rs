@@ -15,10 +15,13 @@ pub(crate) const NARROW_DOTS: f32 = 760.0;
 /// The log beside the bar is no narrower than this many dots: a line of it is then some 25
 /// characters.
 const CHAT_LEAST: f32 = 150.0;
+/// From the bar's cells up to the foot of the lessons' lane: the keys' caps (5 dots), 4
+/// between, the statuses' row (22), 6 between.
+const OVER_BAR: f32 = 37.0;
 /// A lesson's strip with one line in it, and the room under the own body's feet, for the
 /// ring round them.
 const LESSON_H: f32 = 25.0;
-const FEET_ROOM: f32 = 10.0;
+const FEET_ROOM: f32 = 16.0;
 /// The player's plate.
 const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;
@@ -106,8 +109,8 @@ impl HudPlaces {
         let bar_top = cells.first().map_or(h - m - cell_h, |r| r.y);
         let bar_left = cells.first().map_or(w * 0.5, |r| r.x);
         // The statuses: over the key caps of the cells, from the bar's left end.
-        let statuses = (bar_left - 4.0 * s, bar_top - (5.0 + 4.0 + 22.0) * s);
-        let teaching = (w * 0.5, statuses.1 - 6.0 * s);
+        let statuses = (bar_left - 4.0 * s, bar_top - (OVER_BAR - 6.0) * s);
+        let teaching = (w * 0.5, bar_top - OVER_BAR * s);
         let bar_right = cells.last().map_or(w * 0.5, |r| r.x + r.w + 6.0 * s);
         // The corner plate is about 150 dots wide: where the bar leaves it no room, none.
         let corner =
@@ -149,7 +152,9 @@ impl HudPlaces {
     /// style's camera has the own body's feet on: just over the lane of the lessons, whether
     /// one is up or not, so that nothing of the HUD lies on the body (MODES.md 14.5).
     pub(crate) fn feet(&self) -> f32 {
-        let line = self.teaching.1 - (LESSON_H + FEET_ROOM) * self.scale;
+        // (The lane as it stands without a line of the HUD's own over the bar.)
+        let bar = self.cells.first().map_or(self.size.1, |r| r.y);
+        let line = bar - (OVER_BAR + LESSON_H + FEET_ROOM) * self.scale;
         (line / self.size.1.max(1.0) * 2.0 - 1.0).clamp(-0.2, 0.8)
     }
 
