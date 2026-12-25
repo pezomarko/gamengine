@@ -1461,6 +1461,46 @@ definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures
 its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
 off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
 
+## The art, from a fresh clone (2026-12-25)
+
+Nobody needs this to build or play: the models, the tiles and the built bundle are
+committed. It is for whoever changes how something looks, or wants to see that the committed
+files are what the sources make. CONTENT.md 7 is the pipeline's contract, 14 the scenery's,
+15 the tiles'.
+
+Needed: Linux, Python 3.11 or newer with `venv`, `curl`, Docker (Blender 3.3.1 runs in it, an
+image of 1.4 GB named by its digest) and about 2 GB for the sources, which never go into the
+repository. There is no account to make and nothing to pay.
+
+```sh
+export GM_ART_CACHE=/somewhere/with/room       # default ~/.cache/gamengine/art
+scripts/art/fetch-sources.sh                   # all twenty sources, each checked by size and SHA-256
+cargo build -p gm-tools --locked               # the ingest check and the packed props
+
+scripts/art/build.py people --verify --jobs 2                 # the bodies, their armour, the cast
+scripts/art/build.py props --verify --skip-by-hand            # what hands hold
+scripts/art/build.py textures --verify                        # the world's tiles
+```
+
+`--verify` writes nothing into the repository and compares every file with the committed one,
+byte for byte (a tile's picture pixel for pixel); without it, what differs is written.
+**The people differ on another processor**: Blender's decimation ends in other last bits, so
+`people --verify` finds half of the 80 files or more different on a machine that is not the
+one they were made on, with nothing wrong (32, 16 and 32 of 80 were the same bytes on three
+GitHub runners, and all 47 tiles and 22 props on each: CONTENT.md 7.4). A person's committed files
+are made on the reference machine.
+`scripts/art/scenery.py` and `scripts/art/clips.py` make the scenery and the clips from the
+same cache, and write what they make: `git status` says whether anything changed.
+
+**Where the sources come from.** `scripts/art/sources.toml` has a row each. Six come from this
+repository's own mirror, the release
+[`art-sources-1`](https://github.com/pezomarko/gamengine/releases/tag/art-sources-1): CC0
+archives, unchanged, whose origins have no stable link. The rest come from their authors'
+pages. One no script can fetch, the sword's `Warrior.gltf`: `fetch-sources.sh` fetches the
+other nineteen, says where that one is and where to put it, and ends with status 1;
+`--skip-by-hand` leaves the sword out. Why a source is or is not mirrored, how one is added,
+and why a pack's licence is read again before a newer upload of it is used: CONTENT.md 7.2.
+
 ## Land (2026-12-24)
 
 Land is the second kind of world beside maps (docs/WORLD.md): tiles of ground with solids
