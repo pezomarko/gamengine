@@ -1278,6 +1278,8 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   a chevron of the way its arm points as the frame sees it (left, right, away, back). The
   boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
   of the board itself (its own post).
+- **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
+  way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements

@@ -23,10 +23,14 @@
 //! as it lasts, and so does a body for as long as it carries a status a practising body
 //! put on it. The mark goes when the encounter is reset or cleared. A kit used while
 //! practising is not spent either.
+//!
+//! `Look` begins nothing: it answers what hangs on the racks in reach, everything any style's
+//! hands hold, each with why these hands cannot take it now and what it would bring this
+//! body (`RackThing`). The rack's window is drawn from that.
 
 use gm_core::matrix::Gear;
 use gm_hub_proto::protocol::PLACES;
-use gm_net::control::{PracticeAsk, PracticeState};
+use gm_net::control::{Brings, PracticeAsk, PracticeState, RackNo, RackThing};
 
 use super::words::{W, w};
 use super::*;
@@ -216,6 +220,16 @@ impl Run {
     /// refusal's sentence.
     pub(super) fn on_practice(&mut self, id: EntityId, ask: PracticeAsk) {
         let told = match ask {
+            PracticeAsk::Look => {
+                let shelf = self.may_practise(id).and_then(|_| {
+                    let far = || w(W::SaidPracticeRackFarText).to_string();
+                    self.shelf(id).ok_or_else(far)
+                });
+                if let Some(session) = self.sessions.get(&id) {
+                    session.send_control(FromZone::Rack(shelf));
+                }
+                return;
+            }
             // The end is never refused; a body that was not practising is told so too.
             PracticeAsk::End if self.hub_slots.get(&id).is_some_and(|s| s.practising()) => {
                 self.practise(id, None);
@@ -237,7 +251,7 @@ impl Run {
     fn practice_ask(&mut self, id: EntityId, ask: PracticeAsk) -> Result<(), String> {
         let mut next = self.may_practise(id)?;
         match ask {
-            PracticeAsk::Begin | PracticeAsk::End => {}
+            PracticeAsk::Begin | PracticeAsk::End | PracticeAsk::Look => {}
             PracticeAsk::Take { weapon, off } => self.take(id, &mut next, weapon, off)?,
             PracticeAsk::Form(on) => {
                 next.form = on;
@@ -360,11 +374,8 @@ impl Run {
             })
     }
 
-    /// What the racks in reach of `id` lend it (`PracticeState::rack`): the weapons the
-    /// content has a model and an attack for that its style's hands hold, then (out of
-    /// the first-person style, whose left hand guards nothing) the pieces for the left
-    /// hand; of a rack's own family where it names one. `None`: no rack in reach.
-    fn rack_lends(&self, id: EntityId) -> Option<Vec<String>> {
+    /// The racks in reach of `id`; `None`: there is none.
+    fn racks_near(&self, id: EntityId) -> Option<Vec<&gm_bsp::Rack>> {
         let p = self.zone.player(id)?;
         let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         let racks: Vec<&gm_bsp::Rack> = self
@@ -373,30 +384,123 @@ impl Run {
             .iter()
             .filter(|r| stall_in_reach(r.origin.into(), feet.into()))
             .collect();
-        if racks.is_empty() {
-            return None;
-        }
-        let build = &p.sheet.build;
-        let gun = build.mode == gm_core::vocab::Mode::Fps;
-        let of_a_rack = |t: &gm_content::looks::TemplateLook| {
+        (!racks.is_empty()).then_some(racks)
+    }
+
+    /// The templates of `kind` that hang on `racks` for any hands at all: what the content
+    /// has a model for, of a rack's own family where it names one.
+    fn hangs<'a>(
+        &'a self,
+        racks: &'a [&'a gm_bsp::Rack],
+        kind: &'a str,
+    ) -> impl Iterator<Item = &'a gm_content::looks::TemplateLook> {
+        let of_a_rack = move |t: &gm_content::looks::TemplateLook| {
             racks.iter().any(|r| {
                 r.family.is_empty() || r.family == t.key || Some(&r.family) == t.model.as_ref()
             })
         };
-        let lent = |kind: &str| {
-            let kind = kind.to_string();
-            self.cfg
-                .looks
-                .templates
-                .iter()
-                .filter(move |t| t.kind == kind && !t.retired && t.model.is_some())
-                .filter(|t| of_a_rack(t))
+        self.cfg
+            .looks
+            .templates
+            .iter()
+            .filter(move |t| t.kind == kind && !t.retired && t.model.is_some() && of_a_rack(t))
+            .filter(|t| t.kind != "weapon" || t.held != "left")
+    }
+
+    /// What the racks in reach of `id` lend it (`PracticeState::rack`): the weapons the
+    /// content has a model and an attack for that its style's hands hold, then (out of
+    /// the first-person style, whose left hand guards nothing) the pieces for the left
+    /// hand; of a rack's own family where it names one. `None`: no rack in reach.
+    fn rack_lends(&self, id: EntityId) -> Option<Vec<String>> {
+        let build = &self.zone.player(id)?.sheet.build;
+        let racks = self.racks_near(id)?;
+        let gun = build.mode == gm_core::vocab::Mode::Fps;
+        let weapons = self
+            .hangs(&racks, "weapon")
+            .filter(|t| self.holds(build, t));
+        let pieces = self.hangs(&racks, "shield").filter(|_| !gun);
+        Some(weapons.chain(pieces).map(|t| t.key.clone()).collect())
+    }
+
+    /// Everything that hangs on the racks in reach of `id` that some style's hands hold,
+    /// and what each would be to this body: what `Take` gives first, the weapons before the
+    /// pieces for the left hand, then what these hands cannot take now, with why. `None`: no
+    /// rack in reach.
+    fn shelf(&self, id: EntityId) -> Option<Vec<RackThing>> {
+        use gm_core::vocab::Mode;
+        let build = &self.zone.player(id)?.sheet.build;
+        let hands = self.hub_slots.get(&id)?.templates();
+        let racks = self.racks_near(id)?;
+        let in_style = |mode: Mode, t: &gm_content::looks::TemplateLook| {
+            let mut b = build.clone();
+            b.mode = mode;
+            self.holds(&b, t)
         };
-        let weapons = lent("weapon")
-            .filter(|t| t.held != "left" && self.holds(build, t))
-            .map(|t| t.key.clone());
-        let pieces = lent("shield").filter(|_| !gun).map(|t| t.key.clone());
-        Some(weapons.chain(pieces).collect())
+        let weapons = self
+            .hangs(&racks, "weapon")
+            .filter(|t| in_style(Mode::Action, t) || in_style(Mode::Fps, t))
+            .map(|t| (t, (!self.holds(build, t)).then_some(RackNo::Style)));
+        let gun = build.mode == Mode::Fps;
+        let full = two_handed(&self.cfg.looks, &hands[RIGHT]);
+        let pieces = self.hangs(&racks, "shield").map(|t| {
+            let no = match (gun, full) {
+                (true, _) => Some(RackNo::Style),
+                (false, true) => Some(RackNo::BothHands),
+                (false, false) => None,
+            };
+            (t, no)
+        });
+        let mut shelf: Vec<RackThing> = weapons
+            .chain(pieces)
+            .map(|(t, no)| RackThing {
+                template: t.key.clone(),
+                left: t.kind == "shield",
+                both: t.held == "two",
+                no,
+                brings: match no {
+                    Some(RackNo::Style) => Brings::default(),
+                    _ => self.brings(build, t, &hands[LEFT]),
+                },
+            })
+            .collect();
+        shelf.sort_by_key(|t| match t.no {
+            None => 0,
+            Some(RackNo::BothHands) => 1,
+            Some(RackNo::Style) => 2,
+        });
+        Some(shelf)
+    }
+
+    /// What `t` in the hand it goes into puts on the bar of a body with `build`: a weapon
+    /// beside what is in the left hand (`left`; a shield's bash stands over the weapon's
+    /// own second move, BODIES.md 3.4), a piece for the left hand by itself.
+    fn brings(&self, build: &Build, t: &gm_content::looks::TemplateLook, left: &str) -> Brings {
+        let mut hands: [String; PLACES] = Default::default();
+        let piece = t.kind == "shield";
+        if piece {
+            hands[LEFT] = t.key.clone();
+        } else {
+            hands[RIGHT] = t.key.clone();
+            if t.held != "two" {
+                hands[LEFT] = left.to_string();
+            }
+        }
+        let worn = gm_content::worn::worn_of(&self.cfg.looks, &self.pack, build, &hands);
+        match piece {
+            true => Brings {
+                second: worn.secondary,
+                guard: worn.guard,
+                ..Brings::default()
+            },
+            // (A weapon with no second move of its own leaves the build's.)
+            false => Brings {
+                attack: worn.primary,
+                second: worn.secondary.or(Some(build.secondary)),
+                guard: None,
+                skill: worn.spell,
+                signature: self.form_index(&t.key),
+            },
+        }
     }
 
     /// Why the rack in reach does not lend `key` to `id`.
@@ -929,6 +1033,79 @@ pub(super) mod tests {
             );
         }
         assert!(!run.hub_slots[&id].practising());
+    }
+
+    /// A look at the rack begins nothing and tells everything that hangs there, each thing
+    /// with why the hands cannot take it and with what the kit is once it is taken.
+    #[tokio::test]
+    async fn a_look_tells_what_each_thing_would_bring() {
+        let find = |run: &Run, shelf: &[RackThing], key: &str| {
+            let at = shelf.iter().find(|t| t.template == key);
+            let thing = at.unwrap_or_else(|| panic!("no {key} on the rack")).clone();
+            assert!(run.hub_slots.values().all(|s| !s.practising()));
+            thing
+        };
+        // A sword and nothing in the left hand: every weapon but the guns, and every piece.
+        let (mut run, id) = a_yard(true, "soldier", Mode::Action, "sword");
+        let shelf = run.shelf(id).expect("a rack");
+        let lends = run.rack_lends(id).expect("a rack");
+        let taken: Vec<&String> = (shelf.iter().filter(|t| t.no.is_none()))
+            .map(|t| &t.template)
+            .collect();
+        assert_eq!(
+            taken,
+            lends.iter().collect::<Vec<_>>(),
+            "in the zone's order"
+        );
+        assert_eq!(
+            find(&run, &shelf, "musket").no,
+            Some(RackNo::Style),
+            "no gun out of First Person"
+        );
+        assert!(shelf.iter().all(|t| t.template != "cuirass"));
+        // What it says a thing brings is what the kit then is.
+        for thing in shelf.iter().filter(|t| t.no.is_none()) {
+            let (weapon, off) = match thing.left {
+                true => ("", thing.template.as_str()),
+                false => (thing.template.as_str(), ""),
+            };
+            let own = run.zone.player(id).unwrap().worn.clone();
+            assert_eq!(run.practice_ask(id, take(weapon, off)), Ok(()), "{thing:?}");
+            let form = run.practice_ask(id, PracticeAsk::Form(true));
+            let p = run.zone.player(id).unwrap();
+            let (worn, brings) = (&p.worn, &thing.brings);
+            if thing.left {
+                assert_eq!((brings.guard, brings.attack), (worn.guard, None));
+                assert!(brings.second.is_none_or(|i| Some(i) == worn.secondary));
+            } else {
+                assert_eq!(brings.attack, worn.primary, "{thing:?}");
+                assert_eq!(brings.skill, worn.spell, "{thing:?}");
+                assert_eq!(brings.signature, worn.signature, "{thing:?}");
+                assert_eq!(brings.signature.is_some(), form.is_ok(), "{thing:?}");
+                let second = worn.secondary.unwrap_or(p.sheet.build.secondary);
+                assert_eq!(brings.second, Some(second), "{thing:?}");
+            }
+            run.practise(id, None);
+            assert_eq!(run.zone.player(id).unwrap().worn, own);
+        }
+
+        // Both hands full: a piece for the left says so.
+        let (run, id) = a_yard(true, "brute", Mode::Action, "greataxe");
+        let shelf = run.shelf(id).expect("a rack");
+        assert_eq!(find(&run, &shelf, "shield").no, Some(RackNo::BothHands));
+        // First Person: what shoots, and why not the rest, which brings nothing.
+        let (run, id) = a_yard(true, "soldier", Mode::Fps, "musket");
+        let shelf = run.shelf(id).expect("a rack");
+        for (key, no) in [
+            ("musket", None),
+            ("bow", None),
+            ("sword", Some(RackNo::Style)),
+            ("shield", Some(RackNo::Style)),
+        ] {
+            let thing = find(&run, &shelf, key);
+            assert_eq!(thing.no, no, "{key}");
+            assert_eq!(thing.brings == Brings::default(), no.is_some(), "{key}");
+        }
     }
 
     /// A weapon of the rack has no make: the gear term's edge, its status on a blow and

@@ -11,6 +11,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -109,6 +110,9 @@ impl App {
         if let Some(does) = self.altar_does() {
             return Some(at("", w(does).to_string()));
         }
+        if self.rack_in_reach() {
+            return Some(at("", w(W::UseRack).to_string()));
+        }
         if self.forge_in_reach() {
             let does = w(W::PersonForgePrompt).to_string();
             return Some(at(w(W::PersonForgeName), does));
@@ -190,6 +194,8 @@ impl App {
             self.screens.lessons.washed();
         } else if self.altar_does().is_some() {
             self.ask_altar();
+        } else if self.rack_in_reach() && self.owner().is_some() {
+            self.look_at_rack();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
@@ -563,6 +569,7 @@ impl App {
         self.screens.bag = None;
         self.screens.smithy = None;
         self.screens.forge = None;
+        self.screens.rack = None;
         self.screens.people = None;
         self.screens.character_page = None;
         self.screens.close_gm();
@@ -1193,6 +1200,7 @@ impl App {
             _ if self.screens.forge.is_some() => {
                 self.screens.forge.as_ref().map_or("", |f| f.name())
             }
+            _ if self.screens.rack.is_some() => self.screens.rack.as_ref().map_or("", |r| r.name()),
             _ if self.screens.people.is_some() => {
                 self.screens.people.as_ref().map_or("", |p| p.page.name())
             }
@@ -1253,6 +1261,7 @@ impl App {
             self.screens.character_page = None;
             self.screens.smithy = None;
             self.screens.forge = None;
+            self.screens.rack = None;
             self.screens.people = None;
             self.screens.journey = None;
             self.screens.close_gm();
@@ -1260,6 +1269,7 @@ impl App {
         let me = self.opts.name.clone();
         self.bag_screen(ui, actions, &me);
         self.smithy_screen(ui, actions);
+        self.rack_screen(ui, actions);
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
         self.journey_screen(ui, actions);
@@ -1339,6 +1349,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
