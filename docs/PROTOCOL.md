@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v45 (who did what, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1249,7 +1249,7 @@ Appended to `FromZone`:
 |---|---|
 | `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
 | `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
-| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `side` (the candidate, then at most 29 others: `name`, `companion`, `did` in points of health; v45, `helpers` before), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
 | `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
 | `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
 | `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
@@ -1380,10 +1380,9 @@ to the client of the character they are about, and to nobody else.
   never as a share: the rule is "you took part". The sentences are `gm_words::part`'s since
   v41 (section 47): what counts, by `role`, until the player has a part, that it counts
   after, and why a fight that was won did not pass. `last_blow`: its own hand felled the last creature of the
-  encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
-  other bodies of its party on the ledger (companions, and the people of its party), the
-  most damage first, five at most, each with its share of the party's damage and of the
-  party's credited healing; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
+  encounter to fall. `party_deaths`: deaths among it and its companions. `side` (`helpers`
+  until v45, section 51): itself, then the other bodies of its party on the ledger (companions,
+  and the people of its party), the most work first; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
@@ -1595,3 +1594,20 @@ no message told them:
   card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
+
+## 51. Changes in v45 (who did what, 2026-12-25)
+
+`PROTOCOL_VERSION` 45 (START.md 5; CLIENT.md 4.8).
+
+- **`TrialResult::side: Vec<OfSide>` in place of `helpers`.** `OfSide { name, companion, did }`,
+  the candidate first, then everybody of its party on the ledger by their work, the most first
+  (`gm_core::encounter::Ledger::side`; `MAX_SIDE` 30: a full party, each with all the
+  companions one can lead).
+- **`Did { damage, guarded, healed, helped }`** in points of health: the four kinds a body's work
+  is counted in (`PartMix`'s, section 46), so a row's numbers add up to its work and the rows'
+  works to the whole that `own_part` is a part of. `helpers` gave the others alone, each by a
+  share of the damage and one of the healing: a client could not say what the player himself had
+  done, nor what a tank had.
+- *Rejected:* the parts per mille on the wire (they can be made of the points, and the points
+  not of them); a fifth message for the page (it is the verdict's own detail).
+
