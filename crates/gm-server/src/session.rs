@@ -622,10 +622,11 @@ impl Session {
                 let Some((id, _, _)) = drop_iter.next() else {
                     break;
                 };
+                // (`normalize` left them ascending by id: a search, not a walk, for every
+                // record dropped; a crowded map's cap drops hundreds a snapshot.)
                 let idx = snap
                     .entities
-                    .iter()
-                    .position(|e| e.id == id)
+                    .binary_search_by_key(&id, |e| e.id)
                     .expect("droppable entity is listed");
                 match base.and_then(|b| b.find(id)) {
                     // Carry the stale record forward: costs nothing on the wire.
