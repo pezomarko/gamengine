@@ -249,6 +249,14 @@ pub(super) fn hud_pops<C: HudCanvas>(
         };
         let tw = ui.measure(style, &pop.text);
         let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent(ui, style)).round());
+        // (A word has a dark ground of its own: it rises over what the Yard's teacher says, which
+        // is on paper, and no line round it is read there.)
+        if matches!(pop.blow, Blow::Word(_)) {
+            let line = ui.line_of(style);
+            let ink = [0.011, 0.007, 0.005, 0.85 * pop.ink[3]];
+            let (x, y) = (tx - 4.0 * s, ty - s);
+            ui.canvas.rect(x, y, tw + 8.0 * s, line + 2.0 * s, ink);
+        }
         outlined(ui, style, (tx, ty), pop.ink, &pop.text);
         let tag = match pop.matchup {
             Some(true) => w(W::UiHudWeak),
@@ -354,7 +362,8 @@ pub(super) fn hud_gun<C: HudCanvas>(
 
 /// The magazine and the reserve: on a plate of their own, bottom right, over the
 /// corner's plate where there is one and over the bar's line where the bar reaches
-/// under it. The plate, the numbers, and the word while the hands reload.
+/// under it. (Under fingers that corner is the buttons': it stands at the end of the row
+/// over the bar.) The plate, the numbers, and the word while the hands reload.
 pub(super) fn ammo_plate<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     g: &GunFacts,
@@ -388,7 +397,13 @@ pub(super) fn ammo_plate<C: ui::Canvas>(
     } else {
         h - m
     };
-    let plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
+    let mut plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
+    if let Some(last) = layout.cells.last().filter(|_| ui.touch) {
+        // (Two buttons of 60 dots and the gap between them, `touch_controls`.)
+        let buttons = fw - m - 134.0 * s;
+        plate.x = (last.x + last.w).min(buttons) - plate_w;
+        plate.y = layout.statuses.1 + s;
+    }
     (plate, text, word)
 }
 

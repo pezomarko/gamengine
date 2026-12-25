@@ -295,6 +295,9 @@ pub struct UiState {
     selections: HashMap<String, usize>,
     /// Everything the last frame showed.
     pub seen: Vec<Seen>,
+    /// The windows of the last frame: what of the HUD would stick out under one's edge
+    /// steps back (`HudView::windows`).
+    pub windows: Vec<Rect>,
     /// Texts the last frame had no room to draw whole (a label cut, a paragraph with
     /// lines left over), titles and list cells apart: a test asks that there are none.
     pub clipped: Vec<String>,
@@ -500,6 +503,10 @@ pub struct Ui<'a, C: Canvas> {
     tip: Option<(Rect, Side, TipLines)>,
     /// What is drawn is cut to this and the pointer counts only inside it (`Ui::clipped`).
     clip: Option<Rect>,
+    /// The windows the frame drew, and whether a card or the menu dimmed what is behind it
+    /// (`Ui::free_of_windows`).
+    windows: Vec<Rect>,
+    dimmed: bool,
     /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
     /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
     pub touch: bool,
@@ -594,6 +601,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
             faces: Vec::new(),
             tip: None,
             clip: None,
+            windows: Vec::new(),
+            dimmed: false,
             touch: false,
         }
     }
@@ -814,6 +823,30 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas.clip(was);
     }
 
+    /// What the windows drawn so far leave of `room`: all of it; what is under their foot,
+    /// or else left of them; `None` where neither is `least` wide and high, and where the
+    /// frame is dimmed. (A layer draws all its plates and then all its ink: words under a
+    /// window would be read through its plate.)
+    pub fn free_of_windows(&self, room: Rect, least: (f32, f32)) -> Option<Rect> {
+        if self.dimmed {
+            return None;
+        }
+        let gap = 4.0 * self.scale;
+        let mut left = room;
+        for window in &self.windows {
+            if window.meet(left).is_none() {
+                continue;
+            }
+            let top = (window.y + window.h + gap).max(left.y);
+            let under = Rect::new(left.x, top, left.w, left.y + left.h - top);
+            let beside = Rect::new(left.x, left.y, window.x - gap - left.x, left.h);
+            left = [under, beside]
+                .into_iter()
+                .find(|r| r.w >= least.0 && r.h >= least.1)?;
+        }
+        Some(left)
+    }
+
     /// Make room for a window of `need_w` by `need_h` dots: the frame's scale steps down
     /// until it fits (a 620-dot window in a 1024 by 768 frame is drawn at one pixel a
     /// dot). The first call of a screen, before anything is measured or drawn; returns
@@ -919,6 +952,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// End the frame: Tab moves the focus through what was drawn, and what was drawn is
     /// kept for scripts and tests.
     pub fn end(mut self) {
+        self.state.windows = std::mem::take(&mut self.windows);
         // The drag: live once the press has moved four dots; drawn over everything.
         let mut shown_drag: Option<Drag> = None;
         if let Some(d) = &mut self.state.drag {

@@ -206,13 +206,15 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, stage: &StageDef, state: State, 
     let task = find("stage", &stage.key, "do").unwrap_or(&stage.task);
     ui.text(Style::Small, ink, x, top + head, task);
     let gives = v.walk().gives(stage);
-    ui.text(
-        Style::Small,
-        ink,
-        at.x + (at.w * 0.52).round(),
-        mid(small),
-        &gives,
-    );
+    let gives_x = at.x + (at.w * 0.52).round();
+    // (Under fingers the longest task reaches under this column: it is beside the name then.)
+    let clear = x + ui.measure(Style::Small, task) + 6.0 * s <= gives_x;
+    let gives_y = if clear {
+        mid(small)
+    } else {
+        top + ((head - small) * 0.5).round()
+    };
+    ui.text(Style::Small, ink, gives_x, gives_y, &gives);
     let said = match state {
         State::Done => (w(W::JourneyStateDone).to_string(), Ink::Good),
         State::Later => (w(W::JourneyStateLocked).to_string(), Ink::Off),

@@ -129,7 +129,7 @@ impl Front {
         let (m, gap) = (stage::MARGIN * s, stage::GAP * s);
         let (fw, fh) = ui.size();
         let top = Rect::new(m, 6.0 * s, fw - 2.0 * m, 24.0 * s);
-        stage::steps(ui, top, 1);
+        let step = stage::steps(ui, top, 1);
         // The strip at the bottom: Back, the word about switching, Next.
         let plate = Rect::new(m, fh - m - 38.0 * s, fw - 2.0 * m, 38.0 * s);
         ui.plate(plate);
@@ -199,6 +199,8 @@ impl Front {
         }
         if leave {
             self.screen = Screen::Create(CreateStep::Body);
+        } else if let Some(step) = step {
+            self.screen = Screen::Create(step);
         } else if go {
             self.screen = Screen::Create(CreateStep::Name);
         }
@@ -335,8 +337,11 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     );
 }
 
-/// The rows of a card on a keyboard, from the top of `r` down: the keys as keys, and the
-/// words beside them, or under them where the card is too narrow. Returns where they end.
+/// The rows of a card on a keyboard, from the top of `r` down: the keys as caps, and the
+/// words of all of them in one column beside the widest row's, a second line where they are
+/// long; in a card with no room for that (1280 by 720) under their keys, all of them. (Until
+/// 2026-12-25 each row went where it fitted, and the cards fell apart.) Returns where they
+/// end.
 fn key_rows<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
@@ -344,6 +349,7 @@ fn key_rows<C: Canvas>(
     mode: Mode,
     hand: &str,
 ) -> f32 {
+    const CAP: f32 = 16.0;
     let s = ui.scale;
     let platform = Platform::HERE;
     let mut y = r.y;
@@ -353,37 +359,63 @@ fn key_rows<C: Canvas>(
     } else {
         Style::Small
     };
-    let drop = if face == Style::Text { 1.0 } else { 3.0 } * s;
-    for (does, words) in rows(view, mode, hand) {
-        let words = words.as_str();
-        let mut x = r.x;
-        // (Two actions of one key are one cap.)
+    // (Two actions of one key are one cap.)
+    let rows = rows(view, mode, hand).map(|(does, words)| {
         let mut caps: Vec<&str> = Vec::new();
         for action in does {
             let cap = keys::cap(*action, mode, platform);
-            if caps.contains(&cap) {
-                continue;
-            }
-            caps.push(cap);
-            if !cap.is_empty() {
-                x += ui.keycap_told(x, y, cap) + 3.0 * s;
+            if !cap.is_empty() && !caps.contains(&cap) {
+                caps.push(cap);
             }
         }
-        // Beside the caps where the words fit, else under them.
-        let tw = ui.measure(face, words);
-        let beside = (x + 4.0 * s).max(r.x + r.w * 0.42);
-        if x == r.x {
-            ui.text(face, Ink::Bone, r.x, y + drop, words);
-            y += 18.0 * s;
-        } else if beside + tw <= r.x + r.w {
-            ui.text(face, Ink::Bone, beside, y + drop, words);
-            y += 19.0 * s;
-        } else {
-            ui.text(face, Ink::Bone, r.x, y + 17.0 * s, words);
-            y += 19.0 * s + ui.line_of(face);
+        (caps, words)
+    });
+    let column = rows
+        .iter()
+        .map(|(caps, _)| {
+            let wide = |cap: &&str| crate::notice::cap_width(ui, cap) + 3.0 * s;
+            caps.iter().map(wide).sum::<f32>() + s
+        })
+        .fold(r.w * 0.42, f32::max);
+    let beside = r.w - column >= 100.0 * s;
+    let from = if beside { column } else { 0.0 };
+    let line = ui.line_of(face);
+    // (The letters on the middle of the caps.)
+    let drop = if beside {
+        crate::notice::drop_in(ui, face, CAP * s)
+    } else {
+        (CAP + 1.0) * s
+    };
+    for (caps, words) in rows {
+        let lines = even_lines(ui, face, &words, r.w - from);
+        let more = lines.len().saturating_sub(1) as f32 * line;
+        let mut x = r.x;
+        let level = if beside { more * 0.5 } else { 0.0 };
+        for cap in &caps {
+            x += ui.keycap_told(x, (y + level).round(), cap) + 3.0 * s;
         }
+        for (i, words) in lines.iter().enumerate() {
+            let at = y + drop + i as f32 * line;
+            ui.text(face, Ink::Bone, r.x + from, at, words);
+        }
+        y += more + if beside { (CAP + 3.0) * s } else { drop + line };
     }
     y
+}
+
+/// `words` in as few lines as fit `wide`, and those as even as they get: "Attack, second /
+/// move, guard", not "guard" by itself on the second.
+fn even_lines<C: Canvas>(ui: &Ui<'_, C>, face: Style, words: &str, wide: f32) -> Vec<String> {
+    let wrap = |wide: f32| ui::wrap_measured(words, wide, |t| ui.measure(face, t));
+    let mut lines = wrap(wide);
+    loop {
+        let widest = |l: &[String]| l.iter().map(|l| ui.measure(face, l)).fold(0.0, f32::max);
+        let less = wrap(widest(&lines) - 0.5);
+        if less.len() != lines.len() || widest(&less) >= widest(&lines) {
+            return lines;
+        }
+        lines = less;
+    }
 }
 
 /// What a body carries and does not hold in First Person (START.md 4): the firearm
