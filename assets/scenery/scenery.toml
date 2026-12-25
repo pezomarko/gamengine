@@ -1506,3 +1506,155 @@ blocks = true
 boxes = [
   { solid = "shadowed", mins = [-7, -32, 0], maxs = [4, 32, 72] },
 ]
+
+[rock_small]
+source = ["sn:Rock_Medium_2"]
+licence = "CC0-1.0"
+place = "a small stone, 0.6 m (the woods' floor, the meadows, a path's verge: strewn by the land's rule); 13 units high: walked over, no collider"
+triangles = 244
+texture = 128
+bytes = 13346
+etc_bytes = 12322
+cutout = false
+mins = [-10, -11, 0]
+maxs = [10, 11, 13]
+blocks = false
+boxes = []
+
+[rock_b]
+source = ["sn:Rock_Medium_3"]
+licence = "CC0-1.0"
+place = "a rock 1.4 m across (strewn by the land's rule on the slopes and in the woods; the Spring's hollow)"
+triangles = 522
+texture = 256
+bytes = 43683
+etc_bytes = 39065
+cutout = false
+mins = [-24, -22, 0]
+maxs = [24, 22, 32]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -18, 0], maxs = [20, 18, 28] },
+]
+
+[boulder]
+source = ["sn:Rock_Medium_2"]
+licence = "CC0-1.0"
+place = "a boulder 2.9 m across and 1.7 m high: the Captain's hollow (W10 5.11, in place of the boulders' solids) and the slopes"
+triangles = 244
+texture = 256
+bytes = 35349
+etc_bytes = 29275
+cutout = false
+mins = [-47, -39, 0]
+maxs = [47, 39, 55]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-42, -34, 0], maxs = [42, 34, 48] },
+]
+
+[crag]
+source = ["sn:Rock_Medium_3"]
+licence = "CC0-1.0"
+place = "an outcrop 5.2 m across and 3.7 m high: the slopes above 330 m and the quarry's rim, by the land's rule"
+triangles = 522
+texture = 256
+bytes = 43478
+etc_bytes = 39606
+cutout = false
+mins = [-81, -83, 0]
+maxs = [81, 83, 119]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-70, -72, 0], maxs = [70, 72, 100] },
+]
+
+[grass_tuft]
+source = ["sn:Grass_Common_Short"]
+licence = "CC0-1.0"
+place = "ground cover: a tuft of grass 0.7 m high (the meadows, the woods' edge, the verges: strewn by the land's rule); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 155
+texture = 256
+bytes = 5052
+etc_bytes = 0
+cutout = true
+mins = [-6, -6, 0]
+maxs = [6, 6, 22]
+blocks = false
+boxes = []
+
+[grass_tall]
+source = ["sn:Grass_Wispy_Tall"]
+licence = "CC0-1.0"
+place = "ground cover: dry grass 0.8 m high (the meadows' rougher parts, the slopes); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 622
+texture = 256
+bytes = 10717
+etc_bytes = 0
+cutout = true
+mins = [-13, -13, 0]
+maxs = [13, 13, 27]
+blocks = false
+boxes = []
+
+[flowers]
+source = ["sn:Flower_3_Group"]
+licence = "CC0-1.0"
+place = "ground cover: flowers 0.7 m high (the meadows, the monastery's garden); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 755
+texture = 256
+bytes = 14612
+etc_bytes = 0
+cutout = true
+mins = [-9, -9, 0]
+maxs = [9, 9, 23]
+blocks = false
+boxes = []
+
+[reeds]
+source = ["sn:Grass_Common_Tall"]
+licence = "CC0-1.0"
+place = "ground cover: tall grass 1.2 m high along the stream's banks and the fishpond's; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 326
+texture = 256
+bytes = 7939
+etc_bytes = 0
+cutout = true
+mins = [-10, -9, 0]
+maxs = [10, 9, 38]
+blocks = false
+boxes = []
+
+[pebbles]
+source = ["sn:Pebble_Round_1", "sn:Pebble_Round_4", "sn:Pebble_Square_2", "sn:Pebble_Square_6"]
+licence = "CC0-1.0"
+place = "ground cover: four flat stones over a metre (the paths' verges, the quarry's floor); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 405
+texture = 128
+bytes = 19478
+etc_bytes = 19266
+cutout = false
+mins = [-15, -17, 0]
+maxs = [15, 17, 4]
+blocks = false
+boxes = []
+
+[mushrooms]
+source = ["sn:Mushroom_Common"]
+licence = "CC0-1.0"
+place = "ground cover: a clump of mushrooms 0.4 m high (the woods' floor, beside the ferns); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 880
+texture = 128
+bytes = 22998
+etc_bytes = 23381
+cutout = false
+mins = [-11, -8, 0]
+maxs = [11, 8, 13]
+blocks = false
+boxes = []

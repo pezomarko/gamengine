@@ -949,6 +949,15 @@ def palisade():
     return p
 
 
+def rock(file, scale, tint=None, turn=0):
+    return kit(file, centre=True, scale=scale, turn=(0, 0, turn), **({'tint': tint} if tint else {}))
+
+
+# A ground cover's cards (the kit's pictures) in the atlas: one picture over it all, or two
+# side by side.
+WHOLE, LEFT, RIGHT = (0.0, 0.0, 1.0, 1.0), (0.0, 0.0, 0.5, 1.0), (0.5, 0.0, 1.0, 1.0)
+
+
 def valley_things(model):
     """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
     near = dict(fill='near')
@@ -981,6 +990,23 @@ def valley_things(model):
     # The camps.
     model('tent', tent(), foot=(0.0, 0.0), **near)
     model('palisade', palisade(), foot=(0.0, 0.0), texture=128, **near)
+    # Rocks in four sizes, from the kit's three (rock_a is the first's at half).
+    model('rock_small', rock('sn:Rock_Medium_2', 0.2, turn=40), texture=128, **near)
+    model('rock_b', rock('sn:Rock_Medium_3', 0.42, turn=-25), **near)
+    model('boulder', rock('sn:Rock_Medium_2', 0.9, turn=110), **near)
+    model('crag', rock('sn:Rock_Medium_3', 1.6, turn=200), **near)
+    # Ground cover, `detail`: the kit's cards at a size that lies under a body's knee.
+    cover = dict(cutout=True, fill='near')
+    model('grass_tuft', kit('sn:Grass_Common_Short', scale=0.5, hsv=(0.47, 0.9, 1.45)), shared={'Grass': WHOLE}, **cover)
+    model('grass_tall', kit('sn:Grass_Wispy_Tall', scale=0.5, hsv=(0.5, 0.85, 0.78)), shared={'Grass': WHOLE}, **cover)
+    model('flowers', kit('sn:Flower_3_Group', scale=0.34), shared={'Leaves': LEFT, 'Flowers': RIGHT}, **cover)
+    model('reeds', kit('sn:Grass_Common_Tall', scale=0.62, hsv=(0.49, 0.8, 1.2)), shared={'Grass': WHOLE}, **cover)
+    model('pebbles', [kit('sn:Pebble_Round_1', centre=True, scale=0.9, move=(0.0, 0.0, 0.0)),
+                      kit('sn:Pebble_Square_2', centre=True, scale=0.8, turn=(0, 0, 50), move=(0.38, 0.22, 0.0)),
+                      kit('sn:Pebble_Round_4', centre=True, scale=0.7, turn=(0, 0, 120), move=(-0.3, 0.3, 0.0)),
+                      kit('sn:Pebble_Square_6', centre=True, scale=0.6, turn=(0, 0, 200), move=(0.1, -0.4, 0.0))],
+          texture=128, **near)
+    model('mushrooms', kit('sn:Mushroom_Common', scale=0.85), texture=128, **near)
 
 
 def sources_of(m):
