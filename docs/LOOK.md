@@ -623,6 +623,15 @@ edge: a finger's *Menu* and *Sit*, a toast, a long squad (and is not drawn where
 it no place); the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
 
+**A phone's frame has a few names, not all of them** (2026-12-25; a finger's frame under 950 dots wide, `few_tags`). It is
+780 dots across where a desk's is 960 and more, and the playtest's picture of the Yard was ten
+plates at once, each five times as wide as the dummy it named. There the one picked has its name,
+however far it is, and of the rest the three nearest within eight metres; in the small face as it
+is (every other small print under fingers is in the text's), without the element's picture, which
+the plate of the one fought tells. A name that finds no room over its head is left out: moved
+beside it or under it, as a desk's is, it lay on the body it named. And the way's mark stands
+without its words: the tracker says where and how far, a hand's breadth away.
+
 ## 4. The screens as grids
 
 Every page keeps its name, its buttons and its words (so every UI script of the gates still
@@ -1867,6 +1876,13 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
   of coals. The glow on the walls is the `light` entity the generator writes beside it.
   Offline the map's fires burn too.
+  (2026-12-25, playtest C-4, "the sparks are hard yellow squares": an ember was a `streak` four
+  units long and four across, and a ribbon ends square, so what hung in the air was a tile. It
+  was so in every build, native, WebGPU and WebGL2 alike, and had nothing to do with textures or
+  blending: the effects have no texture, only triangles with a colour at each corner. An ember is
+  two `glint`s now, a glow and a hotter middle that fade to nothing at their edges. The rays of a
+  blow's spark and the edge of a blade's sweep are the same square ribbon's: the effects'
+  recipes'.)
 - **Anisotropy.** The world's textures are sampled with 8 taps of it on a GPU and 1 on a
   CPU adapter.
 

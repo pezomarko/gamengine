@@ -949,6 +949,11 @@ fn the_scale_grows_with_the_frame_and_keeps_a_panel_inside_it() {
     assert_eq!(touch_scale(2.0), 2);
     assert_eq!(touch_scale(1.0), 2);
     assert_eq!(touch_scale(4.5), 4);
+    // Before the game a tablet's frame (1024 by 768 at 2) has room for 3; a phone's has not.
+    assert_eq!(front_scale((2048.0, 1536.0), 2), 3);
+    assert_eq!(front_scale((1536.0, 2048.0), 2), 2);
+    assert_eq!(front_scale((2340.0, 1080.0), 3), 3);
+    assert_eq!(front_scale((2796.0, 1290.0), 3), 3);
     assert_eq!(scale_for((2340.0, 1080.0), 340.0, touch_scale(2.625)), 3.0);
     assert_eq!(scale_for((2340.0, 980.0), 340.0, touch_scale(2.625)), 2.0);
     assert_eq!(scale_for((640.0, 360.0), 300.0, 0), 1.0);

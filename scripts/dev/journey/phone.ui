@@ -21,6 +21,12 @@ expect "{BODY_NAME}"
 sleep 1
 say shot phone-11-create-body-picked
 sleep 1
+# What the weapon does: the card has no room to say it, and says it when it is asked.
+say finger tap
+where #create.about.weapon
+sleep 1
+say shot phone-11b-create-body-asked
+sleep 1
 say finger tap
 where #create.next
 
@@ -135,6 +141,29 @@ sleep 1
 say finger tap
 where #people.close
 wait screen game
+
+# A word to everybody: the line from the menu, the phone's keyboard, Send.
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.chat
+wait screen chat
+say finger tap
+where #chat.line
+sleep 1
+say page keyboard 170
+sleep 1.5
+say finger type Good morning
+sleep 1
+say shot phone-36b-chat
+sleep 1
+say finger tap
+where #chat.send
+wait screen game
+say page keyboard 0
+sleep 1.5
 say finger tap
 where #hud.touch.menu
 wait screen menu

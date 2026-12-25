@@ -129,7 +129,7 @@ impl Run {
         self.director.human_left(&mut self.zone, old);
         self.zone.remove_player(old);
         if let Some(s) = self.sessions.remove(&old) {
-            s.kick(w(W::SaidKickedAgainText), 4);
+            s.kick(w(W::SaidKickedTakenText), 4);
         }
         self.forget_body(old);
         // (The old session's own leave finds nothing left to announce.)

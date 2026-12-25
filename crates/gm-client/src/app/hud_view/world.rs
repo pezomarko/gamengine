@@ -30,7 +30,7 @@ pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
 
 /// A tag laid out: its plate, and what it is of.
 pub(super) struct Placed<'t> {
-    tag: &'t Tag,
+    pub(super) tag: &'t Tag,
     words: String,
     pub(super) plate: Rect,
     /// A sign's arm: the skin's chevron of the way it points.
@@ -45,32 +45,70 @@ pub(super) struct Placed<'t> {
 /// none lies on the way's mark (`way`). Nor under a plate that stands still (`still`,
 /// LOOK.md 3.7): a name whose head is behind one stops at its edge, and one far behind it
 /// is not drawn.
+///
+/// A phone's frame (`phone`) has room for a few: there the one picked has its name and the few that are near (`few_tags`), in the small face and
+/// without the element's picture (the plate of the one fought tells it).
 pub(super) fn hud_tags<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
-    tags: &[Tag],
+    (tags, picked, stand): (&[Tag], Option<u32>, Vec3),
     way: &[Rect],
     still: &[Rect],
 ) {
+    let few = phone(ui);
+    let shown = if few {
+        few_tags(tags, picked, stand)
+    } else {
+        tags.iter().collect()
+    };
+    // (The small face as it is: under fingers small print is in the text's.)
+    let fingers = ui.touch;
+    ui.touch = fingers && !few;
     // The farthest first: a nearer plate lies over a farther one's health.
-    for p in place_tags(ui, vp, tags, way, still).iter().rev() {
-        draw_tag(ui, p);
+    for p in place_tags(ui, vp, shown, few, way, still).iter().rev() {
+        draw_tag(ui, p, few);
     }
+    ui.touch = fingers;
 }
 
-/// The tags' plates where `hud_tags` draws them, the nearest first.
+/// How near, in units (8 m), a body or a board has its name in a phone's frame, and how
+/// many have beside the one picked.
+const FEW_UNITS: f32 = 256.0;
+const FEW: usize = 3;
+
+/// The names a phone's frame has room for: the one picked, wherever it is, with what is said
+/// over it (that the next tap strikes), and the few nearest to where the own body stands
+/// (`stand`; the Classic style's camera is as far behind it as these are before it). (Ten plates at once, each five times as wide as the dummy it named, were the
+/// playtest's picture of the Yard, 2026-12-25.)
+pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&Tag> {
+    let far = |t: &Tag| (t.at - stand).length();
+    let is_picked = |t: &&Tag| t.of.is_some() && t.of == picked;
+    let mut near: Vec<&Tag> = tags
+        .iter()
+        .filter(|t| far(t) < FEW_UNITS && !is_picked(t))
+        .collect();
+    near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    near.truncate(FEW);
+    // The one picked first: it has the room over its head before a nearer one has.
+    tags.iter().filter(is_picked).chain(near).collect()
+}
+
+/// The tags' plates where `hud_tags` draws them, the nearest first; a phone's `few` in the
+/// order they come in (`few_tags`).
 pub(super) fn place_tags<'t, C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
-    tags: &'t [Tag],
+    mut order: Vec<&'t Tag>,
+    few: bool,
     way: &[Rect],
     still: &[Rect],
 ) -> Vec<Placed<'t>> {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let h = ascent(ui, Style::Small) + 6.0 * s;
-    let mut order: Vec<&Tag> = tags.iter().collect();
-    order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    if !few {
+        order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    }
     let mut placed: Vec<Placed<'t>> = Vec::new();
     // Where nothing more may stand: the way's mark and its words, then every plate placed.
     let mut taken: Vec<Rect> = way.to_vec();
@@ -98,7 +136,8 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
                 "edge_arrow_down"
             })
         });
-        let marked = tag.element.is_some() || tag.side == TagSide::Seller || arrow.is_some();
+        let element = tag.element.is_some() && !few;
+        let marked = element || tag.side == TagSide::Seller || arrow.is_some();
         let icon = if marked { 15.0 * s } else { 0.0 };
         let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
         let over_head = Rect::new(
@@ -134,6 +173,20 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
                 None => continue,
             }
         }
+        // In a phone's frame a name that found no room over its head is left out: beside it
+        // or under it, it lies on the body it names or on another's.
+        // (The first, the one picked, may stand over the way's mark, and what is said of it over
+        // its name.)
+        let told = tag.side == TagSide::Sign && tag.of.is_some();
+        let lifted = if told || placed.is_empty() {
+            2.0 * LIFTED
+        } else {
+            LIFTED
+        };
+        let off = plate.y - over_head.y;
+        if few && !(-lifted * s..=1.0).contains(&off) {
+            continue;
+        }
         taken.push(plate);
         placed.push(Placed {
             tag,
@@ -145,7 +198,10 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
     placed
 }
 
-fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
+/// How far over its head, in dots, a name may be lifted in a phone's frame.
+const LIFTED: f32 = 40.0;
+
+fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
     let s = ui.scale;
     let r = p.plate;
     let piece = match p.tag.side {
@@ -158,7 +214,7 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
     }
     ui.set_ground(ui::Ground::Wood);
     let mut x = r.x + 5.0 * s;
-    if let Some(e) = p.tag.element {
+    if let Some(e) = p.tag.element.filter(|_| !few) {
         let side = 12.0 * s;
         let key = format!("elem_{}", e.name());
         ui.canvas.icon(
@@ -451,6 +507,7 @@ pub(crate) fn mark_tags(
         let at = sign.origin + Vec3::Z * 72.0;
         if let Some(dist) = in_sight(at, SIGN_UNITS) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: name.to_string(),
                 side: TagSide::Sign,
@@ -467,6 +524,7 @@ pub(crate) fn mark_tags(
         let at = *rack + Vec3::Z * RACK_HIGH;
         if let Some(dist) = in_sight(at, RACK_UNITS) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: crate::words::place("rack").0.to_string(),
                 side: TagSide::Sign,
@@ -481,6 +539,7 @@ pub(crate) fn mark_tags(
         let at = Vec3::from(stall.pos) + Vec3::Z * 88.0;
         if let Some(dist) = in_sight(at, 900.0) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: stall.owner.clone(),
                 side: TagSide::Seller,

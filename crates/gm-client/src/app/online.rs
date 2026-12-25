@@ -1598,7 +1598,13 @@ impl App {
         {
             log::info!("zone runs map {map}; fetching it");
             crate::marks::mark("welcome");
-            crate::web::tell_page("status", w(W::UiWebLoading));
+            // On the way in from the characters the screen says so itself, with its way back
+            // ("Entering the Town...", Cancel): the page's line would lie over it.
+            let entering = self.screens.front_up
+                && matches!(&self.screens.front, Some(f) if f.screen == crate::front::Screen::Entering);
+            if !entering {
+                crate::web::tell_page("status", w(W::UiWebLoading));
+            }
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
             wasm_bindgen_futures::spawn_local(async move {
@@ -3463,6 +3469,7 @@ impl App {
             return;
         }
         tags.push(Tag {
+            of: Some(e.id),
             at: head,
             name: name.to_string(),
             side: TagSide::Body(side),
@@ -3889,14 +3896,16 @@ impl App {
                     + facing * (spread + 14.0 * phase)
                     + Vec3::Z * (6.0 + rise);
                 let life = (1.0 - phase).powi(2);
-                self.scene.fx.streak(
-                    at - Vec3::Z * 4.0,
-                    at,
-                    1.0 + life,
-                    eye,
-                    [1.0, 0.5, 0.1, 0.0],
-                    [1.0, 0.85, 0.4, 0.9 * life],
-                );
+                // A glow round a hotter middle, both fading to nothing at their edges.
+                // (Until 2026-12-25 a streak four units long and four across: a ribbon
+                // ends square, and a short wide one is a pale tile in the air, C-4.)
+                let r = (1.4 + 1.8 * life) * small.max(0.6);
+                for (r, ink) in [
+                    (r * 1.8, [1.0, 0.45, 0.08, 0.5 * life]),
+                    (r * 0.8, [1.0, 0.85, 0.45, 0.95 * life]),
+                ] {
+                    self.scene.fx.glint(at, r, eye, ink);
+                }
             }
         }
     }
@@ -4000,6 +4009,7 @@ impl App {
                         false => W::UiHudStrike,
                     };
                     self.scene.tags.push(Tag {
+                        of: Some(t),
                         at,
                         name: w(row).to_string(),
                         side: TagSide::Sign,

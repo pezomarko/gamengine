@@ -466,6 +466,18 @@ stage, banned meanwhile) is said in the strip, in a sentence of the words table.
 that a zone has not finished putting away is refused as busy: the entry is asked for again
 every second, twenty times, and the screen says what it waits for.
 
+**A character that another window or device is playing** (2026-12-25; HUB.md 3, `PlayHere`). The
+list says who is in a zone, and one that is there without this client having just left it is being
+played: its card says "In the game now, in another window.", the strip "Another window or device
+is playing Aldric. Close the game there, or play here instead.", and the button that leads on
+reads **Play here instead** (the same `roster.play`). Pressed, the other window is sent back to
+its characters with the reason, and the entry is asked for until its zone has let go. Where the
+list was older than the other window, Play is refused three times over two seconds, the time
+a window that was just closed needs, and then the same is said. Until then a second tab waited
+twenty seconds on "Your character is still leaving its last place..." and was told to try again in
+a moment, of a character that stood in the Yard. "Still leaving" is said only of a zone this
+client has left itself.
+
 After a zone, the list is asked for again every second until no character is listed as
 being in one (the zone's last save), behind the screen: buttons stay on meanwhile, the one
 that was shown stays shown, and a click on Play is made as soon as the list has come.
@@ -505,7 +517,10 @@ good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8
 five), what each is for where there is room, what the body is good and weak at
 (`body.<key>.good`, `weak`), the word that the thirty points are placed for it and may be
 moved, and how it fights best. **No number, no frame, no group, no control
-style on this step.** Under the faces: the body and the name are for good, and what the Rite
+style on this step.** Where the card has no room for what each thing does (a phone's), a row
+that has a line keeps a question at its end and is pressed for it (`create.about.weapon`, `.off`,
+`.skill`, `.element`, 2026-12-25): the line comes in the place of who the body is, which has been read; a
+second press, or another body, puts the card back. Under the faces: the body and the name are for good, and what the Rite
 is that ends the changing of the rest (nothing above it on the step names the Rite: three
 people read "until the Rite" four times before a word said what it was, 2026-12-25). The button at the
 left is **Back** to the characters, or **Log out** for an account that has none.
@@ -614,7 +629,10 @@ The HUD as before, and:
   world, and the menu says so. A replay and an offline walk have the menu too: it is where
   Quit and the settings are. **Under fingers** its rows are 40 dots high in two columns, the
   game's windows and Travel at the right, the rest at the left (they were 21 dots high, 4
-  apart: 3.8 mm on a Galaxy S23). The rows are words on the left of a button and its key on
+  apart: 3.8 mm on a Galaxy S23), and one row more, *Say something* (`menu.chat`, 2026-12-25): it
+  opens the chat line, which a keyboard opens with Enter; beside the line stand *Send* and
+  *Close* (`chat.send`, `chat.close`), a phone's keyboard having no Escape. In a browser's offline
+  walk the menu has *Back to the title* (`menu.title`, WEB.md 3.9). The rows are words on the left of a button and its key on
   the right; the equipment and the character's page are `O` and `K` until "my character"
   is one window (they were rows of the menu until 2026-12-24).
 - **Travel**, and `E` at a signpost or a door: 4.7.

@@ -274,6 +274,7 @@ const FRIEND: TagSide = TagSide::Body(BodySide::Friend);
 
 fn tags() -> Vec<Tag> {
     let tag = |x: f32, name: &str, side, element, health| Tag {
+        of: None,
         at: Vec3::new(x, 300.0, 60.0),
         name: name.to_string(),
         side,
@@ -341,6 +342,8 @@ fn draw_with(
         view(),
         HudView {
             tags: &tags,
+            picked: None,
+            stand: Vec3::ZERO,
             pops,
             first_person: false,
             hurt: 0.0,
@@ -776,7 +779,140 @@ fn tags_that_would_cross_are_stacked() {
     assert!((at("Ironclad").1 - at("Mender").1).abs() < 1.0);
 }
 
-/// MODES.md 5.6: a finger's buttons stand under the tracker and clear of the bar; the
+/// MODES.md 5.6: Menu and Sit stand in the corner and stay there, whatever the tracker beside
+/// them has to say and whether or not it is there: a thumb learns a button by its place.
+#[test]
+fn a_fingers_buttons_stay_where_they_are() {
+    // A phone on its side, whole and with the browser's bars and the page's strip.
+    for size in [(1560.0, 720.0), (2340.0, 1080.0), (1464.0, 560.0)] {
+        let at = |facts: &HudFacts| {
+            let (_, state, layout) = draw(size, facts, true);
+            let buttons = touch_controls(size, layout.scale, Some(&layout), false, true);
+            for id in ["hud.tracker", "hud.target"] {
+                let Some(plate) = state.find_id(id) else {
+                    continue;
+                };
+                for (button, r) in &buttons {
+                    let own = matches!(button, TouchButton::Hot(_) | TouchButton::Journey);
+                    assert!(
+                        own || apart(*r, plate.rect),
+                        "{button:?} on {id} at {size:?}"
+                    );
+                }
+            }
+            let mut fixed = buttons;
+            fixed.retain(|(b, _)| !matches!(b, TouchButton::Hot(_) | TouchButton::Journey));
+            fixed
+        };
+        let short = at(&arrival());
+        assert_eq!(short, at(&fight()), "{size:?}");
+        assert_eq!(short, at(&held()), "{size:?}");
+        // Before a zone has said what to do there is no tracker, and the same corner.
+        let scale = ui::scale_for(size, PANEL_UNITS, 0);
+        let none = touch_controls(size, scale, None, false, true);
+        assert_eq!(none[..2], short[..2], "{size:?}");
+        for (i, (a, ra)) in short.iter().enumerate() {
+            for (b, rb) in &short[..i] {
+                assert!(apart(*ra, *rb), "{a:?} on {b:?} at {size:?}");
+            }
+        }
+    }
+}
+
+/// LOOK.md 13: in a phone's frame the one picked has its name, however far, and the three
+/// nearest within eight metres; in the small face, without the element's picture; and over
+/// its head or not at all, never on what it names.
+#[test]
+fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
+    let size = (2340.0, 1080.0);
+    let tag = |id: u32, name: &str, x: f32, dist: f32| Tag {
+        of: Some(id),
+        at: Vec3::new(x, 300.0, 40.0),
+        name: name.to_string(),
+        side: TagSide::Body(BodySide::Foe),
+        dist,
+        element: Some(Element::Ground),
+        health: Some(1.0),
+        points: None,
+    };
+    let yard: Vec<Tag> = (0..8)
+        .map(|i| {
+            // (From the eye, which is far behind, the last is the nearest.)
+            let (x, dist) = (i as f32 * 70.0 - 245.0, 600.0 - i as f32 * 20.0);
+            tag(i, &format!("Dummy {i}"), x, dist)
+        })
+        .collect();
+    let stand = Vec3::new(-245.0, 240.0, 40.0);
+    let mut canvas = Recorder::with_bundle(size.0, size.1);
+    let mut state = ui::UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "hud", PANEL_UNITS, 3);
+    ui.touch = true;
+    let names =
+        |shown: Vec<&Tag>| -> Vec<String> { shown.iter().map(|t| t.name.clone()).collect() };
+    assert_eq!(
+        names(few_tags(&yard, None, stand)),
+        ["Dummy 0", "Dummy 1", "Dummy 2"]
+    );
+    assert_eq!(
+        names(few_tags(&yard, Some(7), stand)),
+        ["Dummy 7", "Dummy 0", "Dummy 1", "Dummy 2"],
+        "the one picked is far, and has its name first"
+    );
+    assert_eq!(
+        names(few_tags(&yard, Some(1), stand)).len(),
+        4,
+        "and three beside it"
+    );
+    // What is said over the one picked (that the next tap strikes) is not left out for its name.
+    let told = Tag {
+        side: TagSide::Sign,
+        element: None,
+        health: None,
+        ..tag(7, "Tap again to attack", 245.0, 460.1)
+    };
+    let yard: Vec<Tag> = yard.into_iter().chain([told]).collect();
+    assert_eq!(
+        names(few_tags(&yard, Some(7), stand))[..2],
+        ["Dummy 7", "Tap again to attack"]
+    );
+    hud_tags(&mut ui, view_of(size), (&yard, Some(7), stand), &[], &[]);
+    assert!(ui.touch, "a finger's frame as before");
+    ui.end();
+    let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
+    assert!(drawn("Dummy 7") && drawn("Dummy 2") && !drawn("Dummy 3") && !drawn("Dummy 6"));
+    assert!(drawn("Tap again to attack"));
+    // One picked behind a nearer one, head over head: his is the plate that is left.
+    let row = [
+        tag(1, "Dummy 1", 0.0, 100.0),
+        tag(8, "The one picked", 4.0, 300.0),
+    ];
+    let here = Vec3::new(0.0, 280.0, 40.0);
+    let mut state = ui::UiState::default();
+    let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+    let few = few_tags(&row, Some(8), here);
+    let first = place_tags(&ui, view_of(size), few, true, &[], &[]);
+    assert_eq!(names(vec![first[0].tag]), ["The one picked"]);
+    // A card over a head: the name is not put under it, on the body.
+    let mut state = ui::UiState::default();
+    let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+    let one = [tag(9, "Dummy 9", 0.0, 100.0)];
+    let free = place_tags(&ui, view_of(size), one.iter().collect(), true, &[], &[]);
+    let head = free[0].plate;
+    let card = [Rect::new(
+        head.x - 200.0,
+        0.0,
+        head.w + 400.0,
+        head.y + head.h - 6.0,
+    )];
+    let placed = |fingers| {
+        let row = one.iter().collect();
+        place_tags(&ui, view_of(size), row, fingers, &[], &card).len()
+    };
+    assert_eq!((placed(true), placed(false)), (0, 1));
+}
+
+/// MODES.md 5.6: a finger's buttons stand clear of the tracker and of the bar; the
 /// cells are their own buttons, where the HUD drew them.
 #[test]
 fn a_fingers_controls_keep_clear_of_the_hud() {
@@ -1213,6 +1349,8 @@ fn nothing_of_the_world_lies_under_a_plate() {
             let toast = [Rect::new(size.0 * 0.8, size.1 * 0.42, size.0 * 0.18, 40.0)];
             let view = HudView {
                 tags: &[],
+                picked: None,
+                stand: Vec3::ZERO,
                 pops: &[],
                 first_person: false,
                 hurt: 0.0,
@@ -1243,6 +1381,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     .iter()
                     .enumerate()
                     .map(|(i, name)| Tag {
+                        of: None,
                         at: at + Vec3::X * 25.0 * i as f32,
                         name: name.to_string(),
                         side: TagSide::Body(BodySide::Foe),
@@ -1266,7 +1405,8 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     free(*r, "the way");
                 }
                 let all: Vec<Rect> = still.iter().copied().chain(edge).collect();
-                let placed = place_tags(&ui, vp, &row, &marks, &all);
+                let row = row.iter().collect();
+                let placed = place_tags(&ui, vp, row, fingers, &marks, &all);
                 drawn += placed.len();
                 for (i, p) in placed.iter().enumerate() {
                     free(p.plate, "a name");
@@ -1296,6 +1436,8 @@ fn the_tracker_steps_back_while_a_window_is_over_it() {
             let mut canvas = Recorder::with_bundle(size.0, size.1);
             let mut state = ui::UiState::default();
             let view = HudView {
+                picked: None,
+                stand: Vec3::ZERO,
                 tags: &[],
                 pops: &[],
                 first_person: false,

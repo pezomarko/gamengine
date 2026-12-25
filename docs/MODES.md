@@ -416,6 +416,15 @@ over a frame that takes half a second the quickest tap was heard of as one, and 
 objective's paper is a control too: a finger on it opens the journey's map, CLIENT.md 4.5.2,
 which has no key on the glass.)
 
+(2026-12-25, from the playtest: **`Menu` and `Sit` stand in the top right corner, one under the
+other, and never move.** They hung under the tracker, whose height is what it has to say: `Menu`
+was 107 dots down on arrival, 168 in a fight with `Sit` beside it, 149 after it, and where `Sit`
+had been `Menu` was. The tracker stands left of them now (`layout::FINGER_COLUMN`, 52 dots), and
+the plate of the one fought and the banner keep to what is between it and the own plate. Under
+the tallest tracker was the other place; it is the middle of the thumb's room for looking. The
+chat has its way in on a phone: **Say something** in the finger's menu opens the line, with
+`Send` and `Close` beside it, for a phone's keyboard has no Escape.)
+
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
 finger seen. **Proposed numbers**, for the director to play: the stick's rim at 56 dots and

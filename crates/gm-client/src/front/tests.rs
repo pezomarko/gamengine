@@ -646,11 +646,7 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
         if !actions.is_empty() {
             break;
         }
-        assert!(
-            run.says("Your character is still leaving its last place..."),
-            "{:?}",
-            run.said()
-        );
+        assert!(run.says("Looking for a way in..."), "{:?}", run.said());
         assert!(!run.on("roster.play"), "no second Play while it waits");
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
@@ -683,9 +679,137 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
     run.front.back_to_characters("");
     run.settle();
     assert!(run.says("Last seen in the Town."));
+    // (The one that left it here is not told that somebody else plays it.)
+    assert!(run.says("Play") && !run.says("Play here instead"));
     std::thread::sleep(std::time::Duration::from_millis(20));
     run.settle();
     assert!(run.says("Last seen in the Arena."), "{:?}", run.said());
+
+    // Play pressed before the list has come, while the zone just left is still saving: that
+    // is what is said.
+    let mut away = character(5, "Aldric", Some("arena"));
+    away.location = LocationSummary::Zone("arena".into());
+    run.hub.slow.set(true);
+    run.front.back_to_characters("");
+    run.frame(&UiInput::default());
+    run.click("#roster.play");
+    run.hub.answer(Ok(PlayerResponse::Characters(vec![away])));
+    run.frame(&UiInput::default());
+    run.frame(&UiInput::default());
+    run.hub.answer(refused(HubError::Busy));
+    run.frame(&UiInput::default());
+    run.frame(&UiInput::default());
+    assert!(
+        run.says("Your character is still leaving its last place..."),
+        "{:?}",
+        run.said()
+    );
+}
+
+/// CLIENT.md 4.2: a character that another window or device plays. The list says so, the
+/// button plays it here instead, and what is said is true at every moment.
+#[test]
+fn a_character_played_in_another_window_is_taken_over_and_never_said_to_be_leaving() {
+    let elsewhere = "It is played in another window now. Close it there, or play here instead.";
+    let mut away = character(5, "Aldric", Some("town"));
+    away.location = LocationSummary::Zone("town".into());
+    let mut run = Run::logged_in(
+        vec![away],
+        vec![
+            Ok(PlayerResponse::Ok),
+            refused(HubError::Busy),
+            Ok(PlayerResponse::Ticket(ticket("town", 5))),
+        ],
+    );
+    run.settle();
+    assert!(
+        run.reads("In the game now, in another window."),
+        "{:?}",
+        run.said()
+    );
+    assert!(
+        run.reads(elsewhere) && run.says("Play here instead"),
+        "{:?}",
+        run.said()
+    );
+    assert!(!run.says("Last seen in the Town."));
+    // One press: the other is sent away, and the entry asked for until the zone let go.
+    run.click("#roster.play");
+    let mut actions = Vec::new();
+    for _ in 0..200 {
+        actions.extend(run.settle());
+        if !actions.is_empty() {
+            break;
+        }
+        assert!(!run.reads("still leaving"), "{:?}", run.said());
+        assert!(
+            run.says("The other window is letting go..."),
+            "{:?}",
+            run.said()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        matches!(&actions[..], [Action::Enter { .. }]),
+        "{actions:?}"
+    );
+    let asked = run.hub.asked();
+    let after: Vec<&PlayerRequest> = asked.iter().rev().take(3).collect();
+    assert!(
+        matches!(
+            after[..],
+            [
+                PlayerRequest::Enter { character: 5, .. },
+                PlayerRequest::Enter { .. },
+                PlayerRequest::PlayHere {
+                    character: 5,
+                    session: S
+                }
+            ]
+        ),
+        "{after:?}"
+    );
+
+    // The list was older than the other window: Play is refused three times (three seconds,
+    // the time a window that was just closed needs), and then the truth is told.
+    let busy = || refused(HubError::Busy);
+    let mut run = Run::logged_in(
+        vec![character(5, "Aldric", Some("town"))],
+        vec![busy(), busy(), busy()],
+    );
+    run.settle();
+    assert!(!run.reads(elsewhere));
+    run.click("#roster.play");
+    for _ in 0..200 {
+        run.settle();
+        if run.on("roster.play") {
+            break;
+        }
+        assert!(run.says("Looking for a way in..."), "{:?}", run.said());
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        run.reads(elsewhere) && run.says("Play here instead"),
+        "{:?}",
+        run.said()
+    );
+
+    // The window it was taken from: put out with the reason, and it says who has it now.
+    let taken = gm_words::w(gm_words::W::SaidKickedTakenText);
+    let mut away = character(5, "Aldric", Some("town"));
+    away.location = LocationSummary::Zone("town".into());
+    let mut run = Run::logged_in(
+        vec![character(5, "Aldric", Some("town"))],
+        vec![Ok(PlayerResponse::Characters(vec![away]))],
+    );
+    run.settle();
+    run.front.back_to_characters(taken);
+    run.settle();
+    assert!(
+        run.reads(taken) && run.says("Play here instead"),
+        "{:?}",
+        run.said()
+    );
 }
 
 #[test]

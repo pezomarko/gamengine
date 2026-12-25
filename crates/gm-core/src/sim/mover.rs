@@ -459,10 +459,18 @@ impl Mover {
     }
 
     pub fn reset_actions(&mut self) {
+        self.let_go();
+        self.statuses.clear();
+        self.seat = Seat::Up;
+    }
+
+    /// Whatever the body is in the middle of ends: a move, a guard, a dash and the moment it
+    /// cannot be touched in, a reload, a kit's use. What was done to it stays, and one that
+    /// sits goes on sitting.
+    pub fn let_go(&mut self) {
         self.script = None;
         self.dash = None;
         self.guard = GuardState::None;
-        self.statuses.clear();
         self.evade_until = 0;
         self.iframes_until = 0;
         self.command_until = 0;
@@ -473,7 +481,6 @@ impl Mover {
             g.spray = 0;
         }
         self.use_until = None;
-        self.seat = Seat::Up;
     }
 }
 

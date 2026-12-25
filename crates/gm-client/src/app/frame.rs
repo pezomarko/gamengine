@@ -243,7 +243,13 @@ impl App {
                 self.release_keys();
                 self.set_grab(false);
             } else if self.wants_pointer() && self.focused() && !self.pointer.fingers.seen {
-                self.set_grab(true);
+                #[cfg(target_arch = "wasm32")]
+                let free = std::mem::take(&mut self.web.asks_to_save);
+                #[cfg(not(target_arch = "wasm32"))]
+                let free = false;
+                if !free {
+                    self.set_grab(true);
+                }
             }
         }
         if self.capturing() {
@@ -947,6 +953,12 @@ impl App {
             vp,
             HudView {
                 tags: if mapped { &[] } else { &tags },
+                picked: self.scene.target_view.map(|t| t.id),
+                stand: self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(camera, |c| c.mover.mv.origin),
                 pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,

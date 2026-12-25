@@ -87,6 +87,10 @@ impl HudCanvas for Hud {
 pub(crate) struct HudView<'a> {
     /// The names over the bodies in sight (LOOK.md 13), and the world's signs.
     pub tags: &'a [Tag],
+    /// The body whose plate stands at the top (`TargetSeen::id`).
+    pub picked: Option<u32>,
+    /// Where the own body stands (the eye where there is none).
+    pub stand: Vec3,
     /// The numbers floating over the bodies (LOOK.md 13.8).
     pub pops: &'a [crate::fx::Pop],
     /// The frame is seen from the own eyes: the own numbers have no head to float over
@@ -135,6 +139,8 @@ pub(crate) enum TagSide {
 /// one, and its health as a part of the whole when the frame knows both.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Tag {
+    /// The body's entity; `None` for a thing of the map.
+    pub of: Option<u32>,
     pub at: Vec3,
     pub name: String,
     pub side: TagSide,
@@ -217,7 +223,13 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let speech = facts.speech.as_ref();
     let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
     marks.extend(said);
-    hud_tags(ui, vp, view.tags, &marks, &still.all);
+    hud_tags(
+        ui,
+        vp,
+        (view.tags, view.picked, view.stand),
+        &marks,
+        &still.all,
+    );
     // The Classic style aims with the pointer: no sight, and no way's mark that fades under it.
     let aims = facts.style != gm_core::vocab::Mode::Rpg;
     let sight = facts.sight.as_ref().filter(|_| aims);

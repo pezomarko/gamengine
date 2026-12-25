@@ -114,6 +114,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             told: String::new(),
             told_field: None,
             told_fields: Vec::new(),
+            asks_to_save: false,
         },
         opts,
         window: None,

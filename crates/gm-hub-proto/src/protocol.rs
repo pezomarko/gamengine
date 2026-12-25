@@ -618,6 +618,14 @@ pub enum HubRequest {
         session: SessionId,
         name: String,
     },
+    /// Whoever plays this character of the session's account now, in another window or on
+    /// another device, is sent away: its zone is told to drop it (`HubNotice::Kick`), saves
+    /// it and lets it go, as at a `Logout`; an `Enter` is let in as soon as it has (`Busy`
+    /// until then). Answered `Ok`, also when nobody played it. v36.
+    PlayHere {
+        session: SessionId,
+        character: CharacterId,
+    },
 }
 
 /// The answer to `NameFree`: the name may be taken by a new character, another character
@@ -1502,7 +1510,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 35;
+pub const HUB_VERSION: u8 = 36;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::ui::tests::SIZES;
+use gm_words::find;
 
 /// A run drawn with the bundle at `size`.
 fn at(size: (f32, f32), answers: Vec<Answer>) -> Run {
@@ -72,8 +73,13 @@ fn says_its_skill(run: &Run, body: usize, size: (f32, f32)) {
 #[test]
 fn creation_is_whole_at_every_size_for_every_body() {
     let bodies = pack().bodies.len();
-    for size in SIZES {
+    // (And a tablet's, at the scale these screens have there: `ui::front_scale`.)
+    let tablet = (2048.0, 1536.0);
+    for size in SIZES.into_iter().chain([tablet]) {
         for touch in [false, true] {
+            if size == tablet && !touch {
+                continue;
+            }
             let mut run = at(
                 size,
                 vec![
@@ -89,7 +95,35 @@ fn creation_is_whole_at_every_size_for_every_body() {
                 run.front.screen = Screen::Create(CreateStep::Body);
                 run.frame(&UiInput::default());
                 whole(&mut run);
-                if !touch && size.1 >= 720.0 {
+                // Where the card has no room for what each thing does, each says it when it
+                // is pressed, on a card that is as whole as before; pressed again it goes.
+                for what in ["weapon", "off", "skill", "element"] {
+                    let id = format!("create.about.{what}");
+                    if run.state.find_id(&id).is_none() {
+                        continue;
+                    }
+                    let line = {
+                        let (pack, start) = (pack(), pack().bodies[body].start.clone());
+                        let skill = &pack.abilities[pack.bodies[body].skill as usize].key;
+                        match what {
+                            "weapon" => find("item", &start.weapon, "line"),
+                            "off" => find("item", &start.off, "line"),
+                            "element" => find("body", &pack.bodies[body].key, "element"),
+                            _ => find("ability", skill, "line"),
+                        }
+                        .expect("a thing that answers has an answer")
+                    };
+                    assert!(!run.reads(line), "{what} of body {body} at {size:?}");
+                    run.click(&format!("#{id}"));
+                    run.frame(&UiInput::default());
+                    whole(&mut run);
+                    assert!(run.reads(line), "{line:?}: {:?}", run.said());
+                    run.click(&format!("#{id}"));
+                    run.frame(&UiInput::default());
+                    assert!(!run.reads(line));
+                }
+                // (Nor is one left that neither says what its body's skill does nor can be asked.)
+                if run.state.find_id("create.about.skill").is_none() && size.1 >= 720.0 {
                     says_its_skill(&run, body, size);
                 }
                 run.click("#create.next");
@@ -188,6 +222,19 @@ fn the_characters_and_the_way_in_are_whole_at_every_size() {
             whole(&mut run);
             run.key(Key::Right);
         }
+        // One that another window plays: what is said of it is one line of the strip.
+        let was = run.front.characters[0].location.clone();
+        run.front.characters[0].location = LocationSummary::Zone("town".into());
+        whole(&mut run);
+        assert!(run.on("roster.play") && run.says("Play here instead"));
+        let line = gm_words::w(gm_words::W::UiCharactersElsewhere);
+        assert!(
+            run.says(line),
+            "cut or wrapped at {size:?}: {:?}",
+            run.said()
+        );
+        run.front.characters[0].location = was;
+        run.frame(&UiInput::default());
         // The way in is waited for, with what is waited for said; then the zone.
         run.click("#roster.play");
         run.frame(&UiInput::default());

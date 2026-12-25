@@ -720,7 +720,7 @@ mod tests {
         let FromZone::Kick(why) = said.try_recv().expect("it is told") else {
             panic!("something else is said first");
         };
-        assert_eq!(why, words::w(W::SaidKickedAgainText));
+        assert_eq!(why, words::w(W::SaidKickedTakenText));
         let id = a_body(&mut run, &was, 0);
         run.catch_up_build(id, WHO, 0);
         assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);

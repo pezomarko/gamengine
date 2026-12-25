@@ -119,6 +119,7 @@ enum HubRequest {
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
     Enter { session: SessionId, character: CharacterId, zone: ZoneId },   // "" = where it was, else the start zone (3.8)
     Logout { session: SessionId },
+    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v36)
     // zones (authenticated by the zone secret in ZoneHello, once per connection)
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
@@ -232,6 +233,19 @@ contracts whose instance it is.
 `Logout` of an account's **last** session while a character is in a zone also tells that zone
 to drop the player (`HubNotice::Kick`): nobody is left playing for an account that has logged
 out everywhere. Logging out of one client leaves the account's other client alone (3.8).
+
+**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 36,
+`PLAYER_VERSION` 19). A character is in one zone at a time and an `Enter` of one that is played is
+`Busy`; the client could only guess why, and said "still leaving its last place" of somebody who
+stood in the Yard in another tab. `PlayHere` is asked by the account's own session (`NotFound`
+of anybody else's character): the zone that has the character is told to drop it (`Kick`, "You are
+playing this character in another window now."), saves it and lets it go as at a logout, and
+the client asks to `Enter` until it is let in. With nobody playing it the answer is `Ok` too: a
+window that was closed meanwhile is no fault. A character on its way into a zone (a ticket out)
+is not touched; the ticket runs out by itself. The other window's session stays: it is at its
+characters, and can take the character back the same way. Rejected: an `Enter` that takes over
+by itself (a phone taken out in the middle of a fight on the PC would end it unasked), and an
+answer that says who plays it (the hub knows the zone, and the zone knows no windows).
 
 ### 3.1 Tokens
 
