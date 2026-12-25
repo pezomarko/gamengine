@@ -1386,7 +1386,27 @@ playtest's B-47). Now:
 
 ### 15.6 The numbers
 
-ARENA_TABLE
+The film of the playtest, from his own spot (44 u from the dummy's middle, 18 beside the line of
+sight): eight arrows of eight on the dummy before, eight of eight on the Sparring Master after.
+
+The arena's First Person shooters: a preset Soldier of that style with each weapon in its hand
+against the seven presets in their own gear, eight against eight, both sides, six seeds of a
+minute (`gm-bot`, `tests/arena.rs`, `first_person_shooters`; ignored, run by hand). The share of
+the kills it took, the mean of the seven, and its kills in all:
+
+| weapon | before | from the eye, no thickness at all | as built |
+|---|---|---|---|
+| musket | 50% (361) | 42% (224) | 45% (280) |
+| bow | 28% (116) | 27% (72) | 25% (96) |
+| crossbow | 30% (116) | 27% (97) | 29% (141) |
+| wand | 67% (475) | 50% (260) | 63% (396) |
+
+(The brain that aims there faces the middle of its enemy from its own eyes, with no lead: the same
+code as in every style.) A line without thickness cost them a third of their kills, so the shot
+is thin only near the eye. What the musket still loses is, by the geometry (it was not measured
+apart), its scatter without the scope: the cone of 3.4 opens from the eye, as the sight shows it,
+and no longer from 20 u before it, a fifteenth of the way at ten metres. With the scope up it has
+none to speak of. Whether its `stand` of 6 degrees should be 5.6 for that is the owner's.
 
 **Rejected.** The bolt from the muzzle with near bodies left out of its way (what is near enough
 to be left out is a number nobody can see); the muzzle's offset closing within the first metres
