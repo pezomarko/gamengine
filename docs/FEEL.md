@@ -126,8 +126,12 @@ A picture and a sound belong together when they are made from the same moment. T
    hold is told at the end of the first frame drawn in the swing whose own clock has reached
    it (the swing's clock begins on the frame whose tick reached the strike, rule 2), or of the
    word's frame if that is later, and is let go if the swing is drawn no more before it
-   bites; a clip without the mark bites at its strike. The body struck is held on the word's
-   frame, and every confirmation stays on the word. **The body struck takes its blow from
+   bites; a clip without the mark bites at its strike. The Soldier's own clips carry it since
+   2026-12-25 (AP15, MODELS.md 9.1: `sword_cut`, the Downcut's `cut`, `mighty`, `lunge`): on
+   the stage his striker, seen by another client, is held with the blade across the dummy or
+   brought down before him, where without the marks it was held at the strike, in his coil
+   or with the blade still raised. The body struck is held on the word's frame, and every
+   confirmation stays on the word. **The body struck takes its blow from
    what the frame has of the striker** (2026-12-25, AP14, RA2's W1): drawn in its swing or its
    recovery; drawn winding it up (the word was shown before the strike was drawn, where rule 5
    gives way); or, drawn in no blow, by its track: a wind-up whose end the render tick reached
@@ -351,6 +355,15 @@ that is not marked "by design, because".
   whose swing as drawn has reached it, and the own striker's
   (`the_own_striker_holds_from_its_blow_s_bite`) on the first frame that has reached both its
   test's contact and its bite, 35 of the 42 after the strike's frame.
+
+  The Soldier's own blows (2026-12-25, AP15, `the_soldier_s_blows_hold_their_striker_at_the_contact`):
+  his Sword, Downcut, Mighty Strike and Thrust with the bundle's own clips, by their own rows
+  and the content's own times, struck by another body in every band at both rates, at every
+  frame rate and phase, the word before and after its tick's snapshot: 2,184 cases, every hit
+  shown on the drawn strike once and holding the striker from the first frame whose drawn
+  swing has reached its clip's contact. 8 swings were drawn too briefly to reach it and held
+  no striker (6 Mighty Strike, 2 Thrust, all at 64 Hz and 30 frames a second); with the
+  Thrust's contact at its rest mark instead, 44 of its 546 cases.
 
   The first person as an axis (2026-12-25, AP14; 6.1): the own cases are drawn in the first
   person too, the view model stepped as `App::own_view` steps it (`Sway`). In all 42 it is
@@ -1171,6 +1184,27 @@ that is not marked "by design, because".
   (`newest_blow`); a pulse's stays felt by nobody. Rejected: holding the word until the
   striker's samples come (the first review's other cure), which holds it for as long as they
   are lost and is the stamp's matter (above, RAF1's item 4).
+- 2026-12-25. The hand keeps its weapon; the Soldier's blades bite (package AP15, coder seat;
+  decided by the architect on AP14's item 1 and AP13's item 3). In the gun mode a second move
+  that names no prop of its own (the Kick; Mend, Dispel, a thrown knife) keeps the primary's
+  weapon in the hand, the zone's look and the client's alike (LOOK.md 6.4); the move is still
+  one of no weapon (`gun_hand_own_prop`), so the Sorceress's staff, drawn now through her
+  Kick, dips in her First Person view (6.1) and is in her hand to everybody else. On the stage
+  (two clients on one stack, 1920x1080): seen by another player her hand held nothing from
+  the switch to key 2 and through the Kick, and holds the staff since; in her own view no view
+  model was drawn, and now the staff's head goes 56 px down through the wind-up and is back
+  within 6 px of its place by 0.44 s. The Soldier's four clips have their `contact` from his
+  posed blade (MODELS.md 9.1), Illusion Slash plays its cut on after the release, and the
+  musket and the Carbine play `shot_kick` on after the shot. Seen on the stage, for whoever
+  goes on: the Kick's clip lifts the staff's head to her face, its shaft across her front (the
+  same in Action, where she has always kicked with it in her hand); the Sword's hold falls on
+  the clip's frame 8, which from his right side reads as the blade already rising past the
+  dummy's middle (two frames earlier it crosses it); and the musket's kick played on is not
+  seen: a magazine of one is reloaded by itself the tick its shot's script ends, and the
+  RELOAD stance cuts what is played on (base and tip drew the same frames after the shot).
+- Open, for the architect, after AP15: whether a shot's kick plays on into the reload that
+  follows it (laid over the procedural RELOAD stance, as a flinch is laid over a stagger), or
+  the musket keeps the reload's pose from its next tick, as today.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
