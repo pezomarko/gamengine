@@ -390,6 +390,13 @@ impl Notices {
         }
     }
 
+    /// The first time in a `zone` that has more to say than its name: in place of that.
+    pub(crate) fn arrive_told(&mut self, zone: &str, banner: Banner) {
+        self.here = zone.to_string();
+        self.withdraw(&format!("place.{zone}"));
+        self.unlock(&format!("arrive.{zone}"), banner);
+    }
+
     /// The thing in reach this frame, or none: said every frame by who knows what is in
     /// reach.
     pub(crate) fn prompt(&mut self, prompt: Option<Prompt>) {

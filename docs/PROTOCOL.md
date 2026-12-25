@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v45 (who did what, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v46 (who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1249,7 +1249,7 @@ Appended to `FromZone`:
 |---|---|
 | `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
 | `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
-| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `side` (the candidate, then at most 29 others: `name`, `companion`, `did` in points of health; v45, `helpers` before), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `side` (the candidate, then at most 29 others: `name`, `companion`, `did` in points of health; v46, `helpers` before), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
 | `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
 | `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
 | `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
@@ -1297,6 +1297,7 @@ section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
   | `bound` | the rite was performed | the card of the bound: nothing to confirm |
   | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
   | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade, and one the build's control style can hold | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `others` | since v45: the forms that are not in `forms`, each once, with the first weapon of the content that has it and that the style's hands take (`template`, `form`) | what another weapon would wake; named by no `Bind` |
   | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
   | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
 
@@ -1381,7 +1382,7 @@ to the client of the character they are about, and to nobody else.
   v41 (section 47): what counts, by `role`, until the player has a part, that it counts
   after, and why a fight that was won did not pass. `last_blow`: its own hand felled the last creature of the
   encounter to fall. `party_deaths`: deaths among it and its companions. `side` (`helpers`
-  until v45, section 51): itself, then the other bodies of its party on the ledger (companions,
+  until v46, section 52): itself, then the other bodies of its party on the ledger (companions,
   and the people of its party), the most work first; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
@@ -1595,9 +1596,22 @@ no message told them:
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
 
-## 51. Changes in v45 (who did what, 2026-12-25)
+## 51. Changes in v45 (what other weapons wake, 2026-12-25)
 
-`PROTOCOL_VERSION` 45 (START.md 5; CLIENT.md 4.8).
+`PROTOCOL_VERSION` 45, `HUB_VERSION` 33 (START.md 3.2; the card is the hub's, section 44).
+
+- **`RiteCard::others`**, after `forms`: `Vec<RiteOther { template, form }>`. What the Essence
+  would become in the kinds of weapon the character does not carry, so that one can know before
+  one binds that another weapon wakes another Signature. The hub fills it by the rule that
+  judges a `Bind` (the model's form, the hands of the build's style); a client says it and asks
+  for nothing by it. Empty when an Essence is awake.
+- *Rejected:* the table in the content pack or in the client's bundle (each client would then
+  repeat the hands' rule to leave out what its style cannot hold); every template of a form (ten
+  forms are eighteen weapons: the first of the content stands for its kind).
+
+## 52. Changes in v46 (who did what, 2026-12-25)
+
+`PROTOCOL_VERSION` 46 (START.md 5; CLIENT.md 4.8).
 
 - **`TrialResult::side: Vec<OfSide>` in place of `helpers`.** `OfSide { name, companion, did }`,
   the candidate first, then everybody of its party on the ledger by their work, the most first

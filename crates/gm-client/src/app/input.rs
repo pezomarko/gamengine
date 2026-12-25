@@ -352,6 +352,9 @@ impl App {
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
     /// target, or a walk; on the objective's paper, the journey's map.
     pub(super) fn rpg_click(&mut self, finger: bool) {
+        if self.screens.moments.acting() {
+            return;
+        }
         if self.on_tracker(self.pointer.cursor) {
             self.open_journey_map(None);
             return;

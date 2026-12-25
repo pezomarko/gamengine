@@ -315,6 +315,7 @@ PIECES = {
     "toast": (cols(Image.new("RGBA", (8, 8), C["plate"]), 0, 2, C["bronze"]), [2, 0, 0, 0]),
     "tag": (box(8, 8, [C["oak_deep"]], C["plate"]), [1, 1, 1, 1]),
     "tag_ally": (box(8, 8, [C["ally"]], C["plate"]), [1, 1, 1, 1]),
+    "tag_foe": (box(8, 8, [C["foe"]], C["plate"]), [1, 1, 1, 1]),
     "chip_good": (box(8, 8, [C["oak_deep"], C["good_lo"]], C["plate"]), [2, 2, 2, 2]),
     "chip_bad": (box(8, 8, [C["oak_deep"], C["foe"]], C["plate"]), [2, 2, 2, 2]),
     "row_on": (cols(Image.new("RGBA", (8, 8), C["row_on"]), 0, 2, C["gold"]), [2, 0, 0, 0]),

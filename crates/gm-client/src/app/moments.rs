@@ -1,8 +1,10 @@
 //! What the game says at its moments (CLIENT.md 4.8): the zone's words about a stage, an
 //! unlock and the own death made into the facts of a card or a banner (`crate::cards`), and
 //! the cards' answers. Nothing here decides a rule: what counted, what was paid and what was
-//! opened is as the zone says it. The rite's half is `altar.rs`, the death's `own_death.rs`.
+//! opened is as the zone says it. The rite's half is `altar.rs` and `act.rs`, the death's
+//! `own_death.rs`.
 
+mod act;
 mod altar;
 mod own_death;
 mod squad;
@@ -58,6 +60,8 @@ pub(super) struct Moments {
     bound: Option<(Option<u16>, String)>,
     /// It was the one late waking: the build had been bound before.
     late: bool,
+    /// The rite itself, while it is played.
+    act: Option<act::Act>,
     /// The own death whose body is not up yet.
     fallen: Option<Fallen>,
     /// The encounters the own body is in, and when the last one ended: one that is on holds
@@ -104,6 +108,8 @@ impl App {
 
     /// The zone was left: its cards go, and what was kept for them.
     pub(super) fn clear_moments(&mut self) {
+        // (Taken from the altar in the middle of the rite: its banner is told where he comes to.)
+        self.act_ends();
         for card in self.screens.cards.all() {
             self.screens.notices.answer(card);
         }
@@ -172,6 +178,9 @@ impl App {
     pub(super) fn fight_gave(&mut self, encounter: &str, dropped: pay::Dropped) {
         let now = self.seconds();
         self.screens.moments.dropped = Some((encounter.to_string(), dropped, now));
+        if let Some(o) = self.online.as_mut() {
+            o.hud.smith.again();
+        }
     }
 
     /// `FromZone::TrialResult`: a stage passed or not, for the first time, is a card; one
@@ -261,7 +270,7 @@ impl App {
     fn around(&self) -> Now {
         let m = &self.screens.moments;
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
-        if !m.fights.is_empty() || !client.is_some_and(|c| c.own_alive) {
+        if !m.fights.is_empty() || m.acting() || !client.is_some_and(|c| c.own_alive) {
             Now::Busy
         } else if self.seconds() - m.struck > CALM_SECS {
             Now::Calm
@@ -382,6 +391,8 @@ impl App {
         for body in c.tracks().keys() {
             self.screens.moments.blows.told(*body, c, now);
         }
+        self.way_on();
+        self.smith_asks();
         if let Some((facts, _)) = self
             .screens
             .moments

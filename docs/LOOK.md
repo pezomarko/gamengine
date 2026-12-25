@@ -254,7 +254,7 @@ carries bone even on a card (`theme::ground_on`).
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
-  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
+  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `tag_foe`, `chip_good`, `chip_bad`, `row_on`;
 - buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
   button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
   words), `focus_ring`, `seg`, `seg_on` (on a card `seg_paper` and `seg_on_paper`: there the
@@ -489,7 +489,9 @@ is not known yet; no such row where the line is empty: nothing is earned at the 
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
-the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
+the kit's locks point at, as the old line read them. After the last stage the paper goes on with
+the steps of `[[after]]` (`hud_view/after.rs`; START.md 5, since 2026-12-25), and past those
+says `stage.after.do`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
@@ -1245,7 +1247,7 @@ of its health where the frame knows the health and its whole (the squad's, a cre
 The cube over the head is gone.
 
 **2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
-(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+(`tag`; the own side's in the blue line, `tag_ally`; since 2026-12-25 a foe's in the red line, `tag_foe`): the side is the plate's line and the
 ring at the feet, not the colour of the words. Before the name: the picture of the body's
 element where it has one. Under it the health, where known. The name is the table's for a
 creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion
@@ -1726,6 +1728,33 @@ each is some tens of small reliable messages a second a client, of no account be
 snapshots. The spark of a stranger's hit, which was never seen (its health is not on the
 wire), comes with the message now; since 2026-12-24 the stranger is lit by it too, and
 every one of these is shown on the drawn blow, not as the message comes (FEEL.md 3.5).
+
+### 13.14 The rite is played (2026-12-25, RITE-2)
+
+Three seconds between the hub's `Bound` and its banner (START.md 3.2, `act.rs`), made of what
+there was: no clip, no effect recipe and no sound is new.
+
+| Seconds | What is seen |
+|---|---|
+| 0 to 0.22 | out of the dark: the card is gone, the eye has changed its place behind it, two bars come in (a tenth of the frame each) |
+| 0.1 | he turns to the altar and kneels: the sitting down of SKILLS.md 2; a squad kneels with him |
+| 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 points of light, each on a thread in that colour, go over from it to his hands |
+| 1.1 | the Signature by its name in the title's face, half as large again as a card's headline (90 px), alone, three quarters down; a flash in his hands and a disc on the floor; the chime |
+| 2.5 | he gets up |
+| 2.78 to 3 | into the dark, and back to the own eye with the HUD, the banner and the cell lit |
+
+**The eye** is the first of eight places round the two that sees the man's head and the altar's top
+past every wall with nobody of the squad before them: 58 degrees off straight behind him, 136
+units out and 62 over the floor, drawn in to three quarters of that, the lens closing from 1.15 to
+1.3. Where a place is too narrow for all eight the act is seen from his own eyes. First Person is
+seen from outside for it: one sees the man one has bound. No ring lies at anybody's feet: the
+rings are the HUD's. **The altar** is the prop nearest to
+`gm_altar` whose model's name begins with `altar`; its fires are the `gm_flame`s within five
+metres, and where the map has none (the dungeon's altar) the two candles on the cloth.
+
+**A foe's plate** (13.4) has the red line of its frame and its ring (`tag_foe`, from
+`scripts/dev/skin-gen.py`), since the same day: in the Arena friend and foe were told apart by the
+blue line's absence alone (B-35).
 
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 
