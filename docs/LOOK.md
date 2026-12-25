@@ -1943,6 +1943,9 @@ is kept between frames but a moment's own age):
 | a bolt's past places | `back = 0.05` | copies where the bolt was so many seconds ago, each as long before the one before, fallen 60·t² and thinner with age; none further back than the bolt has flown |
 | lying back along a bolt's way | `behind = 9` | a tongue's copies so many units behind the bolt, one behind another, their tips pointing back |
 | a mark on a surface | `shape = "disc"` | dark in the middle, nothing at its rim, on the surface a thing met (`Place::normal`; the floor where it met none) |
+| a glow on a thing | `fore = 8` | drawn so many units toward the eye from its anchor: a glint at a staff's head stands in the head's middle and is hidden by the head itself (seen on the stage's first pictures: only the tongues over the head showed) |
+| round a body | `seen = "outside"` | drawn only where its body is seen from outside: not round the own body in the first person, where a ring rising from the feet swept up the whole view |
+| a late flare | `"24 -> 0 flare after 0.04 over 0.31"` | a flare that begins late is nothing until then (it rose from the beat's start and only fell from its `after`): a row of flames after the row before |
 
 Rejected: a telegraph beat (decided with 13.14); a list of sizes a copy ("each of its own
 size": a bolt's trailing tongues are carried at one size); pieces kept and stepped between

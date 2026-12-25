@@ -437,9 +437,17 @@ impl Term {
                 let p = self.progress(row, t, own);
                 if self.curve == Curve::Flare {
                     // Up to the first value in the first quarter, then on to the second.
+                    // (From its `after`, as its second part is: a flare that begins late
+                    // is nothing until then.)
                     let first = match self.rate > 0.0 {
                         true => (t * self.rate).fract(),
-                        false => (t / self.over.of(row, own).max(LEAST_SPAN)).clamp(0.0, 1.0),
+                        false => {
+                            let since = match self.after {
+                                Some(after) => t - after.of(row, own),
+                                None => t,
+                            };
+                            (since / self.over.of(row, own).max(LEAST_SPAN)).clamp(0.0, 1.0)
+                        }
                     };
                     let up = Curve::Out.at((first / 0.25).min(1.0));
                     self.a.of(row) * up * (1.0 - p) + b.of(row) * p
@@ -1125,6 +1133,12 @@ pub struct Layer {
     /// Tongues lying back along a bolt's way, each so many units behind the one before; 0:
     /// none.
     pub behind: f32,
+    /// How far toward the eye from where it stands it is drawn: a glow on a thing's
+    /// surface, which would be hidden inside the thing.
+    pub fore: f32,
+    /// Drawn only where its body is seen from outside (`seen = "outside"`): not for the
+    /// own body in the first person, where there is no body for it to stand round.
+    pub outside: bool,
 }
 
 impl Layer {
@@ -1143,7 +1157,9 @@ impl Layer {
         let shape = get("shape").ok_or(Problem::Missing("shape"))?;
         let shape = Shape::named(shape)
             .ok_or_else(|| Problem::Value("shape", shape.to_string(), "a shape of the effects"))?;
-        const EVERY: [&str; 8] = ["shape", "at", "ink", "alpha", "fade", "for", "lift", "off"];
+        const EVERY: [&str; 10] = [
+            "shape", "at", "ink", "alpha", "fade", "for", "lift", "off", "fore", "seen",
+        ];
         for (name, _) in fields {
             if !EVERY.contains(name) && !shape.fields().iter().any(|(f, _)| f == name) {
                 return Err(Problem::Field(name.to_string()));
@@ -1605,6 +1621,18 @@ impl Layer {
             },
             back: within("back", (0.001, 2.0), "over 0 and at most 2 seconds")?,
             behind: within("behind", (0.5, 256.0), "from 0.5 to 256 units")?,
+            fore: within("fore", (0.0, 64.0), "from 0 to 64 units toward the eye")?,
+            outside: match get("seen") {
+                None | Some("always") => false,
+                Some("outside") => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "seen",
+                        other.to_string(),
+                        "`outside` (only where its body is seen from outside) or `always`",
+                    ));
+                }
+            },
         })
     }
 }
@@ -2126,6 +2154,43 @@ mod tests {
             "rise 5000 is not within 4096 units",
         );
         said(cast("disc", &[]), "no `r`, which this shape needs");
+        said(
+            cast("glint", &more(&glints, &[("fore", "100")])),
+            "fore 100 is not from 0 to 64 units toward the eye",
+        );
+        said(
+            cast("glint", &more(&glints, &[("seen", "inside")])),
+            "seen `inside` is not `outside`",
+        );
+        let fore = cast(
+            "glint",
+            &more(&glints, &[("fore", "8"), ("seen", "outside")]),
+        )
+        .unwrap();
+        assert_eq!((fore.fore, fore.outside), (8.0, true));
+    }
+
+    /// A flare that begins late (`after`) is nothing until then, rises in the first quarter
+    /// of its span from there and falls over the rest: a row of flames after the row before.
+    #[test]
+    fn a_flare_that_begins_late_is_nothing_until_then() {
+        let late = term("24 -> 0 flare after 0.04 over 0.32");
+        for (t, want) in [
+            (0.0, 0.0),
+            (0.03, 0.0),
+            (0.04, 0.0),
+            (0.12, 24.0),
+            (0.36, 0.0),
+        ] {
+            let got = late.at(&ROW, t, 0.45);
+            assert!((got - want).abs() < 1e-4, "at {t}: {got}");
+        }
+        let (rising, falling) = (late.at(&ROW, 0.08, 0.45), late.at(&ROW, 0.24, 0.45));
+        assert!(rising > 12.0 && rising < 24.0 && falling > 0.0 && falling < 24.0);
+        // Without `after` it is as it was.
+        let flare = term("12 -> 4 flare over 0.3");
+        assert_eq!(flare.at(&ROW, 0.075, 0.3), 12.0);
+        assert_eq!(flare.at(&ROW, 0.3, 0.3), 4.0);
     }
 
     /// LOOK.md 13.15: a telegraph's layers read. A cast has the numbers of the area it will

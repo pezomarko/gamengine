@@ -935,6 +935,8 @@ pub struct Effects {
     flashes: HashMap<u32, f32>,
     frame: u64,
     dt: f32,
+    /// Whether the frame is the first person's: the own body is not drawn (`first_person`).
+    first: bool,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
     pub own_hurt: f32,
     /// Sparks and slashes made so far: what the strike test counts.
@@ -1011,6 +1013,13 @@ impl Effects {
     /// is its cast's time in seconds, 0 for a blow. Told before `fighter`, every frame.
     pub fn acting(&mut self, key: u32, of: Of, cast: f32) {
         self.acts.insert(key, (of, cast));
+    }
+
+    /// Whether the frame is drawn from the own body's eye (FEEL.md 6): no body of one's own
+    /// is drawn then, and a layer said `seen = "outside"` is not drawn for it. Told before
+    /// the own body's `fighter`.
+    pub fn first_person(&mut self, first: bool) {
+        self.first = first;
     }
 
     /// Where the area the body `key` casts will land (`aim::lands`), or nowhere now: where
@@ -1135,6 +1144,7 @@ impl Effects {
             side: Side::Own,
             harmful: true,
             damage: None,
+            first: self.first,
         };
         let (of, row) = (self.book.parry(), Row::default());
         let owner = Some(crate::avatars::OWN);
@@ -1208,6 +1218,7 @@ impl Effects {
             side: Side::Foe,
             harmful: true,
             damage: self.book.bolt(of).0,
+            first: false,
         };
         // A blow of an ability that catches bodies in an area, told while an area of it
         // has just appeared, is of a body that area caught (FEEL.md 9).
@@ -1366,6 +1377,9 @@ impl Effects {
             place: Place::default(),
             whiffed: false,
         });
+        // (What it acted in the frames before: what a cast that ends in this one was of,
+        // whatever the body goes on to.)
+        let acted = seen.acted;
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -1422,7 +1436,7 @@ impl Effects {
         if f.anim == anim::CAST && cast > 0.0 {
             (seen.cast, seen.lands) = (cast, lands);
         }
-        let (acted, was_cast, was_lands) = (seen.acted, seen.cast, seen.lands);
+        let (was_cast, was_lands) = (seen.cast, seen.lands);
         let whiff = f.anim == anim::PARRY && since >= WHIFF_SECS && !seen.whiffed;
         seen.whiffed |= whiff;
         seen.place = place;
@@ -1430,6 +1444,7 @@ impl Effects {
             side: f.side,
             harmful: true,
             damage: self.book.bolt(of).0,
+            first: self.first && f.key == crate::avatars::OWN,
         };
         // A cast that ended (FEEL.md 2): let go when it ran its time, cut when it ended
         // sooner. Its release is the body's part of the beat (a flash where the bolt
@@ -1616,6 +1631,7 @@ impl Effects {
             side: by.side,
             harmful: true,
             damage: by.damage,
+            first: false,
         };
         self.book
             .draw(look, &place, &row, age, 0.0, &ctx, eye, Pass::Unposed, mesh);
@@ -1696,6 +1712,7 @@ impl Effects {
             side: by.side,
             harmful: true,
             damage: by.damage,
+            first: false,
         };
         let maker = Maker::Verb(PROJECTILE);
         match self.book.area(by.of).filter(|_| self.book.bursts(by.of)) {
@@ -1829,6 +1846,7 @@ impl Effects {
             side: Side::Foe,
             harmful,
             damage: self.book.bolt(of).0,
+            first: false,
         };
         let age = if fresh {
             let beat = if self.book.verb(of) == Some(PROJECTILE) {

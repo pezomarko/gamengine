@@ -134,12 +134,14 @@ struct Known {
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
-/// (none: the ability is not known).
+/// (none: the ability is not known), and whether it is the own body's in the first
+/// person, where there is no body to see.
 #[derive(Clone, Copy, Debug)]
 pub struct Ctx {
     pub side: Side,
     pub harmful: bool,
     pub damage: Option<DamageType>,
+    pub first: bool,
 }
 
 /// Where a beat's layers stand: the acting body (its feet, how far over them its chest is,
@@ -506,8 +508,8 @@ impl Book {
             if (l.at.subject() == gm_model::fx::Subject::Body) != place.body {
                 continue;
             }
-            // (The first person shows no free hand.)
-            if first && l.at == Anchor::PalmL {
+            // (The first person shows no free hand, and no body for a thing to stand round.)
+            if (first && l.at == Anchor::PalmL) || (ctx.first && l.outside) {
                 continue;
             }
             let fade = l.fade.map(|f| f.at(row, t, own));
@@ -561,6 +563,13 @@ impl Book {
                 at + Vec3::Z * l.lift[1]
             } else {
                 at
+            };
+            // (A glow on a thing's surface stands before the thing, toward the eye.)
+            let centre = if l.fore > 0.0 {
+                let fore = if first { l.fore * FIRST_SCALE } else { l.fore };
+                centre + (eye - centre).normalize_or_zero() * fore
+            } else {
+                centre
             };
             let begun = mesh.verts.len();
             let value = |term: &Term| term.at(row, t, own);
@@ -1300,6 +1309,7 @@ pub(crate) mod tests {
             side: Side::Foe,
             harmful: true,
             damage: Some(DamageType::Fire),
+            first: false,
         };
         // (A body's place for the layers that stand on a body, a point's for the others.)
         let layers = &book.looks[look as usize].layers;
@@ -1694,6 +1704,7 @@ pub(crate) mod tests {
             side: Side::Foe,
             harmful: true,
             damage: Some(DamageType::Fire),
+            first: false,
         };
         let mut mesh = FxMesh::default();
         book.draw(
@@ -2252,5 +2263,56 @@ pub(crate) mod tests {
         }
         let met = frame(&mut fx, &body(3, anim::IDLE, None), Of::Unknown, 0.0);
         assert!(near(&drew(&met), &[9.0]), "{:?}", drew(&met));
+    }
+
+    /// LOOK.md 13.15: a glow on a thing's surface stands before the thing, toward the eye
+    /// (`fore`), and a layer said `seen = "outside"` is not drawn for the own body in the
+    /// first person, where there is no body for it to stand round.
+    #[test]
+    fn a_glow_stands_before_its_anchor_and_a_ring_is_seen_from_outside() {
+        let glow: &[(&str, &str)] = &[
+            ("shape", "glint"),
+            ("at", "chest"),
+            ("fore", "8"),
+            ("r", "6"),
+            ("ink", "fire"),
+        ];
+        let ring: &[(&str, &str)] = &[
+            ("shape", "wall"),
+            ("at", "feet"),
+            ("r", "20"),
+            ("height", "6"),
+            ("seen", "outside"),
+            ("ink", "fire"),
+        ];
+        let (book, look) = book_of("cast", None, &[glow, ring]);
+        let chest = place().feet + Vec3::Z * 32.0;
+        let draw = |first: bool| {
+            let ctx = Ctx {
+                side: Side::Own,
+                harmful: true,
+                damage: Some(DamageType::Fire),
+                first,
+            };
+            let mut mesh = FxMesh::default();
+            book.draw(
+                look,
+                &place(),
+                &ROW,
+                0.0,
+                0.4,
+                &ctx,
+                EYE,
+                Pass::Unposed,
+                &mut mesh,
+            );
+            mesh.verts
+        };
+        let outside = draw(false);
+        assert_eq!(outside.len(), 12 + 144, "the glow and the ring");
+        let toward = (EYE - chest).normalize();
+        assert!((at(&outside[0]) - (chest + toward * 8.0)).length() < 1e-3);
+        let first = draw(true);
+        assert_eq!(first.len(), 12, "the glow alone");
     }
 }

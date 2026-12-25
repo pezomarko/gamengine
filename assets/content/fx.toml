@@ -52,6 +52,9 @@
 #   alpha  how much it covers, 0 to 1; two for the two edges     fade   its strength over the beat
 #   for    own, ally, foe: the sides it is drawn for (all without)
 #   lift   how far over its anchor it lies, and how far over that
+#   fore   how far toward the eye from there it is drawn (a glow on a thing's surface)
+#   seen   "outside": only where its body is seen from outside (not round the own body in
+#          the first person, where there is no body)
 #   arc    "row" (the row's own arc about the facing: a blow's, or the cone a cast will
 #          make), "round", or degrees about the facing (a guard's band, a fan)
 #   sweep  the share of the arc covered, from its right edge; all round, from the bearing

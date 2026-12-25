@@ -2701,6 +2701,8 @@ impl App {
         if c.synced() {
             // The recipe its beats are drawn by: its running script's ability's.
             self.scene.effects.kit(&c.sheet.kit);
+            let first = seen.viewport == Viewport::First;
+            self.scene.effects.first_person(first);
             if let (Some(s), Some((ability, _))) = (c.mover.script, own_script) {
                 let of = crate::fx::Of::Kit(s.ability);
                 let cast = cast_of(ability, predicted.dt);
