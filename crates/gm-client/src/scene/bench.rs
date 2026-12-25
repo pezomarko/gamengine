@@ -43,6 +43,9 @@ pub struct Ask {
     /// The watcher's own camera, where a shot leaves him to it: first person, or behind
     /// his body.
     pub first_person: bool,
+    /// The watcher's hands are fingers: the way out is the button a phone draws, and the
+    /// interface is at a phone's scale.
+    pub touch: bool,
     /// He leaves the watching so many seconds after the call.
     pub leave: Option<f32>,
     /// What the starter hands the scene: its words, its model, the opener's element.
@@ -69,6 +72,7 @@ impl Default for Ask {
             squads: 0,
             set: String::new(),
             first_person: false,
+            touch: false,
             leave: None,
             words: Vec::new(),
             thing: String::new(),
@@ -94,6 +98,7 @@ impl Ask {
             "--scene-squads" => self.squads = whole(v)?,
             "--scene-set" => self.set = v.to_string(),
             "--scene-style" => self.first_person = v == "fp",
+            "--scene-hands" => self.touch = v == "touch",
             "--scene-leave" => self.leave = Some(number(v)?),
             "--scene-words" => self.words = v.split('|').map(str::to_string).collect(),
             "--scene-thing" => self.thing = v.to_string(),
@@ -117,6 +122,13 @@ impl Ask {
             other => return Err(format!("unknown argument {other}")),
         }
         Ok(())
+    }
+}
+
+impl Ask {
+    /// The interface's scale: a phone's three dots a pixel under fingers, else by the frame.
+    fn scale(&self) -> u8 {
+        if self.touch { 3 } else { 0 }
     }
 }
 
@@ -186,7 +198,8 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
     };
     // The interface's atlas at the frame's scale, as the windowed client's HUD has it:
     // the name is set in the title's face.
-    let scale = crate::ui::scale_for((reel.set.size.0 as f32, reel.set.size.1 as f32), 340.0, 0);
+    let size = (reel.set.size.0 as f32, reel.set.size.1 as f32);
+    let scale = crate::ui::scale_for(size, 340.0, ask.scale());
     reel.set.content.want_atlas(scale as u8);
     if let Some(atlas) = reel.set.content.take_atlas() {
         reel.set.renderer.hud.set_atlas(reel.set.gpu, atlas);
@@ -392,13 +405,26 @@ impl Reel<'_> {
         renderer.hud.begin((w, h));
         if watching {
             let input = UiInput::default();
-            let mut ui = Ui::begin_at(&mut renderer.hud, &mut self.ui, &input, "scene", 340.0, 0);
+            let chosen = self.ask.scale();
+            let mut ui = Ui::begin_at(
+                &mut renderer.hud,
+                &mut self.ui,
+                &input,
+                "scene",
+                340.0,
+                chosen,
+            );
+            ui.touch = self.ask.touch;
             draw::draw(&mut ui, picture.bars, picture.dark, &picture.words);
             let row = &self.playing.row;
             if t + row.lead >= row.leave_from {
-                let keys = (crate::keys::Style::default(), crate::keys::Platform::Native);
-                let words = (gm_words::w(gm_words::W::SceneSkipKey), "");
-                draw::hint(&mut ui, words, keys);
+                let platform = match self.ask.touch {
+                    true => crate::keys::Platform::Touch,
+                    false => crate::keys::Platform::Native,
+                };
+                let keys = (crate::keys::Style::default(), platform);
+                let (key, tap) = (gm_words::W::SceneSkipKey, gm_words::W::SceneSkipTap);
+                draw::hint(&mut ui, (gm_words::w(key), gm_words::w(tap)), keys);
             }
             ui.end();
         }

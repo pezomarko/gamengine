@@ -78,6 +78,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
 | `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
 | `--bench N` | render N frames with the camera sweeping, print statistics, exit. Always uncapped and without vsync unless `--present` says otherwise |
+| `--scene KEY --scene-pack FILE --film DIR` | headless and offline: a row of the scene table filmed with stand-ins ("The scenes' bench" below; `scripts/dev/scene.sh` is the way to call it) |
 | `--no-vsync` | `AutoNoVsync` (Immediate, else Mailbox) |
 | `--present MODE` | force `fifo`, `relaxed`, `mailbox` or `immediate` |
 | `--max-fps N` | CPU-side frame cap in normal play (default 250, 0 = uncapped) |
@@ -983,6 +984,70 @@ hotbar identical to the bit in all ten; what differed was the world behind them 
 1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
 screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
 of four hashes.
+
+## The scenes' bench: any scene as a film, in one command (2026-12-26)
+
+A scene is a row of `assets/content/scenes.toml` (docs/SCENES.md): marks for its cast, the
+eye's stands, a timeline of beats. The bench plays any row offline, in any map, with
+stand-ins for its cast, and writes what a watcher of the cast would see: no stack, no
+database, no display. It is the real client (`gm-client --offline --headless --software`)
+with the scenes' player a zone's client runs, and the cast is seated by the functions of
+`gm_core::scene` the zone's runner uses. Its clock is stepped, never read: the same frames
+on every machine and every run, so two rows, two casts, or a before and an after can be
+compared picture by picture (`scripts/dev/stage.sh diff DIR DIR`).
+
+```sh
+cargo build --release -p gm-client -p gm-tools          # CARGO_PROFILE_RELEASE_LTO=off is enough for pictures
+scripts/dev/scene.sh rite --map town                    # 1, 2 and 5 players, alone and with three companions each: six films
+scripts/dev/scene.sh chest --map dungeon --at fixture:chest_hall --cast 1 --squads 3 --words "The Antechamber's key|2 silver"
+scripts/dev/scene.sh door --map dungeon --at fixture:door_warden --cast 5 --squads 3     # twenty in the cast, the entity's own set of marks
+scripts/dev/scene.sh rite --map dungeon --style fp --leave 1.0     # he leaves the watching a second after the call
+scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 --hands touch --size 2340x1080
+```
+
+| Option | |
+|---|---|
+| `--map NAME` | a map of `assets/maps/built` (default `town`) |
+| `--at ANCHOR` | what the scene is about: `fixture:KEY` (a `gm_fixture` of the map: its place, front, scale and the set of marks it names), `altar` (the map's altar: its stone, fronting where one stands at it; the default for a row about a post), `area:KEY[:YAW]` (the middle of a room), `X,Y,Z,YAW` |
+| `--cast N`, `--squads K` | players (1 to 5) and the companions of each (0 to 3); without `--cast`: 1, 2 and 5, each alone and with three |
+| `--set NAME` | a named set of the row's marks, in place of the one the anchor names |
+| `--style fp` | the watcher's own camera is the first person's (it shows where a shot finds no stand, and after he leaves); otherwise behind his body |
+| `--hands touch` | the way out as a phone draws it (a button), at a phone's scale |
+| `--leave SECS` | he leaves the watching so long after the call: his own camera from then on, and the film's line says `AllLeft` |
+| `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element |
+| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's model's named points in the anchor's frame, until a fixture's own drawing says them |
+| `--rows FILE` | a `scenes.toml` played in place of the game's: a draft |
+| `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
+| `--out DIR`, `--bin DIR`, `--keep` | where (`target/scenes`); whose binaries (`target/release`, else `target/debug`); keep the film's frames |
+
+In `DIR/KEY-MAP-cNsK/`: `f0000.png` ... (a frame every `--step` seconds of the SCENE's
+clock, from the call, a `lead` before the cast is put on its marks, to half a second past
+the end), `times.tsv` (each frame's time and how dark the scene itself is there),
+`sheet.jpg` (those frames on one sheet, each with its time), `film.mp4`, `bench.log`. The
+client prints one line a film, which a gate reads (`scripts/check-scenes.sh`):
+
+```
+scene: chest cast 1+3: staged 4 of 4 (0 moved off a mark), shot 0 stand 0, cues 3, ended Done at 4.40, 21 frames
+```
+
+(`staged`: bodies standing on a place of the set, of the cast; `moved off a mark`: those a
+wall, a ledge or another body moved by up to 48 units; a body with no place at all stays
+where it stood and is counted out of `staged`; `stand N`: which of the shot's stands the
+eye took, `own eyes` when none saw the scene.)
+
+What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
+are the runner's tests (`gm-server`); how a scene looks over a real connection is the live
+film (a stage, `gm` on an account, the GM page's `scene KEY`). What it does not draw: the
+map's own fires and waters, props in hands, names; and a fixture's model (the chest, the
+leaves, the key) is a point of light until the fixtures' drawing is in the client.
+
+A client reads no content (its zone sends it the pack), so the bench is handed the rows by
+`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding), which
+`scene.sh` runs first.
+
+Measured (2026-12-26, a quiet six-core machine, software GPU, 1920x1080): the rite's film
+(16 sheet frames and 113 film frames) in 20 s; a film's directory 18 MB (a frame about
+1 MB packed, `film.mp4` 2.4 MB, the sheet 0.35 MB). On a four-core laptop 26 s.
 
 ## The reference machine: the director's own PC (2026-12-24)
 

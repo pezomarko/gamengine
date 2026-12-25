@@ -16,6 +16,7 @@
 #   --set NAME        a named set of the row's marks (narrow)
 #   --style fp        the watcher's own camera is the first person's (where a shot has no
 #                     stand, and after he leaves); else behind his body
+#   --hands touch     the way out as a phone draws it: the button, at a phone's scale
 #   --leave SECS      he leaves the watching so long after the call
 #   --words 'A|B'     what the starter hands the scene ({0}, {1}); --thing MODEL; --ink 0..5
 #   --points 'keyhole=-4,9,42;inside=0,0,14'   where the anchor's model has its named points,
@@ -35,10 +36,10 @@
 set -uo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 die() { echo "scene.sh: $*" >&2; exit 2; }
-usage() { sed -n '2,34p' "$0"; exit 2; }
+usage() { sed -n '2,36p' "$0"; exit 2; }
 
 KEY=""; MAP=town; AT=""; CASTS=""; SQUADS=""; SET=""; STYLE=""; LEAVE=""; WORDS=""; THING=""; INK=""
-SIZE=1920x1080; STEP=0.25; FPS=30; OUT="$R/target/scenes"; BIN=""; KEEP=0; POINTS=""; ROWS=""
+SIZE=1920x1080; STEP=0.25; FPS=30; OUT="$R/target/scenes"; BIN=""; KEEP=0; POINTS=""; ROWS=""; HANDS=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --map) MAP="${2:?}"; shift ;;
@@ -47,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     --squads) SQUADS="${2:?}"; shift ;;
     --set) SET="${2:?}"; shift ;;
     --style) STYLE="${2:?}"; shift ;;
+    --hands) HANDS="${2:?}"; shift ;;
     --leave) LEAVE="${2:?}"; shift ;;
     --words) WORDS="${2-}"; shift ;;
     --thing) THING="${2:?}"; shift ;;
@@ -121,7 +123,7 @@ sys.exit(1 if bad else 0)
 failed=0
 film() { # CAST SQUADS
   local cast="$1" squads="$2" dir name args log line
-  name="$KEY-$MAP-c${cast}s${squads}${STYLE:+-$STYLE}${LEAVE:+-leave}"
+  name="$KEY-$MAP-c${cast}s${squads}${STYLE:+-$STYLE}${HANDS:+-$HANDS}${LEAVE:+-leave}"
   dir="$OUT/$name"; mkdir -p "$dir"; log="$dir/bench.log"
   find "$dir" -maxdepth 1 -name 'f[0-9]*.png' -delete
   args=(--offline --headless --software --map "$BSP" --size "$SIZE"
@@ -130,6 +132,7 @@ film() { # CAST SQUADS
   [[ -n "$AT" ]] && args+=(--scene-at "$AT")
   [[ -n "$SET" ]] && args+=(--scene-set "$SET")
   [[ "$STYLE" == fp ]] && args+=(--scene-style fp)
+  [[ "$HANDS" == touch ]] && args+=(--scene-hands touch)
   [[ -n "$LEAVE" ]] && args+=(--scene-leave "$LEAVE")
   [[ -n "$WORDS" ]] && args+=(--scene-words "$WORDS")
   [[ -n "$THING" ]] && args+=(--scene-thing "$THING")
