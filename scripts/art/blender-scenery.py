@@ -15,6 +15,12 @@
 #
 # Nothing here reads the clock, a random source or the machine's name. Cycles' samples are
 # seeded by the scene's fixed seed.
+#
+# Two kinds of model are not a kit's parts joined: a tree may keep only a share of its leaf
+# cards (`cards`, thin_cards), and a far crown (`crown`, make_crown) is made from its tree's
+# own .glb, which must already be in the output directory: an opaque hull of the opaque
+# texels of the tree's leaf cards over a trunk of a few triangles, painted with what a ray
+# from outside meets of the tree.
 import json
 import math
 import os
@@ -26,6 +32,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 AO_SAMPLES = 48
 COLOUR_SAMPLES = 16
@@ -275,6 +282,41 @@ def select_faces(o, wanted):
         p.select = bool(wanted(p))
         some |= p.select
     return some
+
+
+def thin_cards(o, shared, share):
+    """Keep `share` of the leaf cards: the faces of a shared material, a card being the faces
+    its corners join. Cards are counted in the order of their first face, which is the kit
+    file's order, and card i is kept when floor((i + 1) s) > floor(i s), in thousandths: a
+    half keeps every second card, evenly through the crown. No random source: the same file
+    keeps the same cards. Returns the cards there were and the cards kept."""
+    names = [base_name(m) for m in o.data.materials]
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    seen, cards = set(), []
+    for f in bm.faces:
+        if f.index in seen or names[f.material_index] not in shared:
+            continue
+        stack, card = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop()
+            card.append(g)
+            for v in g.verts:
+                for h in v.link_faces:
+                    if h.index not in seen and names[h.material_index] in shared:
+                        seen.add(h.index)
+                        stack.append(h)
+        cards.append(card)
+    s = int(round(share * 1000))
+    gone = [f for i, card in enumerate(cards) if (i + 1) * s // 1000 == i * s // 1000 for f in card]
+    kept = len(cards) - sum(1 for i in range(len(cards)) if (i + 1) * s // 1000 == i * s // 1000)
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return len(cards), kept
 
 
 def decimate(o, budget, shared):
@@ -590,6 +632,9 @@ def make(model, kits, out_dir):
     triangulate(o)
     source = triangles(o.data)
     shared = {k: tuple(v) for k, v in model.get('shared', {}).items()}
+    if model.get('cards') is not None:
+        had, kept = thin_cards(o, shared, model['cards'])
+        log('CARDS %s kept %d of %d (%.3f)' % (key, kept, had, model['cards']))
     o = decimate(o, model['triangles'], shared)
     stand(o, model)
     unwrap(o, model, shared)
@@ -605,11 +650,284 @@ def make(model, kits, out_dir):
         key, source, len(tris), len(pos), len(image), len(data), lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
 
 
+def read_glb(path):
+    """A .glb this script wrote: positions in Blender's axes, the atlas coordinates as a
+    picture is read (0 to 1, y down), the triangles, and the atlas (RGBA, 0 to 255, rows top
+    first; the PNG is the one png() writes: 8 bits, filter 0, one IDAT)."""
+    data = open(path, 'rb').read()
+    jl = struct.unpack_from('<I', data, 12)[0]
+    doc = json.loads(data[20:20 + jl])
+    body = data[20 + jl + 8:]
+
+    def view(i):
+        v = doc['bufferViews'][i]
+        return body[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+    acc = doc['accessors']
+    gpos = np.frombuffer(view(acc[0]['bufferView']), dtype='<f4').reshape(-1, 3)
+    uv = np.frombuffer(view(acc[2]['bufferView']), dtype='<f4').reshape(-1, 2).astype(np.float64)
+    wide = acc[3]['componentType'] == 5125
+    tris = np.frombuffer(view(acc[3]['bufferView']), dtype='<u4' if wide else '<u2').reshape(-1, 3).astype(np.int64)
+    pos = np.stack([gpos[:, 0], -gpos[:, 2], gpos[:, 1]], axis=1).astype(np.float64)
+    pngb = view(doc['images'][0]['bufferView'])
+    at, idat, w, h, ch = 8, b'', 0, 0, 4
+    while at < len(pngb):
+        n, tag = struct.unpack_from('>I4s', pngb, at)
+        chunk = pngb[at + 8:at + 8 + n]
+        if tag == b'IHDR':
+            w, h, _, kind = struct.unpack_from('>IIBB', chunk)
+            ch = 4 if kind == 6 else 3
+        elif tag == b'IDAT':
+            idat += chunk
+        at += 12 + n
+    raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8).reshape(h, w * ch + 1)[:, 1:].reshape(h, w, ch)
+    rgba = np.full((h, w, 4), 255, dtype=np.uint8)
+    rgba[:, :, :ch] = raw
+    return pos, uv, tris, rgba
+
+
+def leaf_points(pos, uv, tris, rgba, rects, steps=10):
+    """Points over the tree's leaf cards (the triangles whose atlas coordinates lie in a
+    shared rectangle) where the leaf picture is opaque: a grid of each triangle's
+    barycentric coordinates, read against the atlas's alpha."""
+    h, w = rgba.shape[:2]
+    leaf = np.zeros(len(tris), dtype=bool)
+    for x0, y0, x1, y1 in rects:
+        t = uv[tris]
+        leaf |= ((t[:, :, 0] >= x0 - 1e-6) & (t[:, :, 0] <= x1 + 1e-6)
+                 & (t[:, :, 1] >= y0 - 1e-6) & (t[:, :, 1] <= y1 + 1e-6)).all(axis=1)
+    bary = np.array([(i / steps, j / steps, 1.0 - (i + j) / steps)
+                     for i in range(steps + 1) for j in range(steps + 1 - i)])
+    lt = tris[leaf]
+    pts = np.einsum('kc,tcd->tkd', bary, pos[lt]).reshape(-1, 3)
+    tuv = np.einsum('kc,tcd->tkd', bary, uv[lt]).reshape(-1, 2)
+    px = np.clip((tuv[:, 0] * w).astype(np.int64), 0, w - 1)
+    py = np.clip((tuv[:, 1] * h).astype(np.int64), 0, h - 1)
+    return pts[rgba[py, px, 3] >= 128], leaf
+
+
+def star_hull(points, rings, n, cone, percentile, turn):
+    """A closed hull about the leaf points, lumpy where the crown is: corners on `rings`
+    rings of `n` directions from the crown's middle (in the crown's own box, so that a pine
+    is a cone and an oak an umbrella), each ring turned half a step from the one below, a
+    corner under the lowest ring and one over the highest; each corner as far out along its
+    direction as `percentile` of the leaf points within `cone` (a cosine) of it reach. The
+    faces between are triangles: 2 n rings of them."""
+    lo, hi = points.min(axis=0), points.max(axis=0)
+    mid = (lo + hi) / 2
+    half = np.maximum((hi - lo) / 2, 1e-3)
+    q = (points - mid) / half
+    qn = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
+
+    def reach(d):
+        d = np.asarray(d, dtype=np.float64)
+        d = d / np.linalg.norm(d)
+        c = qn @ d
+        for k in (cone, cone - 0.1, cone - 0.25, -1.0):
+            near = c >= k
+            if near.sum() >= 8:
+                break
+        r = float(np.percentile(q[near] @ d, percentile))
+        return mid + half * d * max(r, 0.25)
+    verts = [reach((0.0, 0.0, -1.0))]
+    for k in range(rings):
+        el = -90.0 + 180.0 * (k + 1) / (rings + 1)
+        for i in range(n):
+            az = math.radians(turn + 360.0 * i / n + (180.0 / n) * k)
+            e = math.radians(el)
+            verts.append(reach((math.cos(e) * math.cos(az), math.cos(e) * math.sin(az), math.sin(e))))
+    verts.append(reach((0.0, 0.0, 1.0)))
+    faces = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
+    for k in range(rings - 1):
+        lo_, hi_ = 1 + k * n, 1 + (k + 1) * n
+        for i in range(n):
+            j = (i + 1) % n
+            faces += [(lo_ + i, lo_ + j, hi_ + i), (lo_ + j, hi_ + j, hi_ + i)]
+    top, apex = 1 + (rings - 1) * n, len(verts) - 1
+    faces += [(top + i, top + (i + 1) % n, apex) for i in range(n)]
+    return [tuple(v) for v in verts], faces
+
+
+def clusters(points, k, rounds=12):
+    """The points parted into k lumps by k-means, its centres seeded by the farthest point
+    from those already chosen, from the first point: the same points give the same lumps."""
+    if k <= 1:
+        return np.zeros(len(points), dtype=np.int64)
+    c = [points[0]]
+    for _ in range(1, k):
+        d = np.min([np.linalg.norm(points - q, axis=1) for q in c], axis=0)
+        c.append(points[int(np.argmax(d))])
+    c = np.array(c)
+    for _ in range(rounds):
+        lab = np.argmin(np.stack([np.linalg.norm(points - q, axis=1) for q in c]), axis=0)
+        c = np.array([points[lab == j].mean(axis=0) if (lab == j).any() else c[j] for j in range(k)])
+    return lab
+
+
+def crown_trunk(pos, tris, leaf, bottom, sides, turn):
+    """The trunk under a far crown: an open prism of `sides` faces from the ground into the
+    crown, as thick as the tree's own trunk where a body passes it (the bark's corners
+    between a tenth and a third of the way up to the crown's lowest corner), on the trunk's
+    own line."""
+    bark = np.unique(tris[~leaf].reshape(-1))
+    p = pos[bark]
+    z0, z1 = 0.1 * bottom[2], 0.33 * bottom[2]
+    slab = p[(p[:, 2] >= z0) & (p[:, 2] <= z1)]
+    if len(slab) < 3:
+        slab = p[p[:, 2] <= max(z1, np.percentile(p[:, 2], 10))]
+    at = slab[:, :2].mean(axis=0)
+    r = float(np.percentile(np.linalg.norm(slab[:, :2] - at, axis=1), 70))
+    # A little into the crown, so that no gap shows between them from any side.
+    top = bottom[2] + 0.3
+    ring_lo = [(at[0] + r * math.cos(math.radians(turn + 360 * i / sides)),
+                at[1] + r * math.sin(math.radians(turn + 360 * i / sides)), 0.0) for i in range(sides)]
+    ring_hi = [(bottom[0] + 0.7 * r * math.cos(math.radians(turn + 360 * i / sides)),
+                bottom[1] + 0.7 * r * math.sin(math.radians(turn + 360 * i / sides)), top) for i in range(sides)]
+    verts = ring_lo + ring_hi
+    faces = []
+    for i in range(sides):
+        j = (i + 1) % sides
+        faces += [(i, j, sides + j), (i, sides + j, sides + i)]
+    return verts, faces, r
+
+
+def paint_crown(o, tree, side, sub, reach):
+    """The far crown's atlas: for each texel a few points over it, each a ray from outside
+    the crown (`reach` metres out along the face's normal) inward, through the tree's
+    triangles, to the first that is opaque in the tree's own atlas; its colour there. The
+    tree's colours as the game draws them, so the change from one to the other is a change
+    of shape and not of paint. Texels a ray found nothing for, or no face covers, take the
+    nearest that one did."""
+    pos, uv, tris, rgba = tree
+    th, tw = rgba.shape[:2]
+    lin = to_linear(rgba[:, :, :3].astype(np.float64) / 255.0)
+    bvh = BVHTree.FromPolygons([tuple(p) for p in pos], [tuple(int(i) for i in t) for t in tris], all_triangles=True)
+    me = o.data
+    me.calc_normals_split()
+    me.calc_loop_triangles()
+    layer = me.uv_layers['atlas'].data
+    acc = np.zeros((side, side, 3))
+    hits = np.zeros((side, side))
+    span = float(np.linalg.norm(pos.max(axis=0) - pos.min(axis=0)))
+
+    def colour(origin, d):
+        start, gone = Vector(origin), 0.0
+        limit = reach + span
+        for _ in range(96):
+            loc, _, idx, dist = bvh.ray_cast(start, d, limit - gone)
+            if loc is None:
+                return None
+            a, b, c = (Vector(pos[i]) for i in tris[idx])
+            v0, v1, v2 = b - a, c - a, loc - a
+            d00, d01, d11 = v0.dot(v0), v0.dot(v1), v1.dot(v1)
+            d20, d21 = v2.dot(v0), v2.dot(v1)
+            den = d00 * d11 - d01 * d01 or 1e-12
+            wb = (d11 * d20 - d01 * d21) / den
+            wc = (d00 * d21 - d01 * d20) / den
+            t = uv[tris[idx]]
+            u = (1 - wb - wc) * t[0] + wb * t[1] + wc * t[2]
+            x, y = min(tw - 1, max(0, int(u[0] * tw))), min(th - 1, max(0, int(u[1] * th)))
+            if rgba[y, x, 3] >= 128:
+                return lin[y, x]
+            gone += dist + 1e-4
+            start = loc + d * 1e-4
+        return None
+    for t in me.loop_triangles:
+        P = [Vector(me.vertices[i].co) for i in t.vertices]
+        N = [Vector(me.loops[li].normal) for li in t.loops]
+        U = [(layer[li].uv[0] * side, (1.0 - layer[li].uv[1]) * side) for li in t.loops]
+        (ax, ay), (bx, by), (cx, cy) = U
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-12:
+            continue
+        for y in range(max(0, int(min(ay, by, cy))), min(side, int(max(ay, by, cy)) + 1)):
+            for x in range(max(0, int(min(ax, bx, cx))), min(side, int(max(ax, bx, cx)) + 1)):
+                for sy in range(sub):
+                    for sx in range(sub):
+                        px, py = x + (sx + 0.5) / sub, y + (sy + 0.5) / sub
+                        w0 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den
+                        w1 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / den
+                        w2 = 1.0 - w0 - w1
+                        if min(w0, w1, w2) < -1e-6:
+                            continue
+                        p = P[0] * w0 + P[1] * w1 + P[2] * w2
+                        n = (N[0] * w0 + N[1] * w1 + N[2] * w2).normalized()
+                        c = colour(p + n * reach, -n)
+                        if c is not None:
+                            acc[y, x] += c
+                            hits[y, x] += 1
+    have = hits > 0
+    rgb = np.where(have[:, :, None], acc / np.maximum(hits, 1)[:, :, None], 0.0)
+    return spread(rgb, have), int(have.sum())
+
+
+def make_crown(model, out_dir):
+    """A far crown (`crown`: the tree's key and the hull's numbers) from the tree's .glb in
+    `out_dir`, in the tree's own space (its origin, its size as stored): drawn in the tree's
+    place where the tree is too far for its cards to be worth their cost."""
+    reset()
+    key, spec = model['key'], model['crown']
+    tree = read_glb(os.path.join(out_dir, spec['tree'] + '.glb'))
+    pos, uv, tris, rgba = tree
+    pts, leaf = leaf_points(pos, uv, tris, rgba, [tuple(r) for r in spec['rects']])
+    # One hull, or `lumps` of them (the leaf points parted by k-means, seeded by the farthest
+    # points from the first: no random source), with sky between them as the tree has.
+    lab = clusters(pts, spec.get('lumps', 1))
+    verts, faces = [], []
+    for j in range(lab.max() + 1):
+        part = pts[lab == j]
+        v, f = star_hull(part, spec.get('rings', 4), spec.get('n', 8), spec.get('cone', 0.86),
+                         spec.get('percentile', 92.0), spec.get('turn', 0.0))
+        # `size`: the hull drawn in about its middle, so that at the distance where it takes
+        # over it covers what the tree's cards still cover there (they thin with distance).
+        mid = (part.min(axis=0) + part.max(axis=0)) / 2
+        v = [tuple(mid + (np.array(c) - mid) * spec.get('size', 1.0)) for c in v]
+        faces += [tuple(len(verts) + i for i in t) for t in f]
+        verts += v
+    tverts, tfaces, radius = crown_trunk(pos, tris, leaf, min(verts, key=lambda c: c[2]), spec.get('trunk', 4),
+                                         spec.get('turn', 0.0))
+    base = len(verts)
+    me = bpy.data.meshes.new(key)
+    me.from_pydata(verts + tverts, [], faces + [tuple(base + i for i in f) for f in tfaces])
+    me.materials.append(bpy.data.materials.new('crown'))
+    me.update()
+    o = bpy.data.objects.new(key, me)
+    bpy.context.scene.collection.objects.link(o)
+    smooth = model.get('smooth', 180.0)
+    if smooth is not None:
+        only(o)
+        for p in me.polygons:
+            p.use_smooth = True
+        me.use_auto_smooth = True
+        me.auto_smooth_angle = math.radians(smooth)
+    unwrap(o, model, {})
+    side = model['texture']
+    rgb, painted = paint_crown(o, tree, side, spec.get('sub', 3), spec.get('reach', 1.0))
+    # `gain`: the paint's light against the tree's as the game draws both (measured on
+    # captures: a hull shows more of the outer, lit leaves than the cards between them).
+    rgb = rgb * spec.get('gain', 1.0)
+    out = np.empty((side, side, 4), dtype=np.uint8)
+    out[:, :, :3] = np.clip(np.rint(to_srgb(rgb) * 255.0), 0, 255).astype(np.uint8)
+    out[:, :, 3] = 255
+    image = png(out, False)
+    pos2, nrm, tex, tris2 = geometry(o, None)
+    data = glb(key, pos2, nrm, tex, tris2, image, False, False)
+    with open(os.path.join(out_dir, key + '.glb'), 'wb') as f:
+        f.write(data)
+    lo = [min(p[k] for p in pos2) for k in range(3)]
+    hi = [max(p[k] for p in pos2) for k in range(3)]
+    log('MADE %s crown of %s leafpoints=%d painted=%d trunk_r=%.3f triangles=%d vertices=%d png=%d glb=%d '
+        'lo=%.3f,%.3f,%.3f hi=%.3f,%.3f,%.3f' % (key, spec['tree'], len(pts), painted, radius, len(tris2), len(pos2),
+                                                 len(image), len(data), lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
+
+
 def main():
     spec = json.load(open(sys.argv[sys.argv.index('--') + 1]))
     failed = []
     for model in spec['models']:
         try:
+            if model.get('crown'):
+                make_crown(model, spec['out'])
+                continue
             make(model, spec['kits'], spec['out'])
         except Exception as e:  # one bad recipe must not hide the others
             import traceback
