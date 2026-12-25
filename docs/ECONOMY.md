@@ -774,7 +774,73 @@ these doors.
 
 #### Measured
 
-MEASURED-TABLES
+All of it by bots over the real protocol, on 2026-12-25. `scripts/dev/purse.sh` plays one
+newcomer: creation, the Yard, the dungeon to the Warden and the rite (`gm-bot --behaviour
+journey`), then raid after raid with the three lent recruits, each in a dungeon made new
+(a run as the unit of pay: the dungeon is made new when everybody has left it), and reads
+the hub's books after every run.
+
+**A newcomer's purse over three hours.** A Soldier in the Action style, 180 minutes on the
+clock, on main 701756d9's programs and content (the coin the game pays is the same on this
+change, which adds the bandage): the journey at the first try, then 29 raids, 29 won.
+
+| On the clock | Purse | Runs won | What the ladder has let him buy by then, if he spent it |
+|---|---|---|---|
+| 6 min (the Warden's first fall) | 5 | – | the forging of his three parts, exactly (it was 10: nothing) |
+| 30 min | 11 | 3 | the sword with the Essence, and one piece of iron on ash |
+| 60 min | 25 | 10 | the whole set of his parts, with a ring of basalt |
+| 90 min | 35 | 15 | the set, and a recruit for twelve hours |
+| 120 min | 43 | 19 | the set, and a plain thing bought outright (18) |
+| 150 min | 51 | 23 | the set, a plain thing bought outright, and a recruit |
+| 180 min | 61 | 28 | the set, a recruit, and a quartz in each of five things (5 each) |
+
+A run took 308 s on the clock in the median (251 to 713, with the dungeon
+made new and the login; the Warden's own fight 149 s, 95 to 179): **9.8 runs and 19.5 silver an hour** once the journey is done, 20.5 over the
+whole evening. Twenty silver, "a lot", is 61 minutes of raiding and nothing bought.
+His bag held 21 loose parts after the seventh run and no more: every part is a slot, and
+what a full bag cannot take lies on a ground nobody picks up from (9 item 6; 12.3 has the
+stacking of materials as open).
+
+**What a run uses.** A First Person Soldier (a musket, 30 balls), the pouch and the
+bandages filled by the operator before every raid (`--restock`), main's programs: in 6
+raids won of 6 he fired **30 balls of 30** every time, and on the journey before them all
+30 and the Hall's refill. At ten balls a silver that is 3 silver of shot a run against a
+later run's 2: a musket alone does not pay for its own shot, which is the trade named
+under "Rejected"; the row is `lot`. The bot used no bandage in 35 raids (it never
+does; three were gone in one try at the Warden for the blind player of that morning, B-17).
+That measure ended after the sixth raid for a reason of its own: 20 loose parts filled the
+bag, the last ball spent took the stack's slot with it, and there was no room for shot.
+
+**Every faucet and sink, in silver an hour.**
+
+| | Before (main 701756d9) | After | An hour |
+|---|---|---|---|
+| The Yard's and the Hall's first pass | 1 and 2, once an account | the same | once: 3 in the first six minutes |
+| The Warden's coin, a run as the unit (measured above) | 2 a kill, split | the same | **19.5** for one who raids alone with the lent squad (9.8 runs); the same sum split between the people of a party |
+| The Warden's coin by main's rule of today (he stands again 120 s after his fall, his men after 600 s) | 2 a kill | the same | not run again here: 13 kills, 26 silver, at fights of 150 s (`gm-ai/tests/in_order.rs`, 2026-12-24); with the fight of 149 s measured above, 3600 / (149 + 120) = 13.4 kills, 27 silver |
+| His bandage (in kind) | – | 1 a kill to each one he pays, to the five one carries | 9.8 an hour, a silver each at the supplier's |
+| The Hall's refill (in kind) | the kits to 3, the shot to a full stack, once a character | the same | once: worth up to 3 + 3 silver now (it was up to 30 + 30 at the supplier's 10 a lot) |
+| Shot, a musket's | 10 silver for ten balls: 30 a run | **1** for ten: 3 a run | 3 × 9.8 = 29 if every run empties the pouch (measured: it does) |
+| The forge | 1, 2, 5, 10 by tier | 1, 2, 3, 5 | a run drops three parts, one forging: up to 3 to 5 a run, 29 to 49 an hour, more than the run pays |
+| The Essence's move | 20 | 2 | once a new weapon |
+| The smith's parts | 5 to 500 | 1 to 150 | what a player lacks: nothing in the first days but tin and oak |
+| A recruit for twelve hours | 150, 45 of it burned | 10, 3 burned | twice a day |
+
+So what a raider can spend in an hour is more than the Warden pays in it, at every tier:
+coin stays short, which is what "20 silver should be a lot" asks.
+
+**The books.** The hub's audit after each run, `created / circulating / burned / unsound`. The three
+hours on main's programs: 63 / 63 / 0 / 0 (`journey` 3, `drop` 60: thirty kills). On this
+change, the same script for 22 minutes (the journey and three raids): 11 / 11 / 0 / 0, the
+purse 5, 7, 9, 11 as before it, and the bandages 4, 5, 5, 5: the Warden's one a kill, to the
+five one carries. The journey gate (three new bodies to the Warden, and its side cases):
+22 / 22 / 0 / 0, 173 steps, the purse 1, 3, 5 a body and four bandages after the one kill.
+The smithy gate: 300 / 282 / 18 / 0 (iron 15, oak 1, the forging 2: `smith` 16, `craft_fee`
+2; it burned 22 before). The items gate: 270 / 270 / 0 / 0. The party gate: 6 / 6 / 0 / 0
+(his 2 silver as 1 and 1, his parts 2 and 1, a bandage each). **`unsound` is 0 in every
+one.** Nothing was bought by a bot in the long run (no bot shops), so what the sinks take
+in an hour is the table's arithmetic on measured rates, not a measured sum; a person at
+the keys spends, and that measure waits for people.
 
 #### Rejected
 
