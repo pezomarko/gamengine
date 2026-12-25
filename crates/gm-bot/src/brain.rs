@@ -51,6 +51,9 @@ pub enum Behaviour {
     Dash,
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
+    /// On land (docs/WORLD.md 5): along the land's way that passes nearest to where it
+    /// arrived, at the full run (`walk::Walker` steers instead of this brain).
+    Walk,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -75,6 +78,7 @@ impl Behaviour {
             "journey" => Behaviour::Journey,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
+            "walk" => Behaviour::Walk,
             _ => return None,
         })
     }
@@ -380,7 +384,8 @@ impl Brain {
             | Behaviour::Yard
             | Behaviour::Journey
             | Behaviour::Dash
-            | Behaviour::First => {}
+            | Behaviour::First
+            | Behaviour::Walk => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);

@@ -20,6 +20,7 @@ use gm_net::snapshot::{EntityState, GunsWire, OwnState, Snapshot, SpawnInfo, Sta
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
+use crate::sky::{OpenSky, Viewer};
 use crate::world::ZoneWorld;
 
 /// Snapshots kept per client; acks older than this get a full snapshot.
@@ -82,7 +83,9 @@ impl TickTable {
     /// `kind` says who drives a body (the director knows).
     pub fn rebuild(&mut self, zone: &Zone, world: &ZoneWorld, kind: &dyn Fn(EntityId) -> BodyKind) {
         self.entries.clear();
-        let bsp = &world.bsp;
+        // Leaves are a map's; elsewhere every point is in leaf 0, which sees everything.
+        let map = world.map();
+        let leaf_of = |p: Vec3| map.map_or(0, |bsp| bsp.leaf_for_point(p));
         for p in zone.players() {
             let origin = p.mover.mv.origin;
             let kind = kind(p.id);
@@ -96,8 +99,8 @@ impl TickTable {
                 },
                 id: p.id,
                 origin,
-                leaf: bsp.leaf_for_point(origin),
-                leaf_top: bsp.leaf_for_point(p.mover.eye()),
+                leaf: leaf_of(origin),
+                leaf_top: leaf_of(p.mover.eye()),
                 state: player_state(p, false),
                 stealth: if p.mover.statuses.has(Status::Stealth) {
                     p.mover.statuses.magnitude(Status::Stealth)
@@ -108,7 +111,7 @@ impl TickTable {
             });
         }
         for pr in zone.projectiles() {
-            let leaf = bsp.leaf_for_point(pr.pos);
+            let leaf = leaf_of(pr.pos);
             self.entries.push(TableEntry {
                 id: pr.id,
                 origin: pr.pos,
@@ -127,8 +130,8 @@ impl TickTable {
             self.entries.push(TableEntry {
                 id: ar.id,
                 origin: ar.origin,
-                leaf: bsp.leaf_for_point(ar.origin),
-                leaf_top: bsp.leaf_for_point(ar.origin + Vec3::new(0.0, 0.0, 32.0)),
+                leaf: leaf_of(ar.origin),
+                leaf_top: leaf_of(ar.origin + Vec3::new(0.0, 0.0, 32.0)),
                 state: area_state(ar),
                 stealth: f32::INFINITY,
                 is_player: false,
@@ -182,6 +185,22 @@ pub struct Session {
     pub damage_dealt: u64,
     pub damage_taken: u64,
     pub hits_landed: u32,
+    /// Who it was sent, over the report's window: the snapshots counted, the other bodies
+    /// in them, those of them it was not sent the tick before, and (on land) those within
+    /// the far radius that the open sky's count cut (WORLD.md 6).
+    pub interest: Interest,
+    /// The open sky's room for its choice, kept between ticks.
+    sky_pick: Vec<(u8, f32, EntityId, usize)>,
+    sky_sent: Vec<bool>,
+}
+
+/// What a client was sent, summed over a report's window.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Interest {
+    pub snapshots: u64,
+    pub others: u64,
+    pub new: u64,
+    pub cut: u64,
 }
 
 /// A client that sends no input for this long is kicked (WEB.md 3.3): a QUIC connection
@@ -275,6 +294,9 @@ impl Session {
             damage_dealt: 0,
             damage_taken: 0,
             hits_landed: 0,
+            interest: Interest::default(),
+            sky_pick: Vec::new(),
+            sky_sent: Vec::new(),
         }
     }
 
@@ -409,10 +431,13 @@ impl Session {
     /// The leaf whose PVS row this session needs (so the cache can be filled before the
     /// parallel pass).
     pub fn eye_leaf(&self, zone: &Zone, world: &ZoneWorld) -> Option<usize> {
+        let bsp = world.map()?;
         let me = zone.player(self.id)?;
-        Some(world.bsp.leaf_for_point(me.mover.eye()))
+        Some(bsp.leaf_for_point(me.mover.eye()))
     }
 
+    /// On land, `sky` is the open sky's numbers and whoever the client's body fought within
+    /// the fight lock (WORLD.md 6); on a map it is not read.
     pub fn build_snapshot(
         &mut self,
         zone: &Zone,
@@ -420,10 +445,30 @@ impl Session {
         table: &TickTable,
         pvs: &PvsCache,
         tick: u32,
+        sky: (&OpenSky, &[EntityId]),
     ) -> Option<Vec<u8>> {
         let me = zone.player(self.id)?;
         let eye = me.mover.eye();
-        let my_leaf = world.bsp.leaf_for_point(eye);
+        // On land the open sky's rule says who is sent; on a map the PVS, below.
+        let land = world.land().is_some();
+        if land {
+            let viewer = Viewer {
+                id: self.id,
+                eye,
+                party: me.party,
+                target: me.target,
+                fought: sky.1,
+            };
+            self.interest.cut += crate::sky::chosen(
+                &viewer,
+                &table.entries,
+                sky.0,
+                &mut self.sky_pick,
+                &mut self.sky_sent,
+            ) as u64;
+        }
+        let last = self.history.back();
+        let my_leaf = world.map().map_or(0, |bsp| bsp.leaf_for_point(eye));
         let see_all = my_leaf == 0;
         // A missing row (not prepared) is treated as "see everything": never hide a body by
         // accident.
@@ -455,7 +500,14 @@ impl Session {
         snap.baseline_tick = baseline_tick;
         snap.last_input_tick = me.last_input_tick;
         snap.own = own_state(me);
-        snap.entities.reserve(table.entries.len());
+        // Room for what it is sent: every entry on a map (the PVS of an open map sends nearly
+        // all), what the open sky chose on land (some 97 of 600 in a crowd). The history keeps
+        // 64 of these a client: reserved for every body, 600 clients held 1.6 GB of it.
+        snap.entities.reserve(if land {
+            self.sky_sent.iter().filter(|&&s| s).count()
+        } else {
+            table.entries.len()
+        });
         // (id, distance) of droppable (other player) records for the size budget.
         let mut droppable: Vec<(EntityId, f32)> = Vec::new();
 
@@ -464,7 +516,7 @@ impl Session {
             let base_entities: &[EntityState] = base.map_or(&[], |b| &b.entities);
             // The table and the baseline both ascend by id: one merged walk pairs them.
             let mut j = 0;
-            for e in &table.entries {
+            for (i, e) in table.entries.iter().enumerate() {
                 while j < base_entities.len() && base_entities[j].id < e.id {
                     j += 1;
                 }
@@ -475,23 +527,35 @@ impl Session {
                     continue;
                 }
                 let mut dist = (e.origin - eye).length();
-                let mut visible =
-                    see_all || Bsp::leaf_in_pvs(row, e.leaf) || Bsp::leaf_in_pvs(row, e.leaf_top);
-                for (at, squad_row) in &squad_eyes {
-                    if Bsp::leaf_in_pvs(squad_row, e.leaf)
-                        || Bsp::leaf_in_pvs(squad_row, e.leaf_top)
-                    {
-                        visible = true;
-                        // The band is taken from the nearest squad member.
-                        dist = dist.min((e.origin - *at).length());
+                let sent = if land {
+                    self.sky_sent[i]
+                } else {
+                    let mut visible = see_all
+                        || Bsp::leaf_in_pvs(row, e.leaf)
+                        || Bsp::leaf_in_pvs(row, e.leaf_top);
+                    for (at, squad_row) in &squad_eyes {
+                        if Bsp::leaf_in_pvs(squad_row, e.leaf)
+                            || Bsp::leaf_in_pvs(squad_row, e.leaf_top)
+                        {
+                            visible = true;
+                            // The band is taken from the nearest squad member.
+                            dist = dist.min((e.origin - *at).length());
+                        }
                     }
+                    if e.is_player {
+                        // The client's own companions are always sent, wherever they are.
+                        let mine = e.owner == self.id;
+                        mine || dist <= TOUCH_DIST || (visible && dist <= e.stealth)
+                    } else {
+                        visible
+                    }
+                };
+                if !sent {
+                    continue;
                 }
                 if e.is_player {
-                    // The client's own companions are always sent, wherever they are.
-                    let mine = e.owner == self.id;
-                    if !mine && dist > TOUCH_DIST && (!visible || dist > e.stealth) {
-                        continue;
-                    }
+                    self.interest.others += 1;
+                    self.interest.new += u64::from(last.is_none_or(|l| l.find(e.id).is_none()));
                     let scheduled =
                         base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, dist);
                     let rec = match base_rec {
@@ -512,9 +576,6 @@ impl Session {
                     droppable.push((e.id, dist));
                     snap.entities.push(rec);
                 } else {
-                    if !visible {
-                        continue;
-                    }
                     snap.entities.push(e.state);
                 }
             }
@@ -563,6 +624,7 @@ impl Session {
             bytes = snap.encode(base);
         }
 
+        self.interest.snapshots += 1;
         self.history.push_back(snap);
         while self.history.len() > HISTORY {
             self.history.pop_front();

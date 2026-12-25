@@ -714,7 +714,7 @@ async fn stand_up() -> Option<Town> {
 
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
     let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
-    let map = Arc::new(world.bsp.clone());
+    let map = Arc::new(world.bsp().clone());
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
         "127.0.0.1:0".parse().unwrap(),
