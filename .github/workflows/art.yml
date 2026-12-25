@@ -56,9 +56,10 @@ jobs:
         run: |
           export GM_ART_WORK="$RUNNER_TEMP/art-work"
           log="$RUNNER_TEMP/people.log"
+          cpu="$(grep -m1 '^model name' /proc/cpuinfo | sed 's/.*: //')"
           scripts/art/build.py people --verify --jobs 2 2>&1 | tee "$log" || true
           # It must have come to its end with nobody failed; differing bytes are a warning.
-          grep '^build: [0-9]* files of ' "$log" | sed 's/^/::warning title=the people on this processor::/'
+          grep '^build: [0-9]* files of ' "$log" | sed "s/^/::warning title=the people on this processor::$cpu: /"
           grep -q '^build: [0-9]* files of ' "$log"
           ! grep -q '^build: FAILED' "$log"
       - name: The work directory, when it failed
