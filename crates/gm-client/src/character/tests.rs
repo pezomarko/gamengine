@@ -20,6 +20,7 @@ pub(crate) struct Scene {
     pub worn: Worn,
     pub journey: Option<Journey>,
     pub cells: Vec<SkillCell>,
+    pub lent: Option<String>,
     pub alive: bool,
     pub costume: bool,
     pub hands: Hands,
@@ -85,6 +86,7 @@ impl Scene {
             worn,
             journey: Some(Journey::default()),
             cells,
+            lent: None,
             alive: true,
             costume: false,
             hands,
@@ -118,6 +120,7 @@ impl Scene {
             costume: self.costume,
             hands: self.hands,
             cells: &self.cells,
+            lent: self.lent.clone(),
             gear,
             zone: "town",
             goal: Some(("arrival", 4480.0)),
@@ -606,6 +609,19 @@ fn the_window_turns_and_closes() {
     bench.scene.costume = true;
     bench.look();
     assert!(bench.st.shows(w(W::UiMeCostume)));
+}
+
+/// With a thing of the practice ground's rack in hand the bar is that thing's, and the gear
+/// says whose moves these are: what is worn there brings others.
+#[test]
+fn the_moves_of_a_lent_weapon_are_said_to_be_its() {
+    let mut bench = Bench::new(Scene::of("elder"), Tab::Gear);
+    bench.look();
+    assert!(bench.st.shows(w(W::UiGearBrings)), "{}", bench.st.dump());
+    bench.scene.lent = Some("Bow".to_string());
+    bench.look();
+    assert!(!bench.st.shows(w(W::UiGearBrings)));
+    assert!(bench.st.shows("What the rack's Bow brings"));
 }
 
 /// The skills' tab lists the bar in its order with each cell's own name, says when a

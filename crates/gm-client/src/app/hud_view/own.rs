@@ -144,10 +144,12 @@ pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: 
 /// its room; the body's name after it where there is room for that too.
 fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
     let s = ui.scale;
-    let mark = match own.bound {
-        Some(true) => w(W::BindingBound),
-        Some(false) => w(W::BindingUnbound),
-        None => "",
+    // (While he holds something of the rack, that it is practice stands in its place.)
+    let (mark, gold) = match (own.practice, own.bound) {
+        (true, _) => (w(W::PracticeMark), true),
+        (_, Some(true)) => (w(W::BindingBound), false),
+        (_, Some(false)) => (w(W::BindingUnbound), true),
+        (_, None) => ("", false),
     };
     let mark_w = if mark.is_empty() {
         0.0
@@ -173,8 +175,9 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
         mark_w,
         row.h - 4.0 * s,
     );
-    if own.bound == Some(false) {
-        // Unbound is a mark in gold: ink on it, as on paper.
+    saw(ui, Id::lit("hud.mark"), mark, at);
+    if gold {
+        // Unbound is a mark in gold, and so is practice: ink on it, as on paper.
         ui.canvas.rect(at.x, at.y, at.w, at.h, ui::FOCUS);
         let was = ui.set_ground(ui::Ground::Paper);
         text_mid(

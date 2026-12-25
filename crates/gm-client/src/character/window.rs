@@ -101,6 +101,9 @@ pub struct SheetView<'a> {
     /// The control style played now and what the hands are on.
     pub hands: Hands,
     pub cells: &'a [SkillCell],
+    /// What the practice ground's rack has lent the hands, by its name: what they bring to
+    /// the bar is its, and not what is worn there.
+    pub lent: Option<String>,
     pub gear: GearFacts<'a>,
     /// The zone this is, by its key, and the stage the waypoint leads to with how far it
     /// is, in units, when the HUD knows.

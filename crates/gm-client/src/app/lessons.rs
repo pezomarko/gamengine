@@ -268,6 +268,7 @@ impl App {
                 .is_some_and(|page| page.tab == Tab::Me),
             altar: by(&self.altars) && journey.is_some_and(rite_left),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
+            rack: self.rack_near(),
             journey: self.screens.journey.is_some(),
         })
     }
