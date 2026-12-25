@@ -343,3 +343,40 @@ fn the_modes_doc_prints_the_table() {
         "docs/MODES.md 13 is not the action map's table; it should read:\n{want}"
     );
 }
+
+/// A key's name on its cap is the same from a hand, from a script and in the action map:
+/// what is drawn is what is pressed (CLIENT.md 3, "A key's picture is a promise").
+#[test]
+fn a_key_is_pressed_by_the_name_on_its_cap() {
+    for (action, _) in ACTIONS {
+        let Some(key) = screen_key(*action) else {
+            continue;
+        };
+        // (Tab moves about on a screen: nothing there has it drawn on it.)
+        if *action == Action::NextTarget {
+            continue;
+        }
+        for style in Style::ALL {
+            let drawn = cap(*action, style, Platform::Native);
+            assert_eq!(key.cap(), drawn, "{action:?} in {style:?}");
+            let Some(Input::Key(code)) = first(*action, style, Platform::Native) else {
+                panic!("{action:?} has no key");
+            };
+            assert_eq!(pressed_cap(Some(code), None).as_deref(), Some(drawn));
+        }
+    }
+    // The letter it types, where it types one: a German keyboard's Z is on this one's Y.
+    let pressed = |code, typed| pressed_cap(Some(code), typed);
+    assert_eq!(pressed(KeyCode::KeyY, Some("z")).as_deref(), Some("Z"));
+    assert_eq!(pressed(KeyCode::KeyJ, Some("j")).as_deref(), Some("J"));
+    assert_eq!(
+        pressed(KeyCode::KeyJ, Some("\u{458}")).as_deref(),
+        Some("J")
+    );
+    assert_eq!(pressed(KeyCode::Digit4, Some("4")).as_deref(), Some("4"));
+    assert_eq!(pressed(KeyCode::Space, Some(" ")).as_deref(), Some("Space"));
+    // Held for another key, and a key no cap names.
+    assert_eq!(pressed(KeyCode::ShiftLeft, None), None);
+    assert_eq!(pressed(KeyCode::ControlRight, None), None);
+    assert_eq!(pressed(KeyCode::F12, None), None);
+}

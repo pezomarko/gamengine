@@ -302,16 +302,50 @@ impl<'a, C: Canvas> Ui<'a, C> {
         r.inset(6.0 * self.scale)
     }
 
-    /// A key, drawn as a key, its top left at `(x, y)`; 16 dots high. Returns its width.
-    pub fn keycap(&mut self, x: f32, y: f32, cap: &str) -> f32 {
-        self.keycap_on(x, y, cap, LAYER_PLATES)
+    /// A key drawn on a thing of one's own (a row, a cell of a window), its top left at
+    /// `(x, y)`, 16 dots high; `id` is the thing's. **Drawn and heard in one place**: returns
+    /// its width and whether the key was pressed, which is then the thing's to answer. While
+    /// a text field takes the letters it is neither. (The kit's buttons do this by
+    /// themselves: `button_key`, `button_lead_key`, `button_row`.)
+    pub fn keycap_on(&mut self, id: &Id, x: f32, y: f32, cap: &str) -> (f32, bool) {
+        if cap.is_empty() || self.touch {
+            return (0.0, false);
+        }
+        if !self.hears(cap) {
+            return (self.cap_width(cap), false);
+        }
+        let w = self.cap_at(x, y, cap, LAYER_PLATES, Heard::Here);
+        (w, self.cap_pressed(id, cap))
+    }
+
+    /// A key named in a sentence or in a list of keys: it tells what the key does elsewhere
+    /// and **nothing here hears it**. Not for a thing that is pressed: a test fails on one
+    /// that has it (`tests::tidy`).
+    pub fn keycap_told(&mut self, x: f32, y: f32, cap: &str) -> f32 {
+        self.cap_at(x, y, cap, LAYER_PLATES, Heard::Nobody)
+    }
+
+    /// A key of the game's, on what the HUD draws by itself (a prompt, a lesson, a banner, the
+    /// corner): the game hears it, which has the keys while such a thing is on the screen.
+    pub fn keycap_in_game(&mut self, x: f32, y: f32, cap: &str) -> f32 {
+        self.cap_at(x, y, cap, LAYER_PLATES, Heard::InGame)
+    }
+
+    /// How wide the cap of a key is drawn.
+    pub fn cap_width(&self, cap: &str) -> f32 {
+        let s = self.scale;
+        (self.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s)
     }
 
     /// The key cap with its plate on a layer of one's choosing (over a cell's icon).
-    fn keycap_on(&mut self, x: f32, y: f32, cap: &str, layer: usize) -> f32 {
+    fn cap_at(&mut self, x: f32, y: f32, cap: &str, layer: usize, heard: Heard) -> f32 {
         let s = self.scale;
-        let w = (self.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+        let w = self.cap_width(cap);
         let r = Rect::new(x.round(), y.round(), w, 16.0 * s);
+        if let Some(rect) = self.shown(r) {
+            let cap = cap.to_string();
+            self.caps.push(CapSeen { cap, rect, heard });
+        }
         self.canvas.layer(layer);
         let pieces: &[&str] = match self.ground {
             Ground::Paper => &["keycap_dark"],
@@ -328,8 +362,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         w
     }
 
-    /// The key cap of what does `action` in a control style on a platform (the action
-    /// map's own word for it). Returns its width; nothing is drawn where nothing does it.
+    /// The key cap of what does `action` in the game, in a control style on a platform (the
+    /// action map's own word for it): for the HUD, whose keys the game hears. Returns its
+    /// width; nothing is drawn where nothing does it.
     pub fn keycap_for(
         &mut self,
         x: f32,
@@ -342,7 +377,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if cap.is_empty() {
             return 0.0;
         }
-        self.keycap(x, y, cap)
+        self.cap_at(x, y, cap, LAYER_PLATES, Heard::InGame)
     }
 
     /// An icon square in `r`: the picture `key` if the atlas has it, else the glyph of its
@@ -456,7 +491,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.put(Style::Small, Ink::Bone, at, &words);
         }
         if !v.cap.is_empty() {
-            self.keycap_on(r.x - 4.0 * s, r.y - 5.0 * s, v.cap, LAYER_OVER);
+            let (x, y) = (r.x - 4.0 * s, r.y - 5.0 * s);
+            self.cap_at(x, y, v.cap, LAYER_OVER, Heard::InGame);
         }
         if !v.note.is_empty() {
             self.cell_note(r, v);
@@ -870,7 +906,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// One button for all of the above: the piece by its look and state, what is inside
-    /// laid out, the reason beside it when off, the record.
+    /// laid out, the reason beside it when off, the record. **The key drawn inside it presses
+    /// it**: no screen has to listen for it, and none can forget to.
     fn pressed_button(
         &mut self,
         id: &Id,
@@ -881,10 +918,25 @@ impl<'a, C: Canvas> Ui<'a, C> {
         look: Look,
     ) -> bool {
         let s = self.scale;
+        // (A finger has no keys: what does the same under one is a word, and no cap.)
+        let inside = match inside {
+            Inside::Cap(_) if self.touch => Inside::Words,
+            Inside::Row(_) if self.touch => Inside::Row(""),
+            inside => inside,
+        };
         let (mut pressed, mut focused, mut state) = (false, false, 3);
         if off.is_none() {
             let (hot, down, press, focus) = self.press(id, r);
             (pressed, focused) = (press, focus);
+            if let Inside::Cap(cap) | Inside::Row(cap) = inside
+                && !pressed
+                && !cap.is_empty()
+                && self.hears(cap)
+                && self.cap_pressed(id, cap)
+            {
+                self.state.presses += 1;
+                pressed = true;
+            }
             state = match (down, hot) {
                 (true, _) => 2,
                 (false, true) => 1,
@@ -936,7 +988,6 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// What a kit button holds, laid out in `r` on the ground already set.
     fn button_inside(&mut self, r: Rect, words: &str, inside: Inside<'_>, style: Style, ink: Ink) {
         let s = self.scale;
-        let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
         match inside {
             // (No key does it here: under fingers none has a cap.)
@@ -954,11 +1005,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
             }
             Inside::Cap(cap) => {
                 // Words and cap together in the middle, the cap after the words.
-                let (gap, cw) = (5.0 * s, cap_w(self, cap));
+                let (gap, cw) = (5.0 * s, self.cap_width(cap));
                 let ww = self.measure(style, words);
                 let x = (r.x + (r.w - ww - gap - cw) * 0.5).round();
                 self.put(style, ink, Rect::new(x, r.y, ww, r.h), words);
-                self.keycap(x + ww + gap, cap_y, cap);
+                self.cap_inside(x + ww + gap, cap_y, cap);
             }
             Inside::Row(cap) => {
                 let (face, scale) = self.face_of(style);
@@ -968,10 +1019,18 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 self.canvas
                     .text_in(face, r.x + 8.0 * s, y, scale, color, words);
                 if !cap.is_empty() {
-                    let cw = cap_w(self, cap);
-                    self.keycap(r.x + r.w - 6.0 * s - cw, cap_y, cap);
+                    let cw = self.cap_width(cap);
+                    self.cap_inside(r.x + r.w - 6.0 * s - cw, cap_y, cap);
                 }
             }
+        }
+    }
+
+    /// The cap in a button, which hears it (`pressed_button`); its place stays empty while a
+    /// text field takes the letters.
+    fn cap_inside(&mut self, x: f32, y: f32, cap: &str) {
+        if self.hears(cap) {
+            self.cap_at(x, y, cap, LAYER_PLATES, Heard::Here);
         }
     }
 

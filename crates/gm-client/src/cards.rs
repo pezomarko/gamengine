@@ -58,6 +58,7 @@ pub(crate) enum CardAction {
 }
 
 /// A card's facts.
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Body {
     Result(Box<result::Facts>),
     Death(Box<death::Facts>),
@@ -316,7 +317,8 @@ fn sentence<C: Canvas>(ui: &mut Ui<'_, C>, ink: Ink, r: Rect, text: &str, f: &Fr
                 if x + wide > r.x + r.w {
                     (x, y) = (r.x, y + row);
                 }
-                x += ui.keycap(x, y + ((row - 16.0 * s) * 0.5).round(), &cap) + gap;
+                let cy = y + ((row - 16.0 * s) * 0.5).round();
+                x += ui.keycap_told(x, cy, &cap) + gap;
             }
         }
     }
@@ -334,7 +336,7 @@ fn lead<C: Canvas>(
     off: Option<&str>,
 ) -> bool {
     let s = ui.scale;
-    let cap = (!ui.touch).then_some(ENTER);
+    let cap = (!ui.touch).then_some(keys::ENTER);
     let mut wide = ui.measure(Style::Head, words) + 28.0 * s;
     if let Some(cap) = cap {
         wide += crate::notice::cap_width(ui, cap) + 5.0 * s;
@@ -348,8 +350,8 @@ fn lead<C: Canvas>(
     }
 }
 
-/// A plain button at the right of what is left of the foot, or at its left; with a cap
-/// where a key does the same.
+/// A plain button at the right of what is left of the foot, or at its left; with the cap of
+/// a key that presses it too (the kit's button hears what is drawn on it).
 fn plain<C: Canvas>(
     ui: &mut Ui<'_, C>,
     id: &ui::Id,
@@ -384,10 +386,6 @@ fn plain<C: Canvas>(
         ui.button_or(id.clone(), at, words, off)
     }
 }
-
-/// The caps of the two keys every card answers to: the screens' own, not the game's.
-const ENTER: &str = keys::cap_of(keys::Input::Key(winit::keyboard::KeyCode::Enter));
-const ESCAPE: &str = keys::cap_of(keys::Input::Key(winit::keyboard::KeyCode::Escape));
 
 /// Why a button is off before the card is armed: nothing is said, it is over in a blink.
 const fn unarmed(armed: bool) -> Option<&'static str> {

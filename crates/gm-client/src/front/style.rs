@@ -392,7 +392,7 @@ fn key_rows<C: Canvas>(
         let mut x = r.x;
         let level = if beside { more * 0.5 } else { 0.0 };
         for cap in &caps {
-            x += ui.keycap(x, (y + level).round(), cap) + 3.0 * s;
+            x += ui.keycap_told(x, (y + level).round(), cap) + 3.0 * s;
         }
         for (i, words) in lines.iter().enumerate() {
             let at = y + drop + i as f32 * line;

@@ -528,6 +528,48 @@ fn an_answer_about_an_older_name_is_dropped_and_a_busy_hub_is_left_alone() {
     ));
 }
 
+/// B-50: Enter on a name the hub has not answered about yet is kept until it has: free, and
+/// the character is made without another press; taken, and that is said and nothing made; and
+/// a name changed since is not begun with.
+#[test]
+fn an_enter_before_the_hub_has_answered_is_kept() {
+    let made = |run: &Run| {
+        let asked = run.hub.asked();
+        let creates = |r: &&PlayerRequest| matches!(r, PlayerRequest::CreateCharacter { .. });
+        asked.iter().filter(creates).count()
+    };
+    for (taken, changed, want) in [(false, false, 1), (true, false, 0), (false, true, 0)] {
+        let mut run = newcomer(vec![]);
+        run.click("#create.next");
+        run.click("#create.next");
+        run.hub.slow.set(true);
+        run.field("#create.name", "Peti");
+        assert!(run.says("Checking..."), "{:?}", run.said());
+        run.key(Key::Enter);
+        assert_eq!(made(&run), 0, "not before the hub has answered");
+        if changed {
+            run.field("#create.name", "x");
+        }
+        let answer = if taken {
+            NameAnswer::Taken
+        } else {
+            NameAnswer::Free
+        };
+        run.hub.answer(Ok(PlayerResponse::Name(answer)));
+        run.frame(&UiInput::default());
+        run.frame(&UiInput::default());
+        if changed {
+            // The new name is asked about, found free, and waits for a press of its own.
+            run.hub.answer(Ok(PlayerResponse::Name(answer)));
+            run.frame(&UiInput::default());
+            run.frame(&UiInput::default());
+            assert!(run.says("Petix is free."), "{:?}", run.said());
+        }
+        assert_eq!(made(&run), want, "taken {taken}, changed {changed}");
+        assert_eq!(run.says("That name is taken."), taken, "{:?}", run.said());
+    }
+}
+
 #[test]
 fn begin_makes_the_character_with_the_bodys_own_build_and_enters_at_once() {
     let mut run = newcomer(vec![
