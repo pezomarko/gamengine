@@ -126,6 +126,9 @@ struct Track {
     animator: Animator,
     last: Vec3,
     seen: u64,
+    /// How far into its swing its blow bites (`gm_model::anim::bite_secs`), as its last
+    /// wind-up or swing drawn plays it (FEEL.md 3.6).
+    bite: f32,
 }
 
 /// An official avatar's atlas kept on the CPU for the composites (`keep_body`).
@@ -499,6 +502,26 @@ impl Avatars {
         }
     }
 
+    /// A blow landed by a body (FEEL.md 3.6): its pose is held for `secs` once its swing
+    /// bites, at its clip's `contact` (`Animator::bite`), in the picture alone. A body not
+    /// drawn yet holds nothing.
+    pub fn bite(&mut self, body: u32, secs: f32) {
+        if let Some(t) = self.tracks.get_mut(&body) {
+            t.animator.bite(secs);
+        }
+    }
+
+    /// How far into its swing the blow a body is drawn winding up or swinging bites, in the
+    /// swing's seconds (`gm_model::anim::bite_secs`), as the frame before drew it; 0, the
+    /// swing's first frame, for a body not drawn in the last two frames or a clip without
+    /// the mark.
+    pub fn bite_secs(&self, body: u32) -> f32 {
+        self.tracks
+            .get(&body)
+            .filter(|t| t.seen + 2 >= self.frame)
+            .map_or(0.0, |t| t.bite)
+    }
+
     /// A blow's word is shown on a body (FEEL.md 3.6): it flinches, `heavy` or not, with the
     /// set's clips (`gm_model::anim::FLINCH`, `FLINCH_HEAVY`), over whatever it is doing.
     pub fn flinch(&mut self, body: u32, heavy: bool) {
@@ -707,7 +730,11 @@ impl Avatars {
             animator: Animator::new(body.anim),
             last: body.origin,
             seen: 0,
+            bite: 0.0,
         });
+        if matches!(body.anim, anim::WINDUP | anim::SWING) {
+            track.bite = gm_model::anim::bite_secs(&motion);
+        }
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
         if moved.length() > 96.0 {

@@ -450,29 +450,30 @@ three: the largest component dropped and made positive, the other three in 15 bi
 ±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
-manifest format 7; the set's own version is 3 since 2026-12-24, CH-11: a play may be a
-look's own; it was 2 since CH-13):
+manifest format 7; the set's own version is 4 since 2026-12-25, AP13: a clip's third mark,
+`contact`, and a play's `after`; it was 3 since 2026-12-24, CH-11: a play may be a look's own, and 2 since CH-13):
 
 ```
-magic "GMK1" | version u16 (3) | flags u16 (0) | raw_len u32
+magic "GMK1" | version u16 (4) | flags u16 (0) | raw_len u32
 payload, one zlib stream:
   clip_count u16, play_count u16, hold_count u16, ability_count u16, look_count u16
   per clip:    key (u8 length + bytes), rate u8, loop u8, frames u16,
-               strike u16, rest u16 (frames; 0xffff for none), stride f32,
-               frames × 132 B
+               strike u16, rest u16, contact u16 (frames; 0xffff for none),
+               stride f32, frames × 132 B
   per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
                table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
                ability u16 (an index into the abilities; 0xffff any), look u16 (an
-               index into the looks; 0xffff anybody's), flags u8 (1 laid over the
-               procedural pose, 2 carried on the move), 1 zero byte
+               index into the looks; 0xffff anybody's), after u16 (a clip; 0xffff
+               none), flags u8 (1 laid over the procedural pose, 2 carried on the
+               move), 1 zero byte
   per hold:    hold u8, prop key (u8 length + bytes)
   per ability: key (u8 length + bytes)
   per look:    key (u8 length + bytes)
 ```
 
 The reader checks every count and length against its bounds before it allocates, every
-mark inside its clip, every play's clip, legs, ability and look, and refuses a set of
-another version (the client then plays the procedural poses and says so once: a client of
+mark inside its clip and a contact between the strike and the rest, every play's clip,
+legs, ability and look, and refuses a set of another version (the client then plays the procedural poses and says so once: a client of
 before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
 raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
 at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the Sorceress's
@@ -507,6 +508,15 @@ and `[holds]`.
 - **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
   while the body strides or is in the air. A two-hander stays in two hands and a crossbow
   stays levelled on the run; the stride's own torso and legs carry them.
+- **`after = "CLIP"`** (2026-12-25, AP13): when the row's stance ends into the idle or the
+  stride, the clip is played on once over that stance's own pose: the row's own clip goes on
+  from where the stance left it, at its own speed (a release's follow-through, a gesture
+  after an ability of one tick), another clip begins (a kick after a shot). It is whole for
+  60% of what is left of it and eased out into the stance's pose over the rest, stands on
+  the stride's legs while the body covers ground, and is cut by any stance but the idle and
+  the stride, as the getting up is; it never delays a stance. A stance that ended before
+  its clip's strike (a cast the zone stopped in its wind-up, an `on_damage` spell struck)
+  plays nothing on: what never left shows no follow-through.
 
 **What a clip is made of** is in its `[[clip]]` row too, for the pipeline
 (`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
@@ -530,8 +540,13 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   active and recovery ticks from the pack (`anim::Act`). The clip has two marks: `strike`,
   where its wind-up ends and the blow lands, and `rest`, where its active part ends.
   `[0, strike)` is played over the ability's wind-up, `[strike, rest)` over its active
-  ticks, whatever the clip's own lengths are: **the contact frame is on the server's tick
-  by construction, and no clip can hide or shorten a wind-up**. The recovery is the clip's
+  ticks, whatever the clip's own lengths are: **the strike frame is on the server's tick
+  by construction, and no clip can hide or shorten a wind-up**. A third mark, `contact`
+  (2026-12-25, AP13), is where the blade passes the reach, between the two: stretched with
+  the active part, it is so far into the swing (`anim::bite_secs`), and the striker's hold
+  waits for it (the bite; FEEL.md 3.6). A clip without it holds at its strike. A designer
+  sets it in seconds of the clip, as the other two, on the posed blade: the frame where the
+  blade's edge crosses the reach in front of the body (`gm-tools content report` lists it). The recovery is the clip's
   own, sped up to twice at most; a short recovery is cut off by the next state's fade.
   `gm-tools content report` lists every ability whose times play a clip's part slower than
   a third or faster than three times its own speed, and a test holds **every** ability to
@@ -540,7 +555,8 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
 - **A cast.** `[0, strike)` over the ticks to the script's first step (the bolt leaves at
   the mark), then the clip's own speed. A projectile's script ends at its bolt
   (`script_duration`), so what follows the mark is seen only through the fade back to the
-  idle: a shot's clip is its raise, and the kick of a crossbow is not seen.
+  idle (a shot's clip is its raise, and the kick of a crossbow is not seen) unless its row
+  names a clip to play on after it (`after`, above).
 - **A stride.** The phase of the loop advances by the ground covered over the stride
   (`stride × the body's hips' height`), not by time, so feet do not slide and the speed is
   the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are
@@ -558,7 +574,10 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   animator is advanced by nothing (the stance's clock, its fade, the stride and the ground
   it covers), a frame that ends past the hold moving by what is left of it; a change of
   stance ends it at once, so the next stance begins on its own frame and its own tick. The
-  timing is the server's still: a hold eats drawn motion, never time.
+  timing is the server's still: a hold eats drawn motion, never time. The striker's hold
+  waits for its swing to bite (2026-12-25, `Animator::bite`): it is told at the end of the
+  first frame drawn in the swing whose clock has reached the clip's `contact`, and let go
+  unbitten when the body is drawn in another stance than its wind-up and its swing.
 - **A flinch, a fall, a getting up** (2026-12-24, FEEL.md 3.6). Three clips are played by
   their keys, not by a row, since no stance chooses them: `hit` is a struck body's flinch
   and `hit_heavy` its flinch under a heavy blow or a shove (the light one where the set has
@@ -607,7 +626,7 @@ procedural pose for the same moments.
 | Clip | From | Plays | Judged |
 |---|---|---|---|
 | `idle`, `walk`, `jog`, `sprint`, `air`, `death` | library | standing, the stride, the air, dying | CH-12: a different game from the poses |
-| `slash` | library | a one-handed blade's blow, a staff swung | CH-12; with a staff it is a stick swung from a low coil |
+| `slash` | library | a one-handed blade's blow, a staff swung | CH-12; with a staff it is a stick swung from a low coil. Its `contact` (2026-12-25) is 0.25 s, frame 8, half way through the cut: where the Soldier's posed blade crosses his front farthest out (his designer's sweep) |
 | `punch` | library | empty hands, the pommel | CH-12 |
 | `cast` | library | a spell with a long raise (the fireball), but with a staff | CH-12; cast with the left hand, so what the right holds stays at the side |
 | `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill, but with a staff or empty hands | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
@@ -616,7 +635,7 @@ procedural pose for the same moments.
 | `staff_burst` | the same, keyed | the staff's cones (Flame Burst, Frost Breath, Static Shock, Gust) | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
 | `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
 | `bolt_r` | `bolt` mirrored, 0.37 to 1.47 s | an empty hand's quick spells (Ember Flick and the other flicks); its long ones keep `cast` | the right palm thrust out on the side the bolt leaves from (3.7 u from it); it stands in the library's stance mirrored, as `zap` does |
-| `quicken` | keyed on the idle | Quickening, its own row | from the idle a dip on bent knees (the head 4 u down, the feet where the idle's stand), the staff and the left palm up on a spring, back to the idle; its script is one tick, so it is seen once a clip can play on past its stance |
+| `quicken` | keyed on the idle | Quickening, its own row | from the idle a dip on bent knees (the head 4 u down, the feet where the idle's stand), the staff and the left palm up on a spring, back to the idle; its script is one tick, so it is seen after it, played on past its stance (`after`, 2026-12-25) |
 | `sword_cut` | the slash, his shield arm keyed | the Sword (the chain's first) | 2026-12-24, on the Soldier from the three cameras at 64 and 20 Hz with sword and shield: the shared `slash` put his right forearm through his shield in the recovery (it plays every blade's and staff's blow, most without a shield, and is not changed); here the shield is carried in the library's own guard and kept clear of the blade and the arm in every frame; a coil to his right hip and a rising cut to his high left |
 | `backcut` | the library's backhand (`Sword_Regular_B` and its recovery) | the Backcut (the second) | the blade drawn across to his left hip in a deep crouch, a backhand out to his right: the chain's only stroke to his right; its sword arm keyed where the library laid the blade through his left shoulder and chest (0.10 to 0.20 s), its shield before him, and its recovery played at twice the library's speed from 0.40 s so that it stands again inside the 281 ms the recovery shows (the library held the crouch to 0.87 s, and the fade to the idle lifted him 18.5 u in 0.12 s) |
 | `mighty` | the smash, his shield arm keyed | Mighty Strike | the blade up behind his head and straight down to the floor before him; the shared smash laid his shield flat across his chin and through his neck and his thigh |

@@ -1340,6 +1340,7 @@ shots 40 11-firebolt          40 frames presented in a row, the first the one in
 wait stance "Sparring Partner" windup   until that body (`front`, `me`, or the nearest of that name) is
                               drawn in that stance (VOCABULARY.md 14's names; `recovery` is `recover`)
 wait status front burn 5      until it has that status (MATRIX.md 8's names); given up on after 5 s
+wait status me haste gone 8   until that status's bit is clear on it (a healer's ward, a burn healed)
 wait bolt                     until an own bolt is drawn in the air (each gives up after 30 s by default)
 press 1 0                     a key of the game put down now and let go after so long, while the script
                               goes on (`press W`: until `release W`); a burst can run during it
@@ -1446,8 +1447,12 @@ the nearest of that name. The line after a wait runs in the frame the wait was m
 is not rested before), so that a press or a burst follows the game's moment at once. A
 wait that gives up says where its body stood (its stance, its statuses, how far) and the
 bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
-bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
-`front` after the one in front).
+health=N bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=...
+health=N 208u`, `front` after the one in front), a body's health where the client knows it
+(the own body's, and the bodies' the wire carries it for: the own party's and the
+creatures'; none for a stranger). `wait status WHO NAME gone [SECS]` (2026-12-25, AP13: the
+two a healer's kit needed, found by the tester who recorded the Elder) waits until the
+status's bit is clear on that body, and gives up as the other waits do.
 
 **No key of the game goes up unread** (2026-12-24): a key a `hold` or a `press` put down is
 let go only once a step of the game has read it (a tick of the zone's prediction, a step

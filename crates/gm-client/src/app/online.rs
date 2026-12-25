@@ -255,6 +255,10 @@ pub(super) struct OwnBlow {
     /// Its striker's hold and the camera's nod made on its word (once a blow: a cleave's
     /// three words nod once).
     pub(super) felt: bool,
+    /// The seconds of the frames that drew the own body in this blow's swing, and whether its
+    /// striker's hold is told (`own_bitten`).
+    pub(super) drawn: f32,
+    pub(super) held: bool,
 }
 
 impl OwnBlow {
@@ -366,6 +370,8 @@ pub(super) fn own_test(
             runs,
             contact: None,
             felt: false,
+            drawn: 0.0,
+            held: false,
         });
     }
     let b = blow.as_mut()?;
@@ -652,6 +658,20 @@ pub(super) fn held_by(
         crate::fx::Said::Healed { .. } => {}
     }
     held
+}
+
+/// Whether the own striker's hold is due on a frame that shows predicted tick `tick` (FEEL.md
+/// 3.6): the client's own test has found the blow's contact on a tick the frame has reached
+/// (`OwnBlow::contact`), and the own swing as drawn has reached its bite, `bite` seconds into
+/// it (`Avatars::bite_secs`; `OwnBlow::drawn`, the seconds of the frames that drew the own
+/// body in its swing, the clock its animator plays the clip by). Once a blow.
+pub(super) fn own_bitten(blow: &mut OwnBlow, tick: u32, bite: f32) -> bool {
+    let Some((found, _)) = blow.contact.filter(|_| !blow.held) else {
+        return false;
+    };
+    let bit = gm_core::sim::tick_delta(tick, found) >= 0 && blow.drawn + 1e-5 >= bite;
+    blow.held |= bit;
+    bit
 }
 
 impl Online {
@@ -948,8 +968,6 @@ struct Predicted {
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
-    /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
-    own_contact: Option<u32>,
 }
 
 /// Where the frame is seen from (`App::seen`): the own hull's drawn origin, the eye over
@@ -1181,7 +1199,7 @@ impl App {
         // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
         self.own_bolts(predicted.dt);
         self.told(&seen);
-        self.own_held(&predicted);
+        self.own_held(frame_dt, &predicted);
         self.script_target(&predicted, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
@@ -1226,6 +1244,7 @@ impl App {
                 stance: e.anim,
                 statuses: e.status,
                 distance: (e.pos - seen.centre).length(),
+                health: e.health,
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -1264,6 +1283,7 @@ impl App {
                 stance: own_anim,
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
+                health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
             }),
             others,
             front,
@@ -2489,7 +2509,6 @@ impl App {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
         let mut no_way = None;
-        let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -2576,13 +2595,11 @@ impl App {
             let (kinds, pack) = (&o.kinds, o.pack.as_ref());
             let unhurt = |id: u32| unhurt_of(kinds, pack, id);
             let size = |id: u32| super::looks::drawn_scale(pack, kinds.get(&id));
-            own_contact = own_contact.or(own_test(
-                c,
-                datagram.view_tick,
-                bsp,
-                &mut o.own_blow,
-                |view| blow_bodies(c, view, unhurt, size),
-            ));
+            // (What it finds is kept in the own blow, `OwnBlow::contact`: `App::own_held`
+            // holds the striker once the frame reaches it and the clip's bite.)
+            own_test(c, datagram.view_tick, bsp, &mut o.own_blow, |view| {
+                blow_bodies(c, view, unhurt, size)
+            });
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
             if c.mover.mv.on_ground {
@@ -2627,7 +2644,6 @@ impl App {
             rpg_bodies,
             scripted,
             dt,
-            own_contact,
         })
     }
 
@@ -2898,6 +2914,14 @@ impl App {
             let mine = about_own(&w, me);
             for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
                 if key == OWN && mine {
+                    continue;
+                }
+                // Another striker is held once its swing bites, at its clip's contact.
+                if key == w.by && w.by != me {
+                    if let Some(a) = self.active.as_mut() {
+                        a.avatars.bite(key, secs);
+                    }
+                    Self::feel_line(frame, format_args!("hold {key} {secs:.4} at its bite"));
                     continue;
                 }
                 // One's own heavy blow, on its word (`OWN_HOLD_ON_TEST`): once a blow, while
@@ -3356,20 +3380,33 @@ impl App {
         own_anim
     }
 
-    /// The own striker's hold (FEEL.md 3.6): on the frame whose ticks found the own blow's
-    /// contact, while the own body is drawn in the swing (a hold never reaches into a
-    /// recovery), its pose and the first person's view model are held for the blow's
-    /// `hit_stop`. Nothing it does reaches the prediction or the frames sent.
-    fn own_held(&mut self, predicted: &Predicted) {
-        if !OWN_HOLD_ON_TEST || predicted.own_contact.is_none() {
+    /// The own striker's hold (FEEL.md 3.6): on the first frame that has reached the tick the
+    /// own test found the blow's contact on and whose own swing as drawn has reached the
+    /// clip's bite (`own_bitten`), while the own body is drawn in the swing (a hold never
+    /// reaches into a recovery), its pose and the first person's view model are held for the
+    /// blow's `hit_stop`. Nothing it does reaches the prediction or the frames sent.
+    fn own_held(&mut self, frame_dt: f32, predicted: &Predicted) {
+        if !OWN_HOLD_ON_TEST {
             return;
         }
         let frame = self.frame_no();
+        let bite = self
+            .active
+            .as_ref()
+            .map_or(0.0, |a| a.avatars.bite_secs(OWN));
         let Some(o) = self.online.as_mut() else {
             return;
         };
         let Some(c) = o.client.as_ref() else { return };
         if own_anim_of(c) != gm_core::sim::anim::SWING {
+            return;
+        }
+        // The own swing's clock as its animator keeps it: this frame's seconds from its first.
+        let bit = o.own_blow.as_mut().is_some_and(|b| {
+            b.drawn += frame_dt.clamp(0.0, 0.25);
+            own_bitten(b, c.tick, bite)
+        });
+        if !bit {
             return;
         }
         let span = o

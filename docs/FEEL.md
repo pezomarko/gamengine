@@ -120,16 +120,25 @@ A picture and a sound belong together when they are made from the same moment. T
    for that long, and a change of stance ends a hold at once, so the next stance begins on
    its own tick (a hold eats drawn motion, never timing; a swing's hold never reaches into
    its recovery). A body is held at most 100 ms in any half second (RA2's G2: holds that
-   would take more are cut). A blow a guard took part of holds its striker alone; the own parry holds
-   the parrier and the striker it turned, 60 ms. **One's own striker holds on the zone's
-   word** (the architect's decision on RA2's O1, 2026-12-25, `OWN_HOLD_ON_TEST` false): a
-   heavy blow of one's own is held, once, when its word is shown, while the own body is drawn
-   in that blow's swing or its recovery (the word comes a round trip after the strike, so its
-   hold falls in the recovery), and the camera's nod comes with it; a light one does not hold.
-   (The client's own test of the blow, which is the zone's geometric test, held with no hit
-   in 8% of the blows on a link of 100 ms and 44% against a body that dodges: the zone refuses
-   a dodged blow after its test.) Everything else that says the blow landed (the number, the
-   spark, the sound, the struck body's hold) waits for the word, as before. In
+   would take more are cut). **A striker is held where its blow bites** (2026-12-25, AP13):
+   its clip's `contact` mark, where the blade passes the reach (MODELS.md 9.1), stretched
+   with the swing's part of the clip over the blow's active ticks; another body's striker's
+   hold is told at the end of the first frame drawn in the swing whose own clock has reached
+   it (the swing's clock begins on the frame whose tick reached the strike, rule 2), or of the
+   word's frame if that is later, and is let go if the swing is drawn no more before it
+   bites; a clip without the mark bites at its strike. The body struck is held on the word's
+   frame, and every confirmation stays on the word. A blow a guard took part of holds its
+   striker alone; the own parry holds the parrier and the striker it turned, 60 ms. **One's
+   own striker holds on the zone's word** (the architect's decision on RA2's O1, 2026-12-25,
+   `OWN_HOLD_ON_TEST` false): a heavy blow of one's own is held, once, when its word is shown,
+   while the own body is drawn in that blow's swing or its recovery (the word comes a round
+   trip after the strike, so its hold falls in the recovery, past its bite), and the camera's
+   nod comes with it; a light one does not hold. (The client's own test of the blow, which is
+   the zone's geometric test, held with no hit in 8% of the blows on a link of 100 ms and 44%
+   against a body that dodges: the zone refuses a dodged blow after its test. The test and the
+   bite of the own swing, `own_bitten`, stay behind the constant.) Everything else that says
+   the blow landed (the number, the spark, the sound, the struck body's hold) waits for the
+   word, as before. In
    the first person the view model is held with the own body. A heavy blow (the row's
    `heavy`, or a wind-up of 250 ms or more in the zone's ticks) and a shove (a knockback of
    200 or more) are told apart by their numbers alone. The body struck **flinches** after its
@@ -225,6 +234,12 @@ that is not marked "by design, because".
   the same made-up blow, and it is heard by `Scene::own` and `Scene::predicted`, against
   the first frame whose predicted tick has reached the blow's `active_from`. Before rule 3
   was kept all 42 failed (9).
+
+  The striker's bite (2026-12-25, AP13): the made-up blow bites four tenths into its active
+  part; in every case of a hit its striker's hold is told on the first frame from the word's
+  whose swing as drawn has reached it, and the own striker's
+  (`the_own_striker_holds_from_its_blow_s_bite`) on the first frame that has reached both its
+  test's contact and its bite, 35 of the 42 after the strike's frame.
 
   `a_hit_is_shown_on_the_drawn_strike_once` (2026-12-24): every case of another body's
   strike, its blow landing on the swing's tick on a body beside it whose health the wire
@@ -922,6 +937,60 @@ that is not marked "by design, because".
   What is left: a hold for the body struck by a blow its striker was never drawn in, and the
   early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
   the body struck alone (`blow_of`), not built.
+- 2026-12-25. Rule 6's bite (package AP13, coder seat; decided by the architect on AP10's
+  report: a third mark of a clip, `contact`, where the blade passes the reach; the striker's
+  hold starts there, the struck body's and every confirmation stay on the word). Built: the
+  mark in `anims.toml` (seconds, refused outside `[strike, rest]`), the set's format 4
+  (`contact u16` after `rest`), `Clip::contact_share`, `anim::bite_secs`, `Animator::bite`;
+  another striker's hold from a word is a bite (`Avatars::bite`). One's own striker holds on
+  the zone's word since RA2's O1 (above), which comes a round trip after the strike, in the
+  recovery, past the bite: an own Downcut (`sword_3`, the Soldier's `cut` clip, no mark)
+  is held 62.5 ms at 64 Hz and 100 ms at 20 Hz from the frame its word is shown, 83 to 133 ms
+  after its drawn strike on the strike test's 40 ms each way (more on a longer link), its
+  recovery's pose. Behind the constant, should the hold go back to the client's test, it
+  waits for the own swing's bite (`OwnBlow::drawn`, `own_bitten`). Decided by the coder, for
+  the architect to confirm:
+  1. **The frame is the one whose swing, as drawn, has reached the contact**, by the
+     animator's clock of the stance, not the first whose render tick has reached the
+     contact's tick. A stance's first frame shows a frame of its motion whatever part of a
+     tick has passed (rule 2), so the drawn clip runs up to a frame ahead of the render
+     tick, and by the render tick the pose held is up to two frames of the clip past the
+     bite. Measured by the strike test on the branch's first version, which held by the
+     render tick: in the far band at 64 Hz, the dagger at 60 frames a second, 6 of each
+     1,092 cases held the clip at its rest (the end of the cut, where the hold no longer
+     reads as a bite); reckoned for the town's Sword (60 ms, one tick of 50 ms at 20 Hz) at
+     30 frames a second with its bite half way through its cut, half its blows would hold
+     the cut's end and a quarter would hold nothing, the recovery drawn first. By the drawn
+     swing the frame is fixed in frames from
+     the strike's: at 64 Hz the made-up blow's bite (a sword of 4 active ticks) comes 0, 1
+     and 3 frames after the strike's frame at 30, 60 and 144 frames a second; at 20 Hz 1, 2
+     and 5. Rejected: the render tick, for the above.
+  2. A swing drawn too briefly to reach its bite (the dagger's three ticks seen as two in the
+     half band at 64 Hz, drawn in one frame at 60 a second: 6 of 252 such cases) holds no
+     striker; before, it held on the strike's frame.
+  3. The striker a parry turned waits for its bite too, when it is drawn in its swing; the
+     parrier is held on the word, as the body struck is.
+  4. (Behind the constant.) In the first person no clip is drawn: the view model's hold and
+     the own jolt would wait for the bite as the own body's (`Avatars::bite_secs` of the
+     frames that drew it last; the swing's first frame when no third-person frame has drawn
+     it lately).
+- 2026-12-25. A clip played on past its stance (AP13; decided by the architect: `after =
+  "CLIP"` on a `[[play]]` row, MODELS.md 9.1): the Sorceress's Quickening (one tick) shows its
+  gesture after its tick, and a release has its follow-through, at the clip's own speed; the
+  stances, their ticks and their clocks are the same frame for frame with it and without it
+  (gm-model's `a_clip_is_played_on_after_its_stance`). Decided by the coder, for the
+  architect to confirm:
+  1. Whole for 60% of what is left of the clip when the stance ends, eased out into the
+     stance's own pose over the rest (the flinch's form); the clips of the Sorceress's kit
+     end within 13 degrees of the idle in every bone (CLIPS-AS-BUILT.md 4), so the ease is
+     the last of that.
+  2. A stance that ended before its clip's strike plays nothing on. Firebolt, the Fireball,
+     the Seal and the Fire Blow are `on_damage`: a hit in the wind-up ends the cast into the
+     idle, and a follow-through there would show a release that never was.
+  3. On the stride's legs while the body covers ground, as under a cast; the crouch and the
+     look over it as over any clip.
+  4. Not built: the riposte after a met parry (a parry is not told to the animator; no
+     stance carries the riposte, CLIPS-AS-BUILT.md 5).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
