@@ -47,14 +47,18 @@ pub struct Bands {
 const SCATTER: f32 = 0.1;
 
 impl Bands {
-    /// A GPU: the model to 150 m and no further than seven of its heights, its crown to
-    /// 600 m (W4 3.4; LOOK.md 16.8 for the heights).
+    /// A GPU: the model to 150 m and no further than seven of its heights (LOOK.md 16.8:
+    /// where a tree and its crown cover the same pixels), its crown to 2.4 km: measured in
+    /// the pair's densest wood, the crown's band costs the integrated GPU a tenth of a
+    /// millisecond more to 2.4 km than to 600 m, and a wood then stands at a kilometre
+    /// without a canopy shell (WORLD.md 8).
     pub const GPU: Bands = Bands {
         model: 4800.0,
-        crown: 19_200.0,
+        crown: 76_800.0,
         heights: 7.0,
     };
-    /// An adapter that is a CPU: 24 m and 96 m.
+    /// An adapter that is a CPU: 24 m and 96 m (twice as far is over its frame's line
+    /// with a tree of two thousand triangles).
     pub const CPU: Bands = Bands {
         model: 768.0,
         crown: 3072.0,
@@ -706,6 +710,13 @@ mod tests {
     use super::*;
     use gm_land::file::Instance as Placed;
 
+    /// The bands the tests reckon with: 150 m and seven heights, 600 m.
+    const BANDS: Bands = Bands {
+        model: 4800.0,
+        crown: 19_200.0,
+        heights: 7.0,
+    };
+
     #[test]
     fn a_tiles_trees_are_kept_by_model_and_by_block() {
         // A tile of 8,192 units at column 1, row -1: sixteen blocks of 2,048. Four trees:
@@ -816,7 +827,7 @@ mod tests {
                 down: 0.0,
                 up: 230.0,
             },
-            change: Bands::GPU.heights * 230.0,
+            change: BANDS.heights * 230.0,
             has_crown,
         }
     }
@@ -827,7 +838,7 @@ mod tests {
         let looked_at = pick(
             &row(327),
             &[shape],
-            &Bands::GPU,
+            &BANDS,
             ([0.0, 0.0], eye, &planes),
             &mut taken,
         );
@@ -879,18 +890,18 @@ mod tests {
         let far: Vec<f32> = grove
             .instances
             .iter()
-            .map(|i| Bands::GPU.change(1610.0, i))
+            .map(|i| BANDS.change(1610.0, i))
             .collect();
         // Seven heights of 230 at scale 2 are 3,220 units: each tree's own change is
         // within a twentieth of that, the same every time it is asked, and they differ.
         assert!(far.iter().all(|d| (3059.0..=3381.0).contains(d)), "{far:?}");
-        assert_eq!(far[7], Bands::GPU.change(1610.0, &grove.instances[7]));
+        assert_eq!(far[7], BANDS.change(1610.0, &grove.instances[7]));
         let (least, most) = far
             .iter()
             .fold((f32::MAX, f32::MIN), |(lo, hi), d| (lo.min(*d), hi.max(*d)));
         assert!(most - least > 250.0, "{least} {most}");
         // A tall tree changes at the band's end and no further.
-        let at_end = Bands::GPU.change(100_000.0, &grove.instances[0]);
+        let at_end = BANDS.change(100_000.0, &grove.instances[0]);
         assert!((4560.0..=5040.0).contains(&at_end), "{at_end}");
     }
 
