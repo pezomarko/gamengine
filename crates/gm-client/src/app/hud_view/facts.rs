@@ -375,7 +375,14 @@ impl HudFacts {
             fresh: o.hud.fresh_cells(),
             tip,
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
-            tracker: tracker_facts(o, pack, stage, goal.as_ref()),
+            tracker: tracker_facts(o, pack, stage, goal.as_ref()).map(|mut t| {
+                // (An ability's picture is asked for by its key, as a cell's is.)
+                if let Some((icon, _, _)) = &mut t.earns {
+                    let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
+                    *icon = icon.take().and_then(own);
+                }
+                t
+            }),
             goal,
             gun: gun_facts(c, seen.scoped),
             commanding: c.mover.commanding(c.tick),
@@ -674,7 +681,9 @@ fn earns(
     } else if stage.opens & opens::SIGNATURE != 0 {
         ("signature", o.worn.essence)
     } else {
-        return Some((None, "item", gives.to_string()));
+        // (Coin, or the way on: no thing with a picture. It had the flask that stands in
+        // for one, under "The way to the Warden".)
+        return Some((None, "", gives.to_string()));
     };
     let cell = cell_name(kind);
     let Some(def) = index.and_then(|i| pack.abilities.get(i as usize)) else {

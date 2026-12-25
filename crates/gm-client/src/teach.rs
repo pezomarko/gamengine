@@ -180,6 +180,8 @@ pub(crate) struct Facts {
     /// The build is still free to change; and my character's window, where it is, is up.
     pub unbound: bool,
     pub sheet: bool,
+    /// Only the Rite is left of the journey, and an altar is near enough to go to.
+    pub altar: bool,
     /// The journey's map opens on its key.
     pub map: bool,
 }
@@ -214,6 +216,8 @@ struct Did {
     tag: Option<(bool, f32)>,
     /// My character's window was opened.
     sheet: bool,
+    /// An altar was asked.
+    asked: bool,
 }
 
 impl Did {
@@ -644,6 +648,14 @@ const LESSONS: &[Lesson] = &[
         |_, d, _| d.sheet,
         |_, _| Rows::of(W::TeachBuildText).touch(W::TeachBuildTextTouch),
     ),
+    // (Before the prompt, which is only there once one stands at it: what the thing is, and
+    // that it does nothing by itself. The card has the rest.)
+    Lesson::new(
+        "altar",
+        |f, d, up| f.altar && calm(d, up),
+        |_, d, up| d.asked || up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachAltarText).touch(W::TeachAltarTextTouch),
+    ),
     Lesson::new(
         "journey_map",
         |f, d, up| f.map && f.opened && calm(d, up),
@@ -684,6 +696,11 @@ impl Lessons {
     /// The key was pressed at a shrine.
     pub(crate) fn washed(&mut self) {
         self.did.washed = true;
+    }
+
+    /// An altar was asked what it does.
+    pub(crate) fn asked(&mut self) {
+        self.did.asked = true;
     }
 
     /// The number of the own blow says "Weak!" (`strong`) or "Resisted". (The lesson that

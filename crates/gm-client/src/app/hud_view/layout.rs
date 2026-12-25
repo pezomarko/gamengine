@@ -14,7 +14,7 @@ const ITEM_GAP: f32 = 10.0;
 pub(crate) const NARROW_DOTS: f32 = 760.0;
 /// The log beside the bar is no narrower than this many dots: a line of it is then some 25
 /// characters.
-const CHAT_LEAST: f32 = 150.0;
+pub(crate) const CHAT_LEAST: f32 = 150.0;
 /// The player's plate.
 const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;

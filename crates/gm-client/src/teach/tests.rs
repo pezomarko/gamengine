@@ -62,6 +62,7 @@ fn quiet() -> Facts {
         opened: false,
         unbound: true,
         sheet: false,
+        altar: false,
         map: false,
     }
 }
@@ -211,6 +212,7 @@ const TRIGGERS: &[Trigger] = &[
         },
     ),
     ("build", |f| f.opened = true, |p| p.facts.sheet = true),
+    ("altar", |f| f.altar = true, |p| p.lessons.asked()),
     (
         "next_target",
         |f| {

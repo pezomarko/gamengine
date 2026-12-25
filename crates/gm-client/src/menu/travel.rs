@@ -315,6 +315,9 @@ impl Travel {
         }
         if let Some((words, ink)) = self.status(shut.as_ref()) {
             para(ui, Style::Small, ink, (inner.x, y, inner.w), &words);
+        } else if picked.is_none() && !self.zones.is_empty() {
+            let pick = w(W::UiTravelPick);
+            para(ui, Style::Text, Ink::Dim, (inner.x, y, inner.w), pick);
         }
         let close_words = if self.at_sign {
             W::UiTravelClose
@@ -422,7 +425,12 @@ fn row<C: Canvas>(
         let side = side * s;
         let (mx, my) = (at.x + (26.0 * s - side) * 0.5, at.y + 6.0 * s);
         ui.canvas.layer(ui::LAYER_INK);
-        ui.canvas.image(mx.round(), my, side, side, piece, [1.0; 4]);
+        // (The mark is white in the atlas: on paper it takes the paper's ink.)
+        let tint = match piece {
+            "mark_here" => ui::ink_of(Ink::Bone, ui::Ground::Paper),
+            _ => [1.0; 4],
+        };
+        ui.canvas.image(mx.round(), my, side, side, piece, tint);
     }
     ui.text(
         Style::Head,

@@ -450,6 +450,8 @@ pub struct Ui<'a, C: Canvas> {
     tip: Option<(Rect, Side, TipLines)>,
     /// What is drawn is cut to this and the pointer counts only inside it (`Ui::clipped`).
     clip: Option<Rect>,
+    /// The windows the frame drew, and all of it where a card dimmed it (`Ui::free_of`).
+    windows: Vec<Rect>,
     /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
     /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
     pub touch: bool,
@@ -541,6 +543,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             faces: Vec::new(),
             tip: None,
             clip: None,
+            windows: Vec::new(),
             touch: false,
         }
     }
@@ -732,6 +735,28 @@ impl<'a, C: Canvas> Ui<'a, C> {
         draw(self);
         self.clip = was;
         self.canvas.clip(was);
+    }
+
+    /// What the windows drawn so far leave of `room`: all of it; what is under their foot
+    /// or left of them, the larger of the two; `None` where neither is `least` wide and
+    /// high. (The frame's layers are one, all plates and then all ink: words under a window
+    /// would be read through its plate.)
+    pub fn free_of_windows(&self, room: Rect, least: (f32, f32)) -> Option<Rect> {
+        let gap = 4.0 * self.scale;
+        let mut left = room;
+        for window in &self.windows {
+            if window.meet(left).is_none() {
+                continue;
+            }
+            let top = (window.y + window.h + gap).max(left.y);
+            let under = Rect::new(left.x, top, left.w, left.y + left.h - top);
+            let beside = Rect::new(left.x, left.y, window.x - gap - left.x, left.h);
+            left = [under, beside]
+                .into_iter()
+                .filter(|r| r.w >= least.0 && r.h >= least.1)
+                .max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)))?;
+        }
+        Some(left)
     }
 
     /// Make room for a window of `need_w` by `need_h` dots: the frame's scale steps down

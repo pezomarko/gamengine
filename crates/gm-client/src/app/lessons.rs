@@ -7,7 +7,8 @@ use gm_net::control::MomentKind;
 const KIT: &str = "kit";
 /// How far a creature is one that may matter, in the engine's units (25 m).
 const SIGHT: f32 = 800.0;
-/// A shrine this near is one to go to, in the engine's units (30 m): the room's own.
+/// A shrine or an altar this near is one to go to, in the engine's units (30 m): the
+/// room's own.
 const SHRINE_NEAR: f32 = 960.0;
 /// Blows were traded this lately: a fight is on.
 const FIGHT_SECS: f32 = 4.0;
@@ -137,6 +138,14 @@ impl App {
         let journey = o.hud.journey.as_ref();
         let struck = |j: &gm_net::control::Journey| j.has(gm_net::control::ARRIVAL);
         let fingers = self.pointer.fingers.seen;
+        let by = |points: &[Vec3]| {
+            let far = |at: &Vec3| (*at - c.mover.mv.origin).length();
+            points.iter().any(|at| far(at) <= SHRINE_NEAR)
+        };
+        let rite_left = |j: &gm_net::control::Journey| {
+            let next = pack.current_stage(&j.passed);
+            !j.bound && next.is_some_and(|(_, s)| s.trial == gm_net::control::RITE)
+        };
         Some(Facts {
             time: self.clock.started.elapsed().as_secs_f32(),
             style,
@@ -171,10 +180,7 @@ impl App {
             reloading: c.mover.reloading(c.tick),
             target: self.rpg.target.filter(|_| style == Mode::Rpg),
             harm: harm(c),
-            shrine: self
-                .shrines
-                .iter()
-                .any(|at| (*at - c.mover.mv.origin).length() <= SHRINE_NEAR),
+            shrine: by(&self.shrines),
             squad: o.squad.len(),
             goal: goal.and_then(|(_, far)| far),
             opened: journey.is_some_and(|j| {
@@ -183,6 +189,7 @@ impl App {
             }),
             unbound: journey.is_some_and(|j| !j.bound),
             sheet: self.screens.character_page.is_some(),
+            altar: by(&self.altars) && journey.is_some_and(rite_left),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
         })
     }

@@ -74,7 +74,7 @@ pub(super) fn hud_target<C: HudCanvas>(
     let (face, x, right) = target_words(t, layout);
     if face {
         let at = Rect::new(plate.x + 5.0 * s, plate.y + 5.0 * s, FACE * s, FACE * s);
-        portrait(ui, at, t.portrait.as_deref(), t.side);
+        portrait(ui, at, t.portrait.as_deref(), &t.name, t.side);
     }
     let mut y = plate.y + 5.0 * s;
     // The name, and the numbers after it on the plate: never on the fill.
@@ -87,11 +87,9 @@ pub(super) fn hud_target<C: HudCanvas>(
     let nw = numbers
         .as_ref()
         .map_or(0.0, |n| ui.measure(Style::Small, n) + 6.0 * s);
-    let style = [Style::Head, Style::Text, Style::Small]
-        .into_iter()
-        .find(|style| ui.measure(*style, &t.name) <= right - x - nw)
-        .unwrap_or(Style::Small);
-    text_mid(ui, style, Ink::Bone, x, (y, 16.0 * s), &t.name);
+    let styles = [Style::Head, Style::Text, Style::Small];
+    let (style, name) = name_in(ui, &styles, right - x - nw, &t.name);
+    text_mid(ui, style, Ink::Bone, x, (y, 16.0 * s), &name);
     if let Some(numbers) = &numbers {
         let tw = ui.measure(Style::Small, numbers);
         text_mid(

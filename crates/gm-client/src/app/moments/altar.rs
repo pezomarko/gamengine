@@ -26,6 +26,7 @@ impl App {
         if let Some(o) = &mut self.online {
             o.net.send_control(FromClient::Altar);
         }
+        self.screens.lessons.asked();
     }
 
     /// The card's gold button: the rite is performed, or refused (`FromZone::Rite`).

@@ -30,12 +30,31 @@ pub(super) fn text_mid<C: ui::Canvas>(
     ui.text(style, ink, x, ty, text)
 }
 
+/// A name in the largest of three styles it fits `room` in, whole; one that is too long for
+/// small print too (24 letters beside a mark or a state) ends in dots there, clear of what
+/// stands after it.
+pub(super) fn name_in<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    styles: &[Style],
+    room: f32,
+    name: &str,
+) -> (Style, String) {
+    let fits = |style: Style, text: &str| ui.measure(style, text) <= room;
+    if let Some(style) = styles.iter().copied().find(|style| fits(*style, name)) {
+        return (style, name.to_string());
+    }
+    let mut cut = name.to_string();
+    while cut.pop().is_some() && !fits(Style::Small, &format!("{}...", cut.trim_end())) {}
+    (Style::Small, format!("{}...", cut.trim_end()))
+}
+
 /// A face in its frame, red round a foe's and bronze round anybody else's: the portrait
-/// where the bundle has it, the frame alone where not.
+/// where the bundle has it, the first letter of the name where not (`Ui::portrait`).
 pub(super) fn portrait<C: ui::Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
     key: Option<&str>,
+    name: &str,
     side: BodySide,
 ) {
     let s = ui.scale;
@@ -46,9 +65,12 @@ pub(super) fn portrait<C: ui::Canvas>(
     if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
         ui.canvas.rect(r.x, r.y, r.w, r.h, ui::WELL);
     }
-    if let Some(key) = key {
-        ui.canvas
-            .icon(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, key, [1.0; 4]);
+    let inside = r.inset(3.0 * s);
+    let drawn = key.is_some_and(|key| ui.canvas.icon(inside.x, inside.y, inside.w, key, [1.0; 4]));
+    if !drawn {
+        let initial: String = name.chars().take(1).collect();
+        let x = r.x + (r.w - ui.measure(Style::Head, &initial)) * 0.5;
+        text_mid(ui, Style::Head, Ink::Dim, x.round(), (r.y, r.h), &initial);
     }
 }
 
@@ -66,7 +88,7 @@ pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: 
         side,
         side,
     );
-    portrait(ui, at, own.portrait.as_deref(), BodySide::Friend);
+    portrait(ui, at, own.portrait.as_deref(), &own.name, BodySide::Friend);
     let col = Rect::new(
         at.x + side + 6.0 * s,
         r.y + 5.0 * s,
@@ -133,11 +155,9 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
         ui.measure(Style::Small, mark) + 8.0 * s
     };
     let room = row.w - mark_w - if mark.is_empty() { 0.0 } else { 4.0 * s };
-    let style = [Style::Head, Style::Text, Style::Small]
-        .into_iter()
-        .find(|style| ui.measure(*style, &own.name) <= room)
-        .unwrap_or(Style::Small);
-    let nw = text_mid(ui, style, Ink::Bone, row.x, (row.y, row.h), &own.name);
+    let styles = [Style::Head, Style::Text, Style::Small];
+    let (style, name) = name_in(ui, &styles, room, &own.name);
+    let nw = text_mid(ui, style, Ink::Bone, row.x, (row.y, row.h), &name);
     if !own.body.is_empty() && nw + 4.0 * s + ui.measure(Style::Small, &own.body) <= room {
         // On the name's own line: the two stand on one foot.
         let foot = row.y + ((row.h + ascent(ui, style)) * 0.5).round();
@@ -178,10 +198,12 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
     }
 }
 
-/// How high a row of the squad's plate is, in dots: one line and the bar in a narrow
-/// frame, else two lines beside the face (a finger's small print is taller).
-fn mate_row_dots(layout: &HudPlaces) -> f32 {
+/// How high somebody's row of the squad's plate is, in dots: one line and the bar in a
+/// narrow frame, the line alone for one whose health the wire does not have (the party's);
+/// else two lines beside the face (a finger's small print is taller).
+fn mate_row_dots(mate: &MateFacts, layout: &HudPlaces) -> f32 {
     match (layout.narrow, layout.touch) {
+        (true, _) if mate.health.is_none() => 15.0,
         (true, _) => 23.0,
         (false, false) => 30.0,
         (false, true) => 34.0,
@@ -189,30 +211,28 @@ fn mate_row_dots(layout: &HudPlaces) -> f32 {
 }
 
 /// The squad's plate this frame, under the own one; none with nobody in it.
-pub(super) fn squad_plate(rows: usize, layout: &HudPlaces) -> Option<Rect> {
-    let h = (mate_row_dots(layout) * rows as f32 + 8.0) * layout.scale;
-    (rows > 0).then(|| Rect::new(layout.squad.x, layout.squad.y, layout.squad.w, h))
+pub(super) fn squad_plate(mates: &[MateFacts], layout: &HudPlaces) -> Option<Rect> {
+    let rows: f32 = mates.iter().map(|m| mate_row_dots(m, layout)).sum();
+    let h = (rows + 8.0) * layout.scale;
+    (!mates.is_empty()).then(|| Rect::new(layout.squad.x, layout.squad.y, layout.squad.w, h))
 }
 
 /// The squad and the party, under the own plate (LOOK.md 3.1): a row each in words, its
 /// name and what it is, what it does now, and its health as a thin bar where the wire has
 /// it. No digit stands before a name: a number there read as a key.
 pub(super) fn hud_squad<C: HudCanvas>(ui: &mut Ui<'_, C>, mates: &[MateFacts], layout: &HudPlaces) {
-    let Some(plate) = squad_plate(mates.len(), layout) else {
+    let Some(plate) = squad_plate(mates, layout) else {
         return;
     };
     let s = ui.scale;
     let faces = !layout.narrow;
-    let row_h = mate_row_dots(layout) * s;
     ui.plate(plate);
-    for (i, mate) in mates.iter().enumerate() {
-        let row = Rect::new(
-            plate.x + 5.0 * s,
-            plate.y + 4.0 * s + i as f32 * row_h,
-            plate.w - 12.0 * s,
-            row_h,
-        );
+    let mut y = plate.y + 4.0 * s;
+    for mate in mates {
+        let row_h = mate_row_dots(mate, layout) * s;
+        let row = Rect::new(plate.x + 5.0 * s, y, plate.w - 12.0 * s, row_h);
         mate_row(ui, mate, row, faces);
+        y += row_h;
     }
 }
 
@@ -222,7 +242,8 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     if faces {
         let side = 28.0 * s;
         let at = Rect::new(x, row.y + ((row.h - side) * 0.5).round(), side, side);
-        portrait(ui, at, mate.portrait.as_deref(), BodySide::Friend);
+        let face = mate.portrait.as_deref();
+        portrait(ui, at, face, &mate.name, BodySide::Friend);
         x += side + 4.0 * s;
     }
     let right = row.x + row.w;
@@ -234,7 +255,12 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     // Beside a face there is the height for two lines: what it does stands under the name
     // and has the row's width. Without one it is at the row's end.
     let sw = ui.measure(Style::Small, state);
-    let words_h = row.h - 9.0 * s;
+    let bar = if faces || mate.health.is_some() {
+        9.0
+    } else {
+        1.0
+    };
+    let words_h = row.h - bar * s;
     let line = (words_h * 0.52).round();
     let (name_h, room) = match faces {
         true => (line, right - x),
@@ -246,17 +272,13 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
         false => (right - sw, name_at),
     };
     // The name whole, in the text face where it fits there and in small print where not.
-    let style = if ui.measure(Style::Text, &mate.name) <= room {
-        Style::Text
-    } else {
-        Style::Small
-    };
+    let (style, name) = name_in(ui, &[Style::Text, Style::Small], room, &mate.name);
     let name_ink = if mate.state == MateState::Down {
         Ink::Dim
     } else {
         Ink::Bone
     };
-    let nw = text_mid(ui, style, name_ink, x, name_at, &mate.name);
+    let nw = text_mid(ui, style, name_ink, x, name_at, &name);
     if !mate.role.is_empty() && nw + 4.0 * s + ui.measure(Style::Small, &mate.role) <= room {
         text_mid(
             ui,

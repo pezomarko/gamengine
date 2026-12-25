@@ -103,7 +103,7 @@ pub(super) fn plates<C: HudCanvas>(
         return still;
     }
     out.push(layout.own);
-    out.extend(squad_plate(facts.squad.len(), layout));
+    out.extend(squad_plate(&facts.squad, layout));
     if let Some(t) = &facts.target {
         still.target = target_plate(ui, t, layout);
         out.push(still.target);
