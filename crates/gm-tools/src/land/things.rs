@@ -41,6 +41,8 @@ pub struct Things {
     pub instances: Vec<Instance>,
     /// The models the instances index.
     pub models: Vec<String>,
+    /// What the builder measured, to be said (the first build's barriers).
+    pub notes: Vec<String>,
 }
 
 /// A barrier's rule (the architect's, 2026-12-24; docs/WORLD.md 15): its top at least 96
@@ -86,17 +88,17 @@ impl Paints {
 }
 
 /// One row of a designer's table, by its columns.
-struct Row(BTreeMap<String, String>);
+pub struct Row(BTreeMap<String, String>);
 
 impl Row {
-    fn get(&self, k: &str) -> Result<&str> {
+    pub fn get(&self, k: &str) -> Result<&str> {
         self.0
             .get(k)
             .map(String::as_str)
             .ok_or_else(|| anyhow!("no column {k}"))
     }
 
-    fn num(&self, k: &str) -> Result<f64> {
+    pub fn num(&self, k: &str) -> Result<f64> {
         self.get(k)?
             .trim()
             .parse::<f64>()
@@ -106,7 +108,12 @@ impl Row {
 
 /// A table of the designer's: comma-separated, a header row, no quoted commas.
 fn table(inp: &Inputs, name: &str) -> Result<Vec<Row>> {
-    let path = inp.dir.join(name);
+    table_in(&inp.dir, name)
+}
+
+/// A table of the designer's in a directory.
+pub fn table_in(dir: &std::path::Path, name: &str) -> Result<Vec<Row>> {
+    let path = dir.join(name);
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let mut lines = text.lines();

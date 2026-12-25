@@ -12,6 +12,7 @@
 pub mod ground;
 pub mod kinds;
 pub mod lines;
+pub mod things;
 pub mod water;
 
 #[cfg(test)]
@@ -170,4 +171,80 @@ pub fn air(v: &Valley) -> Result<Vec<(String, String)>> {
     }
     air.sort();
     Ok(air)
+}
+
+/// A piece of the valley (W10 5.2): its name, its origin in the land (units) and its bounds
+/// about it, as the header of its table (`church.csv`, `cloister.csv`, `smithy.csv`) gives
+/// them: "Origin at land (X, Y, Z) u" and "Bounds x A..B, y C..D, z E..F".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PieceAt {
+    pub name: String,
+    pub offset: [i32; 3],
+    pub mins: [i32; 3],
+    pub maxs: [i32; 3],
+}
+
+/// The three pieces' places, from their tables' headers.
+pub fn piece_places(v: &Valley) -> Result<Vec<PieceAt>> {
+    let mut out = Vec::new();
+    for name in ["church", "cloister", "smithy"] {
+        let path = v.dir.join(format!("{name}.csv"));
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let head = text.lines().next().unwrap_or_default();
+        let after = |key: &str| {
+            head.find(key)
+                .map(|k| &head[k + key.len()..])
+                .ok_or_else(|| anyhow!("{name}.csv's header has no {key:?}"))
+        };
+        let nums = |s: &str, n: usize| -> Result<Vec<i32>> {
+            let v: Vec<i32> = s
+                .split(|c: char| !(c.is_ascii_digit() || c == '-'))
+                .filter(|t| !t.is_empty() && *t != "-")
+                .take(n)
+                .map(|t| t.parse::<i32>())
+                .collect::<Result<_, _>>()
+                .with_context(|| format!("{name}.csv's header"))?;
+            if v.len() < n {
+                return Err(anyhow!("{name}.csv's header: {n} numbers wanted"));
+            }
+            Ok(v)
+        };
+        let o = nums(after("Origin at land (")?, 3)?;
+        let b = nums(after("Bounds x ")?, 6)?;
+        out.push(PieceAt {
+            name: name.to_string(),
+            offset: [o[0], o[1], o[2]],
+            mins: [b[0], b[2], b[4]],
+            maxs: [b[1], b[3], b[5]],
+        });
+    }
+    Ok(out)
+}
+
+/// The valley's pieces whose maps are built (`maps/<name>.bsp` and `.lit`): the land holes
+/// the cells under each and carries its record; a piece whose map is not built yet leaves the
+/// land whole, its pad level ground (W10 2.9).
+pub fn pieces(v: &Valley, maps: &Path) -> Result<Vec<gm_land::land::PieceSource>> {
+    let mut out = Vec::new();
+    for p in piece_places(v)? {
+        let bsp = maps.join(format!("{}.bsp", p.name));
+        if !bsp.exists() {
+            continue;
+        }
+        let lit = maps.join(format!("{}.lit", p.name));
+        out.push(gm_land::land::PieceSource {
+            name: p.name.clone(),
+            offset: p.offset,
+            mins: p.mins,
+            maxs: p.maxs,
+            bsp: std::fs::read(&bsp).with_context(|| format!("reading {}", bsp.display()))?,
+            lit: if lit.exists() {
+                Some(std::fs::read(&lit).with_context(|| format!("reading {}", lit.display()))?)
+            } else {
+                None
+            },
+        });
+    }
+    Ok(out)
 }

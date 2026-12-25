@@ -324,3 +324,51 @@ fn the_valley_s_water_stands_on_its_level_s_contour() {
         assert!(keys.contains(&k), "no {k}");
     }
 }
+
+#[test]
+fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
+    // W10 5.2: the church, the cloister and the smithy at their origins, bounds on the land's
+    // 128 u grid; until a piece's map is built the land is whole there, its pad level ground
+    // at the piece's floor.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let ps = super::piece_places(v).unwrap();
+    let names: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["church", "cloister", "smithy"]);
+    assert_eq!(ps[0].offset, [102912, 115008, 9408]);
+    assert_eq!(
+        (ps[0].mins, ps[0].maxs),
+        ([-128, -704, -128], [2816, 704, 704])
+    );
+    assert_eq!(ps[1].offset, [96000, 115712, 9440]);
+    assert_eq!(ps[2].offset, [75904, 74752, 6480]);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    for p in &ps {
+        for k in 0..2 {
+            assert_eq!((p.offset[k] + p.mins[k]) % 128, 0, "{}", p.name);
+            assert_eq!((p.offset[k] + p.maxs[k]) % 128, 0, "{}", p.name);
+        }
+        let built = b.source.pieces.iter().any(|q| q.name == p.name);
+        let (x0, x1) = (p.offset[0] + p.mins[0], p.offset[0] + p.maxs[0]);
+        let (y0, y1) = (p.offset[1] + p.mins[1], p.offset[1] + p.maxs[1]);
+        let mut x = x0;
+        while x <= x1 {
+            let mut y = y0;
+            while y <= y1 {
+                let g = surf.quarters(f64::from(x) / 32.0, f64::from(y) / 32.0) / 4.0;
+                assert!(
+                    (g - f64::from(p.offset[2])).abs() < 0.5,
+                    "{}'s pad at ({x}, {y}) u is at {g} u, its floor {}",
+                    p.name,
+                    p.offset[2]
+                );
+                y += 128;
+            }
+            x += 128;
+        }
+        println!(
+            "{}: its pad level at {} u; its map built: {built}",
+            p.name, p.offset[2]
+        );
+    }
+}

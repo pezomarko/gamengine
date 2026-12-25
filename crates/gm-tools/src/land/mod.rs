@@ -171,6 +171,9 @@ pub fn run(cmd: LandCmd) -> Result<()> {
                 built.heights.half.len(),
                 t0.elapsed().as_secs_f64()
             );
+            for n in &built.things.notes {
+                println!("land build {name}: {n}");
+            }
             if let Some(out) = out {
                 for (path, b) in &files {
                     let full = out.join(path);
@@ -347,7 +350,10 @@ fn assemble(
     let side = (sheet.tile * 32.0).round() as u32;
     let spacing = (sheet.step * 32.0).round() as u32;
     let per = sheet.per_tile();
-    let gate = north_gate(maps)?;
+    let mut pieces = vec![north_gate(maps)?];
+    if let Some(v) = &valley {
+        pieces.extend(valley::pieces(v, maps)?);
+    }
     let mut tiles = Vec::new();
     for at in heights::tiles(&sheet) {
         let (i0, j0) = heights::tile_nodes(&sheet, at);
@@ -359,7 +365,9 @@ fn assemble(
         }
         let mut tile = Tile::new(at, side, spacing, &quarters)
             .with_context(|| format!("the tile at column {}, row {}", at[0], at[1]))?;
-        hole_under(&mut tile, &gate);
+        for p in &pieces {
+            hole_under(&mut tile, p);
+        }
         let mut cells = Vec::with_capacity(per * per);
         for j in j0..j0 + per {
             for i in i0..i0 + per {
@@ -400,6 +408,7 @@ fn assemble(
         for s in valley::water::sills(v, vg, &b.surf)? {
             b.put("weir", s, "bo_stone", "bo_stone")?;
         }
+        valley_things(&mut b, v, &heights).context("what stands on the valley")?;
     }
     let things = b.out;
     let mut palette: Vec<Paint> = inputs
@@ -434,7 +443,7 @@ fn assemble(
         },
         places: places_text(&places)?,
         palette,
-        pieces: vec![gate],
+        pieces,
     };
     Ok(Built {
         inputs,
@@ -446,6 +455,89 @@ fn assemble(
         places,
         source,
     })
+}
+
+/// What stands on the valley (W10 4, 5): `boxes.csv`'s rows, the closing barriers by the
+/// barrier's rule over the ground as built and the tops of the solids near them that a body
+/// gets onto (the pair's and the valley's), as the generator's floor (docs/WORLD.md 16).
+fn valley_things(b: &mut Builder, v: &valley::Valley, heights: &Heights) -> Result<()> {
+    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
+    let rule = Rule::of(v)?;
+    let sheet = b.g.sheet;
+    let table = solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
+    let barriers: Vec<Footprint> = table
+        .iter()
+        .filter(|(m, _)| m.closing)
+        .map(|(_, fp)| *fp)
+        .collect();
+    let reach = rule.reach_m + 2.0;
+    let near = |s: &Stand| {
+        barriers
+            .iter()
+            .any(|fp| fp.dist(s.fp.c[0], s.fp.c[1]) <= reach + s.fp.hl.hypot(s.fp.hw))
+    };
+    let mut stands: Vec<Stand> = b
+        .out
+        .solids
+        .iter()
+        .map(|p| Stand::of(&p.solid))
+        .filter(near)
+        .collect();
+    stands.extend(
+        table
+            .iter()
+            .filter(|(m, _)| !m.closing)
+            .map(|(m, _)| Stand::of(&m.solid))
+            .filter(near),
+    );
+    let plat = platforms(&sheet, heights, &rule, &stands);
+    let tops: Vec<(Footprint, f64)> = stands
+        .iter()
+        .zip(&plat)
+        .filter_map(|(s, p)| p.map(|t| (s.fp, t)))
+        .collect();
+    let surf = &b.surf;
+    let adjust = |r: &things::Row, fp: Footprint, z0: f64, z1: f64| -> Result<(f64, f64)> {
+        let top = closing_top(&sheet, heights, &rule, &fp, z1, &tops);
+        let foot = if r.get("part")? == "beam over the opening" {
+            z0
+        } else {
+            let yaw = fp.sin.atan2(fp.cos);
+            let (lo, _) = surf.under(fp.c[0], fp.c[1], 2.0 * fp.hl, 2.0 * fp.hw, yaw);
+            z0.min((lo / 4.0).floor() - 32.0)
+        };
+        Ok((foot, top))
+    };
+    let ruled = solids(v, &adjust)?;
+    let (mut raised, mut most) = (Vec::new(), 0.0f64);
+    for ((m, fp), (t, _)) in ruled.iter().zip(&table) {
+        let (a, b) = (
+            f64::from(m.solid.at[2]) + f64::from(m.solid.top) / 4.0,
+            f64::from(t.solid.at[2]) + f64::from(t.solid.top) / 4.0,
+        );
+        if a > b {
+            raised.push(format!(
+                "{} at ({:.0}, {:.0} m) by {:.0} u",
+                m.kind,
+                fp.c[0],
+                fp.c[1],
+                a - b
+            ));
+            most = most.max(a - b);
+        }
+    }
+    let n_tops = tops.len();
+    for (m, _) in ruled {
+        b.put(m.kind, m.solid, &m.walls, &m.roof)?;
+    }
+    b.out.notes.push(format!(
+        "the valley's closing barriers: {} solids, {} raised over the table by the rule \
+         (the most {most:.0} u: {}); {n_tops} tops near them a body gets onto",
+        barriers.len(),
+        raised.len(),
+        raised.join(", ")
+    ));
+    Ok(())
 }
 
 /// The tiles of the pair (W5 1.2): those that touch Quarry Hills or the City, as the
