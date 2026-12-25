@@ -210,9 +210,24 @@ files it was cut from). Its twenty notes are cut from 40 files of three librarie
 *Versilian Community Sample Library* (CC0 1.0), 19 long tones of *VocalSet* (CC BY 4.0: the
 four choir notes, credited in `assets/content/LICENSES.md`). The composer's scripts that cut
 it are kept in `scripts/music/` as the record of how (as they ran on 2026-12-24: Python with
-numpy, scipy and the WORLD vocoder, the libraries in a cache of that machine). It is not
-rebuilt in the fast lane (the libraries are not fetched there); its hash is checked there
-(13.2). A new bank is a new pin, built by those scripts, and its own commit.
+numpy, scipy, soundfile and the WORLD vocoder, `pyworld`). It is not rebuilt in the fast lane
+(the libraries are not fetched there); its hash is checked there (13.2). A new bank is a new
+pin, built by those scripts, and its own commit.
+
+**Rebuilt on another machine** (since 2026-12-25): the scripts read the libraries from a cache
+outside the repository, the directory `GM_MUSIC_CACHE` names (by default
+`~/.cache/gamengine/music`). It holds `instruments/VSCO-2-CE`, `instruments/VCSL` and
+`instruments/VocalSet`, each the library as its address in `assets/music/sources.toml` gives
+it (the files at the paths `assets/music/SOURCES.sha256` lists, under `instruments/`), and the
+scripts' own tables in `analysis/`: the choir's, `analysis/choir_zones.json`, is the copy kept
+beside the scripts (`scripts/music/choir_zones.json`, as `choirbuild.py` writes it from
+VocalSet's long tones; without it the sampler has no choir), and the zones' pitches are
+measured and written there on the first run. `python -I
+scripts/music/bank.py build --out DIR` cuts the bank into `DIR` (its `music.gmb`, `bank.toml`
+and `SOURCES.sha256` are the three files committed here); `verify --out DIR` checks the
+libraries and a fresh cut against `DIR`. The same libraries give the same bytes: on
+2026-12-25 a fresh cut with the cache named by the variable and by its default was
+`music.gmb` to the byte (the package's log).
 
 ## 5. How a note is played
 
