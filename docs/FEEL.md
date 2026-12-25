@@ -942,9 +942,14 @@ that is not marked "by design, because".
   hold starts there, the struck body's and every confirmation stay on the word). Built: the
   mark in `anims.toml` (seconds, refused outside `[strike, rest]`), the set's format 4
   (`contact u16` after `rest`), `Clip::contact_share`, `anim::bite_secs`, `Animator::bite`;
-  another striker's hold from a word is a bite (`Avatars::bite`), the own striker's waits for
-  its drawn swing's clock (`OwnBlow::drawn`, `own_bitten`), and the own heavy blow's camera
-  jolt comes with that hold, as before. Decided by the coder, for the architect to confirm:
+  another striker's hold from a word is a bite (`Avatars::bite`). One's own striker holds on
+  the zone's word since RA2's O1 (above), which comes a round trip after the strike, in the
+  recovery, past the bite: an own Downcut (`sword_3`, the Soldier's `cut` clip, no mark)
+  is held 62.5 ms at 64 Hz and 100 ms at 20 Hz from the frame its word is shown, 83 to 133 ms
+  after its drawn strike on the strike test's 40 ms each way (more on a longer link), its
+  recovery's pose. Behind the constant, should the hold go back to the client's test, it
+  waits for the own swing's bite (`OwnBlow::drawn`, `own_bitten`). Decided by the coder, for
+  the architect to confirm:
   1. **The frame is the one whose swing, as drawn, has reached the contact**, by the
      animator's clock of the stance, not the first whose render tick has reached the
      contact's tick. A stance's first frame shows a frame of its motion whatever part of a
@@ -965,9 +970,10 @@ that is not marked "by design, because".
      striker; before, it held on the strike's frame.
   3. The striker a parry turned waits for its bite too, when it is drawn in its swing; the
      parrier is held on the word, as the body struck is.
-  4. In the first person no clip is drawn: the view model's hold and the own jolt wait for
-     the bite as the own body's would (`Avatars::bite_secs` of the frames that drew it last;
-     the swing's first frame when no third-person frame has drawn it lately).
+  4. (Behind the constant.) In the first person no clip is drawn: the view model's hold and
+     the own jolt would wait for the bite as the own body's (`Avatars::bite_secs` of the
+     frames that drew it last; the swing's first frame when no third-person frame has drawn
+     it lately).
 - 2026-12-25. A clip played on past its stance (AP13; decided by the architect: `after =
   "CLIP"` on a `[[play]]` row, MODELS.md 9.1): the Sorceress's Quickening (one tick) shows its
   gesture after its tick, and a release has its follow-through, at the clip's own speed; the
