@@ -666,6 +666,12 @@ fn element_words<C: Canvas>(
         (Ink::Bone, Some(strong.as_str())),
     ] {
         let Some(said) = said else { continue };
+        // (Under fingers the lines wrap: what the box has no room for is left out, and the
+        // last is what its spells do to others.)
+        let lines = ui::wrap_measured(said, room.w, |t| ui.measure(Style::Small, t)).len();
+        if y + lines as f32 * line > inner.y + inner.h + 3.0 * s {
+            break;
+        }
         let at = Rect::new(room.x, y, room.w, 0.0);
         y += ui.words(Style::Small, ink, at, said);
     }
@@ -725,11 +731,15 @@ fn style<C: Canvas>(
     );
     if !v.bound() {
         let at = Rect::new(rest.x, rest.y + used, rest.w, 0.0);
-        let note = match ui.touch {
+        let note = w(match ui.touch {
             true => W::UiMeStyleNoteTouch,
             false => W::UiMeStyleNote,
-        };
-        ui.words(Style::Small, Ink::Dim, at, w(note));
+        });
+        // (Not over the pools' row, which a phone's lines reach.)
+        let lines = ui::wrap_measured(note, rest.w, |t| ui.measure(Style::Small, t)).len();
+        if used + lines as f32 * ui.line_of(Style::Small) <= rest.h + 3.0 * s {
+            ui.words(Style::Small, Ink::Dim, at, note);
+        }
     }
     to
 }
