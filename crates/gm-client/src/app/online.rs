@@ -28,6 +28,11 @@ pub(crate) struct Online {
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
+    /// The newest snapshot's tick and the poll of the frame that took it (a stale snapshot,
+    /// which `last_snapshot` counts too, moves neither), and the frames' last two polls of
+    /// the connection: what a word of the zone's is stamped by (`stamp_of`).
+    pub(super) newest_came: (u32, Instant),
+    pub(super) polls: (Instant, Instant),
     /// The zone's tick the others are shown at (PROTOCOL.md 7.3).
     pub(super) shown: gm_net::client::Shown,
     pub(super) rate: TickRate,
@@ -830,6 +835,35 @@ impl OwnSpot {
     }
 }
 
+/// The zone's tick as this client reckons it `since` seconds after the snapshot of tick
+/// `newest` came (FEEL.md 3 rule 5, since 2026-12-25, AP6b): that tick and the whole ticks
+/// of `dt` since. What a word of the zone's is stamped with as it comes: the newest
+/// snapshot's tick alone was early by however far the snapshots lagged the reliable stream
+/// (a snapshot lost or late), the tick its sound is spaced by too.
+fn reckoned_tick(newest: u32, since: f32, dt: f32) -> u32 {
+    newest.wrapping_add((since / dt.max(1e-4)).floor().max(0.0) as u32)
+}
+
+/// The stamp of a word taken this frame: `reckoned_tick` from the newest snapshot (its tick,
+/// and the poll of the frame that took it, `Online::newest_came`) to the frame's poll before
+/// this one (`Online::polls`). The client sees what came only at a frame's poll: the word came
+/// after the poll before (else that poll had brought it) and the snapshot before the poll that
+/// took it, so the ticks between those two polls are never more than the zone ran between
+/// them, and the stamp is never past the word's own tick (timed from the frames' polls
+/// themselves it was up to a frame late: two ticks at 30 frames a second at 64 Hz, the strike
+/// test's cases).
+fn stamp_of(newest_came: (u32, Instant), newest: u32, polls: (Instant, Instant), dt: f32) -> u32 {
+    let since = if newest_came.0 == newest {
+        polls
+            .0
+            .saturating_duration_since(newest_came.1)
+            .as_secs_f32()
+    } else {
+        0.0
+    };
+    reckoned_tick(newest, since, dt)
+}
+
 /// A hit the zone told of, now that it is due (FEEL.md 3.5): a spark where it landed, the
 /// body it took health from lit (whether or not this client knows that body's health),
 /// the number: the own hand's in gold, another's small, the own body's loss in red with
@@ -959,6 +993,8 @@ pub(super) fn online(
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
+        newest_came: (0, Instant::now()),
+        polls: (Instant::now(), Instant::now()),
         shown: Default::default(),
         rate: TickRate::COMBAT,
         names: HashMap::new(),
@@ -1229,6 +1265,7 @@ impl App {
         // it comes, a word shown, the own contact) is whole in this frame's camera, which
         // `own_view` turns at the frame's end (FEEL.md 3.6).
         o.impulse.step(frame_dt);
+        o.polls = (o.polls.1, Instant::now());
         o.backlog.extend(o.net.poll());
         #[cfg(target_arch = "wasm32")]
         if let Err(cut) = self.await_zone_map(event_loop) {
@@ -1581,6 +1618,9 @@ impl App {
             match c.on_snapshot(&self.bsp, bytes) {
                 Ok(()) => {
                     o.last_snapshot = Instant::now();
+                    if c.newest_tick != o.newest_came.0 {
+                        o.newest_came = (c.newest_tick, o.polls.1);
+                    }
                     crate::trace::came(c.snapshots().back());
                 }
                 Err(e) => log::debug!("snapshot dropped: {e}"),
@@ -1730,8 +1770,9 @@ impl App {
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
                 {
+                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
                     o.told.push(crate::fx::Word {
-                        stamp: c.newest_tick,
+                        stamp,
                         by: source,
                         said: crate::fx::Said::Healed {
                             on: target,
@@ -1748,8 +1789,9 @@ impl App {
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                 {
+                    let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
                     let word = crate::fx::Word {
-                        stamp: c.newest_tick,
+                        stamp,
                         by: other,
                         said: crate::fx::Said::Parried,
                     };
@@ -2359,8 +2401,9 @@ impl App {
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
+            let stamp = stamp_of(o.newest_came, c.newest_tick, o.polls, o.rate.dt());
             let word = crate::fx::Word {
-                stamp: c.newest_tick,
+                stamp,
                 by: attacker,
                 said: crate::fx::Said::Hit {
                     on: target,
@@ -4056,3 +4099,94 @@ fn tone_of(good: bool) -> Tone {
 
 #[cfg(test)]
 mod strike;
+
+#[cfg(test)]
+mod stamp {
+    use super::reckoned_tick;
+
+    /// The stamps a word of tick `m` gets, the old way and the new (FEEL.md 3 rule 5), from a
+    /// client that sees what came at its frames' polls (`fps`, its first poll at `phase` of a
+    /// frame): the zone sends a tick's words, then its snapshot, each `lat` on its way;
+    /// snapshot `k` comes `late(k)` later still, or never when `lost(k)`. The old stamp is the
+    /// newest snapshot's tick at the word's poll; the new one reckons the ticks from the poll
+    /// that took that snapshot to the poll before the word's (`stamp_of`).
+    fn stamps(
+        m: u32,
+        dt: f64,
+        (fps, phase): (f64, f64),
+        lost: impl Fn(u32) -> bool,
+        late: impl Fn(u32) -> f64,
+    ) -> (u32, u32) {
+        let lat = 0.040;
+        let frame = 1.0 / fps;
+        let poll = |at: f64| ((at - phase) / frame).ceil() * frame + phase;
+        let came = m as f64 * dt + lat - 1e-4;
+        let polled = poll(came);
+        let (newest, taken) = (0..m)
+            .filter(|&k| !lost(k))
+            .map(|k| (k, poll(k as f64 * dt + lat + late(k))))
+            .filter(|&(_, at)| at <= polled)
+            .max_by_key(|&(k, _)| k)
+            .expect("a snapshot came before");
+        let since = (polled - frame - taken).max(0.0);
+        (newest, reckoned_tick(newest, since as f32, dt as f32))
+    }
+
+    /// FEEL.md 3 rule 5 (since 2026-12-25, AP6b; RAF1's follow-up): a word is stamped with
+    /// the zone's tick as the client reckons it when the word comes, not with the newest
+    /// snapshot's: never past the word's own tick, never earlier than the newest snapshot's,
+    /// at 30, 60 and 144 frames a second, 64 and 20 ticks, every phase of the frame. With one
+    /// to seven snapshots lost before the word the old stamp is early by as many ticks and
+    /// more, the new one by a frame's poll or two at most; with every snapshot from three
+    /// ticks before the word on 50 to 200 ms late the same; with every snapshot late alike
+    /// nothing tells the client, and both are as early.
+    #[test]
+    fn a_word_is_stamped_with_the_zone_s_tick_as_reckoned_when_it_comes() {
+        let (mut early_old, mut early_new, mut cases) = (0u32, 0u32, 0u32);
+        for hz in [64u32, 20] {
+            let dt = 1.0 / hz as f64;
+            for fps in [30.0, 60.0, 144.0] {
+                for p in 0..7 {
+                    let at = (fps, p as f64 / (7.0 * fps));
+                    for m in 200..232u32 {
+                        let fair = stamps(m, dt, at, |_| false, |_| 0.0);
+                        assert!(
+                            fair.1 <= m && fair.0 <= fair.1,
+                            "{hz} Hz {fps} fps: {fair:?}"
+                        );
+                        for n in 1..=7u32 {
+                            let (old, new) =
+                                stamps(m, dt, at, |k| (m - n..m).contains(&k), |_| 0.0);
+                            assert!(
+                                old <= new && new <= m,
+                                "{hz} Hz {fps} fps {n} lost: {old} {new}"
+                            );
+                            cases += 1;
+                            early_old += m - old;
+                            early_new += m - new;
+                        }
+                        for lag in [0.05, 0.12, 0.2] {
+                            let from = m - 3;
+                            let (old, new) =
+                                stamps(m, dt, at, |_| false, |k| if k >= from { lag } else { 0.0 });
+                            assert!(
+                                old <= new && new <= m,
+                                "{hz} Hz {fps} fps {lag} s: {old} {new}"
+                            );
+                            cases += 1;
+                            early_old += m - old;
+                            early_new += m - new;
+                        }
+                        let (old, new) = stamps(m, dt, at, |_| false, |_| 0.06);
+                        assert!(old <= new && new <= m);
+                    }
+                }
+            }
+        }
+        println!(
+            "stamps: {cases} words after a hole or a lag: early by {early_old} ticks in all the \
+             old way, {early_new} the new"
+        );
+        assert!(early_new * 3 < early_old, "{early_new} against {early_old}");
+    }
+}

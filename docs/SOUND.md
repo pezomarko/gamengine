@@ -350,7 +350,7 @@ stops first.
 Offline (`--offline`), the own body's steps and landings come from the local mover.
 
 **The zone's words of a blow** (`Hit`, and `Moment::Parried` to the parrier) are heard when
-they are shown, on the drawn blow (FEEL.md 3.5: kept with the newest snapshot tick at
+they are shown, on the drawn blow (FEEL.md 3.5: kept with the zone's tick as reckoned at
 their arrival until the render tick reaches it, another's blow no sooner than its
 striker's drawn strike, the own hand's as it comes), with the spark, the light and the
 number they show (`Scene::struck`):

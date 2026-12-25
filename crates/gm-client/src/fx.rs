@@ -641,7 +641,7 @@ const HELP: Rgba = [0.25, 0.9, 0.45, 1.0];
 
 /// A word of the zone's about a blow (FEEL.md 3.5), kept from its arrival until it is
 /// shown: what it says, whose hand or Regen it was (0: the world's), and its stamp, the
-/// newest snapshot tick when it came (`Told::due` says when it is shown).
+/// zone's tick as reckoned when it came (`Told::due` says when it is shown).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Word {
     pub stamp: u32,

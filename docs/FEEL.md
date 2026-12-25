@@ -94,8 +94,12 @@ A picture and a sound belong together when they are made from the same moment. T
    zone's copy goes (the client tick that fired the shot tells them apart).
 5. **A message is shown when the picture reaches it.** What the zone says on its reliable
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
-   with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
-   sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
+   with the zone's tick as the client reckons it then, the newest snapshot's tick and the
+   whole ticks from the frame's poll that took that snapshot to the poll before the word's
+   (since 2026-12-25, 9: never past the word's own tick; the newest snapshot's tick alone
+   was early by however far the snapshots lagged), and shown, in every form it
+   takes (spark, flash, number, sound), when the render tick reaches that stamp: on the
+   drawn blow, once. A blow of
    another's hand is not shown before its striker's drawn strike. Its word waits for a
    strike of its striker's that is still to be drawn: for as long as the striker's track
    holds, ahead of the render tick, a sample that turns it to the swing or ends its
@@ -1081,6 +1085,28 @@ that is not marked "by design, because".
   What is left: a hold for the body struck by a blow its striker was never drawn in, and the
   early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
   the body struck alone (`blow_of`), not built.
+- 2026-12-25. Rule 5's stamp (package AP6b, the sound's coder seat; review RA1's F4 follow-up
+  from RAF1, decided by the architect). A word of the zone's (a hit, a healing, the own
+  parry's) is stamped as it comes with the zone's tick as the client reckons it: the newest
+  snapshot's tick and the whole ticks from the poll of the frame that took that snapshot to
+  the poll of the frame before the word's (`stamp_of`, `reckoned_tick`), kept apart from the
+  render tick's own clock, which a stale snapshot also restarts (`newest_came`, `polls`). The
+  client sees what came only at a frame's poll: the word came after the poll before (else
+  that poll had brought it) and the snapshot before the poll that took it, so the ticks
+  between those two polls are never more than the zone ran, and the stamp is never past the
+  word's own tick. Rejected: the ticks to the word's own frame (up to a frame late: two ticks
+  at 30 frames a second at 64 Hz; 12 of the strike test's cases at 30 frames a second were
+  wrong). The newest snapshot's tick alone was early by however far the snapshots
+  lagged the reliable stream. Measured, with the strike test's harness stamping as the
+  client does (`word_at`): in its four worse weathers (2,184 cases) 45 hits are shown before
+  the striker's drawn strike (4, 36, 0 and 5), against 349 with the newest snapshot's tick
+  (RA2's W1, above); in the model of the test
+  `a_word_is_stamped_with_the_zone_s_tick_as_reckoned_when_it_comes` (one to seven snapshots
+  lost before a word, or every snapshot from three ticks before it on 50 to 200 ms late, at
+  30, 60 and 144 frames a second, 64 and 20 Hz) 13,440 words are early by 59,797 ticks in
+  all the old way and 18,913 this way, never past their own tick; with every snapshot late
+  alike nothing tells the client, and both are as early. It moves the tick a hit's sound is
+  spaced by (SOUND.md 3).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
