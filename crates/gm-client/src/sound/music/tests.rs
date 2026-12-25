@@ -557,3 +557,71 @@ fn ra4_a_round_alone_starts_every_note_once() {
     );
     assert_eq!(twice, 0, "every note of the round alone is started twice");
 }
+
+/// RA4-E. MUSIC.md 10.4: "a gain that moves is ramped inside the block". Two ways a bus's
+/// gain steps from one sample to the next instead: an encounter engaged again while its
+/// round still goes out (`round_in` draws the new ramp from the bar line to come, and until
+/// that line the bus holds what the old ramp would have had there); and a piece on its way
+/// out given a second, sooner way out (`stop_slot`: an `Out` begins at 1 whatever the first
+/// had come to).
+#[test]
+fn ra4_e_a_gain_never_steps() {
+    // The round going out (two bars, 5 s), the yard engaged again a second later.
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 12.3, 512);
+    p.apply(Order::Danger(true));
+    let _ = run(&mut p, 10.0, 512);
+    p.apply(Order::Danger(false));
+    let _ = run(&mut p, 1.0, 512);
+    let now = p.now();
+    let (round_before, base_before) = (p.conductor.gain(2, now), p.conductor.gain(0, now));
+    p.apply(Order::Danger(true));
+    let (round_after, base_after) = (p.conductor.gain(2, now), p.conductor.gain(0, now));
+    let line = std::iter::from_fn(|| p.conductor.log.take())
+        .filter_map(|(at, s)| (s == Said::RoundIn).then_some(at))
+        .last()
+        .unwrap();
+    let sounding_at_order = (p.pool.voices_tagged(1 << 2), p.pool.voices_tagged(0b011));
+    let _ = run(&mut p, (line - now) as f64 / 22_050.0, 512);
+    let at_line = (
+        p.conductor.gain(2, line - 1),
+        p.conductor.gain(2, line),
+        p.pool.voices_tagged(1 << 2),
+    );
+    println!(
+        "RA4-E: engaged again 1 s into the round's way out: at that sample the round's bus goes from {round_before:.4} to {round_after:.4} ({} of its voices sounding) and the piece's from {base_before:.4} to {base_after:.4} ({} of its voices sounding); at the bar line {:.2} s later the round's bus goes from {:.4} to {:.4} in one sample, {} of its voices sounding",
+        sounding_at_order.0,
+        sounding_at_order.1,
+        (line - now) as f64 / 22_050.0,
+        at_line.0,
+        at_line.1,
+        at_line.2
+    );
+
+    // The old piece on its way out (3 s) and the zone left 1.9 s later (1 s).
+    let mut q = player(22_050);
+    q.apply(valley());
+    let _ = run(&mut q, 10.0, 512);
+    q.apply(Order::Place {
+        piece: Some(n("dungeon")),
+        round: None,
+    });
+    let _ = run(&mut q, 1.9, 512);
+    let now = q.now();
+    let before = q.conductor.gain(0, now);
+    let sounding = q.pool.voices_tagged(0b111);
+    q.apply(Order::Quiet);
+    let after = q.conductor.gain(0, now);
+    println!(
+        "RA4-E: the valley 1.9 s into its way out, the zone left: its bus goes from {before:.4} to {after:.4} at that sample, {sounding} of its voices sounding"
+    );
+    assert!(
+        (round_before - round_after).abs() < 0.01 && (at_line.0 - at_line.1).abs() < 0.01,
+        "the round's bus steps"
+    );
+    assert!(
+        (before - after).abs() < 0.01,
+        "the old piece's bus steps up"
+    );
+}

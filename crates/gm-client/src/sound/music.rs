@@ -205,22 +205,26 @@ struct Out {
     t0: i64,
     len: i64,
     cos: bool,
+    /// The level it begins at: 1, or what an earlier way out had come to (review RA4's S5:
+    /// a second, sooner way out begun at 1 stepped the gain up).
+    from: f32,
 }
 
 impl Out {
     fn at(&self, t: i64) -> f32 {
         if t <= self.t0 {
-            return 1.0;
+            return self.from;
         }
         if t >= self.t0 + self.len {
             return 0.0;
         }
         let u = (t - self.t0) as f64 / self.len as f64;
-        if self.cos {
-            sin_cos(u * std::f64::consts::FRAC_PI_2).1 as f32
-        } else {
-            (1.0 - u) as f32
-        }
+        self.from
+            * if self.cos {
+                sin_cos(u * std::f64::consts::FRAC_PI_2).1 as f32
+            } else {
+                (1.0 - u) as f32
+            }
     }
 }
 
@@ -475,6 +479,7 @@ impl Conductor {
                         t0: now,
                         len: self.secs(3.0),
                         cos: true,
+                        from: 1.0,
                     };
                     self.stop_current(fade);
                     self.begin_place();
@@ -488,6 +493,7 @@ impl Conductor {
                     t0: now,
                     len: self.secs(2.0),
                     cos: false,
+                    from: 1.0,
                 };
                 for i in 0..SLOTS {
                     self.stop_slot(i, fade);
@@ -537,6 +543,7 @@ impl Conductor {
                     t0: now,
                     len,
                     cos: false,
+                    from: 1.0,
                 },
             );
         }
@@ -546,6 +553,7 @@ impl Conductor {
                 t0: now,
                 len,
                 cos: false,
+                from: 1.0,
             });
             self.waits.forget(|b| b == STING);
             self.free_at(now + len, 1 << STING);
@@ -569,7 +577,9 @@ impl Conductor {
         }
         let sooner = s.out.is_none_or(|o| o.t0 + o.len > out.t0 + out.len);
         if sooner {
-            s.out = Some(out);
+            // (From where an earlier way out had come to: no step up to 1.)
+            let from = s.out.map_or(1.0, |o| o.at(out.t0));
+            s.out = Some(Out { from, ..out });
         }
         let buses = 0b111 << (3 * i);
         self.waits.forget(|b| (1 << b) & buses != 0);
@@ -694,9 +704,20 @@ impl Conductor {
         }
         let line = from.round() as i64;
         let half = self.secs(0.5);
+        let now = self.now;
         let s = &mut self.slots[i];
-        s.round.go(line, 1.0, 0);
-        s.duck.go(line, down(6), half);
+        // (A ramp still moving, the round going out: on from where it stands, no step. Review
+        // RA4's S5.)
+        if s.round.t1 > now && line > now {
+            s.round.go(now, 1.0, line - now);
+        } else {
+            s.round.go(line, 1.0, 0);
+        }
+        if s.duck.t1 > now && line > now {
+            s.duck.go(now, down(6), line - now + half);
+        } else {
+            s.duck.go(line, down(6), half);
+        }
         self.keep_buses(1 << Self::bus(i, 2));
         self.log.say(line, Said::RoundIn);
     }
@@ -746,6 +767,7 @@ impl Conductor {
                     t0: now + two_bars,
                     len: 1,
                     cos: false,
+                    from: 1.0,
                 });
                 self.free_at(now + two_bars + 1, 0b111 << (3 * c));
                 self.current = None;
