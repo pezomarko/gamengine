@@ -130,8 +130,11 @@ fn a_squad_stays_with_a_commander_who_is_held() {
     let foe = s.director.creatures_of(&s.zone, "hall")[0].0;
     let mut furthest = f32::MIN;
     let mut struck = Vec::new();
+    // (The one held still needs the Hall: twenty seconds after its fight it stands again.)
+    let mut fell = false;
     for _ in 0..80 {
         s.run(0.5, &[]);
+        fell |= !s.stands("hall");
         furthest = stay.iter().map(|&id| s.x(id)).fold(furthest, f32::max);
         for e in s.events.drain(..) {
             if let ZoneEvent::Hit {
@@ -143,7 +146,7 @@ fn a_squad_stays_with_a_commander_who_is_held() {
             }
         }
     }
-    assert!(!s.stands("hall"), "two companions fell one cutthroat");
+    assert!(fell, "two companions fell one cutthroat");
     assert!(struck.iter().any(|id| go.contains(id)), "{struck:?}");
     assert!(!struck.iter().any(|id| stay.contains(id)), "{struck:?}");
     // (Its place beside him may lie a step over the edge; the fight was 300 units in.)
