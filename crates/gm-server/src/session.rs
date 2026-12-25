@@ -651,12 +651,23 @@ impl Session {
         }
 
         // Who it carries, counted after the cap (a body left out was not sent; one carried
-        // forward stale is the client's still).
+        // forward stale is the client's still), by one merged walk: the others, this
+        // snapshot and the last ascend by id (on a map too, where it was two searches a body
+        // a client a tick: review RW2, N4).
+        let before: &[EntityState] = last.map_or(&[], |l| &l.entities);
+        let (mut j, mut k) = (0, 0);
         for id in others {
-            if snap.find(id).is_some() {
-                self.interest.others += 1;
-                self.interest.new += u64::from(last.is_none_or(|l| l.find(id).is_none()));
+            while j < snap.entities.len() && snap.entities[j].id < id {
+                j += 1;
             }
+            if j == snap.entities.len() || snap.entities[j].id != id {
+                continue;
+            }
+            self.interest.others += 1;
+            while k < before.len() && before[k].id < id {
+                k += 1;
+            }
+            self.interest.new += u64::from(k == before.len() || before[k].id != id);
         }
         self.interest.snapshots += 1;
         self.history.push_back(snap);
