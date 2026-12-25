@@ -711,7 +711,11 @@ times stretch the clip it plays past a third or three times its speed.
 carried in the manifest as it is (`Manifest.sounds`, manifest format 10: a set's key and a line
 a beat, its patch, beat, place and stopping beats by name, so that a client plays what it knows
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
-read with the manifest. `content report` prints every line.
+read with the manifest. `content report` prints every line. Since format 11 (2026-12-25, the
+Soldier's kit, SOUND.md 2.1) a beat may have several lines, each its own entry in the table's
+order, and a line carries its delay (`after_ms`), its reach (`half`, `far`: 0 for every sound's),
+the kind of blow it is for (by name) and whether its spread is by the body alone; a client of
+format 10 refuses the manifest by its number.
 
 **The format's number** (2026-12-24, the first review's M2) is the record's first field in
 every format, and a client reads it before it reads the record (`Manifest::decode`):

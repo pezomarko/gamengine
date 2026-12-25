@@ -218,10 +218,13 @@ the client hears them yet (3 says from what):
 | `mark`, `pulse`, `ends` | a status lands; a lasting status's pulse (a Burn's); it ends: by the status's bit, whatever laid it (another body's mask in its samples, the own body's prediction), its own set's (`status/<name>`) | the mark and the end |
 | `cut`, `refused` | a cast cut off before its release; a press refused (the own body only: an elemental cast its prediction refused while Silenced, `status/silence`'s) | both |
 | `open`, `parried`, `whiff` | a guard's window opens (another body's `PARRY` stance's first sample, the own prediction's `ParryOpened`); it turned a blow; it closed on nothing (still `PARRY` 0.25 s on: another's by its samples, the own by the zone's word) | all three |
+| `blocked`, `broken` | a guard took a blow or part of it (the zone's word of the hit with `absorbed`), its lines chosen by the blow's kind; a guard broken (the guarding body staggered out of it) | with the blow's cues (AP6b) |
+| `miss` | a blow that struck nothing when its window closed | with the blow's cues (AP6b) |
+| `reload` | a firearm's reload begins (the `RELOAD` stance's first tick): its timed lines | with the blow's cues (AP6b) |
 
 A beat no cue makes yet is read, checked and kept in the manifest, and plays nothing:
-`windup`, `recovery` (the blow's cues, with the Soldier's kit) and `pulse` (a Burn's, told
-by its tick: P12). Another body's `PARRY` is heard by the pack's one parry (no `acting`
+`recovery` and `pulse` (a Burn's, told by its tick: P12); `windup`, `blocked`, `broken`, `miss`
+and `reload` are the blow's cues' (3, since 2026-12-25). Another body's `PARRY` is heard by the pack's one parry (no `acting`
 comes with the stance, and only a parry's guard is drawn so), else by the guard's set.
 
 A line (`<beat> = { patch = "...", ... }`):
@@ -236,14 +239,25 @@ A line (`<beat> = { patch = "...", ... }`):
 | `stop` | the beats that stop it, with a short fade (8 ms, 4 and 5), each of the same body's same ability (the scene remembers which voice a body's beat started) | none: it runs out | now (since 2026-12-24, AP6a) |
 | `most` | at most this many of it start in one frame, the nearest | the frame's 8 | now |
 | `layer` | a second patch started with it from its place: `{ patch, pitch, gain }` | none | now |
+| `after_ms` | it starts this long after its beat, 0 to 10,000 ms, by the frames' clock (on the first frame that far on): a sound of the beat that comes later than it (Mighty Strike's front meeting the floor 0.10 s after its strike; a fall's thud 0.26 s after the knockdown) | 0 | since 2026-12-25, AP6b |
+| `reach` | `{ half, far }`: the units at which it is at half its gain and the farthest it is heard, `half` over 0 and no more than `far`, `far` to 8,192 (the musket's shot `{ half = 768, far = 4096 }`, a reload's `{ half = 128, far = 400 }`) | every sound's, 256 and 2,048 (3.1) | since 2026-12-25 |
+| `kind` | the kind of blow it is for: `slash`, `pierce`, `blunt` (a blow's damage), `bolt` (a bolt of no element: a bullet, an arrow), `element` (a blow or a bolt of an element), `heavy` (the row's `heavy` flag, or a wind-up of 250 ms or more at the zone's rate, whatever its kind); a beat's lines of the blow's kinds play, and those without one | every blow | since 2026-12-25 |
+| `vary_by` | what `vary` spreads by: `count` (whose it is and how many cues have started, 3.1) or `body` (whose it is alone: a body's line always at the same step, so that a chain's stages keep their intervals) | `count` | since 2026-12-25 |
+
+**A beat may be a list of lines** (since 2026-12-25, AP6b: `reload = [ { ... }, { ... } ]`): every
+line of the list that is for the blow's kind plays, each after its own delay, each with its own
+layer, as if each were the beat's one line (a reload's seven sounds; a guard's blocked lines,
+one a kind, with the heavy one under a heavy blow's). The manifest carries each as an entry of
+its own (format 11, CONTENT.md 5.2).
 
 `gm-tools content check` refuses a set a row names that the table lacks, a beat, a field, a
 patch or a place it does not know, a number out of the ranges above, a `verb/` or `status/`
 set of no verb or status, and a table without the six verbs' sets, each in a sentence that
-names its row (CONTENT.md 5.1). The manifest carries the sets by name (format 10, CONTENT.md
-5.2): 513 bytes for the six of today. A client resolves the zone's pack to them once the
-pack comes, and a client without a manifest hears no ability's beat (CONTENT.md 1.4: it
-plays what it knows).
+names its row (CONTENT.md 5.1), and (since 2026-12-25) a delay, a reach, a kind or a spread it
+does not know, an empty list of lines, a list's line that is no table. The manifest carries the
+sets by name (format 10, CONTENT.md 5.2; format 11 since 2026-12-25): 513 bytes for the six
+verbs' sets. A client resolves the zone's pack to them once the pack comes, and a client
+without a manifest hears no ability's beat (CONTENT.md 1.4: it plays what it knows).
 
 ## 3. What is heard, and when
 

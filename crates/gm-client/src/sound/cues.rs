@@ -177,6 +177,12 @@ pub struct Heard {
     /// The beat it is a line of (`Beat as u8`; `NO_BEAT` for a body's own sound or a
     /// screen's): what the report counts beside the patches (review RA1, M3).
     pub beat: u8,
+    /// Seconds after the frame that made it that it starts (its line's `after_ms`).
+    pub after: f32,
+    /// The units at which it is at half its gain, and the farthest it is heard (SOUND.md 3.1).
+    pub reach: (f32, f32),
+    /// Its spread is by `key` alone (its line's `vary_by = "body"`), not by the count too.
+    pub by_body: bool,
     /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub rule: Rule,
@@ -435,6 +441,10 @@ pub struct Scene {
     asked: Vec<Kept>,
     stopping: Vec<(u32, Cue, bool)>,
     voices: u32,
+    /// The lines waiting for their delays, and the frames' clock they wait by (seconds, the
+    /// sum of the frames' times: `advance`).
+    later: Vec<Later>,
+    clock: f64,
     /// What each ability's beats play (SOUND.md 2.1).
     pub(crate) book: Book,
 }
@@ -463,6 +473,19 @@ struct Landed {
     caught: Vec<u32>,
     bolt_hit: bool,
 }
+
+/// A line that waits for its delay (`after_ms`): when it is due by the scene's frame clock
+/// (set the frame it was asked in), with its layer and the voice its stops are kept by.
+#[derive(Clone, Copy, Debug)]
+struct Later {
+    due: Option<f64>,
+    line: Heard,
+    layer: Option<Heard>,
+    kept: Option<Kept>,
+}
+
+/// The lines waiting at once: far more than a fight's reloads and falls.
+const LATER: usize = 64;
 
 /// The voices remembered for a stop: far more than are in the air at once.
 const KEPT: usize = 64;
@@ -499,8 +522,16 @@ impl Scene {
             asked: Vec::new(),
             stopping: Vec::new(),
             voices: 0,
+            later: Vec::new(),
+            clock: 0.0,
             book: Book::default(),
         }
+    }
+
+    /// A frame's time has passed (`Sound::end_frame`, before `take`): what the lines waiting
+    /// for their delays wait by.
+    pub fn advance(&mut self, secs: f32) {
+        self.clock += secs.max(0.0) as f64;
     }
 
     /// Forget everything (a zone left): nothing is read across it. (The sets stay: they are
@@ -526,6 +557,7 @@ impl Scene {
         self.kept.clear();
         self.asked.clear();
         self.stopping.clear();
+        self.later.clear();
     }
 
     /// A body's own sound or a screen's: the patch named, its pitch spread as SOUND.md 3.1
@@ -549,21 +581,42 @@ impl Scene {
             layer: false,
             voice: 0,
             beat: NO_BEAT,
+            after: 0.0,
+            reach: (super::REFERENCE, super::HEARING),
+            by_body: false,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         });
     }
 
-    /// An ability's beat: the line of its set (SOUND.md 2.1), and its layer; nothing when
-    /// the set has no line for the beat. `whose`: the body whose ability it is (a bolt's and
-    /// an area's maker): the beat first stops what that body's same ability started that
-    /// it stops (its line's `stop`), whether or not it plays anything itself.
+    /// An ability's beat: the lines of its set (SOUND.md 2.1) for the blow's own kind (`beat_of`).
     #[allow(clippy::too_many_arguments)]
     fn beat(
         &mut self,
         rule: Rule,
         beat: Beat,
         of: Of,
+        maker: Maker,
+        at: Option<Vec3>,
+        key: u32,
+        whose: u32,
+    ) {
+        let kind = self.book.kind(of, self.dt);
+        self.beat_of(rule, beat, (of, kind), maker, at, key, whose);
+    }
+
+    /// An ability's beat: the lines of its set (SOUND.md 2.1) for a blow of `kind`
+    /// (`sets::kind_bit`s: a guard's `blocked` is chosen by the blow's), each with its layer,
+    /// each after its delay; nothing when
+    /// the set has no line for the beat. `whose`: the body whose ability it is (a bolt's and
+    /// an area's maker): the beat first stops what that body's same ability started that
+    /// it stops (its line's `stop`), whether or not it plays anything itself.
+    #[allow(clippy::too_many_arguments)]
+    fn beat_of(
+        &mut self,
+        rule: Rule,
+        beat: Beat,
+        (of, kind): (Of, u8),
         maker: Maker,
         at: Option<Vec3>,
         key: u32,
@@ -582,40 +635,43 @@ impl Scene {
         let stops = |k: &Kept| !(k.whose == whose && k.of == of && k.stops & bit != 0);
         self.kept.retain(stops);
         self.asked.retain(stops);
-        let Some(line) = self.book.line(of, beat, maker, self.dt) else {
-            return;
-        };
-        let voice = if line.stop != 0 {
-            self.voices = self.voices.wrapping_add(1).max(1);
-            self.asked.push(Kept {
-                whose,
-                of,
-                stops: line.stop,
-                voice: self.voices,
+        for line in self.book.lines(of, beat, maker, kind, self.dt) {
+            let voice = if line.stop != 0 {
+                self.voices = self.voices.wrapping_add(1).max(1);
+                let kept = Kept {
+                    whose,
+                    of,
+                    stops: line.stop,
+                    voice: self.voices,
+                    cue: line.cue,
+                };
+                // (A line that waits is kept for its stops once it starts: `take`.)
+                if line.after <= 0.0 {
+                    self.asked.push(kept);
+                }
+                self.voices
+            } else {
+                0
+            };
+            let heard = Heard {
                 cue: line.cue,
-            });
-            self.voices
-        } else {
-            0
-        };
-        let heard = Heard {
-            cue: line.cue,
-            at,
-            key,
-            pitch: line.pitch,
-            vary: line.vary,
-            gain: line.gain,
-            group: line.group,
-            most: line.most,
-            layer: false,
-            voice,
-            beat: beat as u8,
-            #[cfg(not(target_arch = "wasm32"))]
-            rule,
-        };
-        self.heard.push(heard);
-        if let Some((cue, pitch, gain)) = line.layer {
-            self.heard.push(Heard {
+                at,
+                key,
+                pitch: line.pitch,
+                vary: line.vary,
+                gain: line.gain,
+                group: line.group,
+                most: line.most,
+                layer: false,
+                voice,
+                beat: beat as u8,
+                after: line.after,
+                reach: line.reach,
+                by_body: line.by_body,
+                #[cfg(not(target_arch = "wasm32"))]
+                rule,
+            };
+            let layer = line.layer.map(|(cue, pitch, gain)| Heard {
                 cue,
                 pitch,
                 vary: 0.0,
@@ -624,6 +680,24 @@ impl Scene {
                 voice: 0,
                 ..heard
             });
+            if line.after > 0.0 {
+                let kept = (voice != 0).then_some(Kept {
+                    whose,
+                    of,
+                    stops: line.stop,
+                    voice,
+                    cue: line.cue,
+                });
+                self.later.push(Later {
+                    due: None,
+                    line: heard,
+                    layer,
+                    kept,
+                });
+                continue;
+            }
+            self.heard.push(heard);
+            self.heard.extend(layer);
         }
     }
 
@@ -1466,6 +1540,22 @@ impl Scene {
     /// how many of it at most (`most`) keeps that many of it, the nearest, with their layers.
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
         self.let_go_words();
+        // The lines that waited for their delays and are due now join the frame's; those
+        // asked this frame are due their delay after it.
+        let clock = self.clock;
+        let mut waiting = std::mem::take(&mut self.later);
+        for w in &mut waiting {
+            w.due.get_or_insert(clock + w.line.after as f64);
+        }
+        for w in waiting {
+            if w.due.is_some_and(|due| due <= clock + 1e-9) {
+                self.heard.push(w.line);
+                self.heard.extend(w.layer);
+                self.asked.extend(w.kept);
+            } else if self.later.len() < LATER {
+                self.later.push(w);
+            }
+        }
         let mut heard = std::mem::take(&mut self.heard);
         let d = |h: &Heard| h.at.map_or(0.0, |p| p.distance_squared(listener));
         if heard.iter().any(|h| h.most > 0) {

@@ -45,16 +45,27 @@ pub struct Listener {
 
 /// Gain and pan of a cue at `at` for a listener (SOUND.md 3.1): `(left, right)`, or
 /// nothing when it is too far to hear.
+#[cfg(test)]
 pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
+    ears_within(listener, at, (REFERENCE, HEARING))
+}
+
+/// `ears` for a cue of a reach of its own (SOUND.md 2.1's `reach`): at half its gain `half`
+/// units away, heard to `far`.
+pub fn ears_within(
+    listener: Listener,
+    at: Option<Vec3>,
+    (half, far): (f32, f32),
+) -> Option<(f32, f32)> {
     let Some(at) = at else {
         return Some((1.0, 1.0));
     };
     let to = at - listener.pos;
     let d = to.length();
-    if d >= HEARING {
+    if d >= far {
         return None;
     }
-    let gain = 1.0 / (1.0 + d / REFERENCE);
+    let gain = 1.0 / (1.0 + d / half);
     // Constant power between the ears from the direction's side of the listener's
     // forward; something at the listener itself is in the middle.
     let right = Vec3::new(listener.yaw.sin(), -listener.yaw.cos(), 0.0);
@@ -325,7 +336,7 @@ impl Sound {
 
     /// Start a cue at a place, as the listener hears it, at its line's pitch and gain.
     fn start(&mut self, listener: Listener, heard: Heard) {
-        let Some((left, right)) = ears(listener, heard.at) else {
+        let Some((left, right)) = ears_within(listener, heard.at, heard.reach) else {
             return;
         };
         let (left, right) = if heard.gain == 1.0 {
@@ -345,8 +356,10 @@ impl Sound {
         }
         // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
         // set's charge over a cast of a tick or two is the same step in both.)
+        // (A line spread by the body alone takes its body's one step: `vary_by = "body"`.)
+        let count = if heard.by_body { 0 } else { self.started };
         let pitch = if heard.vary > 0.0 {
-            heard.pitch * cues::spread(heard.key, self.started, heard.vary)
+            heard.pitch * cues::spread(heard.key, count, heard.vary)
         } else {
             heard.pitch
         }
@@ -416,6 +429,7 @@ impl Sound {
     /// The end of a frame: the cues read this frame start, as the listener hears them,
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {
+        self.scene.advance(frame_dt);
         let heard = self.scene.take(listener.pos);
         for h in heard {
             self.start(listener, h);
@@ -466,6 +480,9 @@ impl Sound {
                 layer: false,
                 voice: 0,
                 beat: cues::NO_BEAT,
+                after: 0.0,
+                reach: (REFERENCE, HEARING),
+                by_body: false,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
