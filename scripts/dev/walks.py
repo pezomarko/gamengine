@@ -5,6 +5,7 @@
   GM_TRACE_BODIES=walk.trace target/release/gm-client ...
   scripts/dev/walks.py walk.trace [--name PART] [--from SECS] [--to SECS] [--each]
   scripts/dev/walks.py --own TRACE...
+  scripts/dev/walks.py --why TRACE... [--name PART]
 
 Of what was drawn, for every body (or, by default, for every name in it):
   twitch   turns of more than half a degree taken back within 300 ms, a minute; and the
@@ -22,6 +23,13 @@ Of what was drawn, for every body (or, by default, for every name in it):
 into something (its velocity under 95 hundredths of its full speed). Two runs meet different
 numbers of walls and shoulders, and a touch turns a body whichever way it is drawn: compare
 the open with the open, and the twitches a touch.
+
+--why sorts every twitch into one of three, a minute: `look`, the look the zone told of the
+body was taken back too, by half as much at least (it follows somebody with its eyes); `act`,
+it turned to its aim for a blow, a cast or a parry within those 300 ms, or back from one, or
+was struck; `bare`, neither: only the drawing turned. A duelist's looks and acts are honest;
+of somebody who walks and fights nobody a `look` is its mind's fault, and a `bare` one is
+always a fault.
 """
 import argparse, bisect, math, sys
 from collections import defaultdict
@@ -180,12 +188,45 @@ def own(paths):
               f"{jerk[int(len(jerk) * 0.95)]:6.0f} {touches:8d} {len(found) - there:9d}")
 
 
+def taken_back(ts, ys, t):
+    """The widest turn within 300 ms round `t` that was taken back: the lesser of its two legs."""
+    a, z = bisect.bisect_left(ts, t - BACK_SECS), bisect.bisect_right(ts, t + BACK_SECS)
+    best = 0.0
+    for sign in (1.0, -1.0):
+        line = [sign * y for y in ys[a:z]]
+        for k in range(1, len(line) - 1):
+            best = max(best, min(line[k] - min(line[:k]), line[k] - min(line[k + 1:])))
+    return best
+
+
+def why(paths, part):
+    print(f"{'whose twitches, a minute':34s} {'secs':>6s} {'look':>6s} {'act':>6s} {'bare':>6s} {'(over 3 degrees)':>18s}")
+    all_of = defaultdict(lambda: [0.0, defaultdict(list)])
+    for path in paths:
+        for b in read(path)[0].values():
+            if part.lower() not in b.name.lower() or len(b.t) < 30: continue
+            secs, kinds = all_of[b.name]
+            all_of[b.name][0] = secs + sum(z - a for a, z in zip(b.t, b.t[1:]) if z - a < 1.0)
+            ys, told = unwrap(b.yaw), unwrap(b.told)
+            for t in twitches(b.t, b.yaw):
+                size = taken_back(b.t, ys, t)
+                near = b.anim[bisect.bisect_left(b.t, t - BACK_SECS):bisect.bisect_right(b.t, t + BACK_SECS)]
+                kind = "look" if taken_back(b.t, told, t) >= 0.5 * size else "act" if set(near) - FEET else "bare"
+                kinds[kind].append(size)
+    for name, (secs, kinds) in sorted(all_of.items()):
+        if not secs: continue
+        n = [60.0 * len(kinds[k]) / secs for k in ("look", "act", "bare")]
+        wide = " ".join(f"{60.0 * sum(d > 3.0 for d in kinds[k]) / secs:5.1f}" for k in ("look", "act", "bare"))
+        print(f"{name[:34]:34s} {secs:6.1f} {n[0]:6.1f} {n[1]:6.1f} {n[2]:6.1f} {wide:>18s}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("trace", nargs="+"); p.add_argument("--own", action="store_true"); p.add_argument("--name", default=""); p.add_argument("--each", action="store_true")
+    p.add_argument("trace", nargs="+"); p.add_argument("--own", action="store_true"); p.add_argument("--why", action="store_true"); p.add_argument("--name", default=""); p.add_argument("--each", action="store_true")
     p.add_argument("--from", dest="lo", type=float, default=0.0); p.add_argument("--to", dest="hi", type=float, default=1e9)
     a = p.parse_args()
     if a.own: return own(a.trace)
+    if a.why: return why(a.trace, a.name)
     a.trace = a.trace[0]
     bodies, frames, hz = read(a.trace)
     if len(frames) < 2: sys.exit("no frames in it")
