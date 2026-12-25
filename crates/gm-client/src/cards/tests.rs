@@ -1142,6 +1142,22 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
     assert!(own[0].starts_with("Your Purify"), "{own:?}");
 }
 
+/// Who falls in the Dungeon with nothing before him but the rite is told of the altar in the
+/// Town (B-29): nobody else is, and not where he is already.
+#[test]
+fn a_winner_who_falls_is_told_of_the_towns_altar() {
+    let pack = pack();
+    let mut passed: Vec<String> = pack.stages.iter().map(|s| s.trial.clone()).collect();
+    assert_eq!(passed.pop().as_deref(), Some(gm_net::control::RITE));
+    assert!(death::at_the_rite(&pack, "dungeon", &passed));
+    assert!(!death::at_the_rite(&pack, "town", &passed));
+    let warden = passed.pop();
+    assert!(!death::at_the_rite(&pack, "dungeon", &passed));
+    passed.extend(warden);
+    passed.push(gm_net::control::RITE.into());
+    assert!(!death::at_the_rite(&pack, "dungeon", &passed));
+}
+
 /// Getting up is the zone's timer: the button is off until one stands and says when; the
 /// card can be put away before, to watch the fight.
 #[test]

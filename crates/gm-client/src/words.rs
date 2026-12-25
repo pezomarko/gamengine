@@ -321,7 +321,7 @@ mod tests {
         // The rite has two altars: behind the Warden, and in the town.
         assert_eq!(
             objective("rite", "dungeon", "dungeon").as_deref(),
-            Some("Go to the altar and begin the Rite.")
+            Some("Begin the Rite at the altar behind the Warden, or in the Town.")
         );
         assert_eq!(
             objective("rite", "dungeon", "town").as_deref(),
