@@ -57,6 +57,8 @@ impl Default for Actions {
 /// that it is taken as the frame is.
 #[cfg(not(target_arch = "wasm32"))]
 const SHOT_PATIENCE_SECS: f32 = 20.0;
+/// The look goes to another control style's own height at this pace (a time constant).
+const TILT_SECS: f32 = 0.15;
 
 impl App {
     /// A frame of a replay (ANTICHEAT.md 3.4): its keys, its time, its scene, and the camera
@@ -271,6 +273,17 @@ impl App {
                 (-89.0, 89.0)
             };
             self.sim.pitch = (self.sim.pitch + self.input.mouse_dy * tilt).clamp(low, high);
+            if self.input.mouse_dy != 0.0 {
+                self.view.tilt_to = None;
+            }
+        }
+        // To another style's own height (`App::style_taken`).
+        if let Some(to) = self.view.tilt_to {
+            self.sim.pitch += (to - self.sim.pitch) * (1.0 - (-frame_dt / TILT_SECS).exp());
+            if (to - self.sim.pitch).abs() < 0.1 {
+                self.sim.pitch = to;
+                self.view.tilt_to = None;
+            }
         }
         if let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref())
             && c.mover.statuses.has(gm_core::vocab::Status::Taunt)
@@ -535,6 +548,7 @@ impl App {
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
         let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
+        self.view.pitch = shot.pitch;
         shot.eye
     }
 
@@ -706,6 +720,7 @@ impl App {
             let near = crate::camera::DISSOLVE;
             let veil = |drawn: f32| crate::characters::Veil { drawn, near };
             a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+            a.avatars.thinned.clone_from(&self.view.thinned);
         }
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
@@ -875,6 +890,8 @@ impl App {
                     scoped: self.input.scoped,
                     fingers,
                     hovered,
+                    waits: self.rpg.cast,
+                    pointer: cursor,
                 },
             ),
             _ => HudFacts::default(),
