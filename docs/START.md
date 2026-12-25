@@ -655,7 +655,7 @@ arriving (somebody was struck in his first).
     | Brute | 3 s, 129 of 130 | 27 s, 109 | 3 s, 129 | 29 s, 106 |
     | Veteran | 6 s, 91 of 94 | 43 s, 42 | 6 s, 91 | 38 s, 46 |
     | Soldier | 3 s, 113 of 114 | 16 s, 107 | 6 s, 112 | 29 s, 90 |
-    | Huntress | 4 s, 92 of 94 | 24 s, 70 | 4 s, 92 | 19 s, 78 |
+    | Huntress | 4 s, 92 of 94 | 24 s, 70 | 4 s, 92 | 20 s, 78 |
     | Sorceress | 3 s, 73 of 74 | 26 s, 50 | 3 s, 73 | 22 s, 54 |
     | Elder | 15 s, 81 of 86 | 16 s, 72 | 15 s, 81 | 17 s, 74 |
     | Whelp | 5 s, 96 of 98 | 20 s, 78 | 6 s, 96 | 29 s, 66 |
