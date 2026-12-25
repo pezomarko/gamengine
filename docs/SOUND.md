@@ -298,7 +298,10 @@ Which ability a beat is of:
   2026-12-24, AP7a, it was the last shot's, wrong when two bolts of two abilities were in
   the air); its parry's word, its kit's guard;
 - the zone's word of a hit: the striker's, the own hand's last action or another's last
-  `acting` (`Hit` names no ability: A1 3.3's W1, not taken); a word an area caught is its
+  `acting` (`Hit` names no ability: A1 3.3's W1, not taken); a riposte (a hit of a parrier's
+  within its parry's window and its riposte's swing after the parry opened, a far band's
+  interval of slack) its parry's, when the parry's row names a set (since 2026-12-25, review
+  RA3's N1: the `parry` set's `hit` could never play); a word an area caught is its
   area's ability (since 2026-12-25), held for it while its maker's bolt of a row that names a
   set and bursts flies (the own shot's, until its area comes).
 

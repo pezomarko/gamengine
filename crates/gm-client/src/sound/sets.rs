@@ -5,7 +5,7 @@
 //! knows no set and hears no ability's beat (CONTENT.md 1.4).
 
 use gm_core::build::{ContentPack, Kit, script_duration};
-use gm_core::vocab::{DamageType, Guard, Trigger, Verb};
+use gm_core::vocab::{DamageType, Guard, Riposte, Trigger, Verb};
 use gm_model::manifest::Manifest;
 use gm_model::sound::{Beat, Cue, HEAVY_WINDUP_SECS, KINDS, RATE, VERBS, samples, verb_index};
 
@@ -67,8 +67,10 @@ struct Known {
     cast: u32,
     /// Its first step is a bolt that bursts into an area where it meets something.
     bursts: bool,
-    /// Its first step is a parry (the guard whose stance is `PARRY`).
+    /// Its first step is a parry (the guard whose stance is `PARRY`); the ticks from its
+    /// opening within which its riposte's blow lands (its window and the riposte's swing).
     parry: bool,
+    riposte: u32,
     /// Its first step is a block (the guard whose stance is `GUARD`), and the prop its row
     /// holds (a shield in the off hand: which block a guarding body raises).
     block: Option<Option<String>>,
@@ -213,6 +215,20 @@ impl Book {
                         bursts: matches!(first, Some(Verb::Projectile(p))
                             if p.on_hit.iter().any(|t| matches!(t, Trigger::Area(_)))),
                         parry: matches!(first, Some(Verb::Guard(Guard::Parry(_)))),
+                        riposte: match first {
+                            Some(Verb::Guard(Guard::Parry(p))) => p
+                                .on_success
+                                .iter()
+                                .filter_map(|r| match r {
+                                    Riposte::Swing(arc) => {
+                                        Some(p.window + arc.timing.windup + arc.timing.active)
+                                    }
+                                    Riposte::Status(_) => None,
+                                })
+                                .max()
+                                .unwrap_or(0),
+                            _ => 0,
+                        },
                         block: matches!(first, Some(Verb::Guard(Guard::Block(_))))
                             .then(|| row.and_then(|r| r.prop.clone())),
                         kind,
@@ -274,6 +290,12 @@ impl Book {
             (Some((i, _)), None) => Of::Pack(i as u16 + 1),
             _ => Of::Unknown,
         }
+    }
+
+    /// The ticks after a parry opens within which its riposte's blow lands (review RA3, N1):
+    /// its window and its riposte's swing; 0 for a row that is no parry, or ripostes no blow.
+    pub fn riposte_ticks(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.riposte)
     }
 
     /// Whether an ability's hits are an area's (its first step an area, or a bolt that
@@ -1456,6 +1478,47 @@ mod tests {
     /// What a frame starts: by rule, patch and gain.
     fn by_rule(h: &[Heard]) -> Vec<(crate::sound::cues::Rule, Cue, f32)> {
         h.iter().map(|h| (h.rule, h.cue, h.gain)).collect()
+    }
+
+    /// Review RA3's N1 (AP6b): a riposte names no ability on the wire. A hit of a parrier's
+    /// within its parry's riposte (its window and the riposte's swing after the parry opened)
+    /// is heard by the parry's set, its `hit` (another body's as the own: the reviewer's proof
+    /// is the own); a hit of the same body's later by what it acted.
+    #[test]
+    fn a_riposte_is_heard_by_its_parry_s_set() {
+        use crate::sound::cues::{Blow, Rule, Struck};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sword = pack.find("sword").unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::shipped(Some(&pack));
+        let span = s.book.riposte_ticks(s.book.parry());
+        assert!(span > 0, "the pack's parry ripostes a blow");
+        s.sample(body(5, 90, 60.0, anim::SWING, sword));
+        s.sample(body(9, 90, 0.0, anim::IDLE, 0));
+        s.sample(body(5, 100, 60.0, anim::PARRY, 0));
+        s.take(Vec3::ZERO);
+        let hit = |s: &mut Scene, tick: u32| {
+            s.struck(Struck::Body {
+                id: 9,
+                by: 5,
+                at: Vec3::new(30.0, 0.0, 32.0),
+                tick,
+                blow: Blow::HIT,
+            });
+            s.take(Vec3::ZERO)
+                .iter()
+                .filter(|h| h.rule == Rule::WordHit)
+                .map(|h| (h.cue, h.gain))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(hit(&mut s, 102), [(Cue::Hit, 0.8)], "the riposte's word");
+        // Its sword's blow long after: the sword's own bite.
+        s.sample(body(5, 200, 60.0, anim::SWING, sword));
+        assert_eq!(
+            hit(&mut s, 220),
+            [(Cue::SlashHit, 0.9)],
+            "a blow of its sword"
+        );
     }
 
     /// SOUND.md 3 (AP6b; the architect's answer 7 to the Soldier's kit): every word of a hit

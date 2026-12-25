@@ -657,7 +657,6 @@ fn ra3_k3_another_body_s_cast_cut_late_is_not_heard_as_cut() {
 /// riposte's word is heard by whatever was acted last. Here the own Sorceress let a Firebolt
 /// go, then parried a blow; the riposte's word is looked up in the Firebolt's set: silence.
 #[test]
-#[ignore = "RA3 N1: in the sound's next package"]
 fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
     let (mut s, sheet) = scene(TickRate::COMBAT);
     let o = Vec3::ZERO;

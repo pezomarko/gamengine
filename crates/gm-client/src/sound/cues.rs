@@ -368,6 +368,9 @@ struct Seen {
     air_since: Option<f64>,
     peak_z: f32,
     parry_since: Option<f64>,
+    /// The tick its last parry opened (its stance turned to `PARRY`): a hit of its within its
+    /// parry's riposte is the riposte's.
+    parry_began: Option<u32>,
     /// A body's cast: the tick of its first `CAST` sample, and its ability.
     cast_since: Option<(u32, Of)>,
     /// Its statuses, a bit each; whether its parry was heard to close on nothing.
@@ -402,6 +405,7 @@ impl Seen {
             air_since: (!s.on_ground).then_some(at),
             peak_z: s.pos.z,
             parry_since: (s.anim == anim::PARRY).then_some(at),
+            parry_began: (s.anim == anim::PARRY).then_some(s.tick),
             cast_since: None,
             status: s.status,
             whiffed: false,
@@ -500,6 +504,9 @@ pub struct Scene {
     /// tick, its ability).
     cuts: Vec<(u32, u32, Of, Vec3)>,
     made: HashMap<u32, (u32, Of)>,
+    /// The predicted tick the own parry last opened: a hit of the own hand within its
+    /// riposte is the riposte's (review RA3, N1).
+    own_parry_at: Option<u32>,
     heard: Vec<Heard>,
     /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
     /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
@@ -599,6 +606,7 @@ impl Scene {
             newest: 0,
             cuts: Vec::new(),
             made: HashMap::new(),
+            own_parry_at: None,
             heard: Vec::new(),
             kept: Vec::new(),
             asked: Vec::new(),
@@ -643,6 +651,7 @@ impl Scene {
         self.held_words.clear();
         self.cuts.clear();
         self.made.clear();
+        self.own_parry_at = None;
         self.heard.clear();
         self.kept.clear();
         self.asked.clear();
@@ -1221,6 +1230,7 @@ impl Scene {
             }
             if s.anim == anim::PARRY {
                 seen.parry_since = Some(at);
+                seen.parry_began = Some(s.tick);
             }
         }
         // (A hit is the zone's word of it, heard as it is shown: `struck`.)
@@ -1345,6 +1355,7 @@ impl Scene {
                     self.beat(Rule::OwnWindup, Beat::Windup, of, maker, None, o.id, o.id);
                 }
                 Action::ParryOpened => {
+                    self.own_parry_at = Some(tick);
                     let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
                     let maker = Maker::Verb(GUARD);
                     self.beat(Rule::OwnGuard, Beat::Open, of, maker, None, o.id, o.id);
@@ -1681,13 +1692,15 @@ impl Scene {
                 return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own, own);
             }
         };
-        // The blow's ability: the own hand's last action, another's last `acting`.
-        let of = if self.own_id == Some(by) {
-            self.acted.map_or(Of::Unknown, Of::Kit)
-        } else {
-            self.seen
+        // The blow's ability: the own hand's last action, another's last `acting`; a riposte
+        // its parry's (`riposte_of`).
+        let of = match self.riposte_of(by, tick) {
+            Some(parry) => parry,
+            None if self.own_id == Some(by) => self.acted.map_or(Of::Unknown, Of::Kit),
+            None => self
+                .seen
                 .get(&by)
-                .map_or(Of::Unknown, |o| Of::acting(o.acting))
+                .map_or(Of::Unknown, |o| Of::acting(o.acting)),
         };
         // Its striker's blow struck something: no `miss` for it.
         let newest = self.worded.entry(by).or_insert(tick);
@@ -1756,6 +1769,26 @@ impl Scene {
         // pulse of her Firebolt, whose set has no `hit`) leaves the body's gap as it was.
         self.gap_taken(of, Beat::Hit, key, tick);
         self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key, by);
+    }
+
+    /// The parry a word of `by`'s hit on `tick` is the riposte of (review RA3, N1: the
+    /// `parry` set's `hit` could never play, a riposte names no ability on the wire and was
+    /// heard by what its parrier acted last): a parry of a row that names a set, opened at
+    /// most its riposte's ticks before the word (`Book::riposte_ticks`), a far band's
+    /// interval of slack for the stamp; a parrier swings nothing else so soon.
+    fn riposte_of(&self, by: u32, tick: u32) -> Option<Of> {
+        let (parry, opened) = if self.own_id == Some(by) {
+            (Of::Kit(self.book.guard()?), self.own_parry_at?)
+        } else {
+            (self.book.parry(), self.seen.get(&by)?.parry_began?)
+        };
+        let (span, slack) = (
+            self.book.riposte_ticks(parry) as i32,
+            (0.1 / self.dt) as i32,
+        );
+        let after = gm_core::sim::tick_delta(tick, opened);
+        (self.book.named(parry) && span > 0 && (-slack..=span + slack).contains(&after))
+            .then_some(parry)
     }
 
     /// A word heard as `beat` of `of` on body `key` takes that body's gap (`HURT_GAP_SECS`),
