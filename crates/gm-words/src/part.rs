@@ -206,12 +206,16 @@ impl Own {
 
 /// A part of a fight, in whole per cent: never rounded up to what is asked (9.9 is "9%"), and
 /// one that is not nothing is 1 at the least.
-pub fn pct(per_mille: u16) -> String {
-    let whole = match per_mille {
+pub fn whole(per_mille: u16) -> u16 {
+    match per_mille {
         0 => 0,
         some => (some / 10).max(1),
-    };
-    num::pct(f32::from(whole) / 100.0)
+    }
+}
+
+/// The same as a player reads it.
+pub fn pct(per_mille: u16) -> String {
+    num::pct(f32::from(whole(per_mille)) / 100.0)
 }
 
 /// When the foes stand there again.

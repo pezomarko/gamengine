@@ -324,7 +324,7 @@ fn shares(r: &TrialResult) -> Vec<Share> {
 /// ones the rounding cut most getting what it left. All nothing where nobody did anything.
 fn parts(own: u16, others: &[u32]) -> Vec<u32> {
     let all: u64 = others.iter().map(|work| *work as u64).sum();
-    let mine = (own as u32 + 5) / 10;
+    let mine = u32::from(part::whole(own));
     let rest = if all == 0 {
         0
     } else {

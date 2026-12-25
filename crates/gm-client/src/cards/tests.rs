@@ -1117,8 +1117,12 @@ fn who_did_what_begins_with_the_player_and_adds_up() {
     warden.side[2].did.damage = 780;
     warden.side[3].did.healed = 190;
     assert_eq!(names(&warden)[0], row("You", 3));
+    // The tile over the table and the row in it round alike.
+    warden.own_part = 48;
+    let tile = &facts(&pack, &warden, None).tiles[2].0;
+    assert_eq!((tile.as_str(), &names(&warden)[0]), ("4%", &row("You", 4)));
     // Whatever the numbers are, the column adds up, and the own part is the card's own.
-    for own in [0, 1, 4, 5, 34, 333, 995, 1000] {
+    for own in [0, 1, 4, 5, 34, 48, 333, 995, 1000] {
         for work in [[1, 1, 1], [0, 0, 7], [5, 90, 13], [1000, 1, 1]] {
             let mut r = result("gate", true);
             r.own_part = own;
@@ -1132,7 +1136,7 @@ fn who_did_what_begins_with_the_player_and_adds_up() {
             let sum: u32 = rows.iter().map(|(_, part)| part).sum();
             assert_eq!(
                 (rows[0].1, sum),
-                ((own as u32 + 5) / 10, 100),
+                (part::whole(own).into(), 100),
                 "{own} {work:?}"
             );
         }
