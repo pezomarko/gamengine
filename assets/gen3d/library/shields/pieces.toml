@@ -6,7 +6,7 @@ texture = 256
 beside = "shield"
 grip = 0.5
 pose = "standing upright, its painted face to the viewer, seen from the front and a little from the side"
-back = "#5d452f"
+back = "#5e462f"
 flat = true
 
 [[piece]]

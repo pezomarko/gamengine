@@ -894,7 +894,10 @@ def bake(work, piece):
     away = np.where(met >= 0, np.linalg.norm(spot - stand, axis=1), np.inf).reshape(n, n)
     nearest = ndimage.minimum_filter(away, 5)
     cell = nearest[np.clip(py / 2, 0, n - 1).astype(int), np.clip(px / 2, 0, n - 1).astype(int)]
-    sure *= np.clip(1.5 - (np.linalg.norm(where - stand, axis=1) - cell) / (0.05 * rays.size), 0, 1)
+    # What lies behind what the picture met is not seen: by a twentieth of the size (the cut
+    # shape is not the full one), by less for a board, whose straps are close behind it.
+    board = str(piece.get("back", "")).startswith("#")
+    sure *= np.clip(1.5 - (np.linalg.norm(where - stand, axis=1) - cell) / ((0.015 if board else 0.05) * rays.size), 0, 1)
     seen = sure > 0.05
     if seen.sum() < 0.05 * len(seen):
         raise RuntimeError("the picture shows nothing of the piece")
@@ -909,11 +912,13 @@ def bake(work, piece):
     open_[ty[few], tx[few]] = rays.occlusion(where[few], normal[few], ground, 0.35 * rays.size)
     lies = open_[ty - ty % FINE, tx - tx % FINE]
     lab, how = filled(lab, sure, where, normal, dent, lies, rays.size, piece)
-    if str(piece.get("back", "")).startswith("#"):
+    if board:
         # A shield's back, a sign's: what does not face the front and was not seen is plain, its
         # straps and all.
         plain = to_lab(np.array([[int(piece["back"][i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
-        away = np.clip((normal[:, 1] + 0.1) / 0.3, 0, 1) * (~seen)
+        away = np.clip((normal[:, 1] + 0.1) / 0.3, 0, 1)
+        far, _ = cKDTree(where[seen]).query(where)
+        away = np.maximum(away, np.clip(far / (0.012 * rays.size) - 1, 0, 1)) * (~seen)
         lab = lab * (1 - away[:, None]) + plain * away[:, None]
     dark = piece.get("ao", AO)
     lab[:, 1:] *= piece.get("vivid", 1.0)

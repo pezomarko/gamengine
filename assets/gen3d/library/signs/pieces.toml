@@ -5,7 +5,7 @@ kind = "scenery"
 texture = 256
 beside = "signpost"
 pose = "standing upright, seen from the front and a little from the side"
-back = "#6a4a2e"
+back = "#6b4a2e"
 
 [[piece]]
 key = "sign_tavern"
