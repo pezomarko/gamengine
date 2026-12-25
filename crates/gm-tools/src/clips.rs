@@ -598,6 +598,7 @@ mod tests {
                 "field_plant",
                 "field_raise",
                 "flick_focus",
+                "ward",
                 "shield_up",
                 "bash",
                 "throw",
@@ -646,7 +647,7 @@ mod tests {
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
         assert_ne!(set.hold_of("sword"), set.hold_of("greataxe"));
         assert_eq!(set.hold_of("shield"), set.hold_of("tower_shield"));
-        assert_eq!(set.hold_of("focus"), hold::OTHER);
+        assert_ne!(set.hold_of("focus"), hold::OTHER);
         // What a new character holds and throws in its first half hour (START.md 4): the
         // eight starter weapons' blows and shots, the musket of First Person, the second
         // moves (the kick of a weapon without one, the shield's bash, the thrown knife,
@@ -714,6 +715,11 @@ mod tests {
                 .unwrap();
             assert_eq!(set.clip_of(p).unwrap().key, "shield_up");
         }
+        // The Elder's book: a guard of its own; its parry (she has none) is the procedural one.
+        let p = set
+            .play(anim::GUARD, set.hold_of("focus"), None, None, None)
+            .unwrap();
+        assert_eq!(set.clip_of(p).unwrap().key, "ward");
         let p = set
             .play(anim::STAGGER, hold::EMPTY, None, None, None)
             .unwrap();

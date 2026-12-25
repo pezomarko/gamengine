@@ -485,11 +485,12 @@ struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**.
 and `[holds]`.
 
 - **A hold** is a name and the props that are it: blade, dagger, heavy, spear, staff, wand,
-  bow, gun, shield. The names are the table's; the code knows only *empty*, *other* (a
+  bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
   hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
-  with no row of its own (a focus) keeps the procedural shield arm.
+  with no row of its own keeps the procedural shield arm (a focus's parry; its guard is
+  `ward` since 2026-12-25).
 - **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
   a clip. The hold's own rows win over `any`. A row with `ability = "drill"` is that
   ability's own, whatever is held, and wins over both: the zone names the ability a body
@@ -640,6 +641,7 @@ procedural pose for the same moments.
 | `field_plant` | the quick cast, the right arm and the chest keyed | Briar Patch | the wand raised over her right shoulder, its tip 58 u up, then brought down at the strike to point at the ground ahead 35 deg under level, the chest leaning 8 deg in; the book kept at her hip |
 | `field_raise` | the quick cast, both arms and the chest keyed | Healing Spring | the book raised before her face and the wand over it pointing up, then the wand's tip lowered toward the aim at the strike while the book stays high: told from Briar Patch by the book (at her face, not her hip) before either lands |
 | `flick_focus` | `bolt_r` with the left arm keyed | Thorn Flick, every body's bare-handed Grass bolt | the right palm thrust out as in `bolt_r`; the left arm held as the carried idle holds it, so that a book in that hand stays at her hip (`bolt_r`'s free arm swung it behind her); on a body with nothing in that hand, the hand hangs a little off the thigh |
+| `ward` | the idle, both arms and the legs keyed | the guard with a focus (the hold `focus`, 2026-12-25) | from the carried idle the book stood up before her chest, its cover to the front, the wand drawn back low at her right; raised by its strike (0.13 s) and held by drifting, the book rising and sinking 0.8 u; the knees bent and the hips 2 u down with the feet where they stood (the legs solved to them). The procedural shield arm it replaces held the book edge on beside her shoulder |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
