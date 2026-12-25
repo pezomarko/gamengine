@@ -178,6 +178,9 @@ source = "ual1:Sword_Attack"
 cut = [0.13, 1.53]
 strike = 0.27
 rest = 0.37
+# The Downcut's bite (FEEL.md 3.6): frame 9, where the falling tip crosses his front (bearing -4,
+# 53 u out), the farthest out of the frames inside its arc (his designer's sweep).
+contact = 0.30
 pose = [
     { at = 0.00, upper_arm_l = "rz(-54.3) ry(-9.7) rx(-17.6)", forearm_l = "rz(-62.3) ry(-58.8) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
     { at = 0.0333, upper_arm_l = "rz(-55) ry(-9.9) rx(-17.7)", forearm_l = "rz(-62.8) ry(-58.5) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
@@ -366,6 +369,10 @@ key = "sword_cut"
 source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
 strike = 0.20
 rest = 0.33
+# The bite (FEEL.md 3.6), measured on his posed blade (his designer's sweep of 2026-12-24, kept
+# outside the repository): the tip crosses his front between frames 7 and 8 and is farthest out
+# in the arc on frame 8 (42 u, bearing +24); half way through the cut, as the shared slash's.
+contact = 0.27
 pose = [
     { at = 0.00, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
     { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-4.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
@@ -514,6 +521,9 @@ source = "ual2:Sword_Heavy_Combo"
 cut = [[2.10, 2.73], [3.40, 4.33]]
 strike = 0.47
 rest = 0.57
+# Its bite (FEEL.md 3.6): frame 16, the blade come down the middle before him, 50 u out at
+# bearing +4, the farthest it reaches (his designer's sweep).
+contact = 0.53
 pose = [
     { at = 0.00, upper_arm_l = "rz(-53.2) ry(-9.2) rx(-15.8)", forearm_l = "rz(-62.7) ry(-56.4) rx(-10.4)", hand_l = "rz(-13.3) ry(2.7) rx(-1.5)" },
     { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
@@ -541,6 +551,10 @@ key = "lunge"
 source = "ual1:Punch_Cross"
 strike = 0.20
 rest = 0.30
+# Its bite (FEEL.md 3.6): frame 8, the point driven out to 51 u straight ahead, where his kit
+# puts the thrust's reach (SOLDIER-KIT.md 1.4: 52 u at 0.27). The rest mark is 0.8 u farther and
+# is the end of the cut itself, which no drawn swing reaches before its recovery.
+contact = 0.27
 pose = [
     { at = 0.00, spine = "rx(0)", chest = "rz(2.8) ry(45.7) rx(6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
     { at = 0.0667, spine = "rz(-9)", chest = "rz(-10.1) ry(45.9) rx(-3.3)", upper_arm_r = "rz(-26) ry(-2.3) rx(88)", forearm_r = "rz(92.5) ry(29.5) rx(-16)", hand_r = "rz(-21.3) ry(34.2) rx(-53.9)" },
@@ -1315,6 +1329,22 @@ clip = "round_cut"
 state = "cast"
 ability = "illusion_slash"
 clip = "wave_cut"
+after = "wave_cut"
+
+# The musket's and the Carbine's shot (SOLDIER-KIT.md 1.13, 1.14): the gun hold's `shoot`
+# while the shot's tick lasts, then the kick played on after it (`after`, MODELS.md 9.1). The
+# crossbow and the pistol keep the hold's row.
+[[play]]
+state = "cast"
+ability = "musket"
+clip = "shoot"
+after = "shot_kick"
+
+[[play]]
+state = "cast"
+ability = "carbine"
+clip = "shoot"
+after = "shot_kick"
 
 # Knocked down: the library's knockback fall, played once and held lying; the getting up waits for an
 # exit clip of the stance (the coder's), until then the fade into the next stance.

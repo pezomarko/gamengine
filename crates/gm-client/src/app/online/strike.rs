@@ -367,6 +367,9 @@ struct Other<'a> {
     /// The zone's tick the case begins at (how long the zone has been up: `AGES`); the
     /// case's own ticks are counted from it.
     base: u32,
+    /// The clips the striker plays: the made-up set by the made-up blade (`None`), or a
+    /// bundle's set, by the sword's hold and the blow's own rows (the Soldier's own clips).
+    clips: Option<&'a ClipSet>,
 }
 
 /// What a case of another body found: when its strike fell and its hit was shown, whether
@@ -494,7 +497,11 @@ fn other_case(o: &Other) -> Found {
     };
     let dt = rate.dt();
     let frame_dt = 1.0 / fps;
-    let set = made_up_set();
+    let made_up = made_up_set();
+    let (set, hold, ability) = match o.clips {
+        Some(set) => (set, set.hold_of("sword"), Some(o.blow)),
+        None => (&made_up, BLADE, None),
+    };
     let mut animator = Animator::new(anim::IDLE);
     // The body struck, standing and breathing in its procedural pose.
     let mut struck_animator = Animator::new(anim::IDLE);
@@ -616,9 +623,10 @@ fn other_case(o: &Other) -> Found {
             .and_then(|i| pack.abilities.get(i));
         mark(&mut moments.slash, frame, effects.slashed > 0);
         let motion = Motion {
-            clips: Some(&set),
-            hold: BLADE,
+            clips: Some(set),
+            hold,
             act: acted.map(|d| Act::of(&d.ability, dt)),
+            ability,
             ..Motion::NONE
         };
         let biting = animator.biting();
@@ -1861,15 +1869,28 @@ fn every_other_case(hit: Option<Hit>, each: impl FnMut(String, &Found)) {
 }
 
 /// The same cases in a zone that has been up for `base` ticks.
-fn every_other_case_from(base: u32, hit: Option<Hit>, mut each: impl FnMut(String, &Found)) {
+fn every_other_case_from(base: u32, hit: Option<Hit>, each: impl FnMut(String, &Found)) {
+    every_case_of(&BLOWS, test_content::pack, None, base, hit, each)
+}
+
+/// Every case of these blows of a pack (`pack_at` makes it at a rate), the striker playing
+/// `clips` (`Other::clips`), in a zone up for `base` ticks.
+fn every_case_of(
+    blows: &[&str],
+    pack_at: impl Fn(TickRate) -> ContentPack,
+    clips: Option<&ClipSet>,
+    base: u32,
+    hit: Option<Hit>,
+    mut each: impl FnMut(String, &Found),
+) {
     for rate in [TickRate::COMBAT, TickRate::TOWN] {
         let hz = rate.hz();
-        let pack = test_content::pack(rate);
+        let pack = pack_at(rate);
         for (band, dist) in BANDS {
             let interval = gm_net::bands::band_interval(rate, dist);
             // One body for every phase of the band's schedule.
             for id in 2..2 + interval {
-                for blow in BLOWS {
+                for &blow in blows {
                     for fps in FPS {
                         for p in 0..PHASES {
                             let phase = p as f32 / (PHASES as f32 * fps);
@@ -1883,6 +1904,7 @@ fn every_other_case_from(base: u32, hit: Option<Hit>, mut each: impl FnMut(Strin
                                 phase,
                                 hit,
                                 base,
+                                clips,
                             };
                             let found = other_case(&o);
                             let which = format!(
@@ -2581,6 +2603,86 @@ fn the_camera_jolts_for_heavy_blows_given_and_taken() {
     }) {
         assert_eq!(taken(&word(0), &striker(&d.key, 0.0)), Some(JOLT_SHOVED));
     }
+}
+
+/// The bundle's own clip set (MODELS.md 9.1), as a client reads it.
+fn shipped_set() -> ClipSet {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/built/content/clips.gmk");
+    ClipSet::decode(&std::fs::read(&path).expect("the bundle's clips")).expect("a clip set")
+}
+
+/// FEEL.md 3.6 with the Soldier's own clips (2026-12-25, package AP15): his Sword
+/// (`sword_cut`), Downcut (`cut`), Mighty Strike (`mighty`) and Thrust (`lunge`), each at the
+/// content's own times, struck by another body as the wire samples it in every band at both
+/// rates, drawn at every frame rate and phase, the word before and after its tick's snapshot:
+/// every hit is shown on the drawn strike once and holds the striker on the first frame from
+/// the word's whose drawn swing has reached its clip's `contact` mark (where his designer's
+/// sweep has the blade farthest out), still for the blow's hold. A swing drawn too briefly to
+/// reach its contact holds no striker: those are counted (`none`), with the frames from the
+/// drawn strike to the hold of the others.
+#[test]
+fn the_soldier_s_blows_hold_their_striker_at_the_contact() {
+    let set = shipped_set();
+    let blows = [
+        ("sword", "sword_cut", 0.5),
+        ("sword_3", "cut", 1.0 / 3.0),
+        ("overhead", "mighty", 2.0 / 3.0),
+        ("thrust", "lunge", 2.0 / 3.0),
+    ];
+    for (blow, clip, share) in blows {
+        let motion = Motion {
+            clips: Some(&set),
+            hold: set.hold_of("sword"),
+            ability: Some(blow),
+            ..Motion::NONE
+        };
+        let bites = gm_model::anim::contact_share(&motion);
+        assert!(
+            (bites - share).abs() < 1e-5,
+            "{blow} swings {clip}, biting {bites} into its cut"
+        );
+    }
+    let content = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+    let pack_at = |rate| gm_content::load_dir(&content, rate).expect("the pack");
+    let keys: Vec<&str> = blows.iter().map(|b| b.0).collect();
+    let (mut counted, mut wrong) = (0, Vec::new());
+    let mut bites: std::collections::BTreeMap<String, usize> = Default::default();
+    for before in [true, false] {
+        let hit = Some(Hit {
+            target: Target::Known,
+            before,
+        });
+        every_case_of(&keys, pack_at, Some(&set), 0, hit, |which, found| {
+            counted += 1;
+            let why = found
+                .shown
+                .wrong(Target::Known, found.moments.reached)
+                .or(found.holds.clone());
+            if let Some(why) = why {
+                let word = if before { "before" } else { "after" };
+                wrong.push(format!(
+                    "{which}, the word {word} its tick's snapshot; {why}"
+                ));
+            }
+            if !found.unsampled {
+                let parts: Vec<&str> = which.split(", ").collect();
+                let after = match (found.bit, found.moments.reached) {
+                    (Some(b), Some(r)) => format!("{} after", b.saturating_sub(r)),
+                    _ => "none".into(),
+                };
+                let (hz, blow, fps) = (parts[0], parts[3], parts[4]);
+                *bites
+                    .entry(format!("{hz} {blow} {fps}: {after}"))
+                    .or_default() += 1;
+            }
+        });
+    }
+    for (place, n) in &bites {
+        println!("strike test, the Soldier's striker held, frames from the strike's: {place}: {n}");
+    }
+    say("the Soldier's own blows", counted, &wrong, "");
+    assert!(wrong.is_empty(), "{} of {counted} cases wrong", wrong.len());
 }
 
 /// The test pack's sword holds 30 ms: whole ticks of the rate.
@@ -3778,6 +3880,7 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
                                 phase,
                                 hit,
                                 base: 0,
+                                clips: None,
                             };
                             let f = weather_case(&o, w);
                             counted += 1;
