@@ -94,7 +94,7 @@ def read(path):
             if f[0] == "F":
                 now, tick = float(f[1]), float(f[3]); frames.append(now)
             elif f[0] == "N":
-                names[int(f[1])] = " ".join(f[2:]) or f"#{f[1]}"
+                if len(f) > 2: names[int(f[1])] = " ".join(f[2:])  # (one who left has none any more)
             elif f[0] == "S":
                 came[int(f[3])].append((int(f[2]), float(f[4]), float(f[5]), float(f[7]), int(f[8])))
                 if not hz_seen or hz_seen[-1][1] != int(f[2]): hz_seen.append((float(f[1]), int(f[2])))
