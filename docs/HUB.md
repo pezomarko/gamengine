@@ -337,7 +337,7 @@ it does not know goes on to the next: one stream, one notice.
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
-  per `(zone, reference)`. Since `HUB_VERSION` 33 (2026-12-25, no migration) an entry of
+  per `(zone, reference)`. Since `HUB_VERSION` 34 (2026-12-25, no migration) an entry of
   `components` may name a stack's template in place of a material: what the kill gives
   everybody it pays (a bandage, ECONOMY.md 9 item 8). One more onto the stack carried, a
   new stack where a slot is free, nothing at the cap or for one who has left the zone, and
@@ -569,7 +569,9 @@ it does not know goes on to the next: one stream, one notice.
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
       character's own inventory that are offered in no open trade, whose model has a
-      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `others`, since
+      `HUB_VERSION` 33 (2026-12-25): each form that is not in `forms` with the first weapon of
+      the content that has it and which that style can hold (`others_of`); `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound

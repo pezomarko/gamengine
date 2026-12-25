@@ -433,6 +433,13 @@ impl App {
 
     /// A key the screens act on was pressed, by a person or by a script (CLIENT.md 6).
     pub(super) fn ui_key(&mut self, key: Key) {
+        // While the rite is played no key opens anything; Escape ends it.
+        if self.screens.moments.acting() {
+            if key == Key::Escape {
+                self.act_ends();
+            }
+            return;
+        }
         // The keys of my character's window and of the inventory while one of them is
         // up (CLIENT.md 4.5): each shows, turns to or hides its own.
         let inventory = self
@@ -911,6 +918,10 @@ impl App {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Look(yaw, pitch) => {
+                    // (A script's hand is one.)
+                    let by = (yaw - self.sim.yaw + 540.0).rem_euclid(360.0) - 180.0;
+                    let up = pitch - self.sim.pitch;
+                    self.screens.lessons.turned(by.abs() + up.abs());
                     self.sim.yaw = yaw.rem_euclid(360.0);
                     self.sim.pitch = pitch.clamp(-89.0, 89.0);
                 }
@@ -1099,6 +1110,7 @@ impl App {
         match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
+            _ if self.screens.moments.acting() => "act",
             // A card stands alone: the windows wait under it.
             _ if self.card_up() => self.card_name().unwrap_or("game"),
             (_, Some(menu), _) => menu.page.name(),
@@ -1139,6 +1151,9 @@ impl App {
         returns: bool,
     ) {
         self.moments_frame();
+        if self.act_drawn(ui) {
+            return;
+        }
         // A card stands alone over the dimmed world: the chat's plate and whatever window is
         // open wait under it (two plates of one layer would show each other's words).
         if self.card_up() {

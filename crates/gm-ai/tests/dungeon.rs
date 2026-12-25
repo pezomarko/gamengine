@@ -258,6 +258,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
                     "{line} | done {} resets {} deaths {}",
                     o.done, o.resets, o.party_deaths
                 );
+                println!("C {body} {how} {seed} {:?}", o.courtesy);
                 // The run as a whole: seconds, resets, party deaths, whether it cleared.
                 println!(
                     "R {body} {how} {seed} {:.1} {} {} {}",

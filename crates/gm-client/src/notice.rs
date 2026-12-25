@@ -34,6 +34,8 @@ pub(crate) const UNLOCK_SECS: f32 = 8.0;
 /// How long a lesson stays when nothing ends it.
 pub(crate) const TEACH_SECS: f32 = 20.0;
 pub(crate) const TOAST_SECS: f32 = 5.0;
+/// The answer to a press of the bar: read in a glance.
+const ANSWER_SECS: f32 = 2.5;
 /// Toasts on screen at once, and banners that wait behind the one that is up.
 pub(crate) const TOAST_LINES: usize = 3;
 pub(crate) const BANNERS_WAITING: usize = 4;
@@ -43,6 +45,7 @@ const WAITING: usize = 8;
 /// An everyday notice. A higher number goes first among those that wait.
 pub(crate) const NORMAL: u8 = 100;
 /// The cards, in the order the plan gives them: the rite over death over a trial's result.
+pub(crate) const CARD_SQUAD: u8 = 50;
 pub(crate) const CARD_RESULT: u8 = 100;
 pub(crate) const CARD_DEATH: u8 = 150;
 pub(crate) const CARD_RITE: u8 = 200;
@@ -228,6 +231,8 @@ pub(crate) struct Notices {
     said: Vec<String>,
     /// The lesson that ran out its time: not shown again while it is still asked for.
     spent: Option<String>,
+    /// The answer to a press of the bar that did nothing, and its seconds left.
+    answer: Option<(String, f32)>,
     /// When the lanes were last drawn, in the frames' own seconds.
     last: Option<f32>,
     /// The zone whose name was last said on arrival.
@@ -385,6 +390,13 @@ impl Notices {
         }
     }
 
+    /// The first time in a `zone` that has more to say than its name: in place of that.
+    pub(crate) fn arrive_told(&mut self, zone: &str, banner: Banner) {
+        self.here = zone.to_string();
+        self.withdraw(&format!("place.{zone}"));
+        self.unlock(&format!("arrive.{zone}"), banner);
+    }
+
     /// The thing in reach this frame, or none: said every frame by who knows what is in
     /// reach.
     pub(crate) fn prompt(&mut self, prompt: Option<Prompt>) {
@@ -422,6 +434,18 @@ impl Notices {
             ttl: TEACH_SECS,
             payload: Payload::Teach(text),
         });
+    }
+
+    /// A key of the bar did nothing, and why: a line over the bar for its two seconds, where
+    /// the eyes are. The next press's takes its place; a lesson stands behind it and its
+    /// clock with it. (Not a toast: those hang at the frame's edge, and a phone has none.)
+    pub(crate) fn answer_press(&mut self, text: impl Into<String>) {
+        self.answer = Some((text.into(), ANSWER_SECS));
+    }
+
+    /// The line over the bar that answers a press.
+    pub(crate) fn answered(&self) -> Option<&str> {
+        self.answer.as_ref().map(|(text, _)| text.as_str())
     }
 
     /// Whether the lesson of that id was up for all its twenty seconds.
@@ -482,6 +506,7 @@ impl Notices {
             q.waiting.clear();
         }
         self.spent = None;
+        self.answer = None;
         self.here.clear();
     }
 

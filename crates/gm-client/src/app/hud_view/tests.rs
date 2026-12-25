@@ -180,6 +180,42 @@ fn held() -> HudFacts {
     facts
 }
 
+/// A bound character on its way to the smith (START.md 5): the longest the paper after the
+/// journey gets, in the purse's two cases, and what it says in the Arena.
+fn after_the_rite(which: usize) -> HudFacts {
+    let mut facts = arrival();
+    let offer = |have| smith::Offer {
+        item: "Greatsword".into(),
+        have,
+        makes: vec![smith::Make {
+            parts: vec!["Iron".into(), "Ash".into(), "Basalt".into()],
+            fee: 10,
+        }],
+    };
+    let word = |key: &str| {
+        let word = gm_words::find("stage", "after", key);
+        word.unwrap_or_else(|| panic!("no {key}")).to_string()
+    };
+    let (costs, lacks) = match which {
+        0 => smith::said(&offer(12), Some(("The Warden", 2)), Some(20)),
+        1 => smith::said(&offer(3), Some(("The Warden", 2)), Some(20)),
+        _ => (None, None),
+    };
+    facts.tracker = Some(TrackerFacts {
+        title: word(if which < 2 { "smith_at" } else { "arena_at" }),
+        task: word(if which < 2 {
+            "smith_away"
+        } else {
+            "arena_here"
+        }),
+        notes: lacks.into_iter().collect(),
+        share: costs.map(|line| ShareFacts { line, part: None }),
+        place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
+        ..TrackerFacts::default()
+    });
+    facts
+}
+
 /// A camera at the origin looking along +Y, and three bodies before it.
 fn view() -> glam::Mat4 {
     view_of((1920.0, 1080.0))
@@ -306,7 +342,14 @@ fn apart(a: Rect, b: Rect) -> bool {
 fn the_hud_is_whole_and_legible_at_every_size() {
     // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
     for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
+        for (name, facts) in [
+            ("fight", fight()),
+            ("arrival", arrival()),
+            ("held", held()),
+            ("to the smith", after_the_rite(0)),
+            ("to the smith, poor", after_the_rite(1)),
+            ("in the arena", after_the_rite(2)),
+        ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
@@ -1044,4 +1087,43 @@ fn nothing_of_the_world_lies_under_a_plate() {
             assert!(drawn > 300, "{drawn} names drawn at {size:?}");
         }
     }
+}
+
+/// A-13: whatever sits in a locked cell, wherever it is earned, its press is answered with one
+/// short sentence that names both.
+#[test]
+fn a_locked_cell_says_whose_it_is_and_where_it_is_earned() {
+    use gm_core::build::opens;
+    let action = keys::Action::Skill(2);
+    let mut most = 0;
+    for name in rows_of("ability", "name") {
+        for stage in ["yard", "gate", "hall", "warden"] {
+            let c = locked(
+                cell("2", action, "any", &name, "spell"),
+                stage,
+                true,
+                opens::SPELL,
+            );
+            let said = c.why_locked();
+            assert_eq!(said, format!("{name} is earned at {}.", stage_place(stage)));
+            most = most.max(said.chars().count());
+        }
+    }
+    assert!((20..=60).contains(&most), "{most}");
+    let rite = gm_net::control::RITE;
+    let c = locked(
+        cell("3", action, "signature", "Signature", "signature"),
+        rite,
+        false,
+        opens::SIGNATURE,
+    );
+    assert_eq!(c.why_locked(), "Your signature is earned at the Rite.");
+    let mut c = locked(
+        cell("2", action, "any", "Kick", "second"),
+        "",
+        false,
+        opens::SECOND,
+    );
+    c.earned_at = None;
+    assert_eq!(c.why_locked(), "You have not earned that yet.");
 }

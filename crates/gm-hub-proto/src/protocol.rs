@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use bitcode::{Decode, Encode};
 use gm_core::build::Build;
 use gm_core::matrix::Gear;
-pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm};
+pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm, RiteOther};
 
 pub type AccountId = i64;
 pub type CharacterId = i64;
@@ -780,7 +780,7 @@ pub enum ZoneEconOp {
     /// one only per `reference`, so the zone may repeat it until it is answered. A
     /// recipient who is no longer playing in the zone gets no coin, and its components lie
     /// on the zone's ground. Answered `Ids`, or `Done` when the kill was paid before.
-    /// Since v33 a `components` entry may name a stack's template in place of a material
+    /// Since v34 a `components` entry may name a stack's template in place of a material
     /// (a kit: what the kill gives everybody it pays, ECONOMY.md 12.2): one more onto the
     /// stack carried, nothing at its cap or for one who has gone, and no id answered.
     GrantKill {
@@ -1236,7 +1236,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v32.
+    /// since v32, what the weapons it does not carry would wake (`others`) since v33.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1498,7 +1498,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 33;
+pub const HUB_VERSION: u8 = 34;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

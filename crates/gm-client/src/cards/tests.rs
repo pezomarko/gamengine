@@ -245,6 +245,16 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
             rite_facts(pack, "sorceress", &all, None, false),
         ),
         ("the rite, refused", refused),
+        ("the rite, and the other weapons", {
+            let mut facts = rite_facts(pack, "elder", &["wand"], None, false);
+            facts.others_up = true;
+            facts
+        }),
+        ("the late waking, and the other weapons", {
+            let mut facts = rite_facts(pack, "veteran", &["crossbow"], None, true);
+            facts.others_up = true;
+            facts
+        }),
         (
             "the rite of a gun",
             rite_facts(pack, "veteran", &[], None, false),
@@ -260,7 +270,82 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
     ] {
         out.push((name.to_string(), Body::Rite(Box::new(facts))));
     }
+    out.push(("the squad lent".to_string(), Body::Squad(lent())));
+    // A squad of five (COMPANIONS.md 3.2), of the ones with the longest lines.
+    let mut five = lent();
+    for (key, role) in [("musketeer", "Striker"), ("shaman", "Healer")] {
+        five.mates.push(squad::Mate::of(key, role, None));
+    }
+    out.push(("a squad of five".to_string(), Body::Squad(five)));
     out
+}
+
+/// What the hub says the weapons that are not carried would wake.
+fn others(carried: &[&str]) -> Vec<gm_net::control::RiteOther> {
+    let all = [
+        ("sword", "break_armor"),
+        ("greatsword", "will_of_steel"),
+        ("dagger", "shadow_slash"),
+        ("hammer", "earthshaker"),
+        ("staff", "seal_of_silence"),
+        ("axe", "primal_rage"),
+        ("spear", "tail_wind"),
+        ("bow", "arrow_rain"),
+        ("wand", "sanctuary"),
+        ("crossbow", "venom_bolt"),
+    ];
+    all.into_iter()
+        .filter(|(weapon, _)| !carried.contains(weapon))
+        .map(|(template, form)| gm_net::control::RiteOther {
+            template: template.to_string(),
+            form: form.to_string(),
+        })
+        .collect()
+}
+
+/// The three the dungeon lends (scripts/dev/play.sh).
+fn lent() -> squad::Facts {
+    let mates = [
+        ("ironclad", "Vanguard"),
+        ("mender", "Healer"),
+        ("frostweaver", "Striker"),
+    ];
+    squad::Facts {
+        mates: mates
+            .map(|(key, role)| squad::Mate::of(key, role, None))
+            .into(),
+    }
+}
+
+/// B-5: "Who are they, do I pay them, can I lose them, are they players?"
+#[test]
+fn the_squad_s_card_answers_what_a_newcomer_asks() {
+    let (mut cards, card, mut notices) = hold(Body::Squad(lent()));
+    assert_eq!(cards.name(card), Some("squad"));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 10.0, UiInput::default(), &mut state);
+    for mate in &lent().mates {
+        assert!(state.shows(&mate.name) && !mate.line.is_empty(), "{mate:?}");
+        assert!(state.shows(&mate.role), "{mate:?}");
+    }
+    let said = texts(&state).join(" ");
+    for answer in [
+        "garrison",
+        "not players",
+        "cost you nothing",
+        "stands up again",
+        "your blows wound them too",
+    ] {
+        assert!(said.contains(answer), "{answer:?} in {said:?}");
+    }
+    one_frame(&mut cards, card, 10.6, UiInput::default(), &mut state);
+    let now = pressed(Key::Enter);
+    assert_eq!(
+        one_frame(&mut cards, card, 10.7, now, &mut state),
+        CardAction::Done
+    );
+    notices.answer(card);
+    assert!(notices.card_up().is_none());
 }
 
 /// The hub's card for a new character of `body` with its suggested build, carrying these
@@ -303,6 +388,10 @@ fn rite_facts(
                 in_hand: i == 0,
             })
             .collect(),
+        others: match essence {
+            Some(_) => Vec::new(),
+            None => others(weapons),
+        },
         in_hand_takes_none: weapons.is_empty(),
         essence: essence.map(str::to_string),
     };
@@ -327,8 +416,8 @@ fn the_rite_says_what_the_signature_is_and_when_it_is_back() {
     let def = pack.abilities.iter().find(|a| a.key == "seal_of_silence");
     let back = crate::describe::cooldown(def.unwrap(), crate::describe::RATE).unwrap();
     assert!(form.line.starts_with("Your signature. "), "{}", form.line);
-    let wait = format!("Ready again after {back}, hit or miss.");
-    assert!(form.line.ends_with(&wait), "{}", form.line);
+    // (The wait beside the name, where the eye is, and not at the end of the line.)
+    assert_eq!(form.again, format!("Ready again after {back}, hit or miss"));
 }
 
 #[test]
