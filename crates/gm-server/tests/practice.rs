@@ -879,7 +879,7 @@ fn take(weapon: &str, off: &str) -> PracticeAsk {
 /// body's skill.
 async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
     let started = Instant::now();
-    let mut walled = false;
+    let (mut walled, mut aside) = (false, 1.0);
     loop {
         hand.face(at);
         let stood = hand.origin();
@@ -905,13 +905,15 @@ async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
                 (s.forward, s.side) = match (back && on, walled) {
                     (false, _) => (0.0, 0.0),
                     (true, false) => (-1.0, 0.0),
-                    (true, true) => (0.0, 1.0),
+                    (true, true) => (0.0, aside),
                 };
             }
             let ms = if back && on { 600 } else { 100 };
             tokio::time::sleep(Duration::from_millis(ms)).await;
         }
         if back {
+            // (To the one side, then to the other: it stays about where it is.)
+            aside = if walled { -aside } else { aside };
             walled = !walled && (hand.origin() - stood).length() < 32.0;
         }
         let s = hand.shared.lock().unwrap();
@@ -929,7 +931,13 @@ async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
             .collect();
         assert!(
             started.elapsed() < Duration::from_secs(150),
-            "no verdict on {key} in two minutes and a half; the zone said {said:#?}"
+            "no verdict on {key} in two minutes and a half; it stands at {}, looks {:.0}, alive {}, \
+             health {}, he ({at}) is at {:?}; the zone said {said:#?}",
+            s.origin,
+            s.yaw,
+            s.alive,
+            s.health,
+            s.others.iter().find(|o| o.0 == at)
         );
     }
 }
@@ -1240,10 +1248,12 @@ async fn a_practising_body_passes_no_trial() {
     assert_eq!(hana.coin().await, town.purse());
     assert_eq!(hand.kit().locked, 0, "practising still");
 
-    // For real: the practice over, the master up from his knee (five seconds), the same bow.
+    // For real: the practice over, the master up from his knee (five seconds), the same bow,
+    // from the same place (the lesson led her down the lane, where a dummy stands between).
     // (The mark went with the fight it was of.)
     assert_eq!(hand.practise(PracticeAsk::End).await, Ok(None));
     assert_eq!(hand.kit().locked, locked::SECOND | locked::SPELL);
+    hand.go(IN_THE_LANE).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
     let mark = hand.mark();
     let result = verdict(&hand, master, mark, "yard").await;

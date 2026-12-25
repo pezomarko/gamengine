@@ -201,6 +201,19 @@ fn lesson() -> HudFacts {
     facts
 }
 
+/// The same from some way off: the way's mark stands on his head, under what he says.
+fn lesson_from_afar() -> HudFacts {
+    let mut facts = lesson();
+    let at = Vec3::new(0.0, 330.0, 24.0);
+    facts.goal = Some(GoalFacts {
+        at,
+        name: "Sparring Master".to_string(),
+        dist: 330.0,
+    });
+    facts.speech.as_mut().expect("he speaks").at = at + Vec3::Z * 40.0;
+    facts
+}
+
 /// A camera at the origin looking along +Y, and three bodies before it.
 fn view() -> glam::Mat4 {
     view_of((1920.0, 1080.0))
@@ -332,6 +345,7 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("arrival", arrival()),
             ("held", held()),
             ("lesson", lesson()),
+            ("lesson from afar", lesson_from_afar()),
         ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -354,7 +368,7 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             } else {
                 plates.push(("hud.goal", rect_of(&state, "hud.goal")));
             }
-            if name == "lesson" {
+            if name.starts_with("lesson") {
                 plates.push(("hud.speech", rect_of(&state, "hud.speech")));
             }
             for (i, (a, ra)) in plates.iter().enumerate() {

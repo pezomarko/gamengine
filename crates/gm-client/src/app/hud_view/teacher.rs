@@ -234,12 +234,13 @@ impl App {
     }
 }
 
-/// What a teacher says, on paper over his head, clear of the plates that stand still: where it
-/// lies, for the names to keep off.
+/// What a teacher says, on paper over his head, clear of the way's mark (`marks`) and of the
+/// plates that stand still: where it lies, for the names to keep off.
 pub(super) fn hud_speech<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     speech: &SpeechFacts,
+    marks: &[Rect],
     still: &[Rect],
 ) -> Option<Rect> {
     let s = ui.scale;
@@ -264,6 +265,12 @@ pub(super) fn hud_speech<C: HudCanvas>(
         w_,
         h,
     );
+    // (The way's mark stands on the same head, and its words over that.)
+    for p in marks {
+        if r.meet(*p).is_some() {
+            r.y = r.y.min(p.y - h - 3.0 * s);
+        }
+    }
     for p in still {
         if r.meet(*p).is_some() && p.y < fh * 0.5 {
             r.y = r.y.max(p.y + p.h + 3.0 * s);

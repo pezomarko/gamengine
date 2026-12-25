@@ -204,7 +204,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     };
     // What the Yard's teacher says stands over his head, and the names keep off it.
     let speech = facts.speech.as_ref();
-    let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &still.all));
+    let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
     marks.extend(said);
     hud_tags(ui, vp, view.tags, &marks, &still.all);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
