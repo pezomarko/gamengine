@@ -474,12 +474,24 @@ pub struct Ground<'a> {
     pub w: &'a LandWorld,
     pub lines: &'a Lines<'a>,
     pub flood: &'a Flood<'a>,
+    /// Open gateways (units: west, east, south, north): a body crosses between two zones
+    /// there by design.
+    pub gates: &'a [[f64; 4]],
 }
 
 impl Ground<'_> {
     /// Whether a point lies within 256 units of a piece's bounds: crossing between the
     /// zones there is the gate's.
     fn by_a_piece(&self, p: Vec3) -> bool {
+        // An open gateway: a body walks through it and on for the shot's three seconds
+        // (330 units a second), so within 40 m of it a body in the other zone came through.
+        let (x, y) = (f64::from(p.x), f64::from(p.y));
+        const GATE_U: f64 = 40.0 * 32.0;
+        if self.gates.iter().any(|b| {
+            x >= b[0] - GATE_U && x <= b[1] + GATE_U && y >= b[2] - GATE_U && y <= b[3] + GATE_U
+        }) {
+            return true;
+        }
         self.w.pieces().iter().any(|q| {
             let (lo, hi) = q.bounds();
             p.x >= lo[0] - 256.0

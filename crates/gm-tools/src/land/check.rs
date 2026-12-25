@@ -33,7 +33,8 @@ pub struct Counts {
     pub tiles: usize,
     pub solids: usize,
     pub unseen: usize,
-    pub instances: [usize; 2],
+    /// The instances of each of the land's models, in the manifest's order.
+    pub instances: &'static [usize],
     pub pieces: usize,
     pub zones: usize,
     pub waters: usize,
@@ -53,7 +54,7 @@ pub const PAIR: Counts = Counts {
     solids: 2695,
     // 14,085 trunks and 52 colliders of props.
     unseen: 14_137,
-    instances: [13_433, 652],
+    instances: &[13_433, 652],
     pieces: 1,
     zones: 2,
     waters: 15,
@@ -64,6 +65,39 @@ pub const PAIR: Counts = Counts {
     starts: 1,
     stalls: 1,
     props: 66,
+};
+
+/// What the first build counts (docs/WORLD.md 16): the pair's, the West Pass's 22 stretches
+/// and 4 gate boxes of the test edge left out, and the valley's (W10 10 as this land carries
+/// it): its 1,140 solids, its weirs' 96 sills, the trees' trunks and the bushes' boxes, the
+/// ten models' instances, its places but the goal beyond the shut Narrows.
+pub const FIRST: Counts = Counts {
+    tiles: 1482,
+    // The pair's 2,695 less the test edge's 26 West Pass rows; the valley's 1,140 of its
+    // table's 1,170 rows (a roof on its walls' footprint one solid with them) and its 96
+    // weirs' sills.
+    solids: 3905,
+    // The pair's 14,137; the valley's 22,911 trunks and bushes' boxes and its 24 props'
+    // colliders (the benches, the stands, the carts...).
+    unseen: 37_072,
+    // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order.
+    instances: &[
+        13_433, 652, 3333, 2312, 1818, 7034, 922, 125, 83, 7284, 7294, 3297,
+    ],
+    // The North Gate and the valley's church, cloister and smithy.
+    pieces: 4,
+    zones: 3,
+    // The pair's 15 and the valley's 156 (W10 10's 102 bodies, some in pieces on the land's
+    // 4 m cells).
+    waters: 171,
+    areas: 40,
+    signs: 45,
+    // W5's 3 and the valley's 18 but to:lake_country.
+    goals: 20,
+    spawns: 154,
+    starts: 1,
+    stalls: 2,
+    props: 167,
 };
 
 /// The steepest grade each road may have where it is built (W5 2.4: 8.9% designed on the North
@@ -231,6 +265,13 @@ pub fn check(view: &View, inp: &Inputs, want: &Counts) -> Report {
     check_parts(view, inp, want, true)
 }
 
+/// Every check of a land whose zones meet at open gateways: each a box (units: west, east,
+/// south, north) where a body crosses from one zone into another by design, as it does
+/// through the North Gate's piece (the first build's West Pass, docs/WORLD.md 16).
+pub fn check_gated(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]]) -> Report {
+    check_all(view, inp, want, gates, true)
+}
+
 /// The land as one world, as a zone reads it.
 pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
     LandWorld::from_parts(Parts {
@@ -249,6 +290,10 @@ pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
 /// Every check, the barriers' shots only when asked (the tests of the other checks leave
 /// them out: they are most of the check's time in a test's build).
 pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Report {
+    check_all(view, inp, want, &[], shots)
+}
+
+fn check_all(view: &View, inp: &Inputs, want: &Counts, gates: &[[f64; 4]], shots: bool) -> Report {
     let mut r = Report::default();
     tiles(view, &mut r);
     let ground = match Ground::new(view.tiles.iter().map(|(t, _, _)| t.clone()).collect()) {
@@ -281,7 +326,7 @@ pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Rep
         Ok(flood) => {
             places(&view.places, &world, &flood, &mut r);
             if shots {
-                barriers(view, &world, &flood, |_| true, &mut r);
+                barriers_gated(view, &world, &flood, |_| true, gates, &mut r);
             }
         }
         Err(e) => r.fault(format!("the way out: {e:#}")),
@@ -402,7 +447,7 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
         .position(|p| p.key == super::things::UNSEEN)
         .map(|k| k as u8);
     let mut solids: Vec<(gm_land::Solid, bool)> = Vec::new();
-    let mut instances = [0usize; 2];
+    let mut instances = vec![0usize; view.manifest.models.len().max(want.instances.len())];
     for (_, d, _) in &view.tiles {
         for (k, s) in d.solids.iter().enumerate() {
             let hidden = d.looks.get(k).is_some_and(|l| Some(l.walls) == unseen);
@@ -419,12 +464,27 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
     let shown = solids.iter().filter(|s| !s.1).count();
     let hidden = solids.len() - shown;
     let class = |c: &str| view.places.iter().filter(|e| e.classname() == c).count();
-    let got = [
+    let names: Vec<String> = (0..instances.len())
+        .map(|k| match view.manifest.models.get(k).map(String::as_str) {
+            Some("bo_pine") => "pines".to_string(),
+            Some("bo_tree") => "broadleaves".to_string(),
+            Some(m) => format!("{m} instances"),
+            None => format!("instances of model {k}"),
+        })
+        .collect();
+    let mut got = vec![
         ("tiles", view.tiles.len(), want.tiles),
         ("solids drawn as themselves", shown, want.solids),
         ("colliders of models (unseen)", hidden, want.unseen),
-        ("pines", instances[0], want.instances[0]),
-        ("broadleaves", instances[1], want.instances[1]),
+    ];
+    for (k, n) in instances.iter().enumerate() {
+        got.push((
+            names[k].as_str(),
+            *n,
+            want.instances.get(k).copied().unwrap_or(0),
+        ));
+    }
+    got.extend([
         ("pieces", view.pieces.len(), want.pieces),
         ("zones", view.manifest.zones.len(), want.zones),
         ("bodies of water", view.manifest.waters.len(), want.waters),
@@ -435,7 +495,7 @@ fn counts(view: &View, want: &Counts, r: &mut Report) {
         ("starts", class("info_player_start"), want.starts),
         ("stall grids", class("gm_stall_grid"), want.stalls),
         ("props", class("gm_prop"), want.props),
-    ];
+    ]);
     let line: Vec<String> = got.iter().map(|(k, n, _)| format!("{n} {k}")).collect();
     r.say(format!("counts: {}", line.join(", ")));
     for (k, n, w) in got {
@@ -857,8 +917,19 @@ pub fn reach<'a>(
     inp: &Inputs,
     r: &mut Report,
 ) -> Result<Flood<'a>> {
+    reach_from(view, world, inp, [-75.0f32 * 32.0, 2550.0 * 32.0], r)
+}
+
+/// The flood from a place of the land (units), as `reach` floods from the fork: the first
+/// build's places on foot from the valley's first spawns (docs/WORLD.md 16).
+pub fn reach_from<'a>(
+    view: &'a View,
+    world: &LandWorld,
+    inp: &Inputs,
+    fork: [f32; 2],
+    r: &mut Report,
+) -> Result<Flood<'a>> {
     let mut flood = Flood::new(view, world, inp)?;
-    let fork = [-75.0f32 * 32.0, 2550.0 * 32.0];
     let s = flood.mesh.spacing;
     let start = (
         (fork[0] / s).floor() as i64,
@@ -960,11 +1031,25 @@ pub fn places(places: &[Entity], world: &LandWorld, flood: &Flood, r: &mut Repor
 /// into its joints, at 64 and 20 ticks a second; no body leaves the pair or goes deep into
 /// the other zone away from the North Gate. What each side's top stands over the ground
 /// within 12 m of it is said beside (the architect's rule: 96 units).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn barriers(
     view: &View,
     world: &LandWorld,
     flood: &Flood,
     keep: impl Fn(&probe::Face) -> bool,
+    r: &mut Report,
+) {
+    barriers_gated(view, world, flood, keep, &[], r)
+}
+
+/// `barriers`, a body that crosses into another zone within an open gateway's box (units)
+/// going through it, as through a piece.
+pub fn barriers_gated(
+    view: &View,
+    world: &LandWorld,
+    flood: &Flood,
+    keep: impl Fn(&probe::Face) -> bool,
+    gates: &[[f64; 4]],
     r: &mut Report,
 ) {
     let t0 = std::time::Instant::now();
@@ -995,6 +1080,7 @@ pub fn barriers(
         w: world,
         lines: &lines,
         flood,
+        gates,
     };
     let jobs: Vec<(usize, u32)> = (0..faces.len())
         .flat_map(|k| probe::RATES.map(|rate| (k, rate)))
@@ -1195,7 +1281,19 @@ pub fn run(dir: &Path, inputs: &Path) -> Result<()> {
     let t0 = std::time::Instant::now();
     let inp = Inputs::load(inputs)?;
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
-    let report = check(&view, &inp, &PAIR);
+    // The first build (docs/WORLD.md 16): the valley's zone; its inputs beside the pair's.
+    let report = if view
+        .manifest
+        .zones
+        .iter()
+        .any(|z| z.key == "monastery_valley")
+    {
+        let v = super::valley::Valley::load(&inputs.join("../valley"))?;
+        let gates = super::valley::open_gateways(&v)?;
+        check_gated(&view, &inp, &FIRST, &gates)
+    } else {
+        check(&view, &inp, &PAIR)
+    };
     for l in &report.lines {
         println!("land check: {l}");
     }

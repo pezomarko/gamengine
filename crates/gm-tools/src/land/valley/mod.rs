@@ -175,8 +175,8 @@ pub fn air(v: &Valley) -> Result<Vec<(String, String)>> {
 }
 
 /// A piece of the valley (W10 5.2): its name, its origin in the land (units) and its bounds
-/// about it, as the header of its table (`church.csv`, `cloister.csv`, `smithy.csv`) gives
-/// them: "Origin at land (X, Y, Z) u" and "Bounds x A..B, y C..D, z E..F".
+/// about it, as its table (`church.csv`, `cloister.csv`, `smithy.csv`) gives them, read by
+/// the pieces' own reader (`crate::piece::Table`, the map generator's).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PieceAt {
     pub name: String,
@@ -185,39 +185,20 @@ pub struct PieceAt {
     pub maxs: [i32; 3],
 }
 
-/// The three pieces' places, from their tables' headers.
+/// The three pieces' places, from their tables.
 pub fn piece_places(v: &Valley) -> Result<Vec<PieceAt>> {
     let mut out = Vec::new();
     for name in ["church", "cloister", "smithy"] {
         let path = v.dir.join(format!("{name}.csv"));
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("reading {}", path.display()))?;
-        let head = text.lines().next().unwrap_or_default();
-        let after = |key: &str| {
-            head.find(key)
-                .map(|k| &head[k + key.len()..])
-                .ok_or_else(|| anyhow!("{name}.csv's header has no {key:?}"))
-        };
-        let nums = |s: &str, n: usize| -> Result<Vec<i32>> {
-            let v: Vec<i32> = s
-                .split(|c: char| !(c.is_ascii_digit() || c == '-'))
-                .filter(|t| !t.is_empty() && *t != "-")
-                .take(n)
-                .map(|t| t.parse::<i32>())
-                .collect::<Result<_, _>>()
-                .with_context(|| format!("{name}.csv's header"))?;
-            if v.len() < n {
-                return Err(anyhow!("{name}.csv's header: {n} numbers wanted"));
-            }
-            Ok(v)
-        };
-        let o = nums(after("Origin at land (")?, 3)?;
-        let b = nums(after("Bounds x ")?, 6)?;
+        let t = crate::piece::Table::parse(&text)
+            .with_context(|| format!("reading {}", path.display()))?;
         out.push(PieceAt {
-            name: name.to_string(),
-            offset: [o[0], o[1], o[2]],
-            mins: [b[0], b[2], b[4]],
-            maxs: [b[1], b[3], b[5]],
+            name: t.name,
+            offset: t.offset,
+            mins: t.mins,
+            maxs: t.maxs,
         });
     }
     Ok(out)
@@ -410,4 +391,37 @@ pub fn clear_spawns(
         }
     }
     said
+}
+
+/// The valley's open gateways (W10 4.4: the first build's West Pass): each the box (units:
+/// west, east, south, north) of its two piers, where a body crosses between Quarry Hills and
+/// the valley by design.
+pub fn open_gateways(v: &Valley) -> Result<Vec<[f64; 4]>> {
+    let rows = super::things::table_in(&v.dir, "boxes.csv")?;
+    let mut out = Vec::new();
+    for post in ["West Pass watch post", "Narrows watch post"] {
+        let open = rows
+            .iter()
+            .any(|r| r.get("thing").ok() == Some(post) && r.get("state").ok() == Some("open"));
+        if !open {
+            continue;
+        }
+        let mut b = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+        for r in rows.iter().filter(|r| {
+            r.get("thing").ok() == Some(post) && r.get("part").ok() == Some("gate pier")
+        }) {
+            let fp = things::Footprint::of_row(r)?;
+            let e = fp.bbox(0.0);
+            b = [
+                b[0].min(e[0]),
+                b[1].max(e[1]),
+                b[2].min(e[2]),
+                b[3].max(e[3]),
+            ];
+        }
+        if b[0] < b[1] {
+            out.push(b.map(|v| v * 32.0));
+        }
+    }
+    Ok(out)
 }

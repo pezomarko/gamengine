@@ -699,3 +699,302 @@ fn every_spawn_of_the_valley_stands_clear_of_every_solid() {
     println!("{n} spawns, {} in a solid", caught.len());
     assert!(caught.is_empty(), "{caught:?}");
 }
+
+/// The first build as a check reads it, made once.
+fn first_view() -> &'static super::super::check::View {
+    static VIEW: OnceLock<super::super::check::View> = OnceLock::new();
+    VIEW.get_or_init(|| {
+        let (files, _) = first().source.files().expect("the first build's files");
+        super::super::check::View::of_files(&files).unwrap()
+    })
+}
+
+/// The first build's world with its solids changed by `f` (a solid it gives none for is
+/// taken away).
+fn first_world_with(f: impl Fn(&gm_land::Solid) -> Option<gm_land::Solid>) -> gm_land::LandWorld {
+    let view = first_view();
+    gm_land::LandWorld::from_parts(gm_land::Parts {
+        tiles: view
+            .tiles
+            .iter()
+            .map(|(t, d, _)| {
+                let mut d = d.clone();
+                let mut solids = Vec::new();
+                let mut looks = Vec::new();
+                for (k, s) in d.solids.iter().enumerate() {
+                    if let Some(n) = f(s) {
+                        solids.push(n);
+                        if let Some(l) = d.looks.get(k) {
+                            looks.push(*l);
+                        }
+                    }
+                }
+                d.solids = solids;
+                d.looks = looks;
+                (t.clone(), d)
+            })
+            .collect(),
+        pieces: view.pieces.clone(),
+        zones: view.manifest.zones.clone(),
+        waters: view.manifest.waters.clone(),
+        places: view.places.clone(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn the_first_build_passes_its_own_checks() {
+    // The hardened check on the first build (docs/WORLD.md 16): every tile, no seam, every
+    // hole under a piece (the North Gate's and the valley's three), no way out of the three
+    // zones for a body that walks, crouches, drops off a ledge, or runs, jumps and crouches at
+    // a barrier (the Narrows shut among them) or walks into its joints, none into another
+    // zone but through the North Gate or the open West Pass; every place a body stands; the
+    // roads' grades; the first build's counts.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let gates = super::open_gateways(v).unwrap();
+    assert_eq!(gates.len(), 1, "the West Pass open, the Narrows shut");
+    let t0 = std::time::Instant::now();
+    let report = super::super::check::check_gated(
+        first_view(),
+        &b.inputs,
+        &super::super::check::FIRST,
+        &gates,
+    );
+    for l in &report.lines {
+        println!("land check: {l}");
+    }
+    println!("land check: {:.1} s", t0.elapsed().as_secs_f64());
+    assert!(report.faults.is_empty(), "{:#?}", report.faults);
+}
+
+/// The middle of a solid's footprint, metres.
+fn middle_m(s: &gm_land::Solid) -> [f64; 2] {
+    super::things::Stand::of(s).fp.c
+}
+
+#[test]
+fn a_gateway_left_open_or_a_low_stretch_is_found() {
+    // Planted faults of the first build's own kinds: the Narrows' shut block taken away (the
+    // flood walks out into Lake Country, a zone the first build does not have), and a
+    // stretch of the West Pass wall 130 m from its open gateway lowered to 40 units over the
+    // ground (a jump takes a body over it into the valley, away from the gate).
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let gates = super::open_gateways(v).unwrap();
+    let block = b
+        .things
+        .solids
+        .iter()
+        .find(|p| {
+            p.kind == "watch post"
+                && super::super::geom::dist(middle_m(&p.solid), [2608.5, 1527.1]) < 1.0
+        })
+        .map(|p| p.solid.clone())
+        .expect("the Narrows' shut block");
+    let world = first_world_with(|s| (s != &block).then(|| s.clone()));
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    drop(flood);
+    println!("the Narrows open: {:?}", r.faults);
+    assert!(
+        r.faults.iter().any(|f| f.contains("the way out")),
+        "the Narrows open is not found"
+    );
+    // A stretch of the West Pass wall far from its gateway, lowered.
+    let far = b
+        .things
+        .solids
+        .iter()
+        .filter(|p| p.kind == "pass wall")
+        .map(|p| {
+            (
+                super::super::geom::dist(middle_m(&p.solid), [1576.5, 3000.1]),
+                p,
+            )
+        })
+        .filter(|(d, _)| *d > 120.0 && *d < 140.0)
+        .map(|(_, p)| p.solid.clone())
+        .next()
+        .expect("a West Pass stretch 130 m from its gateway");
+    let at = middle_m(&far);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let ground = surf.quarters(at[0], at[1]) / 4.0;
+    let mut low = far.clone();
+    low.top = ((ground + 40.0 - f64::from(low.at[2])) * 4.0) as i32;
+    let world = first_world_with(|s| Some(if s == &far { low.clone() } else { s.clone() }));
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    let mut rb = super::super::check::Report::default();
+    super::super::check::barriers_gated(
+        first_view(),
+        &world,
+        &flood,
+        |f| {
+            super::super::geom::dist([(f.a[0] + f.b[0]) / 64.0, (f.a[1] + f.b[1]) / 64.0], at)
+                < 30.0
+        },
+        &gates,
+        &mut rb,
+    );
+    for l in &rb.lines {
+        println!("the low stretch at ({:.0}, {:.0} m): {l}", at[0], at[1]);
+    }
+    assert!(
+        rb.faults.iter().any(|f| f.contains("barriers:")),
+        "the low stretch is not found"
+    );
+}
+
+#[test]
+fn every_place_of_the_first_build_is_reached_on_foot_from_the_first_spawns() {
+    // W10 9.4 in the first build: from the valley's first spawns (the arrival, `first "1"`),
+    // walking, crouching and dropping off ledges, every spawn (the rest places' among them),
+    // post, sign and goal of the three zones stands on ground a body reaches.
+    let b = first();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let first_spawn = b
+        .places
+        .iter()
+        .find(|e| e.classname() == "gm_spawn" && e.get("first") == Some("1"))
+        .and_then(|e| e.origin())
+        .expect("the valley's first spawn");
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach_from(
+        view,
+        &world,
+        &b.inputs,
+        [first_spawn.x, first_spawn.y],
+        &mut r,
+    )
+    .unwrap();
+    super::super::check::places(&view.places, &world, &flood, &mut r);
+    for l in &r.lines {
+        println!("from the first spawn: {l}");
+    }
+    assert!(r.faults.is_empty(), "{:#?}", r.faults);
+}
+
+#[test]
+fn the_walk_of_the_loop_through_the_valley() {
+    // W10 9.11 (`walk-loop-valley.csv`, W8's loop through the valley: road.qhE from the West
+    // Pass gateway to the Green, the heart's street, road.eastN down to the Narrows), with
+    // gm-core's own movement on the land read back from its files, at 64 and 20 ticks a
+    // second, the body steered 4 m ahead on the loop: every tick in nothing, never falling,
+    // never stopping. The Narrows is shut in the first build: the walk ends 8 m before its
+    // gateway's block.
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    use gm_core::trace::{CollisionWorld, Contents, Hull};
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let text = std::fs::read_to_string(valley_dir().join("walk-loop-valley.csv")).unwrap();
+    let mut route: Vec<glam::Vec2> = text
+        .lines()
+        .skip(1)
+        .map(|l| {
+            let c: Vec<f32> = l.split(',').take(3).map(|v| v.parse().unwrap()).collect();
+            glam::Vec2::new(c[1], c[2])
+        })
+        .collect();
+    let block = glam::Vec2::new(2608.5 * 32.0, 1527.1 * 32.0);
+    while route.last().is_some_and(|p| p.distance(block) < 8.0 * 32.0) {
+        route.pop();
+    }
+    let mut s = vec![0.0f32];
+    for k in 1..route.len() {
+        s.push(s[k - 1] + route[k].distance(route[k - 1]));
+    }
+    let total = *s.last().unwrap();
+    let on = |sv: f32| {
+        let k = s.partition_point(|&v| v < sv).clamp(1, route.len() - 1);
+        let t = ((sv - s[k - 1]) / (s[k] - s[k - 1])).clamp(0.0, 1.0);
+        route[k - 1].lerp(route[k], t)
+    };
+    for hz in [64.0f32, 20.0] {
+        let dt = 1.0 / hz;
+        let start = route[0];
+        let ground = world.ground_at(start.x, start.y).unwrap().height;
+        let mut st = PlayerState::new(glam::Vec3::new(start.x, start.y, ground + 30.0));
+        let (mut k, mut progress, mut time) = (1usize, 0.0f32, 0.0f32);
+        let (mut off, mut air, mut drop, mut top) = (0.0f32, 0.0f32, 0.0f32, st.origin.z);
+        let mut trail: Vec<f32> = Vec::new();
+        while progress < total - 16.0 && time < 900.0 {
+            let p = st.origin.truncate();
+            let mut best = (f32::MAX, progress);
+            let from = k;
+            for j in from..(from + 40).min(route.len()) {
+                let (a, c) = (route[j - 1], route[j]);
+                let d = c - a;
+                let t = ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+                let q = a + d * t;
+                if p.distance(q) < best.0 {
+                    best = (p.distance(q), s[j - 1] + t * d.length());
+                    k = j;
+                }
+            }
+            off = off.max(best.0);
+            progress = progress.max(best.1);
+            let aim = on(progress + 128.0) - p;
+            let input = MoveInput {
+                yaw: aim.y.atan2(aim.x).to_degrees(),
+                forward: 1.0,
+                ..Default::default()
+            };
+            player_move(&world, &MoveVars::QUAKE, &mut st, &input, dt);
+            time += dt;
+            assert_eq!(
+                world.point_contents(Hull::Player, st.origin),
+                Contents::Empty,
+                "{hz} Hz, {time:.2} s, {progress:.0} of {total:.0} u: in something {st:?}"
+            );
+            if st.on_ground {
+                drop = drop.max(top - st.origin.z);
+                air = 0.0;
+                top = st.origin.z;
+            } else {
+                air += dt;
+                top = top.max(st.origin.z);
+                assert!(air < 1.0, "{hz} Hz: falling at {time:.2} s, {st:?}");
+            }
+            trail.push(progress);
+        }
+        let half = (0.5 / dt) as usize;
+        let slowest = (half * 2..trail.len())
+            .map(|j| (trail[j] - trail[j - half]) / 0.5)
+            .fold(f32::MAX, f32::min);
+        println!(
+            "the loop at {hz} ticks a second: {:.0} m in {time:.1} s, {:.0} u/s along it; slowest \
+             half second {slowest:.0} u/s; farthest from its line {:.1} m; the largest drop \
+             between two times on the ground {drop:.1} u",
+            total / 32.0,
+            total / time,
+            off / 32.0
+        );
+        assert!(
+            progress >= total - 16.0,
+            "{hz} Hz: did not arrive: {progress} of {total}"
+        );
+        assert!(slowest > 250.0, "{hz} Hz: a stop: {slowest} u/s");
+        assert!(
+            off < 4.0 * 32.0,
+            "{hz} Hz: off the loop by {} m",
+            off / 32.0
+        );
+    }
+}
+
+#[test]
+fn the_first_build_is_its_pin() {
+    // The land is not committed; its pin is (docs/WORLD.md 16): the same inputs give these
+    // bytes, the land's hash and every file's. The pin is of the land with the pieces whose
+    // maps are built (all three since #252): a piece's map that changes moves it.
+    let (files, hash) = first().source.files().unwrap();
+    let pinned = std::fs::read_to_string(valley_dir().join("pin.txt")).unwrap();
+    let diff = super::super::pin::differences(&pinned, &files, hash, 12);
+    assert!(
+        diff.is_empty(),
+        "the first build is not its pin:\n{}",
+        diff.join("\n")
+    );
+}
