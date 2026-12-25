@@ -278,19 +278,20 @@ impl Chat {
         ui: &mut Ui<'_, C>,
         ignored: &mut Vec<String>,
     ) -> Option<Said> {
-        let room = crate::notice::HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
-        self.frame_in(ui, ignored, room)
+        let at = crate::notice::HudLayout::of(ui.size(), ui.scale, ui.touch);
+        self.frame_in(ui, ignored, at.chat, at.chat_top)
     }
 
     /// One frame of the chat, on its plate bottom left (mockup 05): the log, and the line
     /// when it is open; the plate stands on the foot of `room` and is as wide as it (the
-    /// HUD's layout says where: `HudLayout::chat`). Returns what the line that was sent
-    /// asks for.
+    /// HUD's layout says where: `HudLayout::chat`), with the line open as high as `top`.
+    /// Returns what the line that was sent asks for.
     pub fn frame_in<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         ignored: &mut Vec<String>,
         room: Rect,
+        top: f32,
     ) -> Option<Said> {
         let s = ui.scale;
         let (row, pad) = (13.0 * s, 5.0 * s);
@@ -305,10 +306,10 @@ impl Chat {
             CHAT_SHOWN
         };
         // No more rows than the room holds; with the line open, than there are under the
-        // own plate (84 dots down: the bars stay in sight while the log is read).
+        // own plate and the squad's (the bars stay in sight while the log is read).
         let foot = room.y + room.h;
         let high = if self.open {
-            (foot - 84.0 * s).max(room.h)
+            (foot - top).max(room.h)
         } else {
             room.h
         };

@@ -2,7 +2,7 @@ use super::link::Choice;
 use super::*;
 use crate::bag::Hands;
 use crate::ui::tests::{Recorder, SIZES, tidy};
-use crate::ui::{Canvas, Key, Ui, UiInput, UiState};
+use crate::ui::{Canvas, Key, SeenKind, Ui, UiInput, UiState};
 use gm_core::build::{Build, ContentPack, Slot, StageDef, Worn, locked, opens};
 use gm_core::matrix::Aspects;
 use gm_core::sim::test_content;
@@ -328,6 +328,25 @@ impl Bench {
     }
 }
 
+/// The words of an element end over the control style, and that one's over the pools
+/// (2026-12-25: on a phone both ran into what is under them).
+fn right_column_apart(st: &UiState, scale: f32, what: &str) {
+    let top = |words: W| {
+        let mut seen = st.seen.iter();
+        let seen = seen.find(|s| s.text == w(words)).expect("a heading");
+        (seen.rect.x, seen.rect.y)
+    };
+    let ((x, style), (_, pools)) = (top(W::UiMeStyle), top(W::UiMePools));
+    for s in st.seen.iter().filter(|s| s.kind == SeenKind::Label) {
+        let (from, to) = (s.rect.y, s.rect.y + s.rect.h);
+        if s.rect.x < x || from >= pools {
+            continue;
+        }
+        let next = if from < style { style } else { pools };
+        assert!(to <= next - scale, "{what}: {:?} at {:?}", s.text, s.rect);
+    }
+}
+
 /// Every tab, for two bodies, unbound, in a fight and bound, alone and beside the
 /// inventory's window, at every size: everything inside the window, nothing cut, no id
 /// twice, the words' net, every text 4.5 to 1 on its ground (`tidy` on the bundle), and
@@ -362,6 +381,9 @@ fn every_tab_is_whole_at_every_size() {
                     tidy(&canvas, &bench.st, WIDE);
                     if size == (1560.0, 720.0) {
                         crate::ui::tests::words_apart(&bench.st, &what);
+                    }
+                    if tab == Tab::Me {
+                        right_column_apart(&bench.st, scale, &what);
                     }
                     assert!(
                         bench.st.clipped.is_empty(),

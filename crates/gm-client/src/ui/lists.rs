@@ -184,7 +184,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     RowMark::Plain | RowMark::Picked if c == 0 => TEXT,
                     RowMark::Plain | RowMark::Picked => FAINT,
                 };
-                let y = rr.y + ((row_h - self.line()) * 0.5).round() + s;
+                // The letters in the row's middle, beside the middle of a face.
+                let y = rr.y + ((row_h - self.ascent()) * 0.5).round();
                 self.canvas.text_in(self.face, x, y, s, ink, &shown);
             }
             if marks.get(i) == Some(&RowMark::Struck) {

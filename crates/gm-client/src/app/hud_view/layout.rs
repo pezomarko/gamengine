@@ -14,7 +14,7 @@ const ITEM_GAP: f32 = 10.0;
 pub(crate) const NARROW_DOTS: f32 = 760.0;
 /// The log beside the bar is no narrower than this many dots: a line of it is then some 25
 /// characters.
-const CHAT_LEAST: f32 = 150.0;
+pub(crate) const CHAT_LEAST: f32 = 150.0;
 /// A frame a finger plays in that is under this many dots wide is a phone's (780 to 932;
 /// a tablet's 1024 are a desk's room and more): it has a few names and not all of them
 /// (`few_tags`).
@@ -53,7 +53,8 @@ pub(crate) struct HudPlaces {
     pub touch: bool,
     /// The player's plate, top left.
     pub own: Rect,
-    /// The squad's plate under it: its place and width; it is as high as its rows.
+    /// The squad's plate under it: its place and width; its height is its rows' once it is
+    /// drawn, nothing with nobody in it.
     pub squad: Rect,
     /// The plate of the one fought, top middle (right of the own plate in a narrow frame).
     pub target: Rect,
@@ -199,6 +200,8 @@ impl HudPlaces {
         if self.corner.is_none() {
             at.corner = None;
         }
+        // The open log stops under the squad: its state is what one looks at in a fight.
+        at.chat_top = self.squad.y + self.squad.h + 6.0 * s;
         if let Some(first) = self.cells.first() {
             // The bar begins with its first cell's name, up to 8 dots wider than the cell on
             // each side. The log stands beside it, narrower where it must be; where even

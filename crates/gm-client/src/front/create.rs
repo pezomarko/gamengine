@@ -194,7 +194,7 @@ fn body_card<C: Canvas>(
 ) -> Option<&'static str> {
     let pad = 10.0 * ui.scale;
     let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
-    let (detail, high) = stage::most_that_fits(2, room.h - 2.0 * pad, |d| {
+    let (detail, high) = stage::most_that_fits(5, room.h - 2.0 * pad, |d| {
         ui.dry_run(|dry| {
             body_words(dry, inner, pack, body, looks, (d, about));
         })
@@ -206,8 +206,11 @@ fn body_card<C: Canvas>(
 }
 
 /// What the card says: the body's name, who it is, what it starts with, its element.
-/// `detail` 2 is all of it, 1 a smaller name, 0 no second lines: what a thing does is then
-/// said when it is pressed (`about`), in the room of who the body is, which has been read.
+/// `detail` 5 is all of it, 4 a smaller name, 3 leaves the lines of what is held out, 2 halves
+/// the gaps, 1 leaves the element's line out (it may be changed, the body and its skill may
+/// not: "Fade" alone tells nobody what is taken for good), 0 the skill's as well. A line that
+/// is left out is said when its row is pressed (`about`), in the room of who the body is,
+/// which has been read.
 fn body_words<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
@@ -217,38 +220,44 @@ fn body_words<C: Canvas>(
     (detail, about): (u8, Option<&'static str>),
 ) -> Option<&'static str> {
     let s = ui.scale;
-    let head = if detail >= 2 {
+    let head = if detail >= 5 {
         Style::Display
     } else {
         Style::Title
     };
+    let gap = if detail <= 2 { s } else { 2.0 * s };
+    // (What `thing` leaves under itself is three dots.)
+    let closer = if detail <= 2 { 2.0 * s } else { 0.0 };
     let mut y = r.y;
     ui.text(head, Ink::Bone, r.x, y, &body.name);
-    y += ui.line_of(head) + 2.0 * s;
-    let lines = detail >= 1;
+    y += ui.line_of(head) + gap;
+    let lines = detail >= 4;
     let mut asked = None;
     if lines || about.is_none() {
-        y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
+        y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 2.0 * gap;
     }
     stage::rule(ui, r, y);
-    y += 5.0 * s;
+    y += 2.0 * gap + s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
-    y += ui.line_of(Style::Head) + 2.0 * s;
+    y += ui.line_of(Style::Head) + gap;
     let mut row = |ui: &mut Ui<'_, C>,
-                   key: &'static str,
+                   (key, room): (&'static str, bool),
                    y: f32,
                    icon: (Option<&str>, &str),
                    name: &str,
                    line: Option<&str>| {
         let line = line.filter(|l| !l.is_empty());
-        if lines || line.is_none() {
-            return stage::thing(ui, Rect { y, ..r }, icon, name, line);
+        // (One that was asked stays one to press: without who the body is there may be room
+        // for its line anyway, and there would be no way back.)
+        let pressed = about == Some(key) && !lines;
+        if line.is_none() || (room && !pressed) {
+            return stage::thing(ui, Rect { y, ..r }, icon, name, line) - closer;
         }
         let mark = 14.0 * s;
         let room = Rect::new(r.x, y, r.w - mark - 4.0 * s, r.h);
-        let high = stage::thing(ui, room, icon, name, line.filter(|_| about == Some(key)));
+        let high = stage::thing(ui, room, icon, name, line.filter(|_| pressed)) - closer;
         let at = Rect::new(r.x + r.w - mark, y + 3.0 * s, mark, mark);
-        stage::question(ui, at, about == Some(key));
+        stage::question(ui, at, pressed);
         let id = Id::of("create.about", key);
         if ui.pressed_on(&id, Rect::new(r.x, y, r.w, high - 1.0 * s), name) {
             asked = Some(key);
@@ -263,18 +272,19 @@ fn body_words<C: Canvas>(
         let name = crate::words::item_name(template);
         let line = find("item", template, "line");
         let icon = looks.item(template);
-        y += row(ui, key, y, (icon.as_deref(), "item"), &name, line);
+        y += row(ui, (key, lines), y, (icon.as_deref(), "item"), &name, line);
     }
     if let Some(def) = pack.abilities.get(body.skill as usize) {
         let name = crate::words::ability_name(&def.key, &def.ability.name);
         let name = say(W::BodycardSkill, &[("ability", name.as_str().into())]);
         let line = find("ability", &def.key, "line");
         let icon = looks.ability(&def.key);
-        y += row(ui, "skill", y, (icon.as_deref(), "skill"), &name, line);
+        let said = ("skill", detail >= 1);
+        y += row(ui, said, y, (icon.as_deref(), "skill"), &name, line);
     }
-    y += 1.0 * s;
+    y += gap - s;
     stage::rule(ui, r, y);
-    y += 5.0 * s;
+    y += 2.0 * gap + s;
     let (icon, name) = match body.element {
         Some(e) => {
             let name = find("element", e.name(), "name").unwrap_or("");
@@ -288,7 +298,8 @@ fn body_words<C: Canvas>(
     // (What an element does for this body, with what it starts with: a body's own row, held
     // to the content by a test.)
     let line = find("body", &body.key, "element");
-    stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "spell"), &name, line);
+    let said = ("element", detail >= 2);
+    row(ui, said, y, (icon.as_deref(), "spell"), &name, line);
     asked
 }
 

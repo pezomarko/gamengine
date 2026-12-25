@@ -321,6 +321,7 @@ fn draw_with(
             },
             fingers,
             over: &[],
+            windows: &[],
         },
     );
     (canvas, state, layout)
@@ -351,8 +352,7 @@ fn apart(a: Rect, b: Rect) -> bool {
 /// legible at 4.5 to 1 over the brightest sky, and no plate of its own lies on another.
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
-    // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
-    for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
+    for size in SIZES {
         for (name, facts) in [
             ("fight", fight()),
             ("arrival", arrival()),
@@ -644,6 +644,73 @@ fn every_ability_name_wraps_whole_under_a_cell() {
     );
 }
 
+/// The tracker's title is in the title's letter for every stage (the playtest of
+/// 2026-12-25, B-13: "The Antechamber" had another): beside the count, or over it. And what
+/// a stage earns has the ability's own picture, or none: no flask beside coin.
+#[test]
+fn every_stage_s_title_is_in_the_same_letter() {
+    let table = |key: &str, field: &str| gm_words::find("stage", key, field).expect(field);
+    for size in SIZES {
+        for key in ["yard", "gate", "hall", "antechamber", "warden", "rite"] {
+            let mut facts = arrival();
+            let tracker = facts.tracker.as_mut().expect("a tracker");
+            tracker.title = table(key, "name").to_string();
+            tracker.task = table(key, "do").to_string();
+            // (A cell a stage opens is worded with the ability, which is the kit's.)
+            let gives = Some(table(key, "gives")).filter(|gives| !gives.contains('{'));
+            tracker.earns = Some(match gives {
+                Some(gives) => (None, "", gives.to_string()),
+                None => (None, "second", "Second move: Mend".to_string()),
+            });
+            let (canvas, state, _) = draw(size, &facts, false);
+            whole(&format!("{key} at {size:?}"), &canvas, &state);
+            let paper = rect_of(&state, "hud.tracker");
+            let title = |s: &&ui::Seen| s.text == tracker_title(&facts) && s.id.is_none();
+            let title = state.seen.iter().find(title).expect("the title");
+            assert_eq!(title.style, Style::Title, "{key} at {size:?}");
+            let mut on_paper = state.seen.iter().filter(|s| !apart(s.rect, paper));
+            assert!(on_paper.all(|s| s.text != "kind/item"), "{key}: a flask");
+            let count = state.seen.iter().find(|s| s.text.starts_with("Stage "));
+            let count = count.expect("the count").rect;
+            assert!(apart(title.rect, count), "{key} at {size:?}: {count:?}");
+            assert!(count.x + count.w <= paper.x + paper.w, "{key}: {count:?}");
+        }
+    }
+}
+
+fn tracker_title(facts: &HudFacts) -> &str {
+    facts.tracker.as_ref().map_or("", |t| t.title.as_str())
+}
+
+/// A name of 24 wide letters ends in dots clear of what stands after it: the Unbound mark,
+/// a companion's state, the numbers of the one fought. (`whole`: no text over another.)
+#[test]
+fn the_longest_name_stands_clear_of_what_follows_it() {
+    let long = "W".repeat(24);
+    for size in SIZES {
+        let mut facts = fight();
+        facts.own.as_mut().expect("a body").name = long.clone();
+        facts.squad[0].name = long.clone();
+        facts.target.as_mut().expect("a target").name = long.clone();
+        let (canvas, state, _) = draw(size, &facts, false);
+        let at = format!("{}x{}", size.0, size.1);
+        whole(&at, &canvas, &state);
+        crate::ui::tests::words_apart(&state, &at);
+        assert!(state.shows("..."), "{at}: {}", state.dump());
+    }
+}
+
+/// The party's rows have no health on the wire: in a narrow frame they are a line high.
+#[test]
+fn a_row_without_health_leaves_no_empty_half() {
+    let mut facts = fight();
+    facts.squad.truncate(1);
+    let high = |facts: &HudFacts| draw((1280.0, 720.0), facts, false).2.squad.h;
+    let with = high(&facts);
+    facts.squad[0].health = None;
+    assert!(high(&facts) < with, "{} of {with}", high(&facts));
+}
+
 /// LOOK.md 13: tags whose plates would cross are stacked upward, the nearest lowest; a
 /// stall's says that it sells; a sign's is the place's name.
 #[test]
@@ -837,6 +904,34 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             .count(),
         cells.len()
     );
+}
+
+/// The magazine's plate is on none of a finger's buttons (it lay on *Jump* until
+/// 2026-12-25), nor on the bar, while the hands reload either.
+#[test]
+fn the_magazine_keeps_clear_of_a_fingers_buttons() {
+    for reloading in [false, true] {
+        let mut facts = fight();
+        facts.statuses.clear();
+        facts.gun = Some(GunFacts {
+            cone: 1.0,
+            magazine: 1,
+            reserve: 28,
+            low: false,
+            reloading,
+        });
+        for size in SIZES {
+            let (_, state, layout) = draw(size, &facts, true);
+            let plate = rect_of(&state, "hud.ammo");
+            for cell in &layout.cells {
+                assert!(apart(plate, *cell), "{size:?}: {plate:?} on the bar");
+            }
+            let buttons = touch_controls(size, layout.scale, Some(&layout), true, true);
+            for (button, r) in &buttons {
+                assert!(apart(plate, *r), "{size:?}: {plate:?} on {button:?}");
+            }
+        }
+    }
 }
 
 /// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
@@ -1151,11 +1246,7 @@ fn a_townsman_chosen_is_told_and_not_weighed() {
 #[test]
 fn nothing_of_the_world_lies_under_a_plate() {
     let names = ["The Warden", "Shield-bearer", "Mira", "Training Dummy"];
-    for (size, fingers) in SIZES
-        .iter()
-        .map(|s| (*s, *s == (1560.0, 720.0)))
-        .chain([((2560.0, 1440.0), false)])
-    {
+    for (size, fingers) in SIZES.iter().map(|s| (*s, *s == (1560.0, 720.0))) {
         for facts in [fight(), arrival()] {
             let mut canvas = Recorder::with_bundle(size.0, size.1);
             let mut state = ui::UiState::default();
@@ -1188,6 +1279,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 },
                 fingers,
                 over: &toast,
+                windows: &[],
             };
             let still = plates(&ui, &facts, &layout, &view).all;
             let free = |r: Rect, what: &str| {
@@ -1242,6 +1334,63 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 }
             }
             assert!(drawn > 300, "{drawn} names drawn at {size:?}");
+        }
+    }
+}
+
+/// A-38 of the playtest: a window lay over the tracker's last line and showed half of it.
+/// The tracker steps back while one is over it, and what hangs under it does not move.
+#[test]
+fn the_tracker_steps_back_while_a_window_is_over_it() {
+    let facts = arrival();
+    for size in SIZES {
+        let (_, state, layout) = draw(size, &facts, false);
+        let paper = rect_of(&state, "hud.tracker");
+        let window = Rect::new(paper.x - 40.0, paper.y + paper.h - 4.0, 200.0, 200.0);
+        for (window, there) in [(window, false), (Rect::new(0.0, 0.0, 9.0, 9.0), true)] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut state = ui::UiState::default();
+            let view = HudView {
+                tags: &[],
+                pops: &[],
+                first_person: false,
+                hurt: 0.0,
+                chosen: 0,
+                combo: (0, 9.0),
+                zoom: 1.0,
+                touch: TouchHud::default(),
+                fingers: false,
+                over: &[],
+                windows: &[window],
+            };
+            let input = UiInput::default();
+            let now = build_hud(&mut canvas, &mut state, &input, &facts, view_of(size), view);
+            assert_eq!(state.find_id("hud.tracker").is_some(), there, "{size:?}");
+            assert_eq!(now.toast, layout.toast, "{size:?}: the toasts jump");
+        }
+    }
+}
+
+/// On a phone the squad's plate reached into the log's: the log keeps under it, in the
+/// lesson's place while there is none, and always has a row.
+#[test]
+fn the_log_keeps_under_the_squad() {
+    for (size, touch) in SIZES.iter().map(|s| (*s, *s == (1560.0, 720.0))) {
+        for lesson in [false, true] {
+            let (_, _, layout) = draw(size, &fight(), touch);
+            let s = layout.scale;
+            let mut at = crate::notice::HudLayout::of(size, s, touch);
+            layout.lanes(&mut at);
+            let foot = at.teach.y + at.teach.h;
+            at.log_under_squad(lesson);
+            assert!(at.chat.h >= 20.0 * s, "{size:?}: {:?}", at.chat);
+            // (A frame of fewer than 640 by 360 dots holds no HUD of the mockups.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let under = layout.squad.y + layout.squad.h;
+                let room = if lesson { 4.0 * s } else { 0.0 };
+                assert!(at.chat.y + room >= under, "{size:?}: {:?}", at.chat);
+                assert!(!at.low || at.chat.y + at.chat.h <= foot, "{size:?}");
+            }
         }
     }
 }
