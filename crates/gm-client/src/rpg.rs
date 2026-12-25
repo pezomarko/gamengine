@@ -105,6 +105,10 @@ pub struct Rpg {
     cycled: Vec<u32>,
     nav: Option<NavGrid>,
     navigator: Navigator,
+    /// The body stands on a land (WORLD.md 7): no grid is flooded from where it stands
+    /// (it would be the whole land's), and a walk goes straight at its goal.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub on_land: bool,
     pub dist: f32,
 }
 
@@ -459,10 +463,22 @@ impl Rpg {
             self.aim = None;
         }
         if let Some(g) = goal {
-            let nav = self
-                .nav
-                .get_or_insert_with(|| NavGrid::build(world, &[pos]));
-            let steer = self.navigator.steer(nav, world, pos, g, ARRIVE, tick, hz);
+            #[cfg(not(target_arch = "wasm32"))]
+            let straight = self.on_land;
+            #[cfg(target_arch = "wasm32")]
+            let straight = false;
+            let steer = if straight {
+                gm_nav::Steer {
+                    toward: g,
+                    arrived: (g - pos).truncate().length() <= ARRIVE,
+                    blocked: false,
+                }
+            } else {
+                let nav = self
+                    .nav
+                    .get_or_insert_with(|| NavGrid::build(world, &[pos]));
+                self.navigator.steer(nav, world, pos, g, ARRIVE, tick, hz)
+            };
             if steer.arrived || steer.blocked {
                 if self.walk == Some(g) {
                     self.walk = None;

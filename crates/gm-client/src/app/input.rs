@@ -348,7 +348,7 @@ impl App {
             return;
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
-        self.rpg.press_on(&self.bsp, from, dir, on);
+        self.rpg.press_on(solid!(self), from, dir, on);
     }
 
     /// The body a press at a pixel is on: the one under it, or under a finger the enemy
@@ -357,7 +357,7 @@ impl App {
         self.rpg_under(at).or_else(|| {
             let (vp, size) = self.view.last_vp.filter(|_| finger)?;
             let glass = (vp, size, self.ui_scale());
-            crate::rpg::Rpg::near(&self.bsp, glass, at, &self.rpg_bodies())
+            crate::rpg::Rpg::near(solid!(self), glass, at, &self.rpg_bodies())
         })
     }
 
@@ -365,7 +365,7 @@ impl App {
     pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<u32> {
         let (vp, size) = self.view.last_vp?;
         let (from, dir) = crate::rpg::Rpg::ray(vp, size, cursor)?;
-        crate::rpg::Rpg::pick(&self.bsp, from, dir, &self.rpg_bodies())
+        crate::rpg::Rpg::pick(solid!(self), from, dir, &self.rpg_bodies())
     }
 
     /// The right button let go in the RPG mode: a tap on the target (no drag of the
@@ -663,7 +663,7 @@ impl App {
             .rpg_bodies()
             .iter()
             .filter(|b| b.enemy)
-            .filter(|b| gm_core::sim::sees(&self.bsp, eye, b.capsule().center()))
+            .filter(|b| gm_core::sim::sees(solid!(self), eye, b.capsule().center()))
             .map(|b| (b.id, (b.origin - me).length()))
             .collect();
         self.rpg.cycle(&candidates);

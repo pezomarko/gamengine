@@ -357,6 +357,10 @@ impl App {
             }
         }
         self.set_map(bsp, hash);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.rpg.on_land = false;
+        }
     }
 
     /// Replace the world with a land (WORLD.md 8): the land a zone runs on, opened whole
@@ -371,6 +375,7 @@ impl App {
             a.renderer.set_depth(&a.gpu, a.view_format);
         }
         self.set_map(land.bare_map(), land.hash);
+        self.rpg.on_land = true;
         // (Without a renderer yet, `activate` takes the land as it takes one of `--land`.)
         if let Some(a) = &mut self.active {
             a.renderer.set_land(

@@ -181,3 +181,54 @@ fn a_skill_with_no_way_to_its_target_is_let_go_and_said() {
     assert!(cast.thrown_at.is_none(), "and nothing is thrown short");
     assert_eq!(cast.dealt, 0);
 }
+
+/// On a land the Classic style's walk floods no grid (it would be the whole land's:
+/// WORLD.md 7 makes a land's navigation tile by tile) and goes straight at its goal: a
+/// click on the ground 600 units off is walked to and no grid was made on the way. On a
+/// map the same click makes the map's grid and ends where the walk on land ends.
+#[test]
+fn on_a_land_a_walk_goes_straight_at_its_goal_and_floods_no_grid() {
+    let rate = TickRate::COMBAT;
+    let world = BoxWorld::floor();
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    let walk = |on_land: bool| {
+        let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+        let sheet = soldier(&pack, "sword");
+        let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, 24.0), CAMERA, Driver::Mind);
+        let goal = Vec3::new(600.0, 200.0, 24.0);
+        let mut rpg = Rpg::new();
+        rpg.on_land = on_land;
+        rpg.walk = Some(goal);
+        for tick in 1..=4 * rate.hz() {
+            let p = zone.player(me).unwrap();
+            let (mover, kit) = (p.mover, p.sheet.kit.clone());
+            let f = rpg.frame(
+                &world,
+                &kit,
+                &mover,
+                &[],
+                (0.0, 0.0),
+                CAMERA,
+                tick,
+                rate.hz(),
+            );
+            let input = Input {
+                yaw: CAMERA,
+                forward: f.forward,
+                side: f.side,
+                ..Input::default()
+            };
+            zone.drive(me, input);
+            zone.step(&world);
+        }
+        let at = zone.player(me).unwrap().mover.mv.origin;
+        ((at - goal).truncate().length(), rpg.walk, rpg.nav.is_some())
+    };
+    // (The body is let go within 24 units of the goal and slides to a stand past it.)
+    let (left, still_walking, grid) = walk(true);
+    assert!(left <= 48.0, "{left} units from the goal");
+    assert_eq!((still_walking, grid), (None, false));
+    let (on_a_map, still_walking, grid) = walk(false);
+    assert!((on_a_map - left).abs() <= 8.0, "{on_a_map} and {left}");
+    assert_eq!((still_walking, grid), (None, true));
+}

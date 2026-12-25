@@ -949,7 +949,7 @@ impl App {
             return;
         };
         if let Some(c) = &mut o.client {
-            match c.on_snapshot(&self.bsp, bytes) {
+            match c.on_snapshot(solid!(self), bytes) {
                 Ok(()) => {
                     o.last_snapshot = Instant::now();
                     crate::trace::came(c.snapshots().back());
@@ -1840,7 +1840,9 @@ impl App {
         let viewport = self.view.viewport;
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
-        let bsp = &self.bsp;
+        // What the body, the camera and the aim meet: the map, or the land in its place
+        // (the zone's own collider, tile for tile: WORLD.md 4).
+        let world = solid!(self);
         let o = self.online.as_mut()?;
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
@@ -1891,14 +1893,14 @@ impl App {
                         follow: Follow::Shoulder,
                         lens,
                     };
-                    let camera = self.view.rig.eye(bsp, &seat);
-                    re_aim(bsp, &bodies, camera, self.sim.yaw, self.sim.pitch, eye)
+                    let camera = self.view.rig.eye(world, &seat);
+                    re_aim(world, &bodies, camera, self.sim.yaw, self.sim.pitch, eye)
                 }
             };
             self.view.aim = (yaw, pitch);
             let rpg_frame = rpg.then(|| {
                 self.rpg.frame(
-                    bsp,
+                    world,
                     &c.sheet.kit,
                     &c.mover,
                     &rpg_bodies,
@@ -1949,7 +1951,7 @@ impl App {
             let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
             self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
-            let datagram = c.local_tick(bsp, input);
+            let datagram = c.local_tick(world, input);
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
             if c.mover.mv.on_ground {
@@ -2295,7 +2297,7 @@ impl App {
         else {
             return;
         };
-        let bsp = &self.bsp;
+        let world = solid!(self);
         let clock_now = self.clock.started.elapsed().as_secs_f32();
         let Some(o) = self.online.as_mut() else {
             return;
@@ -2368,7 +2370,7 @@ impl App {
             });
             let shown = name_of(o, e.id);
             Self::other_tag(
-                bsp,
+                world,
                 &mut self.scene.tags,
                 &e,
                 &shown,
@@ -2432,7 +2434,7 @@ impl App {
     /// Its name over its head, when the head is in sight and near: whose side it is on,
     /// its health where the whole of it is known and its element (`known`). `seen`: the camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
     fn other_tag(
-        bsp: &Bsp,
+        world: &dyn CollisionWorld,
         tags: &mut Vec<Tag>,
         e: &gm_net::client::RenderEntity,
         name: &str,
@@ -2444,7 +2446,8 @@ impl App {
         let (max_health, aspects) = known;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
-        if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
+        if name.is_empty() || dist >= 900.0 || world.trace(Hull::Point, camera, head).fraction < 1.0
+        {
             return;
         }
         tags.push(Tag {
@@ -2529,15 +2532,12 @@ impl App {
     /// own body as it predicted itself and as the zone said, from the own body's place
     /// with the camera's facing. Then the tracks older than the render tick are let go.
     fn hear(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
-        let bsp = &self.bsp;
+        let solid = solid!(self);
         let Some(o) = self.online.as_mut() else {
             return;
         };
         let Some(c) = o.client.as_mut() else { return };
-        let world = |from: Vec3, to: Vec3| {
-            use gm_core::trace::CollisionWorld;
-            bsp.trace(Hull::Point, from, to).fraction < 1.0
-        };
+        let world = |from: Vec3, to: Vec3| solid.trace(Hull::Point, from, to).fraction < 1.0;
         self.sound.kit(&c.sheet.kit);
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
@@ -2677,7 +2677,7 @@ impl App {
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
-        for at in self.scene.effects.fly(&self.bsp, &bodies) {
+        for at in self.scene.effects.fly(solid!(self), &bodies) {
             self.sound.landed(at);
         }
     }
@@ -2685,7 +2685,7 @@ impl App {
     /// A bolt the own body let go this frame flies from the hand at once (the zone's
     /// bolt shows a round trip later, well on its way).
     fn own_launches(&mut self, predicted: &Predicted, seen: &Seen) {
-        let bsp = &self.bsp;
+        let world = solid!(self);
         let Some(o) = self.online.as_ref() else {
             return;
         };
@@ -2722,7 +2722,7 @@ impl App {
                     .rpg_bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| gm_core::sim::sees(bsp, c.mover.eye(), b.centre()))
+                    .filter(|b| gm_core::sim::sees(world, c.mover.eye(), b.centre()))
                     .map(|b| {
                         let vel = seen
                             .others
@@ -2962,7 +2962,14 @@ impl App {
         }
         self.view.kick = (self.view.kick - frame_dt * 6.0).max(0.0);
         self.view.stride += predicted.own_travel / 64.0;
-        let bsp = &self.bsp;
+        // The hand is lit as the body is: by the map under the eye, or on land by the
+        // sun on level ground and within a piece by the piece's own light (WORLD.md 8).
+        let light = crate::avatars::light_at(&self.bsp, eye);
+        #[cfg(not(target_arch = "wasm32"))]
+        let light = self
+            .land
+            .as_ref()
+            .map_or(light, |land| land.body_light_at(seen.centre));
         let Some(o) = self.online.as_ref() else {
             return (eye, self.sim.yaw, self.sim.pitch);
         };
@@ -3002,7 +3009,7 @@ impl App {
             kick: self.view.kick,
             swing: self.view.swing,
             reload,
-            light: crate::avatars::light_at(bsp, eye),
+            light,
         });
         (
             eye,

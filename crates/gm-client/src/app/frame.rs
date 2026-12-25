@@ -689,9 +689,15 @@ impl App {
         }
         a.avatars.begin_frame();
         // On land a body is lit where it stands: within a piece by the piece's own light.
+        // (One light a frame, the own body's place: the local walk's, or in a zone where
+        // the prediction has it.)
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
-            a.avatars.land_light = Some(land.body_light_at(self.sim.origin()));
+            let own = match self.online.as_ref().filter(|o| o.client.is_some()) {
+                Some(o) => o.curr_origin,
+                None => self.sim.origin(),
+            };
+            a.avatars.land_light = Some(land.body_light_at(own));
         }
         if self.view.viewport == Viewport::Third {
             // What a near eye sees through (MODES.md 14.3).

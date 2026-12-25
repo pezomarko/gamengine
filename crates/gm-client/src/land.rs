@@ -2310,6 +2310,72 @@ mod tests {
     }
 
     #[test]
+    fn a_land_opened_whole_is_the_zones_own_collider_to_the_bit() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let (dir, about) = small_land("bits");
+        let land = Land::open_whole(&dir, about.hash, &crate::Options::default(), false).unwrap();
+        // What a zone makes of the same directory (gm-server's `ZoneWorld::load_land`).
+        let zone = LandDir::open(&dir).unwrap().world().unwrap();
+        let bits = |t: gm_core::trace::Trace| {
+            (
+                t.fraction.to_bits(),
+                t.end.to_array().map(f32::to_bits),
+                t.plane_normal.to_array().map(f32::to_bits),
+                t.plane_dist.to_bits(),
+                t.start_solid,
+                t.all_solid,
+            )
+        };
+        // Sweeps of a body and of a point: down onto the ground, level through the house
+        // on the tiles' shared edge and the tower, slanting off the land's end.
+        let (mut swept, mut stopped) = (0, 0);
+        for i in 0..42 {
+            for j in 0..21 {
+                let from = Vec3::new(i as f32 * 49.7 + 3.3, j as f32 * 48.9 + 1.7, 260.0);
+                let ends = [
+                    from - Vec3::Z * 400.0,
+                    from + Vec3::new(700.0, 90.0, -120.0),
+                    from + Vec3::new(-900.0, -400.0, -200.0),
+                ];
+                for to in ends {
+                    for hull in [Hull::Player, Hull::Point] {
+                        let (ours, theirs) =
+                            (land.world.trace(hull, from, to), zone.trace(hull, from, to));
+                        assert_eq!(bits(ours), bits(theirs), "{hull:?} {from} to {to}");
+                        swept += 1;
+                        stopped += (ours.fraction < 1.0) as u32;
+                    }
+                }
+            }
+        }
+        assert!(swept == 5292 && stopped > 2000, "{stopped} of {swept}");
+        // A body walked by the zone's own movement over both tiles, round the tower and
+        // into the house's wall: the same place and speed on both, every tick.
+        let mut bodies = [PlayerState::new(Vec3::new(200.0, 300.0, 120.0)); 2];
+        for tick in 0..64 * 8 {
+            let input = MoveInput {
+                yaw: (tick / 96) as f32 * 37.0,
+                forward: 1.0,
+                jump: tick % 160 == 0,
+                ..Default::default()
+            };
+            player_move(
+                &land.world,
+                &MoveVars::QUAKE,
+                &mut bodies[0],
+                &input,
+                1.0 / 64.0,
+            );
+            player_move(&zone, &MoveVars::QUAKE, &mut bodies[1], &input, 1.0 / 64.0);
+            let place =
+                |b: &PlayerState| (b.origin.to_array().map(f32::to_bits), b.velocity.to_array());
+            assert_eq!(place(&bodies[0]), place(&bodies[1]), "tick {tick}");
+        }
+        assert!(bodies[0].origin.distance(Vec3::new(200.0, 300.0, 120.0)) > 300.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn water_is_drawn_with_the_tiles_whose_ground_dips_under_it() {
         // Two tiles: a channel 100 units deep along the west one, the east one level at
         // the banks' height; a reach across both, 50 units over the channel's bed.
