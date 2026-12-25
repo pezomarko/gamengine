@@ -623,6 +623,8 @@ pub struct Animator {
     phase: f32,
     /// The ground speed, smoothed: what picks the clips of a stride.
     speed: f32,
+    /// The frame's own ground speed as the frame before drew it.
+    drawn_speed: f32,
     /// The hold of the pose a blow's landing asked for (FEEL.md 3.6), if any.
     hold: Hold,
     /// The flinch laid over the stance (FEEL.md 3.6), while it lasts.
@@ -652,6 +654,7 @@ impl Animator {
             current: Pose::REST,
             phase: 0.0,
             speed: 0.0,
+            drawn_speed: 0.0,
             hold: Hold::default(),
             flinch: None,
             rising: None,
@@ -935,7 +938,7 @@ impl Animator {
             // the clip; a stance but the idle and the stride cuts the getting up.
             let up = self.state == anim::DOWN && !motion.rigid;
             self.rising = match motion.clips {
-                Some(set) if up => set
+                Some(set) if up && matches!(state, anim::IDLE | anim::RUN) => set
                     .clips
                     .iter()
                     .position(|c| c.key == GET_UP)
@@ -970,7 +973,14 @@ impl Animator {
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
             .rem_euclid(std::f32::consts::TAU);
         self.fade = (self.fade + dt / self.fade_over).min(1.0);
-        let speed = if dt > 0.0 { distance / dt } else { 0.0 };
+        // (A frame the hold took whole keeps the speed the frame before drew: a stride drawn
+        // without a clip takes its size from it, and stands still under the hold.)
+        let speed = if dt > 0.0 {
+            distance / dt
+        } else {
+            self.drawn_speed
+        };
+        self.drawn_speed = speed;
         self.speed += (speed - self.speed) * (dt / SPEED_SMOOTH_SECS).min(1.0);
         let input = AnimInput {
             state,
@@ -1901,5 +1911,202 @@ mod tests {
             p.rot[UPPER_ARM_L].angle_between(hang.rot[UPPER_ARM_L])
         };
         assert!(swing(1.0) < swing(0.0) * 0.7);
+    }
+    /// RA2 (review of PR 224), finding G1. MODELS.md 9.1 and FEEL.md 9 say the getting up is
+    /// played "when a knockdown ends into the idle or the stride, and cut by any other
+    /// stance" (SOLDIER-KIT.md 2.4: "cut by any new stance but idle and run"). A body that
+    /// is let go and strikes on its first free tick goes from DOWN straight to WINDUP: its
+    /// wind-up and its swing must be drawn (nobody's picture may hide a wind-up).
+    #[test]
+    fn a_blow_begun_as_the_knockdown_ends_is_drawn() {
+        let set = flinch_set(false);
+        let motion = Motion {
+            clips: Some(&set),
+            hold: BLADE,
+            act: Some(Act {
+                windup: 0.15,
+                active: 0.05,
+                recover: 0.3,
+            }),
+            ..Motion::NONE
+        };
+        let frame = 1.0 / 60.0;
+        let hips = 29.0;
+        let step = |a: &mut Animator, state: u8| {
+            a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, hips, 0.0, &motion)
+        };
+        // The sword's ticks at 60 frames a second: 9 frames of wind-up, 3 of swing.
+        let blow = |a: &mut Animator| {
+            let mut drawn = Vec::new();
+            for _ in 0..9 {
+                let p = step(a, anim::WINDUP);
+                drawn.push((anim::WINDUP, blow_frame(&p), p.offset.z));
+            }
+            for _ in 0..3 {
+                let p = step(a, anim::SWING);
+                drawn.push((anim::SWING, blow_frame(&p), p.offset.z));
+            }
+            for _ in 0..18 {
+                let p = step(a, anim::RECOVER);
+                drawn.push((anim::RECOVER, blow_frame(&p), p.offset.z));
+            }
+            drawn
+        };
+        let mut stood = Animator::new(anim::IDLE);
+        for _ in 0..10 {
+            step(&mut stood, anim::IDLE);
+        }
+        let plain = blow(&mut stood);
+        let mut down = Animator::new(anim::IDLE);
+        for _ in 0..10 {
+            step(&mut down, anim::IDLE);
+        }
+        for _ in 0..120 {
+            step(&mut down, anim::DOWN);
+        }
+        let risen = blow(&mut down);
+        for (n, (a, b)) in plain.iter().zip(&risen).enumerate() {
+            println!(
+                "ra2 G1: frame {n:2} stance {}: the arm at clip frame {:5.2} standing, {:5.2} \
+                 after a knockdown; hips {:6.2} and {:6.2}",
+                a.0, a.1, b.1, a.2, b.2
+            );
+        }
+        // The last frame of the wind-up and the frames of the swing: the arm is where the
+        // blow has it (the made-up blow's strike mark is its frame 10), and the body stands.
+        let (windup_end, swing_end) = (risen[8], risen[11]);
+        assert!(
+            windup_end.1 > 5.0 && swing_end.1 > 10.0 && swing_end.2 > -0.2 * hips,
+            "a blow begun on the tick the knockdown ends is not drawn: at the wind-up's last \
+             frame the arm is at clip frame {:.2} (standing: {:.2}), at the swing's last at \
+             {:.2} (standing: {:.2}), the hips {:.1} under standing",
+            windup_end.1,
+            plain[8].1,
+            swing_end.1,
+            plain[11].1,
+            -swing_end.2
+        );
+    }
+
+    /// RA2, note G4. FEEL.md 3.6: "the animator is advanced by nothing" while a hold lasts.
+    /// A stride drawn without a clip (a client without the bundle's set) is not held: on a
+    /// wholly held frame the frame's speed is 0, and the procedural run takes its size
+    /// from the frame's speed.
+    #[test]
+    fn a_held_stride_without_a_clip_stands_still() {
+        let frame = 1.0 / 60.0;
+        let moved = Vec3::new(300.0 * frame, 0.0, 0.0);
+        let mut a = Animator::new(anim::RUN);
+        let step = |a: &mut Animator| {
+            a.advance_motion(
+                anim::RUN,
+                false,
+                frame,
+                moved,
+                0.0,
+                29.0,
+                0.0,
+                &Motion::NONE,
+            )
+        };
+        for _ in 0..20 {
+            step(&mut a);
+        }
+        a.hold(0.0625);
+        let shown = step(&mut a);
+        let held: Vec<Pose> = (0..3).map(|_| step(&mut a)).collect();
+        for (n, p) in held.iter().enumerate() {
+            println!(
+                "ra2 G4: held frame {n}: the left thigh {:.1} degrees and the chest {:.1} \
+                 degrees from the pose the hold found",
+                p.rot[THIGH_L]
+                    .angle_between(shown.rot[THIGH_L])
+                    .to_degrees(),
+                p.rot[CHEST].angle_between(shown.rot[CHEST]).to_degrees()
+            );
+        }
+        assert!(
+            held.iter().all(|p| *p == shown),
+            "a held stride drawn without a clip moves"
+        );
+    }
+
+    /// RA2, finding G2 (a measurement, no assertion): what a hold takes of a struck body's
+    /// own wind-up. The hold stops the stance's clock (`self.t`), and a wind-up's clip is
+    /// read at `t / windup` of its way to the strike mark: what the hold took is cut off the
+    /// wind-up's end by the swing's tick. A body in a wind-up of `windup` seconds, struck by
+    /// `strikers` bodies each landing `rate` blows a second at moments of their own, each
+    /// blow holding `hold` seconds (`Hold`: the longer of two, not their sum): how far the
+    /// drawn wind-up got when its swing began, against the strike mark (clip frame 10).
+    #[test]
+    fn what_holds_take_of_a_struck_body_s_wind_up() {
+        let set = made_up_set();
+        let frame = 1.0 / 60.0;
+        for (name, windup) in [
+            ("the sword's 156 ms", 0.15625),
+            ("Mighty Strike's 359 ms", 0.359375),
+            ("the drill's 703 ms", 0.703125),
+        ] {
+            let motion = Motion {
+                clips: Some(&set),
+                hold: BLADE,
+                act: Some(Act {
+                    windup,
+                    active: 0.0625,
+                    recover: 0.3,
+                }),
+                ..Motion::NONE
+            };
+            for (strikers, rate, hold) in [
+                (1usize, 2.0f32, 0.03125f32),
+                (1, 1.1, 0.0625),
+                (4, 2.0, 0.03125),
+                (4, 1.1, 0.0625),
+                (15, 2.0, 0.03125),
+                (15, 1.1, 0.0625),
+            ] {
+                // Deterministic moments: striker k lands at (k / strikers + n) / rate, the
+                // wind-up beginning at 64 phases of that round.
+                let (mut least, mut sum) = (f32::MAX, 0.0f32);
+                let phases = 64;
+                for ph in 0..phases {
+                    let start = ph as f32 / phases as f32 / rate;
+                    let mut a = Animator::new(anim::IDLE);
+                    let mut last = Pose::REST;
+                    let frames = (windup / frame).round() as usize;
+                    for f in 0..frames {
+                        let (t0, t1) = (start + f as f32 * frame, start + (f + 1) as f32 * frame);
+                        for k in 0..strikers {
+                            let phase = k as f32 / strikers as f32 / rate;
+                            let n0 = ((t0 - phase) * rate).ceil();
+                            if (n0 / rate + phase) < t1 {
+                                a.hold(hold);
+                            }
+                        }
+                        last = a.advance_motion(
+                            anim::WINDUP,
+                            false,
+                            frame,
+                            Vec3::ZERO,
+                            0.0,
+                            29.0,
+                            0.0,
+                            &motion,
+                        );
+                    }
+                    let got = blow_frame(&last) / 10.0;
+                    least = least.min(got);
+                    sum += got;
+                }
+                println!(
+                    "ra2 G2: {name}, {strikers:2} striker(s) at {rate:.1} blows/s holding \
+                     {:.1} ms: the drawn wind-up reaches {:.0}% of its way on average, {:.0}% \
+                     at worst",
+                    hold * 1000.0,
+                    100.0 * sum / phases as f32,
+                    100.0 * least
+                );
+            }
+        }
     }
 }

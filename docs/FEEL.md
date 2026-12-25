@@ -740,6 +740,12 @@ that is not marked "by design, because".
   zone sends them): now none. The cost, measured there: of the blows' own words on a
   bleeding body, 5 of 160 at 64 Hz and 15 of 136 (dagger) and 6 of 56 (Venomer) at 20 Hz
   land on such a tick and lose their hold and flinch (2 ticks in 64, and in 20).
+- 2026-12-25. RA2's G1 and G4: a knockdown that ends into a blow, a dash, a guard, a
+  stagger or a death is drawn as that stance, not as a getting up (the rise begins only into
+  the idle or the stride, as MODELS.md 9.1 says; gm-model's
+  `a_blow_begun_as_the_knockdown_ends_is_drawn`: before, every frame of the wind-up showed
+  the rise); and a stride drawn without a clip stands still under a hold that takes a whole
+  frame (the frame keeps the speed the frame before drew).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
