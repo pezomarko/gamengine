@@ -379,6 +379,7 @@ impl App {
         self.shrines = bsp.points("gm_shrine");
         self.waters = super::shrine::Shrines::of(&bsp);
         self.campfires = bsp.points("gm_campfire");
+        self.racks = rack_view::racks_of(&bsp);
         self.altars = bsp.points("gm_altar");
         self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;

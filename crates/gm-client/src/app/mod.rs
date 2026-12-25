@@ -99,6 +99,7 @@ mod lessons;
 mod looks;
 mod moments;
 mod online;
+mod rack_view;
 mod report;
 mod screens;
 mod sheet_view;
@@ -309,6 +310,8 @@ struct Screens {
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
     smithy: Option<Smithy>,
     forge: Option<Forge>,
+    /// The practice ground's weapon rack (START.md 3.3), when it is open.
+    rack: Option<crate::rack::Rack>,
     /// The page of people, a trade or the tavern (PARTY.md 8).
     people: Option<People>,
     /// The game master's page (GM.md 4): the native client's alone (WEB.md 9).
@@ -484,6 +487,8 @@ struct App {
     /// What is seen at them.
     waters: shrine::Shrines,
     campfires: Vec<Vec3>,
+    /// The map's weapon racks and its practice grounds (START.md 3.3).
+    racks: rack_view::Racks,
     /// The map's altars (START.md 3.2).
     altars: Vec<Vec3>,
     /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where

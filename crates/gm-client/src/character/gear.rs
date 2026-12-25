@@ -8,7 +8,7 @@
 use gm_hub_proto::protocol::{
     ItemSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD, PLACE_LEGS, PLACE_OFF, PLACE_WEAPON,
 };
-use gm_words::{W, w};
+use gm_words::{W, say, w};
 
 use super::skills::SkillCell;
 use super::window::{GearEvents, MyCharacter, SheetView};
@@ -287,7 +287,12 @@ fn detail<C: Canvas>(
     }
     col.take(4.0 * s);
     let head = col.take(ui.line_of(Style::Text) + 2.0 * s);
-    ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiGearBrings));
+    // (With a thing of the practice ground's rack in hand the bar is that thing's.)
+    let title = match &v.lent {
+        Some(item) => say(W::PracticeBrings, &[("item", item.as_str().into())]),
+        None => w(W::UiGearBrings).to_string(),
+    };
+    ui.text(Style::Text, Ink::Gold, head.x, head.y, &title);
     // Rows of 20 dots, a little closer where that lets the last one in.
     let shared = (col.rest().h / brings.len() as f32).floor();
     let high = if shared >= 16.0 * s {

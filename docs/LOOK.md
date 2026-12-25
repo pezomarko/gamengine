@@ -389,10 +389,10 @@ that holds:
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
 | a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
 | `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
-| `Spent`: somebody is wounded and there is no MP for it, in a fight (v47) | "out of MP, cannot heal" |
-| `Rests`: the same with no fight on (v47) | "sits to get MP back" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v48) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v48) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
-| `Holds(id)`: the same once that fight is on, whoever struck first (v47) | "holds the line for you" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v48) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |
@@ -1289,6 +1289,8 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   a chevron of the way its arm points as the frame sees it (left, right, away, back). The
   boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
   of the board itself (its own post).
+- **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
+  way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
