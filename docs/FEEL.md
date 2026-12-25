@@ -135,9 +135,12 @@ A picture and a sound belong together when they are made from the same moment. T
    hit carries no kind, and a lasting harm's pulse is a word of its giver's hand, so a word
    stamped on the zone's pulse tick or the tick before it (its whole seconds) about a body
    that carries Bleed or Burn is taken for a pulse's and is felt by nobody: no hold, no
-   flinch, no jolt (`a_pulse`), until the wire carries the kind. Nothing of the simulation,
-   of the prediction or of the frames sent reads a hold, a flinch or a jolt: the frames carry
-   the aim made before it.
+   flinch, no jolt (`a_pulse`), until the wire carries the kind. Nothing of the simulation or
+   of the prediction reads a hold, a flinch or a jolt, and the frames carry the aim made
+   before the jolt; but a Classic click is read through the view as drawn (RA2's N3: what is
+   under the pointer is where it lands), so a walk or a placed cast begun by a click during a
+   jolt goes where the jolted picture showed it, up to 1.5 degrees off where it would go with
+   the jolt turned off.
 
 ## 4. Where a look and a sound come from
 
