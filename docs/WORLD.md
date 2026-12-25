@@ -37,7 +37,11 @@ Code follows this document; a change to either goes in one commit.
    town until the switch-over, are sealed BSP maps built by ericw-tools and none of their
    paths change. Land is a second kind of world beside them.
 7. **No invisible walls.** Mountains, a gorge, the sea, a river and a city's wall close the
-   world. Where a body cannot go, something it can see stops it.
+   world. Where a body cannot go, something it can see stops it. A barrier that closes it (a
+   wall, a gate, a grille) stands at least 96 units over the highest ground a body can walk
+   within 12 m of it, on the zone's side and along it, so that no run-up, jump and crouch
+   puts a body on its top and no joint leaves a step to it; it reaches 32 units under the
+   lowest ground under it (the architect's decision of 2026-12-24; measured in 15).
 
 ## 2. What the land is made of
 
@@ -1488,7 +1492,7 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
 | `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
 | `landmarks.csv` | `drafts/world/test-pair/` | the landmarks' boxes (the castle's and the Arena's chords derived) | `3933dd1b…742ea2a` |
-| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5) | `7039c984…76001c9` |
+| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5); two spawns moved (WG1, below) | `b8ed9daa…7cfc53d4` |
 | `houses.csv` | `drafts/world/test-pair/` | the houses' parts, for the test | `4cf69f16…ab391ff1` |
 | `test-edge.csv` | `drafts/world/test-pair/` | the field wall's chords and its gates', for the test | `a12a031e…79ec080` |
 
@@ -1636,6 +1640,127 @@ stretch unformed (11.3% where W5 2.4 designs 7.9%); the generator forms them ove
 Hills' bounds, to the test's edge as W5 2.4 says. The check heights do not move; the two
 field wall stretches and the gate's four boxes there stand 2 to 6 units off the reference's
 table.
+
+**The checks hardened: what a body can do** (2026-12-25, package WG1, after the tester's
+report TW2 of 2026-12-24: four ways out of the pair on foot and two spawns in the gate's
+towers, none of which the checks above saw). The check now says what gm-core's own mover does,
+not what a triangle is; where the flood and the mover disagree, the mover is right (the
+architect's decision of 2026-12-24). Added, each with the tester's planted fault as its test
+(`crates/gm-tools/src/land/probe.rs`, `check.rs`, `tests.rs`):
+
+- **Holes.** Every hole of the ground lies under a piece's inner bounds; a hole no piece
+  covers is refused (a body falls out of the world there: TW2's holed North Road and its gate
+  piece moved 1,024 units off its hole).
+- **The flood crouches and drops.** A step is also open for the crouched hull (28 units tall)
+  at 18 and at 2 units over the ground, so a body crawling under what stands low is seen; and,
+  round by round, a body is walked off every reached triangle onto the steep one below it
+  (two seconds of the mover at 64 ticks a second) and the walkable triangles it comes down on
+  are flooded on from. A triangle reached outside the pair is a way out, named, and the flood
+  does not go on from it, so the rest of the check still judges the pair.
+- **Places.** A spawn's or the start's body is put at its origin: it must be in nothing, come
+  to rest on a floor within 48 units under it in two seconds, and rest on or beside a reached
+  triangle. Posts, signs and goals keep the old test (on or beside a reached cell).
+- **Barriers.** Every side of 32 units or more of every solid whose outside is in a zone, its
+  middle within 400 units of a zone's line, standing on the ground there (the tester's
+  `barrier`), is shot at by the mover, from ground the flood reaches, at 64 and 20 ticks a
+  second: a body set at full speed 48 units before its jump, the jump pressed once at 30 to 230
+  units before the side, the crouch at once in the air or none, at five places along the side
+  and five approaches from square to 45 degrees off (300 shots at 64, 200 at 20); a side whose
+  top stands 96 units or more over the highest reached ground within 12 m of it (the
+  architect's rule, see the edge of the test below) gets 18, as no jump reaches its top. And at
+  each end of every side, the joints: ten walks along it and square to it, standing and
+  crouched. A body more than 2 m past a zone's line with no corner of its box over reached
+  ground walks on away from the zone for three seconds: it is out of the pair if it gets 12 m
+  past the line (the flood's own allowance) or if it stood on a solid's top on its way (it came
+  over a barrier); else it is in a pocket by the line, counted and said (the river before the
+  east water gate's grille, 7.6 m outside the City's line: TW2's F5, which goes with the water
+  gates' move onto the wall's line). Its jump is gm-core's, measured on gm-core's own floor:
+  the feet 57.5 units over the floor at 64 ticks a second with the tuck in the air (the 59.6 of
+  the brief is the jump's continuous apex, 45.6, and the tuck, 14), 53.0 at 20.
+
+Measured on the pair as built on 2026-12-24 (`main` at f527c832, land `0xd9ae697889a6602e`;
+WG1 log 10): the check fails, naming every one of the tester's findings and nothing else: F2,
+10 triangles outside the City under the south water gate's grille, crouched, first at (-575,
+-1,473 m), and the mover's crouched walk there; F4, both spawns at (+-192, 48,000, 1,128) in
+a solid; F1, the field wall on the High Moor border (the beck, -1,843 to -1,770 m by 3,108 to
+4,095 m, and south of it, -1,529 to -1,466 m by 1,709 to 1,898 m), at the north-east corner
+(1,372, 1,377 m) and at the West Pass gate, its leaves and its stretches (1,574 to 1,575 m by
+2,988 to 3,027 m), at both rates: 1,037 sides of 513 solids, 91,498 fair shots at 64 ticks a
+second and 67,752 at 20; 391 and 96 of them out of the pair; 21 and 23 in the east water gate's
+pocket. The release build takes 6.0 s for the whole check on 8 threads (the barriers 2.5 s) at
+a load of 20 to 33, where it took 3.1 s before; a test's build 56 s (the barriers 29 s). The
+tester's planted faults (`tests.rs`): the City wall's joint opened by 48 and by 40 units is
+found by the shots at its joint, the field wall's by 40 at 66 degrees rightly is not (a body's
+box needs 42.4 units there); the holed road and the moved piece are refused; a spawn under the
+ground, in the City wall, in a trunk, 2 m inside a house and in its middle is refused.
+Rejected: the tester's whole grid of 1,176 shots a side (854,118 at each rate, minutes on 8
+threads): the fewer shots and the walks into the joints find all four places where the
+tester's grid crossed, and sides beside them it did not find; a fixed 12 m past the line
+for every body (the bodies that cross the field wall land 2 to 9 m past it and stop on the
+slope beyond, so they were not seen); a body judged over reached ground by its middle alone (a
+triangle whose middle lies within a body's half width of a solid is not reached, though a body
+stands on the rest of it: the river by the grilles).
+
+**The barrier's rule** (2026-12-25, package WG1; the architect's decision of 2026-12-24,
+principle 7). W5 1.3 set each stretch of the field wall 80 units over the highest ground under
+its own 1 m footprint; a body jumps from other ground: a slope rising away from the wall (the
+beck), the next stretch's ground where the wall climbs (the north-east corner), the road as
+formed at a gate, and the crouch adds 14 units to the jump. Now the field wall's stretches,
+its gates' posts and leaves, the City's wall and the boxes of `wall.csv` (but the water gates'
+arches) stand at least 96 units over the highest corner of every walkable triangle (a normal's
+z of 0.7 or more) whose middle lies within 12 m of their sides and along them, on Quarry Hills'
+side for the field wall, either side for the rest; a gate's leaves and a box reach 32 units
+under the lowest ground under them (`things.rs`, `surface.rs` `walkable_high`). Measured: 210
+of the field wall's 219 stretches raised, by 17 to 345 units (the most where it meets the
+mountains, (-1,776, 4,087 m), the ground a body walks within 12 m standing 8 m over the ground
+under the stretch); the West Pass and moor gates' posts by 18 and 39 units, their leaves by 34
+and 55, the leaves' feet lowered by 11 to 29 units; the City's wall, its towers and its shut
+gates stood by the rule already (12 m over the ground); nothing is lowered. On the built pair
+all 1,037 sides that close a zone stand 96 units or more over the ground the flood reaches
+within 12 m of them (the least, 96, at (-1,858, 2,966 m)) and no shot leaves the pair over a
+barrier at either rate. **For the designer's next correction of `test-edge.csv`:** every
+field-wall stretch's top (the generator's test prints each with its change) and the eight
+gate boxes' feet and tops above; its specification and reference are not edited. Rejected:
+raising `params.toml`'s 80 to 96 (the ground under the footprint is not the ground a body
+jumps from: the beck and the joints stay open); every triangle within 12 m, walkable or not
+(the mountain's face would raise the wall at its foot by the face's height); measuring from
+the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
+60 to 95 units over the ground so measured).
+
+**The grilles and the weirs** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). A weir stood under each water gate's grille: the plan's water gates stand at
+the river's control points 3 and 10, and W5 2.13's weirs fall at those points. At the south
+gate the bays are drawn on the upper reach's bed at 235 units and the weir dropped the bed under
+them to 179.25, 55.75 units, so a crouched body (28) walked under (TW2's F2); at the east gate
+the bays stand on the City's reach's bed at 523 and the upper reach's 611 rose at their line.
+Now the weir at a water gate's river point stands 8 m out of the City along the river
+(`ground.rs` `WEIR_OUT_M`: the arch is 2 m either side of the grille, the towers 6 m), so the
+City's reach runs under the grille, its arch and its towers; the water's outlines move with
+it. The reaches it changes: at the south gate reach 9 to 10 (8.25 m) runs on 8 m past point
+10 and reach 10 to 11 (6.5 m) begins 8 m later; at the east gate reach 3 to 4 (17.25 m)
+begins 8 m before point 3, outside the City, and reach 2 to 3 (20.0 m) ends 8 m sooner. And
+each bay of a grille (a `portcullis` prop) has its collider reach 32 units under the lowest
+ground under it, as every solid's foot does (`things.rs` `props`), its model drawn where the
+designer put it. Measured (`cargo test -p gm-tools land`): the 40 bays of the two grilles,
+the lowest bed under each 0.25 units or more over its foot as drawn, each collider 32.18
+units or more under that bed; none of the 1,374 check heights moves. On the built pair the
+flood reaches no triangle outside the pair (50 within 12 m of the line, the south strip
+before the grille, as before the crouch) and no shot leaves it at either rate. **For the
+designer's next correction:** the weirs at control points 3 and 10 in `params.toml` (`weirs`)
+and the reference's water; the bays' origins are unchanged. Rejected: moving the grilles off
+the weirs (the brief: the grille's place is the plan's, and the water gates' move onto the
+wall's line is the designer's correction already decided); a bay's collider down to the
+lower bed alone (the weir would still stand under a grille drawn 55.75 units over that bed:
+a wall a body sees through).
+
+**The spawns in the gate's towers** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). Two of W5's spawns, at (-192, 48,000, 1,128) and (192, 48,000, 1,128), put a
+body's box 16 units into the gate towers' north faces (the piece's local y 448): a body
+spawned there is in a solid and does not move (TW2's F4), and the old check said it was on
+reached ground. They are moved in the land's input, `entities.map.txt`, to the pad's second
+row, local y 480 (world y 48,032), the one hand edit of the inputs since they were copied:
+the check finds each body clear, resting 16 units lower on the pad, on reached ground. **For
+the designer's next correction of `entities.map.txt`:** the two origins above.
 
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass

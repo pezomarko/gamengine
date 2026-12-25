@@ -252,13 +252,13 @@
 }
 {
 "classname" "gm_spawn"
-"origin" "-192 48000 1128"
+"origin" "-192 48032 1128"
 "angle" "270"
 "team" "0"
 }
 {
 "classname" "gm_spawn"
-"origin" "192 48000 1128"
+"origin" "192 48032 1128"
 "angle" "270"
 "team" "0"
 }
