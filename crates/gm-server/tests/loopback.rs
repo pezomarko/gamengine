@@ -384,3 +384,117 @@ async fn a_client_of_another_build_is_told_how_to_get_this_one() {
     let _ = stop.send(());
     server.await.unwrap().unwrap();
 }
+
+/// A client that stands in the zone and does nothing, and its control stream.
+async fn stand_in(conn: &gm_net::link::Link) -> (gm_net::link::SendHalf, Reader) {
+    use gm_net::control::{self, FromClient, FromZone};
+    let (mut send, recv) = conn.open_bi().await.unwrap();
+    let hello = FromClient::Hello {
+        version: gm_net::PROTOCOL_VERSION as u16,
+        name: "Standing".into(),
+        token: Vec::new(),
+        build: None,
+        team: 0,
+    };
+    control::send(&mut send, &hello).await.unwrap();
+    let mut recv = control::Reader::new(recv);
+    let first: Option<FromZone> = recv.recv().await.unwrap();
+    assert!(matches!(first, Some(FromZone::Welcome { .. })), "{first:?}");
+    (send, recv)
+}
+
+type Reader = gm_net::control::Reader;
+
+/// Why the zone put this client out, as its control stream says it. `Err`: the connection
+/// was over before it was read, and what a player then reads is the transport's.
+async fn put_out(recv: &mut Reader) -> Result<String, String> {
+    use gm_net::control::FromZone;
+    loop {
+        match recv.recv().await {
+            Ok(Some(FromZone::Kick(why))) => return Ok(why),
+            Ok(Some(_)) => {}
+            Ok(None) => return Err("the stream ended".into()),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+/// A zone that stops tells everybody in it why, and they have read it before their
+/// connection is closed, over QUIC and in a browser alike. It waits for them no longer than
+/// they take to read it and hang up, and for one who never does only `KICK_GRACE`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn whoever_is_in_a_zone_that_stops_has_read_why() {
+    use gm_net::link::{Link, web_connect, web_listener};
+    use gm_net::transport::{SERVER_NAME, web_transport_config};
+    use gm_words::{W, w};
+
+    let world = Arc::new(ZoneWorld::load(Path::new(MAP)).unwrap());
+    for deaf in [false, true] {
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        let (web_endpoint, web_addr) = web_listener(
+            "127.0.0.1:0".parse().unwrap(),
+            None,
+            None,
+            web_transport_config(),
+        )
+        .await
+        .unwrap();
+        let web = gm_server::WebListener {
+            endpoint: web_endpoint,
+            origins: Vec::new(),
+        };
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(gm_server::run_with_web(
+            ZoneConfig::default(),
+            world.clone(),
+            endpoint,
+            Some(web),
+            async {
+                let _ = stopped.await;
+            },
+        ));
+        let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+        client.set_default_client_config(
+            client_config(std::slice::from_ref(&identity.cert)).unwrap(),
+        );
+        let native = client.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+        let (_page, page) = web_connect(&web_addr, web_transport_config())
+            .await
+            .unwrap();
+        let mut here = Vec::new();
+        for conn in [Link::from(native), page] {
+            let (send, mut recv) = stand_in(&conn).await;
+            here.push(tokio::spawn(async move {
+                let _send = send;
+                let why = put_out(&mut recv).await;
+                // One that reads it hangs up, as the client does; a deaf one holds on.
+                if deaf {
+                    conn.closed().await;
+                } else {
+                    conn.close(0, b"bye");
+                }
+                why
+            }));
+        }
+        let asked = std::time::Instant::now();
+        let _ = stop.send(());
+        // (What `scripts/dev/play.sh stop` gives a zone before it ends it.)
+        let report = tokio::time::timeout(Duration::from_secs(10), server)
+            .await
+            .expect("the zone stops within the ten seconds it is given");
+        println!("stopped in {:?}, deaf clients: {deaf}", asked.elapsed());
+        assert_eq!(report.unwrap().unwrap().joins, 2);
+        for one in here {
+            assert_eq!(
+                one.await.unwrap().as_deref(),
+                Ok(w(W::SaidKickedStoppedText))
+            );
+        }
+    }
+}

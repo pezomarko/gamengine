@@ -201,10 +201,7 @@ impl Run {
         self.report.minds = self.director.minds();
         self.save_everyone().await;
         self.last_replays().await;
-        for s in self.sessions.values() {
-            s.send_control(FromZone::Kick(w(W::SaidKickedStoppedText).into()));
-            s.conn.close(0, b"zone stopped");
-        }
+        self.tell_everyone().await;
         // Fold the live sessions' counters into the totals.
         for p in self.zone.players() {
             self.report.executed_frames += p.executed_frames;
@@ -225,6 +222,24 @@ impl Run {
         }
         info!(ticks = self.report.tick, "zone stopped");
         self.report
+    }
+
+    /// Everybody still here is told why, and has read it before the connection is closed (as
+    /// in `Session::kick`). Whoever has read it hangs up, so the zone waits as long as the
+    /// slowest of them takes, and `KICK_GRACE` at most.
+    async fn tell_everyone(&self) {
+        for s in self.sessions.values() {
+            s.send_control(FromZone::Kick(w(W::SaidKickedStoppedText).into()));
+        }
+        let read = async {
+            for s in self.sessions.values() {
+                s.conn.closed().await;
+            }
+        };
+        let _ = tokio::time::timeout(crate::session::KICK_GRACE, read).await;
+        for s in self.sessions.values() {
+            s.conn.close(0, b"zone stopped");
+        }
     }
 
     /// Save everyone before the lights go out (HUB.md 3.2).
