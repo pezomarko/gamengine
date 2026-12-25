@@ -437,6 +437,6 @@ mod tests {
         assert!(veil(0.5) == 0.0 && veil(NAMED) == 0.0 && veil(LASTS - 0.4) == 0.0);
         assert!(!named(NAMED - 0.1) && named(NAMED));
         // It is read for long enough: three words want a second and a half.
-        assert!(LASTS - VEIL - NAMED > 1.5);
+        const { assert!(LASTS - VEIL - NAMED > 1.5) };
     }
 }
