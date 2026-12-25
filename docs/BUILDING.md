@@ -1573,6 +1573,29 @@ target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zo
   --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
 ```
 
+**The play stack on land (2026-12-25).** `scripts/dev/land-stack.sh` is the switch: one command
+starts a private Postgres, the hub and one zone on a land's directory (the country in one
+process, docs/WORLD.md 5), with people (walkers on the road from the West Pass to the Great
+Square, idlers where newcomers arrive), through the hub as players are. A new character's first
+arrival is on the land (the hub's `--start-zone` names its zone, `country`: docs/HUB.md 3.11);
+one that leaves the game there is found where it stood when it comes back. Without the script
+the stack is `play.sh`'s (the Town, the Dungeon, the Arena), as before. Its files are
+`play.sh`'s, so `play.sh stop`, `hub` and `psql` work on it, and on a stage slot
+`scripts/dev/stage.sh run --slot S` drives a client against it.
+
+```sh
+cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools
+scripts/dev/land-stack.sh start --fresh                    # the land built if missing, 4 + 4 people: about 3 s
+scripts/dev/land-stack.sh start --slot 6 --land DIR --people 0
+scripts/dev/land-stack.sh status                           # the zone's last report, the people
+scripts/dev/land-stack.sh bot -- --user you@bots.test --register --character Ana --builds blade \
+  --zone "" --behaviour wander --secs 60                   # one bot through the hub, on the land
+scripts/dev/land-stack.sh stop
+```
+
+A client on it is the client's package ("the client online on land"): the zone's `Welcome`
+names the land by its directory's name (`pair`) and carries its hash.
+
 ## Music (2026-12-24)
 
 The music's contract is `docs/MUSIC.md`; its sources are the scores in
