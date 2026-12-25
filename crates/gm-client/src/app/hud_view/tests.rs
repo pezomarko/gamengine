@@ -209,7 +209,7 @@ fn after_the_rite(which: usize) -> HudFacts {
             "arena_here"
         }),
         notes: lacks.into_iter().collect(),
-        share: costs.map(|line| ShareFacts { line, part: None }),
+        share: costs.map(|line| ShareFacts { line, bar: None }),
         place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
         ..TrackerFacts::default()
     });
