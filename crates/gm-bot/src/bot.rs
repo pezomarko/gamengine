@@ -1131,6 +1131,15 @@ impl BotRun {
                 info!(name = %self.cfg.name, party = %names.join(","), "party");
                 self.report.party = names;
             }
+            // A scene (docs/SCENES.md 4.6): a bot does not watch. It leaves the watching at
+            // once, so that a scene with nobody but bots in it is over the next tick and a
+            // gate's raid is not a scene longer for every chest and door. While one that
+            // others watch holds its body, its prediction holds too (the own record's flag).
+            FromZone::Scene(start) => {
+                info!(name = %self.cfg.name, scene = start.id, "a scene: left at once");
+                let leave = FromClient::SceneLeave { id: start.id };
+                let _ = control::send(&mut self.send, &leave).await;
+            }
             FromZone::Invited { from } => {
                 info!(name = %self.cfg.name, %from, "invited");
                 if self.cfg.social.sociable {
