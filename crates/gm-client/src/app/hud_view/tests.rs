@@ -122,8 +122,8 @@ fn fight() -> HudFacts {
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
             share: Some(ShareFacts {
-                line: gm_words::part::it_counts([700, 300, 0, 0]).into(),
-                part: Some(310),
+                line: gm_words::part::it_counts([700, 300, 0, 0]),
+                bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
             }),
             earns: Some((None, "spell", "Weapon skill: Briar Patch".to_string())),
             place: Some(("Gate".to_string(), None)),
@@ -217,7 +217,7 @@ fn after_the_rite(which: usize) -> HudFacts {
             "arena_here"
         }),
         notes: lacks.into_iter().collect(),
-        share: costs.map(|line| ShareFacts { line, part: None }),
+        share: costs.map(|line| ShareFacts { line, bar: None }),
         place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
         ..TrackerFacts::default()
     });
@@ -570,9 +570,11 @@ fn the_cells_say_names_and_where_they_are_earned() {
     }
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
-    // What it is made of, in words, and no number that is not the player's.
+    // What it is made of, in words.
+    let all: Vec<&str> = state.seen.iter().map(|s| s.text.as_str()).collect();
     assert!(
-        state.shows("This fight counts for you: you struck them."),
+        all.join(" ")
+            .contains("counts for you: you struck them and took their blows."),
         "{}",
         state.dump()
     );
@@ -799,16 +801,23 @@ fn the_magazine_keeps_clear_of_a_fingers_buttons() {
 }
 
 /// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
-/// while its fight is on and no longer; what the trial asks is never a number, and nothing
-/// of one's own yet is a sentence of what would count, by one's role, and not "0%".
+/// while its fight is on and no longer. Nothing of one's own yet is a sentence of what would
+/// count, by one's role, and not "0%"; some of it is how much, and how much makes the stage
+/// one's own; enough of it is that it counts.
 #[test]
 fn the_own_part_is_the_zones_word() {
-    use gm_net::control::{PartMix, TakingPart, Wash};
+    use gm_net::control::{Acts, PartMix, TakingPart, Wash};
+    const ASKED: gm_core::trial::Acts = gm_core::trial::Acts {
+        struck: 8,
+        guarded: 8,
+        mended: 8,
+    };
     let part = |part: u16, role: u8, mix: [u32; 4]| TakingPart {
         key: "gate".into(),
         part,
-        need: 10,
+        need: 100,
         mix: PartMix::from(mix),
+        acts: Acts::of([(part > 0) as u32, 0, 0, 0], ASKED),
         holding: false,
         role,
         wash: Wash::NotAsked,
@@ -832,22 +841,53 @@ fn the_own_part_is_the_zones_word() {
         (1, "take their blows on your guard"),
         (3, "Strike them yourself"),
     ] {
-        for so_far in [0, 4] {
-            let share = ShareFacts::of(&part(so_far, role, [0; 4]));
-            assert!(share.line.contains(words), "{share:?}");
-            assert_eq!(share.part, None);
-            let all = said(&mut facts, Some(share));
-            assert!(all.contains(words), "{all}");
-            assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
-        }
+        let share = ShareFacts::of(&part(0, role, [0; 4]));
+        assert!(share.line.contains(words), "{share:?}");
+        assert_eq!(share.bar, None);
+        let all = said(&mut facts, Some(share));
+        assert!(all.contains(words), "{all}");
+        assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
     }
-    let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
-    let all = said(&mut facts, Some(guards));
+    for (so_far, shown) in [(42, "Your part 4%"), (99, "Your part 9%")] {
+        let share = ShareFacts::of(&part(so_far, 3, [1000, 0, 0, 0]));
+        let all = said(&mut facts, Some(share));
+        assert!(
+            all.contains(shown) && all.contains("A tenth makes it yours."),
+            "{all}"
+        );
+    }
+    // A healer is nearer by her heals than by her share of a long fight, and passes by them.
+    let heals = |n: u32| TakingPart {
+        acts: Acts::of([0, 0, n, 0], ASKED),
+        ..part(42, 0, [0, 0, 1000, 0])
+    };
+    let all = said(&mut facts, Some(ShareFacts::of(&heals(5))));
+    assert!(
+        all.contains("5 of 8") && all.contains("8 make it yours."),
+        "{all}"
+    );
+    let all = said(&mut facts, Some(ShareFacts::of(&heals(9))));
+    assert!(
+        all.contains("You healed 9 times. That makes it yours."),
+        "{all}"
+    );
+    let guards = |n: u32| TakingPart {
+        acts: Acts::of([1, n, 0, 0], ASKED),
+        ..part(131, 1, [100, 900, 0, 0])
+    };
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(9))));
     assert!(
         all.contains("Your part 13%") && all.contains("you took their blows"),
         "{all}"
     );
-    // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
+    // A share falls again while the squad works on (100% after the first blow): it is no
+    // promise until he has done enough of one kind.
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(2))));
+    assert!(
+        all.contains("Your part 13%") && all.contains("Enough so far."),
+        "{all}"
+    );
+    // One in a thousand that counts (a stage that asks for any work at all) is not "0%".
     let hall = TakingPart {
         need: 1,
         ..part(1, 3, [1000, 0, 0, 0])
@@ -978,6 +1018,9 @@ fn a_row_says_what_the_companion_does() {
         (Doing::Wait(9), near, "waits for your first blow"),
         (Doing::Hold, far, "holding here"),
         (Doing::Move, far, "on the way"),
+        (Doing::Holds(9), near, "holds the line for you"),
+        (Doing::Spent, near, "out of MP, cannot heal"),
+        (Doing::Rests, near, "sits to get MP back"),
     ] {
         assert_eq!(does(doing, Some(1), &seen, whom), said, "{doing:?}");
     }

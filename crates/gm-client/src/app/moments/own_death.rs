@@ -45,8 +45,12 @@ impl App {
             .filter_map(|slot| {
                 let status = slot
                     .status
-                    .filter(|s| matches!(s, Status::Bleed | Status::Burn))?;
-                Some((status, slot.source, slot.magnitude.ceil() as u32))
+                    .filter(|s| matches!(s, Status::Bleed | Status::Burn | Status::Venom))?;
+                let layers = match status {
+                    Status::Venom => slot.stacks.max(1) as f32,
+                    _ => 1.0,
+                };
+                Some((status, slot.source, (slot.magnitude * layers).ceil() as u32))
             })
             .collect();
         let blows = &mut self.screens.moments.blows;
@@ -123,6 +127,7 @@ impl App {
         // What takes health over time says what it is by its kind of damage.
         let effect = match d.dtype {
             DamageType::Fire => Status::Burn,
+            DamageType::Grass => Status::Venom,
             _ => Status::Bleed,
         };
         let effect_name = find("status", effect.name(), "name").unwrap_or_default();
@@ -185,6 +190,7 @@ impl App {
             zone,
             rise: Rise::In(RESPAWN_MS as f32 / 1000.0),
             unbound: self.owner().is_some() && self.journey().is_some_and(|j| !j.bound),
+            bandages: d.bandages,
         }
     }
 

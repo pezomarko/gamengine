@@ -86,6 +86,13 @@ fn effect(rate: TickRate, st: &ApplyStatus) -> String {
     let secs = seconds(rate, st.duration);
     let args = [("effect", Arg::Text(name)), ("secs", Arg::Text(&secs))];
     match st.status {
+        Status::Venom => {
+            let args = [
+                ("effect", name.into()),
+                ("n", Arg::Int(st.magnitude.round() as i64)),
+            ];
+            say(W::RulesEffectRateWhile, &args)
+        }
         Status::Cleanse | Status::Dispel => say(W::RulesEffectNow, &args),
         // A tick or two: it interrupts and is gone.
         _ if rate.ticks_to_ms(st.duration) < 100 => say(W::RulesEffectNow, &args),
@@ -576,7 +583,7 @@ mod tests {
     #[test]
     fn every_ability_s_rules_line_is_fit_to_draw() {
         let pack = test_content::pack(RATE);
-        assert_eq!(pack.abilities.len(), 97);
+        assert_eq!(pack.abilities.len(), 99);
         for def in &pack.abilities {
             let line = rules_line(def, RATE);
             assert!(!line.is_empty(), "{} has nothing to say", def.key);

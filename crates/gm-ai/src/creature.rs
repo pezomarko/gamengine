@@ -15,6 +15,8 @@ use crate::sense::{Body, Senses};
 
 /// Threat a body gets for being seen: enough to be attacked, nothing against real threat.
 const SIGHT_THREAT: f32 = 1.0;
+/// Threat a body gets for a blow that met its guard, a point of the blow.
+const GUARD_THREAT: f32 = 1.0;
 /// Threat decays by this share each second.
 const DECAY_PER_S: f32 = 0.05;
 /// A new target must have this much more threat than the current one; less when nearer.
@@ -23,6 +25,11 @@ const SWITCH_NEARER: f32 = 1.1;
 /// What is in its face weighs more: threat counts this many times over for a body within
 /// reach, falling to once at `FAR`.
 const PROXIMITY: f32 = 3.0;
+/// ... and in the rooms that are lessons this many times over for a person in its face: it
+/// fights him who has come to it, and not the companion behind him who does the harm. (A
+/// Veteran who guards and taunts, never striking, had 6 of the Shield-bearer's 26 blows and 6% of
+/// the fight.)
+const LESSON: f32 = 3.0;
 const FAR: f32 = 400.0;
 const PICK_EVERY: Tick = 8;
 /// A creature chases to this far short of its leash.
@@ -51,6 +58,9 @@ pub struct Creature {
     /// Whom its room is shut to (START.md 5, "In order"): nobody is there, for it. The
     /// director says who, before every frame.
     pub(crate) shut_out: Vec<EntityId>,
+    /// Its shapes on the ground go under the people it fights (a boss's go to whoever stands
+    /// farthest): the stairs to the Warden have his moves in small, for people to learn.
+    pub(crate) teaches: bool,
     next_pick: Tick,
 }
 
@@ -80,6 +90,7 @@ impl Creature {
             taunted_by: None,
             overlooks: Vec::new(),
             shut_out: Vec::new(),
+            teaches: false,
             next_pick: 0,
         }
     }
@@ -96,9 +107,9 @@ impl Creature {
         self.add(attacker, amount);
     }
 
-    /// A blow of the creature lost this much to `body`'s block: a shield holds the eye.
-    pub fn blocked_by(&mut self, body: EntityId, absorbed: f32) {
-        self.add(body, absorbed * 0.5);
+    /// A blow of this much met `body`'s guard: who turns its blows holds its eye.
+    pub fn blocked_by(&mut self, body: EntityId, blow: f32) {
+        self.add(body, blow * GUARD_THREAT);
     }
 
     /// `healer` restored this much health to somebody the creature is fighting.
@@ -206,7 +217,9 @@ impl Creature {
                 } else {
                     ((FAR - dist_of(id)) / (FAR - reach).max(1.0)).clamp(0.0, 1.0)
                 };
-                (id, t * (1.0 + (PROXIMITY - 1.0) * near))
+                let person = self.teaches && s.body(id).is_some_and(|b| b.commander == 0);
+                let most = PROXIMITY * if person { LESSON } else { 1.0 };
+                (id, t * (1.0 + (most - 1.0) * near))
             };
             let current = self
                 .target
@@ -279,7 +292,10 @@ impl Creature {
                 .filter(|b| b.alive)
                 .map(|b| (s.dist(b), b))
                 .collect();
-            known.sort_by(|a, b| b.0.total_cmp(&a.0));
+            known.sort_by(|a, b| {
+                let person = |b: &Body| self.teaches && b.commander == 0;
+                (person(b.1).cmp(&person(a.1))).then(b.0.total_cmp(&a.0))
+            });
             known
                 .into_iter()
                 .take(2)
@@ -301,6 +317,7 @@ impl Creature {
         self.fighter.fight(
             s,
             &Engage {
+                lane: None,
                 target: t,
                 // It stops short of the leash's end, so whoever fights it within reach of its
                 // own weapons is still inside the arena (COMPANIONS.md 9).

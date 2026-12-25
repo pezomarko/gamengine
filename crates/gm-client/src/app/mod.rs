@@ -103,6 +103,7 @@ mod rack_view;
 mod report;
 mod screens;
 mod sheet_view;
+mod shrine;
 mod start;
 mod view;
 mod window;
@@ -483,6 +484,8 @@ struct App {
     /// map whenever it changes.
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
+    /// What is seen at them.
+    waters: shrine::Shrines,
     campfires: Vec<Vec3>,
     /// The map's weapon racks and its practice grounds (START.md 3.3).
     racks: rack_view::Racks,

@@ -140,6 +140,7 @@ health = 160
 primary = "mace"
 secondary = "shield_bash"
 guard = "shield_wall"
+actives = ["tremor"]
 sight = 400
 leash = 700
 respawn_s = 600
@@ -169,6 +170,7 @@ attributes = { str = 6, agi = 10, con = 8, int = 14, spr = 10 }
 health = 50
 primary = "venom_thorn"
 secondary = "kick"
+actives = ["hurled_stone"]
 sight = 420
 leash = 640
 respawn_s = 600

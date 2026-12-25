@@ -3701,15 +3701,76 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             4.0,
                             packet(2, Grass, 40.0, 10),
                             vec![Trigger::Status(status(
-                                Status::Bleed,
-                                12000,
+                                Status::Venom,
+                                600_000,
                                 1.0,
-                                StackRule::Independent,
-                                3,
+                                StackRule::Refresh,
+                                2,
                                 StatusTarget::Hit,
                                 r,
                             ))],
                         ),
+                    )],
+                    r,
+                ),
+            )
+        },
+        // The stairs to the Warden have his moves in small (START.md 5): the Shield-bearer
+        // his Quake, the venomers his stone.
+        AbilityDef {
+            creature: true,
+            ..def(
+                "tremor",
+                Active,
+                Some(Element::Ground),
+                ability(
+                    0,
+                    "Tremor",
+                    7000,
+                    0,
+                    0,
+                    0.2,
+                    Interrupt::OnStagger,
+                    vec![(
+                        300,
+                        Verb::AreaEffect(AreaEffect {
+                            shape: Shape::Cylinder {
+                                radius: 110.0,
+                                height: 96.0,
+                            },
+                            origin: Origin::Aim { range: 500.0 },
+                            delay: r.ms_to_ticks(1500),
+                            duration: 0,
+                            interval: 0,
+                            damage: Some(packet(8, Ground, 150.0, 40)),
+                            effects: vec![],
+                            falloff: Falloff::None,
+                            max_targets: 8,
+                            requires_los: false,
+                            exclude_actor: true,
+                        }),
+                    )],
+                    r,
+                ),
+            )
+        },
+        AbilityDef {
+            creature: true,
+            ..def(
+                "hurled_stone",
+                Active,
+                None,
+                ability(
+                    0,
+                    "Hurled Stone",
+                    5000,
+                    0,
+                    0,
+                    0.2,
+                    Interrupt::OnStagger,
+                    vec![(
+                        700,
+                        projectile(r, 700.0, 0.4, 8.0, packet(7, Blunt, 200.0, 30), vec![]),
                     )],
                     r,
                 ),
@@ -4077,7 +4138,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 primary: id(&pack, "mace"),
                 secondary: id(&pack, "shield_bash"),
                 guard: Some(id(&pack, "shield_wall")),
-                actives: vec![],
+                actives: vec![id(&pack, "tremor")],
             },
             health: 160,
             stagger_threshold: 0,
@@ -4133,7 +4194,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 primary: id(&pack, "venom_thorn"),
                 secondary: id(&pack, "kick"),
                 guard: None,
-                actives: vec![],
+                actives: vec![id(&pack, "hurled_stone")],
             },
             health: 50,
             stagger_threshold: 0,
@@ -4162,11 +4223,18 @@ pub fn pack(rate: TickRate) -> ContentPack {
         own: 0,
         wash: false,
         rest_s: 0,
+        hold_s: 0,
+        squad_harm: 1000,
+        acts: Default::default(),
+    };
+    let acts = |struck, guarded, mended| crate::trial::Acts {
+        struck,
+        guarded,
+        mended,
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
-    // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
-    // or the last blow; the Hall and the Antechamber ask for work above nothing
-    // (trials.toml).
+    // fights ask their candidate's own part of its party's work, or the last blow; in the
+    // dungeon a lent squad waits for it (trials.toml).
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4176,14 +4244,31 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_party_deaths: None,
         max_humans: 0,
         lens: Lens::default(),
-        own: match key {
-            "yard" | "gate" | "warden" => 10,
-            "hall" | "antechamber" => 1,
-            _ => 0,
+        own: match encounter {
+            "" => 0,
+            "warden" => 50,
+            _ => 100,
         },
-        // The Antechamber's lesson is the cleanse; the sparring master rests, beaten.
+        acts: match encounter {
+            "" => Default::default(),
+            "warden" => acts(15, 8, 3),
+            "yard" | "gate" => acts(8, 5, 2),
+            "hall" => acts(2, 5, 2),
+            _ => acts(6, 6, 2),
+        },
+        // The Antechamber's lesson is the shrine; the sparring master rests, beaten.
         wash: key == "antechamber",
         rest_s: if key == "yard" { 30 } else { 0 },
+        hold_s: if map == "dungeon" && !encounter.is_empty() {
+            30
+        } else {
+            0
+        },
+        squad_harm: match key {
+            "gate" | "hall" => 600,
+            "antechamber" => 330,
+            _ => 1000,
+        },
     };
     pack.trials = vec![
         trial(

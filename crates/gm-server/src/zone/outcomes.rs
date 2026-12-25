@@ -200,6 +200,9 @@ impl Run {
         for s in self.sessions.values() {
             s.send_control(FromZone::Killed { victim, killer });
         }
+        if self.hub_slots.contains_key(&victim) {
+            self.fell.insert(victim);
+        }
     }
 
     /// How it died, to the one who died (START.md 5), after the `Killed` everyone gets. A
@@ -234,7 +237,47 @@ impl Run {
             heavy,
             advice: advice(by, heavy, kits_left, had_time),
             kits_left,
+            bandages: self.door_fills(victim),
         }));
+    }
+
+    /// Whether the bandages `body` used are given back where it gets up (START.md 5,
+    /// 2026-12-25): at the dungeon's door, to an unbound character of a hub's. After the first
+    /// try at the Warden a new player had none, and no coin for one.
+    fn door_fills(&self, body: EntityId) -> bool {
+        self.cfg.arrive_at_entry
+            && self.cfg.hub.is_some()
+            && self.zone.content.start.kits > 0
+            && self
+                .hub_slots
+                .get(&body)
+                .is_some_and(|slot| !slot.journey.bound)
+    }
+
+    /// It got up there: the hub fills them, and the body carries what its reading says.
+    fn risen_at_the_door(&mut self, id: EntityId) {
+        if !self.fell.remove(&id) || !self.door_fills(id) {
+            return;
+        }
+        let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&id)) else {
+            return;
+        };
+        let (character, tx) = (slot.character, self.event_tx.clone());
+        tokio::spawn(async move {
+            let result = link.risen(character).await;
+            if let Err(why) = &result {
+                warn!(character, %why, "the bandages of the dungeon's door");
+            }
+            let _ = tx
+                .send(ClientEvent::Worn {
+                    id,
+                    character,
+                    item: 0,
+                    result,
+                    tell: false,
+                })
+                .await;
+        });
     }
 
     /// A moment of `body`'s fight with `other`, if a client drives `body`.
@@ -308,6 +351,7 @@ impl Run {
         // nothing behind its guns until the hub's next reading, and a build worn at the
         // respawn may hold other guns.
         self.restock(id);
+        self.risen_at_the_door(id);
         // A practising body's client is told its state again: what the rack lends
         // follows the style (START.md 3.3).
         self.practice_after_build(id);

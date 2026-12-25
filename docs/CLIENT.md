@@ -373,6 +373,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the scope), `sight.rs` (the sight of First Person and Action), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
 | `app/faces.rs` | whose face a screen shows (CONTENT.md 5.3): `face_of` an entity, `face_of_keeper` of a stall; nothing else picks a portrait |
+| `app/shrine.rs` | the shrine at work (LOOK.md 3.5): the bowl that shines while there is venom on the own body, and the second in which the venom is seen to go |
 | `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
@@ -1097,7 +1098,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
   you struck them."), that the last blow was one's own, or that the venom was washed off
-  where the stage asks for that. **"Who did what"** unfolds one table, the player's row first,
+  where the stage asks for that. Where the share alone would not have done, the acts that did
+  (`TrialResult::acts`): "You healed 9 times. That makes it yours."; and where nothing did, how
+  much he has and how much is enough. These lines stay over the table. **"Who did what"** unfolds one table, the player's row first,
   always, on a band of its own, at nothing as well: what each did in points of health (damage,
   guarding, healing, and helping where anybody helped: `TrialResult::side`), which are all of
   his work, and his part of the whole, a column that adds up to 100% and says of the player
@@ -1198,7 +1201,7 @@ again, what is as true in a minute.
 | `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
 | `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
 | `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
-| `harm` | fight | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `harm` | fight | the same with no shrine near | read | You are Bleeding. The red plate over the bar says for how long. |
 | `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
 | `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
 | `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |

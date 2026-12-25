@@ -92,8 +92,6 @@ fn pct(per_mille: u16) -> String {
 pub(crate) fn why_not(failure: TrialFailure) -> String {
     let secs = |s: u32| num::secs(s.saturating_mul(1000));
     match failure {
-        TrialFailure::OwnShare { .. } => part::why_not(true).to_string(),
-        TrialFailure::NotThere => part::why_not(false).to_string(),
         // (Never told as a verdict: a fight won and not washed off waits for the shrine.)
         TrialFailure::Unwashed => String::new(),
         TrialFailure::TooSlow { secs: s, limit } => say(
@@ -122,8 +120,11 @@ pub(crate) fn why_not(failure: TrialFailure) -> String {
             ],
         ),
         TrialFailure::Practised => w(W::TrialcardPractised).to_string(),
-        // (Which stage comes first is the pack's to say: `Facts::lost`.)
-        TrialFailure::OutOfTurn { .. } => String::new(),
+        // (Which stage comes first is the pack's to say, and what he did is the result's:
+        // `Facts::lost`.)
+        TrialFailure::OutOfTurn { .. } | TrialFailure::OwnShare { .. } | TrialFailure::NotThere => {
+            String::new()
+        }
     }
 }
 
@@ -208,23 +209,17 @@ impl Facts {
 
     fn won(&mut self, r: &TrialResult, stage: &StageDef, around: &Around<'_>, asks: bool) {
         if asks {
-            let need = around
-                .pack
-                .trials
-                .iter()
-                .find(|t| t.key == r.key)
-                .map_or(0, |t| t.own as u32);
-            let by_blow = r.last_blow && (r.own_part as u32) < need;
+            let own = crate::words::own(r.own_part, r.need, &r.acts);
+            let by_blow = r.last_blow && !own.enough();
             // The last blow makes it one's own whatever the part; the wash is what a stage
             // that asks for one was about (who was only poisoned there and washed it off has
             // no part of the fight); else what most of the part was made of does.
             let mix = [r.mix.fought, r.mix.guarded, r.mix.mended, r.mix.helped];
             self.why = match (r.wash, by_blow) {
-                (Wash::Done, _) => w(W::StagecardWashCounts),
-                (_, true) => w(W::StagecardBlowCounts),
-                _ => part::it_counts(mix),
-            }
-            .to_string();
+                (Wash::Done, _) => w(W::StagecardWashCounts).to_string(),
+                (_, true) => w(W::StagecardBlowCounts).to_string(),
+                _ => own.counts(mix),
+            };
         }
         self.pay = Pay {
             kit: around.kit.clone(),
@@ -248,6 +243,10 @@ impl Facts {
                     .stages
                     .get(first as usize)
                     .map_or_else(String::new, |s| gm_words::order::out_of_turn(&s.key)),
+                TrialFailure::OwnShare { .. } => {
+                    crate::words::own(r.own_part, r.need, &r.acts).why_not(true)
+                }
+                TrialFailure::NotThere => part::Own::default().why_not(false),
                 failure => why_not(failure),
             };
             if matches!(
@@ -282,7 +281,7 @@ fn tiles(r: &TrialResult, asks: bool) -> Vec<(String, String)> {
     // (Nothing of one's own is said in words under the tiles and never as "0%", which read
     // as an insult: START.md 5.)
     if asks && r.own_part >= LEAST_SAID {
-        tiles.push((pct(r.own_part), w(W::StagecardPartOf).to_string()));
+        tiles.push((part::pct(r.own_part), w(W::StagecardPartOf).to_string()));
     } else if r.last_blow {
         tiles.push((
             w(W::StagecardBlow).to_string(),
@@ -325,7 +324,7 @@ fn shares(r: &TrialResult) -> Vec<Share> {
 /// ones the rounding cut most getting what it left. All nothing where nobody did anything.
 fn parts(own: u16, others: &[u32]) -> Vec<u32> {
     let all: u64 = others.iter().map(|work| *work as u64).sum();
-    let mine = (own as u32 + 5) / 10;
+    let mine = u32::from(part::whole(own));
     let rest = if all == 0 {
         0
     } else {

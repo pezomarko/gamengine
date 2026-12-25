@@ -795,6 +795,21 @@ struct LootToml {
     coin: u32,
 }
 
+/// All of it, per mille.
+fn whole() -> u16 {
+    1000
+}
+
+/// `acts` of a `[[trial]]`: blows landed, blows taken while it held the fight, heals that were
+/// needed.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct ActsToml {
+    struck: u16,
+    guarded: u16,
+    mended: u16,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TrialToml {
@@ -807,9 +822,20 @@ struct TrialToml {
     /// The candidate's own share of the damage, per mille, or the last blow (START.md 5).
     #[serde(default)]
     own: u16,
-    /// The pass asks for the wash as well (START.md 5, the Antechamber).
+    /// The pass waits while venom is on the candidate (START.md 5, the Antechamber).
     #[serde(default)]
     wash: bool,
+    /// Or so many of its own acts that told in it, of any one kind; 0: no number will do.
+    #[serde(default)]
+    acts: ActsToml,
+    /// For how many seconds a lent squad holds back for a commander who has not taken part
+    /// (START.md 5); 0: it does not.
+    #[serde(default)]
+    hold_s: u16,
+    /// What its harm to the stage's creatures is while its commander has not passed the
+    /// stage, per mille.
+    #[serde(default = "whole")]
+    squad_harm: u16,
     /// Beaten, its creatures stay down this many seconds and do not strike first at who
     /// beat them (START.md 5, the Yard); 0: the creature's own `respawn_s`.
     #[serde(default)]
@@ -1518,8 +1544,15 @@ fn compile_trial(t: &TrialToml) -> TrialDef {
             command: t.role.command,
         },
         own: t.own,
+        acts: gm_core::trial::Acts {
+            struck: t.acts.struck,
+            guarded: t.acts.guarded,
+            mended: t.acts.mended,
+        },
         wash: t.wash,
         rest_s: t.rest_s,
+        hold_s: t.hold_s,
+        squad_harm: t.squad_harm,
     }
 }
 
