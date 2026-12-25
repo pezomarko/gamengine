@@ -13,6 +13,8 @@ pub mod mixer;
 #[cfg(test)]
 mod ra3;
 pub mod sets;
+#[cfg(test)]
+mod soldier;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
