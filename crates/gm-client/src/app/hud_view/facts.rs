@@ -305,7 +305,7 @@ fn role_word(role: u8) -> &'static str {
 }
 
 /// A body inside a sentence: `the Warden`, `a venomer`, `the smith`; anybody else by name.
-fn whom(o: &Online, id: u32) -> String {
+pub(crate) fn whom(o: &Online, id: u32) -> String {
     let def = match (o.kinds.get(&id), &o.pack) {
         (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
         _ => None,

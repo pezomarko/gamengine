@@ -385,6 +385,25 @@ mod tests {
         }
     }
 
+    /// A table holds as many tiles as an index (CONTENT.md 15.6): all of them pass, one
+    /// more is refused.
+    #[test]
+    fn the_table_holds_as_many_tiles_as_an_index() {
+        let table = |n: usize| Table {
+            tile: (0..n).map(|i| row(&format!("t{i:02}"), 64)).collect(),
+            alias: Vec::new(),
+        };
+        assert_eq!(table(worldpack::MAX_TILES).problems(), Vec::<String>::new());
+        assert_eq!(
+            table(worldpack::MAX_TILES + 1).problems(),
+            [format!(
+                "{} tiles: the pack holds {}",
+                worldpack::MAX_TILES + 1,
+                worldpack::MAX_TILES
+            )]
+        );
+    }
+
     #[test]
     fn the_committed_tiles_are_what_the_table_says() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

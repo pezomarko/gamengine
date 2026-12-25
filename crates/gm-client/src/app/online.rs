@@ -1,6 +1,9 @@
 use super::facing::Facing;
 use super::*;
+use crate::net::Ended;
 use crate::notice::Tone;
+#[cfg(not(target_arch = "wasm32"))]
+use gm_words::{P, count};
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -37,6 +40,8 @@ pub(crate) struct Online {
     pub(super) squad: Vec<SquadEntry>,
     /// The market: open stalls and their keepers (ECONOMY.md 7).
     pub(super) stalls: Vec<StallEntry>,
+    /// The own stall has just come up, and the zone's answer to who asked for it has not.
+    pub(super) stall_opened: bool,
     /// The zone granted the game master's page (GM.md 1), and its tuning as last told.
     pub(super) gm: bool,
     #[cfg(not(target_arch = "wasm32"))]
@@ -55,7 +60,6 @@ pub(crate) struct Online {
     /// The hash of the map this connection plays on: the one loaded when it began, and
     /// from the zone's `Welcome` on the zone's (once that map is here).
     pub(super) map_hash: u64,
-    pub(super) respec_note: String,
     /// The travel of a change of build to the zone (START.md 3.1): what my character's
     /// window shows before the zone has answered, and why its controls are off.
     pub(super) build_link: crate::character::BuildLink,
@@ -303,6 +307,7 @@ pub(super) fn online(
         squad: Vec::new(),
         social: Social::default(),
         stalls: Vec::new(),
+        stall_opened: false,
         hud: HudState::default(),
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
@@ -313,7 +318,6 @@ pub(super) fn online(
         told: Default::default(),
         heals: Vec::new(),
         map_hash,
-        respec_note: String::new(),
         build_link: Default::default(),
         kit_note: None,
         bar: vec![None; gm_core::sim::BAR_CELLS],
@@ -427,6 +431,7 @@ impl App {
         } else {
             true
         };
+        // What cannot be entered: why, for the log, and what a player reads of it.
         let entered = if reachable {
             self.opts.name = name.clone();
             let entry = Entry {
@@ -440,9 +445,12 @@ impl App {
                 .pending_map
                 .as_ref()
                 .map_or(self.world.map_hash, |m| m.1);
-            online(&self.opts, &self.sim, loaded, entry).map_err(|e| e.to_string())
+            online(&self.opts, &self.sim, loaded, entry)
+                .map_err(|e| (e.to_string(), w(W::UiLoginErrorServerTrouble).to_string()))
         } else {
-            Err(format!("zone {} has no web listener", ticket.zone))
+            let place = [("place", crate::words::place(&ticket.zone).0.into())];
+            let told = say(W::SaidTravelNoBrowserText, &place);
+            Err((format!("zone {} has no web listener", ticket.zone), told))
         };
         match entered {
             Ok(online) => {
@@ -453,16 +461,20 @@ impl App {
                     self.settings.character = name;
                 }
             }
-            Err(why) if self.returns_to_screens() => {
+            Err((why, told)) if self.returns_to_screens() => {
+                log::warn!("{why}");
                 if let Some(front) = &mut self.screens.front {
-                    front.back_to_characters(&why);
+                    front.back_to_characters(&told);
                 }
             }
-            Err(why) => self.fail(event_loop, &why),
+            Err((why, told)) => self.give_up(event_loop, &why, &told),
         }
     }
 
-    /// F1–F4 ask the zone for the preset builds, applied at the next respawn.
+    /// The keys that ask the zone for something and open no window: a report (`F9`), a stall
+    /// (`B`, `N`), and a developer's two (`T`, and `F1` to `F4` for the pack's builds, which
+    /// only a team's arena grants). What the zone answers is a toast (`on_report_result`,
+    /// `on_stall_result`, `on_respec_result`); what was asked is in the log.
     pub(super) fn respec_hotkeys(&mut self) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -482,12 +494,12 @@ impl App {
             if timed {
                 self.opts.travel_after = 0.0;
             }
-            o.net.send_control(FromClient::Travel(target.clone()));
-            o.respec_note = format!("travel to {target} requested");
-            log::info!("{}", o.respec_note);
+            log::info!("travel to {target} requested");
+            o.net.send_control(FromClient::Travel(target));
         }
         // F9 reports the player nearest the crosshair (ANTICHEAT.md 5): the zone keeps the
         // last half minute and the next ten seconds for a moderator.
+        let mut nobody = false;
         if self.input.take(style, keys::Action::Report)
             && let Some(c) = &o.client
         {
@@ -503,33 +515,31 @@ impl App {
                 .filter(|(_, facing)| *facing > 0.94)
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             match aimed {
-                Some((target, _)) => {
-                    o.net.send_control(FromClient::Report {
-                        target,
-                        reason: gm_net::control::ReportReason::Other,
-                    });
-                    o.respec_note = "report sent".into();
-                }
-                None => o.respec_note = "look at the player to report, then F9".into(),
+                Some((target, _)) => o.net.send_control(FromClient::Report {
+                    target,
+                    reason: gm_net::control::ReportReason::Other,
+                }),
+                None => nobody = true,
             }
         }
         // B opens a stall on the market tile underfoot, N closes the own stall.
         if self.input.take(style, keys::Action::StallOpen) {
             o.net.send_control(FromClient::StallOpen);
-            o.respec_note = "stall requested".into();
         }
         if self.input.take(style, keys::Action::StallClose) {
             o.net.send_control(FromClient::StallClose);
-            o.respec_note = "closing the stall".into();
         }
         for i in 0..4 {
             if self.input.take(style, keys::Action::Preset(i as u8 + 1))
                 && let Some(b) = pack.builds.get(i)
             {
+                log::info!("respec {} requested", b.name);
                 o.net
                     .send_control(FromClient::Respec(BuildChoice::Preset(b.name.clone())));
-                o.respec_note = format!("respec {} requested", b.name);
             }
+        }
+        if nobody {
+            self.refused(w(W::SaidReportLookText));
         }
     }
 
@@ -706,7 +716,6 @@ impl App {
     /// `Welcome` waits, except snapshots, which would be stale by then anyway.
     #[cfg(target_arch = "wasm32")]
     fn await_zone_map(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Cut> {
-        let returns = self.returns_to_screens();
         let Some(o) = self.online.as_mut() else {
             return Ok(());
         };
@@ -714,20 +723,15 @@ impl App {
             return Ok(());
         };
         // The zone hung up meanwhile: say so now, not after a map nobody needs.
-        if let Some(NetEvent::Disconnected(reason)) = o
-            .backlog
-            .iter()
-            .find(|e| matches!(e, NetEvent::Disconnected(_)))
-        {
-            let why = format!("disconnected: {reason}");
-            if returns {
-                self.session.zone_ended = Some(why);
-                return Err(Cut::Here);
-            }
-            self.fail(event_loop, &why);
-            return Err(Cut::End);
+        let ended = o.backlog.iter().find_map(|e| match e {
+            NetEvent::Disconnected(ended) => Some(ended.clone()),
+            _ => None,
+        });
+        if let Some(ended) = ended {
+            return Err(self.zone_gone(&ended, event_loop));
         }
-        match self.web.pending_fetch.borrow_mut().take() {
+        let fetched = self.web.pending_fetch.borrow_mut().take();
+        match fetched {
             None => {
                 o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
                 Err(Cut::Here)
@@ -742,26 +746,20 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
-                let why = match result {
-                    Err(e) => e,
-                    Ok(_) => "this site's copy of the zone's map is another build".into(),
+                let (why, told) = match result {
+                    Err(e) => (e, W::UiWebDownloadFailed),
+                    Ok(_) => (
+                        "this site's copy of the zone's map is another build".into(),
+                        crate::front::OLD_COPY,
+                    ),
                 };
-                log::error!("{why}");
-                if returns {
-                    self.session.zone_ended = Some(why);
-                    return Err(Cut::Here);
-                }
-                crate::web::tell_page("error", &why);
-                self.clock.exit_requested = true;
-                event_loop.exit();
-                Err(Cut::End)
+                Err(self.zone_over(&why, w(told), event_loop))
             }
         }
     }
 
     /// Everything the zone sent since the last frame, in order.
     fn zone_events(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Cut> {
-        let returns = self.returns_to_screens();
         while let Some(ev) = self.online.as_mut().and_then(|o| o.backlog.pop_front()) {
             match ev {
                 NetEvent::Welcome {
@@ -769,25 +767,41 @@ impl App {
                     hz,
                     map,
                     map_hash,
-                } => self.on_welcome(entity, hz, map, map_hash, returns, event_loop)?,
+                } => self.on_welcome(entity, hz, map, map_hash, event_loop)?,
                 NetEvent::Snapshot(bytes) => self.on_snapshot(&bytes),
                 NetEvent::Control(msg) => self.on_zone_message(msg),
-                NetEvent::Disconnected(reason) => {
-                    if returns {
-                        log::info!("disconnected: {reason}");
-                        self.session.zone_ended = Some(reason);
-                        return Err(Cut::Here);
-                    }
-                    log::error!("disconnected: {reason}");
-                    #[cfg(target_arch = "wasm32")]
-                    crate::web::tell_page("error", &format!("disconnected: {reason}"));
-                    self.clock.exit_requested = true;
-                    event_loop.exit();
-                    return Err(Cut::End);
-                }
+                NetEvent::Disconnected(ended) => return Err(self.zone_gone(&ended, event_loop)),
             }
         }
         Ok(())
+    }
+
+    /// The connection to the zone ended by itself, or the zone ended it.
+    fn zone_gone(&mut self, ended: &Ended, event_loop: &ActiveEventLoop) -> Cut {
+        let entered = self.online.as_ref().is_some_and(|o| o.welcome.is_some());
+        let why = format!("the zone's connection ended: {}", ended.why());
+        // (A page started straight into a zone has no characters to go back to, and says
+        // its own sentence of a line that was lost.)
+        let told = match ended {
+            Ended::Lost(_) if cfg!(target_arch = "wasm32") && !self.returns_to_screens() => {
+                w(W::UiWebDisconnected)
+            }
+            ended => ended.told(entered),
+        };
+        self.zone_over(&why, told, event_loop)
+    }
+
+    /// The zone cannot be played, or not any more: `why` is the log's, `told` a player's.
+    /// Whoever sits here is taken back to the characters and reads it there; a run nobody
+    /// sits at ends (in a browser, the page says it).
+    fn zone_over(&mut self, why: &str, told: &str, event_loop: &ActiveEventLoop) -> Cut {
+        if self.returns_to_screens() {
+            log::info!("{why}");
+            self.session.zone_ended = Some(told.to_string());
+            return Cut::Here;
+        }
+        self.give_up(event_loop, why, told);
+        Cut::End
     }
 
     /// The zone took the character: its tick rate, its map (loaded or fetched when it is
@@ -798,7 +812,6 @@ impl App {
         hz: u16,
         map: String,
         map_hash: u64,
-        returns: bool,
         event_loop: &ActiveEventLoop,
     ) -> Result<(), Cut> {
         let Some(o) = self.online.as_mut() else {
@@ -827,12 +840,7 @@ impl App {
         // The name becomes a file name or a URL: a zone does not choose paths.
         if !valid_map_name(&map) {
             let why = format!("the zone named a map this client will not load: {map:?}");
-            if returns {
-                self.session.zone_ended = Some(why);
-                return Err(Cut::Here);
-            }
-            self.fail(event_loop, &why);
-            return Err(Cut::End);
+            return Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop));
         }
         if map_hash == o.map_hash {
             return Ok(());
@@ -853,19 +861,12 @@ impl App {
                     Ok(())
                 }
                 None => {
-                    log::error!(
+                    let why = format!(
                         "zone runs map {map} with hash {map_hash:016x}; ours is {:016x} and {} does not match (wrong map build)",
                         o.map_hash,
                         path.display()
                     );
-                    if returns {
-                        self.session.zone_ended =
-                            Some(format!("this client does not have the zone's map ({map})"));
-                        return Err(Cut::Here);
-                    }
-                    self.clock.exit_requested = true;
-                    event_loop.exit();
-                    Err(Cut::End)
+                    Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
                 }
             }
         }
@@ -873,7 +874,7 @@ impl App {
         {
             log::info!("zone runs map {map}; fetching it");
             crate::marks::mark("welcome");
-            crate::web::tell_page("status", "loading the zone's map");
+            crate::web::tell_page("status", w(W::UiWebLoading));
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
             wasm_bindgen_futures::spawn_local(async move {
@@ -930,7 +931,7 @@ impl App {
             // else in a toast.
             FromZone::TravelRefused(reason) => {
                 if !self.travel_refused(&reason) {
-                    self.zone_noted(reason);
+                    self.refused(&reason);
                 }
             }
             FromZone::Roster(players) => self.on_roster(players),
@@ -956,7 +957,7 @@ impl App {
                     o.squad = entries;
                 }
             }
-            FromZone::OrderRefused(why) => self.refused("order", &why),
+            FromZone::OrderRefused(why) => self.refused(&why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             // The bar's cell lit, then the banner or the card's word of it.
             FromZone::Unlocked {
@@ -1114,18 +1115,10 @@ impl App {
         crate::words::caps(text, self.style(), platform)
     }
 
-    /// A refusal in a server's own sentence, as a toast: in the table's words where the
-    /// table has them (`goods::heard`).
-    fn refused(&mut self, id: &str, why: &str) {
-        self.toast(id, Tone::Bad, crate::goods::heard(why));
-    }
-
-    /// A refusal of the zone's: the window's note, the log, and a toast.
-    fn zone_noted(&mut self, text: String) {
-        if let Some(o) = self.online.as_mut() {
-            o.respec_note = text.clone();
-        }
-        self.refused("refused", &text);
+    /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
+    /// is counted on its line, another has a line of its own.
+    fn refused(&mut self, why: &str) {
+        self.toast(why, Tone::Bad, why);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -1229,25 +1222,29 @@ impl App {
             return;
         };
         log::info!("{} opened a stall", stall.owner);
+        o.stall_opened |= stall.owner == self.opts.name;
         o.stalls.retain(|s| s.id != stall.id);
         o.stalls.push(stall);
     }
 
+    /// The zone's answer to a stall opened or closed (`B`, `N`). It does not say which it
+    /// answers; a stall that was opened was told of just before (`FromZone::StallOpened`).
     fn on_stall_result(&mut self, result: Result<(), String>) {
         let Some(o) = self.online.as_mut() else {
             return;
         };
-        o.respec_note = match result {
-            Ok(()) => "stall: done".into(),
-            Err(e) => format!("stall refused: {e}"),
-        };
-        log::info!("{}", o.respec_note);
+        let opened = std::mem::take(&mut o.stall_opened);
+        match result {
+            Ok(()) if opened => self.toast("stall.open", Tone::Good, w(W::SaidStallOpenedText)),
+            Ok(()) => self.toast("stall.closed", Tone::Good, w(W::SaidStallTakenDownText)),
+            Err(why) => self.refused(&why),
+        }
     }
 
     fn on_report_result(&mut self, result: Result<(), String>) {
         match result {
             Ok(()) => self.toast("report", Tone::Good, w(W::SaidReportSentText)),
-            Err(why) => self.refused("report", &why),
+            Err(why) => self.refused(&why),
         }
     }
 
@@ -1278,7 +1275,7 @@ impl App {
             Some(c) => {
                 log::info!("content tuned: {} abilities", pack.abilities.len());
                 c.set_sheet(Sheet::wearing(own, o.worn.clone(), &pack, team));
-                o.gm_note = "tuned".into();
+                o.gm_note = w(W::UiGmRetuned).into();
             }
             None => {
                 log::info!(
@@ -1317,15 +1314,17 @@ impl App {
             }
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
-                    "as authored".into()
+                    w(W::UiGmAsWritten).into()
                 } else {
-                    format!("tempo x{:.2}, {} set", t.tempo, t.abilities.len())
+                    let tempo = gm_words::num::signed_pct(t.tempo);
+                    let set = t.abilities.len() as i64;
+                    count(P::UiGmChanged, set, &[("pct", tempo.as_str().into())])
                 };
                 o.tuning = t;
             }
             GmNews::Refused(why) => {
                 log::info!("gm refused: {why}");
-                o.gm_note = format!("refused: {why}");
+                o.gm_note = say(W::UiGmRefused, &[("why", why.as_str().into())]);
             }
         }
     }
@@ -1346,7 +1345,6 @@ impl App {
                 c.rearm(sheet);
             }
             o.build_name = name;
-            o.respec_note = format!("now {}", o.build_name);
             log::info!("build applied: {}", o.build_name);
         }
     }
@@ -1386,7 +1384,7 @@ impl App {
             log::info!("worn: {now}");
             // (A stage's pass changes the kit and not the hands: its banner says it.)
             if now != before {
-                let lead = w(W::UiControlsWeaponInHand);
+                let lead = w(W::SaidInHandNowText);
                 self.screens
                     .notices
                     .toast_from("worn", Tone::Plain, lead, now);
@@ -1416,9 +1414,8 @@ impl App {
         }
         let (note, tone) = match result {
             Ok(()) => (w(W::SaidBuildSavedText).to_string(), Tone::Good),
-            Err(e) => (crate::goods::heard(&e), Tone::Bad),
+            Err(e) => (e, Tone::Bad),
         };
-        o.respec_note = note.clone();
         self.toast("build", tone, note);
     }
 
@@ -1474,7 +1471,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.bought(hub, listing, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1493,7 +1490,7 @@ impl App {
             (Some(smithy), Some(hub)) => smithy.bought(hub, &material, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1511,7 +1508,7 @@ impl App {
             (Some(forge), Some(hub)) => forge.forged(hub, result),
             _ => Some(match result {
                 Ok(_) => w(W::UiStorageTaken).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1529,7 +1526,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.worn(hub, item, result),
             _ => Some(match result {
                 Ok(()) => w(W::SaidWearDoneText).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1722,12 +1719,15 @@ impl App {
         });
         log::info!("<{}> {text}", who.as_deref().unwrap_or("zone"));
         let mine = o.client.as_ref().is_some_and(|c| c.my_id == from);
-        if from == 0 {
-            // The zone's own line (an answer, a refusal) is a toast as well, in the
-            // table's words where it has them; the log has it as the zone said it.
-            let said = self.keyed(&crate::goods::heard(&text));
+        // The zone's own line (an answer, a refusal) is a toast as well, and its key caps
+        // are filled for both. A player's line is that player's, braces and all.
+        let text = if from == 0 {
+            let said = self.keyed(&text);
             self.screens.notices.echo(&said, Tone::Plain, said.as_str());
-        }
+            said
+        } else {
+            text
+        };
         let shown = self.screens.chat.heard(who, text, &self.settings.ignored);
         if shown && !mine && from != 0 {
             self.sound.play(crate::sound::synth::Cue::Blip);
@@ -1759,7 +1759,7 @@ impl App {
                 o.squad.clear();
                 o.stalls.clear();
                 o.zone_name = zone;
-                o.respec_note = format!("travelling to {}", o.zone_name);
+                o.stall_opened = false;
                 // The next zone says what the party is; who asked what stays here.
                 o.social = Social::default();
                 self.screens.bag = None;

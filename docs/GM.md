@@ -69,21 +69,25 @@ plays in a browser, and tuned content reaches them as it reaches everybody.
 
 - **Timing**: the tempo (a slider, `Set tempo`), `Reset all tuning`; every ability with
   its cast, windup/active/recovery and cooldown as the zone's ticks make them (at 20 Hz a
-  90 ms windup is 100), a `*` on a tuned one; pick one, drag its sliders, `Set ability`
-  (only what was moved is set), `Forget ability`.
+  90 ms windup is 100), a `*` on a tuned one; pick one, drag its sliders, `Set this skill`
+  (only what was moved is set), `Forget this skill`. The tempo reads as a signed percent
+  (+50%: every move takes half as long again), the times in milliseconds: the one page that
+  prints them, being for whoever tunes them.
 - **Build**: the character's build editor (`character.rs`, the same one `K` opens for
   everybody, CLIENT.md 4.5, in its two-column shape of 2026-10-06): a preset to start
-  from, frame, armour, aspects, the thirty attribute points (`-`/`+`, 5–25, what each buys
-  beside it), weapon, secondary, guard, up to four actives, every list whole — with the
-  points left and the kit's cost of 40 in gold over them, a line that reads the ability
-  under the cursor, and the pack's verdict when the draft is not whole; `Wear it now`:
+  from, the control style, the elements, the thirty attribute points (`-`/`+`, what each buys
+  beside it), the skills, every list whole — with the points left over them, the rules line
+  (WORDS.md 3.6) of the skill under the cursor, and what is wrong with a draft that is not
+  whole in the sentences the servers refuse it in; `Wear it now`:
   anywhere, at once, the game master's privilege. The panel is as wide as the
   character's, and Close sits at the end of the tab row. (A player wears a
   build at the trainer, MATRIX.md 9.1.) Until 2026-10-06 this tab was the only way to a
   custom build.
 - **Body**: `Heal me`, `Heal everyone here` (asked twice).
 
-The zone's last word stands at the top right (`asked`, `tuned`, `refused: ...`). The page is
+The zone's last word stands at the top right ("Asked.", "The numbers have changed.", "Tempo
++50% · 2 skills changed", "Not changed: ..."). The page's words are the table's `[ui.gm]` since
+2026-12-24. The page is
 a UI script's `gm timing` / `gm build` / `gm body` (CLIENT.md 9).
 
 ## 5. Also in this change

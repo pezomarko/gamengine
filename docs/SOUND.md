@@ -454,8 +454,10 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 
 ## 6. Deliberately absent
 
-- Music; a music system. Voice. Positional reverb, occlusion by walls (a sound through a
-  wall is as loud as in the open), Doppler, HRTF, more than two channels.
+- Voice. Positional reverb, occlusion by walls (a sound through a wall is as loud as in the
+  open), Doppler, HRTF, more than two channels. (Music is no longer absent: since
+  2026-12-24 it is MUSIC.md's, a sequencer of its own on a bank of recorded notes, with
+  voices, a volume and a budget line of its own.)
 - Sound for abilities by name (every cast sounds alike; every swing; every hit): since
   2026-12-24 a row may name a sound set (2.1) and none does yet, so every cast still sounds
   alike, every swing and every hit.
@@ -533,9 +535,14 @@ stay code, few and shared, a family by kind. Rejected: a patch of its own for ev
 the set chosen in code by an ability's key (it is what the table is for). A creature's own
 set (a Warden's maul) is a row's `sound` like any ability's.
 
+Decided (2026-12-24, the architect under the director's delegation): **music** is a
+different thing with a different budget, and has its own contract, MUSIC.md: a sequencer
+playing streams of notes on a bank of recorded single notes, its own 32 voices, its own
+volume, its own budget line (`[sound] max_music_bank_bytes`). It is mixed into this
+mixer's sum before the master and the soft clip (MUSIC.md 10).
+
 Open: **footsteps by surface** (the map knows its
-textures); **whether a replay should sound**; **music**, which is a different thing and
-a different budget; **whether a stranger's hit should be heard** (it would need the zone
+textures); **whether a replay should sound**; **whether a stranger's hit should be heard** (it would need the zone
 to say so: a flag on the snapshot, bytes on the wire for a sound, against principle 3);
 **the callback's priority** (it runs at the priority `cpal`'s thread has; one underrun
 in seven seconds was seen on the loaded development machine with the callback costing

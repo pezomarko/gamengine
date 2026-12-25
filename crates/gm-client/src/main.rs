@@ -191,7 +191,8 @@ pub struct Options {
     /// A scripted player instead of the keyboard (acceptance runs, WEB.md 8): `fight` walks
     /// at the nearest enemy and attacks.
     pub script: Option<String>,
-    /// Print a line of statistics every second (`stats: ...`).
+    /// Print a line of statistics every second (`stats: ...`); the window's title has the
+    /// frame rate and the prediction's numbers too, where a player's has the game's name.
     pub report: bool,
     /// Watch a replay (ANTICHEAT.md 3.4) instead of playing: the file, whose eyes to begin
     /// in, and where to begin, seconds from its start.
@@ -675,7 +676,7 @@ fn main() {
     // page's own line and draws nothing.
     if let Err(e) = words::install_from_page() {
         log::error!("words: {e}");
-        web::tell_page("error", words::NO_WORDS);
+        web::tell_page("ended", words::NO_WORDS);
         return;
     }
     wasm_bindgen_futures::spawn_local(async {

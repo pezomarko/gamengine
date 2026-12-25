@@ -680,6 +680,7 @@ fn web_start(
     content: Content,
 ) -> Result<Start, String> {
     use crate::web::tell_page;
+    use gm_words::{W, w};
     let through_hub = opts.hub_web.is_some() && opts.connect_web.is_none();
     if through_hub {
         let hub = Hub::new(&ZoneAddr {
@@ -708,7 +709,7 @@ fn web_start(
     }
     let online = match opts.connect_web.clone() {
         Some(web) => {
-            tell_page("status", "connecting to the zone");
+            tell_page("status", w(W::UiWebLoading));
             let entry = Entry {
                 zone: ZoneAddr {
                     addr: None,
@@ -738,6 +739,7 @@ fn web_start(
 #[cfg(target_arch = "wasm32")]
 pub async fn run_web() -> Result<(), String> {
     use crate::web::{PageOptions, tell_page};
+    use gm_words::{W, w};
     use winit::platform::web::EventLoopExtWebSys;
 
     let page = PageOptions::read();
@@ -758,7 +760,7 @@ pub async fn run_web() -> Result<(), String> {
     }
 
     crate::marks::mark("wasm");
-    tell_page("status", "loading the map");
+    tell_page("status", w(W::UiWebLoading));
     let (bsp, map_hash) = fetch_map(&opts.assets, &map, None).await?;
     crate::marks::mark("map");
     let palette = world::palette_from_bytes(

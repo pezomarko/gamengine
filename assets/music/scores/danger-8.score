@@ -1,0 +1,25 @@
+# The danger round in four-four: the round of danger-6.score regrouped in eights, for any
+# piece in that metre (the City, the dungeon). Composed 2026-12-24 (C2).
+#
+#   bars 1, 2   the centre, short, on eighths 1, 4, 5, 8: long, short-short, long (the limp)
+#   bar 3       the same with the fifth added
+#   bar 4       the same on 1, 4, 5, then three pushing eighths on the note under the centre
+#   the drum    a stroke on the round's first beat, a softer one in bar 3, two rising
+#               strokes on the round's last two eighths
+
+piece   danger-8
+kind    layer
+centre  D
+mode    dorian
+metre   4/4
+unit    1/8
+tempo   144
+loop    1 4
+danger  D2 A2 C2
+
+track low     lowstrings   danger  gain  0    pan  0.10
+track drum    drum         danger  gain  0    pan  0.00
+
+== round 1
+low    | mp D2. r:2 D2. D2. r:2 D2. | % | [D2 A2]. r:2 [D2 A2]. [D2 A2]. r:2 [D2 A2]. | [D2 A2]. r:2 [D2 A2]. [D2 A2]. mf C2. C2. C2. |
+drum   | mf C2+ r:7 | r:8 | mp C2 r:7 | r:6 mp C2 mf C2 |

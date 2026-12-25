@@ -28,11 +28,24 @@ pub(super) fn frame_size(window: &Window) -> winit::dpi::PhysicalSize<u32> {
 }
 
 impl App {
-    /// Give up: say why (on the page too, in a browser) and leave the loop.
+    /// Give up for a reason of the machine's: the log has it, and leave the loop. (In a
+    /// browser the page is told too, and has a sentence of its own for whoever reads it.)
     pub(super) fn fail(&mut self, event_loop: &ActiveEventLoop, why: &str) {
         log::error!("{why}");
         #[cfg(target_arch = "wasm32")]
         crate::web::tell_page("error", why);
+        self.clock.exit_requested = true;
+        event_loop.exit();
+    }
+
+    /// Give up for a reason a player may read: `why` is the log's, `told` a sentence of the
+    /// table, which a browser's page shows as it is.
+    pub(super) fn give_up(&mut self, event_loop: &ActiveEventLoop, why: &str, told: &str) {
+        log::error!("{why}");
+        #[cfg(target_arch = "wasm32")]
+        crate::web::tell_page("ended", told);
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = told;
         self.clock.exit_requested = true;
         event_loop.exit();
     }

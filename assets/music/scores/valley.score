@@ -1,0 +1,98 @@
+# The starting valley. Composed 2026-12-24 for gamengine; how the theme was built is in
+# VALLEY-THEME-NOTES.md. D dorian, 6/8, 144 eighths a minute (a bar is 2.5 s), 36 bars,
+# 90 s, and the whole of it repeats.
+#
+#   intro  1-4    the harp alone (the mill wheel); the strings' drone enters in bar 3
+#   A      5-12   the theme: a solo flute over the drone, the harp and the ground
+#   A2    13-20   the theme again; a second flute joins from its half close on
+#   B     21-28   the chant: violas and celli in octaves under a high held A
+#   A3    29-36   the theme a third time with the celli singing against it; it thins
+#                 out to the harp, which is where bar 1 begins
+#   end    37     heard once, when the piece comes to rest: the harp's low D
+#
+# Layers: `base` always plays; `holy` (a wordless choir: a held A, and the chant in B) is
+# for the monastery. A fight is heard as the danger round (danger-6.score) laid over it:
+# the `danger` line says which three notes the round takes here (centre, fifth, the note
+# under the centre). Package C2 took the round out of this file, where C1 had written it
+# out nine times; no note of the base or of the choir was changed. C2 also added bar 37,
+# after the loop: it is heard once, when the piece comes to rest (PLAYER-SPEC.md 7), and
+# is the wheel's last turn landing on its lowest D. The 36 bars that repeat are C1's.
+
+piece   valley
+centre  D
+mode    dorian
+metre   6/8
+unit    1/8
+tempo   144
+loop    1 36
+plays   2
+rest    36
+danger  D2 A2 C2
+
+track harp    harp         base    gain  0    pan -0.30
+track flute   flute        base    gain  0    pan  0.00
+track flute2  flute        base    gain -2    pan  0.20
+track vln     violins      base    gain  0    pan -0.40
+track vln2    violins      base    gain  0    pan -0.20
+track vla     violas       base    gain  0    pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track cb      basses       base    gain  0    pan  0.15
+track chw     choir_women  holy    gain  0    pan -0.15
+track chm     choir_men    holy    gain  0    pan  0.15
+
+== intro 1
+harp   | p D3+ A3 D4 F4 D4 A3 | % | mp D3+ B3 D4 G4 D4 B3 | D3+ A3 D4 F4 D4 A3 |
+vln    | r:6 | r:6 | pp A4:6~ | A4:6 |
+vla    | r:6 | r:6 | pp D4:6~ | D4:6 |
+
+== A 5
+harp   | p D3+ A3 D4 F4 D4 A3 | C3+ G3 C4 E4 C4 G3 | B2+ G3 B3 D4 B3 G3 | A2+ E3 A3 C4 A3 E3 |
+harp   | F3+ C4 F4 A4 F4 C4 | G3+ D4 G4 B4 G4 D4 | A3+ E4 A4 C5 A4 E4 | D3+ A3 D4 F4 D4 A3 |
+flute  | mp F5:3 A5:2 G5:1 | E5:3 G5:2 F5:1 | D5:3 G5:2 D5:1 | C5:2 D5:1 E5:2 r:1 |
+flute  | F5:3 A5:2 G5:1 | B5:4+ A5:2 | G5:2 F5:1 E5:3 | D5:5 r:1 |
+vln    | p A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 |
+vla    | p D4:6~ | D4:6 | D4:6 | D4:3 C4:3 | C4:6 | B3:6 | C4:6 | D4:6 |
+vc     | p D3:6 | C3:6 | B2:6 | A2:6 | F2:6 | G2:6 | A2:6 | D3:6 |
+chw    | pp A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 |
+chm    | pp A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6~ | A3:6 |
+
+== A2 13
+harp   | mp D3+ A3 D4 [F4 A4] D4 A3 | C3+ G3 C4 [E4 G4] C4 G3 | B2+ G3 B3 [D4 G4] B3 G3 | A2+ E3 A3 [C4 E4] A3 E3 |
+harp   | F3+ C4 F4 [A4 C5] F4 C4 | G3+ D4 G4 [B4 D5] G4 D4 | A3+ E4 A4 [C5 E5] A4 E4 | D3+ A3 D4 [F4 A4] D4 A3 |
+flute  | mf F5:3 A5:2 G5:1 | E5:3 G5:2 F5:1 | D5:3 G5:2 D5:1 | C5:2 D5:1 E5:2 r:1 |
+flute  | F5:3 A5:2 G5:1 | B5:4+ A5:2 | G5:2 F5:1 E5:3 | D5:5 r:1 |
+flute2 | r:6 | r:6 | r:6 | mp A4:2 B4:1 C5:2 r:1 |
+flute2 | A4:3 C5:2 B4:1 | D5:4 C5:2 | C5:2 D5:1 C5:3 | A4:5 r:1 |
+vln    | mp A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 |
+vln2   | p F4:6 | G4:6~ | G4:6 | E4:6 | A4:6 | G4:6 | E4:6 | F4:6 |
+vla    | mp D4:6~ | D4:6 | D4:6 | D4:3 C4:3 | F4:6 | D4:6 | A3:6~ | A3:6 |
+vc     | mp D3:6 | C3:6 | B2:6 | A2:6 | F2:6 | G2:6 | A2:6 | D3:6 |
+cb     | p D2:6 | C2:6 | B1:6 | A1:6 | F1:6 | G1:6 | A1:6 | D2:6 |
+chw    | p A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 |
+chm    | p A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6~ | A3:6 |
+
+== B 21
+harp   | p F3+ C4 A4 r:3 | C3+ G3 E4 r:3 | D3+ A3 F4 r:3 | A2+ E3 C4 r:3 |
+harp   | F3+ C4 A4 C5 r:2 | G3+ D4 B4 r:3 | A2+ E3 C4 E4 r:2 | mp A2+ E3 A3 E4 A4 E4 |
+flute  | r:6 | r:6 | r:6 | r:6 | r:6 | r:6 | r:6 | r:3 mp C5 D5 E5 |
+vln    | pp A5:6~ | A5:6 | A5:6~ | A5:6 | A5:6~ | A5:6 | A5:6~ | A5:6 |
+vla    | mp A4:3 A4:2 G4:1 | G4:3 E4:3 | F4:3 G4:2 A4:1 | A4:3 r:3 | A4:3 C5:3 | B4:3 G4:3 | G4:2 F4:1 E4:3 | E4:6 |
+vc     | mp A3:3 A3:2 G3:1 | G3:3 E3:3 | F3:3 G3:2 A3:1 | A3:3 r:3 | A3:3 C4:3 | B3:3 G3:3 | G3:2 F3:1 E3:3 | E3:6 |
+cb     | p F2:6 | C2:6 | D2:6 | A1:6 | F2:6 | G2:6 | A2:6~ | A2:6 |
+chw    | mp A4:3 A4:2 G4:1 | G4:3 E4:3 | F4:3 G4:2 A4:1 | A4:3 r:3 | A4:3 C5:3 | B4:3 G4:3 | G4:2 F4:1 E4:3 | E4:6 |
+chm    | mp A3:3 A3:2 G3:1 | G3:3 E3:3 | F3:3 G3:2 A3:1 | A3:3 r:3 | A3:3 C4:3 | B3:3 G3:3 | G3:2 F3:1 E3:3 | E3:6 |
+
+== A3 29
+harp   | p D3+ A3 D4 F4 D4 A3 | C3+ G3 C4 E4 C4 G3 | B2+ G3 B3 D4 B3 G3 | A2+ E3 A3 C4 A3 E3 |
+harp   | F3+ C4 F4 A4 F4 C4 | G3+ D4 G4 B4 G4 D4 | A3+ E4 A4 C5 A4 E4 | D3+ A3 D4 F4 D4 A3 |
+flute  | mp F5:3 A5:2 G5:1 | E5:3 G5:2 F5:1 | D5:3 G5:2 D5:1 | C5:2 D5:1 E5:2 r:1 |
+flute  | F5:3 A5:2 G5:1 | B5:4+ A5:2 | G5:2 F5:1 E5:3 | p D5:5 r:1 |
+vln    | p A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | pp A4:6~ | A4:4 r:2 |
+vla    | p D4:6~ | D4:6 | D4:6 | D4:3 C4:3 | C4:6 | B3:6 | pp C4:6 | D4:4 r:2 |
+vc     | mp D3:3 F3:3 | G3:3 E3:2 r:1 | G3:2 A3:1 B3:3 | A3:6 | A3:2 G3:1 F3:3 | D3:3 G3:3 | p E3:2 D3:1 C3:3 | D3:4 r:2 |
+cb     | p D2:6 | C2:6 | B1:6 | A1:6 | F1:6 | G1:6 | pp A1:6 | D2:4 r:2 |
+chw    | pp A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:6 | A4:6~ | A4:4 r:2 |
+chm    | pp A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6~ | A3:6 | A3:6 | D3:4 r:2 |
+
+== end 37
+harp   | pp D3:6 |

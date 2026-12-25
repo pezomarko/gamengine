@@ -2,12 +2,6 @@
 //! under an ability's description, the rows a build comes to, coin. The sentences are the
 //! words table's (`gm_words`); the numbers are the content's and the matrix's; nothing here
 //! decides anything.
-//!
-//! 2026-12-23: no screen calls this yet. `character::words_of`, `character::stat_rows` and
-//! `bag::coin_words` still draw what the review board saw ("a swing of 48 u", "blows x0.84");
-//! the screens' packages switch to this module one by one, and the allowance below goes
-//! with the last of them.
-#![allow(dead_code)]
 
 use gm_core::build::AbilityDef;
 use gm_core::matrix::{Attributes, Derived};

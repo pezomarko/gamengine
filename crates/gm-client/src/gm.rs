@@ -9,6 +9,7 @@ use gm_core::tick::TickRate;
 use gm_core::tuning::{AbilityTuning, TEMPO_RANGE, Tuning};
 use gm_core::vocab::Verb;
 use gm_net::control::GmOp;
+use gm_words::{W, num, say, w};
 
 use crate::character::{self, columns};
 use crate::ui::{self, Canvas, Column, Id, Key, ListEvent, Rect, Ui};
@@ -25,9 +26,17 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
-            Tab::Timing => "Timing",
-            Tab::Build => "Build",
-            Tab::Body => "Body",
+            Tab::Timing => w(W::UiGmTabTiming),
+            Tab::Build => w(W::UiGmTabBuild),
+            Tab::Body => w(W::UiGmTabBody),
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Tab::Timing => "timing",
+            Tab::Build => "build",
+            Tab::Body => "body",
         }
     }
 }
@@ -148,7 +157,7 @@ impl GmPage {
         let (fh, line) = (ui.field_height(), ui.line());
         // What each tab needs, under the 360 units a panel may have (ui::PANEL_HIGH):
         // the build's tab is the character page's editor, as wide and as tall.
-        let w = match self.tab {
+        let wide = match self.tab {
             Tab::Build => character::panel_width(ui),
             _ => 440.0 * s,
         };
@@ -165,31 +174,31 @@ impl GmPage {
                     + h
             }
             Tab::Build => {
-                ((h + gap) + character::editor_height(ui, v.pack, w - 16.0 * s) + (gap + h))
+                ((h + gap) + character::editor_height(ui, v.pack, wide - 16.0 * s) + (gap + h))
                     .min(most)
             }
             Tab::Body => (h + gap) + (2.0 * line + gap) + 2.0 * (h + gap) + h,
         };
-        let panel = Rect::centred(ui.size(), w, ui.panel_height(inner, true));
-        let inner = ui.panel(panel, "game master");
+        let panel = Rect::centred(ui.size(), wide, ui.panel_height(inner, true));
+        let inner = ui.panel(panel, w(W::UiGmTitle));
         let mut col = Column::new(inner, gap);
         // The tabs, the zone's last word beside them, and Close at the end of the row.
         let row = col.take(h);
         let tabs = Rect::new(row.x, row.y, row.w * 0.45, row.h);
         let close = Rect::new(row.x + row.w * 0.85, row.y, row.w * 0.15, row.h);
-        if ui.button(id!("gm.close"), close, "Close") {
+        if ui.button(id!("gm.close"), close, w(W::UiGmClose)) {
             return GmAction::Close;
         }
         for (tab, r) in Tab::ALL
             .iter()
-            .zip(ui.buttons(tabs, &["Timing", "Build", "Body"]))
+            .zip(ui.buttons(tabs, &Tab::ALL.map(Tab::label)))
         {
             let text = if *tab == self.tab {
                 format!("[{}]", tab.label())
             } else {
                 tab.label().to_string()
             };
-            if ui.button(Id::of("gm.tab", &text), r, &text) {
+            if ui.button(Id::of("gm.tab", tab.key()), r, &text) {
                 self.tab = *tab;
                 self.sure = false;
             }
@@ -222,20 +231,23 @@ impl GmPage {
             self.tempo_told = v.tuning.tempo;
             self.tempo = v.tuning.tempo;
         }
-        let label = "tempo  (every windup, window and cast time; 1 = as authored)";
+        // (0% is as written: every windup, blow and cast time is that much longer.)
+        let longer = num::signed_pct(self.tempo);
         ui.slider(
             id!("gm.tempo"),
             col.take(ui.field_height()),
-            label,
+            w(W::UiGmTempo),
             &mut self.tempo,
             TEMPO_RANGE,
+            &longer,
         );
         self.tempo = (self.tempo * 20.0).round() / 20.0;
-        let row = ui.buttons(col.take(h), &["Set tempo", "Reset all tuning"]);
+        let words = [w(W::UiGmSetTempo), w(W::UiGmResetAll)];
+        let row = ui.buttons(col.take(h), &words);
         if ui.button_if(
             id!("gm.set_tempo"),
             row[0],
-            "Set tempo",
+            words[0],
             (self.tempo - v.tuning.tempo).abs() > 1e-3,
         ) {
             return GmAction::Send(GmOp::Tempo(self.tempo));
@@ -243,7 +255,7 @@ impl GmPage {
         if ui.button_if(
             id!("gm.reset_all_tuning"),
             row[1],
-            "Reset all tuning",
+            words[1],
             !v.tuning.is_default(),
         ) {
             self.draft = None;
@@ -262,19 +274,20 @@ impl GmPage {
                 vec![
                     format!("{}{}", def.ability.name, if tuned { " *" } else { "" }),
                     opt(n.cast),
-                    format!("{}/{}/{}", opt(n.windup), opt(n.active), opt(n.recovery)),
+                    [n.windup, n.active, n.recovery].map(opt).join(" \u{b7} "),
                     n.cooldown.to_string(),
                 ]
             })
             .collect();
         let head = col.take(ui.line());
         for (x, text) in [
-            (0.0, "ability"),
-            (0.40, "cast ms"),
-            (0.54, "windup/active/recover"),
-            (0.86, "cooldown"),
+            (0.0, W::UiGmSkill),
+            (0.40, W::UiGmCast),
+            (0.54, W::UiGmMoves),
+            (0.86, W::UiGmCooldown),
         ] {
-            ui.label(head.x + head.w * x, head.y, head.w * 0.3, ui::FAINT, text);
+            let at = head.x + head.w * x;
+            ui.label(at, head.y, head.w * 0.31, ui::FAINT, w(text));
         }
         ui.focus_default(&id!("gm.ability"));
         ui.row_keys(v.pack.abilities.iter().map(|d| d.key.as_str()));
@@ -298,24 +311,33 @@ impl GmPage {
         };
         let fh = ui.field_height();
         // Two rows of sliders: the cast time and the cooldown, then a swing's three windows.
-        let slider = |ui: &mut Ui<'_, C>, r: Rect, what: &str, value: &mut f32, range| {
-            ui.slider(Id::of("gm.slider", what), r, what, value, range);
+        let slider = |ui: &mut Ui<'_, C>, r: Rect, what: (&str, W), value: &mut f32, range| {
+            let said = say(W::UiGmMs, &[("n", (value.round() as i64).into())]);
+            let id = Id::of("gm.slider", what.0);
+            ui.slider(id, r, w(what.1), value, range, &said);
             *value = (*value / 10.0).round() * 10.0;
         };
         let top = columns(col.take(fh), 2, gap);
         if now.cast.is_some() {
-            slider(ui, top[0], "cast ms", &mut d.cast, MS_RANGE);
+            slider(ui, top[0], ("cast", W::UiGmCast), &mut d.cast, MS_RANGE);
         }
-        slider(ui, top[1], "cooldown ms", &mut d.cooldown, COOLDOWN_RANGE);
+        let back = ("cooldown", W::UiGmCooldown);
+        slider(ui, top[1], back, &mut d.cooldown, COOLDOWN_RANGE);
         let swing = columns(col.take(fh), 3, gap);
         if now.windup.is_some() {
-            slider(ui, swing[0], "windup ms", &mut d.windup, MS_RANGE);
-            slider(ui, swing[1], "active ms", &mut d.active, MS_RANGE);
-            slider(ui, swing[2], "recovery ms", &mut d.recovery, MS_RANGE);
+            let parts = [
+                (("windup", W::UiGmWindup), &mut d.windup),
+                (("active", W::UiGmBlow), &mut d.active),
+                (("recovery", W::UiGmRecovery), &mut d.recovery),
+            ];
+            for ((what, value), r) in parts.into_iter().zip(swing) {
+                slider(ui, r, what, value, MS_RANGE);
+            }
         }
-        let row = ui.buttons(col.take(h), &["Set ability", "Forget ability"]);
+        let words = [w(W::UiGmSetSkill), w(W::UiGmForgetSkill)];
+        let row = ui.buttons(col.take(h), &words);
         let changed = Self::draft_of(v, self.picked) != *d;
-        if ui.button_if(id!("gm.set_ability"), row[0], "Set ability", changed) {
+        if ui.button_if(id!("gm.set_ability"), row[0], words[0], changed) {
             let same = |a: Option<u32>, b: f32| a.is_some_and(|a| a == b.round() as u32);
             let set =
                 |a: Option<u32>, b: f32| (a.is_some() && !same(a, b)).then_some(b.round() as u32);
@@ -334,7 +356,7 @@ impl GmPage {
         if ui.button_if(
             id!("gm.forget_ability"),
             row[1],
-            "Forget ability",
+            words[1],
             v.tuning.ability(&def.key).is_some(),
         ) {
             self.draft = None;
@@ -383,28 +405,25 @@ impl GmPage {
             b,
         );
         // The buttons, and what the pack says of the draft when it is not whole.
-        let (valid, verdict) = character::verdict(v.pack, b);
+        let wrong = character::verdict(v.pack, b);
         let row = Rect::new(rest.x, rest.y + rest.h - h, rest.w, h);
         let buttons = Rect::new(row.x, row.y, row.w * 0.3, row.h);
-        if !valid {
+        if let Some(wrong) = &wrong {
             ui.label(
                 row.x + row.w * 0.32,
                 row.y + (row.h - ui.line()) * 0.5,
                 row.w * 0.68,
                 ui::WARN,
-                &verdict,
+                wrong,
             );
         }
-        let row = ui.buttons(buttons, &["Wear it now", "Back to worn"]);
-        if ui.button_if(
-            id!("gm.wear_it_now"),
-            row[0],
-            "Wear it now",
-            valid && b != v.own,
-        ) {
+        let words = [w(W::UiGmWear), w(W::UiGmWorn)];
+        let row = ui.buttons(buttons, &words);
+        let whole = wrong.is_none() && b != v.own;
+        if ui.button_if(id!("gm.wear_it_now"), row[0], words[0], whole) {
             return GmAction::Send(GmOp::Respec(b.clone()));
         }
-        if ui.button_if(id!("gm.back_to_worn"), row[1], "Back to worn", b != v.own) {
+        if ui.button_if(id!("gm.back_to_worn"), row[1], words[1], b != v.own) {
             *b = v.own.clone();
         }
         GmAction::None
@@ -412,20 +431,15 @@ impl GmPage {
 
     fn body<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, col: &mut Column) -> GmAction {
         let h = ui.button_height();
-        ui.paragraph(
-            col.take(ui.line() * 2.0),
-            ui::FAINT,
-            "Full health, stamina and focus, every cooldown ready, every status gone. \
-             A dead body respawns as it does.",
-        );
-        if ui.button(id!("gm.heal_me"), col.take(h), "Heal me") {
+        ui.paragraph(col.take(ui.line() * 2.0), ui::FAINT, w(W::UiGmHealed));
+        if ui.button(id!("gm.heal_me"), col.take(h), w(W::UiGmHealMe)) {
             return GmAction::Send(GmOp::Heal { everyone: false });
         }
-        let label = if self.sure {
-            "Heal everyone: sure?"
+        let label = w(if self.sure {
+            W::UiGmHealSure
         } else {
-            "Heal everyone here"
-        };
+            W::UiGmHealAll
+        });
         if ui.button(id!("gm.heal_everyone"), col.take(h), label) {
             if self.sure {
                 self.sure = false;
@@ -540,11 +554,11 @@ mod tests {
         );
         // An ability's numbers: nothing moved, nothing offered; a windup moved, that alone.
         frame(&mut page, &mut st, &UiInput::default(), &v);
-        assert!(st.find("Set ability").is_none());
+        assert!(st.find("Set this skill").is_none());
         let d = page.draft.as_mut().expect("a draft of the picked ability");
         let key = pack.abilities[d.index].key.clone();
         d.windup += 200.0;
-        match click(&mut page, &mut st, "Set ability", &v) {
+        match click(&mut page, &mut st, "Set this skill", &v) {
             GmAction::Send(GmOp::Ability(a)) => {
                 assert_eq!(a.key, key);
                 assert!(a.windup_ms.is_some());
@@ -563,13 +577,17 @@ mod tests {
         let (mut page, mut st) = (GmPage::default(), UiState::default());
         page.tab = Tab::Build;
         frame(&mut page, &mut st, &UiInput::default(), &v);
-        assert!(st.shows("0 of 30 points to place"), "{:?}", st.seen);
+        assert!(st.shows("All 30 points placed"), "{:?}", st.seen);
         // Worn already: nothing to wear.
         assert!(st.find("Wear it now").is_none());
         let b = page.build.as_mut().unwrap();
         b.attributes.str_ += 1;
         frame(&mut page, &mut st, &UiInput::default(), &v);
-        assert!(st.shows("attributes take 31 of 30 points"), "{:?}", st.seen);
+        assert!(
+            st.shows("That is 1 point more than you have."),
+            "{:?}",
+            st.seen
+        );
         assert!(st.find("Wear it now").is_none(), "over the points");
         // Back to a preset: wearable, as it is not what is worn.
         page.build = Some(pack.builds[1].build.clone());

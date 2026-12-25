@@ -436,7 +436,7 @@ EOS
   keys() {
     told "press e" || return 1
     # No window manager is here to give the window the keyboard.
-    "${x[@]}" windowfocus "$("${x[@]}" search --name '^gamengine' | head -1)"
+    "${x[@]}" windowfocus "$("${x[@]}" search --name '^Gamengine' | head -1)"
     sleep 0.2
     "${x[@]}" key e
     told "press escape" || return 1

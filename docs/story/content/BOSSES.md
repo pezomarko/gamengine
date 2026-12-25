@@ -106,7 +106,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The Vale's own dragon, coiled in the ribcage of the Giant under the long hill. She meets the hail-beast over the vineyards every summer and is owed the first cup of Buga's feast for it. The feast has not been kept in eight years, and she has been counting. This is a fight inside a Giant, if it is a fight.
 - **The fight.** As every great dragon, with thorn. Her breath roots (**Briar Breath** → leave the cone; a blade frees a rooted friend). **Thorn Fall** (she shakes the ribs and hawthorn comes down in marked rings → out of the rings). **Coil** (she winds round one rib and it leans → leave its shadow before it falls). The ribs are the room's pillars, and each one that falls makes the room smaller.
 - **Roles.** Holder: the head, with a standing rib behind you. Mender: cut the rooted free first, heal second. Strikers: claws before head. Squad leaders: one party to each claw, one to the tail.
-- **Proves.** That the Vale's debt was paid the hard way. A character who has kept the feast owes her nothing, and she does not fight that character at all: she talks, and gives a thorn.
+- **Proves.** That the Vale's debt was paid the hard way. A character who has carried her the feast's first cup (QUESTS.md, QV-S4) owes her nothing, and she does not fight that character at all: she talks, and gives a thorn.
 - **Drops.** As a great dragon, with `catalyst/umbra`. Her top core is `core/giantbone`, from the ribs she sleeps in.
 - **Stands again.** She yields and sleeps. But a summer in which she was beaten is a summer the Ala finds the Vale open.
 - **Says.** "Eight harvests. I kept the hail off every one. Where is my cup?" · "Your king swore for you. That is what a king is." · "Enough. I am paid. Go and prune your vines."
@@ -138,7 +138,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 
 ### The Outcasts
 `dwarf_outcast`, `dwarf_shot`, `rune_cutter` · rank VI together · the Powder Hall, the Under-Quarry · **For** a few
-- **Where and why.** Three dwarves Tvrdan put out of his hall for selling the thunder to strangers: Dargan, who leads; Olovan, who shoots; Bakren, who cuts marks. They hold the closed galleries and sell powder to the Faithless and to the Horde. Closing their shop is part of the price of Klukas's stone.
+- **Where and why.** Three dwarves Tvrdan put out of his hall for selling the thunder to strangers: Dargan, who leads; Olovan, who shoots; Bakren, who cuts marks. They hold the closed galleries and sell powder to the Faithless and to the Horde. Closing their shop is no part of the price of Klukas's stone. Tvrdan counts who does it all the same.
 - **The fight.** All three at once, in a hall stacked with kegs. **Shot** (Olovan's slow-match glows and a line is marked → behind a pillar; then he loads, and that is the time to run at him). **Marks** (Bakren cuts a ring that silences → step off it, or break it with a heavy blow on the ground). **Keg** (Dargan lights a fuse and rolls it down a marked lane → kick it back or leave the lane). **No fire here**: any fire near a keg marks a ring and bursts it, theirs or yours.
 - **Roles.** Holder: Dargan, away from the kegs. Mender: off Bakren's marks, or you cannot heal. Strikers: Olovan first, between shots. Squad leader: keep the squad's fire-users out of the hall altogether.
 - **Proves.** The Under-Quarry's upper galleries are shut. Dargan yields when he is the last: take him to Tvrdan for judgement, or do not. The dwarves remember which.
@@ -163,9 +163,9 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The stone dragon is wound through the ribs of the Giant under the hills. The cutters call a tremor *the pozoj stirring*. He is owed quiet: every blast at the Powder Mill is entered against the kingdom. He is the cave the fight is in.
 - **The fight.** No party sees all of him. A claw comes through one wall, then the head through the ground. **Rockfall** (dust runs down the walls and rings are marked → out of the rings). **Breath** of grit (a cone → leave it; it leaves you Slowed and blind beyond arm's reach). **Turning** (the whole cave tilts, and a marked half of it will be wall → cross to the other half). What he sends up are stone elementals, born of what falls.
 - **Roles.** Holder: whichever body is out. Mender: never under a ring. Strikers: the claw, then the head; the tail is never seen. Squad leaders: each party keeps to one half and crosses on the turning.
-- **Proves.** A season with no tremors in the hills: the cutters work the deep faces, and the bone-diggers reach the marrow gallery.
+- **Proves.** A season with no tremors in the hills: the cutters work the deep faces, and the bone-diggers reach the far end of the marrow gallery.
 - **Drops.** As a great dragon, with `catalyst/basalt`; his top core is `core/giantbone`.
-- **Stands again.** He yields by turning over and going back to sleep.
+- **Stands again.** He yields by turning over and going back to sleep. He does not wake for one who has moved the proving off his ribs (QUESTS.md, QH-T8).
 - **Says.** "You dig. You dig, and you blast, and you ask why the hills move." · "I was asleep when the mud came. I mean to be asleep when it comes again." · "Quiet. That is all the price."
 - **New.** A boss that is its room.
 
@@ -174,7 +174,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The Mountain King names the price of Klukas's stone, and anyone who thinks it too high may say so in the dwarves' way: a bout, king against challenger, to three falls.
 - **The fight.** He fights fair and says each blow before he makes it. **Hammer** (he names it → parry or step). **Shoulder** (he lowers his head → brace, or be Knocked Down: that is a fall). He does not strike a challenger who is down. Knock him down three times first and he laughs and takes nothing off the price, because the price was never coin.
 - **Roles.** One person, no squad, no mender. It is a lesson in the guard.
-- **Proves.** A fair hearing. Win or lose, the Stonefolk count it as respect.
+- **Proves.** A fair hearing. Win or lose, the Stonefolk count it as respect (QUESTS.md, QH-J3).
 - **Drops.** Nothing. He gives the winner a drink.
 - **Stands again.** He was never down for long.
 - **Says.** "Hammer, high." · "That is one. Get up. I will wait." · "You fight like people who mean to pay. Good."
@@ -356,7 +356,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Roles.** Holder: the head, on rock. Mender: on rock. Strikers: apart from each other, always. Squad leaders: call the water.
 - **Proves.** Clear weather on the summit for a season.
 - **Drops.** As a great dragon, with `catalyst/thunderstone`.
-- **Stands again.** He yields and goes under. A character who has put the Traitor King down has paid him, and is not fought.
+- **Stands again.** He yields and goes under. One who has promised him the liar is left alone for a season (QUESTS.md, PB-T7). A character who has put the Traitor King down has paid him, and is not fought.
 - **Says.** "A liar sits at a stone on the plain, and the earth will not hand him over." · "I am owed him. Until I have him, I have you." · "Stand apart. I am told that is the trick."
 - **New.** Water that carries a bolt.
 
@@ -365,7 +365,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The Ring is the Horde's fort of nine banks, built in the hollow the people call the Giant's other eye. The beast that broke the old empire's walls is chained at its gate, four chains to four posts, with handlers to goad it.
 - **The fight.** Head and two forefeet, each a body. **Gore** (it lowers its head down a marked lane → leave the lane). **Stamp** (rings → out). **Toss** (a horn goes under one of you → that one is thrown: menders ready). **Bawl** (it draws breath → brace). Kill the handlers first. Then choose: kill it, which is long; or cut the two rear chains and turn it with fire, so that it runs through the gate of the first bank and away into the hills.
 - **Roles.** Holders: one at the head, never in front of it, one at each foot. Menders: behind the posts. Strikers: handlers, chains, then the feet. Squad leaders: say which ending before the first blow.
-- **Proves.** The Ring's gate is open, for this raid.
+- **Proves.** The Ring's gate is open, for this raid (QUESTS.md, PB-K5).
 - **Drops.** 4 pieces, if it was killed. Standard `core/iron`, `frame/ash`, `catalyst/basalt`, `gem/garnet`. Top `core/steel`, `frame/ironwood`, `catalyst/basalt`, `gem/opal`. Coin 5. Nothing, if it was loosed.
 - **Stands again.** They catch it again, or dig up another calf.
 - **Says.** Nothing. The handlers: "Up. Up, old wall-breaker." · "It does not know you from a wall."
@@ -420,7 +420,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **New.** A serpent body that turns slowly.
 
 ### Rangaros
-`ifrit` · rank VI · the counting hall of the Brass Caves · **For** several · a hearing, or a fight
+`ifrit` · rank VI, the lord of his kind · the counting hall of the Brass Caves · **For** several · a hearing, or a fight
 - **Where and why.** Lord of the ifrits a Saracen binder keeps in brass, and holder of their deeds. He owns the Purse: Pribigoj sold himself to pay for a passage south. Rangaros keeps the letter of every bargain, and expects the same of everybody.
 - **The hearing.** The deed can be argued void. Pribigoj was forsworn before he signed: by the people's law the earth will not take him, so he sold what was already forfeit. The Binder will sit as judge on his own servant's contract, and he is an honest judge. Bring the law from the Kukari and the proof from the charter, and Rangaros tears the deed himself, and hands over the banner that paid the passage. It was never Pribigoj's to sell.
 - **The fight.** He names a rule at the start of each third, on a brass plate that lights, and keeps it. *Nobody strikes me from behind*: those behind him burn. *Nobody stands still*: the ground heats under whoever does. *Nobody strikes twice*: a second blow in a row is turned back on the striker. **Brand** (he points → that one is marked, and the next fire goes to the mark: stand apart). **Furnace** (the hall's plates redden from one end → walk ahead of it). Water puts out the flame he wears.
@@ -459,7 +459,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The corsairs call it only the monster. It has taken three of the prince's ships. It is fought from the last stones of the reef and from the deck of a fourth, which it is pulling under.
 - **The fight.** Eight arms, each a body. Four hold the ship: every one cut is one less pulling. **Seize** (an arm rears over one of you → stagger it, or that one goes up, and then down). **Slam** (an arm lies along the deck, a marked lane → off it). **Ink** (the water blackens → those in it see an arm's reach). The ship carries one siphon of sea fire, bought from a Greek who should not have sold it. It burns on the water, and it burns the ship.
 - **Roles.** Holders: one to each holding arm. Menders: on the reef, which does not sink. Strikers: holding arms before reaching ones. Squad leaders: one party works the siphon and says when.
-- **Proves.** The prince's fourth ship, afloat. He pays, for once.
+- **Proves.** The prince's fourth ship, afloat. He pays, for once (QUESTS.md, US-T8).
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/oak`, `catalyst/rime`, `gem/garnet`. Top `core/steel`, `frame/whalebone`, `catalyst/rime`, `gem/pearl`. Coin 5.
 - **Stands again.** One arm fewer each time, the corsairs say. They are wrong.
 - **Says.** Nothing. Nobody has seen what the arms belong to.
@@ -472,7 +472,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Roles.** Holder: the head, with your back to the cairn. Mender: by a ring. Strikers: the claw that holds a friend comes first. Squad leaders: count rings before the fight; there are fewer than people.
 - **Proves.** A season of fair wind out of Vala.
 - **Drops.** As a great dragon, with `catalyst/zephyr`.
-- **Stands again.** He yields, and sets down whoever he is holding, gently.
+- **Stands again.** He yields, and sets down whoever he is holding, gently. One who has carried the kingdom's tenth to his ledge is not fought to the end (QUESTS.md, US-T7).
 - **Says.** "The dukes kept this sea. Now I keep it, and I am cheaper." · "A tenth. They pay it. Why do you imagine they pay it?" · "Hold on to something. I did warn you."
 - **New.** A fight on a top with no walls; rings to hold.
 
@@ -611,12 +611,12 @@ sixth silent one, is inside it.
 ### The five doors
 five rooms · rank V each · the five churches, by day · **For** one or a few
 - **Where and why.** Each proof opens one door, and behind each door is what that Hand did for the bargain, still happening. None of the five is a kill.
-- **The Seal's church.** A seal the size of a millstone comes down on the nave again and again, in a pattern of marked rings. Cross between the strokes and lift the charter off the altar before the next one falls.
+- **The Seal's church.** A seal the size of a millstone comes down on the nave again and again, in a pattern of marked rings. Cross between the strokes and lift the sealed sheet off the altar before the next one falls.
 - **The Ford's church.** It is flooded to the knee. A shade with a lantern and a pole walks from door to altar, showing the ford. Step where he steps. Off his line there is no bottom.
 - **The Pen's church.** Letters run over the walls like ants, and whoever stands still is written on and Silenced. One line is in the people's letters, scratched there in 1089 by somebody who was at the door. A reader reads it aloud while the rest keep the script off the reader.
 - **The Purse's church.** Gold counts itself out on the ground, square by square, and the heaps are hot. When the count is complete the room burns. Fight through the gilded shades to the counting table and overturn it.
 - **The Witness's church.** Twelve stone seats, and one shade who watches. Any blow struck here is struck back on the striker. Stand under his look for a hundred breaths and do nothing. Then he lowers his eyes.
-- **Proves.** Each church gives up what its Hand kept. With all five open, the field itself is the deep place: the Dead Host by night, the School, the stone.
+- **Proves.** Each church gives up what its Hand's deed took from the people: one line of the people's oath (QUESTS.md, FC-D1 to FC-D5). With all five open and all five lines known, the field itself is the deep place: the Dead Host by night, the School, the stone.
 - **Drops.** Nothing. **Stands again.** Each door shuts behind you, and opens again to your proof.
 - **Says.** On the Pen's wall, in the people's letters: "I was at the door. I heard it. Whoever denies this, let him answer."
 - **New.** Five small rooms, each with one rule.
@@ -682,7 +682,7 @@ five rooms · rank V each · the five churches, by day · **For** one or a few
 - **The oath.** Twelve stand at twelve marks round the stone, as oath-helpers. Each in turn speaks the people's oath, in the people's tongue, on their own weapon: a hold of several breaths. He answers each with the curse (**The Name**: a wave from the stone → the speaker holds the guard through it without breaking the hold; others may stand in the wave's path, and each body it passes weakens it). Guard and word together: it is the first lesson of the Yard. When twelve have spoken, the name is off the people.
 - **The king.** He fights with the sword he took from a foreign hand. **The Sword** (it rises → parry: the breaker is cut by his own weapon). **The Call** (he lifts a hand to the north → his dead guard rides lanes across the circle; out of the lanes). **The Bargain** (gold falls in a ring round one of you → step out; stay, and you fight for him for a count).
 - **The curse again.** At his last tenth he begins it from the first word. If he finishes, everybody falls, and the oath must be spoken again. A king's weapon is his people: all twelve strike within one breath, on a bell-note, and he goes down. The bell in Pomer rings once, and everyone in the land hears it.
-- **Roles.** Twelve equals. Whoever guards best speaks last, when the waves are strongest.
+- **Roles.** Twelve equals. Whoever guards best speaks last, when the waves are strongest. A Veteran who has stood on his own mark may speak first (QUESTS.md, PM-B20).
 - **Proves.** Act III. Tuga's stone is washed and speaks, the sixth. The curse is not lifted: it is answered.
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/ash`, `catalyst/basalt`, `gem/garnet`. Top `core/steel`, `frame/ironwood`, `catalyst/thunderstone`, `gem/opal`. Coin 5.
 - **Stands again.** The earth will not take him. He is at the stone the next night, saying it. Each time he is answered, the name sits lighter on the people.
@@ -700,6 +700,7 @@ an event · the King's Road and the mountain · **For** everyone sworn · once, 
 - **The king falls.** At the third charge, wherever the players are.
 - **What is kept.** Each character chooses one thing to carry off the mountain, through the rout: the king's body, his banner, a wounded man of the host, or the crown, which goes north to the foreign king because that was the bargain's end. The choice is on the character's books for good, and Pomer afterwards is what the choices add up to.
 - **Roles.** No holder, no mender, no striker. A line, and who stands next to whom.
+- **The eight bodies.** Six of the eight lines end here or beside it (QUESTS.md). The Soldier covers the man on his left (PM-B18). The Whelp keeps the standard up on his own spear (PM-B30). The Huntress finds a way down that horses cannot follow (PM-B24). The Thief reaches the king's ring before the strippers do (PM-B32). The Elder leaves her book to be copied before she rides (PM-B28). The Brute carries the gravestone up afterwards (PM-B22). None of it moves the end.
 - **Proves.** That the character was there. If enough are sworn the Knot holds on two strands, and the next stone cut in the people's letters says so.
 - **Drops.** Nothing. **Stands again.** It does not. It happens once on each server. Afterwards it is a dream that comes to those who sleep at the King's Grave, and can be walked there by those who came late.
 - **Says.** The king, at the muster: "I know how it ends. I am going anyway. So are you, or you would not be here." · On the road: "No. Whatever it is, no." · On the mountain: "Keep the tongue. Keep the law. The rest was only ever a crown."

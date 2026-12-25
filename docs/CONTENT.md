@@ -1497,7 +1497,14 @@ a content version number in README.md; the built bundle committed and verified b
    only, on the client's toolkit, over these same files; this phase builds its engine (5).
 3. **The gun**: the `musket` ability and template as proposed; the numbers stay the
    director's to tune.
-4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md).
+4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md). **Amended
+   2026-12-24** (the architect, under the director's delegation, for the music's bank:
+   MUSIC.md 4.3): **CC0, CC BY with its attribution, and ours.** A CC BY source is credited
+   in LICENSES.md as its licence asks (its authors, the licence, what was changed); the first
+   is the bank's choir, built from *VocalSet* (CC BY 4.0). The director's order allowed CC0
+   and CC BY; the line above was written before it. Rejected: a licence that asks for more
+   (share-alike on the sources, no commercial use), which the official content's CC-BY-SA
+   4.0 could not carry.
 
 Still open: nothing in this document.
 
@@ -2004,12 +2011,25 @@ land's thirteen (`world/valley-tiles`), and the valley's dressing and the City w
 One map's array stays 32 (`max_zone_textures`) and the memory lines stay, so nothing a
 client holds for a map grows; what every client reads more is the index, 150 bytes and the
 name a tile (5,622 bytes with 34 tiles, 7,665 with 47), which the world's share of a first
-session carries (4.1). The pack's format does not hold 64 yet:
-`gm_model::worldpack::MAX_TILES` is 48, and the client's index (`Pack::decode`) and the
-textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held
-to it, so a 49th tile is not built, and an index of more fails `budget check`'s `pack` line
-(a client would refuse it and draw no tile). Raising it is one constant of gm-model,
-outside the package that moved the cap.
+session carries (4.1).
+
+**The index holds 64** (2026-12-24, the architect, under Josip's delegation):
+`gm_model::worldpack::MAX_TILES`, to which the client's index (`Pack::decode`) and the
+textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held,
+went from 48 to 64 in the package after the cap's, and gm-model's
+`the_index_holds_what_the_art_budget_names` ties it to `max_textures` as
+`scenery_limits_match_the_art_budget` ties the scenery's limits: the two move together or the
+tests fail. The count is a u16 on disk, so the format did not move and an index written
+before reads as it did. Nothing a client holds is sized by the constant: a map's array has a
+layer for each name of the map's own texture list (`array_layers`, at most
+`max_zone_textures`), the reader's lists take the count the file gives, and the older names
+an index may carry stay four a tile (now 256). A map that wears what it wore holds what it
+held; each browser build's wasm grew by one byte (the reader's bound takes a second byte to
+write: WebGPU 2,065,700, WebGL 4,046,107 on `main` at 21997202), its packed size moved by
+brotli's noise (+117 and +449 bytes; `SIZES_ONLY=1 scripts/check-web.sh`), and the native
+client did not move (11,868,832 bytes). Rejected: keeping the
+constant apart from the cap with a note on the gate's `pack` line ("(an index holds 48)"
+until this change), which let the textures line pass a pack whose index a client refuses.
 
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
