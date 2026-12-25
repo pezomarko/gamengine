@@ -795,8 +795,9 @@ changed, no column was added and no version moved.
 
 - **Registered as any zone.** A zone on land (`gm-server --land DIR`) says `ZoneHello` with the
   land's directory's name as its `map` and the land's hash (its manifest's, WORLD.md 14) as its
-  `map_hash`. Its id is the stack's: `country` in `scripts/dev/land-stack.sh`. `ListZones` and
-  `Welcome` carry the same name and hash: a client finds the land by them, as it finds a map.
+  `map_hash`. Its id is the stack's: `country` in `scripts/dev/land-stack.sh`. The zone's
+  `Welcome` carries the same name and hash, and `ListZones` the name (`ZoneSummary.map`): a
+  client finds the land by them, as it finds a map.
 - **Exactly one place** (1.4) holds as on a map. While the character plays there,
   `location_zone` names the zone on land; every save (30 s, the leave, a handoff, the zone's
   stop) writes `pos_zone` as that zone and `position` and `yaw` in the land's one frame
