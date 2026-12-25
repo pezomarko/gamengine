@@ -1,5 +1,5 @@
-//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches, two loop
-//! slots for the air, a master gain and a soft clip, rendered into stereo blocks by
+//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches, sixteen air
+//! voices for the air's loops (`air.rs`), a master gain and a soft clip, rendered into stereo blocks by
 //! whoever asks (the device's callback, or the frame clock into a file). Commands come
 //! from the frame thread through a queue the renderer only tries to take: the frame
 //! thread never waits for the device, and the device never waits for the frame.
@@ -41,9 +41,6 @@ pub fn unheld(s: i16) -> f32 {
 }
 
 pub const VOICES: usize = 32;
-pub const LOOP_SLOTS: usize = 2;
-/// A loop's gain moves toward its target at this rate (per second): the fade.
-const LOOP_FADE_PER_SEC: f32 = 1.0;
 
 /// What the frame thread tells the mixer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,15 +57,19 @@ pub enum Command {
     /// Fade the voice `id` started out over `STOP_SECS` and end it (a cast's charge at its
     /// release, SOUND.md 4); nothing when no voice of that id plays.
     Stop { id: u32 },
-    /// Put a loop in a slot (`None`: fade the slot out), at a gain.
-    Loop {
-        slot: u8,
-        cue: Option<Cue>,
-        gain: f32,
+    /// An air voice told (SOUND.md 4; `air.rs`): in place of v1's two loop slots.
+    Air(super::air::Told),
+    /// An air one-shot (SOUND.md 3.3): a cue that yields, never taking a voice and the first
+    /// a cue takes.
+    AirCue {
+        cue: Cue,
+        left: f32,
+        right: f32,
+        pitch: f32,
     },
     /// The master gain.
     Master(f32),
-    /// Stop every voice and loop at once (a zone left).
+    /// Stop every voice and air voice at once (a zone left).
     Quiet,
     /// The music's own (MUSIC.md 7 to 11: `music.rs`).
     Music(super::music::Order),
@@ -133,6 +134,8 @@ struct Voice {
     /// What a stolen voice was putting out as it was taken, carried on and dying away
     /// in half a millisecond, so that the take-over is no step in the waveform (a click).
     declick: (f32, f32),
+    /// An air one-shot: taken before any other.
+    air: bool,
 }
 
 const SILENT: Voice = Voice {
@@ -145,6 +148,7 @@ const SILENT: Voice = Voice {
     fade: 1.0,
     fall: 0.0,
     declick: (0.0, 0.0),
+    air: false,
 };
 
 /// The time constant of the declick, seconds.
@@ -152,25 +156,11 @@ const DECLICK_SECS: f32 = 0.0005;
 /// How long a stopped voice takes to fall silent (SOUND.md 4): a stop is no click.
 pub const STOP_SECS: f32 = 0.008;
 
-#[derive(Clone, Copy)]
-struct LoopSlot {
-    cue: Option<Cue>,
-    cursor: f32,
-    gain: f32,
-    target: f32,
-}
-
-const EMPTY: LoopSlot = LoopSlot {
-    cue: None,
-    cursor: 0.0,
-    gain: 0.0,
-    target: 0.0,
-};
-
 pub struct Mixer {
     patches: Arc<Vec<Vec<i16>>>,
     voices: [Voice; VOICES],
-    loops: [LoopSlot; LOOP_SLOTS],
+    /// The air's sixteen voices (SOUND.md 4), beside the 32.
+    pub air: super::air::Voices,
     master: f32,
     /// The output rate: a patch's sample is this many output samples long.
     step: f32,
@@ -199,7 +189,7 @@ impl Mixer {
         Mixer {
             patches,
             voices: [SILENT; VOICES],
-            loops: [EMPTY; LOOP_SLOTS],
+            air: super::air::Voices::new(out_rate),
             master: 1.0,
             step: RATE as f32 / out_rate as f32,
             out_rate: out_rate as f32,
@@ -216,66 +206,14 @@ impl Mixer {
                 right,
                 pitch,
                 id,
-            } => {
-                if cue.is_loop() || self.patches[cue as usize].is_empty() {
-                    return;
-                }
-                let mut voice = Voice {
-                    cue: Some(cue),
-                    cursor: 0.0,
-                    // (A patch at a lower rate steps as many times slower: SOUND.md 2.2.)
-                    step: self.step / f32::from(cue.patch().div) * pitch.clamp(0.25, 4.0),
-                    left,
-                    right,
-                    id,
-                    fade: 1.0,
-                    fall: 0.0,
-                    declick: (0.0, 0.0),
-                };
-                // A free voice, or else the quietest, whose last output the new voice
-                // carries on from (every patch begins at nothing: the step would be a
-                // click).
-                let slot = match self.voices.iter().position(|v| v.cue.is_none()) {
-                    Some(i) => i,
-                    None => {
-                        let mut quietest = 0;
-                        for (i, v) in self.voices.iter().enumerate() {
-                            if v.left + v.right
-                                < self.voices[quietest].left + self.voices[quietest].right
-                            {
-                                quietest = i;
-                            }
-                        }
-                        let old = self.voices[quietest];
-                        let s = old
-                            .cue
-                            .and_then(|c| sample_of(&self.patches[c as usize], old.cursor))
-                            .unwrap_or(0.0);
-                        voice.declick = (
-                            s * old.left * old.fade + old.declick.0,
-                            s * old.right * old.fade + old.declick.1,
-                        );
-                        quietest
-                    }
-                };
-                self.voices[slot] = voice;
-            }
-            Command::Loop { slot, cue, gain } => {
-                let Some(l) = self.loops.get_mut(slot as usize) else {
-                    return;
-                };
-                match cue {
-                    Some(cue) if cue.is_loop() && !self.patches[cue as usize].is_empty() => {
-                        if l.cue != Some(cue) {
-                            l.cue = Some(cue);
-                            l.cursor = 0.0;
-                            l.gain = 0.0;
-                        }
-                        l.target = gain.max(0.0);
-                    }
-                    _ => l.target = 0.0,
-                }
-            }
+            } => self.start(cue, left, right, pitch, id, false),
+            Command::AirCue {
+                cue,
+                left,
+                right,
+                pitch,
+            } => self.start(cue, left, right, pitch, 0, true),
+            Command::Air(t) => self.air.apply(t, &self.patches),
             Command::Stop { id } => {
                 let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
                 for v in self.voices.iter_mut() {
@@ -287,11 +225,61 @@ impl Mixer {
             Command::Master(g) => self.master = g.clamp(0.0, 1.0),
             Command::Quiet => {
                 self.voices = [SILENT; VOICES];
-                self.loops = [EMPTY; LOOP_SLOTS];
+                self.air.quiet();
                 self.music.apply(super::music::Order::Quiet);
             }
             Command::Music(o) => self.music.apply(o),
         }
+    }
+
+    /// A cue into a free voice, or else the quietest, whose last output the new voice carries
+    /// on from (every patch begins at nothing: the step would be a click). An air one-shot is
+    /// taken before any other voice, and takes none itself (SOUND.md 3.3).
+    fn start(&mut self, cue: Cue, left: f32, right: f32, pitch: f32, id: u32, air: bool) {
+        if cue.is_loop() || self.patches[cue as usize].is_empty() {
+            return;
+        }
+        let mut voice = Voice {
+            cue: Some(cue),
+            cursor: 0.0,
+            // (A patch at a lower rate steps as many times slower: SOUND.md 2.2.)
+            step: self.step / f32::from(cue.patch().div) * pitch.clamp(0.25, 4.0),
+            left,
+            right,
+            id,
+            fade: 1.0,
+            fall: 0.0,
+            declick: (0.0, 0.0),
+            air,
+        };
+        let slot = match self.voices.iter().position(|v| v.cue.is_none()) {
+            Some(i) => i,
+            None if air => return,
+            None => {
+                // The air's first, then the quietest.
+                let first = |v: &Voice, than: &Voice| {
+                    (v.air && !than.air)
+                        || (v.air == than.air && v.left + v.right < than.left + than.right)
+                };
+                let mut quietest = 0;
+                for (i, v) in self.voices.iter().enumerate() {
+                    if first(v, &self.voices[quietest]) {
+                        quietest = i;
+                    }
+                }
+                let old = self.voices[quietest];
+                let s = old
+                    .cue
+                    .and_then(|c| sample_of(&self.patches[c as usize], old.cursor))
+                    .unwrap_or(0.0);
+                voice.declick = (
+                    s * old.left * old.fade + old.declick.0,
+                    s * old.right * old.fade + old.declick.1,
+                );
+                quietest
+            }
+        };
+        self.voices[slot] = voice;
     }
 
     /// Render interleaved stereo into `out` (its length a whole number of frames),
@@ -303,9 +291,9 @@ impl Mixer {
 
     /// Render interleaved stereo into `out` from what the mixer holds now.
     pub fn render_block(&mut self, out: &mut [f32]) {
-        let fade = LOOP_FADE_PER_SEC / self.out_rate;
-        // The music first, into `out`: the cues and the loops are added to it.
+        // The music first, into `out`, and the air: the cues are added to them.
         self.music.render(out);
+        self.air.render(&self.patches, out);
         for frame in out.chunks_exact_mut(2) {
             let (mut l, mut r) = (frame[0], frame[1]);
             for v in self.voices.iter_mut() {
@@ -326,34 +314,10 @@ impl Mixer {
                     }
                 }
             }
-            for slot in self.loops.iter_mut() {
-                let Some(cue) = slot.cue else { continue };
-                // Toward the target, a step a sample; a slot faded out is empty.
-                if slot.gain < slot.target {
-                    slot.gain = (slot.gain + fade).min(slot.target);
-                } else if slot.gain > slot.target {
-                    slot.gain = (slot.gain - fade).max(slot.target);
-                    if slot.gain <= 0.0 && slot.target <= 0.0 {
-                        slot.cue = None;
-                        continue;
-                    }
-                }
-                let p = &self.patches[cue as usize];
-                let n = p.len();
-                let i = slot.cursor as usize % n;
-                let j = (i + 1) % n;
-                let frac = slot.cursor - slot.cursor.floor();
-                let s = (p[i] as f32 * (1.0 - frac) + p[j] as f32 * frac) * UNSTEP;
-                l += s * slot.gain;
-                r += s * slot.gain;
-                slot.cursor += self.step / f32::from(cue.patch().div);
-                if slot.cursor >= n as f32 {
-                    slot.cursor -= n as f32;
-                }
-            }
             frame[0] = soft(l * self.master);
             frame[1] = soft(r * self.master);
         }
+        super::air::note_free(self.voices.iter().filter(|v| v.cue.is_none()).count());
     }
 
     /// Voices playing now (not loops).
@@ -362,9 +326,16 @@ impl Mixer {
         self.voices.iter().filter(|v| v.cue.is_some()).count()
     }
 
+    /// Air voices holding a loop now.
     #[cfg(test)]
-    pub fn loop_gains(&self) -> [f32; LOOP_SLOTS] {
-        [self.loops[0].gain, self.loops[1].gain]
+    pub fn air_sounding(&self) -> usize {
+        self.air.sounding()
+    }
+
+    /// Whether voice `i` is an air one-shot.
+    #[cfg(test)]
+    pub fn is_air(&self, i: usize) -> bool {
+        self.voices[i].air && self.voices[i].cue.is_some()
     }
 }
 
@@ -427,6 +398,18 @@ mod tests {
         (out.iter().map(|v| v * v).sum::<f32>() / out.len().max(1) as f32).sqrt()
     }
 
+    /// An air voice told to play `cue` at a gain in both ears.
+    fn air(slot: u8, cue: Option<Cue>, gain: f32) -> Command {
+        Command::Air(crate::sound::air::Told {
+            slot,
+            patch: cue,
+            pitch: 1.0,
+            left: gain,
+            right: gain,
+            phase: 0.0,
+        })
+    }
+
     #[test]
     fn a_cue_is_heard_where_it_was_put_and_ends() {
         let (mut m, q) = mixer(44_100);
@@ -475,11 +458,7 @@ mod tests {
     #[test]
     fn the_quietest_voice_is_stolen_and_loops_are_not() {
         let (mut m, q) = mixer(44_100);
-        q.send(Command::Loop {
-            slot: 0,
-            cue: Some(Cue::Wind),
-            gain: 0.5,
-        });
+        q.send(air(0, Some(Cue::Wind), 0.5));
         for i in 0..VOICES {
             q.send(Command::Cue {
                 cue: Cue::Burst,
@@ -503,7 +482,57 @@ mod tests {
         m.render(&q, &mut out);
         assert!(m.playing() >= VOICES - 2, "{}", m.playing());
         assert!((m.voices[0].left - 0.9).abs() < 1e-6);
-        assert!(m.loops[0].cue == Some(Cue::Wind), "the loop stays");
+        assert_eq!(m.air_sounding(), 1, "the air's loop stays");
+    }
+
+    /// SOUND.md 3.3: an air one-shot is the first voice a cue takes, and takes none itself.
+    #[test]
+    fn the_air_s_one_shots_yield() {
+        let (mut m, q) = mixer(44_100);
+        for i in 0..VOICES - 1 {
+            q.send(Command::Cue {
+                cue: Cue::Burst,
+                left: 0.01 + i as f32 * 0.01,
+                right: 0.01 + i as f32 * 0.01,
+                pitch: 1.0,
+                id: 0,
+            });
+        }
+        // The last free voice: an air one-shot, louder than the quietest game voice.
+        q.send(Command::AirCue {
+            cue: Cue::Bell,
+            left: 0.2,
+            right: 0.2,
+            pitch: 1.0,
+        });
+        let mut out = vec![0.0_f32; 2 * 64];
+        m.render(&q, &mut out);
+        assert_eq!(m.playing(), VOICES);
+        let air = (0..VOICES).find(|&i| m.is_air(i)).expect("the bell sounds");
+        // Every voice busy: another air one-shot is not started...
+        q.send(Command::AirCue {
+            cue: Cue::Anvil,
+            left: 0.9,
+            right: 0.9,
+            pitch: 1.0,
+        });
+        m.render(&q, &mut out);
+        assert_eq!(m.voices[air].cue, Some(Cue::Bell));
+        // ...and a game cue takes the air's voice, not the quietest game voice.
+        q.send(Command::Cue {
+            cue: Cue::Hit,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        m.render(&q, &mut out);
+        assert_eq!(m.voices[air].cue, Some(Cue::Hit));
+        assert_eq!(
+            m.voices[0].cue,
+            Some(Cue::Burst),
+            "the quietest game voice stays"
+        );
     }
 
     #[test]
@@ -552,41 +581,32 @@ mod tests {
     }
 
     #[test]
-    fn a_loop_fades_in_and_out_and_a_loop_is_no_cue() {
+    fn a_loop_comes_in_and_goes_out_and_a_loop_is_no_cue() {
         let (mut m, q) = mixer(22_050);
-        q.send(Command::Cue {
-            cue: Cue::Wind,
-            left: 1.0,
-            right: 1.0,
-            pitch: 1.0,
-            id: 0,
-        });
+        for cue in [Cue::Wind, Cue::Leaves] {
+            q.send(Command::Cue {
+                cue,
+                left: 1.0,
+                right: 1.0,
+                pitch: 1.0,
+                id: 0,
+            });
+        }
         let mut out = vec![0.0_f32; 2 * 2205];
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0, "a loop cannot be cued");
-        q.send(Command::Loop {
-            slot: 1,
-            cue: Some(Cue::Drone),
-            gain: 1.0,
-        });
+        q.send(air(1, Some(Cue::Drone), 1.0));
         m.render(&q, &mut out);
-        let g = m.loop_gains()[1];
-        assert!((0.09..=0.11).contains(&g), "a tenth of a second in: {g}");
-        for _ in 0..10 {
-            m.render(&q, &mut out);
-        }
-        assert_eq!(m.loop_gains()[1], 1.0);
         assert!(rms(&out) > 0.05);
-        q.send(Command::Loop {
-            slot: 1,
-            cue: None,
-            gain: 0.0,
-        });
-        for _ in 0..11 {
-            m.render(&q, &mut out);
-        }
-        assert_eq!(m.loop_gains()[1], 0.0);
-        assert_eq!(m.loops[1].cue, None, "faded out: empty");
+        assert_eq!(m.air_sounding(), 1);
+        q.send(air(1, None, 0.0));
+        m.render(&q, &mut out);
+        assert_eq!(
+            m.air_sounding(),
+            0,
+            "gone out over its tenth of a second: empty"
+        );
+        m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
     }
 
@@ -827,16 +847,8 @@ mod tests {
     fn the_renderer_allocates_nothing_and_its_block_is_cheap() {
         let (mut m, q) = mixer(44_100);
         let mut out = vec![0.0_f32; 2 * 512];
-        q.send(Command::Loop {
-            slot: 0,
-            cue: Some(Cue::Murmur),
-            gain: 0.5,
-        });
-        q.send(Command::Loop {
-            slot: 1,
-            cue: Some(Cue::Wind),
-            gain: 0.5,
-        });
+        q.send(air(0, Some(Cue::Murmur), 0.5));
+        q.send(air(1, Some(Cue::Wind), 0.5));
         m.render(&q, &mut out);
         // (The sender may allocate when its queue grows; the renderer never, which the
         // allocator asserts for every block below.)

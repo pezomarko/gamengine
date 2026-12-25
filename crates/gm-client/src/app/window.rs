@@ -349,10 +349,12 @@ impl App {
     pub(super) fn switch_map(&mut self, bsp: Bsp, hash: u64) {
         self.rpg.forget_map();
         self.world.map_hash = hash;
-        // A map that says what its air is (SOUND.md 3) is believed over its name.
+        // A map that says what its air is (SOUND.md 3) is believed over its name; its fires
+        // and forges sound (3.3).
         if let Some(air) = ambience_of(&bsp) {
             self.sound.air_named(air);
         }
+        self.sound.air.place_map(&bsp);
         self.sound.music.map_loaded(&bsp);
         let mesh = world::build(&bsp, &self.world.palette);
         crate::marks::mark("zone_mesh");

@@ -15,11 +15,8 @@ use web_sys::{
     AudioScheduledSourceNode, GainNode, StereoPannerNode,
 };
 
-use super::mixer::{Command, LOOP_SLOTS, VOICES};
+use super::mixer::{Command, VOICES};
 use super::synth::Cue;
-
-/// A loop's fade, in seconds (the mixer's `LOOP_FADE_PER_SEC` is the same second).
-const FADE_SECS: f64 = 1.0;
 
 /// The rate a patch's buffer is made at and the speed it is played at for its own rate
 /// (SOUND.md 5): a browser makes buffers of 8,000 Hz and over only, so a patch of 5,512.5 Hz
@@ -58,13 +55,6 @@ impl Chain {
     }
 }
 
-/// One loop slot: its source, its gain, and which cue it plays.
-struct Slot {
-    cue: Cue,
-    source: AudioBufferSourceNode,
-    gain: GainNode,
-}
-
 /// The nodes, once the browser allows sound.
 struct Graph {
     context: AudioContext,
@@ -72,10 +62,6 @@ struct Graph {
     master: GainNode,
     analyser: AnalyserNode,
     chains: Vec<Chain>,
-    slots: [Option<Slot>; LOOP_SLOTS],
-    /// Loops on their way out (a second's fade), and when each will have stopped: a
-    /// `Quiet` stops them at once too.
-    fading: Vec<(Slot, f64)>,
 }
 
 pub struct Audio {
@@ -83,8 +69,6 @@ pub struct Audio {
     patches: Arc<Vec<Vec<f32>>>,
     graph: Option<Graph>,
     master: f32,
-    /// What was said before the graph existed (the air): applied when it is.
-    pending_air: [Option<(Cue, f32)>; LOOP_SLOTS],
     /// The loudest RMS the analyser saw, and when it was last read.
     loudest: f32,
     last_read: f64,
@@ -157,7 +141,6 @@ impl Audio {
             patches,
             graph: None,
             master: 1.0,
-            pending_air: [None; LOOP_SLOTS],
             loudest: 0.0,
             last_read: 0.0,
             scratch: vec![0.0; 1024],
@@ -177,12 +160,6 @@ impl Audio {
             if self.graph.is_some() {
                 // The patches are the browser's buffers now.
                 self.patches = Arc::new(Vec::new());
-                let pending = self.pending_air;
-                for (slot, air) in pending.iter().enumerate() {
-                    if let Some((cue, gain)) = air {
-                        self.play_loop(slot, Some(*cue), *gain);
-                    }
-                }
             }
         }
         let Some(g) = &self.graph else { return };
@@ -247,8 +224,6 @@ impl Audio {
             master,
             analyser,
             chains,
-            slots: [None, None],
-            fading: Vec::new(),
         })
     }
 
@@ -263,31 +238,16 @@ impl Audio {
                 }
                 true
             }
-            Command::Loop { slot, cue, gain } => {
-                let slot = slot as usize;
-                if slot >= LOOP_SLOTS {
-                    return true;
-                }
-                self.pending_air[slot] = cue.map(|c| (c, gain));
-                if self.graph.is_some() {
-                    self.play_loop(slot, cue, gain);
-                }
-                true
-            }
+            // (The browser's air voices are the next package's commit: until then a browser
+            // plays the air's one-shots and not its loops.)
+            Command::Air(_) => true,
             Command::Quiet => {
-                self.pending_air = [None; LOOP_SLOTS];
                 if let Some(g) = &mut self.graph {
                     for chain in g.chains.iter_mut() {
                         if let Some(s) = chain.source.take() {
                             let _ = AudioScheduledSourceNode::stop(&s);
                         }
                         chain.loud = 0.0;
-                    }
-                    let going = g.slots.iter_mut().filter_map(Option::take);
-                    for s in going.chain(g.fading.drain(..).map(|(s, _)| s)) {
-                        let _ = AudioScheduledSourceNode::stop(&s.source);
-                        let _ = s.source.disconnect();
-                        let _ = s.gain.disconnect();
                     }
                 }
                 true
@@ -315,6 +275,12 @@ impl Audio {
                 }
                 true
             }
+            Command::AirCue {
+                cue,
+                left,
+                right,
+                pitch,
+            } => self.play_cue(cue, left, right, pitch, 0),
             // (The browser's music is its own nodes: `music_web.rs`.)
             Command::Music(_) => true,
         }
@@ -383,53 +349,11 @@ impl Audio {
         true
     }
 
-    fn play_loop(&mut self, slot: usize, cue: Option<Cue>, gain: f32) {
-        let Some(g) = &mut self.graph else { return };
-        let now = g.context.current_time();
-        // The same loop stays, moved to its gain; another, or none, fades the old one out.
-        if let Some(s) = &g.slots[slot]
-            && Some(s.cue) == cue
-        {
-            move_param(&s.gain.gain(), now, gain, FADE_SECS);
-            return;
-        }
-        if let Some(old) = g.slots[slot].take() {
-            let stops = now + FADE_SECS + 0.1;
-            move_param(&old.gain.gain(), now, 0.0, FADE_SECS);
-            let _ = AudioScheduledSourceNode::stop_with_when(&old.source, stops);
-            let (source, node) = (old.source.clone(), old.gain.clone());
-            on_ended(&old.source, move || {
-                let _ = source.disconnect();
-                let _ = node.disconnect();
-            });
-            // Remembered until it has stopped, for a `Quiet` in the meantime.
-            g.fading.retain(|(_, by)| *by > now);
-            g.fading.push((old, stops));
-        }
-        let Some(cue) = cue else { return };
-        let Some(buffer) = g.buffers.get(cue as usize) else {
-            return;
-        };
-        let (Ok(source), Ok(node)) = (g.context.create_buffer_source(), g.context.create_gain())
-        else {
-            return;
-        };
-        source.set_buffer(Some(buffer));
-        source.set_loop(true);
-        source.playback_rate().set_value(buffer_rate(cue).1);
-        node.gain().set_value(0.0);
-        move_param(&node.gain(), now, gain, FADE_SECS);
-        if source.connect_with_audio_node(&node).is_err()
-            || node.connect_with_audio_node(&g.master).is_err()
-            || AudioScheduledSourceNode::start(&source).is_err()
-        {
-            return;
-        }
-        g.slots[slot] = Some(Slot {
-            cue,
-            source,
-            gain: node,
-        });
+    /// The chains free now: an air one-shot starts only while eight are (SOUND.md 3.3).
+    pub fn free_chains(&self) -> usize {
+        self.graph
+            .as_ref()
+            .map_or(0, |g| g.chains.iter().filter(|c| c.free()).count())
     }
 
     /// The context and the master once the browser plays: the music's nodes go into the

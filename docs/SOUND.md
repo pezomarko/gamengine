@@ -458,11 +458,10 @@ up to a band's interval apart from its strike.
   that many of it, the nearest, and a layer is a cue of its own, beside its line, chosen
   with its line and never heard without it (a line that takes the eighth place keeps it
   without its layer; since 2026-12-24, review RA1's M1).
-- **The air**: a loop per map, started at the zone's welcome and faded over a second at a
-  change: `wind` outdoors (the arena, the test room), `murmur` and `wind` together in the
-  town, `drone` in the dungeon. Which, the map says by its name until a map says it
-  itself: a `gm_ambience` key in its worldspawn is believed when present (`wind`,
-  `murmur`, `drone`, `none`, or two with a comma).
+- **The air** (3.3): the kinds of air of the place, made into one bed moved by a gust, and
+  the things that sound from where they stand, in sixteen air voices of the mixer's own; their
+  one-shots are cues that yield. Until 2026-12-25 it was a loop or two per map in two loop
+  slots, faded over a second at a change.
 - **A zone left** (`Sound::quiet`): every voice stops, the air stops, nothing is read
   across it; the next zone's first samples read no transition.
 
@@ -490,6 +489,65 @@ sound" box), on the settings page as a slider and a box, applied at once, saved 
 other settings are (CLIENT.md 8). A muted game still counts its cues (the report of 7
 says what *would* be heard).
 
+### 3.3 The air of a place (2026-12-25, the composer's AIR.md 9)
+
+`gm-client/src/sound/air.rs`, on the numbers of `gm-model/src/sound/air.rs`. Nothing of it is
+on the wire: the place is the map's, the gust is the client's clock, the things are the map's
+flames and forges.
+
+- **A kind of air** is a row of numbers: for each of the five bed loops (`wind`, `leaves`,
+  `murmur`, `drone`, `howl`: 2.2) that it uses, a gain (each ear's), a pitch and how deep the
+  gust moves it, in dB. There are eighteen (AIR.md 2): today's three names, `wind` (-28.4 LUFS
+  before the master, as v1's wind loop was), `murmur` (-30.4) and `drone` (-27.8), at the
+  levels of v1's loops; and `vale`, `plain`, `moor`, `stone`, `wood`, `marsh`, `coast`, `town`,
+  `market`, `orchard`, `court`, `hall`, `gorge`, `pit` and `pass`, from -42.2 LUFS (`hall`) to
+  -28.4 (`pass`), every one 2 dB or more under the music at its default volume (-26.2:
+  MUSIC.md 10) and none ever ducked by a fight's sound. A map names one, `none`, or several
+  with commas, each whole (`murmur,wind`: -26.3 LUFS, as v1's two loops measured).
+- **The bed**, once a frame, from the kinds and weights where the listener stands: for each
+  bed loop over the kinds `k` that use it with weight `w` and row `[g, p, s]`, its power
+  `P = sum w g^2`, its gain `sqrt(P)`, its pitch `exp(sum w g^2 ln p / P)` and its swing
+  `sum w g^2 s / P` (squares, so that a loop two kinds share holds its level through a crossing
+  and a loop only one has comes and goes by equal power). It plays in the voices its row lists
+  (`wind` and `howl` two, one mostly in each ear; `leaves` and `murmur` three, one in each ear
+  and one in the middle, 3 % apart in speed; `drone` one), each beginning its loop at its own
+  place.
+- **The gust**: one value `G(t)` between -1 and 1 for all the air, `t` the client's clock (the
+  frames' seconds since it started): for each of two waves (7.0 s at 0.65, 2.6 s at 0.35) a
+  value at every whole multiple of its period, FNV-1a over the multiple's number and the
+  wave's, eased from one to the next by half a cosine. It never comes round (six hours of it:
+  mean 0.000, spread 0.37, beyond 0.8 either way 1.5 % of the time; a test holds it). A bed
+  loop's gain is multiplied by `10^(s G(t - lag) / 20)` and its pitch by `2^(bend s G(t - lag))`:
+  the wind rises in pitch as it rises in level, the leaves answer 0.4 s after it, a crowd swells
+  3 s behind. v1's loops pumped instead, 10 to 16 dB on a wave that came round every 1.2 s.
+- **Things that sound from where they stand** (AIR.md 6): every `gm_flame` of size 1.5 or more
+  is a **fire** (its flutter, `leaves` at half speed, in an air voice; pops of `ember`, six a
+  second at random, pitched 0.6 to 1.5), every `gm_forge` a **forge** (`anvil` blows in bouts:
+  3 to 6 blows 0.55 to 0.8 s apart, then 4 to 14 s of nothing, each pitched within 3 %). A
+  thing's gain at `d` metres (3D, from the listener) is `reach / (reach + d)`, faded to nothing
+  over the last quarter of `8 reach` (a fire's reach 3 m, a forge's 10), and it lies between
+  the ears as a cue does (3.1). The loudest things take air voices while the bed leaves some
+  (one that holds voices counts 3 dB louder, so that two do not swap back and forth); a thing
+  that loses its voice goes out over the voice's line.
+- **One-shots that yield** (AIR.md 9.5): a thing's one-shot is a cue of the 32, marked as the
+  air's: started only while 8 voices are free (the mixer's count after its last block; a
+  browser's free chains), at most 2 in a frame and after the game's own cues; one due while
+  two have started waits for the next frame, one due while fewer than 8 are free is not heard.
+  The mixer takes the quietest air one-shot before any other voice, and an air one-shot never
+  takes a voice. A fight of sixteen bodies wants 21 voices at its 99th percentile (the
+  Sorceress kit's count), so the air's cues stop exactly when a fight is loud.
+- **A change of place** comes over the air voices' own line (0.1 s): at a welcome the map's
+  kinds come in, a zone left empties every air voice at once (`Quiet`), a voice let go is taken
+  again only once it has gone quiet.
+- **Muting the game mutes the air** (it is under the master); it has no setting of its own.
+
+Rejected (the composer's, AIR.md 13): a filter a voice (a pitch does what was needed); one
+voice a loop in each ear (each ear would hear one voice alone, 0.95 to 1.00 like itself); a
+gust of three slow sines (its longest wave came round every 11.3 s); the surf, a fire or a
+wheel as loops (a wave wants 8 s of loop; a fire's pops on a loop are a rhythm an ear learns in
+three turns). Not yet (AIR.md 10, the second half): a land's zones and their bands, water
+along an outline, the sea, the bells, the birds, `gm_sound`.
+
 ## 4. The native mixer
 
 `gm-client/src/sound/mixer.rs` and `device.rs`. `cpal` opens the default output device
@@ -505,8 +563,15 @@ scales what it measured to 512 frames. It renders from:
 - **Stealing**: a cue that finds no free voice takes the quietest, whose output at that
   instant the new voice carries on and lets die with a 0.5 ms time constant (every patch
   begins at nothing: the step would be a click).
-- **Loops** have two slots (the air can be two), each with a gain that moves toward its
-  target at 1 per second (the fade at a change of map); a slot faded to nothing is empty.
+- **Air voices** (since 2026-12-25, in place of v1's two loop slots: 3.3): sixteen, a fixed
+  array beside the 32 and never taken by a cue (`air.rs`). A voice holds a loop, a cursor, and
+  three values that move, its pitch and a gain for each ear; told a patch it does not hold, it
+  puts it there with its cursor at the told phase of its length, its gains at nothing and its
+  pitch at once; each value then moves to what was told in a straight line that arrives 0.1 s
+  later (a step a sample), a later word starting a new line from where it is; told nothing,
+  its gains go to nothing and it is empty. It reads its loop as the voices read patches: a step
+  of its patch's rate over the device's times its pitch (0.25 to 4), the straight line between
+  two neighbours, the last joined to the first. The frame tells a voice only what changed.
 - **The master**: the sum times the master gain, then a **soft clip**: as it is up to a
   knee of 0.7, past the knee bent toward 1 and never over it (a lone sound is not bent at
   all; a sum of thirty-two is not cut).
@@ -514,7 +579,7 @@ scales what it measured to 512 frames. It renders from:
   when a later beat may stop it (its line's `stop`, 2.1), and `Stop` fades that voice to
   nothing over 8 ms, a step an output sample, and ends it (a voice never stopped is mixed as
   before, to the bit); a stop of a name no voice has touches nothing (a test holds both).
-- **Commands** (`Cue`, `Stop`, `Loop`, `Master`, `Quiet`) travel from the frame thread in a
+- **Commands** (`Cue`, `Stop`, `Air`, `AirCue`, `Master`, `Quiet`, `Music`) travel from the frame thread in a
   `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64: if the
   frame thread holds the lock at that instant, the commands wait one block (never the
   callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
@@ -528,7 +593,7 @@ scales what it measured to 512 frames. It renders from:
 - **No device** (CI, a server, a headless run): the mixer exists and is rendered by nobody;
   cues are counted all the same, and `--sound-dump FILE` (7) renders it from the frame
   clock at 22,050 Hz into a WAV instead (at full gain, without the air: what the gate
-  measures).
+  measures; with `GM_DUMP_AIR=1` in its environment the air is in it too, for the ear).
 
 The callback measures itself (`Meter`: microseconds per block, the largest, the frames)
 and the report of 7 gives microseconds per 512 frames; the budget is in 8.
@@ -631,7 +696,15 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    WAV it begins on (CLIENT.md 9.1); a burst's table gives each picture's frame and sample,
    so a sound is traced to the frame that shows it without reading the WAV for onsets. The
    gate traces its own fight and renders the trace again through the mixer: it must be the
-   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4).
+   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4). Since
+   2026-12-25 the air has two lines of its own (3.3): `air`, a thing's one-shot (its patch,
+   pitch and gains, the thing, where it stands), and four times a second `air-at`, where the
+   listener stands (the kinds and their weights there in the patch's column, the yaw in the
+   pitch's, the air voices in use in the id's); a dump without the air (the gate's) has none,
+   and the trace of one that keeps it (`GM_DUMP_AIR=1`) is not rendered again (the air's
+   voices are not in it).
+   The report line has `air_cues=` (one-shots started), `air_held_back=` (not started for want
+   of free voices) and `air_voices_most=`.
 
 ## 8. Budgets (budgets.toml `[sound]`)
 
@@ -643,6 +716,7 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |
+| air voices, beside the 32 (since 2026-12-25) | 16 | 3.3, 4: the bed at most 11, things the rest |
 
 ## 9. Proposed numbers and open decisions
 

@@ -1526,6 +1526,9 @@ impl App {
         {
             self.sound.air_named(air);
         }
+        if same {
+            self.sound.air.place_map(&self.bsp);
+        }
         #[cfg(target_arch = "wasm32")]
         crate::web::tell_page("status", "");
         // The name becomes a file name or a URL: a zone does not choose paths.

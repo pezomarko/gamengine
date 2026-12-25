@@ -2,6 +2,7 @@
 //! draws, an ability's beats played as its sound set says (SOUND.md 2.1), a mixer of our own
 //! on the native device, the browser's own nodes in the browser.
 
+pub mod air;
 pub mod cues;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod device;
@@ -35,8 +36,6 @@ use synth::{CUES, Cue};
 pub const HEARING: f32 = 2048.0;
 /// The distance at which a cue is at half its gain.
 pub const REFERENCE: f32 = 256.0;
-/// The air's gain, under the master.
-const AIR_GAIN: f32 = 0.35;
 
 /// Where the cues are heard from: the camera.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -192,7 +191,8 @@ pub struct Sound {
     started: u32,
     volume: u8,
     muted: bool,
-    air: [Option<Cue>; 2],
+    /// The air of the place (SOUND.md 3.3: `air.rs`).
+    pub air: air::Air,
     /// The hash of every patch rendered, for the report (SOUND.md 2: both builds alike).
     patches_hash: u64,
     /// A dump renders the cues alone, at full gain: what the gate measures (SOUND.md 7).
@@ -255,7 +255,9 @@ impl Sound {
             started: 0,
             volume,
             muted,
-            air: [None, None],
+            // (A dump is of the cues: the gate reads silence between them. `GM_DUMP_AIR=1`
+            // keeps the air in it, for the ear: SOUND.md 7.)
+            air: air::Air::new(dumping && std::env::var_os("GM_DUMP_AIR").is_none()),
             patches_hash,
             dumping,
             saw: [0; 3],
@@ -435,6 +437,7 @@ impl Sound {
             #[cfg(target_arch = "wasm32")]
             let _ = cue;
         }
+        air::run(self, frame_dt, listener);
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
             self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
@@ -482,48 +485,15 @@ impl Sound {
         );
     }
 
-    /// The air of a map (SOUND.md 3), by its name until a map says it itself.
+    /// The air of a map (SOUND.md 3.3), by its name until a map says it itself.
     pub fn air(&mut self, map: &str) {
-        let name = map.rsplit('/').next().unwrap_or(map);
-        let name = name.strip_suffix(".bsp").unwrap_or(name);
-        let loops: [Option<Cue>; 2] = match name {
-            "town" => [Some(Cue::Murmur), Some(Cue::Wind)],
-            "dungeon" => [Some(Cue::Drone), None],
-            "" => [None, None],
-            _ => [Some(Cue::Wind), None],
-        };
-        self.set_air(loops);
+        self.air.by_name(map);
     }
 
-    /// The air as the map's worldspawn names it (`gm_ambience`): `wind`, `murmur`,
-    /// `drone`, `none`, or two of them with a comma.
+    /// The air as the map's worldspawn names it (`gm_ambience`): a kind of air, `none`, or
+    /// kinds with commas (today's `wind`, `murmur` and `drone` are kinds).
     pub fn air_named(&mut self, names: &str) {
-        let mut loops = [None, None];
-        for (slot, n) in names.split(',').map(str::trim).take(2).enumerate() {
-            loops[slot] = match n {
-                "wind" => Some(Cue::Wind),
-                "murmur" => Some(Cue::Murmur),
-                "drone" => Some(Cue::Drone),
-                _ => None,
-            };
-        }
-        self.set_air(loops);
-    }
-
-    fn set_air(&mut self, loops: [Option<Cue>; 2]) {
-        // (A dump is of the cues: the gate reads silence between them.)
-        let loops = if self.dumping { [None, None] } else { loops };
-        if loops == self.air {
-            return;
-        }
-        self.air = loops;
-        for (slot, cue) in loops.iter().enumerate() {
-            self.send(Command::Loop {
-                slot: slot as u8,
-                cue: *cue,
-                gain: AIR_GAIN,
-            });
-        }
+        self.air.named(names);
     }
 
     /// A zone left: every voice stops, the air fades, nothing is read from the next
@@ -531,7 +501,7 @@ impl Sound {
     pub fn quiet(&mut self) {
         self.scene.clear();
         self.music.quiet();
-        self.air = [None, None];
+        self.air.quiet();
         self.send(Command::Quiet);
         // (The trace says so: a voice sent before it and not yet rendered never sounds.)
         #[cfg(not(target_arch = "wasm32"))]
@@ -590,6 +560,7 @@ impl Sound {
             line.push_str(&format!(" block_us_mean={mean:.1} block_us_max={max}"));
         }
         line.push_str(&music::report());
+        line.push_str(&air::report());
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Device(d) = &self.out {
             line.push_str(&format!(
