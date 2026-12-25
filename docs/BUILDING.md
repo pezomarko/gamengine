@@ -1491,7 +1491,36 @@ trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,
 on_ground=1`: a headless body falls from its start until it stands), and
 `--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
 land is read once, about the start, as far as it is drawn: a body that walks further than
-that from where it started comes to the end of what is held.
+that from where it started meets the side of a tile that is not held, as a wall
+(WORLD.md 4).
+
+**In a zone (2026-12-25, WORLD.md 8).** A client that a zone on land welcomes opens that
+land by itself: the zone says the land's name (its directory's) and hash, and the client
+looks for a directory of that name under `--lands-dir` (by default `target/land` beside the
+build, where the line above builds the pair), as it looks for a map under `--maps-dir`.
+It holds the land whole and plays on it as on a map. One command starts both:
+
+```sh
+# a zone alone on the pair (127.0.0.1:24541), four bots that wander, and the client welcomed
+# outside the North Gate in the third person, muted (--sound lets it sound)
+scripts/dev/land.sh online
+scripts/dev/land.sh online --bots 12 --arrive-at great_square -- --size 1920x1080 --report
+# what it runs: the zone as its bots' check starts one, then the client on it
+target/release/gm-server --land target/land/pair --wild --arrive-at north_gate \
+  --listen 127.0.0.1:24541 --cert-out target/land/online/cert.der
+target/release/gm-client --connect 127.0.0.1:24541 --cert target/land/online/cert.der \
+  --lands-dir target/land --third-person
+```
+
+The zone and the bots end with the client. Where the checkout has the play stack on land
+(`scripts/dev/land-stack.sh`: a hub, a character found where it left), `land.sh online`
+starts that in the lone zone's place and the client goes in through its hub. A client
+whose land of that name is another build (another hash) is not let play on it: it reads
+that its copy is out of date, and the log names both hashes. `--land DIR` stays the
+offline walk and is refused together with `--connect` or `--hub`. On a stage's display
+(`scripts/dev/stage.sh run --slot S ... -- --connect ADDR --cert FILE`) a script walks the
+land with `towards X Y` (CLIENT.md 9.1); `--report` says the predicted body's place every
+second (`pos=X,Y,Z`), the corrections it got and the frame's times.
 
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
