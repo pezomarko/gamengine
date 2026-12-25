@@ -1,7 +1,8 @@
 use super::*;
 use crate::teach::{Attack, Cell, Facts, Guard, How};
+use gm_core::build::StageDef;
 use gm_core::vocab::{Guard as GuardVerb, Mode, Verb};
-use gm_net::control::MomentKind;
+use gm_net::control::{ARRIVAL, Doing, Journey, MomentKind, RITE};
 
 /// The healing kit's template, as the content names it (MODES.md 11.3).
 const KIT: &str = "kit";
@@ -9,8 +10,12 @@ const KIT: &str = "kit";
 const SIGHT: f32 = 800.0;
 /// A shrine this near is one to go to, in the engine's units (30 m): the room's own.
 const SHRINE_NEAR: f32 = 960.0;
-/// Blows were traded this lately: a fight is on.
+/// Blows were traded this lately, or one was swung at the body: a fight is on.
 const FIGHT_SECS: f32 = 4.0;
+/// A creature's blow under way this near, by one that faces the body, is meant for it: in
+/// the engine's units (8 m), and the cosine of the angle (60 degrees).
+const SWING_NEAR: f32 = 256.0;
+const SWING_FACES: f32 = 0.5;
 /// An effect with less than this left is gone before a sentence about it is read.
 const LASTING_MS: u32 = 3000;
 
@@ -18,9 +23,13 @@ const LASTING_MS: u32 = 3000;
 #[derive(Default)]
 struct Near {
     dummy: Option<(String, f32)>,
+    /// The nearest of any kind.
+    enemy: Option<(String, f32)>,
     /// How far one that fights is from seeing the body, and how many see it.
     foe: Option<f32>,
     foes: usize,
+    /// One that fights has a blow under way at the body.
+    swing: bool,
 }
 
 /// The bar's cell of this kind, when it is earned.
@@ -57,6 +66,42 @@ fn striking(c: &ClientState) -> bool {
         let ability = kit.abilities.get(script.ability as usize);
         ability.is_some_and(|a| a.steps.iter().any(blow))
     })
+}
+
+/// How far the nearest of the squad is who has lost a tenth of his health or more.
+fn wounded(o: &Online, c: &ClientState) -> Option<f32> {
+    let bodies = c.others_at(c.render_tick(0.0));
+    let hurt = bodies.iter().filter(|e| {
+        let mate = o.squad.iter().find(|m| m.id == e.id);
+        let part = mate
+            .zip(e.health)
+            .map(|(m, h)| h as f32 / m.max_health.max(1) as f32);
+        e.alive() && part.is_some_and(|part| part < 0.9)
+    });
+    hurt.map(|e| (e.pos - c.mover.mv.origin).length())
+        .min_by(f32::total_cmp)
+}
+
+/// The character has passed a stage that is a fight.
+fn fought(j: &Journey, pack: &ContentPack) -> bool {
+    let fight = |s: &StageDef| s.trial != ARRIVAL && s.trial != RITE;
+    pack.stages.iter().any(|s| fight(s) && j.has(&s.trial))
+}
+
+/// The cells it has passed one more stage with than the one that opened them.
+fn used_to(j: &Journey, pack: &ContentPack) -> u8 {
+    let stages = pack.stages.iter().enumerate();
+    stages.fold(0, |cells, (i, s)| {
+        let later = pack.stages[i + 1..].iter().any(|s| j.has(&s.trial));
+        cells | if later { s.opens } else { 0 }
+    })
+}
+
+/// The body's kit has a dash the jump's key would dodge with, ready or not.
+fn dashes(kit: &gm_core::build::Kit) -> bool {
+    let slots = kit.actives.iter().flatten();
+    let mut skills = slots.filter_map(|slot| kit.abilities.get(*slot as usize));
+    skills.any(keys::dodges)
 }
 
 fn guard(c: &ClientState, cells: &[HotbarCell]) -> Option<Guard> {
@@ -96,9 +141,18 @@ impl App {
             let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
                 continue;
             };
-            let far = (e.pos - c.mover.mv.origin).length();
+            let way = c.mover.mv.origin - e.pos;
+            let far = way.length();
             match pack.creatures.get(*def as usize) {
                 Some(d) if e.alive() && !d.npc && far <= SIGHT => {
+                    if near.enemy.as_ref().is_none_or(|(_, was)| far < *was) {
+                        near.enemy = Some((whom(o, e.id), far));
+                    }
+                    if !d.still {
+                        let (sin, cos) = e.yaw.to_radians().sin_cos();
+                        let faces = way.x * cos + way.y * sin >= SWING_FACES * far;
+                        near.swing |= e.acting != 0 && far <= SWING_NEAR && faces;
+                    }
                     if !d.still && (d.sight > 0.0 || teacher == Some(e.id)) {
                         let unseen = far - d.sight;
                         near.foes += usize::from(unseen <= 0.0);
@@ -113,15 +167,25 @@ impl App {
         near
     }
 
-    /// The own body trades blows with a creature that fights, or with somebody.
-    fn in_a_fight(o: &Online, pack: &ContentPack) -> bool {
+    /// A fight is on: blows were traded with a creature that fights, or with somebody, or one
+    /// was swung at the body, a moment ago; an encounter the body is in goes on; its squad
+    /// fights. (Until 2026-12-25 the blows traded alone were it, and in the pause of one the
+    /// lesson about the build came up under a mace.)
+    fn in_a_fight(&self, o: &Online, pack: &ContentPack, now: f32) -> bool {
         let still = |id: &u32| {
             matches!(o.kinds.get(id), Some(BodyKind::Creature { def })
                 if pack.creatures.get(*def as usize).is_some_and(|d| d.still))
         };
-        o.hud
+        let traded = o
+            .hud
             .fought
-            .is_some_and(|(id, at)| !still(&id) && at.elapsed().as_secs_f32() < FIGHT_SECS)
+            .is_some_and(|(id, at)| !still(&id) && at.elapsed().as_secs_f32() < FIGHT_SECS);
+        let moments = &self.screens.moments;
+        let swung = moments
+            .since_swung(now)
+            .is_some_and(|secs| secs < FIGHT_SECS);
+        let doing = |m: &gm_net::control::SquadEntry| matches!(m.doing, Doing::Fight(_));
+        traded || swung || moments.fight_on() || o.squad.iter().any(doing)
     }
 
     /// What the lessons are judged by this frame; `open`: their lane is drawn.
@@ -130,33 +194,42 @@ impl App {
         let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let cells = shown_cells(o);
         let near = Self::creatures_near(o, c, pack);
+        let time = self.clock.started.elapsed().as_secs_f32();
         // (Who has had the way to a stage shown knows what the tracker is: `way_to`.)
-        let shown = o.hud.way_to.is_some();
-        let goal = (!shown).then(|| way_now(o, &self.hud_kept.marks)).flatten();
+        let way = o.hud.way_to.is_some();
+        let goal = (!way).then(|| way_now(o, &self.hud_kept.marks)).flatten();
         let style = c.sheet.kit.mode;
+        let picked = self.rpg.target.filter(|_| style == Mode::Rpg);
         let part = |now: f32, whole: f32| (now / whole.max(1.0)).clamp(0.0, 1.0);
         let d = &c.sheet.derived;
         let journey = o.hud.journey.as_ref();
-        let struck = |j: &gm_net::control::Journey| j.has(gm_net::control::ARRIVAL);
+        let struck = |j: &Journey| j.has(ARRIVAL);
         let fingers = self.pointer.fingers.seen;
         Some(Facts {
-            time: self.clock.started.elapsed().as_secs_f32(),
+            time,
             style,
             platform: self.hands().platform,
             open,
             banner: self.screens.notices.announcing(),
             alive: c.own_alive,
             held: fingers || style == Mode::Rpg || self.pointer.grabbed,
-            view: (self.sim.yaw, self.sim.pitch),
             at: c.mover.mv.origin,
+            touched: !self.input.keys.is_empty()
+                || !self.input.mouse.is_empty()
+                || self.pointer.fingers.down(),
+            dash: style == Mode::Action && dashes(&c.sheet.kit),
             known: journey.is_some(),
             struck: o.hud.struck || journey.is_some_and(struck),
+            fought: journey.is_some_and(|j| fought(j, pack)),
+            used_to: journey.map_or(0, |j| used_to(j, pack)),
             attack: attack(c),
             striking: striking(c),
             dummy: near.dummy,
+            enemy: near.enemy,
             foe: near.foe,
             foes: near.foes,
-            fighting: Self::in_a_fight(o, pack),
+            swing: near.swing,
+            fighting: near.swing || self.in_a_fight(o, pack, time),
             health: part(c.own_health.max(0) as f32, d.health as f32),
             stamina: part(c.mover.stamina, d.stamina),
             mana: part(c.mover.focus, d.focus),
@@ -171,21 +244,28 @@ impl App {
                 .and_then(|kit| cell(o, std::slice::from_ref(kit), "item")),
             seated: c.mover.seated(),
             reloading: c.mover.reloading(c.tick),
-            target: self.rpg.target.filter(|_| style == Mode::Rpg),
+            target: picked,
+            friend: picked.is_some_and(|id| side_of(o, id, 0) == BodySide::Friend),
+            wounded: wounded(o, c),
             harm: harm(c),
             shrine: self
                 .shrines
                 .iter()
                 .any(|at| (*at - c.mover.mv.origin).length() <= SHRINE_NEAR),
-            squad: o.squad.len(),
+            way,
             goal: goal.and_then(|(_, far)| far),
             opened: journey.is_some_and(|j| {
                 let opened = |s: &gm_core::build::StageDef| s.opens != 0 && j.has(&s.trial);
                 pack.stages.iter().any(opened)
             }),
             unbound: journey.is_some_and(|j| !j.bound),
-            sheet: self.screens.character_page.is_some(),
+            sheet: self
+                .screens
+                .character_page
+                .as_ref()
+                .is_some_and(|page| page.tab == Tab::Me),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
+            journey: self.screens.journey.is_some(),
         })
     }
 
@@ -193,9 +273,21 @@ impl App {
     /// own guard, the own blow's "Weak!". Heard here and not where a hit is shown: that
     /// waits for the picture of the blow, which no lesson needs.
     pub(super) fn lessons_heard(&mut self, msg: &FromZone) {
-        let me = self.online.as_ref().and_then(|o| o.client.as_ref());
-        let Some(me) = me.map(|c| c.my_id) else {
+        let Some(o) = &self.online else { return };
+        let Some(me) = o.client.as_ref().map(|c| c.my_id) else {
             return;
+        };
+        let enemy = |id: u32| side_of(o, id, 0) != BodySide::Friend;
+        // (Whom a blow of his wounded that he did not mean to: friendly fire is always on,
+        // VOCABULARY.md 8, and the number over a friend is an enemy's.)
+        let own = match *msg {
+            FromZone::Hit {
+                attacker,
+                target,
+                amount: 1..,
+                ..
+            } if attacker == me && target != me && !enemy(target) => Some(whom(o, target)),
+            _ => None,
         };
         let lessons = &mut self.screens.lessons;
         match *msg {
@@ -212,11 +304,20 @@ impl App {
             }
             FromZone::Hit {
                 attacker,
+                target,
                 amount: 1..,
-                matchup: Some(strong),
+                matchup,
                 ..
-            } if attacker == me => lessons.tagged(strong),
+            } if attacker == me && enemy(target) => {
+                lessons.landed();
+                if let Some(strong) = matchup {
+                    lessons.tagged(strong);
+                }
+            }
             _ => {}
+        }
+        if let Some(name) = own {
+            lessons.struck_own(name);
         }
     }
 
@@ -227,14 +328,24 @@ impl App {
             return;
         }
         let who = self.opts.name.as_str();
-        if !self.screens.lessons.wants(who, &self.settings.taught) {
+        if !self
+            .screens
+            .lessons
+            .wants(who, self.style(), &self.settings.taught)
+        {
             return;
         }
         let Some(facts) = self.lesson_facts(open) else {
             return;
         };
+        if facts.swing {
+            self.screens.moments.swung(facts.time);
+        }
         let (lessons, notices) = (&mut self.screens.lessons, &mut self.screens.notices);
         lessons.frame(who, &facts, &mut self.settings.taught, notices);
+        if open && facts.alive {
+            self.meet_squad();
+        }
     }
 
     /// Whether the chat's plate gives way to the lesson that is up: a low frame has no

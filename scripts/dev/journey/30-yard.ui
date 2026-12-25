@@ -48,7 +48,7 @@ expect #hud.tracker says "The Yard"
 
 # The lessons go on (CLIENT.md 4.10): the blow was the last one's end; the body's own skill
 # is the next, then where to read what comes after.
-step the lesson of the body's skill
+step the lesson of the body skill
 expect #notice.teach says "your body skill"
 wait frames 3
 shot 34b-lesson-skill

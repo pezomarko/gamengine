@@ -1060,60 +1060,113 @@ matters, one at a time, in the teaching lane (4.7), and never again for that cha
 (START.md 7.3). There is no tutorial mode, no window and no stop: a lesson is a strip of
 paper over the hotbar, and the game goes on under it.
 
-`teach.rs` is a table, `LESSONS`: a row a lesson, with what makes it due, what ends it and its
-rows of the words table (`[teach.*]`; a row for each style and for a finger where the hands
-differ). The first that is due is shown. What they are judged by is `Facts`, read from the
-client's state each frame (`app/lessons.rs`): kinds of things (a creature that only stands,
-one that fights and how far it sees), the bar's cells, the pools, the journey. **Nothing
-names a place of a map**, and a test holds the rows to it: a new town is taught by the same
-table.
+`teach.rs` is a table, `LESSONS`: a row a lesson, with its kind, what makes it due, what ends
+it and its rows of the words table (`[teach.*]`; a row for each style and for a finger where
+the hands differ). What they are judged by is `Facts`, read from the client's state each frame
+(`app/lessons.rs`): kinds of things (a creature that only stands, one that fights and how far
+it sees), the bar's cells, the pools, the journey. **Nothing names a place of a map**, and a
+test holds the rows to it: a new town is taught by the same table.
 
-| Lesson | Due | Ends | Says (Action, a keyboard) |
-|---|---|---|---|
-| `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `LMB` (left mouse button) to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `LMB` again.) |
-| `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body skill. Use it up close. |
-| `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
-| `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
-| `guard` (urgent) | one that fights would see the body two metres nearer | a blow blocked, or the guard held 2 s; a parry, where the guard is one; read, with no guard | Hold `X` to guard, or step out of the red shape before the blow lands. / Tap `X` to guard just before the blow lands ... |
-| `kit` (urgent) | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
-| `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `RMB` to try Shield Bash, your second move. Use it up close. |
-| `build` | a stage that opened something was passed, unbound, calm | my character's window was opened | You are unbound: until the Rite, `C` changes your points and elements. |
-| `rest` | calm, health under 75% or mana under 40% | sat down | `Z` to sit down. Stay seated, and health and mana come back. |
-| `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
-| `harm` | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
-| `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
-| `squad` | companions follow, calm | read | Your squad follows you. They wait for your first blow, then fight beside you. (COMPANIONS.md: in a room its commander has not passed, which the first one is.) |
-| `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight see the body | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
-| `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
+**Which one is up** (2026-12-25; the first that was due in a newcomer's order until then, and
+the lessons he needed first came last). A lesson has a moment, and **of those whose moment is
+now, the one whose moment passes soonest is said**; the table stands in that order: what cannot
+wait, what the hands need for anything at all, what a fight brings with it and takes away
+again, what is as true in a minute.
 
-- **Who does the thing before being told is not told.**
+| Lesson | Kind | Due | The act that ends it | Says (Action, a keyboard) |
+|---|---|---|---|---|
+| `kit` (urgent) | fight | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
+| `guard` (urgent, the hands') | fight | a creature near swings at the body, or a fight beside one that sees it | a blow taken on the guard; a parry that turned one; read, with no guard | Hold `X` to guard, or step out of the red shape before the blow lands. / Tap `X` to guard just before the blow lands, ... |
+| `look` (the hands') | fight | the first frame | a hand turned the view 8° (the view turns by itself as well: to another style's height, to whoever taunts); in Classic a drag of 24 dots or any turn of the wheel, whatever the camera could do with it | Move the mouse to look around. (Fingers: Drag on the right half of the screen to look around.) |
+| `move` (the hands') | fight | the first frame | walked 3 m | `W A S D` to walk. `Space` to jump. (to dash, for the body with Dash. Fingers: Drag on the left half of the screen to walk.) |
+| `attack` (the hands') | fight | a creature that only stands within 25 m, else the nearest enemy | the own hand landed a blow in this style | Walk up to a training dummy. `LMB` (left mouse button) to attack it. (Aim at it, for what shoots; the scope, for a gun that has one and an aim over 8 m off; after a blow that met only the air: That missed. Go right up to a training dummy, then `LMB` again. Classic: Click a training dummy to pick it. Each click after that is a blow.; with somebody picked: Click it again: you walk up and strike. Every click is one blow.) |
+| `own_side`, `own_side_again` | fight | a blow of his wounded one of his own; the second, the third such blow of one fight | read | That was Mender. Your blows wound your own side. |
+| `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
+| `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
+| `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
+| `harm` | fight | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
+| `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
+| `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |
+| `rest` | peace | health under 85%, nobody near who fights | sat down; a bandage used while it stands | You are hurt. `Z` to sit until it heals, or `F` for a Bandage. |
+| `mana` | peace | under 60% | sat down; read | The blue bar is mana (MP). `Z` to sit down: it fills only then. |
+| `objective` | peace | a goal over 8 m off has stood 3 s since the first blow, and he has not gone toward it | came 6 m nearer to it, or had the way shown on the journey's map; read; at the goal | What to do next is at the top right. The gold marker shows where. |
+| `build` | peace | a stage that opened something was passed, unbound, he stands | my character's window was open on the build | You are unbound: until the Rite, `C` changes your points and elements. |
+| `journey_map` | peace | the same, once `J` opens the map | the map was open | `J` opens your journey: every stage and what it gives. |
+
+- **What is done is done**: every frame every lesson's act is looked for, before its moment,
+  behind a window, while another lesson stands, and it is struck off; no other act ends it. The
+  journey's map opened by its button is the map opened. (A test does every act early, and every
+  act but its own.)
+- **In a fight only what is about it is said** (`Kind`). A fight is (`App::in_a_fight`): blows
+  traded with somebody who fights, or one swung at the body, in the last four seconds; an
+  encounter the body is in that goes on; a squad that fights. One of the other kind that stands
+  when a fight begins steps back at once, whatever it had been up for, and is there again after
+  it. (Until 2026-12-25 only the blows of the last four seconds were a fight: in the pause of
+  one the build's lesson came up under a mace.)
+- **The hands' own** (`look`, `move`, `attack`, `guard`) are had for each control style by
+  itself (the marks `look.action`, `look.classic`, `look.first`): who changes his style is
+  taught the new one from its first step, once, and what stood for the old one goes.
 - "Read" is ten seconds of the strip on the screen, with nothing to do. Every lesson leaves
-  after twenty (`TEACH_SECS`), done or not, and is had. Neither clock runs while nobody touches anything
-  for five seconds, or while a window or a card covers the lane.
+  after twenty (`TEACH_SECS`). The clocks run from the player's first touch on; they stand
+  while a window or a card covers the lane, and when nothing was touched for a minute. (Five
+  seconds until 2026-12-25: who reads touches nothing, so the strip stayed until he turned the
+  camera, and nothing else was said behind it.)
 - **The walk and the first blow are not had by their twenty seconds**: they come back fifteen
-  seconds later until they are done. Filmed as a newcomer plays it (a frame a second, the
-  same day): he walks to three metres from the dummy, where the tracker says "Here", strikes
-  the air, and the only sentence with the key was gone for good after twenty seconds.
-- Calm is a second without a fight and without a banner: a lesson that waited for it flashed
-  up for a frame between two blows.
+  seconds later until they are done; the guard twice more, and never by a guard that was up
+  and turned nothing. Filmed as a newcomer plays it (a frame a second, 2026-12-24): he walks to
+  three metres from the dummy, where the tracker says "Here", strikes the air, and the only
+  sentence with the key was gone for good after twenty seconds.
+- Peace is a second without a fight; one that is neither urgent nor the hands' waits for a
+  second without a banner too: a lesson that did not flashed up between two blows, and the
+  body skill's stood under "Your first blow".
 - A lesson is up a second at least, and a second passes between two. One whose moment goes
   before it was up five seconds comes back with the next such moment.
-- The urgent two take the lane from the others (a blow is coming), the bandage from the guard;
-  so the guard's is over with its fight (nobody sees the body, no blow for four seconds): it
-  had hidden the second move's from a Sorceress who stood still beside the beaten master.
-- **What each character has had** is the settings' `taught` (8), by the character's name,
+- The urgent two take the lane from the others, the bandage from the guard; the guard's is
+  over with its fight: it had hidden the second move's from a Sorceress who stood still beside
+  the beaten master.
+- **What the stages prove is not taught again** (2026-12-25: a character of nineteen minutes,
+  logged in from another machine, beat the master and was told to move the mouse). As a
+  character comes in, the journey the zone sends (the hub's word, the same everywhere) is
+  held against the table: a first blow landed proves `look`, `move` and `attack`; a stage that
+  is a fight proves `guard`, `body_skill` and `objective` too; a cell on the bar while one more
+  stage was passed proves that cell's; a stage of the dungeon passed, the squad's card. It is
+  proved for the style the character has now, unless this machine knows another style of his:
+  the hub knows no other, and one taken here is new to him. The first lesson waits up to three
+  seconds for that word. Everything else (the bars, the number's word, the build, the journey's
+  map) no stage proves: it is said once on each machine. Rejected: the marks on the hub, for
+  that remainder alone.
+- **What each character has had here** is the settings' `taught` (8), by the character's name,
   thirty characters, in the browser's store too; a server that began again is noticed (the
-  journey says no blow was ever landed, the marks say otherwise) and the marks of that name
+  journey says no blow was ever landed, the marks have the attack's) and the marks of that name
   are dropped. A client that plays by itself (a script without the hub, `--autopilot`) has
   no lessons.
 - A sentence draws a key as the bar does, `LMB` (`words::cap`; WORDS.md 2.14). It said "Left
   click" until 2026-12-25: one key, two names.
 
+**The squad's card** (`cards/squad.rs`, 2026-12-25; a sentence of the strip until then, which
+told a player nothing he asked: who are they, do I pay them, can I lose them, are they
+players). The first time a character stands somewhere with companions the zone lends it, in
+peace and with the place's name read: the three by face, name and role, what each does
+(`companion.*.line`), and four sentences (one of them that his blows wound them too). Once a character (the mark `squad`); one who left
+with the card up meets it again. It says that they cost nothing, and not "until the Rite": the
+door lends them to the bound as well (COMPANIONS.md 3.2). Whom a player hired he knows. A
+script that walks into the dungeon with a new character answers it (`wait screen squad`, `key
+Enter`) or has the mark.
+
+**A locked cell's key says where it is earned** (`Notices::answer_press`, 2026-12-25; nothing
+happened at all until then): "Illusion Slash is earned at the Gate.", two and a half seconds
+on a dark plate in the lesson's place, for a key, a mouse button and a finger, one press one
+line: the next press's takes its place, and the lesson behind it waits with its clock. The
+press goes no further (in Classic it had armed a cast that the next click could not do).
+Rejected: a toast, which hangs at the frame's edge and is not drawn on a phone.
+
 Rejected: the guard's lesson in one sentence for all ("Hold X to guard" is true of a shield
 and a focus alone: every other weapon a body begins with parries, a tap of 150 ms); a lesson
 that repeats the tracker on the way to the next zone, the unlock's banner or the prompt at a
-thing; a lesson's line in the chat log; the marks on the hub (START.md 7.3: the client's).
+thing; a lesson's line in the chat log; the marks on the hub (START.md 7.3: the client's); a
+score for each lesson in place of the order of the table (nobody could say beforehand which
+comes); a creature that sees the body as a fight (the Yard's masters see everyone who walks by).
 An outside review of the table (Gemini 3.1 Pro, 2026-12-24, ten findings) gave the bandage
 its place before the guard, the end of `cleanse` by the thing done, `stamina` and `mana` that
 stay readable while the bar fills, and three sentences; not taken: a rest lesson for one who
@@ -1266,7 +1319,7 @@ client itself:
 | `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
-| `taught` | the lessons each character has had (4.10): `Ana: look move; Brann: look` |
+| `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 
 No password, no session. A value is a text in double quotes (`\"` and `\\` inside), in
 single quotes, or a bare word, and may be followed by a `#` comment. A line whose key this

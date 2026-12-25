@@ -206,6 +206,10 @@ source = "The next blow of a chain. Press the attack again."
 [cellstate]
 locked = "Locked"
 locked_at = "Earned at {stage}"
+# A press of a locked cell's key says it, on a line over the bar (2026-12-25).
+locked_press = "{ability} is earned at {stage}."
+locked_signature = "Your signature is earned at {stage}."
+locked_now = "You have not earned that yet."
 ready = "Ready"
 cooling = "{secs}"
 no_stamina = "Not enough stamina"
@@ -1968,33 +1972,39 @@ chat = "{k.chat} Chat"
 text = "Move the mouse to look around."
 text_free = "Click once, then move the mouse to look around."
 text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
-text_touch = "Drag on the right side of the screen to look around."
+text_touch = "Drag on the right half of the screen to look around."
 text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
+# (text_dash: a body with Dash dashes on the same key, while it is ready.)
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
+text_dash = "{k.move} to walk. {k.jump} to dash."
 text_classic = "Click where you want to go, or hold {k.move} to walk."
-text_touch = "Drag on the left side of the screen to walk."
+text_touch = "Drag on the left half of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
 # One strikes with a weapon that has to be close, shoots with one that aims, and looks
 # through the scope of a gun that has one (without it a musket spreads wide). text_missed:
-# a blow was struck and met nobody.
+# a blow was struck and met nobody. In the Classic style the first click picks, and every
+# click after it is one blow, the walk up to it with it (MODES.md 5.2, 5.3): text_picked is
+# for one who has picked somebody.
 [teach.attack]
 text = "Walk up to {a}. {k.attack} (left mouse button) to attack it."
 text_classic = "Click {a} to pick it. Each click after that is a blow."
+text_picked = "Click it again: you walk up and strike. Every click is one blow."
 text_missed = "That missed. Go right up to {a}, then {k.attack} again."
-text_touch = "Walk up to {a}, then tap the right side to attack."
-text_missed_touch = "That missed. Go right up to {a}, then tap the right side."
+text_touch = "Walk up to {a}, then tap the right half to attack."
+text_missed_touch = "That missed. Go right up to {a}, then tap the right half."
 text_touch_classic = "Tap {a} to pick it. Each tap after that is a blow."
+text_touch_picked = "Tap it again: you walk up and strike. Every tap is one blow."
 
 [teach.shoot]
 text = "Aim at {a}. {k.attack} (left mouse button) to shoot it."
-text_touch = "Aim at {a}, then tap the right side to shoot."
+text_touch = "Aim at {a}, then tap the right half to shoot."
 
 [teach.scope]
 text = "{k.scope} (right button) for the scope, then {k.attack} (left) to shoot {a}."
-text_touch = "The round button by Jump is the scope. Tap the right side to shoot."
+text_touch = "The round button by Jump is the scope. Tap the right half to shoot."
 
 [teach.body_skill]
 text = "{k.cell} to try {body_skill}, your body skill."
@@ -2010,6 +2020,20 @@ click = "Then click an enemy."
 click_anywhere = "Then click the ground."
 tap = "Then tap an enemy."
 tap_anywhere = "Then tap the ground."
+# (By what the ability does in the content, teach.rs `How`: all round, on oneself, a charm
+# thrown to one friend, a thing set on the ground for the own side. In the Classic style
+# what is picked decides: `pick_*` with an enemy picked, for he would be healed.)
+round = "It works all round you."
+own = "It works on you alone."
+friend = "Aim it at the one to heal."
+friend_click = "Then click the one to heal."
+friend_tap = "Then tap the one to heal."
+side = "Aim it at your side."
+side_click = "Then click where your side stands."
+side_tap = "Then tap where your side stands."
+picked = "It goes to the one you picked."
+pick_click = "First click one of your side."
+pick_tap = "First tap one of your side."
 
 [teach.reload]
 text = "The gun reloads itself after its last shot. Keep your distance while it does."
@@ -2021,6 +2045,11 @@ text = "What to do next is at the top right. The gold marker shows where."
 [teach.weak]
 text = "\"Weak!\": your element hurts this enemy more. The icons at the top say which."
 text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
+
+# (Friendly fire is always on, VOCABULARY.md 8, and the number over a friend looks like an
+# enemy's. {who}: whom the blow wounded, a companion's or a player's name.)
+[teach.own_side]
+text = "That was {who}. Your blows wound your own side."
 
 # ---------- a fight ----------
 [teach.guard]
@@ -2038,9 +2067,13 @@ text = "You have no guard. Step back when an enemy raises a weapon."
 text = "You are hurt. {k.item} to use a {item}. It gives health (HP) back."
 text_touch = "You are hurt. Tap {item} on the bar to get health (HP) back."
 
+# (Said out of a fight, hurt: health does not come back by itself. text_kit: with one on
+# the bar.)
 [teach.rest]
-text = "{k.sit} to sit down. Stay seated, and health and mana come back."
-text_touch = "Tap Sit and stay seated. Health and mana come back."
+text = "You are hurt. {k.sit} to sit: health comes back while you stay seated."
+text_kit = "You are hurt. {k.sit} to sit until it heals, or {k.item} for a {item}."
+text_touch = "You are hurt. Tap Sit: health comes back while you stay seated."
+text_touch_kit = "You are hurt. Tap Sit and stay seated, or tap {item} on the bar."
 
 [teach.stamina]
 text = "The yellow bar is stamina (ST). It fills again when you pause."
@@ -2072,9 +2105,6 @@ text_touch = "Tap {weapon_skill} on the bar: your weapon skill."
 [teach.signature]
 text = "{k.cell} to try {signature}, your signature."
 text_touch = "Tap {signature} on the bar: your signature."
-
-[teach.squad]
-text = "Your squad follows you. They wait for your first blow, then fight beside you."
 
 [teach.build]
 text = "You are unbound: until the Rite, {k.build} changes your points and elements."
@@ -2291,6 +2321,20 @@ town_altar = "The altar in the Town will do as well."   # first, to one who fell
 # Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard,
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
+
+# ---------- the squad's card: who is lent at the Dungeon's door (2026-12-25) ----------
+# Once a character, at his first coming in with them: the three by face and name, what each
+# does (companion.*.line), then what a newcomer asks: who sent them, what they cost, whether
+# they are players, and whether they can be lost. (Never "until the Rite": the door lends them
+# to the bound as well.)
+[squadcard]
+over = "Lent to you at the door"
+title = "Your squad"
+who = "They are of the garrison, not players. They cost you nothing."
+waits = "They follow you, and wait for your first blow in every new room."
+mind = "Mind your swing: your blows wound them too."
+falls = "One who falls stands up again after the fight."
+go = "Lead them in"
 
 # ---------- the Rite card: the commit (INTENT 3.2) ----------
 # One card, three parts: what you are binding, what wakes, what it costs you. The confirmation is

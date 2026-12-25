@@ -819,8 +819,11 @@ looks and the text for behaviour.
   reset") are not shown at all (UX-19, CA-14).
 - **Lessons come in context**: the first time something matters, one sentence with its key, one at
   a time, then never again. What was seen is remembered by the client, and so are the death card's
-  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-one lessons, each due by a
-  kind of thing and never by a place of a map, each ended by the thing done.
+  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-two lessons and the squad's
+  card, each due by a kind of thing and never by a place of a map, each ended by the thing done,
+  whenever it was done. Since 2026-12-25 the one whose moment passes soonest is said, nothing
+  that is not about a fight is said in one, each control style is taught once, and what a
+  character's stages prove is not taught again on another machine.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
 
