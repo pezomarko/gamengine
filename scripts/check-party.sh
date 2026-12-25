@@ -110,7 +110,7 @@ started() { # pid, name, log
 # Wait (so many seconds) until a log shows a line, while the program that writes it lives.
 shown() { # log, text, pid, seconds
   for _ in $(seq 1 $(( ${4:-30} * 10 ))); do
-    if plain "$1" 2>/dev/null | /usr/bin/grep -aqF "$2"; then return 0; fi
+    if /usr/bin/grep -aqF "$2" < <(plain "$1" 2>/dev/null); then return 0; fi
     kill -0 "$3" 2>/dev/null || return 1
     sleep 0.1
   done
@@ -280,7 +280,7 @@ else
   # The other stays away: the hub's sweep takes it out of the party, and one is no party.
   # (Whoever of the two the hub has leading by now.)
   if { shown "$tmp/bojan.log" " party name=Bojan party=Ana,Bojan" $bojan_pid 15 \
-       || plain "$tmp/bojan.log" | /usr/bin/grep -aqF " party name=Bojan party=Bojan,Ana"; } \
+       || /usr/bin/grep -aqF " party name=Bojan party=Bojan,Ana" < <(plain "$tmp/bojan.log"); } \
      && shown "$tmp/bojan.log" "The party is no more." $bojan_pid $((AWAY + 25)); then
     ok "somebody who stays away is let go of: the one who is left is in no party"
   else

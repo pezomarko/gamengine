@@ -12,7 +12,7 @@ use gm_core::vocab::{EntityId, Status};
 use crate::companion::Order;
 use crate::fighter::{Engage, Fighter};
 use crate::kit::{KitPlan, Role, Use};
-use crate::nav::NavGrid;
+use crate::nav::Nav;
 use crate::sense::{Body, Senses};
 
 /// How long the stance is held for one round of orders, when in it the first order is sent,
@@ -49,6 +49,11 @@ const WELL: f32 = 0.8;
 /// than `REST_MAX_MS`.
 const REST_MIN_MS: u32 = 15_000;
 const REST_MAX_MS: u32 = 60_000;
+/// One that was put somewhere else between two frames, this far off, fell and rose again.
+const RISEN: f32 = 512.0;
+/// After a lost try it goes in again when its squad stands within this of it, all of it, and
+/// everybody is well.
+const TOGETHER: f32 = 500.0;
 /// A shrine this near a post is that room's: who took part in the fight washes there once it
 /// is won (START.md 5: the Antechamber's lesson), standing this near it, and gives the walk
 /// up after this long. (The way in is 92 units wide: one body that stands in it shuts it.)
@@ -99,7 +104,7 @@ enum Phase {
 
 /// The creature posts of a map as a raider's objectives: one per encounter (the middle of
 /// its posts), in the order a walk from `from` reaches them.
-pub fn objectives(nav: &NavGrid, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Vec3> {
+pub fn objectives(nav: &dyn Nav, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Vec3> {
     let mut groups: Vec<(&str, Vec3, f32)> = Vec::new();
     for (encounter, at) in posts {
         match groups.iter_mut().find(|g| g.0 == encounter) {
@@ -179,6 +184,12 @@ pub struct Raider {
     aside: Option<Vec3>,
     /// It has left the fight hurt (`HURT_SELF`) and is not well again.
     hurt: bool,
+    /// It lost this try (it fell, or its whole squad did) at that tick, and has not got its
+    /// squad together again. (Until 2026-12-25 it went back in at once, hurt and one by one:
+    /// a second try was lost in 70 of 170, and gathered first in 49 of 169: COMPANIONS.md 14.)
+    lost: Option<Tick>,
+    /// Where it was a frame ago.
+    was: Option<Vec3>,
     /// It has just been turned back to a room (`turn_to`): what that stage lacks may be the
     /// wash alone.
     turned: bool,
@@ -218,6 +229,8 @@ impl Raider {
             wash: None,
             aside: None,
             hurt: false,
+            lost: None,
+            was: None,
             turned: false,
             silent: false,
             late_ms: 0,
@@ -438,6 +451,32 @@ impl Raider {
             }
             self.wash = left.checked_sub(1).map(|left| (at, left));
             return (self.fighter.go(s, at, SHRINE_REACH * 0.75).0, None);
+        }
+
+        // A lost try: out of sight, till all of them stand together again and are well.
+        let risen = self
+            .was
+            .replace(me)
+            .is_some_and(|was| (was - me).length() > RISEN);
+        let fighting = matches!(self.phase, Phase::Watch | Phase::Command { .. });
+        if risen || fighting && !squad.is_empty() && squad_bodies.is_empty() {
+            self.lost.get_or_insert(s.tick);
+        }
+        if let Some(since) = self.lost {
+            let well = |b: &&Body| {
+                (b.pos - me).length() < TOGETHER && b.health_for(party).is_none_or(|h| h >= 950)
+            };
+            let together = squad_bodies.len() == squad.len() && squad_bodies.iter().all(well);
+            let own = s.health_frac() >= 0.95 && s.me.focus >= s.sheet.derived.focus * 0.95;
+            if together && own || tick_delta(s.tick, since) >= s.ticks(REST_MAX_MS) as i32 {
+                self.lost = None;
+                self.target = None;
+                self.phase = Phase::Advance;
+            } else if seen.iter().any(|b| exposed_to(b)) {
+                return (self.fighter.go(s, home, 48.0).0, None);
+            } else {
+                return (self.fighter.sit(s), None);
+            }
         }
 
         // Without orders its squad waits for it, so one that does not go in to strike walks

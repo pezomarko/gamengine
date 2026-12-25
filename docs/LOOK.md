@@ -1214,6 +1214,19 @@ health the frame knew showed a second spark and its light when its health droppe
 - **The view model is carried across the view** by the own stance (drawn back to the
   right in the windup, cut across to the left, let go), and stands twice as far from the
   eye as before (26 units): at 14 it filled half the frame in a swing.
+- **A hit holds the pose** (2026-12-24, FEEL.md 3.6): when a blow lands, the striker's pose
+  and the struck body's stop for the row's `hit_stop` (2 or 3 ticks at 64 Hz, 1 or 2 in the
+  20 Hz town), the own striker's from its drawn strike, another's and the struck body's
+  from the frame its word is shown; the view model stops with the own body. What never
+  holds: the camera, the effects (a slash runs on across its arc, a spark and a number fly
+  as before), the sound, every other body, and a thing (the dummy plays no clip).
+- **The struck body flinches** after its hold (FEEL.md 3.6): the library's hit, a nod of the
+  head and the chest, over whatever it was doing, for a third of a second, harder (the set's
+  `hit_heavy`, when it has one) under a heavy blow or a shove from in front; nothing under a
+  blow its guard took part of, on a thing, on the ground.
+- **The camera jolts** for heavy blows given and taken (FEEL.md 3.6): a turn of the view by
+  a degree or two that falls back in a tenth of a second, never of its place; the box on
+  the settings page turns it off.
 
 ### 13.4 Names over bodies
 
@@ -1965,6 +1978,37 @@ The director's word on it (2026-12-24): the way on must read through the haze. I
 end and the alcove are plain from the entry, still green and still deeper than the map's
 own air; from the middle the Chamber's red brick shows through its door, where it was a
 dark green shape.
+
+### 14.8 The far plane, the depth and the sky on land (2026-12-24, WORLD.md 8)
+
+A map is what this section says: its sky is its `sky*` faces, its far plane 8,192 units,
+its depth 0 at the near plane and 1 at the far one, and its pictures are the same to the
+byte as before land was drawn (15 captures on three adapters). Land (`--land DIR`, the
+native client) has its own of each, asked of `render::Depth` by every pipeline, clear and
+projection: a far plane of 160,000 units (96,000 on an adapter that is a CPU), the depth
+reversed (1 at the near plane, 0 at the far one, greater is nearer: an f32 keeps two faces
+a hand apart at 5 km, where a map's range holds them 250 units apart), and the sky as one
+triangle over the frame at the far depth, drawn after everything solid and before the
+effects, by the same function as a map's sky (the two colours, the grain, the sun's disc
+and glow; the plain air's sky has no sun and no grain, 14.6). Two rules are land's own.
+The fog closes on its own colour over the last fifth before the far plane, by the distance
+from the eye; and the sky is the fog's colour at the horizon and below it, and its own
+from 7 degrees up. So the far edge of the land is never a line against the sky, and a
+mountain past the far plane is not there rather than cut. On land the fog is worked out
+at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
+in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
+horizon): the band between them is that notch.
+
+**A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
+Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
+light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
+is the land's at its distance (the density a map's fog needs for the same share there, so
+that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
+paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
+by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+the land is, in instances of 20 bytes, and in bands by distance: the model, then its
+crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
+they cost: WORLD.md 8).
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 

@@ -81,8 +81,8 @@ done
 tests() { # label, cargo test arguments: the tests must exist and pass
   local label="$1" out; shift
   out="$(cargo test -q "$@" 2>&1)" || { echo "$out" | tail -20; echo "FAIL: $label"; status=1; return; }
-  if echo "$out" | /usr/bin/grep -qE 'test result: ok\. [1-9][0-9]* passed'; then
-    echo "OK: $label ($(echo "$out" | /usr/bin/grep -oE '[0-9]+ passed' | head -1))"
+  if /usr/bin/grep -qE 'test result: ok\. [1-9][0-9]* passed' <<<"$out"; then
+    echo "OK: $label ($(/usr/bin/grep -oE '[0-9]+ passed' <<<"$out" | sed -n 1p))"
   else
     echo "FAIL: $label ran no test"; status=1
   fi

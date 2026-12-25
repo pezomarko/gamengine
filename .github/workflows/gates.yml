@@ -101,8 +101,9 @@ jobs:
           - name: look (the bundle reproduced, props in hands over the crowd, the desktop client on a display)
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-look.sh --desktop
             logs: look-desktop
-          # (No client: it is here for the database, and for the cache of the servers' build.)
-          - name: "journey (three new characters, played by bots from creation to the arena's door)"
+          # (No client: it is here for the database, and for the cache of the servers' build.
+          # GitHub sets GITHUB_ACTIONS: a budget of seconds missed here fails, whatever the load.)
+          - name: "journey (three new characters from creation to the arena's door; who must not pass; two in one dungeon)"
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-journey.sh
             logs: journey
     services:

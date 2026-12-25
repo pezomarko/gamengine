@@ -420,8 +420,11 @@ impl BotRun {
                         | Behaviour::Raid
                         | Behaviour::Yard
                         | Behaviour::Journey
+                        | Behaviour::Test
                         | Behaviour::Dash
                         | Behaviour::First
+                        | Behaviour::Stands
+                        | Behaviour::Sips
                 ))
         {
             anyhow::bail!(
@@ -448,10 +451,17 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = (cfg.behaviour == Behaviour::Journey)
+        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test)
             .then_some(map)
             .flatten()
-            .map(|map| Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz()));
+            .map(|map| {
+                let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+                n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+                // (One with nothing left to do here is gone before its first snapshot.)
+                n.report.came_as = crate::tester::word_of(&own);
+                n.report.left_as.clone_from(&n.report.came_as);
+                n
+            });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
@@ -465,7 +475,10 @@ impl BotRun {
         let raid = match (cfg.behaviour, map) {
             (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
             (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
-            (Behaviour::Dash | Behaviour::First, Some(map)) => {
+            (
+                Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
+                Some(map),
+            ) => {
                 // The fights of this map's journey, by the pack's word.
                 let mut fights = pack.stages.iter().filter_map(|s| {
                     let trial = pack.trials.iter().find(|t| t.key == s.trial)?;
@@ -473,10 +486,20 @@ impl BotRun {
                     fought.then_some(trial.encounter.as_str())
                 });
                 let one = match cfg.behaviour {
-                    Behaviour::First => fights.next(),
-                    _ => fights.next_back(),
+                    Behaviour::Dash => fights.next_back(),
+                    _ => fights.next(),
                 };
-                Some(Raid::of(map, cfg.seed, one))
+                let mut raid = Raid::of(map, cfg.seed, one);
+                if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
+                    // (It orders its squad in: that is no part of a fight, and a squad left
+                    // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
+                    (raid.fights, raid.stands) = (false, true);
+                    if cfg.behaviour == Behaviour::Sips {
+                        // (But one who is to drink has to be hurt first: it goes in alone.)
+                        (raid.manner, raid.silent) = (gm_ai::Manner::Sips, true);
+                    }
+                }
+                Some(raid)
             }
             _ => None,
         };
@@ -1154,6 +1177,10 @@ impl BotRun {
                     last_blow = result.last_blow,
                     "trial result"
                 );
+                // (Who came to do nothing has its answer.)
+                if matches!(self.cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
+                    self.raid_done_at.get_or_insert(self.ticks);
+                }
                 self.report.results.push(result);
             }
             FromZone::Part(part) => self.report.parts.push(part),

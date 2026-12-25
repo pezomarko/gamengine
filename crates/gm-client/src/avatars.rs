@@ -255,6 +255,10 @@ pub struct Avatars {
     /// and since the last `--report` line.
     pub fx_drawn: crate::fx::Tally,
     pub fx_reported: crate::fx::Tally,
+    /// On land (WORLD.md 8) a body is lit by the sun and the dome on level ground, where
+    /// a map gives it the lightmap under its feet.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_light: Option<[f32; 3]>,
 }
 
 /// The ambient light at a body's feet.
@@ -417,6 +421,8 @@ impl Avatars {
             made_at: Vec::new(),
             fx_drawn: Default::default(),
             fx_reported: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            land_light: None,
         })
     }
 
@@ -483,6 +489,22 @@ impl Avatars {
     /// ticks give them, and its key.
     pub fn acting(&mut self, body: u32, act: Act, ability: Option<&str>) {
         self.acts.insert(body, (act, ability.map(str::to_string)));
+    }
+
+    /// A blow landed on a body or was landed by it (FEEL.md 3.6): its pose is held for
+    /// `secs` from this frame, in the picture alone. A body not drawn yet holds nothing.
+    pub fn hold(&mut self, body: u32, secs: f32) {
+        if let Some(t) = self.tracks.get_mut(&body) {
+            t.animator.hold(secs);
+        }
+    }
+
+    /// A blow's word is shown on a body (FEEL.md 3.6): it flinches, `heavy` or not, with the
+    /// set's clips (`gm_model::anim::FLINCH`, `FLINCH_HEAVY`), over whatever it is doing.
+    pub fn flinch(&mut self, body: u32, heavy: bool) {
+        if let Some(t) = self.tracks.get_mut(&body) {
+            t.animator.flinch(self.clips.as_ref(), heavy);
+        }
     }
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
@@ -712,6 +734,8 @@ impl Avatars {
             * Mat4::from_rotation_z(body.yaw.to_radians())
             * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
+        #[cfg(not(target_arch = "wasm32"))]
+        let light = self.land_light.unwrap_or(light);
         let veil = if body.key == OWN {
             self.veils.0
         } else {

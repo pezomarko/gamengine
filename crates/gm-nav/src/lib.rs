@@ -6,6 +6,11 @@
 //! all need the grid, and the client needs nothing else of the minds.
 #![forbid(unsafe_code)]
 
+pub mod coarse;
+#[cfg(test)]
+mod testland;
+pub mod tiles;
+
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 use glam::{Vec2, Vec3};
@@ -20,7 +25,9 @@ pub const STEP: f32 = 18.0;
 pub const MAX_DROP: f32 = 256.0;
 /// Two floors over one cell are two nodes when they are at least this far apart.
 const LAYER: f32 = 28.0;
-const MAX_NODES: usize = 400_000;
+/// The most nodes a flood makes: about 632 m square of floor. A flood that reaches it stops
+/// and says so ([`NavGrid::cut`]).
+pub const MAX_NODES: usize = 400_000;
 const NONE: u32 = u32::MAX;
 /// Surfaces steeper than this are not floors (`gm_core::movement`).
 const GROUND_NORMAL_Z: f32 = 0.7;
@@ -58,12 +65,38 @@ pub struct NavGrid {
     /// Per component, the set of components it leads to (itself included), a bit each; empty
     /// when the map has more components than are worth a table.
     reach: Vec<Vec<u64>>,
+    /// The flood stopped at [`MAX_NODES`] with floor left to look at: the grid is not the
+    /// whole map, and a place beyond it has no node.
+    cut: bool,
 }
 
 /// More components than this are not tabulated; `path` then searches, up to its cap.
 const MAX_TABLED_COMPONENTS: usize = 2048;
-/// Nodes one path search may expand: no order and no stuck mind costs more than this.
-const MAX_EXPANSIONS: usize = 200_000;
+/// Nodes one path search may expand: no order and no stuck mind costs more than this. A
+/// search that reaches it gives up and says so ([`Search::GaveUp`]).
+pub const MAX_EXPANSIONS: usize = 200_000;
+
+/// What a search for a way found: a way, none, or nothing yet because it gave up.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Search {
+    /// The way, as hull origins, both ends included.
+    Way(Vec<Vec3>),
+    /// There is no way on the grid: its table says so, or the search ran out of places to
+    /// look.
+    NoWay,
+    /// The search expanded its cap of nodes and stopped: there may be a way it did not find.
+    GaveUp,
+}
+
+impl Search {
+    /// The way, if one was found.
+    pub fn way(self) -> Option<Vec<Vec3>> {
+        match self {
+            Search::Way(path) => Some(path),
+            Search::NoWay | Search::GaveUp => None,
+        }
+    }
+}
 
 fn cell_of(p: Vec3) -> (i32, i32) {
     ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32)
@@ -83,52 +116,85 @@ fn settle(world: &dyn CollisionWorld, from: Vec3, reach: f32) -> Option<Vec3> {
     Some(tr.end)
 }
 
+/// The flood's first node from a seed: the seed's own cell centre, or a neighbouring one when
+/// the seed hugs a wall, with the floor a body there stands on. The flood's rules, one place
+/// for the whole map's grid and the land's tiles alike.
+fn seed_node(world: &dyn CollisionWorld, seed: Vec3) -> Option<((i32, i32), Vec3)> {
+    let c = cell_of(seed);
+    let mut cells = vec![c];
+    cells.extend(DIRS.iter().map(|d| (c.0 + d.0, c.1 + d.1)));
+    for cell in cells {
+        let xy = centre(cell);
+        let from = Vec3::new(xy.x, xy.y, seed.z + STEP);
+        if world.point_contents(Hull::Player, from) != Contents::Empty {
+            continue;
+        }
+        if world.trace(Hull::Point, seed, from).fraction < 1.0 {
+            continue;
+        }
+        if let Some(pos) = settle(world, from, STEP + MAX_DROP) {
+            return Some((cell, pos));
+        }
+    }
+    None
+}
+
+/// A node at `a` lifted a step, once: every neighbour is tried from up there, as movement
+/// does.
+fn lift(world: &dyn CollisionWorld, a: Vec3) -> Vec3 {
+    world.trace(Hull::Player, a, a + Vec3::Z * STEP).end
+}
+
+/// Where a body standing at `a` (lifted to `lifted`) gets in the neighbouring cell `to`: swept
+/// across at the lifted height to the cell's centre and let down onto its floor; with whether
+/// that is a drop (one way down). `None` when the sweep is stopped or there is no floor.
+fn step_to(
+    world: &dyn CollisionWorld,
+    a: Vec3,
+    lifted: Vec3,
+    to: (i32, i32),
+) -> Option<(Vec3, bool)> {
+    let xy = centre(to);
+    let across = Vec3::new(xy.x, xy.y, lifted.z);
+    if world.trace(Hull::Player, lifted, across).fraction < 1.0 {
+        return None;
+    }
+    let b = settle(world, across, (lifted.z - a.z) + STEP + MAX_DROP)?;
+    Some((b, a.z - b.z > STEP + 0.5))
+}
+
 impl NavGrid {
-    /// Flood the map from `seeds` (spawns, posts, anything known to be a place to stand).
+    /// Flood the map from `seeds` (spawns, posts, anything known to be a place to stand). A
+    /// flood that reaches [`MAX_NODES`] stops there and says so ([`NavGrid::cut`]).
     pub fn build(world: &dyn CollisionWorld, seeds: &[Vec3]) -> NavGrid {
+        NavGrid::flood(world, seeds, MAX_NODES)
+    }
+
+    /// [`NavGrid::build`] with a cap of `max_nodes`.
+    fn flood(world: &dyn CollisionWorld, seeds: &[Vec3], max_nodes: usize) -> NavGrid {
         let mut grid = NavGrid::default();
         let mut queue: VecDeque<NodeId> = VecDeque::new();
         for &seed in seeds {
-            // The seed's own cell centre, or a neighbouring one when the seed hugs a wall.
-            let c = cell_of(seed);
-            let mut cells = vec![c];
-            cells.extend(DIRS.iter().map(|d| (c.0 + d.0, c.1 + d.1)));
-            for cell in cells {
-                let xy = centre(cell);
-                let from = Vec3::new(xy.x, xy.y, seed.z + STEP);
-                if world.point_contents(Hull::Player, from) != Contents::Empty {
-                    continue;
-                }
-                if world.trace(Hull::Point, seed, from).fraction < 1.0 {
-                    continue;
-                }
-                if let Some(pos) = settle(world, from, STEP + MAX_DROP) {
-                    if grid.find(cell, pos.z).is_none() {
-                        queue.push_back(grid.add(cell, pos));
-                    }
-                    break;
-                }
+            if let Some((cell, pos)) = seed_node(world, seed)
+                && grid.find(cell, pos.z).is_none()
+            {
+                queue.push_back(grid.add(cell, pos));
             }
         }
         while let Some(id) = queue.pop_front() {
-            if grid.nodes.len() >= MAX_NODES {
+            if grid.nodes.len() >= max_nodes {
+                // `id` and whatever is queued after it are not looked at from.
+                grid.cut = true;
                 break;
             }
             let a = grid.nodes[id as usize].pos;
             let cell = cell_of(a);
-            // Lift a step once; every neighbour is tried from up there, as movement does.
-            let lifted = world.trace(Hull::Player, a, a + Vec3::Z * STEP).end;
+            let lifted = lift(world, a);
             for (i, d) in DIRS.iter().enumerate() {
                 let to = (cell.0 + d.0, cell.1 + d.1);
-                let xy = centre(to);
-                let across = Vec3::new(xy.x, xy.y, lifted.z);
-                if world.trace(Hull::Player, lifted, across).fraction < 1.0 {
-                    continue;
-                }
-                let Some(b) = settle(world, across, (lifted.z - a.z) + STEP + MAX_DROP) else {
+                let Some((b, drop)) = step_to(world, a, lifted, to) else {
                     continue;
                 };
-                let drop = a.z - b.z > STEP + 0.5;
                 let other = match grid.find(to, b.z) {
                     Some(n) => n,
                     None => {
@@ -283,6 +349,12 @@ impl NavGrid {
         self.nodes.is_empty()
     }
 
+    /// Whether the flood stopped at its cap with floor left to look at: then the grid is not
+    /// the whole map, and "no way" from it may only mean "beyond the grid".
+    pub fn cut(&self) -> bool {
+        self.cut
+    }
+
     pub fn pos(&self, node: NodeId) -> Vec3 {
         self.nodes[node as usize].pos
     }
@@ -345,8 +417,19 @@ impl NavGrid {
     }
 
     /// The shortest path from `from` to `to` as hull origins, both ends included; `None` when
-    /// there is no way.
+    /// there is no way, or when the search gave up ([`NavGrid::search`] tells which).
     pub fn path(&self, from: NodeId, to: NodeId) -> Option<Vec<Vec3>> {
+        self.search(from, to).way()
+    }
+
+    /// The shortest way from `from` to `to`, or why there is none: no way, or a search that
+    /// expanded [`MAX_EXPANSIONS`] nodes and gave up.
+    pub fn search(&self, from: NodeId, to: NodeId) -> Search {
+        self.search_capped(from, to, MAX_EXPANSIONS)
+    }
+
+    /// [`NavGrid::search`] with a cap of `max_expansions`.
+    fn search_capped(&self, from: NodeId, to: NodeId, max_expansions: usize) -> Search {
         #[derive(PartialEq)]
         struct Open(f32, NodeId);
         impl Eq for Open {}
@@ -362,10 +445,10 @@ impl NavGrid {
             }
         }
         if from == to {
-            return Some(vec![self.pos(from)]);
+            return Search::Way(vec![self.pos(from)]);
         }
         if self.leads(from, to) == Some(false) {
-            return None;
+            return Search::NoWay;
         }
         let goal = self.pos(to);
         let mut expanded = 0usize;
@@ -390,15 +473,15 @@ impl NavGrid {
                     at = parent;
                 }
                 out.reverse();
-                return Some(out);
+                return Search::Way(out);
             }
             let g = cost[&n].0;
             if estimate > g + h(n) + 1e-3 {
                 continue; // a stale entry
             }
             expanded += 1;
-            if expanded > MAX_EXPANSIONS {
-                return None;
+            if expanded > max_expansions {
+                return Search::GaveUp;
             }
             let node = &self.nodes[n as usize];
             for (i, &next) in node.links.iter().enumerate() {
@@ -417,7 +500,7 @@ impl NavGrid {
                 }
             }
         }
-        None
+        Search::NoWay
     }
 
     /// The path between two points (snapped to their nearest nodes), ending at `to` itself.
@@ -437,12 +520,83 @@ impl NavGrid {
     }
 
     /// Whether node `to` can be walked to from node `from`: two lookups where the map's
-    /// components are tabulated, a (capped) search otherwise.
+    /// components are tabulated, a (capped) search otherwise; no when the search gave up
+    /// ([`NavGrid::reaches`] tells that apart).
     pub fn reachable_node(&self, from: NodeId, to: NodeId) -> bool {
+        self.reaches(from, to).unwrap_or(false)
+    }
+
+    /// Whether node `to` can be walked to from node `from`; `None` when a search had to tell
+    /// and gave up.
+    pub fn reaches(&self, from: NodeId, to: NodeId) -> Option<bool> {
         match self.leads(from, to) {
-            Some(known) => known,
-            None => self.path(from, to).is_some(),
+            Some(known) => Some(known),
+            None => match self.search(from, to) {
+                Search::Way(_) => Some(true),
+                Search::NoWay => Some(false),
+                Search::GaveUp => None,
+            },
         }
+    }
+
+    /// [`NavGrid::reaches`] between two points (snapped to their nearest nodes): no when
+    /// either has none.
+    pub fn reaches_between(&self, from: Vec3, to: Vec3) -> Option<bool> {
+        match (self.nearest(from), self.nearest(to)) {
+            (Some(a), Some(b)) => self.reaches(a, b),
+            _ => Some(false),
+        }
+    }
+}
+
+/// What a mind asks of a navigation grid (COMPANIONS.md 7): a map's whole grid
+/// ([`NavGrid`]) and the land's tiles ([`tiles::TiledNav`]) answer alike, so a mind, its
+/// [`Navigator`] and its routes walk either.
+pub trait Nav {
+    /// The floor nearest to `p` among its cell and two rings of cells round it, not more than
+    /// a body's height away: the hull origin of a body standing there.
+    fn floor_near(&self, p: Vec3) -> Option<Vec3>;
+    /// Whether a body may walk the straight line from `a` to `b`.
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool;
+    /// The way between two points (snapped to their nearest floors), ending at `to` itself.
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>>;
+    /// Whether `to` can be walked to from `from` at all.
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool;
+}
+
+impl Nav for NavGrid {
+    fn floor_near(&self, p: Vec3) -> Option<Vec3> {
+        self.nearest(p).map(|n| self.pos(n))
+    }
+
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+        NavGrid::walkable_line(self, world, a, b)
+    }
+
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        NavGrid::path_between(self, from, to)
+    }
+
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        NavGrid::reachable(self, from, to)
+    }
+}
+
+impl Nav for tiles::TiledNav<'_> {
+    fn floor_near(&self, p: Vec3) -> Option<Vec3> {
+        self.nearest(p).map(|n| self.pos(n))
+    }
+
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+        tiles::TiledNav::walkable_line(self, world, a, b)
+    }
+
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        tiles::TiledNav::path_between(self, from, to)
+    }
+
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        tiles::TiledNav::reachable(self, from, to)
     }
 }
 
@@ -497,7 +651,7 @@ impl Navigator {
     #[allow(clippy::too_many_arguments)]
     pub fn steer(
         &mut self,
-        nav: &NavGrid,
+        nav: &dyn Nav,
         world: &dyn CollisionWorld,
         pos: Vec3,
         goal: Vec3,
@@ -626,6 +780,16 @@ mod tests {
         assert!(grid.path(b, a).is_some());
         assert!(grid.path(a, b).is_none());
         assert!(grid.reachable(ledge, floor) && !grid.reachable(floor, ledge));
+        // No way up is no way, not a search that gave up; and without the table the search
+        // runs out of floor and says the same.
+        assert_eq!(grid.search(a, b), Search::NoWay);
+        assert_eq!(grid.reaches(a, b), Some(false));
+        let mut untabled = grid.clone();
+        untabled.reach.clear();
+        assert_eq!(untabled.leads(a, b), None);
+        assert_eq!(untabled.search(a, b), Search::NoWay);
+        assert_eq!(untabled.reaches_between(floor, ledge), Some(false));
+        assert_eq!(untabled.reaches_between(ledge, floor), Some(true));
         // On the floor everything leads everywhere, round the block.
         let far = grid.nearest(Vec3::new(500.0, 0.0, 24.0)).unwrap();
         assert_eq!(grid.leads(a, far), Some(true));
@@ -730,6 +894,31 @@ mod tests {
         );
         // No way into the solid of the wall or out of the map.
         assert!(!grid.reachable(start, Vec3::new(3000.0, 0.0, 24.0)));
+    }
+
+    #[test]
+    fn a_flood_or_a_search_that_is_cut_short_says_so() {
+        let w = world();
+        let start = Vec3::new(-500.0, -500.0, 24.0);
+        let behind = Vec3::new(500.0, -500.0, 24.0);
+        let whole = NavGrid::build(&w, &[start]);
+        assert!(!whole.cut(), "{} nodes, under the cap", whole.len());
+        // A flood with room for 500 nodes stops there and says so; nothing behind the wall
+        // is on it.
+        let cut = NavGrid::flood(&w, &[start], 500);
+        assert!(cut.cut());
+        assert!((500..508).contains(&cut.len()), "{} nodes", cut.len());
+        assert!(!cut.reachable(start, behind));
+        // The way through the door is some fifty nodes long: a search allowed ten gives up,
+        // which is not "no way".
+        let (a, b) = (
+            whole.nearest(start).unwrap(),
+            whole.nearest(behind).unwrap(),
+        );
+        assert!(matches!(whole.search(a, b), Search::Way(_)));
+        assert_eq!(whole.search_capped(a, b, 10), Search::GaveUp);
+        assert_eq!(whole.search_capped(a, b, 10).way(), None);
+        assert_eq!(whole.reaches(a, b), Some(true));
     }
 
     #[test]

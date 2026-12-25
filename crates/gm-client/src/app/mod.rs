@@ -69,6 +69,21 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+/// The world a body, a camera and a shadow meet: the map, or natively the land that
+/// stands in its place (WORLD.md 4). It borrows the two fields alone.
+macro_rules! solid {
+    ($app:expr) => {{
+        #[cfg(not(target_arch = "wasm32"))]
+        let world: &dyn CollisionWorld = match &$app.land {
+            Some(land) => &land.world,
+            None => &$app.bsp,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let world: &dyn CollisionWorld = &$app.bsp;
+        world
+    }};
+}
+
 mod backdrop;
 mod doll;
 mod faces;
@@ -442,6 +457,11 @@ struct App {
     /// The window, from its creation: the renderer on it (`active`) may come later.
     window: Option<Arc<Window>>,
     bsp: Bsp,
+    /// The land that stands in the map's place (`--land DIR`, WORLD.md 8): the world a
+    /// body walks on and the renderer draws. `bsp` is then a map of nothing that holds
+    /// the land's places.
+    #[cfg(not(target_arch = "wasm32"))]
+    land: Option<crate::land::Land>,
     /// The map's forges (ITEMS.md 6.6), shrines and campfires (SKILLS.md 5), read from the
     /// map whenever it changes.
     forges: Vec<gm_bsp::ForgePost>,

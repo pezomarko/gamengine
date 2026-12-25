@@ -9,7 +9,8 @@ here.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built but the Warden. Written to the
 director's rulings of that day: Zvonimir is the Traitor King and is fought; the Faithless
-are his men; a true Giant is ground to fight on, never a body to fight.
+are his men; a true Giant is ground to fight on, never a body to fight. Second round
+(2026-12-25): brought in step with the quests added since; INDEX.md 11 has the list.
 
 ## How to read an entry
 
@@ -88,7 +89,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/oak`, `catalyst/umbra`, `gem/quartz`. Top `core/giantbone` (a tooth of the Sleeper), `frame/ironwood`, `catalyst/umbra`, `gem/garnet`. Coin 3.
 - **Stands again.** The earth will not take him. He is at the stones by the next new moon, with nobody's blood left to buy a face.
 - **Says.** "I pressed a seal. Wax and a ring. That is all a seal is." · "I grind for the whole Vale. Ask them who feeds them." · "One of mine each month. I counted. I always counted."
-- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds.
+- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds. His flour is `murk`. He is two rows, one for each shape: SLICE-QUEENS-VALE.md 5 has them.
 
 ### Sadron
 `kept` · rank VI · under the Black Mill's bed-stone · **For** a few
@@ -99,7 +100,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 3 pieces. Standard `core/bronze`, `frame/yew`, `catalyst/rime`. Top `core/steel`, `frame/yew`, `catalyst/rime`. Coin 3.
 - **Stands again.** The School writes his name in again. It costs the School something each time, and Galdot can say what.
 - **Says.** "A face for a kinsman. He thought it cheap. They always do." · "I was one of twelve. I was the one who was slow at the door." · "Read it, then. I have not heard it in a long time."
-- **New.** A reading that ends a fight; a body with no shadow.
+- **New.** A reading that ends a fight; a body with no shadow. His row and what it waits for are in SLICE-QUEENS-VALE.md 5.
 
 ### Trnovita
 `trnovita` · rank VII · the Sleeper's ribs, under the hawthorn hill · **For** many · a great dragon
@@ -340,7 +341,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 
 ### The Old Oak
 `old_oak` · rank VII · the summit of Perun's Brow · **For** many · an apex, and not felled
-- **Where and why.** The one oak on the summit, struck a hundred times and alive: the old faith's holiest tree. On the Thunderer's day, and in any great storm, three kams of the Horde come up to turn the storm on it. The Oak defends itself against everybody on the summit alike. The people climb to save it and to take an acorn, which several quests need.
+- **Where and why.** The one oak on the summit, struck a hundred times and alive: the old faith's holiest tree. On the Thunderer's day, and whenever they drum up a storm of their own, three kams of the Horde come up to turn it on the tree. The Oak defends itself against everybody on the summit alike. The people climb to save it and to take an acorn, which several quests need.
 - **The fight.** Nobody strikes the tree. **Bolt** (your hair stands up and a ring is marked → leave it; it jumps to who stands close, and it goes first to whoever has a weapon raised overhead). **Roots** (the ground lifts in a line → off it; a root that seizes someone is a body, and is cut). **Wind** (the crown leans → hold on to rock). **It walks** (it lifts its roots and goes ten paces, and the one dry hollow on the summit is somewhere else). The three kams are the enemy: each stands in a ring of orcs, and each one down is a third of the storm gone.
 - **Roles.** Holders: the orcs round each kam. Menders: in the hollow, wherever it now is. Strikers: no overhead blows. Squad leaders: move the party when the tree moves.
 - **Proves.** An acorn of the Old Oak, and the old priests' regard.
@@ -354,7 +355,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The people say the Brow is a brow: the mountain is a Giant's forehead, and the tarn is one of its eyes. The thunder dragon lies in it. The Thunderer strikes liars, and Grmalj holds that he is owed the greatest liar in the kingdom, who sits at a stone on the plain where the earth will not hand him over.
 - **The fight.** As every great dragon, with thunder, on the tarn's shore and its ice. **Chain Bolt** (a ring on one of you → stand apart, or it jumps). **The Water** (the tarn hums → out of the water and off the ice: everyone touching it is struck). **Dive** (he goes under, and ripples show where he comes up).
 - **Roles.** Holder: the head, on rock. Mender: on rock. Strikers: apart from each other, always. Squad leaders: call the water.
-- **Proves.** Clear weather on the summit for a season.
+- **Proves.** Clear weather on the summit for a season, but for the storms the kams drum up themselves.
 - **Drops.** As a great dragon, with `catalyst/thunderstone`.
 - **Stands again.** He yields and goes under. One who has promised him the liar is left alone for a season (QUESTS.md, PB-T7). A character who has put the Traitor King down has paid him, and is not fought.
 - **Says.** "A liar sits at a stone on the plain, and the earth will not hand him over." · "I am owed him. Until I have him, I have you." · "Stand apart. I am told that is the trick."
@@ -682,7 +683,7 @@ five rooms · rank V each · the five churches, by day · **For** one or a few
 - **The oath.** Twelve stand at twelve marks round the stone, as oath-helpers. Each in turn speaks the people's oath, in the people's tongue, on their own weapon: a hold of several breaths. He answers each with the curse (**The Name**: a wave from the stone → the speaker holds the guard through it without breaking the hold; others may stand in the wave's path, and each body it passes weakens it). Guard and word together: it is the first lesson of the Yard. When twelve have spoken, the name is off the people.
 - **The king.** He fights with the sword he took from a foreign hand. **The Sword** (it rises → parry: the breaker is cut by his own weapon). **The Call** (he lifts a hand to the north → his dead guard rides lanes across the circle; out of the lanes). **The Bargain** (gold falls in a ring round one of you → step out; stay, and you fight for him for a count).
 - **The curse again.** At his last tenth he begins it from the first word. If he finishes, everybody falls, and the oath must be spoken again. A king's weapon is his people: all twelve strike within one breath, on a bell-note, and he goes down. The bell in Pomer rings once, and everyone in the land hears it.
-- **Roles.** Twelve equals. Whoever guards best speaks last, when the waves are strongest.
+- **Roles.** Twelve equals. Whoever guards best speaks last, when the waves are strongest. A Veteran who has stood on his own mark may speak first (QUESTS.md, PM-B20).
 - **Proves.** Act III. Tuga's stone is washed and speaks, the sixth. The curse is not lifted: it is answered.
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/ash`, `catalyst/basalt`, `gem/garnet`. Top `core/steel`, `frame/ironwood`, `catalyst/thunderstone`, `gem/opal`. Coin 5.
 - **Stands again.** The earth will not take him. He is at the stone the next night, saying it. Each time he is answered, the name sits lighter on the people.
@@ -700,6 +701,7 @@ an event · the King's Road and the mountain · **For** everyone sworn · once, 
 - **The king falls.** At the third charge, wherever the players are.
 - **What is kept.** Each character chooses one thing to carry off the mountain, through the rout: the king's body, his banner, a wounded man of the host, or the crown, which goes north to the foreign king because that was the bargain's end. The choice is on the character's books for good, and Pomer afterwards is what the choices add up to.
 - **Roles.** No holder, no mender, no striker. A line, and who stands next to whom.
+- **The eight bodies.** Six of the eight lines end here or beside it (QUESTS.md). The Soldier covers the man on his left (PM-B18). The Whelp keeps the standard up on his own spear (PM-B30). The Huntress finds a way down that horses cannot follow (PM-B24). The Thief reaches the king's ring before the strippers do (PM-B32). The Elder leaves her book to be copied before she rides (PM-B28). The Brute carries the gravestone up afterwards (PM-B22). None of it moves the end.
 - **Proves.** That the character was there. If enough are sworn the Knot holds on two strands, and the next stone cut in the people's letters says so.
 - **Drops.** Nothing. **Stands again.** It does not. It happens once on each server. Afterwards it is a dream that comes to those who sleep at the King's Grave, and can be walked there by those who came late.
 - **Says.** The king, at the muster: "I know how it ends. I am going anyway. So are you, or you would not be here." · On the road: "No. Whatever it is, no." · On the mountain: "Keep the tongue. Keep the law. The rest was only ever a crown."

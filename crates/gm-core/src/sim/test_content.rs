@@ -798,7 +798,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 Interrupt::OnStagger,
                 vec![(
                     0,
-                    melee(
+                    // (Its pose held 60 ms when it lands: the picture's, FEEL.md 3.6.)
+                    match melee(
                         r,
                         80.0,
                         60.0,
@@ -808,7 +809,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         packet(8, Slash, 200.0, 60),
                         3,
                         0.7,
-                    ),
+                    ) {
+                        Verb::MeleeArc(m) => Verb::MeleeArc(MeleeArc {
+                            hit_stop: r.ms_to_ticks(60),
+                            ..m
+                        }),
+                        v => v,
+                    },
                 )],
                 r,
             ),
@@ -1563,7 +1570,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         ) {
                             Verb::MeleeArc(m) => Verb::MeleeArc(MeleeArc {
                                 half_height: 44.0,
-                                hit_stop: r.ms_to_ticks(40),
+                                hit_stop: r.ms_to_ticks(60),
                                 ..m
                             }),
                             v => v,

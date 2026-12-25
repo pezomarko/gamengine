@@ -95,8 +95,11 @@ kept their tongue, their law and their land.
 (Law 1 wants this sorted, and it is sorted once, here. Attested: Zvonimir was crowned at
 Solin in 1075 or 1076 by the pope's legate and swore fealty to the pope for the kingdom;
 his queen Jelena was the sister of the king of Hungary; that king took Slavonia in 1091,
-and the next king of his house was crowned king of Croatia in 1102. A later writer adds
-that the widow called her brother in. Legend, written down long after: the call to a war
+and the next king of his house was crowned king of Croatia in 1102. The earliest account,
+Thomas of Split, says a Slavonian magnate called that king in; the Hungarian chronicles of
+the fourteenth century say the widow did, and one of them says that Zvonimir himself once
+brought the Hungarian king and duke with their army into Dalmatia. The sources are weighed
+in `docs/story/research/09-zvonimir.md`. Legend, written down long after: the call to a war
 beyond the sea, the killing at the Five Churches and the curse. The sober reading is that
 he died a natural death, and the legend itself takes the king's side against the people.
 The story's own: Zvonimir is the traitor and the enemy, by Josip's word of 2026-12-24
@@ -255,6 +258,9 @@ back, the dragons want their due, the Deep and the Tide take what is weak, and t
 Court and the Stonefolk have not decided about men. A foreign king waits beyond Gvozd. That
 is the unforgiving ecosystem of PLAN.md 0, as a story.
 
+The fourteenth host is dead and is ground to walk on: the Buried, the Giants of the Making
+(`docs/story/HOSTS.md`, `docs/story/FLOOD.md`).
+
 ## 9. What is built, and what it means now
 
 | In the game today | In the story |
@@ -283,7 +289,7 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 | The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24, before the fifth instruction. Its facts stand. Where its game-use notes read Zvonimir as the legend does, or name the king otherwise, section 2 wins. |
 | The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
 | The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1) |
-| Creatures, bosses, people, quests | `docs/story/content/` | being written |
+| Creatures, bosses, people, quests, the quest graph, the first build sheet | `docs/story/content/` (start at `INDEX.md`) | v0, 2026-12-25 |
 
 ## 11. Open with Josip
 

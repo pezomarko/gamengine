@@ -8,8 +8,10 @@ mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod nav;
 mod picture;
 mod pin;
+mod probe;
 mod surface;
 mod things;
 
@@ -80,6 +82,38 @@ pub enum LandCmd {
         #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
         tiles: Option<Vec<i32>>,
     },
+    /// The land's navigation grid in tiles (docs/WORLD.md 7): what a tile costs, the long way
+    /// and a mind walking it.
+    Nav {
+        dir: PathBuf,
+        /// Tiles to measure, column and row after column and row (default: the densest street,
+        /// the densest wood, open ground and the gate's piece).
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        tiles: Option<Vec<i32>>,
+        /// The land's inputs: the roads of the designer's walk.
+        #[arg(long, default_value = "assets/land/pair")]
+        inputs: PathBuf,
+        /// Ways between random places to find and walk, half in the City, half in Quarry Hills.
+        #[arg(long, default_value_t = 100)]
+        ways: usize,
+        /// The random places' seed.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// What to show: `tiles`, `walk`, `ways` (the coarse graph is made for all of them).
+        #[arg(long, value_delimiter = ',', default_value = "tiles,walk,ways")]
+        parts: Vec<String>,
+        /// Walk only these of the random ways, by number (as a run lists them).
+        #[arg(long, value_delimiter = ',')]
+        only: Option<Vec<usize>>,
+        /// Say every second of a walk where the walker is and where it steers, and every time it
+        /// leaves the ground.
+        #[arg(long)]
+        trace: bool,
+        /// Instead of the rest: two points, `x,y,z;x,y,z`: the floors round them and the search
+        /// between them.
+        #[arg(long)]
+        probe: Option<String>,
+    },
 }
 
 pub fn run(cmd: LandCmd) -> Result<()> {
@@ -138,6 +172,29 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             Ok(())
         }
         LandCmd::Check { dir, inputs } => check::run(&dir, &inputs),
+        LandCmd::Nav {
+            dir,
+            tiles,
+            inputs,
+            ways,
+            seed,
+            parts,
+            only,
+            trace,
+            probe,
+        } => nav::run(
+            &dir,
+            &inputs,
+            &nav::Options {
+                tiles: tiles.unwrap_or_default(),
+                ways,
+                seed,
+                parts,
+                only,
+                trace,
+                probe,
+            },
+        ),
         LandCmd::Picture {
             dir,
             out,
@@ -376,8 +433,10 @@ fn waters(inp: &Inputs, g: &Ground) -> Result<Vec<Water>> {
         [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
     };
     let mut out = Vec::new();
-    for (k, &(a, b, level)) in r.reaches.iter().enumerate() {
-        let (ka, kb) = (r.at[a], r.at[b]);
+    for (k, &(_, b, level)) in r.reaches.iter().enumerate() {
+        // From the reach's first sample to the next's: a weir moved off a water gate's
+        // grille (ground.rs `WEIR_OUT_M`) moves its water's end with it.
+        let (ka, kb) = (r.begin[k], r.begin.get(k + 1).map_or(r.at[b], |&e| e));
         let mut line: Vec<(P, P)> = Vec::new();
         let start = if ka == 0 { r.pts[0] } else { mid(ka) };
         line.push((start, normal(ka)));

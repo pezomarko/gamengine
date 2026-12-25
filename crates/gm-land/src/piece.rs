@@ -126,12 +126,6 @@ impl Piece {
         self.holds(q).then(|| self.bsp.point_contents(hull, q))
     }
 
-    /// Whether a sweep's bounds, a hull's reach and a unit wider, can meet the piece's.
-    pub(crate) fn near(&self, lo: [f32; 2], hi: [f32; 2]) -> bool {
-        let (b0, b1) = self.bounds();
-        lo[0] <= b1[0] && hi[0] >= b0[0] && lo[1] <= b1[1] && hi[1] >= b0[1]
-    }
-
     /// The sweep against the piece, clipped to its bounds. Where the sweep starts within the
     /// bounds the hull tracer answers for it, as far as it stays within them; where it enters
     /// them from outside, the hull tracer answers from where it enters, and if the piece is
@@ -143,13 +137,15 @@ impl Piece {
             return PieceContact::Miss;
         };
         // Whether the hull tracer's stop lies within the bounds: where the sweep crosses the
-        // plane it names, before it leaves them.
+        // plane it names, before it leaves them. A sweep that is within them for no length
+        // (it starts on their face and goes outward, or passes through one point of their
+        // edge) nears no plane within them, so nothing of the piece stops it.
         let within = |t: &Trace, from: Vec3, to: Vec3| {
             let (d1, d2) = (
                 t.plane_normal.dot(from) - t.plane_dist,
                 t.plane_normal.dot(to) - t.plane_dist,
             );
-            d1 - d2 <= 0.0 || d1 / (d1 - d2) <= 1.0
+            d1 - d2 > 0.0 && d1 / (d1 - d2) <= 1.0
         };
         if t0 <= 0.0 {
             if self.bsp.point_contents(hull, q1) == Contents::Solid {

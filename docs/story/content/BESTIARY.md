@@ -79,7 +79,7 @@ the count. Names fit the table's 16.
 | `hot_chain` | Hot Chain | A thrown chain: pulls one target to the thrower and leaves Burning. |
 | `night_weight` | Night Weight | Sits on one target: Knocked Down and drained until another strikes the sitter. |
 | `fever` | Fever | A sickness that lingers and passes to who stands close: Weakened, slowly hurt, until purified. |
-| `murk` | Murk | A cloud of ink or mud: those inside see no farther than arm's reach. |
+| `murk` | Murk | A cloud of ink, mud or flour: those inside see no farther than arm's reach. |
 | `sea_fire` | Sea Fire | Fire that burns on water: a pool of Burning that spreads over wet ground. |
 | `unsaying` | Unsaying | A held chant: takes one learned ability from a target for a while. Can be interrupted. |
 | `trample` | Trample | A run down a marked lane: knocks down all in it. |
@@ -189,7 +189,7 @@ for treason is *nevjera*, and that is what the host is called.
 ### Scraper
 `scraper` · *strugač* · the Faithless, rank III · caster · ground · 90
 - **Post.** Wherever a name is cut in stone: boundary marks, church doors, graves. One works by night at Buga's stone in the vineyard with pumice and a chisel; cutthroats guard him. A gang of them is in the Sump with wet clay, inside a ring of braziers (the Ninety-nine, BOSSES.md).
-- **Fights.** `shadow_dart`, `slip`, `unsaying`.
+- **Fights.** `stone_throw`, `slip`, `unsaying`.
 - **Answer.** The Unsaying is a held chant. Break it with a kick, a spark or a thunderclap; if it lands, what he took comes back after a while.
 - **Line.** "Scrapes names off stone. What he unsays, you cannot do for a while."
 - **Tip.** "Break his chant with a kick or a spark. Watch his lips, not his hands."
@@ -326,7 +326,7 @@ lords carry names of their own, and the people call the rest by what they see.
 - **New.** Small body; packs that break when their driver falls.
 
 ### Goblin Slinger
-`goblin_slinger` · *praćar* · the Horde, rank I · caster · air · 40
+`goblin_slinger` · *praćar* · the Horde, rank I · caster · air, ground · 40
 - **Post.** On the Lying Columns above the cart road. They stone the oxen, not the carters: a stopped cart is what they are sent for.
 - **Fights.** `stone_throw`, `slip`.
 - **Answer.** They hold high ground and scatter from a blade. Use the columns for cover and climb round.
@@ -382,7 +382,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Kam
 `kam` · *kam* · the Horde, rank IV · caster · electric · 350
-- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a great storm, three on the summit of the Brow, turning the lightning on the Old Oak.
+- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a storm of their own drumming, three on the summit of the Brow, turning the lightning on the Old Oak.
 - **Fights.** `spark`, `thunderbolt`, `mend`, `haste`.
 - **Answer.** He heals his own: break the mending or kill him first. When he sits and sings he has left his body, and the body cannot step aside.
 - **Line.** "The host's spirit-man. Heals his own and calls thunder on you."
@@ -482,7 +482,7 @@ ground, a light, a stake of hawthorn, a furrow.
 `restless` · *nemirnik* · Nav, rank II · striker · ground · 140
 - **Post.** The graveyards on the Vale road, by night; thickest in the Twelve Days. Each walks home and stands at its own door. On the Street of Tombs at Mirine, one gets up when its stone is moved.
 - **Fights.** `fists`, `overhead`, `rise_again` (unless Burning when it falls).
-- **Answer.** It fights only what stands between it and its door. Burn it as it falls.
+- **Answer.** It fights only what stands between it and its door. Burn it as it falls. On the night the dead are fed it is not burnt: fed at its own table, it goes back by itself (QUESTS.md, YR-6).
 - **Line.** "A dead neighbour walking home. It hits whoever stands in its way."
 - **Tip.** "Burn it as it falls or it stands again. Fire is the whole answer."
 - **Lore.** Buried properly, by people who loved them, and up again anyway. That is the curse at its plainest. The households of Mlini know each one by its walk, and do not open. It does not knock. The one who knocks is something else.
@@ -503,7 +503,7 @@ ground, a light, a stake of hawthorn, a furrow.
 ### Barrow-dead
 `barrow_dead` · *gomilnik* · Nav, rank III · striker · water · 200
 - **Post.** The Nameless Barrow in the Quarry Hills, which is Klukas's; the mounds on the Brow's shoulder. One in each, on his own slab.
-- **Fights.** `greatsword`, `overhead`, `chill_wave`, `fortify`.
+- **Fights.** `greatsword`, `overhead`, `chill_wave`, `will_of_steel`.
 - **Answer.** He rises when something of his is lifted: take nothing that is his and there is no fight. On his slab nothing bites him. Knock him off it with a kick, a bash, a charge or a gust, then strike.
 - **Line.** "A chief who would not leave his mound. Cold comes off him like breath."
 - **Tip.** "On his own slab nothing bites him. Knock him off it, then strike."
@@ -629,7 +629,7 @@ somebody signed. They keep to the Ponor, below the Maze, and to whatever mill, c
 cellar a bargain was struck in. Their lord is the Lame One.
 
 ### Imp
-`imp` · *bjes* · the Pit, rank I · caster · fire · 40
+`imp` · *bjes* · the Pit, rank I · caster · fire, air · 40
 - **Post.** In threes: the wheel-pits of night mills, the Hanging Bridge, the Mouth.
 - **Fights.** `firebolt`, `blink`.
 - **Answer.** It blinks away from the nearest blade. Come at it from two sides, or silence it.
@@ -1014,7 +1014,7 @@ and no more.
 - **New.** Small body.
 
 ### Gnome
-`gnome` · *macić* · the Stonefolk, rank II · caster · electric · 100
+`gnome` · *macić* · the Stonefolk, rank II · caster · electric, ground · 100
 - **Post.** The sheds of the Powder Mill, stealing powder; the machine rooms of the Under-Quarry.
 - **Fights.** `pistol`, `slip`, `quake` (as traps set beforehand).
 - **Answer.** His ground is trapped: watch the ground, not him. Get behind him and take the red cap, and he gives up and bargains.
@@ -1094,7 +1094,7 @@ binders of the Unsworn Shore and what they keep in brass. The Greeks and the Sar
 people, met to talk to. What is fought is what they made or bound.
 
 ### Homunculus
-`homunculus` · *čovječuljak* · the Tower, rank I · caster · electric · 40
+`homunculus` · *čovječuljak* · the Tower, rank I · caster · fire or water, by its flask · 40
 - **Post.** Round any scholar at work: the diggings in the Baths of Mirine, the cells on the Thunder Stair. In threes, each fetching something.
 - **Fights.** `firebolt` or `ice_shard`, whichever flask it is holding; `slip`.
 - **Answer.** It is carrying something to its master, and he is stronger when it arrives. Stop it on the way.
@@ -1219,7 +1219,7 @@ the snake-haired women, the bull-heads of the Maze, and a court of the vilas tha
 ### Cave Stalker
 `cave_stalker` · *stropnik* · the Deep, rank I · infiltrator · ground · 50
 - **Post.** The roofs of low galleries: the deepest level of the Old Lead Mine, the first turnings of the Maze.
-- **Fights.** `backstab`, `dagger`, `vanish`.
+- **Fights.** `backstab`, `dagger`, `slip`.
 - **Answer.** Dust falls before it does. Step aside and it lands Exposed.
 - **Line.** "Hangs from the roof of a low gallery and drops on the last in line."
 - **Tip.** "Dust falls before it does. Step aside and it lands badly."
@@ -1239,7 +1239,7 @@ the snake-haired women, the bull-heads of the Maze, and a court of the vilas tha
 - **New.** Wings.
 
 ### Pale Archer
-`pale_archer` · *podzemni vilenjak* · the Deep, rank III · infiltrator · water · 160
+`pale_archer` · *podzemni vilenjak* · the Deep, rank III · infiltrator · water, air · 160
 - **Post.** The Roots under Perun's Brow; the upper ring of the Maze. They serve the vila who went under.
 - **Fights.** `bow`, `shadow_dart`, `vanish`.
 - **Answer.** It aims at whoever carries the light. Let your strongest carry the lamp, or put it out and meet them blind.
@@ -1370,7 +1370,7 @@ the lizard-folk hold the reed channels and held them before there were salt pans
 ### Lizard Spear
 `lizard_spear` · *gušter* · the Marsh-kin, rank III · striker · water · 170
 - **Post.** The reed channels on both sides of the Stake Road. They hold them as a kindred holds its land.
-- **Fights.** `thrust`, `tail_sweep`, `dash`, `vanish` (under water).
+- **Fights.** `thrust`, `tail_sweep`, `dash`, `burrow` (under water).
 - **Answer.** It goes under and comes up behind the last of you. Chilled, it is slow twice over: frost on the water is the answer.
 - **Line.** "A lizard that walks upright and keeps the reed channels. Cold slows it."
 - **Tip.** "It goes under and comes up behind you. Chill the water and it is slow."
@@ -1379,7 +1379,7 @@ the lizard-folk hold the reed channels and held them before there were salt pans
 - **New.** Re-dress with a lizard's head and tail.
 
 ### Lizard Skulker
-`lizard_skulker` · *puhač* · the Marsh-kin, rank III · infiltrator · grass, water · 120
+`lizard_skulker` · *puhač* · the Marsh-kin, rank III · infiltrator · grass, air · 120
 - **Post.** In the reeds beside every crossing the lizard-folk mean to close.
 - **Fights.** `venom_thorn`, `vanish`, `poison_cloud`.
 - **Answer.** Reeds that move against the wind are hiding it. Burn them or blow them flat.
@@ -1414,7 +1414,7 @@ the lizard-folk hold the reed channels and held them before there were salt pans
 ### Marsh Wyvern
 `marsh_wyvern` · *blatni šarkanj* · the Marsh-kin, rank V · infiltrator · water, grass · 1,400
 - **Post.** The Ship Graves. It nests in the ribs of a broken hull beside the captain's, and hunts the mud between the wrecks.
-- **Fights.** `swoop`, `burrow` (through mud), `poison_cloud`, `bite`.
+- **Fights.** `swoop`, `burrow` (through mud), `venom_bolt`, `bite`.
 - **Answer.** It dives into the mud and comes up under you. It cannot come up through timber: stand on the wreck.
 - **Line.** "A mud-coloured wyvern that nests in a wreck. It comes up from under you."
 - **Tip.** "It cannot come up through timber. Stand on the wreck, not the mud."
@@ -1470,7 +1470,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 
 ### Rime
 `rime_elemental` · *inje* · the Elements, rank II · caster · water · 130
-- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow.
+- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow. On the day the White Lady is drowned they walk beside the straw woman to the river (QUESTS.md, YR-2).
 - **Fights.** `water_blow`, `ice_shard`, `chill_wave`.
 - **Answer.** Count its breaths: the third freezes you. Step out before it, and bring fire.
 - **Line.** "Frost in the shape of something walking. Three of its breaths and you are ice."
@@ -1615,7 +1615,7 @@ own tongue who took neither oath nor baptism: some are enemies, and many are not
 ### Sea-witch
 `sea_witch` · *morska vještica* · the Tide, rank IV · caster · water, electric · 380
 - **Post.** A hut of wreck-timber on the Siren Rocks. She sells wind to corsairs and is a person to deal with until somebody cheats her.
-- **Fights.** `thunderbolt`, `chill_wave`, `murk`, `gust`.
+- **Fights.** `thunderbolt`, `chill_wave`, `murk`, `static`.
 - **Answer.** She unties three knots in a rope, and the third is a storm. Break her hold before the third comes loose.
 - **Line.** "Sells wind in a knotted rope. The third knot is a storm."
 - **Tip.** "She unties three knots. Break her hold before the third comes loose."

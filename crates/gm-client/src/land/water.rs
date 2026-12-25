@@ -1,0 +1,467 @@
+//! Water as it is drawn (WORLD.md 2.3 and 8): each body a flat surface at its level inside
+//! its outline, in one paint of the land's palette, and a fall where its edge stands over
+//! a lower body (a weir, the lake's mouth).
+//!
+//! An outline is cut into triangles once, by ears, in whole numbers (its corners are whole
+//! units, so every test is the sign of a product of whole numbers: the same triangles on
+//! every machine, and no ear is refused or taken by a rounding). A tile then draws the
+//! part of each triangle that lies within its square, where its ground dips under the
+//! body's level: water is culled with its tile, as the ground and the solids are.
+
+use std::collections::HashMap;
+
+use gm_land::regions::{Water, inside};
+
+/// The paint of a body whose key has none of its own in the palette (`bo_water`), and
+/// what stands in for that when the palette has neither.
+const WATER_PAINT: &str = "bo_water";
+const NO_WATER_PAINT: [u8; 3] = [64, 104, 132];
+/// How far outside a body's edge the ground is looked at, units: an edge stands over
+/// lower ground when the ground there lies under the body's level.
+const BEYOND: f64 = 4.0;
+/// And how far out a lower body's water is looked for, nearest first: past the ramp a
+/// weir's sill makes of the bed (a cell or two of the ground).
+const FEET: [f64; 5] = [BEYOND, 64.0, 128.0, 256.0, 512.0];
+
+type P = [i64; 2];
+
+fn cross(a: P, b: P, c: P) -> i64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+/// An outline's corners, each once, turning counter-clockwise.
+fn ring(outline: &[[i32; 2]]) -> Vec<P> {
+    let mut v: Vec<P> = outline
+        .iter()
+        .map(|p| [i64::from(p[0]), i64::from(p[1])])
+        .collect();
+    v.dedup();
+    while v.len() > 1 && v.first() == v.last() {
+        v.pop();
+    }
+    let twice: i64 = (0..v.len())
+        .map(|k| {
+            let (a, b) = (v[k], v[(k + 1) % v.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    if twice < 0 {
+        v.reverse();
+    }
+    v
+}
+
+/// A closed outline as triangles of its own corners, each counter-clockwise: cut by ears.
+/// A corner on a straight run or at the tip of a spike is dropped without a triangle. An
+/// outline that crosses itself has no ear at some point: what is left of it then is cut
+/// as a fan, which is wrong there and never hangs.
+pub fn triangles(outline: &[[i32; 2]]) -> Vec<[[i32; 2]; 3]> {
+    let v = ring(outline);
+    let mut left: Vec<usize> = (0..v.len()).collect();
+    let mut out: Vec<[P; 3]> = Vec::with_capacity(v.len().saturating_sub(2));
+    let mut k = 0;
+    let mut refused = 0;
+    while left.len() > 3 {
+        let m = left.len();
+        k %= m;
+        let (ia, ib, ic) = (left[(k + m - 1) % m], left[k], left[(k + 1) % m]);
+        let (a, b, c) = (v[ia], v[ib], v[ic]);
+        let turn = cross(a, b, c);
+        // An ear: a corner that turns left, with no other corner in or on its triangle.
+        let ear = turn > 0
+            && !left.iter().any(|&j| {
+                let p = v[j];
+                p != a
+                    && p != b
+                    && p != c
+                    && cross(a, b, p) >= 0
+                    && cross(b, c, p) >= 0
+                    && cross(c, a, p) >= 0
+            });
+        if ear || turn == 0 {
+            if ear {
+                out.push([a, b, c]);
+            }
+            left.remove(k);
+            k = k.saturating_sub(1);
+            refused = 0;
+        } else {
+            k += 1;
+            refused += 1;
+            if refused > m {
+                log::warn!("a water's outline crosses itself: {m} of its corners cut as a fan");
+                break;
+            }
+        }
+    }
+    for w in 1..left.len().saturating_sub(1) {
+        let (a, b, c) = (v[left[0]], v[left[w]], v[left[w + 1]]);
+        if cross(a, b, c) != 0 {
+            out.push([a, b, c]);
+        }
+    }
+    out.into_iter()
+        .map(|t| t.map(|p| [p[0] as i32, p[1] as i32]))
+        .collect()
+}
+
+/// The part of a triangle within the square from `low` to `high`: a convex polygon in the
+/// triangle's own turning, empty when they do not meet. A corner made on the square's
+/// edge has that edge's own number.
+pub fn within(tri: [[f64; 2]; 3], low: [f64; 2], high: [f64; 2]) -> Vec<[f64; 2]> {
+    let mut poly: Vec<[f64; 2]> = tri.to_vec();
+    for (axis, bound, keep_above) in [
+        (0, low[0], true),
+        (0, high[0], false),
+        (1, low[1], true),
+        (1, high[1], false),
+    ] {
+        let kept = |p: &[f64; 2]| {
+            if keep_above {
+                p[axis] >= bound
+            } else {
+                p[axis] <= bound
+            }
+        };
+        let mut next = Vec::with_capacity(poly.len() + 2);
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            if kept(&a) {
+                next.push(a);
+            }
+            if kept(&a) != kept(&b) {
+                let t = (bound - a[axis]) / (b[axis] - a[axis]);
+                let mut p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                p[axis] = bound;
+                next.push(p);
+            }
+        }
+        poly = next;
+        if poly.len() < 3 {
+            return Vec::new();
+        }
+    }
+    poly
+}
+
+/// A body as it is drawn.
+pub struct Body {
+    /// Its level, units.
+    pub level: f32,
+    pub paint: [u8; 3],
+    /// What its outline reaches, whole units.
+    pub low: [i32; 2],
+    pub high: [i32; 2],
+    pub triangles: Vec<[[i32; 2]; 3]>,
+}
+
+/// A fall: the face under a body's edge where the edge stands over a lower body's water, from
+/// `a` to `b` as seen from the lower side with `a` on the left, from `top` down to `foot`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fall {
+    pub a: [f32; 2],
+    pub b: [f32; 2],
+    pub top: f32,
+    pub foot: f32,
+    pub paint: [u8; 3],
+}
+
+/// The land's water, cut once.
+pub struct Wet {
+    pub bodies: Vec<Body>,
+    /// The falls, by the tile their middle stands on.
+    pub falls: HashMap<[i32; 2], Vec<Fall>>,
+}
+
+impl Wet {
+    /// The bodies of `waters` in the paints of `palette` (a body's own, `bo_<key>` up to
+    /// the key's first dot, else `bo_water`), and their falls: `ground` gives the land's
+    /// height at a point where a tile that holds it is held; `side` is a tile's.
+    pub fn of(
+        waters: &[Water],
+        palette: &[(String, [u8; 3])],
+        side: u32,
+        ground: impl Fn(f64, f64) -> Option<f32>,
+    ) -> Wet {
+        let paint_of = |key: &str| {
+            let stem = key.split('.').next().unwrap_or(key);
+            let named = |name: &str| palette.iter().find(|(k, _)| k == name).map(|(_, c)| *c);
+            named(&format!("bo_{stem}"))
+                .or_else(|| named(WATER_PAINT))
+                .unwrap_or(NO_WATER_PAINT)
+        };
+        let bodies: Vec<Body> = waters
+            .iter()
+            .map(|w| {
+                let reach = |a: usize, pick: fn(i32, i32) -> i32| {
+                    w.outline.iter().map(|p| p[a]).reduce(pick).unwrap_or(0)
+                };
+                Body {
+                    level: w.level_units(),
+                    paint: paint_of(&w.key),
+                    low: [reach(0, i32::min), reach(1, i32::min)],
+                    high: [reach(0, i32::max), reach(1, i32::max)],
+                    triangles: triangles(&w.outline),
+                }
+            })
+            .collect();
+        // A fall under every edge that stands over lower ground with a lower body's
+        // water beyond it: down to that body's level.
+        let mut falls: HashMap<[i32; 2], Vec<Fall>> = HashMap::new();
+        for (k, w) in waters.iter().enumerate() {
+            let v = ring(&w.outline);
+            let level = bodies[k].level;
+            for e in 0..v.len() {
+                let (p, q) = (v[e], v[(e + 1) % v.len()]);
+                let (dx, dy) = ((q[0] - p[0]) as f64, (q[1] - p[1]) as f64);
+                let length = dx.hypot(dy);
+                if length == 0.0 {
+                    continue;
+                }
+                // The outline turns left about its inside: outside is to the right.
+                let mid = [(p[0] + q[0]) as f64 * 0.5, (p[1] + q[1]) as f64 * 0.5];
+                let out = |d: f64| [mid[0] + dy / length * d, mid[1] - dx / length * d];
+                let over = out(BEYOND);
+                if ground(over[0], over[1]).is_none_or(|g| g >= level) {
+                    continue;
+                }
+                // The water it falls into: the highest lower body that holds a point
+                // beyond the edge and stands over the ground there. (The sea's outline
+                // holds all the land: under a shore it is no water.)
+                let foot = FEET.iter().find_map(|&d| {
+                    let at = out(d);
+                    let bed = ground(at[0], at[1])?;
+                    waters
+                        .iter()
+                        .enumerate()
+                        .filter(|&(j, other)| {
+                            j != k
+                                && bodies[j].level < level
+                                && bodies[j].level > bed
+                                && (0..2).all(|a| {
+                                    at[a] >= f64::from(bodies[j].low[a])
+                                        && at[a] <= f64::from(bodies[j].high[a])
+                                })
+                                && inside(&other.outline, at[0] as f32, at[1] as f32)
+                        })
+                        .map(|(j, _)| bodies[j].level)
+                        .reduce(f32::max)
+                });
+                let Some(foot) = foot else { continue };
+                let tile = [0, 1].map(|a| (mid[a] / f64::from(side)).floor() as i32);
+                falls.entry(tile).or_default().push(Fall {
+                    a: [p[0] as f32, p[1] as f32],
+                    b: [q[0] as f32, q[1] as f32],
+                    top: level,
+                    foot,
+                    paint: bodies[k].paint,
+                });
+            }
+        }
+        Wet { bodies, falls }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area2(t: &[[i32; 2]; 3]) -> i64 {
+        let p = t.map(|p| [i64::from(p[0]), i64::from(p[1])]);
+        cross(p[0], p[1], p[2])
+    }
+
+    fn outline_area2(o: &[[i32; 2]]) -> i64 {
+        (0..o.len())
+            .map(|k| {
+                let (a, b) = (o[k], o[(k + 1) % o.len()]);
+                i64::from(a[0]) * i64::from(b[1]) - i64::from(b[0]) * i64::from(a[1])
+            })
+            .sum::<i64>()
+            .abs()
+    }
+
+    #[test]
+    fn an_outline_is_cut_into_triangles_of_its_own_corners_that_fill_it() {
+        // A square, either way round; an L; a comb whose teeth turn in and out; a strip
+        // with corners on its straight runs and a point named twice (a reach's outline).
+        let square = vec![[0, 0], [8, 0], [8, 8], [0, 8]];
+        let mut back = square.clone();
+        back.reverse();
+        let l = vec![[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
+        let comb = vec![
+            [0, 0],
+            [70, 0],
+            [70, 50],
+            [60, 50],
+            [60, 10],
+            [50, 10],
+            [50, 50],
+            [40, 50],
+            [40, 10],
+            [30, 10],
+            [30, 50],
+            [20, 50],
+            [20, 10],
+            [10, 10],
+            [10, 50],
+            [0, 50],
+        ];
+        let strip = vec![
+            [0, 0],
+            [100, 0],
+            [200, 0],
+            [300, 10],
+            [300, 10],
+            [300, 50],
+            [200, 40],
+            [100, 40],
+            [0, 40],
+            [0, 0],
+        ];
+        for outline in [&square, &back, &l, &comb, &strip] {
+            let tris = triangles(outline);
+            // Each turns left, has an area, and they add up to the outline's.
+            assert!(tris.iter().all(|t| area2(t) > 0), "{outline:?}");
+            assert_eq!(
+                tris.iter().map(area2).sum::<i64>(),
+                outline_area2(outline),
+                "{outline:?}"
+            );
+            // Every corner of every triangle is a corner of the outline.
+            assert!(tris.iter().flatten().all(|p| outline.contains(p)));
+            // And the middle of each lies inside the outline: none bridges a bay.
+            for t in &tris {
+                let (x, y) = (
+                    (t[0][0] + t[1][0] + t[2][0]) as f32 / 3.0,
+                    (t[0][1] + t[1][1] + t[2][1]) as f32 / 3.0,
+                );
+                assert!(inside(outline, x, y), "{t:?} of {outline:?}");
+            }
+        }
+        assert_eq!(triangles(&square).len(), 2);
+        assert_eq!(triangles(&comb).len(), comb.len() - 2);
+        // Fewer than three corners, or all on one line: nothing.
+        assert!(triangles(&[[0, 0], [5, 5]]).is_empty());
+        assert!(triangles(&[[0, 0], [5, 5], [9, 9]]).is_empty());
+    }
+
+    #[test]
+    fn a_triangle_is_cut_to_a_tiles_square() {
+        let area = |p: &[[f64; 2]]| {
+            (0..p.len())
+                .map(|k| {
+                    let (a, b) = (p[k], p[(k + 1) % p.len()]);
+                    a[0] * b[1] - b[0] * a[1]
+                })
+                .sum::<f64>()
+                * 0.5
+        };
+        let tri = [[-50.0, -50.0], [150.0, -50.0], [50.0, 150.0]];
+        // Wholly inside: itself. Wholly outside: nothing.
+        assert_eq!(within(tri, [-100.0, -100.0], [200.0, 200.0]), tri.to_vec());
+        assert!(within(tri, [200.0, 0.0], [300.0, 100.0]).is_empty());
+        // Across four squares that meet at a point inside it: the parts add up to it, each
+        // turns as it does, and the corners made on a shared edge have the edge's number.
+        let mut sum = 0.0;
+        for (low, high) in [
+            ([-100.0, -100.0], [50.0, 50.0]),
+            ([50.0, -100.0], [200.0, 50.0]),
+            ([-100.0, 50.0], [50.0, 200.0]),
+            ([50.0, 50.0], [200.0, 200.0]),
+        ] {
+            let part = within(tri, low, high);
+            assert!(area(&part) > 0.0);
+            assert!(
+                part.iter()
+                    .all(|p| (0..2).all(|a| p[a] >= low[a] && p[a] <= high[a]))
+            );
+            sum += area(&part);
+        }
+        assert!((sum - area(&tri)).abs() < 1e-9, "{sum}");
+    }
+
+    fn water(key: &str, level: i32, outline: &[[i32; 2]]) -> Water {
+        Water {
+            key: key.into(),
+            level,
+            outline: outline.to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_fall_hangs_where_a_bodys_edge_stands_over_a_lower_body() {
+        // Two reaches that share the weir's line x = 1000, in a channel whose bed lies a
+        // unit under each; banks 100 high beside them and at both ends, but north of the
+        // upper reach, where the ground lies 20 under its water and dry; the sea's outline
+        // round everything.
+        let upper = water(
+            "river.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 400], [0, 400]],
+        );
+        let lower = water(
+            "river.01",
+            30 * 4,
+            &[[1000, 0], [2000, 0], [2000, 400], [1000, 400]],
+        );
+        let sea = water(
+            "sea",
+            0,
+            &[[-9000, -9000], [9000, -9000], [9000, 9000], [-9000, 9000]],
+        );
+        let ground = |x: f64, y: f64| -> Option<f32> {
+            Some(if y > 400.0 && (0.0..1000.0).contains(&x) {
+                60.0
+            } else if !(0.0..=400.0).contains(&y) || !(0.0..=2000.0).contains(&x) {
+                100.0
+            } else if x < 1000.0 {
+                79.0
+            } else {
+                29.0
+            })
+        };
+        let palette = vec![
+            ("bo_water".to_string(), [64, 104, 132]),
+            ("bo_sea".to_string(), [44, 84, 120]),
+        ];
+        let wet = Wet::of(&[upper, lower, sea], &palette, 8192, ground);
+        assert_eq!(
+            wet.bodies.iter().map(|b| b.level).collect::<Vec<_>>(),
+            [80.0, 30.0, 0.0]
+        );
+        assert_eq!(wet.bodies[0].paint, [64, 104, 132]);
+        assert_eq!(wet.bodies[2].paint, [44, 84, 120]);
+        assert_eq!(
+            (wet.bodies[1].low, wet.bodies[1].high),
+            ([1000, 0], [2000, 400])
+        );
+        // One fall: under the upper reach's edge on the weir's line, down to the lower
+        // reach's level, seen from downstream with its first corner on the left. None
+        // along the banks (the ground stands over the water), and none where the upper
+        // reach stands over its low north shore: no water lies beyond it there, though
+        // the sea's outline holds the place.
+        let falls: Vec<&Fall> = wet.falls.values().flatten().collect();
+        assert_eq!(falls.len(), 1, "{falls:?}");
+        assert_eq!(
+            *falls[0],
+            Fall {
+                a: [1000.0, 0.0],
+                b: [1000.0, 400.0],
+                top: 80.0,
+                foot: 30.0,
+                paint: [64, 104, 132],
+            }
+        );
+        assert!(wet.falls.contains_key(&[0, 0]));
+        // A palette without the names: the paint that stands in.
+        let bare = Wet::of(
+            &[water("lake", 8, &[[0, 0], [9, 0], [0, 9]])],
+            &[],
+            8192,
+            |_, _| None,
+        );
+        assert_eq!(bare.bodies[0].paint, NO_WATER_PAINT);
+        assert!(bare.falls.is_empty());
+    }
+}

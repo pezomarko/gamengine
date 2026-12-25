@@ -294,11 +294,22 @@ impl Manifest {
         bitcode::encode(self)
     }
 
+    /// The format's number of a manifest's bytes, read without the rest of it (CONTENT.md
+    /// 5.2). It is the record's first field in every format, and `bitcode` writes a record
+    /// field by field, so the bytes begin with that number as it is written by itself (two,
+    /// three or five bytes): the shortest head of the bytes that reads as a number is it.
+    fn format_of(bytes: &[u8]) -> Option<u32> {
+        (1..=bytes.len().min(5)).find_map(|n| bitcode::decode(&bytes[..n]).ok())
+    }
+
     pub fn decode(bytes: &[u8]) -> Result<Manifest, ManifestError> {
-        let m: Manifest = bitcode::decode(bytes).map_err(|_| ManifestError::Decode)?;
-        if m.format != MANIFEST_VERSION {
-            return Err(ManifestError::Version(m.format));
+        // The number first: the record of another format is another shape, and read as
+        // this format's it is no manifest at all, whatever its number says.
+        let format = Self::format_of(bytes).ok_or(ManifestError::Decode)?;
+        if format != MANIFEST_VERSION {
+            return Err(ManifestError::Version(format));
         }
+        let m: Manifest = bitcode::decode(bytes).map_err(|_| ManifestError::Decode)?;
         if [
             m.templates.len(),
             m.materials.len(),
@@ -582,6 +593,96 @@ mod tests {
             Err(ManifestError::Version(0))
         );
         assert_eq!(Manifest::decode(b"junk"), Err(ManifestError::Decode));
+    }
+
+    /// The manifest as format 9 had it (before the sound sets): every list but `sounds`.
+    #[derive(Encode)]
+    struct Manifest9 {
+        format: u32,
+        content_version: u32,
+        templates: Vec<TemplateEntry>,
+        materials: Vec<MaterialEntry>,
+        abilities: Vec<AbilityEntry>,
+        creatures: Vec<CreatureEntry>,
+        builds: Vec<BuildEntry>,
+        props: Vec<PropEntry>,
+        avatars: Vec<AvatarEntry>,
+        overlays: Vec<OverlayEntry>,
+        patches: Vec<PatchEntry>,
+        statuses: Vec<IconEntry>,
+        portraits: Vec<IconEntry>,
+        atlases: Vec<AtlasEntry>,
+        clips: Option<ClipsEntry>,
+        icons: Vec<AtlasEntry>,
+    }
+
+    /// CONTENT.md 5.2 (the first review's M2, 2026-12-24): a manifest of another format is
+    /// refused as that, by its number and this client's, whatever the rest of it is: the
+    /// number is read before the record is. It was "not a manifest": the whole record was
+    /// read as this format's first, which a file of another shape never is.
+    #[test]
+    fn a_manifest_of_another_format_says_which() {
+        let m = Manifest {
+            format: MANIFEST_VERSION,
+            content_version: 59,
+            templates: vec![TemplateEntry {
+                key: "sword".into(),
+                ..Default::default()
+            }],
+            statuses: vec![IconEntry {
+                key: "burn".into(),
+                icon: "status/burn".into(),
+            }],
+            sounds: vec![SoundSetEntry {
+                key: "verb/melee_arc".into(),
+                lines: vec![SoundLine::default()],
+            }],
+            ..Default::default()
+        };
+        assert_eq!(Manifest::decode(&m.encode()).as_ref(), Ok(&m));
+        // The format before: the same content without the sounds.
+        let nine = Manifest9 {
+            format: 9,
+            content_version: m.content_version,
+            templates: m.templates.clone(),
+            materials: m.materials.clone(),
+            abilities: m.abilities.clone(),
+            creatures: m.creatures.clone(),
+            builds: m.builds.clone(),
+            props: m.props.clone(),
+            avatars: m.avatars.clone(),
+            overlays: m.overlays.clone(),
+            patches: m.patches.clone(),
+            statuses: m.statuses.clone(),
+            portraits: m.portraits.clone(),
+            atlases: m.atlases.clone(),
+            clips: m.clips.clone(),
+            icons: m.icons.clone(),
+        };
+        let refused = Manifest::decode(&bitcode::encode(&nine));
+        assert_eq!(refused, Err(ManifestError::Version(9)));
+        let said = refused.unwrap_err().to_string();
+        assert!(said.contains('9') && said.contains("10"), "{said}");
+        // A format to come: this one's record and one more table after the sounds.
+        let next = Manifest {
+            format: 11,
+            ..m.clone()
+        };
+        let eleven = bitcode::encode(&(next, m.sounds.clone()));
+        assert_eq!(Manifest::decode(&eleven), Err(ManifestError::Version(11)));
+        // A number of any size is read: bitcode writes it in one, two or four bytes.
+        for format in [0, 255, 256, 65_535, 65_536, u32::MAX] {
+            let other = bitcode::encode(&(format, m.sounds.clone()));
+            assert_eq!(
+                Manifest::decode(&other),
+                Err(ManifestError::Version(format))
+            );
+        }
+        // No number at its head, or this format's number and not its record: no manifest.
+        assert_eq!(Manifest::decode(b""), Err(ManifestError::Decode));
+        assert_eq!(Manifest::decode(b"junk"), Err(ManifestError::Decode));
+        let cut = &m.encode()[..8];
+        assert_eq!(Manifest::decode(cut), Err(ManifestError::Decode));
     }
 
     /// CONTENT.md 5.3: the face is that of what stands there as it is drawn. The boss of

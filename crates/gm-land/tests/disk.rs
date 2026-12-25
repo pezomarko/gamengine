@@ -516,7 +516,7 @@ fn the_land_s_hash_changes_when_anything_a_collider_or_a_reader_of_places_would_
             "a ground kind",
             hash_with(|s| {
                 let k = tile(s, [1, 0]);
-                s.tiles[k].1.kinds[17] = 9;
+                s.tiles[k].1.kinds[17] = 7;
             }),
         ),
         (
@@ -644,29 +644,38 @@ fn a_solid_that_crosses_a_tile_s_edge_is_one_solid_with_both_tiles_and_whole_wit
     let both = land.world_of(&[[0, 0], [1, 0]]).unwrap();
     let count = |w: &gm_land::LandWorld| w.solids().iter().filter(|s| shared.contains(s)).count();
     assert_eq!(count(&both), 1);
-    // With either tile alone the stretch is whole: a bolt across the wall stops at it on
-    // both sides of the tiles' edge, as with both tiles.
-    for (tiles, name) in [([[0, 0]], "west"), ([[1, 0]], "east")] {
+    // With either tile alone the stretch is whole: a bolt across the wall over the tile
+    // held stops at it as with both tiles. Over the tile that has not come nothing flies:
+    // the land lists it, so it stands solid until it comes (WORLD.md 4, review RW1, F6).
+    for (tiles, name, held, other) in [
+        ([[0, 0]], "west", 3900.0f32, 4290.0f32),
+        ([[1, 0]], "east", 4290.0, 3900.0),
+    ] {
         let one = land.world_of(&tiles).unwrap();
         assert_eq!(count(&one), 1, "{name}");
-        for x in [3900.0f32, 4290.0] {
-            let from = Vec3::new(x, 2800.0, 1000.0);
-            let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
-            assert!(t.hit(), "{name} {x}: {t:?}");
-            assert_eq!(
-                (t.fraction, t.plane_normal),
-                {
-                    let t2 = both.trace(Hull::Point, from, from + Vec3::Y * 400.0);
-                    (t2.fraction, t2.plane_normal)
-                },
-                "{name} {x}"
-            );
-        }
+        assert_eq!(one.ground().unheld().len(), 3, "{name}");
+        let from = Vec3::new(held, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+        assert!(t.hit(), "{name}: {t:?}");
+        assert_eq!((t.fraction, t.plane_normal), {
+            let t2 = both.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+            (t2.fraction, t2.plane_normal)
+        });
+        let from = Vec3::new(other, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, from + Vec3::Y * 400.0);
+        assert!(t.start_solid && t.all_solid, "{name}: {t:?}");
+        // A bolt from over the held tile toward the other stops at the tiles' edge.
+        let from = Vec3::new(held, 2800.0, 1000.0);
+        let t = one.trace(Hull::Point, from, Vec3::new(other, 2800.0, 1000.0));
+        assert!(t.hit() && (t.end.x - 4096.0).abs() < 0.04, "{name}: {t:?}");
         assert_eq!(
             one.point_contents(Hull::Player, Vec3::new(4300.0, 3010.0, 1000.0)),
             Contents::Solid
         );
     }
+    // The whole land as one world holds every tile it lists: told, and nothing unheld.
+    assert!(land.world().unwrap().ground().unheld().is_empty());
+    assert!(both.ground().unheld().len() == 2);
 }
 
 #[test]
@@ -817,4 +826,279 @@ fn the_land_s_own_solids_and_instances_go_to_the_tiles_they_stand_on_and_none_is
         "{e}"
     );
     assert!(is_sentence(&e), "{e}");
+}
+
+#[test]
+fn a_tile_s_or_a_piece_s_bytes_pass_the_manifest_s_checks_however_they_came() {
+    // Review RW1, F7: the checks between a fetched file and the world were only in the
+    // reader from a path. They are the manifest's now, on bytes; the directory's reader
+    // calls them, and so will a reader from a fetch.
+    let src = source();
+    let (files, hash) = src.files().unwrap();
+    let get = |path: &str| &files.iter().find(|(p, _)| p == path).unwrap().1;
+    let (m, _) = Manifest::from_bytes(get(land::MANIFEST)).unwrap();
+    assert_eq!(land::fnv1a64(get(land::MANIFEST)), hash);
+    let dir = scratch("bytes");
+    src.write(&dir).unwrap();
+    let on_disk = LandDir::open(&dir).unwrap();
+    // From bytes, with no directory: the same tiles and the same piece as from the path.
+    for t in &m.tiles {
+        let read = m.tile_from(t.at, get(&land::tile_file(t.at))).unwrap();
+        assert_eq!(read, on_disk.tile(t.at).unwrap());
+    }
+    let [bsp, lit] = land::piece_files("test_room");
+    let piece = m
+        .piece_from("test_room", get(&bsp), Some(get(&lit)))
+        .unwrap();
+    let same = on_disk.piece("test_room").unwrap();
+    assert_eq!(
+        (piece.offset, piece.mins, piece.maxs, &piece.name),
+        (same.offset, same.mins, same.maxs, &same.name)
+    );
+    // The bytes of another tile, or bytes changed or cut: their hash says so, before
+    // anything is read of them.
+    let other = get(&land::tile_file([0, 0]));
+    let e = m.tile_from([1, 0], other).unwrap_err();
+    assert!(
+        matches!(e, LandError::TileFile { .. }) && is_sentence(&e),
+        "{e}"
+    );
+    let mut changed = get(&land::tile_file([1, 0])).clone();
+    changed[40] ^= 1;
+    for bytes in [&changed[..], &changed[..30], &[]] {
+        let e = m.tile_from([1, 0], bytes).unwrap_err();
+        assert!(matches!(e, LandError::TileFile { .. }), "{e}");
+    }
+    assert_eq!(
+        m.tile_from([5, 5], other).unwrap_err(),
+        LandError::NoTile(5, 5)
+    );
+    // A manifest that lists another tile's file for a place: the file read is not the tile
+    // asked for. And one of another grid.
+    let mut swapped = m.clone();
+    swapped.tiles[1].file = swapped.tiles[0].file;
+    let (first, second) = (swapped.tiles[0].at, swapped.tiles[1].at);
+    let e = swapped
+        .tile_from(second, get(&land::tile_file(first)))
+        .unwrap_err();
+    assert_eq!(e, LandError::TileGrid(second[0], second[1]));
+    assert!(is_sentence(&e), "{e}");
+    let mut wider = m.clone();
+    wider.side *= 2;
+    assert_eq!(
+        wider.tile_from(first, get(&land::tile_file(first))),
+        Err(LandError::TileGrid(first[0], first[1]))
+    );
+    // A piece: its map changed, its light changed, not given, given where none is listed,
+    // or a piece the land does not list.
+    let mut map = get(&bsp).clone();
+    map[100] ^= 1;
+    let listed = Some(get(&lit).as_slice());
+    let mut no_light = m.clone();
+    no_light.pieces[0].lit = None;
+    for (name, result) in [
+        ("the map changed", m.piece_from("test_room", &map, listed)),
+        (
+            "the light changed",
+            m.piece_from("test_room", get(&bsp), Some(&map)),
+        ),
+        (
+            "the light not given",
+            m.piece_from("test_room", get(&bsp), None),
+        ),
+        (
+            "a light not listed",
+            no_light.piece_from("test_room", get(&bsp), listed),
+        ),
+    ] {
+        let e = result.expect_err(name);
+        assert!(
+            matches!(e, LandError::PieceFile { .. }) && is_sentence(&e),
+            "{name}: {e}"
+        );
+    }
+    assert!(no_light.piece_from("test_room", get(&bsp), None).is_ok());
+    assert_eq!(
+        m.piece_from("well", get(&bsp), None).unwrap_err(),
+        LandError::NoPiece("well".into())
+    );
+}
+
+#[test]
+fn a_tile_names_only_paints_and_models_the_land_has() {
+    // Review RW1, F9: a tile's ground kinds and its solids' paints index the manifest's
+    // palette, its instances the manifest's models, and no reader checked them: whoever
+    // drew had to. A land that names what it does not have is not written, and a tile that
+    // does is refused when it is read against the manifest.
+    let mut src = source();
+    src.models = vec!["bo_pine".into(), "bo_tree".into()];
+    src.instances = vec![file::Instance {
+        model: 1,
+        at: [1000 * 4, 1000 * 4, 800 * 4],
+        yaw: 0,
+        scale: 1000,
+    }];
+    let (files, _) = src.files().unwrap();
+    let get = |path: &str| &files.iter().find(|(p, _)| p == path).unwrap().1;
+    let (m, _) = Manifest::from_bytes(get(land::MANIFEST)).unwrap();
+    // The tile at (0, 0) has kinds 0 to 6, paints 3 to 5 and an instance of model 1.
+    let tile = get(&land::tile_file([0, 0]));
+    assert!(m.tile_from([0, 0], tile).is_ok());
+    let with = |paints: usize, models: usize| {
+        let mut m = m.clone();
+        m.palette.truncate(paints);
+        m.models.truncate(models);
+        m.tile_from([0, 0], tile).map(|_| ())
+    };
+    assert_eq!(with(7, 2), Ok(()));
+    let e = with(6, 2).unwrap_err();
+    assert_eq!(
+        e,
+        LandError::TileKind {
+            column: 0,
+            row: 0,
+            cell: 6,
+            kind: 6,
+            paints: 6
+        }
+    );
+    assert!(is_sentence(&e), "{e}");
+    let e = with(8, 1).unwrap_err();
+    assert_eq!(
+        e,
+        LandError::TileModel {
+            column: 0,
+            row: 0,
+            instance: 0,
+            model: 1,
+            models: 1
+        }
+    );
+    assert!(is_sentence(&e), "{e}");
+    // A paint past the palette, on a tile without kinds: read and written alike.
+    let k = src
+        .tiles
+        .iter()
+        .position(|(t, _)| t.at() == [0, 0])
+        .unwrap();
+    src.tiles[k].1.kinds.clear();
+    src.tiles[k].1.looks[1].roof = 8;
+    let e = src.files().unwrap_err();
+    assert_eq!(
+        e,
+        LandError::TilePaint {
+            column: 0,
+            row: 0,
+            solid: 1,
+            paint: 8,
+            paints: 8
+        }
+    );
+    assert!(is_sentence(&e), "{e}");
+    src.tiles[k].1.looks[1].roof = 7;
+    let (files, _) = src.files().unwrap();
+    let get = |path: &str| &files.iter().find(|(p, _)| p == path).unwrap().1;
+    let (mut m, _) = Manifest::from_bytes(get(land::MANIFEST)).unwrap();
+    m.palette.truncate(7);
+    let e = m.tile_from([0, 0], get(&land::tile_file([0, 0])));
+    assert!(
+        matches!(e, Err(LandError::TilePaint { paint: 7, .. })),
+        "{e:?}"
+    );
+    // The writer says the same of a kind and of a model.
+    let mut kind = source();
+    kind.tiles[0].1.kinds[17] = 8;
+    assert!(matches!(
+        kind.files(),
+        Err(LandError::TileKind { kind: 8, .. })
+    ));
+    let mut model = source();
+    model.instances = vec![file::Instance {
+        model: 0,
+        at: [1000 * 4, 1000 * 4, 800 * 4],
+        yaw: 0,
+        scale: 1000,
+    }];
+    assert!(matches!(
+        model.files(),
+        Err(LandError::TileModel {
+            model: 0,
+            models: 0,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_file_s_sections_may_inflate_to_a_small_multiple_of_what_is_real() {
+    // Review RW1, F9: a manifest's sections could inflate to 64 MiB and a tile's to 16, a
+    // browser's whole memory for one damaged file. The caps are near what is real now: 4 MiB
+    // for a manifest; for a tile what its grid's own sections are and 1 MiB for what stands
+    // on it. A file that says more is refused before it is inflated, and none is written.
+    assert_eq!(land::MAX_BODY_BYTES, 4 << 20);
+    assert_eq!(file::max_body_bytes(64), 13_062 + (1 << 20));
+    assert_eq!(file::max_body_bytes(1024), 3_280_902 + (1 << 20));
+    let src = source();
+    let (files, _) = src.files().unwrap();
+    let get = |path: &str| &files.iter().find(|(p, _)| p == path).unwrap().1;
+    // The header's length is in the clear: a file that only says it is too long.
+    let mut manifest = get(land::MANIFEST).clone();
+    manifest[8..12].copy_from_slice(&(land::MAX_BODY_BYTES + 1).to_le_bytes());
+    let e = Manifest::from_bytes(&manifest).unwrap_err();
+    assert_eq!(e, LandError::BodyLength(land::MAX_BODY_BYTES + 1));
+    assert!(is_sentence(&e), "{e}");
+    let mut tile = get(&land::tile_file([0, 0])).clone();
+    let most = file::max_body_bytes(64);
+    tile[24..28].copy_from_slice(&(most + 1).to_le_bytes());
+    let e = file::read(&tile).unwrap_err();
+    assert_eq!(
+        e,
+        FileError::BodyLength {
+            said: most + 1,
+            cells: 64,
+            most
+        }
+    );
+    assert!(is_sentence(&e), "{e}");
+    // A megabyte of zeros that deflates to a kilobyte, under a header that says the cap
+    // itself: inflated, and refused with a sentence, having held no more than the cap.
+    let zeros = miniz_oxide::deflate::compress_to_vec_zlib(&vec![0u8; most as usize], 9);
+    assert!(zeros.len() < 2000, "{}", zeros.len());
+    let mut bomb = tile[..file::HEADER_BYTES].to_vec();
+    bomb[24..28].copy_from_slice(&most.to_le_bytes());
+    bomb.extend_from_slice(&zeros);
+    let e = file::read(&bomb).unwrap_err();
+    assert!(is_sentence(&e), "{e}");
+    // What is real is far inside: this land's manifest and its fullest tile.
+    let inflated = |file: &[u8], header: usize| {
+        miniz_oxide::inflate::decompress_to_vec_zlib(&file[header..])
+            .unwrap()
+            .len()
+    };
+    assert!(inflated(get(land::MANIFEST), land::HEADER_BYTES) < 10_000);
+    assert!(inflated(get(&land::tile_file([0, 0])), file::HEADER_BYTES) < 20_000);
+    // A writer does not write what a reader would refuse: a tile under 23,000 small solids
+    // (46 bytes each), a manifest with an outline of 600,000 corners (8 bytes each).
+    let flat = Tile::flat([0, 0], 4096, 64, 0).unwrap();
+    let post = |k: i32| Solid {
+        at: [8 + (k % 500) * 8, 8 + (k / 500) * 8, 0],
+        corners: vec![[0, 0], [8, 0], [0, 8]],
+        base: 0,
+        top: 40,
+        roof: gm_land::Roof::Flat,
+        clip: false,
+    };
+    let crowd = |n: i32| TileData {
+        solids: (0..n).map(post).collect(),
+        ..TileData::default()
+    };
+    assert!(file::write_with(&flat, &crowd(22_000)).is_ok());
+    let e = file::write_with(&flat, &crowd(23_000)).unwrap_err();
+    assert!(
+        matches!(e, FileError::BodyLength { cells: 64, .. }) && is_sentence(&e),
+        "{e}"
+    );
+    let mut long = Manifest::from_bytes(get(land::MANIFEST)).unwrap().0;
+    long.zones[0].outline = (0..600_000).map(|k| [k, k % 7]).collect();
+    assert!(matches!(long.to_bytes(), Err(LandError::BodyLength(_))));
 }

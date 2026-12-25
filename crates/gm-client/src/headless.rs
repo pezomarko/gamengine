@@ -27,7 +27,24 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     } else {
         opts
     };
-    let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+    crate::marks::mark("start");
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let gpu = Gpu::new(&instance, None, opts.software, opts.texture_format)?;
+    // A land in place of a map (WORLD.md 8): as far as this adapter draws it, about the
+    // start, and a map of nothing where the rest of the client expects a map.
+    let mut land = match &opts.land {
+        Some(dir) => {
+            let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+            Some(crate::land::Land::open_for(dir, opts, cpu)?)
+        }
+        None => None,
+    };
+    crate::marks::mark("land");
+    let bsp = match &land {
+        Some(land) => land.bare_map(),
+        None => Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?,
+    };
     let palette = world::load_palette(&opts.palette);
     crate::art::set_root(&crate::install_root().join(&opts.assets));
     let mesh = world::build(&bsp, &palette);
@@ -37,11 +54,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         .filter(|r| r.index_count > 0)
         .count();
 
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-    let gpu = Gpu::new(&instance, None, opts.software, opts.texture_format)?;
     let (w, h) = (opts.width.max(1), opts.height.max(1));
     let mut renderer = Renderer::new(&gpu, FORMAT, &mesh, (w, h));
+    if let Some(land) = &mut land {
+        renderer.set_land(&gpu, FORMAT, land, &palette, opts.land_cell);
+    }
+    crate::marks::mark("land_gpu");
     let bundle = crate::install_root()
         .join(&opts.assets)
         .join(crate::content::DIR);
@@ -49,6 +67,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         renderer
             .scenery
             .set_map(&gpu, &bsp, &bundle.to_string_lossy());
+        // A piece's props stand in its own baked light (WORLD.md 8).
+        for piece in land.iter().flat_map(|land| land.world.pieces()) {
+            renderer.scenery.light_from(piece);
+        }
     }
     let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
@@ -156,11 +178,29 @@ pub fn run(opts: &Options) -> Result<(), Error> {
 
     // Let the player settle on the floor, then sweep the camera like the windowed bench does.
     let mut sim = Sim::at(&bsp, opts.start);
+    if let Some(land) = &land {
+        sim.curr.origin = land.free_start(sim.curr.origin);
+        sim.prev = sim.curr;
+    }
     let idle = MoveInput {
         yaw: sim.yaw,
         ..Default::default()
     };
-    sim.advance(&bsp, &idle, 2.0);
+    match &land {
+        Some(land) => {
+            // A view's start may stand anywhere over the land (a height read off a map):
+            // the body falls until it stands, a quarter of a second a step as `advance`
+            // takes them, for as long as a fall from the highest mountain lasts.
+            for _ in 0..64 {
+                sim.advance(&land.world, &idle, 2.0);
+                if sim.curr.on_ground {
+                    break;
+                }
+            }
+            0
+        }
+        None => sim.advance(&bsp, &idle, 2.0),
+    };
     let yaw0 = sim.yaw;
     let frames = opts.bench_frames.unwrap_or(120);
     let dt = 1.0 / 60.0;
@@ -250,7 +290,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             }
         }
         // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
-        crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
+        let ground: &dyn gm_core::trace::CollisionWorld = match &land {
+            Some(land) => &land.world,
+            None => &bsp,
+        };
+        crate::fx::blobs(ground, &avatars.shadows, camera, &mut renderer.fx);
         // The crowd's fight over them (`--crowd-fx`), and what the effects come to (LOOK.md 13.6).
         avatars.effects_made(n, &mut renderer.fx);
         // A still picture is in its room's air at once (LOOK.md 14.7).
@@ -273,6 +317,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             std::thread::sleep(Duration::from_millis(2));
             continue;
         }
+        crate::marks::mark("first_frame");
         stats.frame();
         // (The first counted frame only starts the clock of `stats`: its parts are left
         // out too, so the two lines are of the same frames.)
@@ -302,6 +347,15 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     }
     crate::stats::print_bench_scenery(&renderer);
     print_bench_avatars(&report, &avatars, &renderer);
+    if let (Some(land), Some(drawn)) = (&land, &renderer.land) {
+        println!("{}", land.bench_line(drawn));
+        let at = sim.origin();
+        println!(
+            "bench: body at={:.1},{:.1},{:.1} on_ground={}",
+            at.x, at.y, at.z, sim.curr.on_ground as u8
+        );
+        println!("bench: marks={}", crate::marks::line());
+    }
     Ok(())
 }
 
