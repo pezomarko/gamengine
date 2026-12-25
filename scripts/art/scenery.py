@@ -601,6 +601,7 @@ def valley_growth(model):
 ASHLAR = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.6, 1.0, 0.98), (3.75, 1.5))
 ROUGH = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.0, 1.0, 0.29), (3.0, 0.9))
 TILES = ('mv:T_RoundTiles_BaseColor.png', (0.0, 0.0, 1.0, 1.0), (1.5, 1.5))
+CANVAS = (0.82, 0.74, 0.6)
 LOG = dict(tint=(0.597, 0.656, 0.718), hsv=(0.5, 0.72, 1.0))
 HAY = (1.0, 0.86, 0.62)
 
@@ -831,6 +832,123 @@ def well_ring():
             + [cylinder(0.62 * k, 0.3, 0.32, WHITE, n=8, tint=flat(24, 34, 38))])
 
 
+def crane():
+    """The Old Quarry's crane at its true size (stored at half, below): a derrick, a mast
+    12 m high on crossed sleepers with four braces, a boom from the mast's foot slanting out
+    9.5 m along the model's +X to 10.5 m up, held from the mast's head by a stay, the rope
+    from the boom's head to a cut block slung 5 m up, a windlass at the foot with the rope
+    round it, two back stays to the ground."""
+    p = [box((-2.2, -0.2, 0.0), (2.2, 0.2, 0.4), WOOD_DARK), box((-0.2, -2.2, 0.0), (0.2, 2.2, 0.4), WOOD_DARK),
+         box((-0.28, -0.28, 0.0), (0.28, 0.28, 12.0), WOOD_DARK)]
+    for x, y in ((1.9, 0.0), (-1.9, 0.0), (0.0, 1.9), (0.0, -1.9)):
+        p.append(beam((x, y, 0.4), (x * 0.1, y * 0.1, 3.4), 0.18, WOOD_DARK))
+    # Blender's -Y is the model's +X: the boom reaches 9.5 m that way.
+    head = (0.0, -9.5, 10.5)
+    p.append(beam((0.0, -0.35, 1.6), head, 0.32, WOOD_DARK))
+    p.append(rod((0.0, -0.2, 11.8), (0.0, -9.35, 10.75), 0.03, ROPE, n=4))
+    p.append(rod((0.0, -9.45, 10.35), (0.0, -9.45, 6.4), 0.03, ROPE, n=4))
+    p.append(box((-0.6, -10.1, 5.2), (0.6, -8.8, 6.1), ASHLAR, tint=(0.95, 0.92, 0.86)))
+    for x in (-0.4, 0.4):
+        p.append(box((x - 0.025, -10.12, 5.18), (x + 0.025, -8.78, 6.12), ROPE))
+        p.append(rod((x, -9.45, 6.12), (0.0, -9.45, 6.45), 0.02, ROPE, n=4))
+    for x in (-1.0, 1.0):
+        p.append(rod((0.0, 0.1, 11.9), (x * 3.5, 4.5, 0.02), 0.025, ROPE, n=4))
+        p.append(box((x * 3.5 - 0.05, 4.45, 0.0), (x * 3.5 + 0.05, 4.55, 0.35), WOOD))
+    # The windlass at the foot, on the boom's side: two A-frames and a drum with rope round it.
+    for x in (-0.75, 0.75):
+        p.append(beam((x, -0.9, 0.4), (x, -1.4, 1.4), 0.12, WOOD_DARK))
+        p.append(beam((x, -1.9, 0.4), (x, -1.4, 1.4), 0.12, WOOD_DARK))
+    p.append(cylinder(0.24, -0.7, 0.7, ROPE, n=8, turn=(0, 90, 0), move=(0.0, -1.4, 1.35)))
+    p.append(box((0.68, -1.44, 0.95), (0.74, -1.36, 1.75), WOOD))
+    p.append(rod((0.0, -1.6, 1.4), (0.0, -9.4, 10.3), 0.025, ROPE, n=4))
+    return p
+
+
+def cut_blocks():
+    """A cut block of the quarry's stone, 2 by 1 by 1 m, and a smaller one fallen against
+    it: what the quarry was for."""
+    return [box((-1.0, -0.5, 0.0), (1.0, 0.5, 1.0), STONE, tint=(1.05, 1.0, 0.92)),
+            box((-0.45, -0.32, 0.0), (0.45, 0.32, 0.55), STONE, tint=(1.0, 0.96, 0.88), turn=(0, 0, 24), move=(0.35, -1.0, 0.0))]
+
+
+def spoil_heap():
+    """The quarry's spoil: a low heap of broken stone 5 m across and 1.8 m high, a few
+    larger pieces at its foot."""
+    rings = [ring(2.6, 0.0, 9, out=[1.0, 0.86, 0.95, 1.04, 0.9, 1.0, 0.84, 0.97, 0.92]),
+             ring(2.05, 0.65, 9, turn=20, out=[0.92, 1.0, 0.86, 0.98, 1.05, 0.9, 1.0, 0.88, 0.96]),
+             ring(1.25, 1.35, 9, out=[1.0, 0.9, 1.04, 0.86, 0.95, 1.0, 0.9, 1.06, 0.88])]
+    return [hull(rings, ROUGH, apex=(0.25, -0.15, 1.8), tint=(0.95, 0.92, 0.86)),
+            kit('sn:Pebble_Square_3', centre=True, scale=2.6, turn=(0, 0, 30), move=(2.3, 0.6, 0.0)),
+            kit('sn:Pebble_Square_5', centre=True, scale=2.2, turn=(0, 0, 80), move=(-1.6, -1.9, 0.0)),
+            kit('sn:Pebble_Round_4', centre=True, scale=2.4, turn=(0, 0, 140), move=(-2.2, 1.3, 0.0))]
+
+
+def beacon():
+    """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
+    logs laid crosswise on a bed of coals; the fire is the map's (`gm_flame` over it)."""
+    p = []
+    h0, h1, s = 0.35, 1.0, 0.6
+    for x in (-s, s):
+        for y in (-s, s):
+            p.append(box((x - 0.04, y - 0.04, 0.0), (x + 0.04, y + 0.04, h1 + 0.1), IRON, tint=IRON_DARK))
+    for z in (h0, h1 - 0.05):
+        for sx, sy in ((1, 0), (0, 1)):
+            for side in (-s, s):
+                lo = (-s, side - 0.03, z) if sx else (side - 0.03, -s, z)
+                hi = (s, side + 0.03, z + 0.05) if sx else (side + 0.03, s, z + 0.05)
+                p.append(box(lo, hi, IRON, tint=IRON_DARK))
+    for k in range(5):
+        t = -s + 0.2 + 0.2 * k
+        p.append(box((t - 0.02, -s, h0), (t + 0.02, s, h0 + 0.04), IRON, tint=IRON_DARK))
+        p.append(box((t - 0.015, -s - 0.015, h0), (t + 0.015, -s + 0.015, h1), IRON, tint=IRON_DARK))
+        p.append(box((t - 0.015, s - 0.015, h0), (t + 0.015, s + 0.015, h1), IRON, tint=IRON_DARK))
+    p.append(box((-s + 0.03, -s + 0.03, h0 + 0.04), (s - 0.03, s - 0.03, h0 + 0.12), COAL, tint=(0.32, 0.28, 0.26)))
+    for k in range(4):
+        z = h0 + 0.2 + 0.15 * k
+        for j in (-1, 1):
+            off = 0.25 * j
+            if k % 2:
+                p.append(cylinder(0.075, -0.55, 0.55, BARK, n=6, turn=(0, 90, 0), move=(0.0, off, z), **LOG))
+            else:
+                p.append(cylinder(0.075, -0.55, 0.55, BARK, n=6, turn=(90, 0, 0), move=(off, 0.0, z), **LOG))
+    return p
+
+
+def tent():
+    """A ridge tent of canvas, 3 m long (the model's X) and 2.5 m wide, its ridge 1.9 m:
+    two poles and a ridge pole, the two slopes pegged to the ground, the back closed, the
+    front's door flaps tied back on a dark opening; guy ropes to pegs at each end."""
+    L, hw, top = 1.5, 1.25, 1.9
+    p = [panel([(hw, -L, 0.05), (hw, L, 0.05), (0.0, L, top), (0.0, -L, top)], CLOTH, 1, 0, tint=CANVAS),
+         panel([(0.0, -L, top), (0.0, L, top), (-hw, L, 0.05), (-hw, -L, 0.05)], CLOTH, 1, 0, tint=CANVAS),
+         panel([(hw, L, 0.05), (-hw, L, 0.05), (0.0, L, top)], CLOTH, 0, 2, tint=CANVAS),
+         panel([(-hw, -L, 0.05), (hw, -L, 0.05), (0.0, -L, top)], CLOTH, 0, 2, tint=(0.7, 0.62, 0.5)),
+         panel([(-0.55, -L - 0.01, 0.05), (0.55, -L - 0.01, 0.05), (0.0, -L - 0.01, 1.45)], WHITE, 0, 2,
+               tint=flat(30, 26, 22))]
+    for side in (1, -1):
+        p.append(panel([(side * 0.55, -L - 0.02, 0.05), (side * 0.95, -L - 0.25, 0.05), (side * 0.1, -L - 0.04, 1.5)],
+                       CLOTH, 0, 2, tint=CANVAS))
+    for y in (-L, L):
+        p.append(cylinder(0.04, 0.0, top + 0.12, WOOD, n=5, at=(0.0, y)))
+        p.append(rod((0.0, y, top + 0.05), (0.0, y + (1.3 if y > 0 else -1.3), 0.02), 0.012, ROPE, n=4))
+        p.append(box((-0.03, y + (1.3 if y > 0 else -1.3) - 0.03, 0.0), (0.03, y + (1.3 if y > 0 else -1.3) + 0.03, 0.2), WOOD))
+    p.append(cylinder(0.035, -L - 0.08, L + 0.08, WOOD, n=5, turn=(90, 0, 0), move=(0.0, 0.0, top + 0.02)))
+    return p
+
+
+def palisade():
+    """Two metres of a camp's palisade along the model's Y: seven sharpened stakes 2.1 to
+    2.4 m high, a rail behind them at 1.4 m."""
+    p = []
+    heights = (2.25, 2.1, 2.35, 2.2, 2.3, 2.12, 2.28)
+    for i, h in enumerate(heights):
+        x = -0.86 + 0.287 * i
+        p.append(cylinder(0.13, 0.0, h, BARK, n=6, at=(x, 0.0), **LOG))
+        p.append(cylinder(0.13, h, h + 0.32, WOOD, n=6, at=(x, 0.0), r1=0.015, caps=False))
+    p.append(box((-1.0, 0.13, 1.32), (1.0, 0.25, 1.46), WOOD_DARK))
+    return p
+
+
 def valley_things(model):
     """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
     near = dict(fill='near')
@@ -854,6 +972,15 @@ def valley_things(model):
     # The monastery's outside.
     model('gate_leaf', gate_leaf(), foot=(0.0, 0.0), **near)
     model('well_ring', well_ring(), foot=(0.0, 0.0), texture=128, **near)
+    # The quarry.
+    model('crane', crane(), foot=(0.0, 0.0), scale=0.5, **near)
+    model('cut_blocks', cut_blocks(), texture=128, **near)
+    model('spoil_heap', spoil_heap(), texture=128, **near)
+    # The watch posts.
+    model('beacon', beacon(), foot=(0.0, 0.0), texture=128, **near)
+    # The camps.
+    model('tent', tent(), foot=(0.0, 0.0), **near)
+    model('palisade', palisade(), foot=(0.0, 0.0), texture=128, **near)
 
 
 def sources_of(m):

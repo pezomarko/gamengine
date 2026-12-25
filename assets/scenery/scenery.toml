@@ -1409,3 +1409,100 @@ blocks = true
 boxes = [
   { solid = "shadowed", mins = [-27, -27, 0], maxs = [27, 27, 29] },
 ]
+
+[crane]
+source = ["fp:T_Trim_Furniture_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Old Quarry's crane on its north rim (W10 5.6), in place of the post and jib volumes: a derrick, the mast at the origin, the boom out along +X (yaw -90: over the face to the south); 12 m high and 10 m out at scale 2; stored at half size (a model reaches at most 256 units), so placed at 2"
+triangles = 328
+texture = 256
+bytes = 39986
+etc_bytes = 34730
+cutout = false
+mins = [-73, -57, 0]
+maxs = [162, 57, 192]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -5, 0], maxs = [5, 5, 192] },
+  { solid = "shadow_only", mins = [141, -10, 83], maxs = [161, 10, 97] },
+]
+
+[cut_blocks]
+source = ["mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Old Quarry's cut stone (W10 5.6), in place of the cut blocks' solids: a block 2 by 1 by 1 m along the model's Y, a smaller one at its +X side"
+triangles = 24
+texture = 128
+bytes = 8010
+etc_bytes = 6944
+cutout = false
+mins = [-32, -32, 0]
+maxs = [32, 32, 32]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-31, -31, 0], maxs = [0, 31, 32] },
+]
+
+[spoil_heap]
+source = ["mv:T_RockTrim_BaseColor", "sn:Pebble_Round_4", "sn:Pebble_Square_3", "sn:Pebble_Square_5"]
+licence = "CC0-1.0"
+place = "the Old Quarry's spoil heaps at the pit's mouth and on its benches: 5 m across, 1.8 m high; any yaw"
+triangles = 302
+texture = 128
+bytes = 17681
+etc_bytes = 17920
+cutout = false
+mins = [-79, -91, 0]
+maxs = [79, 91, 58]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-40, -38, 0], maxs = [40, 37, 40] },
+]
+
+[beacon]
+source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "each watch tower's beacon on its top (W10 5.10 and 13), in place of the beacon's solid: an iron basket 1.3 m square filled with logs; the light's thing: a `gm_flame` of 2 over it, 32 up"
+triangles = 496
+texture = 128
+bytes = 17409
+etc_bytes = 16886
+cutout = false
+mins = [-21, -21, 0]
+maxs = [21, 21, 36]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -20, 0], maxs = [20, 20, 35] },
+]
+
+[tent]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the camps' tents (W10 5.11: three in Orchard Wood, two in Ridge Wood), in place of the tents' solids: 3 m long along the model's X, 2.5 m wide, the ridge 1.9 m, the door at +X, guy ropes to pegs 1.3 m off each end"
+triangles = 105
+texture = 256
+bytes = 33521
+etc_bytes = 28899
+cutout = false
+mins = [-91, -40, 0]
+maxs = [91, 40, 65]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-47, -30, 0], maxs = [47, 30, 36] },
+]
+
+[palisade]
+source = ["mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "a camp's palisade: 64 units a length along the model's Y (lengths end to end), stakes 2.1 to 2.4 m, the rail on its -X side (inside)"
+triangles = 236
+texture = 128
+bytes = 13081
+etc_bytes = 13336
+cutout = false
+mins = [-8, -32, 0]
+maxs = [4, 32, 86]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-7, -32, 0], maxs = [4, 32, 72] },
+]
