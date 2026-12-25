@@ -623,6 +623,129 @@ ground, 2,825 by the house, 1,600 by the room, 7,795 starting in one of them and
 the three is, on 60,000 points of every hull where a body can be; a piece's water, slime or
 lava are its contents within its bounds.
 
+**After the first review (2026-12-24, review RW1, package RWF1).** The review read the land
+cold and attacked it where a random test does not look; its tests are the crate's own now
+(`tests/on_the_lines.rs`, `tests/damaged.rs`, `tests/measure.rs` and those named below).
+What it found at the collider's edges, and what each fix makes true:
+
+- **A piece's bounds' face** (F1, `piece.rs`). A sweep that is within a piece's bounds for
+  no length is not the piece's: one that starts exactly on a face of them and goes outward,
+  or passes through one point of their edge, meets nothing of the piece. Before, the hull
+  tracer's answer for the whole sweep, outside the bounds, was the piece's: from the test
+  room's bounds' east face a point stopped at the room's wall 64 units out and a body 48
+  out, and from the North Gate's bounds' faces 50 of 80 sweeps along the road stopped at the
+  gate's sky sealing. Now none does (`tests/pieces.rs`,
+  `outside_its_bounds_a_piece_is_not_there_for_a_sweep_that_starts_on_their_face`; on the
+  built pair, `tests/measure.rs`, `the_north_gate_s_bounds_faces_stop_nothing`: 0 of 80). A
+  start on the face where the piece is solid is a start in solid, as before.
+- **A sweep to a far place returns** (F3, `trace.rs`). The tiles a sweep's box reaches were
+  looked up whether the land has them or not: 2^32 columns of them for a coordinate that is
+  not finite, so such a sweep never returned and the zone stood still (to 1e12 units: 12 s
+  in the dev profile). Where a piece of a sweep reaches across more than three columns or
+  rows of tiles, they are now looked for only within the columns and rows the land has
+  (`Ground` keeps them). To 1e9, 1e12 and 3.4e38 units, to infinity and to a coordinate that
+  is no number, along an axis, at a slant and down, for a bare ground and a world with a
+  solid: each sweep, the sweep back and the point test there return within 0.04 s
+  (`tests/far.rs`, `a_sweep_to_a_place_far_outside_the_land_returns`). What a sweep to a
+  place that is not finite answers is not defined, on land as on a map; that it answers is.
+  Every other sweep is the same to the bit, and costs the same: the lookup is made only for
+  such a box (made on every sweep it cost a short one on level land 2 ns of its 29;
+  `cargo bench -p gm-land`, five runs each way at load 18 to 24, the lowest of each: the
+  body's step on level land 33.1 ns before and 29.2 after, on hills 54.0 and 54.7, its
+  ground check there 108.0 and 110.4: nothing the machine can show).
+- **A piece far from a sweep is not asked** (F4, `world.rs`). The world keeps each piece's
+  inner bounds side by side as four numbers and asks them first, for a sweep, for a point
+  and for a piece's water; and where no piece is near a sweep, none is asked for the water
+  at its end. Before, every piece of the land was looked into on every sweep (its bounds
+  made from six whole numbers each time), twice on a sweep that met nothing. The review's
+  measurement again (`tests/measure.rs`, `measure_what_far_pieces_cost_every_sweep`: level
+  land, the pieces 4,000 units and more from the body; release build, Ryzen 9 9950X, load 14
+  to 20, the lowest of four runs, ns):
+
+  | far pieces | a tick's step, before | after | the ground check, before | after |
+  |---|---|---|---|---|
+  | 0 | 44.3 | 44.2 | 107.5 | 102.4 |
+  | 1 | 45.6 | 45.1 | 107.9 | 102.2 |
+  | 10 | 57.9 | 47.6 | 111.1 | 103.5 |
+  | 50 | 118.4 | 57.9 | 144.8 | 118.4 |
+  | 200 | 354.9 | 108.8 | 266.0 | 171.3 |
+
+  A far piece costs a sweep 0.3 ns where it cost 1.6 (0.8 on a sweep that stops): with 50
+  pieces in the country a body's step costs 1.3 times what it costs with none, before 2.7
+  times. The answers are the same to the bit (the crate's piece tests). It is still a list
+  walked from end to end; when the country has more pieces than some fifty, they go into
+  buckets as the solids are (not built: the solids' grid of 512 units would cost a
+  country's few pieces megabytes, so it wants a bucket side of its own).
+- **The oracle judges a point** (F8, `tests/common/mod.rs`). Point 5's claim was not shown
+  for the point hull: the oracle shrinks a box's footprint so that touching a cliff is not
+  being in it, a point's footprint shrunk is inside out, and its depth was minus infinity
+  wherever it was, so a third of point 5's 11,918 sweeps were judged by the collider alone.
+  A point is now judged by the ground under it, and the same 11,918 sweeps pass with it
+  (the nearest end 0.0096 clear, as before). The review's own check has joined them
+  (`tests/property.rs`, `no_point_sweep_ends_under_unbroken_ground_or_names_an_upright_plane`):
+  points swept over the same rough land without its holes, mostly shallow as a bolt flies,
+  judged by the height under the point: of 400,000 (the ignored full count; the suite runs
+  20,000) 108,385 stopped, none ended under the ground, none passed through it, none named
+  an upright plane. So point 5 holds for a point too.
+- **A tile that has not come stops a sweep at its side** (F6: the architect's decision of
+  2026-12-24, as the review recommended). A world can be told the tiles its land lists (a
+  manifest's): `LandWorld::with_listed`, `Ground::with_listed`; `LandDir::world_of`, a
+  world of some of a land's tiles, tells it. A tile the land lists and the world does not
+  hold (`Ground::unheld`) stands solid over its whole square at every height until it
+  comes: a sweep that reaches it is stopped at its side, `DIST_EPSILON` before it, by an
+  upright plane facing the held land, as by a wall (a body's box with its face there, a
+  point at the side itself); a sweep that starts in it starts in solid; a point in it is in
+  solid. So a body walking toward land that has not arrived stops at the edge of what its
+  world knows, slides along it and walks back, and a bolt, a sight line or a camera's ray
+  does not fly through the hill that is on its way; a client's prediction waits there
+  instead of falling, and is right again when the tile comes. **A place the land does not
+  list is open, as the land's end has always been**: a body walks off it and falls. A world
+  that holds every tile its land lists (the zone's, a bot's, `LandDir::world`), or was told
+  nothing, has none, and answers as before to the bit.
+  The sides: one that faces held land or the land's end is open, as a face (a point exactly
+  on it is outside, and may move along it); one that two such tiles share is closed, as a
+  side two prisms share, so nothing passes between two of them, even exactly along their
+  line; and the side of a held tile's ground that faces one is the ground's and its (closed),
+  so nothing passes under the wall's foot along the seam either. In the world's order of
+  stops they come last: the ground, the solids, the pieces, then these.
+  Tested (`tests/unheld.rs`; two held tiles of a land that lists six): a body walking east
+  and north stops within 0.1 units of 16 from the side, standing, at 64 and 20 ticks a
+  second, slides along it at a slant and walks back 250 units in a second; a bolt and the
+  two bodies' boxes swept at the side stop `DIST_EPSILON` before it and name its plane; a
+  sight line of 6,144 units at a slant and a look down from 60,000 units up end at it; a
+  point along the line two such tiles share is stopped; under the side's foot is solid; no
+  body passes the corner where three of them meet the held land; to 1e9 units, to infinity
+  and to a place that is no number every sweep returns (F3's rule: the tiles looked for are
+  the land's); the land's end south and west is open, a body walks off it and falls to the
+  same bits as in the world told nothing, and 12,000 sweeps that keep a body's reach from
+  the tiles that have not come are answered as by that world, to the bit. **The same bits
+  as before** (`tests/bits.rs`): a digest of every number of 54,000 traces (rough ground
+  with holes; solids of every kind on rolling land; through a piece) was taken on `main`'s
+  gm-land before this package and is pinned: the same after it, and the same for a world
+  told its land's tiles that holds them all.
+  Cost (release, Ryzen 9 9950X). A world with none (the zone's): one comparison a sweep;
+  `cargo bench -p gm-land`, `main`'s binary and this one run alternately seven times at load
+  17 to 50, the lowest of each, ns: a point's step on level land 28.1 before and 29.1 after,
+  its ground check 78.9 and 81.0; the body's 27.1 and 28.2, 79.5 and 78.5; on hills a
+  point's 52.7 and 52.4, 132.1 and 133.7; in the street 63.6 and 63.4, 114.4 and 113.7;
+  beside the wall 69.0 and 71.2, 187.4 and 189.2: a nanosecond on the shortest sweep, no
+  more than the machine's noise elsewhere. (Asked with a call on every sweep, or with the
+  ground's own answer kept across the question, it cost a short sweep 3 to 12 ns; the
+  question is asked before the sweep and answered apart.) A world with some (a client's
+  window: nine tiles of a land that lists 1,482, as the pair's sheet does;
+  `tests/measure.rs`, `measure_what_tiles_that_have_not_come_cost_a_sweep`, load 7): a
+  tick's step 49 ns told nothing and 81 told, the ground check 94 and 132, a sight line of
+  1,750 units 528 and 562: some 30 ns a sweep, a search of the sorted list, for the one body
+  a client predicts and its camera's rays. Not built: a table of the listed tiles indexed
+  by column and row, which would make it a few ns, should a client ever sweep by the
+  thousand.
+  Rejected: open air for both, as it was (a body falls off a tile that is late, and is
+  corrected every tick until it comes); every client holding the whole sheet's ground (26
+  MB resident for the pair: not a phone's share); the wall as tall as the neighbours'
+  ground only (a bolt or a look over it would see through land that is on its way); a new
+  field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
+  the tools and the client make theirs field by field).
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -666,10 +789,147 @@ cost and its pop-in); distance alone (everything within 192 m through any wall).
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
-to 0.2 s to flood (computed), built when first needed, shared, and dropped when nothing
-uses it. A flood says when it was cut short. Long ways (a bot across nine zones, a signpost's
-road) go by a coarse graph of tiles and roads. A creature's post, leash and camp are inside
-its tiles.
+to 0.2 s to flood (computed; measured below: 1.1 to 1.3 MB and 0.2 to 0.25 s), built when
+first needed, shared, and dropped when nothing uses it. A flood says when it was cut short.
+Long ways (a bot across nine zones, a signpost's road) go by a coarse graph of tiles and
+roads. A creature's post, leash and camp are inside its tiles.
+
+**As built: nothing stops without a word (2026-12-24, package WN1).** A map's whole grid
+(`gm_nav::NavGrid`) stops its flood at 400,000 nodes and a search at 200,000 expansions, as
+before, and now says so: `NavGrid::cut`, and `NavGrid::search`, which answers a way, no way,
+or gave up (COMPANIONS.md 7). `map check` faults a cut flood. Every map's grid and ways are
+what they were, to the bit (below).
+
+**As built: the grid in tiles (2026-12-24, `gm_nav::tiles`, package WN1).** A tile of the
+grid is a tile of the land: its side over 32, at most 256 cells a side (a cell's index is a
+`u16`; the pair's tiles of 8,192 units are 256). Its nodes are found by the map's flood
+with the map's rules, the very functions (the lift, the sweep across, the settle, the
+drops, two floors a cell 28 units apart), bounded by the tile: a link that leaves it is
+kept as an **exit**, the height of the floor it lands on beyond the edge, and a way crosses
+it where the neighbouring tile has a node on that floor, so the flood on each side says
+where the edge is crossed. The flood is seeded at the places that stand in the tile (spawns,
+the start, creatures' posts), then at the ground of every one of its cells that no floor
+has yet (`LandWorld::ground_at`, a body's origin 24 over it), then at its **entries**: the
+floors of it that a neighbour's flood leads onto and its own did not reach (the half of a
+platform whose stairs are in the next tile). The first two seeds are the world's and the
+tile's alone, so what is found from them is the same to the bit whichever tiles were built
+before; the store remembers every entry it sees and builds a held tile again when a new one
+reaches it, so once the tiles around a floor have been built, every build of its tile has
+that floor. A tile is stored by cell, row by row, its floors in rising order: a node is its
+height (f32), its cell (u16), eight links of a byte (the floor of the neighbouring cell, an
+exit, or none) and a byte of drops, about 20 bytes a node with the cells' index and the
+exits. Its flood stops at four floors a cell on average and says so. One store a process
+(`Tiles`) builds a tile when it is first asked for, shares it (`Arc`), and drops it when
+nothing but the store holds it (`drop_unused`); a `Hold` keeps the tiles around a point. A
+search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs and its cap,
+building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
+tiles.
+
+Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
+to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
+across the edge between two rows, a house at 23 degrees across a column's edge, a wall with
+a door across a row's, a wood of 36 trunks, a kerb, and a platform across a column's edge
+whose six steps are all in its western tile): the map's flood of the whole land, seeded at
+the same places and every cell's ground, makes 9,333 nodes and 72,170 links; the tiles make
+the same nodes, cell for cell and floor for floor, and the same links with the same drops,
+4,439 of them across an edge; 60 nodes of the platform's eastern half come from entries. 376
+of the nodes lie in a ring of cells just outside the land, where a body's box rests on the
+land's very edge, which the collider leaves open as a face (section 4); the tiles beyond
+the land have them from their entries alone. Heights agree to 0.00003 units (1,149 of 9,333
+differ, by a few steps of the f32 at that height): a node's height is the end of the settle
+from whichever neighbour reached it first, and the map's flood itself, seeded the other way
+round, differs from itself by 0.000015 at 60 nodes. The tiles built in three orders (rows
+forward, backward, and columns from the east, which builds the platform's eastern tile
+before its stairs and builds it again for its entries) are the same to the bit, nodes,
+links, drops and exits, and every exit joins the same node. 60 ways between nodes of the
+land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
+committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
+`reachable`, `leads`) hash the same before and after the map's flood was put into the
+functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+
+Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
+by construction, but the half of a platform reached from a neighbour has no nodes, and the
+whole map's flood has); seeding a tile from every exit of its neighbours before its own
+ground (the heights it finds would depend on which neighbours were held when it was built);
+a node's x and y stored (they are its cell's centre, to the bit, and 8 bytes a node); links
+as node numbers (32 bytes a node where 8 name the floor of the neighbouring cell); a node's
+height made canonical by rounding (the map's grid would differ from the tiles' then, by
+design).
+
+**As built: the coarse graph and the long way (2026-12-24, `gm_nav::coarse`, package
+WN1).** A long way is found in two levels. The coarse graph's nodes are **areas**: the
+floors of a block of 32 by 32 cells (1,024 units, eight by eight a tile of the pair) that
+are joined within the block, each two neighbours by a link both ways; an area leads to
+another wherever a node of the one links to a node of the other, within a tile or across its
+edge, a drop one way. An area is stood for by its node nearest its middle and an edge costs
+the distance between the two. The graph is made from every tile the land's zones touch,
+each flooded once, in rows, two rows held at a time, and the tiles are dropped. A long way
+is the shortest over the areas from the area of the walker's nearest node to the goal's
+(each found on its own tile by the same rule, so a block that a wall cuts in two gives the
+right half); then the walker walks it **tile by tile**: on the tile it is in, to the way's
+first area beyond that tile, on the fine grid (`TiledNav`), and the next leg when it is in
+the next tile; on the last tile, to the goal. A walker that the fine way takes across the
+corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
+the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
+good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
+signs and their arms, goals), so the graph has none and a long way is the shortest; what a
+road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
+there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
+pairs of nodes the graph has a way exactly where the fine grid has (68 of them); four long
+ways walked leg by leg on the fine grid are 1.000, 1.000, 1.079 and 1.013 times the fine
+grid's shortest. On the pair: section 11.
+
+Rejected: areas of whole tiles (the City's streets cross a tile's edge a dozen times, and one
+area of a tile with a river or a wall through it is two places); the cost of an edge found by
+a search within its tile (a search for every pair of a tile's ways in and out, tens of them in
+the City); the graph made from the land's triangles, as the land's check floods them (cheaper,
+but other rules than the fine grid's: a coarse way the fine grid cannot walk); the graph made
+as the walker goes, from the tiles it has built (a way to the North Gate from the west would
+learn the City's wall a tile at a time).
+
+**As built: a mind on tiles (2026-12-24, `gm_nav::Nav`, package WN1).** What a mind asks
+of the grid is four questions (`gm_nav::Nav`): the floor nearest a point, whether a straight
+line can be walked, the way between two points, whether there is one at all. A map's whole
+grid and the tiles (`TiledNav`) both answer them; a mind is shown either (`Senses::nav`,
+`ZoneView::senses`), its `Navigator` steers on either, and so do a companion's places and a
+raider's objectives. On a map nothing changes: every mind asks the same `NavGrid` the same
+questions, and every test of gm-nav and gm-ai passes as it was. A creature's post holds the
+tiles within its leash and a chase's margin (`Tiles::hold`), a companion's would hold those
+around whom it follows. Measured (`cargo test -p gm-ai --test land`, `cargo test -p
+gm-nav`): a creature of the test content, leashed at a post in a wood of trunks 12 units
+across and about 64 apart (four by four tiles of 1,024 units), hurt by a body that runs out
+of the wood, chases it through the trunks to its tether (645 units, the tether 644) and holds
+there; with the body gone it walks back to its post in 4.2 s, never a whole second without
+coming on (its slowest second 23 units: a trunk held it until the navigator stepped it
+aside), and no tile is built but its post's 16. On the built pair (the same test with
+`GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
+a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
+besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+below). A navigator walking a body with
+gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
+where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
+director on land (it builds one whole grid at start and holds `NavGrid` for its orders), a
+bot's walk over the wire, creatures placed on land, the client's click-to-walk on land
+(section 13).
+
+**As built: minds on land keep off an edge (2026-12-24, package WN1).** On land a way pays
+64 units more for each node it passes at an edge, one that a wall, a face or a drop takes a
+link from (`TiledNav::edges`, `EDGE_COST`), so that where the ground is wider than the way
+it keeps a cell off a drop; and a body standing where no floor is within two rings of cells
+(on a face too steep to stand on, in the air) starts its way from the floor it comes down
+to, the nearest within four cells, a body's height above it or 300 units below it
+(`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
+(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
+was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
+ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
+crest and came down on the face (normal 0.50, no floor within two rings), from where the
+navigator had no way and pushed it into the face until it slid back to the pit's floor, and
+again. With both rules it walks that way to its end, and so do all 100 (section 11).
+Rejected: a navigator that slows over a crest (it is a map's too, and steering on maps does
+not change); a rule that a straight line keeps half a body from an edge (the way's nodes hug
+the face already, and a line between them is drawn over floor); the edge's cost on the
+map's grid (a map's ways would move).
 
 ## 8. Drawing
 
@@ -680,6 +940,152 @@ an integrated GPU, a phone, a CPU adapter) is a number of section 9. Land is dra
 reversed depth and the sky as a pass of its own; maps keep their 8,192 and their depth.
 Scenery far away becomes cheaper before it disappears. A landmark that must be seen from
 another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette.
+
+**As built (2026-12-24, package WL4a: `crates/gm-client/src/land.rs`, `land.wgsl`,
+`render::Depth`; `gm_land::shape`).** The native client, started offline with `--land DIR`
+in place of `--map`, draws a land's ground and the solids standing on it under the eye's
+zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
+`scripts/dev/land.sh`). Not built yet, each a package of its own: the trees (the tiles'
+`inst`), the pieces' own meshes and lightmaps, water, baked shadows, loading and letting go
+of tiles as the eye moves, the browser builds, a zone server on land.
+
+- **What is read**: every tile whose square lies within the far plane of the start, once,
+  at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
+  that walks further than that from its start comes to the end of what is held. A start
+  given at the ground's own height (a view's eye less its height, a spawn) is in the
+  ground by a rounding wherever it slopes, and a body that starts in the ground neither
+  falls nor walks (the fork of the roads and North Street halfway were such): the start is
+  raised by quarter units until the standing body is clear (`Land::free_start`).
+- **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
+  at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
+  at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
+  96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
+  clears and the projection ask it; it is said once, before the renderer is made, as
+  `--air` is, so one run draws one kind of world.
+- **The ground** is one vertex buffer a tile holding four steps (every node, every second,
+  fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
+  tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a
+  coarse cell covers and the normals of the coarse surface, so that a road far off fades
+  and does not break into dashes. A cell's paint is its south-west corner's, taken by the
+  whole triangle. One index buffer a step is shared by every tile; a tile with holes has
+  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
+  fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
+  off the straight lines a coarser step draws there, so two tiles at different steps show
+  no sky between them.
+- **The solids** are one mesh a tile from `gm_land::shape::faces` (walls, roof, underside:
+  the collider's own planes, tested), walls and roof in the paints of the solid's look; a
+  solid painted `unseen` is not drawn; one in several tiles' files is drawn by the first
+  of them that is held.
+- **Coordinates**: a vertex is in its tile's own, and a tile is placed relative to the
+  corner of the tile the eye is in (section 3), in f64 on the processor: 147,000 units
+  out an f32 is a 64th of a unit, and nothing of the ground is added up there.
+- **The light** is the world's one sun and its dome, read from a zone's air, as `light`
+  bakes them on a piece's face that nothing shades: the sun by half its cosine and a half
+  on the faces turned to it, the dome by how much of it a face is open to, the least light
+  under both. Fitted to the gate piece's lightmaps: its floor in the sun is 113.8 109.4
+  102.5 of 255 and the formula gives 113.0 108.9 102.9; its walls turned from the sun are
+  at the least light, 10.9 12.1 15.3. Two things are the land's own. What lit ground gives
+  back to a face that looks down on it (half of the ground's light, by how much of the
+  ground the face is open to): on a piece `light` adds its bounce only beside ground in
+  the sun, and land has no shadow, so without it every wall turned from the sun stood at
+  9% of its paint. And the sun comes in over a few degrees where the ground turns from it,
+  where `light` has a hard line that ran along the cells as a saw's edge. A body is lit as
+  level ground in the sun is.
+- **The air** is the zones': each zone weighs by the eye's distance from its line, one
+  inside by 200 m, a half on the line, nothing 200 m outside (the band of 2.4 is 400 m),
+  and the fog, the sky's two colours and the sun's colour are their mean; outside every
+  zone the air is the nearest zone's. **The sky** is one triangle at the far depth, drawn
+  after what is solid and before what is seen through; below the horizon it is the fog's
+  colour and becomes the sky's own over the first 7 degrees, and the fog closes on its
+  colour over the last fifth before the far plane, counted from the eye and not along the
+  view: nothing drawn is cut by the far plane, and turning the head moves no edge.
+- **A map of nothing** (made from 296 bytes; gm-bsp makes a map from bytes only) stands
+  where the client expects a map and holds the land's places as its entities: the start,
+  the signs and the 66 props are read and drawn by the readers that read a map's (2.5).
+
+**Measured (2026-12-24, release build of b2835721 on main 673404b5, Ryzen 9 9950X; the
+load is said with each).** The pair opened at the fork of the roads to 160,000 units: 968
+of 1,482 tiles, 2,695 solids drawn, 73.9 MB of vertices; the first frame 0.18 to 0.28 s
+after the start (the tiles read in 8 ms on 16 threads, meshed in 79 ms, the world made in
+18 ms). 600 frames turning 200 degrees at each of three views, 1920x1080:
+
+| View | Tiles, triangles, draws (the last frame) | GTX 1070 Ti, median (99th) | Integrated GPU (RADV), median (99th) |
+|---|---|---|---|
+| a street (W5's T11) | 332, 159,400, 414 | 0.32 ms (0.42) at load 4.5; 0.33 (0.68) at 14.8 | 0.81 ms (1.04); 0.84 (1.14) |
+| the square (T12) | 387, 187,184, 498 | 0.31 (0.43); 0.32 (1.36) | 0.82 (1.09); 0.94 (1.34) |
+| the hills (T02) | 164, 114,628, 197 | 0.30 (0.41); 0.31 (0.68) | 0.77 (1.13); 0.81 (1.32) |
+
+Against 16 ms the integrated GPU has twelve times the room. Peak RSS 248 to 300 MB on the
+GTX and 228 to 253 MB on the integrated GPU (`max_rss_bytes_desktop` is 320 MiB; the
+town alone is 130 MB). The software GPU (llvmpipe, 1280x720, 120 frames, load 14 to 15):
+
+| Far plane | Street, square, hills: median (99th) | Tiles | Peak RSS |
+|---|---|---|---|
+| 48,000 units (1.5 km) | 5.0 (6.0), 5.2 (6.3), 4.9 (6.1) ms | 46 | 234 to 242 MB |
+| **96,000 (3 km)** | 7.3 (9.3), 7.0 (8.7), 7.4 (9.0) ms | 155 | 309 to 312 MB |
+| 160,000 (5 km) | 10.5 (11.4), 10.3 (11.2), 11.4 (16.6) ms | 400 | 359 to 405 MB |
+
+All three hold `max_software_frame_ms_720p` (40 ms) on this machine; at load 21 the 5 km
+plane's 99th percentile was 39 to 41 ms. The town's Square at the same hour (load 14.6,
+`--map town --start 0,-420,40,90`): 0.26 ms on the GTX, 0.95 ms on the integrated GPU and
+2.7 ms on llvmpipe (99th 4.4), peak RSS 165, 145 and 236 MB. So on a GPU land costs what
+the town costs, and on the software GPU 1.9 times the town to 1.5 km, 2.7 times to 3 km
+and 4 times to 5 km. The 40 ms line was set where the town took 9.7 ms on that GPU
+(`budgets.toml`), 3.6 times this machine's: by that ratio, which nobody measured, land
+would take about 26 ms there to 3 km and about 40 ms to 5 km. The software GPU's horizon
+is therefore 3 km: it has room under the frame's line where 5 km has none, and it stays
+under the memory line, which 5 km does not. Lost at 3 km: the Bell Tower from the corner
+zones and from the tunnel (4.1 km), and the mountains from the City. How fine the far
+ground is, at the hills and the street (integrated GPU 1080p; llvmpipe 720p to 160,000):
+
+| Pixels a cell | Triangles | Integrated GPU | llvmpipe |
+|---|---|---|---|
+| 2 | 566,084 / 722,776 | 1.19 / 1.21 ms | 29.7 / 27.0 ms |
+| 4 | 244,676 / 294,488 | 0.88 / 0.91 | 15.6 / 14.5 |
+| **8** | 114,628 / 159,400 | 0.80 / 0.83 | 11.9 / 11.5 |
+| 16 | 63,172 / 103,264 | 0.79 / 0.79 | 11.4 / 9.6 |
+| 32 | 52,932 / 91,824 | 0.75 / 0.81 | 9.6 / 9.2 |
+
+A GPU fills pixels and does not notice the triangles from 8 pixels on; the software GPU
+pays for them below 8. **The depth**: the same view from two eyes a unit apart (the street
+at 30 to 300 m, the wall 160 m off, the wall and the City at 1 to 2.5 km, the City at 3.4
+and 4.1 km): 221 to 957 of 2,073,600 pixels differ by more than 16 of 255, all on edges
+but 50 pixels of the City at 4.1 km; no patch changes. **The walk in the client** (a UI
+script on a stage's display, the software GPU, `--report`): from the fork down the North
+Road 615 m in 61 s at 320 u/s in every second, on the ground in every one, never more than
+3.1 m from the road's line; from the gate down North Street 120 m, 0.1 m from its line.
+**Today's maps are the same bytes** (15 captures, five views on three adapters, before and
+after; again on main f527c832 with the package rebased onto it). **Both browser builds**
+have the same functions, the same code size and fill the same memory with the same number
+of data segments (22 and 24 function bodies differ in a few bytes each, none in length:
+the line numbers of the files both builds share); each file is one byte smaller (2,069,792
+and 4,049,124 on f527c832), because the runs of zeros that `wasm-opt` leaves out of the
+data fall differently round those line numbers. A trial build with the land in the
+browser builds (every `cfg` taken off, a page's assets opening a land; not committed)
+adds 112,939 bytes to the WebGPU build and 118,981 to the WebGL2 build, 35,839 and 36,129
+packed: the WebGL2 build would stand at 4,157,461 of its 4,194,304 and at 1,289,162 of
+its 1,310,720 packed, before anything that fetches a tile. The native client grows by
+274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
+
+**What it lacks to the eye** (looked at on 19 captures at 1920x1080,
+`/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
+the ground without a foot and a street is as bright as a field; ground of one kind is one
+colour with no grain, and nothing on a level square says how far a thing is but the
+horizon; a kind's border is a cell's staircase, large beside the eye; the gatehouse is a
+gap in the wall with a hole in the pad (the piece is not drawn, and stops a body);
+the river is a dry dark trench; a wood is its floor's colour; at 4 km the City is nearly
+the fog's colour (W5's 21% of its contrast).
+
+Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
+the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
+tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
+must keep, and a blocked-out land needs neither); the steps sharing one set of vertices (a
+coarse cell would take one fine cell's paint: a road breaks into dashes); a cell's holes
+by `discard` (a test in every pixel of ground for two tiles of 1,482); the land's depth
+for maps too (their pictures are the same to the byte only with their own); the sky drawn
+first (the software GPU would shade every pixel of it twice); the fog by pixel on land
+(by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -702,15 +1108,15 @@ the machine and its load.
 
 | What | How | Result |
 |---|---|---|
-| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | |
-| The longest frame at a zone's line and through the gate | the same, walking | |
-| Memory: client, browser, zone | peak RSS, wasm linear memory | |
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; not yet turn about with the town, nor on a phone) |
+| The longest frame at a zone's line and through the gate | the same, walking | not measured: the line is crossed in a walk only once tiles load as the eye moves |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
-| Navigation | a tile's flood, a walk across both zones | |
+| Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -833,6 +1239,87 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+- 2026-12-24, package WN1, navigation on land (team World, coder seat). Built as 7 says:
+  a map's grid says when its flood or a search was cut; the grid in tiles of the land's
+  tiles, joined at their edges, with entries for the floors only a neighbour leads to; a
+  coarse graph of areas and the long way, walked tile by tile; a mind asks any grid
+  (`gm_nav::Nav`); minds on land keep a cell off an edge. On a map nothing changes: every
+  map's grid and ways hash the same, every test of gm-nav and gm-ai and `map check` on the
+  seven built maps are as before. Chosen by the coder: a tile seeded at the ground of every
+  cell (on land a floor is walkable wherever a body can come to it); the entries and the
+  store that remembers them; 20 bytes a node; areas of 32-cell blocks; the cost of an edge.
+  Open, for the architect:
+  1. Where the coarse graph is made. Every tile the zones touch is flooded once for it: 66 s
+     on one thread for the pair's 301 tiles, so about 5 minutes for a country of nine zones
+     (some 1,300 tiles), 2.4 MB kept for the pair. Proposed: made by the land's build as a
+     file of the land beside its tiles, its hash in the manifest (the generator's track and
+     the pin); until then a process that walks long ways makes it at start, in threads.
+  2. The memory of the tiles in use: 1.1 to 1.3 MB a tile of the pair. A creature's post
+     holds one to four (one on the pair), a walker two to four (5.0 MB at most on the
+     designer's walk), a browser's click-to-walk would hold one to four (not built); a zone
+     of 64 bodies spread over nine zones, four tiles each, would hold 256 (330 MB, computed),
+     and a store that never drops held 234 tiles (269 MB) for the 100 ways. Proposed: the zone holds the tiles of its posts and of every body with a mind
+     about it and drops the rest each second; a `[land]` budget line of the tiles held.
+  3. Roads. The land's places name none, so a long way is the shortest and leaves the roads:
+     the designer's walk by up to 642 m, 3,007 m of its 3,692 more than 20 m off them. If
+     long ways should keep to roads (a signpost's road, a bot's walk that looks like a
+     traveller's), the land must say where roads are: a ground kind the palette marks as a
+     road, which the ways would pay less on, or roads as places.
+  4. The City's streets need nothing the grid does not give: 50 random ways through them,
+     every one found and walked to its end, none slower than 32 u in any second.
+  5. Two tiles of the pair (columns and rows -2, 13 and 6, 11) gained an entry after their
+     areas were taken while the coarse graph was made: what those entries reach is not in
+     the coarse graph (the fine grid has it). A second pass over those tiles would add it.
+- 2026-12-24, package WL4a, the land drawn (team World, coder seat, the track "the land in
+  the client"). Built as 8 says, natively and offline; gm-land gains `shape` (one file, two
+  lines of `lib.rs`) and nothing of its collider changes. Chosen by the coder: the steps'
+  own vertices with mean paints; a step where a cell covers 8 pixels; skirts by the edges'
+  own deviation; the sky drawn after what is solid, the fog's colour below the horizon;
+  the air by every zone's signed distance; a map of nothing for the places; the depth said
+  once a run. Open, for the architect:
+  1. The software GPU's horizon, 3 km of 5 (8: by memory and by the town's own cost).
+  2. What lit ground gives back (8): a constant in place of a bounce nobody bakes yet; it
+     goes when land has its own baker.
+  3. The `[land]` lines of 9 this package can propose from its measurements: the far plane
+     a tier (160,000 and 96,000), a frame on land on the integrated GPU at 1080p (measured
+     0.77 to 0.94 ms), the software GPU at 720p (7.0 to 7.4 ms to 3 km), the client's peak
+     RSS on land (228 to 312 MB by adapter, against `[art]`'s 320 MiB; `[client]`'s 200 MiB
+     is the test room's and land is over it), the seconds to the first frame (0.3).
+  4. The native client is 12,149,376 of 12,582,912 bytes (on main f527c832): 433,536
+     left. The WebGL2 build has room for the land's 118,981 bytes today and for nothing
+     after it (8): its two caps move before land is drawn in a browser.
+- 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
+  coder's). The land was read cold on `main` and attacked; the review is
+  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
+  crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
+  the first review"; 15, the pin). Here, what belongs to no other section:
+  1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
+     exactly one of them whichever way their outlines turn: the zone east of the line, or
+     north of it where the line runs level. Before, the tie went by the way each edge ran,
+     so of two outlines turning the same way both held the point (clockwise) or neither
+     did (counter-clockwise: no zone, so no air, for a body standing on the line). The
+     pair's two outlines both turn clockwise, so its line had one answer by the order of
+     the list; it has the same answer by the rule now. Tested with both turnings on an
+     upright line, a level one and one at a slant with a corner on it
+     (`a_point_on_the_line_two_zones_share_is_in_one_of_them_whichever_way_they_turn`).
+  2. The review's other findings, where they are written: a piece's bounds' face (F1), a
+     sweep to a far place (F3), pieces far from a sweep (F4), the oracle and the point (F8)
+     and the tile that has not come (F6, the architect's decision) in 4; a spire's apex
+     (F2), the manifest's checks on bytes (F7), the indices and the caps (F9) in 14; what
+     the pin rests on (F10) in 15. No fix moved a byte of the built land (the pair's pin
+     holds) or a bit of an answer that was right (`tests/bits.rs`).
+  3. What changed for who builds on gm-land: `LandDir::world_of` tells its world the
+     land's tiles, so a world of some tiles is walled where the others will come; a maker of
+     a `LandWorld` from `Parts` of some of a land's tiles calls `with_listed` with the
+     manifest's. `file::MAX_BODY_BYTES` is `file::max_body_bytes(cells)`;
+     `FileError::BodyLength` carries the tile's cells and cap; a tile read through the
+     manifest, and a land written, name only paints and models the land has.
+  4. Open, for the architect: F11 (the land check's flood steps only between floors) waits
+     for the second tester's walk; F12's notes stand as the review wrote them (a hole's
+     diagonal corner under the pad's level; `&W` does not forward `point_contents`; long
+     sight lines through a wood); pieces want buckets past some fifty (4); a reader that
+     fetches wants the tile's hash in its address (14); the tiles that have not come cost a
+     client's sweep a search (4).
 
 ## 14. The land on disk
 
@@ -928,6 +1415,58 @@ edge, and two halves that must meet exactly); an id a solid (its description is 
 identity: two equal solids in one place are one solid); a hash of all the files run
 together (a client fetching tiles one by one could check none of them); the plane lists
 stored (2.2).
+
+**After the first review (2026-12-24, review RW1, package RWF1).** The review damaged
+400,000 tiles and 150,000 manifests as a fuzzer would (`tests/damaged.rs`: a share of them
+in the suite, the whole count as ignored tests) and found one fault in the two readers:
+
+- **A spire's apex is held as its corners are** (F2, `solid.rs`): 32,768 quarter units from
+  the solid's origin at most, refused with `SolidError::Far`'s sentence before any
+  arithmetic on it. Before, the apex was read from the file unchecked and subtracted from a
+  corner in i32: a debug build panicked ("attempt to subtract with overflow": 26 of the
+  400,000 damaged tiles), and a release build wrapped and took a leaning footprint with its
+  apex 536 million units away for a spire. Now both builds refuse both, and none of the
+  400,000 panics (`a_tile_whose_spire_s_apex_is_far_away_is_refused_with_a_sentence`,
+  `a_spire_whose_apex_is_half_a_billion_units_away_is_refused_in_a_debug_and_a_release_build`).
+  No solid that stood is refused: an apex must be inside its footprint.
+- **One function checks a tile's bytes against the manifest, however they came** (F7,
+  `land.rs`). `Manifest::tile_from(at, bytes)`: the bytes' length and hash must be the
+  manifest's before anything is read of them; then the file is read; then it must hold the
+  tile asked for, of the land's side and spacing (and what the next point adds).
+  `Manifest::piece_from(name, bsp, lit)` likewise for a piece's map and its light, the light
+  given exactly when the manifest lists one. `LandDir::tile` and `LandDir::piece` read the
+  files and call them, with the answers they gave before; a reader that fetches calls the
+  same two, so the promise above ("a reader checks each file it fetches against the
+  manifest before it reads it") is kept by one piece of code and not written a second time.
+  Before, the checks were inside the reader from a path, where a browser could not call
+  them. For the reader that fetches, still to come: a tile's address does not carry its
+  hash (`tiles/c3_r-2.gmlt`), so a cache can hand an old tile to a new manifest, which
+  refuses it; the fetch wants the hash in its address.
+- **A tile names only paints and models the land has** (F9). A cell's ground kind and a
+  solid's two paints are indices of the manifest's palette, an instance's model an index of
+  its models, and nothing checked them against their lengths: whoever drew had to.
+  `tile_from` refuses a tile that names a paint or a model past the list's end
+  (`LandError::TileKind`, `TilePaint`, `TileModel`, each a sentence), and the writer
+  (`Source::files`) refuses to write one. The pair names none (its build and its pin are
+  unchanged).
+- **What a file may inflate to is near what is real** (F9). A manifest's sections may
+  inflate to 4 MiB (it was 64): 43 times the pair's 97,073 bytes, which already list the
+  whole sheet's 1,482 tiles. A tile's may inflate to what its grid's own sections are (its
+  heights, holes and kinds: 13,062 bytes at the pair's 64 cells a side) and 1 MiB for what
+  stands on it (`file::max_body_bytes`; it was 16 MiB): 21 times the 48,564 bytes of the
+  pair's densest tile (666 trunks; its sections are 61,114 bytes in all, 26,874 packed). So
+  the most a damaged file can make a reader hold before it is refused is 4 MiB for a
+  manifest and 1.06 MiB for a tile of the pair's grid, where it was 64 and 16 (a megabyte
+  of zeros packs into a kilobyte, and a browser's memory, once grown, does not shrink). A
+  writer writes no file its reader would refuse: a tile under more than about 22,000 small
+  solids, or a manifest of more than 4 MiB, is refused with the reader's sentence. Rejected:
+  1 MiB flat for a tile, the review's number: a tile may have 1,024 cells a side (2.1), whose
+  heights alone are 2.1 MB, so a flat megabyte would have changed that rule by the back
+  door; 4 MiB flat for a tile (it holds any grid, and is 65 times what is real on the grid
+  the land has). `budgets.toml`'s `[land]` lines, when they are written, name these.
+  (`tests/disk.rs`: `a_tile_s_or_a_piece_s_bytes_pass_the_manifest_s_checks_however_they_came`,
+  `a_tile_names_only_paints_and_models_the_land_has`,
+  `a_file_s_sections_may_inflate_to_a_small_multiple_of_what_is_real`.)
 
 
 ## 15. The land's generator (`gm-tools land`)
@@ -1245,6 +1784,18 @@ hand): the land's hash and each of its 1,485 files' length and FNV-1a 64.
 `land build pair --check` and the generator's test rebuild the land and compare. Built twice
 into two directories, every file is the same bytes (WL3 log 21). Like `disk.rs`'s pin, it
 holds on the machines whose sine rounds as this one's (solids at a yaw, 2.2).
+
+**What the pin rests on (2026-12-24, review RW1, F10; accepted by the architect as a known
+condition).** The generator and `gm_land::make` call the platform's f64 `sin`, `cos`,
+`sin_cos`, `atan2`, `atan` and `hypot` and round what they give to quarter units, so the
+land's bytes, and with them the hash a zone tells its clients, are those of this C library
+(glibc on x86-64, which picks a variant of some of them by the processor's features). The
+pin holds on the machines that build the land today, this one and CI's (`land build pair
+--check`); it need not hold on a Mac, on Windows or with another C library, and a pin that
+moves there says so loudly. Nothing else of the machine is on the generator's path (no
+hashed container, thread or clock), and the collider asks none of these functions
+(`tests/exact.rs`; `tests/bits.rs` pins its answers from whole numbers alone). The cure
+when it first bites: the `libm` crate's software functions for these calls.
 
 **Measured** (the release build, Ryzen 9 9950X, load 15.3 from the other teams' builds at
 21:45 on 2026-12-24; WL3 logs 18 to 21): the pair's build 2.0 s (1.8 s at load 4.7); 1,485

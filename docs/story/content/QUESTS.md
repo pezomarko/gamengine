@@ -593,7 +593,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 ### QV-F1 · Where told not to
 *learn* · Mislav, the long hill by the mill · objective "See what the boy has dug out of the long hill"
 - **Steps.** He has dug where the children are told not to, and found a hand of red clay. At dusk it stands up, a whole man of mud, and walks uphill toward the lights of Mlini. It closes over every wound. Lead it with a lamp to Dobrila's oven.
-- **Teaches.** A mud-man is dried or frozen, then broken. It follows a light. **Proves.** Has seen what the red earth holds. **Reward.** None. **Next.** QV-F2.
+- **Teaches.** A mud-man is dried or frozen, then broken. It follows a light. **Proves.** Has seen what the red earth holds. **Reward.** None. **Next.** QV-F2, QV-F3.
 - **Said.** "I was told not to dig there. Nobody said why. So I dug." · "It is only clay. It had fingers. It is only clay."
 
 ### QV-F2 · A rib is a beam
@@ -604,7 +604,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 
 ### QV-F3 · Fill it in
 *hold* · Abbot Dobrovit, the long hill by the mill · objective "Guard the boy while he fills in the hole"
-- **Steps.** The abbot rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
+- **Steps.** After the man of mud has walked (QV-F1). The abbot rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
 - **Teaches.** The louse's answer. That the people's rule about the hill had a reason nobody had to give. **Proves.** The hole is shut. **Reward.** None. **Next.** QV-F4.
 - **Said.** "He opened it. He shuts it. You see that he lives to finish." · "Done. He will dig somewhere else next year. Boys do."
 

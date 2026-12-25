@@ -1,0 +1,1834 @@
+//! Land in the native client (WORLD.md 8, LOOK.md 14.8): a land's directory opened, its
+//! ground and the solids standing on it drawn under the eye's zone's sky and fog, and the
+//! world a body walks on. `--land DIR` in place of `--map`; a browser build holds none of it.
+//!
+//! - **What is read**: every tile whose square lies within the far plane of the start,
+//!   once, at the start (WORLD.md 8: loading by the eye's place is a package of its own).
+//! - **The ground** is a mesh a tile, at four steps: every node, every second, fourth and
+//!   eighth, each step with vertices of its own (the mean paint of the cells a coarse cell
+//!   covers, the normals of the coarse surface) and an index buffer all tiles share. A step
+//!   is chosen by how many pixels a cell of it covers. Round every step hangs a skirt as
+//!   deep as the tile's edges ever stand off a coarser neighbour's, so no crack shows sky.
+//! - **The solids** are one mesh a tile: the faces `gm_land::shape` makes of each, in the
+//!   paints of its look; one that crosses a tile's edge is drawn by the first tile that
+//!   carries it.
+//! - **The sky** is one triangle at the far depth, drawn after what is solid.
+//! - **Positions** are a tile's own, and a tile is placed relative to the corner of the tile
+//!   the eye is in (WORLD.md 3): 147,000 units from the origin an f32 is a 64th of a unit.
+//! - **A map of nothing** stands where the client expects a map: no face, no leaf to be in,
+//!   its entities the land's places, so every reader of a map's entities reads the land's
+//!   (WORLD.md 2.5).
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use glam::{DMat4, DVec3, DVec4, Mat4, Vec3};
+use gm_bsp::{Bsp, Entity};
+use gm_land::file::{Look, TileData};
+use gm_land::regions::{distance, inside};
+use gm_land::{LandDir, LandWorld, Parts, Solid, Tile};
+
+use crate::Error;
+use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
+
+/// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
+/// landmarks (WORLD.md 8).
+pub const FAR: f32 = 160_000.0;
+/// And on an adapter that is a CPU (WORLD.md 8, measured there).
+pub const FAR_CPU: f32 = 96_000.0;
+/// The share of the far plane's distance from which the fog closes on its own colour.
+const CLOSING: f32 = 0.8;
+/// The stretch of ground across a zone's line over which the air becomes the next zone's
+/// (WORLD.md 2.4): 400 m, half of it either side.
+const BAND: f64 = 12_800.0;
+/// How high over the horizon the sky is still the fog's colour, as a sine: about 7 degrees.
+const HAZE: f32 = 0.12;
+/// A cell of the ground is drawn at the first step at which it covers this many pixels.
+pub const CELL_PIXELS: f32 = 8.0;
+/// The steps a tile's ground is drawn at: every node, every second, fourth, eighth.
+const STEPS: usize = 4;
+/// What a skirt hangs below the worst its edge stands off a coarser one, units.
+const SKIRT_MARGIN: f32 = 8.0;
+/// The paint of what has none: a tile without kinds, a solid without a look.
+const NO_PAINT: [u8; 3] = [150, 150, 150];
+
+/// The world's one sun and its dome as they light a face nothing shades (WORLD.md 8): what
+/// `light` bakes from the same keys on a piece (`_sunlight`, `_sunlight2`, `light` and their
+/// colours), as multipliers of a face's colour (a lightmap's byte over 127.5).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Light {
+    pub towards: Vec3,
+    pub sun: [f32; 3],
+    pub dome: [f32; 3],
+    pub least: [f32; 3],
+    /// What the lit ground gives back to a face that looks down on all of it.
+    pub bounce: [f32; 3],
+}
+
+/// The share of its light that the ground gives back to what stands on it: `light`'s one
+/// bounce at its scale of 1.5 (the maps' `_bouncescale`) off a ground a third bright. It
+/// is what lifts a wall turned from the sun off the least light; on a piece `light` adds
+/// it only where the ground beside the wall is in the sun, and land has no shadow yet.
+const BOUNCE: f32 = 0.5;
+
+/// `light` gives a face turned to the sun at least half the sun and one turned from it
+/// none: on rounded ground that is a hard line along the cells where the land turns away.
+/// The sun comes in over this much of the cosine either side of that line instead.
+const TERMINATOR: f32 = 0.1;
+
+/// How much of a dome over an axis a face is open to (land.wgsl `open_to`).
+fn open_to(along: f32) -> f32 {
+    let along = along.clamp(-1.0, 1.0);
+    (std::f32::consts::PI - along.acos()) / std::f32::consts::TAU + (1.0 + along) * 0.125
+}
+
+impl Light {
+    /// Nothing said: every face at its own colour.
+    const PLAIN: Light = Light {
+        towards: Vec3::Z,
+        sun: [0.0; 3],
+        dome: [0.0; 3],
+        least: [1.0; 3],
+        bounce: [0.0; 3],
+    };
+
+    /// From an air's keys (a zone's, as a map's worldspawn has them).
+    fn of(air: &Entity) -> Option<Light> {
+        let sun = gm_bsp::atmosphere::atmosphere_in(std::slice::from_ref(air)).sun?;
+        let rgb = |key: &str, or: [f32; 3]| -> [f32; 3] {
+            let n: Vec<f32> = air
+                .get(key)
+                .map(|v| {
+                    v.split_whitespace()
+                        .filter_map(|p| p.parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            match n[..] {
+                [r, g, b] => [r / 255.0, g / 255.0, b / 255.0],
+                _ => or,
+            }
+        };
+        // `light` halves every value it is given (its range scale), and a lightmap's byte
+        // is doubled when it is drawn: a value over 255 is the multiplier.
+        let scaled = |value: f32, colour: [f32; 3]| colour.map(|c| c * value / 255.0);
+        let mut light = Light {
+            towards: sun.towards,
+            sun: scaled(
+                air.f32("_sunlight").unwrap_or(0.0),
+                rgb("_sunlight_color", [1.0; 3]),
+            ),
+            dome: scaled(
+                air.f32("_sunlight2").unwrap_or(0.0),
+                rgb("_sunlight2_color", [1.0; 3]),
+            ),
+            // The least light is not halved (it is no light's: it is where the map stops).
+            least: scaled(
+                2.0 * air.f32("light").unwrap_or(0.0),
+                rgb("_minlight_color", [1.0; 3]),
+            ),
+            bounce: [0.0; 3],
+        };
+        light.bounce = light.on(Vec3::Z).map(|c| c * BOUNCE);
+        Some(light)
+    }
+
+    /// The light on a face of unit normal `n`: the shader's `land_light`.
+    pub fn on(&self, n: Vec3) -> [f32; 3] {
+        let c = n.dot(self.towards);
+        let edge = ((c + TERMINATOR) / (2.0 * TERMINATOR)).clamp(0.0, 1.0);
+        let sun = (0.5 + 0.5 * c) * edge * edge * (3.0 - 2.0 * edge);
+        let (open, below) = (open_to(n.z), open_to(-n.z));
+        [0, 1, 2].map(|k| {
+            (self.sun[k] * sun + self.dome[k] * open + self.bounce[k] * below).max(self.least[k])
+        })
+    }
+}
+
+/// The zones' lines and airs, and the world's light.
+#[derive(Clone, Debug)]
+pub struct Airs {
+    zones: Vec<(Vec<[i32; 2]>, Air)>,
+    pub light: Light,
+}
+
+impl Airs {
+    fn of(zones: &[gm_land::regions::Zone]) -> Airs {
+        let light = zones
+            .iter()
+            .find_map(|z| Light::of(&z.worldspawn()))
+            .unwrap_or(Light::PLAIN);
+        let zones = zones
+            .iter()
+            .map(|z| {
+                let air = gm_bsp::atmosphere::atmosphere_in(&[z.worldspawn()]);
+                (z.outline.clone(), Air::of(&air))
+            })
+            .collect();
+        Airs { zones, light }
+    }
+
+    /// The air over `(x, y)` (WORLD.md 2.4): the zone's the point is in; within the band
+    /// about a line, a blend with the zone across it by the distance from the line, half
+    /// and half on the line itself; outside every zone, the nearest zone's.
+    pub fn at(&self, x: f32, y: f32) -> Air {
+        let mut nearest: Option<(f64, &Air)> = None;
+        let mut parts: Vec<(f64, &Air)> = Vec::new();
+        for (outline, air) in &self.zones {
+            let d = distance(outline, x, y);
+            let signed = if inside(outline, x, y) { -d } else { d };
+            if nearest.is_none_or(|(n, _)| signed < n) {
+                nearest = Some((signed, air));
+            }
+            let weight = (0.5 - signed / BAND).clamp(0.0, 1.0);
+            if weight > 0.0 {
+                parts.push((weight, air));
+            }
+        }
+        match (parts.is_empty(), nearest) {
+            (false, _) => blend(&parts),
+            (true, Some((_, air))) => *air,
+            (true, None) => Air::NONE,
+        }
+    }
+}
+
+/// Airs blended by their weights: the fog, the sky's two colours and the sun's colour as
+/// light; the sun's place is the first's (the world has one sun).
+fn blend(parts: &[(f64, &Air)]) -> Air {
+    let total: f64 = parts.iter().map(|(w, _)| w).sum();
+    let mean = |of: &dyn Fn(&Air) -> Option<[f32; 3]>| -> Option<[f32; 3]> {
+        let mut sum = [0f64; 3];
+        for (w, air) in parts {
+            let c = of(air)?;
+            for k in 0..3 {
+                sum[k] += w * c[k] as f64;
+            }
+        }
+        Some(sum.map(|c| (c / total) as f32))
+    };
+    let density: f64 = parts.iter().map(|(w, a)| w * a.fog_density as f64).sum();
+    let sky = mean(&|a| a.sky.map(|s| s.0)).zip(mean(&|a| a.sky.map(|s| s.1)));
+    let sun = parts[0]
+        .1
+        .sun
+        .map(|s| s.0)
+        .zip(mean(&|a| a.sun.map(|s| s.1)));
+    Air {
+        fog_density: (density / total) as f32,
+        fog_color: mean(&|a| Some(a.fog_color)).unwrap_or([0.0; 3]),
+        sky,
+        sun,
+    }
+}
+
+/// A corner of a tile's ground at one step (land.wgsl `GroundIn`): 12 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+struct GroundVertex {
+    /// Its height in the tile's steps over the tile's base.
+    rise: u16,
+    /// Its column and row among the tile's nodes, a byte each.
+    node: u16,
+    /// The x and y of its unit normal, which points up.
+    slope: [i16; 2],
+    /// The paint of the cell north-east of it at this step, sRGB; the last byte is 1 on a
+    /// skirt's lower corner.
+    paint: [u8; 4],
+}
+
+/// A corner of a solid's face (land.wgsl `SolidIn`): 20 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+struct SolidVertex {
+    /// x and y from the corner of the tile that draws it, z as it is.
+    pos: [f32; 3],
+    normal: [i8; 4],
+    paint: [u8; 4],
+}
+
+/// A tile as the shader is told of it, an instance: 32 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+struct TileInstance {
+    /// Its corner's x and y, its base and its height step, units.
+    corner: [f32; 4],
+    /// How far its skirts hang, and how far apart its nodes are.
+    more: [f32; 4],
+}
+
+/// One tile's meshes, before they are on the GPU.
+struct TileMesh {
+    at: [i32; 2],
+    instance: TileInstance,
+    /// The lowest and the highest its ground reaches, its skirts with it.
+    low: f32,
+    high: f32,
+    /// The vertices of its four steps, one step after the other, and where each begins.
+    ground: Vec<GroundVertex>,
+    first: [u32; STEPS],
+    /// Its own indices at each step, where it has holes: the cells a piece stands in are
+    /// not drawn.
+    holed: Option<[Vec<u16>; STEPS]>,
+    solids: Vec<SolidVertex>,
+    solid_indices: Vec<u32>,
+    /// What its solids reach: x and y from its corner, z as it is.
+    solid_bounds: ([f32; 3], [f32; 3]),
+    solids_made: usize,
+}
+
+/// A land's meshes, until the renderer takes them.
+pub struct Mesh {
+    side: u32,
+    spacing: u32,
+    tiles: Vec<TileMesh>,
+}
+
+/// What opening a land came to, for whoever measures it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Opened {
+    pub tiles: usize,
+    pub tiles_of_land: usize,
+    pub solids_drawn: usize,
+    pub read_ms: f32,
+    pub mesh_ms: f32,
+    pub world_ms: f32,
+    pub vertex_bytes: usize,
+}
+
+/// A land opened by `--land DIR`: the world a body walks on, and what is drawn of it.
+pub struct Land {
+    pub world: LandWorld,
+    /// The land's hash, as a map's (WORLD.md 14).
+    pub hash: u64,
+    places: Vec<Entity>,
+    pub airs: Airs,
+    pub mesh: Option<Mesh>,
+    pub opened: Opened,
+}
+
+impl Land {
+    /// The land in `dir`, as far as `far` units about where the body starts: at `start`,
+    /// else at the land's first spawn.
+    pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
+        let began = web_time::Instant::now();
+        let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        if land.manifest.side / land.manifest.spacing.max(1) > 255 {
+            return Err(format!(
+                "--land {}: a tile of {} cells a side cannot be drawn (255 at most).",
+                dir.display(),
+                land.manifest.side / land.manifest.spacing.max(1)
+            )
+            .into());
+        }
+        let places = land
+            .manifest
+            .entities()
+            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let from = match start {
+            Some([x, y, ..]) => [x, y],
+            None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
+        };
+        // Every tile whose square comes within the far plane of the start.
+        let side = land.manifest.side as f64;
+        let wanted: Vec<[i32; 2]> = land
+            .manifest
+            .tiles
+            .iter()
+            .map(|t| t.at)
+            .filter(|at| {
+                let gap = |a: usize| {
+                    let low = at[a] as f64 * side;
+                    (low - from[a] as f64)
+                        .max(from[a] as f64 - (low + side))
+                        .max(0.0)
+                };
+                gap(0).hypot(gap(1)) <= far as f64
+            })
+            .collect();
+        if wanted.is_empty() {
+            return Err(format!(
+                "--land {}: no tile of the land lies within {far} units of the start {from:?}",
+                dir.display()
+            )
+            .into());
+        }
+        let threads = std::thread::available_parallelism()
+            .map_or(4, |n| n.get())
+            .min(16);
+        let share = wanted.len().div_ceil(threads).max(1);
+        let read: Result<Vec<Vec<(Tile, TileData)>>, gm_land::LandError> =
+            std::thread::scope(|scope| {
+                let jobs: Vec<_> = wanted
+                    .chunks(share)
+                    .map(|chunk| {
+                        let land = &land;
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .map(|&at| land.tile(at).map(|r| (r.tile, r.data)))
+                                .collect::<Result<Vec<_>, _>>()
+                        })
+                    })
+                    .collect();
+                jobs.into_iter()
+                    .map(|j| j.join().expect("a tile's reader does not panic"))
+                    .collect()
+            });
+        let tiles: Vec<(Tile, TileData)> = read
+            .map_err(|e| format!("--land {}: {e}", dir.display()))?
+            .into_iter()
+            .flatten()
+            .collect();
+        let read_ms = began.elapsed().as_secs_f32() * 1000.0;
+
+        let meshing = web_time::Instant::now();
+        let palette: Vec<[u8; 3]> = land.manifest.palette.iter().map(|p| p.rgb).collect();
+        let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
+        let mesh = Mesh::build(&tiles, &palette, unseen, threads);
+        let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
+
+        let making = web_time::Instant::now();
+        let pieces = land
+            .manifest
+            .pieces
+            .iter()
+            .map(|p| land.piece(&p.name))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let opened = Opened {
+            tiles: tiles.len(),
+            tiles_of_land: land.manifest.tiles.len(),
+            solids_drawn: mesh.solids_drawn(),
+            read_ms,
+            mesh_ms,
+            world_ms: 0.0,
+            vertex_bytes: mesh.vertex_bytes(),
+        };
+        let world = LandWorld::from_parts(Parts {
+            tiles,
+            pieces,
+            zones: land.manifest.zones.clone(),
+            waters: land.manifest.waters.clone(),
+            places: places.clone(),
+        })
+        .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        let opened = Opened {
+            world_ms: making.elapsed().as_secs_f32() * 1000.0,
+            ..opened
+        };
+        log::info!(
+            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            dir.display(),
+            opened.tiles,
+            opened.tiles_of_land,
+            opened.solids_drawn,
+            opened.vertex_bytes,
+            opened.read_ms,
+            opened.mesh_ms,
+            opened.world_ms
+        );
+        Ok(Land {
+            airs: Airs::of(world.zones()),
+            world,
+            hash: land.hash,
+            places,
+            mesh: Some(mesh),
+            opened,
+        })
+    }
+
+    /// The land `--land DIR` names, as far as the adapter draws it, a CPU less far
+    /// (`--land-far` in its place): the world's depth is land's from here on, so this
+    /// comes before the renderer.
+    pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
+        let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
+        Depth::land(far);
+        Land::open(dir, opts.start, Depth::of_world().far())
+    }
+
+    /// What a run on the land says of it at its end: what was opened, and what the last
+    /// frame drew.
+    pub fn bench_line(&self, drawn: &Drawn) -> String {
+        let (o, s) = (&self.opened, &drawn.seen);
+        format!(
+            "bench: land tiles_held={} tiles_of_land={} solids={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} triangles={} draws={}",
+            o.tiles,
+            o.tiles_of_land,
+            o.solids_drawn,
+            o.vertex_bytes,
+            o.read_ms,
+            o.mesh_ms,
+            o.world_ms,
+            drawn.far,
+            drawn.cell_pixels,
+            s.tiles,
+            s.by_step[0],
+            s.by_step[1],
+            s.by_step[2],
+            s.by_step[3],
+            s.solid_meshes,
+            s.triangles,
+            s.draws
+        )
+    }
+
+    /// The map of nothing that stands where the client expects a map, its entities the
+    /// land's places.
+    pub fn bare_map(&self) -> Bsp {
+        bare_map(self.places.clone())
+    }
+
+    /// Where a body that starts at `at` stands: there, or as little above it as frees it.
+    /// A start given at the ground's own height (a view's eye less its height, a spawn)
+    /// is in the ground by a rounding on a slope, and a body that starts in the ground
+    /// neither falls nor walks.
+    pub fn free_start(&self, at: Vec3) -> Vec3 {
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        (0..256)
+            .map(|k| at + Vec3::Z * (k as f32 * 0.25))
+            .find(|&p| self.world.point_contents(Hull::Player, p) != Contents::Solid)
+            .unwrap_or(at)
+    }
+
+    /// The light of a body standing on level ground in the sun, as a map gives it from the
+    /// lightmap under its feet (`avatars::light_at`).
+    pub fn body_light(&self) -> [f32; 3] {
+        self.airs.light.on(Vec3::Z).map(|c| c.clamp(0.35, 1.6))
+    }
+}
+
+/// A map with no face and nothing solid in it, as BSP29's bytes: one plane far below
+/// everything, one node on it, the solid leaf every map begins with and one empty leaf,
+/// one clip node, the world's model. (gm-bsp makes a map from bytes only.)
+pub fn bare_map(entities: Vec<Entity>) -> Bsp {
+    const LUMPS: usize = 15;
+    let mut lumps: Vec<Vec<u8>> = vec![Vec::new(); LUMPS];
+    let le = |out: &mut Vec<u8>, v: &[i32]| v.iter().for_each(|x| out.extend(x.to_le_bytes()));
+    let short = |out: &mut Vec<u8>, v: &[i16]| v.iter().for_each(|x| out.extend(x.to_le_bytes()));
+    // Planes: z = -4,000,000, facing up.
+    for v in [0.0f32, 0.0, 1.0, -4.0e6] {
+        lumps[1].extend(v.to_le_bytes());
+    }
+    le(&mut lumps[1], &[2]);
+    // Nodes: above the plane the empty leaf (1), below it the solid one (0).
+    le(&mut lumps[5], &[0]);
+    short(&mut lumps[5], &[-2, -1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Clip nodes: the same for a body's hulls (-1 empty, -2 solid).
+    le(&mut lumps[9], &[0]);
+    short(&mut lumps[9], &[-1, -2]);
+    // Leaves: solid, then empty with everything in sight.
+    for contents in [-2, -1] {
+        le(&mut lumps[10], &[contents, -1]);
+        short(&mut lumps[10], &[0; 8]);
+        lumps[10].extend([0u8; 4]);
+    }
+    // Models: the world.
+    lumps[14].extend([0u8; 36]);
+    le(&mut lumps[14], &[0, 0, 0, 0, 1, 0, 0]);
+    let mut file = Vec::new();
+    le(&mut file, &[29]);
+    let mut at = 4 + LUMPS * 8;
+    for lump in &lumps {
+        le(&mut file, &[at as i32, lump.len() as i32]);
+        at += lump.len();
+    }
+    for lump in &lumps {
+        file.extend(lump);
+    }
+    let mut map = Bsp::parse(&file).expect("the map of nothing is a map");
+    map.entities = entities;
+    map
+}
+
+/// The heights of the tiles held, by a node's place among all the land's nodes.
+struct Heights<'a> {
+    cells: i64,
+    tiles: HashMap<[i32; 2], &'a Tile>,
+}
+
+impl Heights<'_> {
+    /// The height at node `(i, j)` of the land, units, where a tile that holds it is held.
+    fn at(&self, i: i64, j: i64) -> Option<f32> {
+        let n = self.cells;
+        let (c, r) = (i.div_euclid(n), j.div_euclid(n));
+        let (a, b) = (i - c * n, j - r * n);
+        // A node on a tile's west or south edge is its neighbour's east or north one too.
+        for (dc, dr) in [(0, 0), (-1, 0), (0, -1), (-1, -1)] {
+            if (dc != 0 && a != 0) || (dr != 0 && b != 0) {
+                continue;
+            }
+            if let Some(t) = self.tiles.get(&[(c + dc) as i32, (r + dr) as i32]) {
+                return Some(t.height((a - dc * n) as u32, (b - dr * n) as u32));
+            }
+        }
+        None
+    }
+}
+
+/// The index of a step's shared buffer: the cells' two triangles each, the cell's
+/// south-west corner first (its paint is the triangle's), then the four skirts. `hole` says
+/// which cells of the step are not drawn.
+fn step_indices(cells: u32, hole: impl Fn(u32, u32) -> bool) -> Vec<u16> {
+    let row = cells + 1;
+    let mut out = Vec::with_capacity((6 * cells * cells + 24 * cells) as usize);
+    for b in 0..cells {
+        for a in 0..cells {
+            if hole(a, b) {
+                continue;
+            }
+            let sw = b * row + a;
+            let (se, nw, ne) = (sw + 1, sw + row, sw + row + 1);
+            out.extend([sw, se, ne, sw, ne, nw].map(|v| v as u16));
+        }
+    }
+    // A skirt's lower corners follow the grid's, edge by edge: south, east, north, west.
+    for edge in 0..4u32 {
+        for t in 0..cells {
+            let (top, next, beside) = match edge {
+                0 => (t, t + 1, (t, 0)),
+                1 => (t * row + cells, (t + 1) * row + cells, (cells - 1, t)),
+                2 => (cells * row + t, cells * row + t + 1, (t, cells - 1)),
+                _ => (t * row, (t + 1) * row, (0, t)),
+            };
+            if hole(beside.0, beside.1) {
+                continue;
+            }
+            let low = row * row + edge * row + t;
+            out.extend([low, next, top, low, low + 1, next].map(|v| v as u16));
+        }
+    }
+    out
+}
+
+/// How far a tile's skirts hang: the most any of its four edges stands off the straight
+/// lines a coarser step draws between every second, fourth or eighth of its nodes, and a
+/// margin. Two tiles that share an edge find the same there, so whichever stands higher
+/// along it covers the gap.
+fn skirt_drop(tile: &Tile) -> f32 {
+    let n = tile.cells();
+    let mut worst = 0f32;
+    for edge in 0..4 {
+        let h = |t: u32| match edge {
+            0 => tile.height(t, 0),
+            1 => tile.height(n, t),
+            2 => tile.height(t, n),
+            _ => tile.height(0, t),
+        };
+        for step in 1..STEPS {
+            let k = 1u32 << step;
+            if !n.is_multiple_of(k) {
+                continue;
+            }
+            for t in 0..=n {
+                let a = t / k * k;
+                if a == t {
+                    continue;
+                }
+                let line = h(a) + (h(a + k) - h(a)) * (t - a) as f32 / k as f32;
+                worst = worst.max((h(t) - line).abs());
+            }
+        }
+    }
+    worst + SKIRT_MARGIN
+}
+
+/// sRGB bytes as light, and back.
+fn to_light(c: u8) -> f32 {
+    let c = c as f32 / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn to_byte(l: f32) -> u8 {
+    let c = if l <= 0.0031308 {
+        l * 12.92
+    } else {
+        1.055 * l.powf(1.0 / 2.4) - 0.055
+    };
+    (c * 255.0).round().clamp(0.0, 255.0) as u8
+}
+
+impl Mesh {
+    fn build(
+        tiles: &[(Tile, TileData)],
+        palette: &[[u8; 3]],
+        unseen: Option<usize>,
+        threads: usize,
+    ) -> Mesh {
+        let (side, spacing) = (tiles[0].0.side(), tiles[0].0.spacing());
+        let heights = Heights {
+            cells: (side / spacing) as i64,
+            tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
+        };
+        let held: Vec<[i32; 2]> = {
+            let mut held: Vec<[i32; 2]> = tiles.iter().map(|(t, _)| t.at()).collect();
+            held.sort_by_key(|at| (at[1], at[0]));
+            held
+        };
+        let share = tiles.len().div_ceil(threads.max(1)).max(1);
+        let mut meshes: Vec<TileMesh> = std::thread::scope(|scope| {
+            let jobs: Vec<_> = tiles
+                .chunks(share)
+                .map(|chunk| {
+                    let (heights, held) = (&heights, &held);
+                    scope.spawn(move || {
+                        chunk
+                            .iter()
+                            .map(|(tile, data)| {
+                                TileMesh::build(tile, data, heights, held, palette, unseen)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .flat_map(|j| j.join().expect("a tile's mesh does not panic"))
+                .collect()
+        });
+        meshes.sort_by_key(|m| (m.at[1], m.at[0]));
+        Mesh {
+            side,
+            spacing,
+            tiles: meshes,
+        }
+    }
+
+    fn vertex_bytes(&self) -> usize {
+        self.tiles
+            .iter()
+            .map(|t| {
+                std::mem::size_of_val(&t.ground[..])
+                    + std::mem::size_of_val(&t.solids[..])
+                    + std::mem::size_of_val(&t.solid_indices[..])
+            })
+            .sum()
+    }
+
+    fn solids_drawn(&self) -> usize {
+        self.tiles.iter().map(|t| t.solids_made).sum()
+    }
+}
+
+impl TileMesh {
+    fn build(
+        tile: &Tile,
+        data: &TileData,
+        heights: &Heights<'_>,
+        held: &[[i32; 2]],
+        palette: &[[u8; 3]],
+        unseen: Option<usize>,
+    ) -> TileMesh {
+        let n = tile.cells();
+        let [cx, cy] = tile.corner();
+        let (node_x, node_y) = (
+            tile.at()[0] as i64 * n as i64,
+            tile.at()[1] as i64 * n as i64,
+        );
+        let step_quarters = tile.scale().quarters();
+        let drop = skirt_drop(tile);
+        // Each cell's paint as light, and whether it is a hole.
+        let paint_of = |i: u32, j: u32| -> [u8; 3] {
+            data.kinds
+                .get((j * n + i) as usize)
+                .and_then(|&k| palette.get(k as usize))
+                .copied()
+                .unwrap_or(NO_PAINT)
+        };
+        let mut ground = Vec::new();
+        let mut first = [0u32; STEPS];
+        let mut holes: [Vec<bool>; STEPS] = Default::default();
+        for step in 0..STEPS {
+            let k = 1u32 << step;
+            // A grid that this step does not divide is drawn at its finest step again.
+            let k = if n.is_multiple_of(k) && n / k >= 1 {
+                k
+            } else {
+                1
+            };
+            let m = n / k;
+            first[step] = ground.len() as u32;
+            // The mean paint of the cells a cell of this step covers; a hole when half of
+            // them are.
+            let mut paints = Vec::with_capacity((m * m) as usize);
+            for b in 0..m {
+                for a in 0..m {
+                    let (mut sum, mut gone) = ([0f32; 3], 0);
+                    for j in b * k..(b + 1) * k {
+                        for i in a * k..(a + 1) * k {
+                            let c = paint_of(i, j);
+                            for q in 0..3 {
+                                sum[q] += to_light(c[q]);
+                            }
+                            gone += tile.is_hole(i, j) as u32;
+                        }
+                    }
+                    let paint = if k == 1 {
+                        paint_of(a, b)
+                    } else {
+                        sum.map(|c| to_byte(c / (k * k) as f32))
+                    };
+                    paints.push(paint);
+                    holes[step].push(gone * 2 >= k * k);
+                }
+            }
+            let paint_at = |a: u32, b: u32| paints[(b.min(m - 1) * m + a.min(m - 1)) as usize];
+            let corner = |a: u32, b: u32, paint: [u8; 3], skirt: bool| -> GroundVertex {
+                let (i, j) = (a * k, b * k);
+                // The slope of the surface this step draws: across two of its cells, or
+                // one where the land ends.
+                let h = |di: i64, dj: i64| {
+                    heights.at(
+                        node_x + i as i64 + di * k as i64,
+                        node_y + j as i64 + dj * k as i64,
+                    )
+                };
+                let here = tile.height(i, j);
+                let run = (k * tile.spacing()) as f32;
+                let fall = |low: Option<f32>, high: Option<f32>| match (low, high) {
+                    (Some(l), Some(h)) => (h - l) / (2.0 * run),
+                    (Some(l), None) => (here - l) / run,
+                    (None, Some(h)) => (h - here) / run,
+                    (None, None) => 0.0,
+                };
+                let normal =
+                    Vec3::new(-fall(h(-1, 0), h(1, 0)), -fall(h(0, -1), h(0, 1)), 1.0).normalize();
+                GroundVertex {
+                    rise: ((tile.quarters(i, j) - tile.base()) / step_quarters) as u16,
+                    node: (i | (j << 8)) as u16,
+                    slope: [
+                        (normal.x * 32767.0).round() as i16,
+                        (normal.y * 32767.0).round() as i16,
+                    ],
+                    paint: [paint[0], paint[1], paint[2], skirt as u8],
+                }
+            };
+            for b in 0..=m {
+                for a in 0..=m {
+                    ground.push(corner(a, b, paint_at(a, b), false));
+                }
+            }
+            // The skirts' lower corners, in the order `step_indices` names them.
+            for edge in 0..4 {
+                for t in 0..=m {
+                    let (a, b) = match edge {
+                        0 => (t, 0),
+                        1 => (m, t),
+                        2 => (t, m),
+                        _ => (0, t),
+                    };
+                    ground.push(corner(a, b, paint_at(a, b), true));
+                }
+            }
+        }
+        let holed = tile.has_holes().then(|| {
+            std::array::from_fn(|step| {
+                let m = (holes[step].len() as f64).sqrt().round() as u32;
+                step_indices(m, |a, b| holes[step][(b * m + a) as usize])
+            })
+        });
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        for j in 0..=n {
+            for i in 0..=n {
+                let h = tile.height(i, j);
+                (low, high) = (low.min(h), high.max(h));
+            }
+        }
+
+        // The solids this tile draws: those no tile held before it carries.
+        let side = tile.side();
+        let mut solids = Vec::new();
+        let mut solid_indices = Vec::new();
+        let mut bounds = ([f32::MAX; 3], [f32::MIN; 3]);
+        let mut solids_made = 0;
+        for (index, solid) in data.solids.iter().enumerate() {
+            let look = data.looks.get(index).copied();
+            if look.is_some_and(|l| Some(l.walls as usize) == unseen) {
+                continue;
+            }
+            if first_to_carry(solid, held, side) != Some(tile.at()) {
+                continue;
+            }
+            solids_made += 1;
+            let paint = |index: Option<u8>| -> [u8; 3] {
+                index
+                    .and_then(|i| palette.get(i as usize))
+                    .copied()
+                    .unwrap_or(NO_PAINT)
+            };
+            let (walls, roof) = (
+                paint(look.map(|l: Look| l.walls)),
+                paint(look.map(|l: Look| l.roof)),
+            );
+            let origin = [
+                (solid.at[0] as i64 - cx) as f32,
+                (solid.at[1] as i64 - cy) as f32,
+                solid.at[2] as f32,
+            ];
+            for face in gm_land::shape::faces(solid) {
+                let n = gm_land::shape::normal(&face);
+                let c = if face.roof { roof } else { walls };
+                let base = solids.len() as u32;
+                for v in &face.corners {
+                    let pos = [origin[0] + v[0], origin[1] + v[1], origin[2] + v[2]];
+                    for (a, at) in pos.iter().enumerate() {
+                        bounds.0[a] = bounds.0[a].min(*at);
+                        bounds.1[a] = bounds.1[a].max(*at);
+                    }
+                    solids.push(SolidVertex {
+                        pos,
+                        normal: [
+                            (n[0] * 127.0).round() as i8,
+                            (n[1] * 127.0).round() as i8,
+                            (n[2] * 127.0).round() as i8,
+                            0,
+                        ],
+                        paint: [c[0], c[1], c[2], 0],
+                    });
+                }
+                for k in 1..face.corners.len() as u32 - 1 {
+                    solid_indices.extend([base, base + k, base + k + 1]);
+                }
+            }
+        }
+        TileMesh {
+            at: tile.at(),
+            instance: TileInstance {
+                corner: [
+                    cx as f32,
+                    cy as f32,
+                    tile.base() as f32 / 4.0,
+                    tile.scale().units(),
+                ],
+                more: [drop, tile.spacing() as f32, 0.0, 0.0],
+            },
+            low: low - drop,
+            high,
+            ground,
+            first,
+            holed,
+            solids,
+            solid_indices,
+            solid_bounds: bounds,
+            solids_made,
+        }
+    }
+}
+
+/// The first tile, in the land's order (by row, then column), among those held that carry
+/// `solid`: the one that draws it.
+fn first_to_carry(solid: &Solid, held: &[[i32; 2]], side: u32) -> Option<[i32; 2]> {
+    let (lo, hi) = solid.bounds_quarters();
+    let tile_of = |q: i64| q.div_euclid(side as i64 * 4) as i32;
+    for row in tile_of(lo[1]) - 1..=tile_of(hi[1]) {
+        for column in tile_of(lo[0]) - 1..=tile_of(hi[0]) {
+            let at = [column, row];
+            let corner = [column as i64 * side as i64, row as i64 * side as i64];
+            if solid.touches(corner, side)
+                && held
+                    .binary_search_by_key(&(row, column), |h| (h[1], h[0]))
+                    .is_ok()
+            {
+                return Some(at);
+            }
+        }
+    }
+    None
+}
+
+/// The block land.wgsl's shaders share (`Land` there).
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Block {
+    view_proj: [[f32; 4]; 4],
+    eye: [f32; 4],
+    anchor: [f32; 4],
+    fog_color: [f32; 4],
+    reach: [f32; 4],
+    sun_dir: [f32; 4],
+    sun_light: [f32; 4],
+    dome_light: [f32; 4],
+    min_light: [f32; 4],
+    bounce_light: [f32; 4],
+    sun_disc: [f32; 4],
+    sky_zenith: [f32; 4],
+    sky_horizon: [f32; 4],
+    sky_forward: [f32; 4],
+    sky_right: [f32; 4],
+    sky_up: [f32; 4],
+}
+
+struct SolidsGpu {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    count: u32,
+    /// What they reach: x and y from the tile's corner, z as it is.
+    low: [f32; 3],
+    high: [f32; 3],
+}
+
+struct TileGpu {
+    /// The tile's corner, units.
+    corner: [f64; 2],
+    /// The lowest and the highest its ground reaches.
+    low: f32,
+    high: f32,
+    ground: wgpu::Buffer,
+    first: [u32; STEPS],
+    /// Its own indices where it has holes.
+    holed: Option<[(wgpu::Buffer, u32); STEPS]>,
+    solids: Option<SolidsGpu>,
+}
+
+/// What a frame drew of the land.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    /// The tiles whose ground was drawn, and how many at each step.
+    pub tiles: u32,
+    pub by_step: [u32; STEPS],
+    /// The tiles whose solids were drawn.
+    pub solid_meshes: u32,
+    pub triangles: u32,
+    pub draws: u32,
+}
+
+/// A land on the GPU, and what the next frame draws of it.
+pub struct Drawn {
+    ground_pipeline: wgpu::RenderPipeline,
+    solid_pipeline: wgpu::RenderPipeline,
+    sky_pipeline: wgpu::RenderPipeline,
+    block: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+    /// Every tile as an instance, in the tiles' order.
+    instances: wgpu::Buffer,
+    /// Each step's indices, shared by every tile without a hole.
+    steps: [(wgpu::Buffer, u32); STEPS],
+    tiles: Vec<TileGpu>,
+    side: f64,
+    spacing: f32,
+    airs: Airs,
+    /// How far it is drawn, and how many pixels a cell covers before the next step is taken.
+    far: f32,
+    pub cell_pixels: f32,
+    /// This frame's: the tiles whose ground is drawn with their step, the tiles whose
+    /// solids are.
+    ground_draws: Vec<(u32, u8)>,
+    solid_draws: Vec<u32>,
+    pub seen: Seen,
+}
+
+/// Whether a box reaches into a view's six planes (each `a x + b y + c z + d >= 0` inside).
+fn in_view(planes: &[DVec4; 6], low: DVec3, high: DVec3) -> bool {
+    planes.iter().all(|p| {
+        let far = DVec3::new(
+            if p.x >= 0.0 { high.x } else { low.x },
+            if p.y >= 0.0 { high.y } else { low.y },
+            if p.z >= 0.0 { high.z } else { low.z },
+        );
+        p.truncate().dot(far) + p.w >= 0.0
+    })
+}
+
+/// How far a point is from a box.
+fn gap(point: DVec3, low: DVec3, high: DVec3) -> f64 {
+    (low - point).max(point - high).max(DVec3::ZERO).length()
+}
+
+/// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
+/// cells cover `cell_pixels` pixels there, `pixels` being those a unit covers one unit off.
+fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize {
+    (0..STEPS - 1)
+        .find(|&step| distance * cell_pixels < spacing * (1u32 << step) as f64 * pixels)
+        .unwrap_or(STEPS - 1)
+}
+
+impl Drawn {
+    pub fn new(
+        gpu: &Gpu,
+        color_format: wgpu::TextureFormat,
+        mesh: Mesh,
+        airs: Airs,
+        far: f32,
+    ) -> Drawn {
+        let device = &gpu.device;
+        let depth = Depth::of_world();
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("land"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("land.wgsl").into()),
+        });
+        let block_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("land"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let block = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("land"),
+            size: std::mem::size_of::<Block>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("land"),
+            layout: &block_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: block.as_entire_binding(),
+            }],
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("land"),
+            bind_group_layouts: &[Some(&block_layout)],
+            immediate_size: 0,
+        });
+        let tile_layout = wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<TileInstance>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4],
+        };
+        let target = [Some(wgpu::ColorTargetState {
+            format: color_format,
+            blend: None,
+            write_mask: wgpu::ColorWrites::ALL,
+        })];
+        let pipeline = |label: &str,
+                        vertex: &str,
+                        fragment: &str,
+                        buffers: &[Option<wgpu::VertexBufferLayout>],
+                        cull: Option<wgpu::Face>,
+                        write: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(vertex),
+                    compilation_options: Default::default(),
+                    buffers,
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    front_face: wgpu::FrontFace::Ccw,
+                    cull_mode: cull,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(write),
+                    depth_compare: Some(if write {
+                        depth.nearer()
+                    } else {
+                        depth.nearer_or_same()
+                    }),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(fragment),
+                    compilation_options: Default::default(),
+                    targets: &target,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // A skirt is seen from either side of the crack it closes: the ground is not culled.
+        let ground_pipeline = pipeline(
+            "land ground",
+            "vs_ground",
+            "fs_land",
+            &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<GroundVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Uint16x2, 1 => Snorm16x2, 2 => Uint8x4],
+                }),
+                Some(tile_layout.clone()),
+            ],
+            None,
+            true,
+        );
+        let solid_pipeline = pipeline(
+            "land solids",
+            "vs_solid",
+            "fs_land",
+            &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<SolidVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4],
+                }),
+                Some(tile_layout),
+            ],
+            Some(wgpu::Face::Back),
+            true,
+        );
+        // The plain air's sky on an adapter that is a CPU (LOOK.md 14.6).
+        let plain = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
+        let sky_pipeline = pipeline(
+            "land sky",
+            "vs_sky",
+            if plain { "fs_sky_plain" } else { "fs_sky" },
+            &[],
+            None,
+            false,
+        );
+
+        let cells = mesh.side / mesh.spacing;
+        let steps = std::array::from_fn(|step| {
+            let k = 1u32 << step;
+            let m = if cells.is_multiple_of(k) {
+                cells / k
+            } else {
+                cells
+            };
+            let indices = step_indices(m, |_, _| false);
+            (
+                gpu.buffer(
+                    "land step indices",
+                    wgpu::BufferUsages::INDEX,
+                    bytemuck::cast_slice(&indices),
+                ),
+                indices.len() as u32,
+            )
+        });
+        let instances: Vec<TileInstance> = mesh.tiles.iter().map(|t| t.instance).collect();
+        let instances = gpu.buffer(
+            "land tiles",
+            wgpu::BufferUsages::VERTEX,
+            bytemuck::cast_slice(&instances),
+        );
+        let side = mesh.side as f64;
+        // A tile's vertices are let go as soon as they are on their way to the GPU, and the
+        // copies on their way are sent every few tiles: all of them at once were three
+        // times the land's vertices in memory on an adapter that is a CPU.
+        let tiles = mesh
+            .tiles
+            .into_iter()
+            .enumerate()
+            .map(|(k, t)| {
+                if k % 32 == 31 {
+                    gpu.queue.submit(std::iter::empty());
+                    let _ = gpu.device.poll(wgpu::PollType::Poll);
+                }
+                t
+            })
+            .map(|t| TileGpu {
+                corner: [t.at[0] as f64 * side, t.at[1] as f64 * side],
+                low: t.low,
+                high: t.high,
+                ground: gpu.buffer(
+                    "land ground",
+                    wgpu::BufferUsages::VERTEX,
+                    bytemuck::cast_slice(&t.ground),
+                ),
+                first: t.first,
+                holed: t.holed.as_ref().map(|own| {
+                    std::array::from_fn(|step| {
+                        (
+                            gpu.buffer(
+                                "land holed indices",
+                                wgpu::BufferUsages::INDEX,
+                                bytemuck::cast_slice(&own[step]),
+                            ),
+                            own[step].len() as u32,
+                        )
+                    })
+                }),
+                solids: (!t.solid_indices.is_empty()).then(|| SolidsGpu {
+                    vertices: gpu.buffer(
+                        "land solids",
+                        wgpu::BufferUsages::VERTEX,
+                        bytemuck::cast_slice(&t.solids),
+                    ),
+                    indices: gpu.buffer(
+                        "land solid indices",
+                        wgpu::BufferUsages::INDEX,
+                        bytemuck::cast_slice(&t.solid_indices),
+                    ),
+                    count: t.solid_indices.len() as u32,
+                    low: t.solid_bounds.0,
+                    high: t.solid_bounds.1,
+                }),
+            })
+            .collect();
+        Drawn {
+            ground_pipeline,
+            solid_pipeline,
+            sky_pipeline,
+            block,
+            bind,
+            instances,
+            steps,
+            tiles,
+            side,
+            spacing: mesh.spacing as f32,
+            airs,
+            far,
+            cell_pixels: CELL_PIXELS,
+            ground_draws: Vec::new(),
+            solid_draws: Vec::new(),
+            seen: Seen::default(),
+        }
+    }
+
+    /// The air an eye at `eye` sees the land through.
+    pub fn air_at(&self, eye: Vec3) -> Air {
+        self.airs.at(eye.x, eye.y)
+    }
+
+    /// What the frame through `view_proj` (a land's, `Depth::Land`) draws: the tiles in
+    /// its six planes and within the far plane, each at its step; the block's numbers.
+    /// `height` is the frame's, in pixels.
+    pub fn prepare(&mut self, gpu: &Gpu, view_proj: Mat4, air: &Air, height: u32) {
+        let vp = view_proj.as_dmat4();
+        let eye = {
+            let e = vp.inverse() * DVec4::new(0.0, 0.0, 1.0, 0.0);
+            e.truncate() / e.w
+        };
+        // Everything from here on is relative to the corner of the eye's tile.
+        let anchor = [
+            (eye.x / self.side).floor() * self.side,
+            (eye.y / self.side).floor() * self.side,
+        ];
+        let rel = vp * DMat4::from_translation(DVec3::new(anchor[0], anchor[1], 0.0));
+        let back = rel.inverse();
+        let eye = {
+            let e = back * DVec4::new(0.0, 0.0, 1.0, 0.0);
+            e.truncate() / e.w
+        };
+        let (r0, r1, r2, r3) = (rel.row(0), rel.row(1), rel.row(2), rel.row(3));
+        let planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r2, r3 - r2];
+        // The view's direction through the frame's middle, its right edge and its top.
+        let towards = |x: f64, y: f64| {
+            let p = back * DVec4::new(x, y, 0.5, 1.0);
+            p.truncate() / p.w - eye
+        };
+        let forward = towards(0.0, 0.0);
+        let (right, up) = (towards(1.0, 0.0) - forward, towards(0.0, 1.0) - forward);
+        // The pixels a unit covers one unit off, at the frame's middle.
+        let pixels = r1.truncate().length() * height.max(1) as f64 * 0.5;
+
+        self.ground_draws.clear();
+        self.solid_draws.clear();
+        let mut seen = Seen::default();
+        let far = self.far as f64;
+        for (k, tile) in self.tiles.iter().enumerate() {
+            let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
+            let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
+            let high = corner + DVec3::new(self.side, self.side, tile.high as f64);
+            let distance = gap(eye, low, high);
+            if distance <= far && in_view(&planes, low, high) {
+                let step = step_at(
+                    distance,
+                    self.spacing as f64,
+                    pixels,
+                    self.cell_pixels as f64,
+                );
+                self.ground_draws.push((k as u32, step as u8));
+                seen.tiles += 1;
+                seen.by_step[step] += 1;
+                seen.triangles += match &tile.holed {
+                    Some(own) => own[step].1,
+                    None => self.steps[step].1,
+                } / 3;
+            }
+            if let Some(solids) = &tile.solids {
+                let low = corner + Vec3::from(solids.low).as_dvec3();
+                let high = corner + Vec3::from(solids.high).as_dvec3();
+                if gap(eye, low, high) <= far && in_view(&planes, low, high) {
+                    self.solid_draws.push(k as u32);
+                    seen.solid_meshes += 1;
+                    seen.triangles += solids.count / 3;
+                }
+            }
+        }
+        // By step, so that a step's indices are bound once.
+        self.ground_draws.sort_by_key(|&(k, step)| (step, k));
+        seen.draws = seen.tiles + seen.solid_meshes + 1;
+        self.seen = seen;
+
+        let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
+        let dir = |v: DVec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
+        let light = &self.airs.light;
+        let (zenith, horizon) = air.sky.unwrap_or((air.fog_color, air.fog_color));
+        let (_, disc) = air.sun.unwrap_or((Vec3::Z, [0.0; 3]));
+        let block = Block {
+            view_proj: rel.as_mat4().to_cols_array_2d(),
+            eye: [eye.x as f32, eye.y as f32, eye.z as f32, 1.0],
+            anchor: [anchor[0] as f32, anchor[1] as f32, 0.0, 0.0],
+            fog_color: v4(air.fog_color, air.fog_density),
+            reach: [self.far * CLOSING, self.far, HAZE, TERMINATOR],
+            sun_dir: [
+                light.towards.x,
+                light.towards.y,
+                light.towards.z,
+                air.sun.is_some() as u32 as f32,
+            ],
+            sun_light: v4(light.sun, 0.0),
+            dome_light: v4(light.dome, 0.0),
+            min_light: v4(light.least, 0.0),
+            bounce_light: v4(light.bounce, 0.0),
+            sun_disc: v4(disc, 0.0),
+            sky_zenith: v4(zenith.map(f32::sqrt), 0.0),
+            sky_horizon: v4(horizon.map(f32::sqrt), 0.0),
+            sky_forward: dir(forward),
+            sky_right: dir(right),
+            sky_up: dir(up),
+        };
+        gpu.queue
+            .write_buffer(&self.block, 0, bytemuck::bytes_of(&block));
+    }
+
+    /// The ground and the solids of the frame `prepare` was told of.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if !self.ground_draws.is_empty() {
+            pass.set_pipeline(&self.ground_pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.set_vertex_buffer(1, self.instances.slice(..));
+            let mut bound = None;
+            for &(k, step) in &self.ground_draws {
+                let tile = &self.tiles[k as usize];
+                let step = step as usize;
+                let count = match &tile.holed {
+                    Some(own) => {
+                        pass.set_index_buffer(own[step].0.slice(..), wgpu::IndexFormat::Uint16);
+                        bound = None;
+                        own[step].1
+                    }
+                    None => {
+                        if bound != Some(step) {
+                            pass.set_index_buffer(
+                                self.steps[step].0.slice(..),
+                                wgpu::IndexFormat::Uint16,
+                            );
+                            bound = Some(step);
+                        }
+                        self.steps[step].1
+                    }
+                };
+                pass.set_vertex_buffer(0, tile.ground.slice(..));
+                pass.draw_indexed(0..count, tile.first[step] as i32, k..k + 1);
+            }
+        }
+        if !self.solid_draws.is_empty() {
+            pass.set_pipeline(&self.solid_pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.set_vertex_buffer(1, self.instances.slice(..));
+            for &k in &self.solid_draws {
+                if let Some(solids) = &self.tiles[k as usize].solids {
+                    pass.set_vertex_buffer(0, solids.vertices.slice(..));
+                    pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..solids.count, 0, k..k + 1);
+                }
+            }
+        }
+    }
+
+    /// The sky, where the frame's depth is still the far plane's.
+    pub fn draw_sky(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.sky_pipeline);
+        pass.set_bind_group(0, &self.bind, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::trace::{CollisionWorld, Hull};
+    use gm_land::land::Paint;
+    use gm_land::regions::Zone;
+
+    /// The pair's air (W5 8): the one sun's keys with Quarry Hills' sky and fog.
+    fn air(fog: &str) -> Vec<(String, String)> {
+        [
+            ("_sunlight", "230"),
+            ("_sunlight_mangle", "20 -38 0"),
+            ("_sunlight_color", "255 236 200"),
+            ("_sunlight2", "80"),
+            ("_sunlight2_color", "170 195 255"),
+            ("light", "18"),
+            ("_minlight_color", "170 185 220"),
+            ("gm_sky_zenith", "60 110 182"),
+            ("gm_sky_horizon", "226 206 172"),
+            ("gm_sun_color", "255 232 196"),
+            ("gm_fog_density", fog),
+            ("gm_fog_color", "190 173 144"),
+        ]
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .to_vec()
+    }
+
+    fn zone(key: &str, outline: &[[i32; 2]], fog: &str) -> Zone {
+        Zone {
+            key: key.into(),
+            outline: outline.to_vec(),
+            air: air(fog),
+        }
+    }
+
+    #[test]
+    fn the_map_of_nothing_is_a_map_with_nothing_in_it_but_the_places() {
+        let place = Entity {
+            props: vec![
+                ("classname".to_string(), "info_player_start".to_string()),
+                ("origin".to_string(), "-2208 82880 3882".to_string()),
+                ("angle".to_string(), "270".to_string()),
+            ],
+        };
+        let map = bare_map(vec![place]);
+        assert_eq!((map.faces.len(), map.leaves.len()), (0, 2));
+        assert_eq!(
+            map.player_start(),
+            Some((Vec3::new(-2208.0, 82880.0, 3882.0), 270.0))
+        );
+        for at in [Vec3::ZERO, Vec3::new(-150_000.0, 150_000.0, 30_000.0)] {
+            // The eye is in the empty leaf, from which nothing of the map is drawn.
+            assert_eq!(map.leaf_for_point(at), 1);
+            assert!(map.visible_faces(1).is_empty());
+            let t = map.trace(Hull::Player, at, at - Vec3::Z * 4096.0);
+            assert!(!t.start_solid && t.fraction == 1.0);
+            assert_eq!(map.light_point(at, at - Vec3::Z * 512.0), None);
+        }
+        let mesh = crate::world::build(&map, &crate::world::palette_from_bytes(None));
+        assert!(mesh.indices.is_empty() && mesh.surfaces.is_empty());
+        assert_eq!(mesh.air, gm_bsp::Atmosphere::default());
+    }
+
+    #[test]
+    fn a_steps_triangles_take_their_cells_paint_and_its_skirts_hang_from_its_edges() {
+        for cells in [8u32, 4, 2, 1] {
+            let row = cells + 1;
+            let all = step_indices(cells, |_, _| false);
+            assert_eq!(all.len() as u32, 6 * cells * cells + 24 * cells);
+            // The ground: both triangles of a cell begin at its south-west corner, whose
+            // paint is the cell's (the first corner's is the triangle's).
+            for (k, tri) in all[..(6 * cells * cells) as usize].chunks(3).enumerate() {
+                let cell = k as u32 / 2;
+                assert_eq!(tri[0] as u32, cell / cells * row + cell % cells);
+            }
+            // The skirts: each triangle begins at a lower corner and reaches the grid.
+            for tri in all[(6 * cells * cells) as usize..].chunks(3) {
+                assert!(tri[0] as u32 >= row * row);
+                assert!(tri.iter().any(|&v| (v as u32) < row * row));
+                assert!(tri.iter().all(|&v| (v as u32) < row * row + 4 * row));
+            }
+            // A cell that is a hole is not drawn, nor the skirt beside it.
+            let holed = step_indices(cells, |a, b| (a, b) == (0, 0));
+            let gone = 6 + if cells == 1 { 24 } else { 12 };
+            assert_eq!(holed.len() + gone, all.len());
+        }
+    }
+
+    #[test]
+    fn a_tiles_skirts_hang_as_far_as_its_edges_stand_off_any_coarser_step() {
+        // Rough ground: a ridge every third node, 70 units high.
+        let tile = Tile::from_fn([2, -1], 1024, 16, |x, y| {
+            (((x / 16) % 3) * 140 + ((y / 16) % 5) * 60) as i32
+        })
+        .unwrap();
+        let drop = skirt_drop(&tile);
+        let n = tile.cells();
+        for step in 1..STEPS {
+            let k = 1 << step;
+            for t in 0..=n {
+                let a = t / k * k;
+                let b = (a + k).min(n);
+                let line = |h: &dyn Fn(u32) -> f32| {
+                    h(a) + (h(b) - h(a)) * (t - a) as f32 / (b - a).max(1) as f32
+                };
+                let south = |t: u32| tile.height(t, 0);
+                let east = |t: u32| tile.height(n, t);
+                assert!((south(t) - line(&south)).abs() + SKIRT_MARGIN <= drop + 1e-3);
+                assert!((east(t) - line(&east)).abs() + SKIRT_MARGIN <= drop + 1e-3);
+            }
+        }
+        // Level ground needs the margin and no more.
+        let level = Tile::flat([0, 0], 1024, 16, 400).unwrap();
+        assert_eq!(skirt_drop(&level), SKIRT_MARGIN);
+    }
+
+    #[test]
+    fn the_step_is_the_first_whose_cells_cover_eight_pixels() {
+        // 1080 lines at 75 degrees: 703.7 pixels a unit, one unit off. A cell of 128 units
+        // covers eight pixels 11,259 units off (352 m), one of 256 twice as far.
+        let pixels = 540.0 / (37.5f64).to_radians().tan();
+        let step = |d: f64| step_at(d, 128.0, pixels, CELL_PIXELS as f64);
+        assert_eq!((step(0.0), step(11_200.0), step(11_300.0)), (0, 0, 1));
+        assert_eq!((step(22_500.0), step(22_600.0), step(45_000.0)), (1, 2, 2));
+        assert_eq!((step(45_100.0), step(160_000.0)), (3, 3));
+        // On a frame of 720 lines every step comes sooner by the lines' share.
+        let step = |d: f64| step_at(d, 128.0, pixels * 720.0 / 1080.0, CELL_PIXELS as f64);
+        assert_eq!((step(7_500.0), step(7_600.0)), (0, 1));
+    }
+
+    #[test]
+    fn the_air_is_the_zones_the_eye_is_in_and_becomes_the_next_zones_across_the_line() {
+        // Two zones that share the line x = 0, each 64,000 units wide.
+        let west = zone(
+            "west",
+            &[[-64000, 0], [0, 0], [0, 64000], [-64000, 64000]],
+            "0.00001",
+        );
+        let east = zone(
+            "east",
+            &[[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+            "0.00003",
+        );
+        let airs = Airs::of(&[west, east]);
+        let fog = |x: f32| airs.at(x, 32000.0).fog_density;
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-9;
+        // Deep in a zone the air is its own; on the line half of each; 3,200 units (100 m)
+        // inside, three parts of its own to one of the next.
+        assert!(near(fog(-32000.0), 0.00001) && near(fog(32000.0), 0.00003));
+        assert!(near(fog(-6400.0), 0.00001) && near(fog(6400.0), 0.00003));
+        assert!(near(fog(0.0), 0.00002), "{}", fog(0.0));
+        assert!(near(fog(-3200.0), 0.000015) && near(fog(3200.0), 0.000025));
+        // Nowhere does it jump: a step of a unit moves it by a 12,800th of the difference.
+        let mut x = -7000.0f32;
+        while x < 7000.0 {
+            assert!((fog(x + 1.0) - fog(x)).abs() < 2.0e-9, "{x}");
+            x += 13.0;
+        }
+        // Outside every zone the air is the nearest zone's; with no zone there is none.
+        assert!(near(airs.at(-70000.0, 32000.0).fog_density, 0.00001));
+        assert!(near(airs.at(90000.0, -500.0).fog_density, 0.00003));
+        assert_eq!(Airs::of(&[]).at(0.0, 0.0), Air::NONE);
+        // The sky and the sun are the zones' too.
+        let here = airs.at(-32000.0, 32000.0);
+        assert!(here.sky.is_some() && here.sun.is_some());
+    }
+
+    #[test]
+    fn level_ground_in_the_sun_is_lit_as_light_bakes_a_pieces_floor() {
+        let z = zone("city", &[[0, 0], [1, 0], [0, 1]], "0.00001");
+        let light = Light::of(&z.worldspawn()).unwrap();
+        // The plateaus of the gate piece's lightmaps, bytes: its floor in the sun, and a
+        // wall turned from it over ground in shade (the least light).
+        let floor = light.on(Vec3::Z);
+        for (k, baked) in [113.8f32, 109.4, 102.5].into_iter().enumerate() {
+            assert!(
+                (floor[k] * 127.5 - baked).abs() < 2.0,
+                "{k}: {}",
+                floor[k] * 127.5
+            );
+        }
+        assert!((light.least[0] * 127.5 - 12.0).abs() < 0.1);
+        // A wall turned from the sun stands on lit ground here: over the least light by
+        // what the ground gives back, and well under the ground itself.
+        let away = light.on(Vec3::new(1.0, 0.0, 0.0));
+        assert!(
+            away[0] > 2.0 * light.least[0] && away[0] < 0.5 * floor[0],
+            "{away:?}"
+        );
+        // The west wall takes the sun at 0.74: about what the floor takes, as on the piece.
+        let west = light.on(Vec3::new(-1.0, 0.0, 0.0));
+        assert!((west[0] - floor[0]).abs() < 0.2, "{west:?} {floor:?}");
+        // A body's light is the floor's.
+        assert_eq!(light.on(Vec3::Z), floor);
+    }
+
+    /// A land of two tiles of eight cells with a house across their shared edge, a tower
+    /// on the east one and an unseen trunk, in one zone; written and opened.
+    fn small_land(name: &str) -> (std::path::PathBuf, Land) {
+        use gm_land::make;
+        let tiles = [[0, 0], [1, 0]]
+            .map(|at| {
+                let tile = Tile::from_fn(at, 1024, 128, |x, y| ((x + y) / 8) as i32).unwrap();
+                let kinds = (0..64).map(|k| (k % 2) as u8).collect();
+                (
+                    tile,
+                    TileData {
+                        kinds,
+                        ..TileData::default()
+                    },
+                )
+            })
+            .to_vec();
+        let solids = vec![
+            make::house(
+                [1024.0, 500.0],
+                [96.0, 64.0],
+                17.0,
+                200.0,
+                296.0,
+                true,
+                48.0,
+            )
+            .unwrap(),
+            make::block([1600.0, 300.0], [40.0, 40.0], 0.0, 200.0, 900.0).unwrap(),
+            make::block([300.0, 300.0], [8.0, 8.0], 0.0, 100.0, 300.0).unwrap(),
+        ];
+        let looks = vec![
+            Look { walls: 2, roof: 3 },
+            Look { walls: 2, roof: 2 },
+            Look { walls: 4, roof: 4 },
+        ];
+        let paint = |key: &str, rgb| Paint {
+            key: key.into(),
+            rgb,
+        };
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles,
+            solids,
+            looks,
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [2048, 0], [2048, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 512 200\"\n}\n"
+                .into(),
+            palette: vec![
+                paint("bo_hills", [130, 136, 90]),
+                paint("bo_road", [176, 156, 120]),
+                paint("bo_wall", [200, 190, 170]),
+                paint("bo_roof", [170, 80, 60]),
+                paint("unseen", [255, 0, 255]),
+            ],
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        (dir, land)
+    }
+
+    #[test]
+    fn a_land_is_opened_about_its_start_and_meshed_tile_by_tile() {
+        let (dir, land) = small_land("opened");
+        let mesh = land.mesh.as_ref().unwrap();
+        assert_eq!((mesh.tiles.len(), mesh.side, mesh.spacing), (2, 1024, 128));
+        // Four steps: 8, 4, 2 and 1 cells a side, each with its grid and its skirts.
+        let per_tile: u32 = [8u32, 4, 2, 1]
+            .iter()
+            .map(|m| (m + 1) * (m + 1) + 4 * (m + 1))
+            .sum();
+        for tile in &mesh.tiles {
+            assert_eq!(tile.ground.len() as u32, per_tile);
+            assert_eq!(tile.first, [0, 117, 117 + 45, 117 + 45 + 21]);
+            assert!(tile.holed.is_none());
+        }
+        // The house crosses the edge and is in both tiles' files: the west tile, first in
+        // the land's order, draws it; the tower is the east tile's; the trunk is unseen.
+        assert_eq!(land.opened.solids_drawn, 2);
+        assert_eq!(
+            (mesh.tiles[0].solids_made, mesh.tiles[1].solids_made),
+            (1, 1)
+        );
+        // A house: four walls, two roof planes, two gable ends, an underside.
+        assert_eq!(mesh.tiles[0].solids.len(), 4 * 4 + 2 * 4 + 2 * 3 + 4);
+        assert_eq!(
+            mesh.tiles[0].solid_indices.len(),
+            3 * (4 * 2 + 2 * 2 + 2 + 2)
+        );
+        // Its bounds reach past the tile it is drawn with.
+        assert!(mesh.tiles[0].solid_bounds.1[0] > 1024.0);
+        // The ground's first step wears the cells' own paints, the coarser ones their mean.
+        let first = &mesh.tiles[0].ground;
+        assert_eq!(&first[0].paint[..3], &[130, 136, 90]);
+        assert_eq!(&first[1].paint[..3], &[176, 156, 120]);
+        let coarse = &first[117].paint;
+        assert!(coarse[0] > 130 && coarse[0] < 176, "{coarse:?}");
+        // A corner's height is its node's, and its normal leans against the slope.
+        let v = first[9 + 1];
+        assert_eq!((v.node, v.rise), (1 | (1 << 8), 128 * 2 / 8));
+        assert!(v.slope[0] < 0 && v.slope[1] < 0);
+        // The body starts at the land's spawn, on its ground; the air is the zone's.
+        let map = land.bare_map();
+        assert_eq!(
+            map.player_start(),
+            Some((Vec3::new(512.0, 512.0, 200.0), 0.0))
+        );
+        let down = land.world.trace(
+            Hull::Player,
+            Vec3::new(512.0, 512.0, 200.0),
+            Vec3::new(512.0, 512.0, -200.0),
+        );
+        assert!(
+            down.fraction < 1.0 && (down.end.z - (32.0 + 24.0)).abs() < 2.0,
+            "{down:?}"
+        );
+        // A start at the ground's own height is in it on this slope; it is lifted clear by
+        // less than a unit, and a start in the air is left where it is.
+        use gm_core::trace::Contents;
+        let rest = Vec3::new(512.0, 512.0, 32.0 + 24.0);
+        assert_eq!(
+            land.world.point_contents(Hull::Player, rest),
+            Contents::Solid
+        );
+        let freed = land.free_start(rest);
+        assert!(freed.z > rest.z && freed.z - rest.z <= 1.5, "{freed}");
+        assert_ne!(
+            land.world.point_contents(Hull::Player, freed),
+            Contents::Solid
+        );
+        assert_eq!(
+            land.free_start(rest + Vec3::Z * 40.0),
+            rest + Vec3::Z * 40.0
+        );
+        assert!(land.airs.at(512.0, 512.0).sky.is_some());
+        assert!(land.body_light()[0] > 0.8);
+        // Opened too far from every tile, a land is refused with a sentence.
+        let far_off = Land::open(&dir, Some([900_000.0, 0.0, 0.0, 0.0]), 4096.0);
+        assert!(
+            far_off
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("no tile of the land")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_frames_tiles_are_those_in_view_and_within_the_far_plane() {
+        // A box in front of an eye that looks along x, one behind it, one past the far plane.
+        let eye = DVec3::new(0.0, 0.0, 100.0);
+        let p = glam::camera::rh::proj::directx::perspective(1.3, 16.0 / 9.0, 4000.0, 4.0);
+        let vp =
+            (p * glam::camera::rh::view::look_to_mat4(eye.as_vec3(), Vec3::X, Vec3::Z)).as_dmat4();
+        let (r0, r1, r2, r3) = (vp.row(0), vp.row(1), vp.row(2), vp.row(3));
+        let planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r2, r3 - r2];
+        let cube = |x: f64, y: f64| {
+            (
+                DVec3::new(x, y, 0.0),
+                DVec3::new(x + 100.0, y + 100.0, 50.0),
+            )
+        };
+        let seen = |x: f64, y: f64| in_view(&planes, cube(x, y).0, cube(x, y).1);
+        assert!(seen(500.0, -50.0) && seen(3000.0, 1000.0));
+        assert!(!seen(-700.0, -50.0), "behind the eye");
+        assert!(!seen(500.0, 5000.0), "off to the side");
+        assert!(!seen(4500.0, -50.0), "past the far plane");
+        assert_eq!(
+            gap(eye, cube(500.0, -50.0).0, cube(500.0, -50.0).1),
+            502.4937810560445
+        );
+        assert_eq!(
+            gap(
+                DVec3::new(50.0, 50.0, 25.0),
+                cube(0.0, 0.0).0,
+                cube(0.0, 0.0).1
+            ),
+            0.0
+        );
+    }
+}

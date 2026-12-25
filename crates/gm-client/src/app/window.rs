@@ -65,6 +65,10 @@ impl App {
             .take()
             .ok_or("world mesh already consumed")?;
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &mut self.land {
+            renderer.set_land(&gpu, view_format, land, self.opts.land_cell);
+        }
         crate::marks::mark("renderer");
         if !self.opts.no_scenery {
             renderer
@@ -87,6 +91,13 @@ impl App {
             &self.bsp,
             source,
         )?;
+        // A body on land is lit by the sun and the dome (WORLD.md 8).
+        #[cfg(not(target_arch = "wasm32"))]
+        let avatars = {
+            let mut avatars = avatars;
+            avatars.land_light = self.land.as_ref().map(|land| land.body_light());
+            avatars
+        };
         self.clock.adapter_info = Some(gpu.info.clone());
         self.active = Some(Active {
             window: window.clone(),

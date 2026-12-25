@@ -651,6 +651,17 @@ impl<'a> Flood<'a> {
         self.on_land(ci, cj) && !matches!(self.seen[self.id(ci, cj, up)], 0 | OUT_MARK)
     }
 
+    /// Whether either triangle of the land's cell under `(x, y)` is reached within the pair
+    /// (or by its line), not as a way out: what `land nav` asks of a random place.
+    pub fn at(&self, x: f32, y: f32) -> bool {
+        let s = self.mesh.spacing;
+        let (ci, cj) = ((x / s).floor() as i64, (y / s).floor() as i64);
+        self.on_land(ci, cj)
+            && [false, true]
+                .iter()
+                .any(|&up| !matches!(self.seen[self.id(ci, cj, up)], 0 | OUT_MARK))
+    }
+
     /// The three triangles across a triangle's edges, with the edge's middle (fractions of
     /// the triangle's own cell).
     fn across(ci: i64, cj: i64, up: bool) -> [(f32, f32, i64, i64, bool); 3] {
@@ -829,6 +840,12 @@ impl<'a> Flood<'a> {
         }
         true
     }
+}
+
+/// The land's check's flood alone (`land nav` asks it which places a body walks to): what
+/// `reach` reaches from the fork, walking and dropping off ledges, its report dropped.
+pub fn reached<'a>(view: &'a View, world: &LandWorld, inp: &Inputs) -> Result<Flood<'a>> {
+    reach(view, world, inp, &mut Report::default())
 }
 
 /// The flood from the fork, walking and dropping off ledges (`Flood`): no triangle reached

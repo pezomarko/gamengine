@@ -244,9 +244,9 @@ pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
     for frame in 0..FRAMES {
         let now = frame as f32 * frame_dt;
         sound.frame_begins(frame, now as f64);
-        // The predicted tick of the own body, and the render tick of the others.
+        // The predicted tick of the own body, and the whole render tick of the others.
         let tick = (now * HZ) as u32 + 10;
-        let t = now * HZ - DELAY;
+        let t = (now * HZ - DELAY).floor() as u32;
         match frame {
             5 => sound.play(Cue::Click),
             6 => sound.play(Cue::Blip),
