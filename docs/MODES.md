@@ -200,7 +200,7 @@ turns a gunman into a bladesman mid-fight (1, 8).
 The own body's snapshot carries `magazine: u8, reserve: u16, reloading: bool` (the stranger
 sees the stance only). The HUD: bottom right the magazine over the reserve, in the ammo
 glyph's colour when below a magazine; bottom left health and stamina; the crosshair of 3.4
-(since 2026-12-25 every weapon's that shoots: 15.3);
+(since 2026-12-25 one sight for this style and Action: 15.3);
 no hotbar, the three weapons as a strip that lights the one in hand; the hit marker and
 the numbers of LOOK.md 13.8 as now. Sound: a shot is loud (the reach of the thunderclap),
 the reload and the empty click audible at 400 u.

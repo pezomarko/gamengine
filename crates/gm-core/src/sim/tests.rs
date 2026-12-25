@@ -3152,7 +3152,11 @@ fn a_first_person_shot_meets_the_world_its_shooter_saw() {
             })
             .collect();
         let whom = if in_the_line_then { near } else { ids[2] };
-        assert_eq!(hit, vec![whom], "{weapon}, in the line then: {in_the_line_then}");
+        assert_eq!(
+            hit,
+            vec![whom],
+            "{weapon}, in the line then: {in_the_line_then}"
+        );
     }
 }
 
@@ -5285,49 +5289,3 @@ fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
         );
     }
 }
-
-// FP1-TEMPORARY-BEGIN
-#[test]
-fn fp1_table() {
-    use crate::vocab::Mode;
-    for (mode, weapon) in [
-        (Mode::Fps, "bow"),
-        (Mode::Fps, "musket"),
-        (Mode::Fps, "staff_x"),
-        (Mode::Action, "bow"),
-        (Mode::Action, "crossbow"),
-    ] {
-        if weapon == "staff_x" {
-            continue;
-        }
-        for ahead in [48.0f32, 96.0, 320.0] {
-            let mut row = String::new();
-            for b in 14..=26 {
-                for side in [1.0f32, -1.0] {
-                    let beside = b as f32 * side;
-                    let (world, mut zone, ids) =
-                        shooters(weapon, mode, &[(ahead, beside), (474.0, 0.0)]);
-                    let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 2);
-                    let near = hit.iter().filter(|h| **h == ids[1]).count();
-                    row += &format!("{near}{}", if side > 0.0 { "/" } else { " " });
-                }
-            }
-            println!("FP1 {mode:?} {weapon:8} near {ahead:5}: right/left at 14..26: {row}");
-        }
-    }
-    // The drop: where an arrow under a level sight is at each distance.
-    for far in [160.0f32, 320.0, 474.0, 640.0, 960.0] {
-        for (mode, weapon) in [(Mode::Fps, "bow"), (Mode::Action, "bow"), (Mode::Fps, "crossbow")] {
-            let (world, mut zone, ids) = shooters(weapon, mode, &[(far, 0.0)]);
-            let eye = zone.player(ids[0]).unwrap().mover.eye();
-            zone.events.clear();
-            let _ = whom_it_hits(&world, &mut zone, ids[0], 0.0, 1);
-            let at = zone.events.iter().find_map(|e| match e {
-                ZoneEvent::Hit { at, .. } => Some(*at),
-                _ => None,
-            });
-            println!("FP1 drop {mode:?} {weapon} at {far}: {:?}", at.map(|a| a - eye));
-        }
-    }
-}
-// FP1-TEMPORARY-END

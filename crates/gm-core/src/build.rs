@@ -1392,8 +1392,7 @@ impl Kit {
         }
         // What the sight shows is what is hit (MODES.md 3.3): whoever reads the kit, the
         // zone, the client's prediction, a mind, a bot, reads the bolt as it is tested.
-        // FP1-TEMPORARY: the old way under FP1_OLD, for the numbers before and after.
-        if build.mode == Mode::Fps && std::env::var_os("FP1_OLD").is_none() {
+        if build.mode == Mode::Fps {
             for step in kit.abilities.iter_mut().flat_map(|a| &mut a.steps) {
                 if let crate::vocab::Verb::Projectile(bolt) = &mut step.verb {
                     bolt.along_the_sight();
@@ -1562,6 +1561,37 @@ mod journey_tests {
 mod tests {
     use super::*;
     use crate::sim::test_content;
+
+    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes and are as thin as the line of
+    /// the sight; what a bolt is otherwise, its speed and its drop with it, is the pack's, and
+    /// in the other two styles all of it.
+    #[test]
+    fn an_fps_kit_s_bolts_go_along_the_sight() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let bow = pack.find("bow").expect("bow");
+        let bolt = |a: &Ability| match &a.steps[0].verb {
+            Verb::Projectile(p) => p.clone(),
+            other => panic!("a bow shoots: {other:?}"),
+        };
+        let row = bolt(&pack.abilities[bow as usize].ability);
+        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }) && row.radius > 0.0);
+        for mode in Mode::ALL {
+            let mut build = pack.build("musketeer").expect("musketeer").clone();
+            (build.mode, build.primary) = (mode, bow);
+            let kit = Kit::from_build(&build, &Worn::NONE, &pack);
+            let shot = bolt(&kit.abilities[kit.primary.unwrap() as usize]);
+            if mode == Mode::Fps {
+                let along = crate::vocab::Projectile {
+                    spawn: crate::vocab::Origin::SelfEyes,
+                    radius: 0.0,
+                    ..row.clone()
+                };
+                assert_eq!(shot, along);
+            } else {
+                assert_eq!(shot, row, "{mode:?}");
+            }
+        }
+    }
 
     /// GEAR.md 5.1: an FPS build's hands take what shoots, a firearm or a bow, and the
     /// body's own melee; an action or RPG build's take anything but a firearm.

@@ -476,8 +476,8 @@ pub struct FromHand {
 }
 
 /// Nearer to the eye than this a bolt let go without powder is drawn smaller, by as much as
-/// it is nearer: its head's halo, 12 units across from the eye's 16, filled a third of the
-/// frame at every arrow.
+/// it is nearer: its head's halo is 12 units to a side, and 16 from the eye that was a third
+/// of the frame at every arrow.
 const BOLT_NEAR: f32 = 320.0;
 
 impl FromHand {
@@ -1221,7 +1221,7 @@ impl Effects {
                 };
                 let mut another = Tracer::new(first.shot.clone());
                 (another.pos, another.age, another.over) = (first.pos, first.age, first.over);
-                another.hand = first.hand;
+                (another.hand, another.arrow) = (first.hand, first.arrow);
                 self.tracers.push(another);
                 self.tracers.len() - 1
             }
@@ -2772,7 +2772,10 @@ mod tests {
             let off = (is - hand).reject_from_normalized(way).length();
             assert!(off < 0.05, "{is} is {off} beside the way");
             let step = (is - was).dot(way);
-            assert!(step <= 26.0 && (step > 25.0 || is == last), "a step of {step}");
+            assert!(
+                step <= 26.0 && (step > 25.0 || is == last),
+                "a step of {step}"
+            );
         }
     }
 
@@ -2785,7 +2788,11 @@ mod tests {
         let far = 540.0 / 37.5_f32.to_radians().tan();
         let arrow = first_person(false);
         for (n, (at, wide)) in arrow.iter().enumerate() {
-            assert!(wide * far < 30.0, "frame {n} at {at}: {} pixels", wide * far);
+            assert!(
+                wide * far < 30.0,
+                "frame {n} at {at}: {} pixels",
+                wide * far
+            );
             assert!(wide * far > 10.0, "frame {n} at {at}: seen, {}", wide * far);
         }
         let ball = first_person(true);

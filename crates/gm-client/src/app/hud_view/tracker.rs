@@ -382,8 +382,14 @@ pub(super) fn hud_goal<C: HudCanvas>(ui: &mut Ui<'_, C>, goal: &GoalFacts, way: 
         Way::There { mark, words, said } => {
             let under = |r| sight_on(ui.size(), s, r);
             if aimed && (under(mark) || under(words)) {
-                ui.canvas
-                    .image(mark.x, mark.y, mark.w, mark.h, "waypoint", [1.0, 1.0, 1.0, 0.3]);
+                ui.canvas.image(
+                    mark.x,
+                    mark.y,
+                    mark.w,
+                    mark.h,
+                    "waypoint",
+                    [1.0, 1.0, 1.0, 0.3],
+                );
                 saw(ui, Id::lit("hud.goal"), &said, words);
                 return;
             }

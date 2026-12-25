@@ -11,7 +11,8 @@ const ASIDE: f32 = 18.0;
 
 /// Whether the sight is on `mark` or beside it: what is under it is what one looks at.
 pub(super) fn sight_on(size: (f32, f32), s: f32, mark: Rect) -> bool {
-    mark.inset(-ASIDE * s).contains((size.0 * 0.5, size.1 * 0.5))
+    mark.inset(-ASIDE * s)
+        .contains((size.0 * 0.5, size.1 * 0.5))
 }
 
 /// How far off the marks of a drop are for, in the engine's units: 20 m and 30 m.
@@ -182,7 +183,10 @@ mod tests {
             assert!((dot.y + dot.h * 0.5 - cy).abs() <= 0.5, "{dot:?}");
             assert!(dot.w >= 2.0 && dot.w <= size.1 / 200.0, "{dot:?}");
             // (The playtest's C-33: a sight of four pixels could not be found on the glass.)
-            assert!(parts[2].x + parts[2].w - parts[1].x >= 18.0 * s, "{parts:?}");
+            assert!(
+                parts[2].x + parts[2].w - parts[1].x >= 18.0 * s,
+                "{parts:?}"
+            );
             for arm in &parts[1..5] {
                 let reach = [arm.x, arm.x + arm.w].map(|x| (x - cx).abs());
                 let up = [arm.y, arm.y + arm.h].map(|y| (y - cy).abs());

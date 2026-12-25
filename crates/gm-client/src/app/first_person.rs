@@ -50,7 +50,10 @@ pub(super) fn falls_short(
     bodies: impl Iterator<Item = gm_core::geom::Capsule>,
 ) -> bool {
     let (from, look) = sight;
-    let wall = SIGHT_FAR * world.trace(Hull::Point, from, from + look * SIGHT_FAR).fraction;
+    let wall = SIGHT_FAR
+        * world
+            .trace(Hull::Point, from, from + look * SIGHT_FAR)
+            .fraction;
     let under = bodies.fold(None, |near: Option<(f32, _)>, body| {
         let reach = near.map_or(wall, |(reach, _)| reach);
         let met = gm_core::geom::ray_capsule(from, look, reach, &body);
@@ -138,9 +141,8 @@ mod tests {
         world.push(Vec3::new(500.0, -50.0, 0.0), Vec3::new(520.0, 50.0, 200.0));
         let eye = Vec3::new(0.0, 0.0, 46.0);
         let man = |x: f32, y: f32| Capsule::upright(Vec3::new(x, y, 0.0), 14.0, 56.0);
-        let reach = |bodies: &[Capsule]| {
-            sight_reach(&world, eye, Vec3::X, 2000.0, bodies.iter().copied())
-        };
+        let reach =
+            |bodies: &[Capsule]| sight_reach(&world, eye, Vec3::X, 2000.0, bodies.iter().copied());
         assert!((reach(&[]) - 500.0).abs() < 0.1);
         // The nearest of two in the line; one beside it is no thing of the sight's.
         assert!((reach(&[man(300.0, 0.0), man(200.0, 0.0)]) - 186.0).abs() < 0.1);
@@ -155,11 +157,17 @@ mod tests {
         let bow = [16.0, 4.0, -2.0];
         // Level along x, the right hand is at -y.
         let level = from_the_weapon(bow, (0.0, 0.0), 1000.0);
-        assert!((level - Vec3::new(16.0, -4.0, -2.0)).length() < 1e-3, "{level}");
+        assert!(
+            (level - Vec3::new(16.0, -4.0, -2.0)).length() < 1e-3,
+            "{level}"
+        );
         // Straight down (a pitch of 90) it is under the eye, still to the right, and what was
         // below the look is behind it.
         let down = from_the_weapon(bow, (0.0, 90.0), 1000.0);
-        assert!((down - Vec3::new(-2.0, -4.0, -16.0)).length() < 1e-3, "{down}");
+        assert!(
+            (down - Vec3::new(-2.0, -4.0, -16.0)).length() < 1e-3,
+            "{down}"
+        );
         // Before a wall at arm's length it is on this side of it.
         let near = from_the_weapon(bow, (0.0, 0.0), 12.0);
         assert!(near.x < 7.0 && near.y < 0.0, "{near}");
@@ -170,7 +178,9 @@ mod tests {
         let rate = TickRate::COMBAT;
         let pack = gm_core::sim::test_content::pack(rate);
         let bolt = |key: &str| {
-            let steps = &pack.abilities[pack.find(key).unwrap() as usize].ability.steps;
+            let steps = &pack.abilities[pack.find(key).unwrap() as usize]
+                .ability
+                .steps;
             let bolt = steps.iter().find_map(|s| match &s.verb {
                 gm_core::vocab::Verb::Projectile(p) => Some(p.clone()),
                 _ => None,
@@ -211,6 +221,10 @@ mod tests {
             zoom = looked_closer(zoom, Some(false), 1.0 / 60.0);
         }
         assert_eq!(zoom, 1.0);
-        assert_eq!(looked_closer(2.0, None, 1.0 / 60.0), 1.0, "a scope let down");
+        assert_eq!(
+            looked_closer(2.0, None, 1.0 / 60.0),
+            1.0,
+            "a scope let down"
+        );
     }
 }
