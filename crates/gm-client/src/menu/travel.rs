@@ -8,8 +8,10 @@ use winit::keyboard::KeyCode;
 use super::pages::mid;
 use super::*;
 
-/// A row of the list is this many dots high.
+/// A row of the list is this many dots high: a name and two lines of small print, which
+/// under fingers is set in the text face.
 const ROW: f32 = 40.0;
+const FINGER_ROW: f32 = 48.0;
 /// The card: its breadth, the list's, and the most rows shown at once.
 const CARD: f32 = 596.0;
 const LIST: f32 = 356.0;
@@ -198,8 +200,13 @@ impl Travel {
             return (MenuAction::Resume, false);
         }
         let s = ui.fit_window(CARD, 352.0);
-        let rows = self.zones.len().clamp(3, MOST) as f32;
-        let tall = (16.0 + 40.0 + rows * ROW + 12.0) * s;
+        let (row, most) = if ui.touch {
+            (FINGER_ROW, MOST - 1)
+        } else {
+            (ROW, MOST)
+        };
+        let rows = self.zones.len().clamp(3, most) as f32;
+        let tall = (16.0 + 40.0 + rows * row + 12.0) * s;
         ui.dim();
         let card = Rect::centred(ui.size(), CARD * s, tall);
         let mut inner = ui.paper(card).inset(4.0 * s);
@@ -258,7 +265,8 @@ impl Travel {
         let next = self.next(place).map(|z| z.id.clone());
         ui.focus_default(&id!("travel.rows"));
         let n = self.zones.len();
-        let (rows, event) = ui.rows(&id!("travel.rows"), r, n, ROW * s, &mut self.picked);
+        let row_h = if ui.touch { FINGER_ROW } else { ROW } * s;
+        let (rows, event) = ui.rows(&id!("travel.rows"), r, n, row_h, &mut self.picked);
         // Another place picked: what the zone said of the last one is of the last one.
         if event == ListEvent::Picked {
             self.refusal = None;

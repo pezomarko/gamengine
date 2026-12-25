@@ -266,7 +266,12 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
         true => (line, right - x),
         false => (words_h, right - x - sw - 6.0 * s),
     };
-    let name_at = (row.y + s, name_h);
+    // (With nothing under it, no state and no bar, the name stands in the row's middle.)
+    let alone = state.is_empty() && mate.health.is_none();
+    let name_at = match alone {
+        true => (row.y, row.h),
+        false => (row.y + s, name_h),
+    };
     let (state_x, state_at) = match faces {
         true => (x, (row.y + s + line, words_h - line)),
         false => (right - sw, name_at),
