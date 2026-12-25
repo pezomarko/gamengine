@@ -685,6 +685,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let looks = Looks::load_dir(dir).map_err(|e| anyhow!("{e}"))?;
     // The sound sets (CONTENT.md 3, SOUND.md 2.1): every set a row names, and the verbs'.
     let sounds = gm_content::sounds::SoundSets::load_dir(dir, &looks.abilities);
+    // The effect recipes (CONTENT.md 3, LOOK.md 13.14): every recipe a row names, the verbs'.
+    let recipes = gm_content::fx::FxTable::load_dir(dir, &looks.abilities);
     let content_version: u32 = std::fs::read_to_string(dir.join("VERSION"))
         .with_context(|| {
             format!(
@@ -707,6 +709,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
 
     let licensed = |file: &str| licenses.contains(file);
     let sounds = sounds.unwrap_or_else(|p| {
+        problems.extend(p);
+        Default::default()
+    });
+    let recipes = recipes.unwrap_or_else(|p| {
         problems.extend(p);
         Default::default()
     });
@@ -1132,6 +1138,9 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         format: MANIFEST_VERSION,
         content_version,
         sounds: sounds.entries(),
+        inks: recipes.ink_entries(),
+        fx: recipes.entries(),
+        points: recipes.points.clone(),
         ..Default::default()
     };
     // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
@@ -1218,6 +1227,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             icon,
             prop: a.prop.clone(),
             sound: a.sound.clone(),
+            fx: a.fx.clone(),
         });
     }
     for c in &looks.creatures {
@@ -2244,12 +2254,14 @@ fn print_summary(b: &Bundle) {
         );
     }
     println!(
-        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
+        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} effect recipes in {} inks, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
         b.manifest.content_version,
         b.manifest.templates.len(),
         b.manifest.materials.len(),
         b.manifest.abilities.len(),
         b.manifest.sounds.len(),
+        b.manifest.fx.len(),
+        b.manifest.inks.len(),
         b.manifest.creatures.len(),
         b.manifest.props.len(),
         b.manifest.avatars.len(),
@@ -2396,14 +2408,18 @@ fn report(b: &Bundle) {
         );
     }
     println!();
-    println!("{:<20} {:<16} {:<16} sound", "ability", "icon", "prop");
+    println!(
+        "{:<20} {:<16} {:<16} {:<16} fx",
+        "ability", "icon", "prop", "sound"
+    );
     for a in &b.manifest.abilities {
         println!(
-            "{:<20} {:<16} {:<16} {}",
+            "{:<20} {:<16} {:<16} {:<16} {}",
             a.key,
             a.icon.as_deref().unwrap_or("- (glyph)"),
             a.prop.as_deref().unwrap_or("-"),
-            a.sound.as_deref().unwrap_or("- (by verb)")
+            a.sound.as_deref().unwrap_or("- (by verb)"),
+            a.fx.as_deref().unwrap_or("- (by verb)")
         );
     }
     println!();
@@ -2440,6 +2456,43 @@ fn report(b: &Bundle) {
                 how.join(", ")
             );
         }
+    }
+    println!();
+    // The effect recipes (LOOK.md 13.14): a line a layer, as the table has it; and the inks.
+    println!("{:<20} {:<12} layer", "effect recipe", "beat");
+    for r in &b.manifest.fx {
+        if let Some(like) = &r.like {
+            println!("{:<20} {:<12} like {like}", r.key, "");
+        }
+        for beat in &r.beats {
+            if let Some(lasts) = &beat.lasts {
+                println!("{:<20} {:<12} lasts {lasts}", r.key, beat.beat);
+            }
+            for l in &beat.layers {
+                let mut fields: Vec<String> = l
+                    .iter()
+                    .map(|f| match f.name.as_str() {
+                        "shape" => f.value.clone(),
+                        name => format!("{name} {}", f.value),
+                    })
+                    .collect();
+                // (The shape first: a field's name has a space in it, a shape has none.)
+                fields.sort_by_key(|f| f.contains(' '));
+                println!("{:<20} {:<12} {}", r.key, beat.beat, fields.join(", "));
+            }
+        }
+    }
+    println!();
+    println!("{:<20} core, main, edge (linear light)", "ink");
+    for i in &b.manifest.inks {
+        println!("{:<20} {:?} {:?} {:?}", i.key, i.core, i.main, i.edge);
+    }
+    for p in &b.manifest.points {
+        let hand = if p.left { "left" } else { "right" };
+        println!(
+            "point {:<14} of the {hand} hand's prop at {:?}, at rest {:?}",
+            p.key, p.at, p.rest
+        );
     }
     println!();
     let thin = &b.atlases[0];
@@ -2856,6 +2909,90 @@ mod tests {
         let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
             + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"not_a_patch\" }\n";
         std::fs::write(dir.join("sounds.toml"), table).unwrap();
+        let err = build(&dir).err().expect("refused");
+        assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
+    /// manifest as the table has them, a recipe for every verb, every layer one the
+    /// client's reader reads; the rows name none of them yet (each is drawn by its verbs'
+    /// recipes: today's look, as data).
+    #[test]
+    fn the_effect_recipes_are_in_the_manifest() {
+        use gm_model::fx::{Beat, Layer};
+        use gm_model::sound::VERBS;
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for verb in VERBS {
+            assert!(
+                m.recipe(&format!("verb/{verb}")).is_some(),
+                "no recipe of {verb}"
+            );
+        }
+        let mut layers = 0;
+        for r in &m.fx {
+            assert!(
+                r.like.as_ref().is_none_or(|l| m.recipe(l).is_some()),
+                "{}",
+                r.key
+            );
+            for b in &r.beats {
+                let beat = Beat::named(&b.beat).unwrap_or_else(|| panic!("{}: {}", r.key, b.beat));
+                assert_eq!(b.lasts.is_some(), !beat.lasting(), "{}: {}", r.key, b.beat);
+                for l in &b.layers {
+                    let fields: Vec<(&str, &str)> = l
+                        .iter()
+                        .map(|f| (f.name.as_str(), f.value.as_str()))
+                        .collect();
+                    let read = Layer::parse(&fields, beat, b.lasts.is_some());
+                    let layer = read.unwrap_or_else(|p| panic!("{}: {}: {p}", r.key, b.beat));
+                    for ink in &layer.ink {
+                        let keys = ink.chosen.map_or(vec![ink.key.clone()], |c| c.inks());
+                        for key in keys {
+                            assert!(m.inks.iter().any(|i| i.key == key), "{}: ink {key}", r.key);
+                        }
+                    }
+                    layers += 1;
+                }
+            }
+        }
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
+        // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
+        let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
+        assert_eq!(windup.beat, "windup");
+        assert!(
+            windup.layers[1]
+                .iter()
+                .any(|f| f.name == "r" && f.value == "0 -> reach")
+        );
+        let hit = &m.recipe("base").unwrap().beats[0];
+        assert_eq!(
+            (hit.beat.as_str(), hit.lasts.as_deref()),
+            ("hit", Some("0.22"))
+        );
+        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
+        assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
+    }
+
+    /// CONTENT.md 5.1: a recipe that names what does not exist fails the build (the
+    /// sentences that name the rows are gm-content's, and its tests hold each).
+    #[cfg(unix)]
+    #[test]
+    fn a_recipe_s_unknown_name_fails_the_build() {
+        let dir = std::env::temp_dir().join(format!("gm-fx-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(sources()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name() != "fx.toml" {
+                std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
+            }
+        }
+        let table = std::fs::read_to_string(sources().join("fx.toml")).unwrap()
+            + "\n[[fx]]\nkey = \"firebolt\"\n[fx.impact]\nlasts = 0.3\nlayers = [{ shape = \"sphere\", at = \"impact\" }]\n";
+        std::fs::write(dir.join("fx.toml"), table).unwrap();
         let err = build(&dir).err().expect("refused");
         assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
         let _ = std::fs::remove_dir_all(&dir);

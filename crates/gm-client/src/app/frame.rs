@@ -740,6 +740,17 @@ impl App {
                 );
             }
         }
+        // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
+        // palm), now that the bodies are posed; at rest for a body that was not.
+        let posing = self.scene.effects.posing();
+        if !posing.is_empty() {
+            let defs = self.scene.effects.points();
+            for key in posing {
+                let points = a.avatars.points(key, &a.renderer.characters, &defs);
+                let fx = &mut self.scene.fx;
+                self.scene.effects.posed(key, points.as_deref(), camera, fx);
+            }
+        }
         // The frame's effects go to the renderer, which draws them after the bodies.
         a.renderer.fx.verts.append(&mut self.scene.fx.verts);
         // (A frame's number is the frames counted: a bench's do not move while its crowd's

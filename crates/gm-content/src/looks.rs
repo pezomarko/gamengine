@@ -18,6 +18,8 @@ pub struct AbilityLook {
     pub icon: Option<String>,
     pub prop: Option<String>,
     pub sound: Option<String>,
+    /// Its effect recipe: a key of `fx.toml` (`crate::fx`); none: its verbs' recipes.
+    pub fx: Option<String>,
     /// A secondary's weapons (BODIES.md 3.6): the props whose weapon brings it as its
     /// second move (`["staff", "wand"]`), as a primary's `prop` names the weapon that
     /// swings it.
@@ -257,7 +259,7 @@ impl Looks {
         };
         for a in &af.ability {
             name_prop(&a.prop, &format!("ability {}", a.key))?;
-            for (field, value) in [("icon", &a.icon), ("sound", &a.sound)] {
+            for (field, value) in [("icon", &a.icon), ("sound", &a.sound), ("fx", &a.fx)] {
                 if let Some(v) = value
                     && !valid_key(v)
                 {
@@ -274,6 +276,7 @@ impl Looks {
                 secondary_of: a.secondary_of.clone(),
                 spell_of: a.spell_of.clone(),
                 sound: a.sound.clone(),
+                fx: a.fx.clone(),
                 retired: a.retired,
                 essence_of: a.essence_of.clone(),
             });

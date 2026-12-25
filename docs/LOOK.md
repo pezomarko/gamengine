@@ -1176,6 +1176,11 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 
 ### 13.2 What is drawn (`fx::Effects`)
 
+(Since 2026-12-24 the rows of this table that are an ability's, the wedge, the slash, the
+bolt, the area with its burst and the spark, are drawn by the recipes of the verbs, 13.14:
+the table is what those recipes draw, unchanged to the bit. The light on a struck body, the
+numbers, the bullet's mark and the rings stay code.)
+
 | When | What |
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
@@ -1696,6 +1701,180 @@ letter of another tongue (`the_faces_hold_the_signs_the_game_writes_and_nothing_
 The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at one to
 four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.
+
+### 13.14 Effect recipes (2026-12-24, FEEL.md 4)
+
+What an ability's beats draw is content: `assets/content/fx.toml` (CONTENT.md 3 and 5.1), read
+by one reader for the check and for the client (`gm_model::fx`), carried in the bundle's
+manifest (CONTENT.md 5.2), drawn by an interpreter over the shapes of 13.1 (`fx.rs`,
+`fx/recipes.rs`). An ability's row names its recipe with `fx`; a row that names none is drawn
+by `verb/<verb>`, the recipe of the verb that makes each beat (a blow's wind-up and strike the
+melee arc's, a bolt's flight the projectile's, an area's the area's; a hit the first verb's of
+what its striker last acted, the melee arc's where that is not known). Those recipes are what
+13.2 drew before the table, to the bit: 13.2's effects are data and no special case in code.
+A beat a recipe has no layers for draws nothing; `like` names the recipe whose beats it has
+where it names none of its own (at most four, one after another).
+
+**A recipe** is a key and a sub-table a beat; **a beat** is its layers, drawn in order (one
+draw call, no sorting: what is drawn later lies over what was drawn before). The beats are the
+sound's eighteen (SOUND.md 2.1: the same moment by the same name, so that a look and a sound of
+one beat are made by one rule on one tick) and `stands`, an area on the floor while it is
+there, which has a look and no sound. A wind-up, a recovery, a cast, a bolt's `travel`, a
+`mark`, a guard `open` and `stands` last as long as what they dress: their layers are drawn
+anew each frame from what is there, and their clock is the time the thing has lasted. The
+others are moments: made on their tick, they stay for the beat's `lasts` (seconds, or seconds
+and one of the row's times: a slash's `0.24 + sweep`), where they were made. A telegraph before
+a strike needs no beat of its own: it is the floor's layers of `windup` or `cast`.
+
+**A layer** is one shape, anchored, in one or two tones of an ink:
+
+| Field | Means |
+|---|---|
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); and, for the kits (below): `tongue`, `ring` |
+| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made by nothing yet: a seam for the kits) |
+| `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
+| `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
+| `alpha` | how much it covers, 0 to 1; two for the two edges |
+| `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
+| `for` | `own`, `ally`, `foe`: the sides it is drawn for; all without. (Whose a thing is, is the pattern of a rim, never a colour: FEEL.md 5; `side` is the inks of before that rule) |
+| `lift` | how far over its anchor it lies, and how far over that (`[0.7, 0.1]`): floor shapes lie a hair over each other |
+| `arc` | `row`: the row's own arc about the body's facing; `round`: all round |
+| `sweep` | the share of the arc covered, from its right edge to its left: a term from 0 to 1 |
+| `taper` | along a swept arc, from its tail (0) to its leading edge (1): the alphas times `lo + hi · u²` |
+
+**A term** is a size, a fade or a sweep, as the kits write one (SORCERESS-KIT.md 0.6):
+`[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]`. `A` and `B`
+are numbers, or `[k x] UNIT [least F]`: so many times one of the row's own numbers (`reach`,
+`radius`, `speed`, and its times in seconds `windup`, `active`, `cast` and `sweep`, the active
+time and a tenth of a second at least: a blade passes in no less), taken as no less than `F`
+first. A recipe never repeats a row's shape, reach, arc, radius or element: it scales by them.
+With `->` the value goes from `A` to `B` by the curve (`lin` evenly, `in` slow then fast, `out`
+fast then slow) over the span, beginning `after`; a span is seconds or one of the row's times;
+without `over` it is the beat's own time (a wind-up's ramps run over the wind-up, a cast's over
+the cast, a moment's over its `lasts`); `loop` runs it round and round, so many times a second.
+The arithmetic is fixed to the order of its operations (`gm_model::fx::Term::at`): `p` is the
+curve of `((t − after) / over)` held to 0..1 (a span no shorter than 0.02 s), or the fraction
+of `t · RATE`; the value is `A · (1 − p) + B · p`, a side that is 0 left out; then `C` is
+added; then the whole is held within `limit`. An alpha at a vertex is `(taper · fade) · alpha`,
+held to 0..1. That order is today's code's: the verbs' recipes are drawn to the bit of 13.2.
+
+**What the two kits need** (SORCERESS-KIT.md 6 #2 to #4, SOLDIER-KIT.md 6 #1 and #3), each
+triangles of the same kind in the same draw, each held by a test of its geometry
+(`fx/recipes.rs`):
+
+- `tongue`, a flame: one triangle facing the eye, its base `half` either side of its anchor in
+  its first colour, its apex `height` up in its second, `lean` degrees out from its anchor,
+  over a `dark` copy a quarter larger in its ink's edge tone (two triangles); `flicker` on its
+  height is the kit's: a fifth either way, ten times a second, no two copies in step.
+- `ring`: `n` streaks end to end at `r`, facing the eye, `skip` the pieces left out (a blunt
+  hit's ring, a mark's broken ring).
+- `step = 15` on a sector or a band: half the triangles of 7.5, for the circles of 64 units
+  and more.
+- a band made the blow's own: `sweeps = "left"` (from its left edge), a `z` that runs `along`
+  the arc from the edge the sweep begins at (a blade's way that rises or falls), `tip` (it
+  thins to a point over so many degrees at each end).
+- copies: a glint or a tongue stands `n` times round its anchor, `out` units from it, in the
+  plane facing the eye or on the floor (`round`), the first turned by `turn`, going round at
+  `spin` turns a second.
+- `flare`, a curve: up to the first value over the first quarter of the span, then on to the
+  second (the kits write "12 -> 4 flare" without saying where it begins; this reading is from
+  nothing).
+- **anchors on the pose** (MODELS.md 9): `palm_l` and `palm_r` are the `prop_l` and `prop_r`
+  pivots as posed; a **point** is a row of the table (`[[point]]`: a key, the hand, where it is
+  in the space of what that hand holds, where it rests in the body's frame), so that a staff's
+  head or a blade's tip is content beside the recipes that stand on it. The frame keeps each
+  body's pose as it draws it (`Avatars::push`), and once the bodies are posed asks for the
+  points of those whose beats stand on them (`Effects::posing`, `Avatars::points`) and draws
+  those layers (`Effects::posed`): the glow is where the hand is in the frame that draws the
+  hand. A body no pose is drawn for (the own one in the first person, one out of the models'
+  reach) has its points at rest. A moment keeps the points it was made on.
+
+Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
+the straight sides as standing bands, a line and a lane on the floor, a cone's true
+footprint, the aim's twin; the next package), a strip through a blade's last instants (it
+asks the animator for the clip a moment ago: with the hold of a pose), marks on a body
+(statuses), a mark left on the surface a bolt met (its facing is known for one's own bolt
+alone), and what is flung and falls (embers, sparks: a term of a throw).
+
+**The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
+`edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
+255 and converted once to linear light before a vertex (the frame is an sRGB surface, so the
+effects blend in linear light: written as they stood, the colours of 13.2 drew pale;
+`gm_model::fx::linear`, by the arithmetic every machine agrees on, so that the manifest's
+bytes are the same everywhere). `light = "linear"` says the numbers are what a vertex takes
+already: the colours of 13.2 are written so (`side/*`, `intent/*`, `aspect/*`, `spark`), and
+stay what they were until a kit's recipe names the identity's inks instead.
+
+**How it is drawn** (`fx/recipes.rs`). The client reads the manifest's recipes once (`Book`),
+with the reader the check read them with, leaves out a layer it cannot read (a newer table's
+shape or field, an ink the manifest has not) and draws the rest; a client without a manifest
+knows no recipe and draws no ability's beat, as it draws no prop (CONTENT.md 1.4). The frame
+tells the effects what each body acts (`Effects::acting`: the pack's ability of its sample's
+`acting`, the own kit's slot of its predicted script, with its cast's seconds) before it hands
+the body over (`fighter`), so that a wind-up, a strike and a cast are drawn by that row's
+recipe; a bolt and an area say whose they are (`By`, `area`'s `of`): the own kit's slot the
+zone names, and for another body's **what its owner was last told to act, where that row names
+a recipe of its own** (`Effects::bolt_of`, `acted`; the wire names no ability with a bolt or
+an area, PROTOCOL.md 5, and the sound infers the same, SOUND.md 3). So everybody's bolts and
+areas are drawn in their element where a recipe says so; a bolt of a row that names none is
+the amber one of 13.2 at 3 units, as before, whoever shot it but oneself. The word of a hit is
+drawn by the `hit` of what its striker last acted (`hit_of`). The interpreter (`Book::draw`)
+is the code it replaced, operation for operation, with a term where a number stood. The
+vertices keep their order: a lasting beat is drawn when the frame hands its thing over, as
+before; the moments are drawn after them by what they stand on, a body's (the slashes), a
+hit's (the sparks), a place's (the bursts), each in the order they were made. A lasting beat
+of a body faces the eye of the frame before where a layer of it faces the eye at all (none of
+the verbs' does): the frame's eye is told with `draw`, after the bodies.
+
+**What holds it.** `fx/pin.rs`, committed before the effects were touched: for each effect of
+13.2 (the wedge of each side and of every shape of blow, crouched and at a boss's size; the
+slash through its life, one no frame drew, two at once; another body's bolt and one's own of
+every kind of damage and size, from the hand, bent by the zone's word, ended on a body; areas
+of every size of rim with their bursts; the spark; the light; the rings, the marks, the
+shadows, a room's edge, the numbers) the vertices over its life at even and uneven frame
+times, 854,502 in all, hashed by their bits on `main` 673404b5; the stage it asks through
+follows the effects' interface and its fifteen cases did not move. The bench's own pin of an
+online frame (13.6, `the_online_frame_draws_what_it_drew`) holds too. `gm_model::fx`'s test
+evaluates every expression of 13.2 as the code had it and as a term, and compares the bits.
+`a_row_that_names_a_recipe_is_drawn_by_it` (test content: a Sword and a Firebolt with recipes
+of their own beside a Hammer with none): another body's blow and one's own, a cast from its
+first frame, its bolt in fire's ink at the row's size by its owner's last cast, the word of
+its hit, each drawn by its recipe and nothing of the verb's; the Hammer as before.
+
+**The bench draws by the recipes** (13.6; review RA1, B2). The offline crowd's fight reads the
+bundle's manifest and acts through the same entry points, so what `--crowd-fx` draws, and
+what `[look] max_fx_draw_ms` prices, is what the interpreter draws: the verbs' recipes, the
+same picture as before to the byte (13.6's captures, base and tip). A kind may name the
+recipe it is drawn by, `--crowd-fx all,slash=KEY,bolt=KEY,area=KEY,hit=KEY` (`wedge` and
+`slash` are one blow's): the crowd then acts that recipe's beats, and a kit's recipes are
+priced by the gate's own pair. Without a manifest the fight draws its rings alone. The set of
+kinds is sixteen bits wide and says so when it is outgrown (it was eight: an eighth kind
+would have made `all` none in a release build).
+
+Measured on 2026-12-25 (main c957f651 and the package's dddbc554; the reference iGPU by
+`WGPU_POWER_PREF=low`, 48 bodies, the town at 1920×1080, 1,200 frames a run, the code before
+and the recipes turn about in every round; the medians of the rounds' differences). At a load
+of 4 to 7, six rounds: the effects cost 0.81 ms a frame drawn by the code before and 0.83 ms
+by the recipes (0.80 and 0.81 by the frames' medians; 0.22 and 0.23 of it on the CPU), with
+the same 17,647 triangles a frame (18,124 at most) and the same 1,482,365 bytes of vertices:
+the same cost, within what the rounds differ by (0.6 to 1.1 ms). The gate read 0.827. With
+the first two kits' drafts in a bundle of their own and all 48 acting them (not in the
+repository): the Sorceress's staff, Fireball and its burst 0.79 ms (17,346 triangles); the
+Soldier's downcut and heavy hit with her Firebolt and Seal of Silence 1.04 ms (16,818
+triangles: fewer than today's and dearer, by what they cover: the Seal's walls stand 96
+units high round its whole disc). The same five runs at a load of 34 to 81, five rounds:
+1.09 and 1.03 ms, and 1.19 and 1.83 ms for the kits: the second over the line, on a machine
+no frame time is worth much on. A kit's recipes are held by the line only when the gate's
+fight acts them: the kinds' recipes are the gate's to name when a kit goes live.
+
+**What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
+its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,
+anchor (and one the beat's thing has not), curve, unit (and one the beat's row has not), field
+(and one the shape does not take), an anchor that is no point of the table; a number out of
+its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift or an `off`
+beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
+nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
+lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
 
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 

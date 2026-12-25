@@ -293,15 +293,12 @@ pub(crate) fn swing_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<cra
     }
 }
 
-/// The colour of what deals a damage: its element's (the aspects' colours), or steel's
-/// for a blow.
-pub(crate) fn damage_ink(damage: &gm_core::vocab::DamagePacket) -> [f32; 4] {
-    match damage.dtype.element() {
-        Some(e) => {
-            let c = crate::avatars::ASPECT_COLOURS[e as usize];
-            [c[0], c[1], c[2], 1.0]
-        }
-        None => [0.92, 0.94, 1.0, 1.0],
+/// How long an ability's cast lasts, in seconds, for what its `cast` draws (LOOK.md 13.14):
+/// its script's ticks; 0 for a blow, which winds up instead.
+pub(crate) fn cast_of(ability: &gm_core::vocab::Ability, dt: f32) -> f32 {
+    match ability.steps.first().map(|s| &s.verb) {
+        None | Some(gm_core::vocab::Verb::MeleeArc(_)) => 0.0,
+        Some(_) => gm_core::build::script_duration(ability) as f32 * dt,
     }
 }
 
