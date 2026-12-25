@@ -9,6 +9,7 @@ use gm_core::movement::yaw_vectors;
 use gm_core::rng::Rng;
 use gm_core::sim::{Input, anim, buttons, tick_delta};
 use gm_core::tick::Tick;
+use gm_core::trial::Round;
 use gm_core::vocab::{EntityId, Status};
 
 use crate::courtesy::Courtesy;
@@ -112,6 +113,8 @@ pub struct Fighter {
     /// Line of sight to a body, as last looked at.
     los: Option<(EntityId, Tick, bool)>,
     guard_until: Tick,
+    /// How much earlier than it would it presses a parry, in ms: what it was told (`minds`).
+    earlier: i32,
     /// Since when the shield has waited for an opening.
     waiting: Option<Tick>,
     /// The body being walked round, on which side (1 = to its right), and until when that
@@ -200,6 +203,7 @@ impl Fighter {
             error: (0.0, 0.0),
             los: None,
             guard_until: 0,
+            earlier: 0,
             waiting: None,
             round: None,
             lanes: false,
@@ -912,7 +916,8 @@ impl Fighter {
                         .iter()
                         .find(|(id, _)| *id == th.id)
                         .map_or(0, |(_, at)| tick_delta(s.tick, *at));
-                    let due = windup.is_none_or(|w| since + s.ticks(110) as i32 >= w as i32);
+                    let ahead = s.ticks((110 + self.earlier) as u32) as i32;
+                    let due = windup.is_none_or(|w| since + ahead >= w as i32);
                     if due {
                         f.aim = Some(th.centre());
                         f.buttons |= Self::pulse(s, buttons::GUARD);
@@ -1114,6 +1119,64 @@ impl Fighter {
             }
         }
         self.finish(s, f)
+    }
+
+    /// The Yard's teacher says why its parry did not turn his blow: the next one comes that much
+    /// earlier or later. (What it sees and what it presses are both late by the way to the
+    /// zone: on a slow one its first is too late, as anybody's is.)
+    pub fn minds(&mut self, late: bool) {
+        let more = if late { 60 } else { -60 };
+        self.earlier = (self.earlier + more).clamp(-60, 420);
+    }
+
+    /// One frame with the Yard's teacher (START.md 5), whose round asks for `asks`: a person's
+    /// stand-in does as it is told. It strikes him as anybody, its skill kept for when he asks
+    /// for it; told to turn a blow it stands before him, strikes no more (no guard comes up in
+    /// a swing) and guards, or steps back out of his reach with nothing to guard with; told to
+    /// use its skill it uses it.
+    pub fn learn(&mut self, s: &Senses<'_>, e: &Engage<'_>, asks: Round) -> Input {
+        if asks == Round::Strike {
+            // (Out of the plan, not off the input: a frame that goes to a skill has no blow.)
+            let skills = std::mem::take(&mut self.plan.actives);
+            let input = self.fight(s, e);
+            self.plan.actives = skills;
+            return input;
+        }
+        let before_him = Engage {
+            tether: None,
+            flank: false,
+            range: 0.0,
+            ..*e
+        };
+        let mut input = self.fight(s, &before_him);
+        input.buttons &= !(buttons::PRIMARY | buttons::SECONDARY);
+        input.ability = 0;
+        match asks {
+            Round::Turn if matches!(self.plan.guard, GuardPlan::None) => {
+                let shown = matches!(e.target.anim, anim::WINDUP | anim::SWING);
+                if shown && s.dist(e.target) < THREAT_REACH + 40.0 {
+                    // (With a wall behind it: aside, where there is room.)
+                    let (fwd, right) = yaw_vectors(input.yaw);
+                    let me = s.pos();
+                    let free = |way: Vec3| s.nav.walkable_line(s.world, me, me + way * 96.0);
+                    (input.forward, input.side) = match () {
+                        _ if free(-fwd) => (-1.0, 0.0),
+                        _ if free(right) => (0.0, 1.0),
+                        _ => (0.0, -1.0),
+                    };
+                }
+            }
+            Round::Skill => {
+                let free = s.me.script.is_none() && s.me.guard == gm_core::sim::GuardState::None;
+                // (Pressed again now and then: one that is cooling, or is not paid for yet.)
+                if free && s.tick.is_multiple_of(s.ticks(250)) {
+                    input.buttons &= !buttons::GUARD;
+                    input.ability = 1;
+                }
+            }
+            _ => {}
+        }
+        input
     }
 
     /// Whether the status a self-buff in `slot` gives is already on the mind.

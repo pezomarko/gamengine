@@ -318,11 +318,11 @@ mod tests {
         );
         assert_eq!(
             objective("yard", "town", "town").as_deref(),
-            Some("Beat the Sparring Master.")
+            Some("Strike the Sparring Master. He teaches you three things.")
         );
         assert_eq!(
             objective("yard", "town", "dungeon").as_deref(),
-            Some("In the Town: Beat the Sparring Master.")
+            Some("In the Town: Strike the Sparring Master. He teaches you three things.")
         );
         assert_eq!(
             objective("warden", "dungeon", "dungeon").as_deref(),

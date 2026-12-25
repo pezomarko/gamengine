@@ -643,6 +643,8 @@ pub enum Blow {
     Seen,
     /// Another's Regen gave another body this back (13.13): small.
     SeenHealed,
+    /// A word about the own guard (START.md 5): it came too early, too late.
+    Word(&'static str),
 }
 
 /// A number in the air: what a blow did, where, and for how long now.
@@ -960,6 +962,11 @@ impl Effects {
         }
     }
 
+    /// A word over the own head: why the own guard did not turn a teacher's blow.
+    pub fn word(&mut self, head: Vec3, word: &'static str) {
+        self.number(head, 0, Blow::Word(word));
+    }
+
     /// The zone's word of a blow on the own body, now due (FEEL.md 3.5): `amount` off its
     /// health. The spark at its chest, the body lit, the frame's edge red for a third of a
     /// second, the number lost over its head (LOOK.md 13.8). A blow all blocked shows
@@ -1027,6 +1034,7 @@ impl Effects {
                         gm_words::w(gm_words::W::UiHudBlocked).to_string(),
                         [0.75, 0.78, 0.85, 1.0],
                     ),
+                    Blow::Word(word) => (word.to_string(), [1.0, 0.80, 0.55, 1.0]),
                     Blow::Seen => (n.amount.to_string(), [0.95, 0.90, 0.72, 0.7]),
                     Blow::SeenHealed => (format!("+{}", n.amount), [0.70, 0.95, 0.72, 0.7]),
                 };

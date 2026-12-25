@@ -233,7 +233,7 @@ pub(super) fn hud_pops<C: HudCanvas>(
     let s = ui.scale;
     let (w_px, h_px) = ui.size();
     for pop in pops {
-        let own = matches!(pop.blow, Blow::Taken | Blow::Healed);
+        let own = matches!(pop.blow, Blow::Taken | Blow::Healed | Blow::Word(_));
         let (x, y) = if own && first_person {
             (w_px * 0.5, h_px * 0.5 + 100.0 * s - pop.lift * 40.0 * s)
         } else {
@@ -244,11 +244,19 @@ pub(super) fn hud_pops<C: HudCanvas>(
         };
         let style = match pop.blow {
             Blow::Dealt | Blow::Mended => Style::Big,
-            Blow::Taken | Blow::Healed => Style::Head,
+            Blow::Taken | Blow::Healed | Blow::Word(_) => Style::Head,
             Blow::Blocked | Blow::Seen | Blow::SeenHealed => Style::Text,
         };
         let tw = ui.measure(style, &pop.text);
         let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent(ui, style)).round());
+        // (A word has a dark ground of its own: it rises over what the Yard's teacher says, which
+        // is on paper, and no line round it is read there.)
+        if matches!(pop.blow, Blow::Word(_)) {
+            let line = ui.line_of(style);
+            let ink = [0.011, 0.007, 0.005, 0.85 * pop.ink[3]];
+            let (x, y) = (tx - 4.0 * s, ty - s);
+            ui.canvas.rect(x, y, tw + 8.0 * s, line + 2.0 * s, ink);
+        }
         outlined(ui, style, (tx, ty), pop.ink, &pop.text);
         let tag = match pop.matchup {
             Some(true) => w(W::UiHudWeak),

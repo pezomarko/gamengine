@@ -41,9 +41,8 @@ pub struct TrialDef {
     /// The pass waits while the candidate carries what only a shrine takes off (START.md 5,
     /// the Antechamber: `Standing::venom`): the part and a clean body make it his.
     pub wash: bool,
-    /// A sparring partner's trial (START.md 5, the Yard): beaten, he stays down this many
-    /// seconds, and he does not strike first at who beat him. 0: his creature's own
-    /// `respawn_s`, and no such courtesy.
+    /// A sparring partner's trial (START.md 5, the Yard): beaten, he rests this many seconds.
+    /// 0: his creature's own `respawn_s`.
     pub rest_s: u16,
     /// For how many seconds of the fight a lent squad holds back for a commander who has not
     /// passed this stage and has not taken part in it yet (START.md 5): it guards and heals
@@ -52,6 +51,21 @@ pub struct TrialDef {
     /// What such a squad's harm to the stage's creatures is then, per mille of what it would
     /// be: the room is there to be won by its commander. 1000: all of it.
     pub squad_harm: u16,
+    /// Of whom the trial is, by the creature's key (START.md 5, the Yard): every post of
+    /// that creature on `map` is this trial's fight, whatever the map calls its encounter.
+    /// Empty: the encounter's name says it alone.
+    pub creature: String,
+    /// The creature is a teacher: he fights one pupil at a time, in these rounds, each of
+    /// which asks for one thing; after each he goes down on a knee, and after the last he
+    /// yields, which clears the encounter. He strikes nobody first, and fights nobody who
+    /// has the stage before this one to pass. Empty: an ordinary fight.
+    pub rounds: Vec<Round>,
+    /// How many blows landed on him a teacher's round of striking asks for (one of his own
+    /// turned counts as two: a body may be made for guarding). By their number and not by his
+    /// health: of eight bodies one deals six times what another does (START.md 5).
+    pub blows: u8,
+    /// Seconds a teacher stays on his knee between two rounds.
+    pub knee_s: u16,
 }
 
 impl TrialDef {
@@ -91,6 +105,29 @@ impl Acts {
             .iter()
             .zip(did)
             .any(|(need, did)| *need > 0 && *did >= *need as u32)
+    }
+}
+
+/// The one thing a teacher's round asks for ([`TrialDef::rounds`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Round {
+    /// Land so many blows on him ([`TrialDef::blows`]).
+    Strike,
+    /// Turn one of his shown blows: block it, parry it, or be out of its shape.
+    Turn,
+    /// Use the body's own skill, on whatever it is for.
+    Skill,
+}
+
+impl Round {
+    pub fn from_name(name: &str) -> Option<Round> {
+        match name {
+            "strike" => Some(Round::Strike),
+            "turn" => Some(Round::Turn),
+            "skill" => Some(Round::Skill),
+            _ => None,
+        }
     }
 }
 
@@ -320,6 +357,10 @@ mod tests {
             own: 0,
             wash: false,
             rest_s: 0,
+            creature: String::new(),
+            rounds: Vec::new(),
+            blows: 0,
+            knee_s: 0,
             hold_s: 0,
             squad_harm: 1000,
             acts: Acts::default(),

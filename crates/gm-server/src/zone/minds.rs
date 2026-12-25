@@ -57,6 +57,11 @@ impl Run {
                     encounter,
                     key,
                 } => self.directed_owes(human, &encounter, &key),
+                DirectorEvent::Teaches {
+                    human,
+                    creature,
+                    lesson,
+                } => self.directed_lesson(human, creature, lesson),
                 DirectorEvent::Rested { tell, .. } => {
                     for id in tell {
                         if let Some(s) = self.sessions.get(&id) {
@@ -139,6 +144,15 @@ impl Run {
                     role: role_of(&self.zone, part.human),
                     wash: control::Wash::of(trial.wash, &standing),
                     over: part.over,
+                    round: self.director.round_of(part.encounter, part.human).map(|r| {
+                        control::Round {
+                            n: r.n as u8,
+                            of: r.of as u8,
+                            asks: r.asks,
+                            done: r.blows.0,
+                            need: r.blows.1,
+                        }
+                    }),
                 };
                 // (Who goes on to the next fight with the wash still owed is told of the
                 // debt: that is the stage he stands at.)
@@ -464,6 +478,50 @@ impl Run {
             .trials
             .iter()
             .any(|t| t.key == trial && t.rest_s > 0)
+    }
+
+    /// `DirectorEvent::Teaches`: a teacher has something to say to one who fights him (START.md
+    /// 5, the Yard). A fight begun with something of the practice ground's proves nothing, and
+    /// he says so at once, not after it.
+    fn directed_lesson(&mut self, human: EntityId, creature: EntityId, lesson: gm_ai::Lesson) {
+        use gm_ai::{Lesson as L, Missed, Turned};
+        use gm_core::trial::Round;
+        let practice = |run: &Run| {
+            let fight = run.director.encounter_of(creature);
+            fight.is_some_and(|name| run.practised.marked(name).is_some())
+        };
+        let told = match lesson {
+            L::NotYet => control::Lesson::NotYet,
+            L::Busy => control::Lesson::Busy,
+            L::Rests => control::Lesson::Rests,
+            L::Outside => control::Lesson::Outside,
+            L::Yields => control::Lesson::Yields,
+            L::BreaksOff => control::Lesson::BreaksOff,
+            L::Asks { round, after } => match round {
+                Round::Strike => control::Lesson::Strike {
+                    practice: practice(self),
+                },
+                Round::Turn => control::Lesson::Turn,
+                Round::Skill => control::Lesson::Skill {
+                    after: match after {
+                        None => control::Turned::No,
+                        Some(Turned::Blocked) => control::Turned::Blocked,
+                        Some(Turned::Parried) => control::Turned::Parried,
+                        Some(Turned::Left) => control::Turned::Left,
+                    },
+                },
+            },
+            L::Missed(Missed::Early) => control::Lesson::Early,
+            L::Missed(Missed::Late) => control::Lesson::Late,
+            L::Missed(Missed::Striking) => control::Lesson::Striking,
+            L::Missed(Missed::Aside) => control::Lesson::Aside,
+        };
+        if let Some(s) = self.sessions.get(&human) {
+            s.send_control(FromZone::Teaches {
+                by: creature,
+                lesson: told,
+            });
+        }
     }
 
     /// `DirectorEvent::Owes`: the fight is won and its stage waits for the wash. The live

@@ -103,9 +103,10 @@ npc = true
 role = "smith"
 wears = { chest = "cuirass", legs = "trousers" }
 
-# The ladder's first step (SKILLS.md 5): the yard. A sparring master at the south end of the
-# dummies' street swings slowly, telegraphed and parryable, for a point; beating it is the
-# `yard` trial, and it opens the second move.
+# The ladder's first step (SKILLS.md 5): the yard. A sparring master swings slowly, telegraphed
+# and parryable. He is a teacher (trials.toml `yard`): `sight` 0, so that he strikes nobody
+# first; no blow fells him, and he goes down by the number of them, not by his health; his own
+# always leave a body `spares` of its health. Beating him opens the second move.
 
 [[creature]]
 key = "yard_master"
@@ -118,12 +119,14 @@ sheathes = true
 frame = "striker"
 aspects = []
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
-health = 30
+health = 100
+stagger_threshold = 400
 primary = "drill"
 secondary = "kick"
-sight = 220
-leash = 320
+sight = 0
+leash = 1200
 respawn_s = 5
+spares = 0.3
 
 # The dungeon's steps (SKILLS.md 5): a shield-bearer keeps the passage (the gate), a pack of
 # three the hall, two venomers the stair (the antechamber); the Warden is the rite.

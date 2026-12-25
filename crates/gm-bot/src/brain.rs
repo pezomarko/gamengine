@@ -36,9 +36,8 @@ pub enum Behaviour {
     /// A dungeon: lead a squad through the creature posts of the map (`raid::Raid` thinks
     /// instead of this brain).
     Raid,
-    /// A newcomer in the town's Yard (START.md 5): the raid brain on the posts of the
-    /// trial `yard` alone (`yard`, `yard#2`, ...): it walks to each sparring master and
-    /// beats him with its own hand.
+    /// A newcomer in the town's Yard and no further (START.md 5; `journey::Newcomer` thinks):
+    /// a blow on a dummy, then a sparring master's three rounds; it leaves when he has yielded.
     Yard,
     /// Somebody new, on its journey (START.md 5; `journey::Newcomer` thinks instead of this
     /// brain): the first blow, the rack and a master in the town, the posts and the altar

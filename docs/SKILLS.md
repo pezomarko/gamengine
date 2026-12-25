@@ -189,9 +189,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   cell, the signature or the arena, and `TrialResult` at every verdict (PROTOCOL.md 44).
   The client draws both (CLIENT.md 4.8); the chat lines of before ("You have earned ...")
   are gone since it does (2026-12-24).
-- **Three masters.** A post named `yard#2` is another post of the encounter `yard`: its
-  clearing is judged by the trial `yard` (`gm_ai::encounter_base`). A client is never
-  sent a name with `#`.
+- **Four masters.** A post named `yard#2` is another post of the encounter `yard`: its
+  clearing is judged by the trial `yard` (`gm_ai::encounter_base`). Since 2026-12-25 a trial may
+  name its `creature` too, and then every post of that creature is its fight, whatever the map
+  calls it (`gm_ai::post_name`: `spar` is `yard#spar`). A client is never sent a name with `#`.
 - **Whose news.** `Encounter { name, state }` goes to the people of the parties on the
   encounter's ledger and to nobody else: `Engaged` when one's party first deals or takes
   a blow there (its squad's count), `Reset` or `Cleared` to those who were told, `Reset`
@@ -205,10 +206,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   still refused, it ran with `--requires warden,rite` (any one of a zone's trials opens
   it). play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
-  swing for 1; 30 HP; beaten he rests 30 s and does not strike first at who beat him,
-  START.md 5). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
-  outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
-  nothing (BUILDING.md, "The town").
+  swing). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`, outside the practice
+  ground; a fourth, encounter `spar`, stands inside it (BUILDING.md, "The town"). Since
+  2026-12-25 he is a teacher at all four: he strikes nobody first, and three rounds, not his
+  health, are the pass (START.md 5, "The Sparring Master teaches").
 - **The practice ground lifts the locks and passes no step** (START.md 3.3, as built
   2026-12-24, `gm-server/src/zone/practice.rs`). Inside a `gm_area` marked `practice` a
   body may have every cell (`Worn.locked` 0 while the state lasts: nothing is earned by
