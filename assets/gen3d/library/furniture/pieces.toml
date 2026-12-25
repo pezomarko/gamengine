@@ -102,6 +102,7 @@ key = "shelf_potion"
 back = "side"
 height = 1.7
 motif = "an alchemist's wooden shelf with a closed back and three shelves full of round bottles of red, blue, green and yellow potions, a skull on top."
+grade = "holds"
 
 [[piece]]
 key = "cupboard"

@@ -95,11 +95,14 @@ grade = "holds"
 key = "pear"
 height = 0.15
 motif = "one big yellow-green pear with a short thick stem and one green leaf."
+grade = "holds"
 
 [[piece]]
 key = "grapes"
 height = 0.20
 motif = "a big bunch of round purple grapes with a thick stem and one large green leaf."
+grade = "weak"
+note = "the berries are angular"
 
 [[piece]]
 key = "pumpkin"

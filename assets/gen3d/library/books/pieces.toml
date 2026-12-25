@@ -108,3 +108,4 @@ key = "tablet_stone"
 height = 0.40
 pose = "standing upright, seen from the front"
 motif = "a thick grey stone tablet with a rounded top, rows of simple carved runes glowing faintly blue, chipped corners."
+grade = "holds"

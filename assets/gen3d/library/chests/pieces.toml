@@ -97,11 +97,13 @@ grade = "holds"
 key = "sea_chest"
 height = 0.55
 motif = "a sailor's sea chest with sloping sides, wider at the foot than at the lid: planks painted faded blue, thick rope loops for handles, iron strap hinges, a white painted anchor on the front."
+grade = "holds"
 
 [[piece]]
 key = "bone_chest"
 height = 0.62
 motif = "a dungeon chest made of big yellowed bones and black iron: ribs curve over a rounded lid like bands, a horned skull sits in the middle of the front as its lock, black iron plates between the bones."
+grade = "holds"
 
 [[piece]]
 key = "stone_chest"

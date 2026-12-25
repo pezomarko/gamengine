@@ -117,6 +117,8 @@ height = 0.20
 kind = "scenery"
 beside = "crate"
 motif = "an open brown leather pouch lying on its side with round grey lead balls spilling out of it, a brass powder horn beside it."
+grade = "weak"
+note = "the shot and the horn run together"
 
 [[piece]]
 key = "cannon"

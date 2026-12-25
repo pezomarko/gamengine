@@ -94,6 +94,7 @@ grade = "holds"
 key = "gravestone"
 height = 0.95
 motif = "an old gravestone: a thick grey stone slab with a rounded top and a simple carved cross, a crack, moss and a little grass at its foot."
+grade = "holds"
 
 [[piece]]
 key = "gravestone_cross"

@@ -94,6 +94,7 @@ grade = "holds"
 key = "stone_basalt"
 height = 0.20
 motif = "a fist-sized bundle of thick six-sided dark grey basalt columns of different heights with a little brown earth at the foot."
+grade = "holds"
 
 [[piece]]
 key = "stone_zephyr"

@@ -99,6 +99,8 @@ grade = "holds"
 key = "shield_bone"
 height = 0.95
 motif = "a savage's shield: stretched brown hide on a frame of big yellowed bones, a red painted hand on the hide, two horns on top."
+grade = "weak"
+note = "a head on a board more than a shield"
 
 [[piece]]
 key = "shield_turtle"

@@ -96,11 +96,13 @@ grade = "holds"
 key = "sack_flour"
 height = 0.55
 motif = "an open burlap sack, its rim rolled down, full of white flour in a smooth mound with a wooden scoop stuck in it: coarse tan cloth."
+grade = "holds"
 
 [[piece]]
 key = "sack_pile"
 height = 0.75
 motif = "a pile of four full burlap sacks lying on each other, plump and heavy, necks tied with rope: coarse tan and brown cloth."
+grade = "holds"
 
 [[piece]]
 key = "sack_coin"

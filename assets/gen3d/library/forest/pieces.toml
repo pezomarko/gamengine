@@ -95,11 +95,13 @@ grade = "holds"
 key = "rock_flat"
 height = 0.35
 motif = "three wide flat grey stone slabs lying on each other like steps, moss on their edges."
+grade = "holds"
 
 [[piece]]
 key = "rock_pillar"
 height = 2.6
 motif = "a tall natural stone pillar of stacked brown-grey rock layers, wider at the top than in the middle, moss and small ferns on its ledges."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_red"

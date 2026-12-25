@@ -110,6 +110,7 @@ key = "lute"
 height = 0.95
 pose = "standing upright, seen flat from the front"
 motif = "a bard's lute: a big pear-shaped body of warm orange wood with a round dark hole, a short thick neck with a bent head."
+grade = "holds"
 
 [[piece]]
 key = "drum"

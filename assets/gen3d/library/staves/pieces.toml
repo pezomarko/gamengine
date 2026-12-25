@@ -102,6 +102,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short fire wand: a thick black wooden stick with copper rings, a big glowing orange crystal at the tip held in small claws, a red leather handle."
+grade = "holds"
 
 [[piece]]
 key = "wand_rime"

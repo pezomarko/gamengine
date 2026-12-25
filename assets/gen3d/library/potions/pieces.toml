@@ -87,11 +87,15 @@ note = "the bottles' colours run into each other"
 key = "bandage_kit"
 height = 0.22
 motif = "a healer's kit: an open brown leather bag with a white patch with a red heart on its front, white bandage rolls and a small red bottle standing in it."
+grade = "weak"
+note = "its patch is painted twice"
 
 [[piece]]
 key = "bandage_roll"
 height = 0.14
 motif = "three thick rolls of white linen bandage stacked in a pyramid, one with a loose end, a red ribbon round one."
+grade = "weak"
+note = "reads as a cake"
 
 [[piece]]
 key = "salve_jar"

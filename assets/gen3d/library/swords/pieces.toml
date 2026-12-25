@@ -93,6 +93,7 @@ grade = "holds"
 
 [[piece]]
 key = "rime_sword"
+shape_seed = 2
 height = 1.05
 motif = "an ice sword: a broad blade cut from pale blue solid ice with sharp facets, a guard of dark blue steel with white frost, a white leather grip, a round blue stone pommel."
 

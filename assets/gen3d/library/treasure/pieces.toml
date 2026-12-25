@@ -98,6 +98,7 @@ grade = "holds"
 key = "crown_gold"
 height = 0.20
 motif = "a king's golden crown with five thick points set with red and blue gems, a red velvet cap inside, a white fur rim."
+grade = "holds"
 
 [[piece]]
 key = "ring_ruby"

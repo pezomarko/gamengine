@@ -100,6 +100,8 @@ key = "banner_dungeon"
 back = ""
 height = 2.0
 motif = "a torn cult banner: a thick black iron pole on an iron foot with a crossbar of bone and a long ragged dark purple cloth with a big white skull."
+grade = "weak"
+note = "a side of the cloth is missing"
 
 [[piece]]
 key = "flag_pole"

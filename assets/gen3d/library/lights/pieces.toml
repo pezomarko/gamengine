@@ -94,6 +94,7 @@ grade = "holds"
 key = "candelabra_gold"
 height = 0.50
 motif = "a golden candelabra with three thick curved arms, three thick cream candles with small yellow flames, a wide round foot."
+grade = "holds"
 
 [[piece]]
 key = "torch_hand"
