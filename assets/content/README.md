@@ -23,6 +23,19 @@ layer. A row of `abilities.toml` names its set with `sound`; a row without the k
 by the set of the verb that makes each beat (the six `verb/...` sets, which are today's
 sounds). The sets ride in the bundle's manifest, not in the pack.
 
+`fx.toml` (2026-12-24, CONTENT.md 3, LOOK.md 13.14) is how an ability looks: the inks (`[[ink]]`:
+a key and three tones, written in sRGB and converted once to linear light), the points of what
+a hand holds that an effect may stand on (`[[point]]`), and the effect recipes (`[[fx]]`). A
+recipe is a key and, for each beat of the ability (`[fx.cast]`, `[fx.release]`, ...), the
+layers it draws in order: a shape of the effects' small vocabulary, where it stands, its ink,
+and its sizes as terms of the row's own numbers (its reach, its arc, its radius) and of the
+beat's own time (`"6 -> 12 in"`). A recipe may be `like` another and then has that one's beats
+where it has none of its own. A row of `abilities.toml` names its recipe with `fx`; a row
+without the key is drawn by the recipe of the verb that makes each beat (the `verb/...`
+recipes, which are the look of before the table, to the bit). The file's header says every
+shape, field and word of a term; `gm-tools content check` refuses what the client could not
+draw and names the row. The recipes ride in the bundle's manifest, not in the pack.
+
 | Key | Slot | Aspect | What it does |
 |---|---|---|---|
 | sword | primary | — | 60 slash, 90° arc, 150/60/300 ms, 600 ms |
