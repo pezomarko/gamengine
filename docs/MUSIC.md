@@ -421,7 +421,10 @@ passed, `death` when the own body died.
    (CLIENT.md 8), on the settings page under the sound's own (2026-12-25).
 3. **At the default** a piece plays at about -26 LUFS before the master: 2 dB over the wind
    (-28.4) and the own steps (-28.3), 4 to 14 dB under a fight's cues; a sting's loudest
-   moment is then -21 to -23 LUFS, about a hit.
+   moment is then -21 to -23 LUFS, about a hit. **The air of a place** (since 2026-12-25,
+   SOUND.md 3.3) lies under it: its kinds from -42.2 LUFS (`hall`) to -28.4 (`pass`), every one
+   2 dB or more under the music at the default, the valley's `vale` 7 dB under; nothing ducks
+   the air, and the music's ducks do not touch it.
 4. **Ducking**:
 
    | When | What goes down | How much | Down over | Back up over |

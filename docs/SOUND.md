@@ -296,6 +296,13 @@ synthesiser learnt five things, each a field, and with none used a patch renders
 
 One-shots of the air may be 3 s long (the bell's stroke rings 2.6 s; the rest are under 0.6).
 
+**Rendered at start, with the others** (measured 2026-12-25: 11.9 to 12.3 ms for all
+forty-seven in a release build, 11): the composer reckoned 72 ms for the air's and proposed
+rendering them a patch a frame after the first frame (AIR.md 12.5, decided so by the
+architect); measured, the whole set costs what the thirty-seven did under load, so they are
+rendered at start as every patch is, and the deferral is put back to the architect (no
+machinery is built for it).
+
 | Patch | Made of | Rate | Length | Parts | Held (16 bits) | As floats |
 |---|---|---|---|---|---|---|
 | `wind` (loop) | v1's wind, kept still: noise low-passed at 500 Hz | 5,512.5 | 3.070 s | 1 | 33,846 | 67,692 |
@@ -935,3 +942,22 @@ WebGPU started 661 cues and WebGL 749, none stolen; the native fight's block 22.
 and packed (brotli 11): from 681b6f0c (11,697,136; 1,968,201 and 656,436; 3,948,458 and
 1,222,217) the package adds 5,168 bytes natively, 4,051 (2,114 packed) to WebGPU and 4,053
 (2,620 packed) to WebGL; the seventeen's tables are 3,858 and 3,851 of it.
+
+**2026-12-25, the air of a place** (package M3; the same machine, the load beside each
+number). The forty-seven patches: **758,294 bytes** held natively (1,516,588 as floats),
+rendered in 11.9 to 12.3 ms at start (release, three runs, load 1.8); the air's thirteen are
+the composer's to the hash of their floats and of their 16 bits, and their loops' joins are
+his to five digits (the package's log). **The block** (release, 44.1 kHz, 512 frames, every
+one of the 32 game voices busy, load 1.6 to 2.5): 39.3 µs alone, 53.7 with 11 air voices,
+60.2 with 16; with the music's valley, its choir and its round (up to 23 of its voices) 55.2,
+69.9 with 11 air voices and 76.2 with 16: about 1.3 µs an air voice, against the 200 of 8.
+**Heard by the game itself** (stage slot 34, muted, `--sound-dump` with `GM_DUMP_AIR=1`, "No
+music" ticked so that the air is measured alone, load 15 to 70): the town's Square 60.8 s,
+-25.9 LUFS (the forge 11 m off in it), the composer's model of the same place and walk -26.0,
+their 100 ms level curves alike (r = 0.90); at the forge -25.5, by the Dungeon Road's
+braziers -26.7; the dungeon's threshold 61.6 s, -27.6 against the model's -27.6 (r = 0.99);
+the arena 64.7 s, -28.1 against -28.0 (r = 0.99). v1's three loops (the composer's model of
+them, exact to their hashes) came round with their wave: the 100 ms level's strongest return
+0.88 at 3.6 s and 0.79 at 1.13 s; the town's and the arena's air now have none, and the
+dungeon's 0.94 at 2.0 s is the drone's own beat of 0.5 Hz, as v1's had under its wave. Every
+file is outside the repository with its table.
