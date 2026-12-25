@@ -181,6 +181,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             squad_view: Vec::new(),
             target_view: None,
             party_view: Vec::new(),
+            falls_short: false,
             script_target: None,
             script_stuck: ScriptStuck::default(),
             #[cfg(not(target_arch = "wasm32"))]

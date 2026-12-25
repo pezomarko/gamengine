@@ -558,8 +558,9 @@ a guard failed floats up over the own head as a hurt does, in the same face: "Ea
 
 ### 3.6 Kept, and not the HUD's
 
-The hurt edge, the aim's dot (none in the Classic style), the combo's count, the gun's crosshair, scope and magazine
-(13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
+The hurt edge, the sight of First Person and Action (MODES.md 15.3; none in the Classic style),
+the combo's count, the gun's scope and magazine (13, MODES.md 3.8; the magazine on a plate
+bottom right with "Reloading" beside it). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
@@ -757,7 +758,9 @@ the prop in the hand as everybody sees it.
 crossbow, the musket: 6.3) lay across the view, its muzzle to the left of the look. A
 template's `fit_view` (CONTENT.md 3.1) is a second fit in the same terms, applied to the
 built prop in the view only (`gm_model::pose::view_fit`: the same matrix in model space,
-after the attach): the crossbow and the musket are turned back by their 100° and 88°, the
+after the attach): the crossbow and the musket are turned back by their 100° and 88° (the
+crossbow since 2026-12-25 a quarter about its bore too, and a little lower and further out: its
+`fit` had been rolled by that quarter the day before, and in the view it stood on edge), the
 pistol by its 88° and brought 0.3 m nearer the eye, a short thing. A prop no template
 fits is drawn as built.
 
@@ -1541,7 +1544,9 @@ offset all along. Now the streak is never longer than the bolt has flown since i
 first seen (`Effects::bolts`, by the entity's id; the own tracer from where it was let
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
-`resolve_origin`), not from a point in front of the eye.
+`resolve_origin`), not from a point in front of the eye. (In First Person the zone lets it go
+from the eye since 2026-12-25, and it is drawn from the weapon to the point under the sight:
+MODES.md 15.2.)
 
 **The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
 zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
