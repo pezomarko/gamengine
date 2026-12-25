@@ -66,6 +66,28 @@ pub fn bare_fight(room: &str) -> String {
     say(W::SaidRoomBareFightText, &[("place", the(room).into())])
 }
 
+/// A stage's fight is thrown away and its creatures are whole again; `squad`: the one who is
+/// told has one, and it is up again too. `None` for a stage where nobody says so (the Yard's
+/// bouts end and begin all day).
+pub fn again(stage: &str, squad: bool) -> Option<String> {
+    let said = find("stage", stage, "again")?;
+    Some(if squad {
+        format!("{said} {}", w(W::SaidFightAgainSquadText))
+    } else {
+        said.to_string()
+    })
+}
+
+/// The same for one whose party went out of a fight that others carry on.
+pub fn undone(room: &str) -> String {
+    say(W::SaidFightUndoneText, &[("place", the(room).into())])
+}
+
+/// The tracker's word under a stage's task, right after its fight was thrown away.
+pub fn from_nothing() -> &'static str {
+    w(W::SaidFightFromNothingText)
+}
+
 /// The tracker's countdown under a stage's task: its enemies are back in `ms`.
 pub fn back_in(ms: u32) -> String {
     // (Whole seconds, and the last one is a second, not nothing.)
@@ -113,6 +135,19 @@ mod tests {
         assert_eq!(
             bare_fight("warden"),
             "The enemies of the Warden's Chamber came back early. They carry nothing this time."
+        );
+        assert_eq!(
+            again("warden", true).unwrap(),
+            "The Warden is back in the chamber and whole again. Your squad is on its feet."
+        );
+        assert_eq!(
+            again("hall", false).unwrap(),
+            "The cutthroats are back in the Hall and whole again."
+        );
+        assert_eq!(again("yard", false), None);
+        assert_eq!(
+            undone("hall"),
+            "Your side is out of the fight. What you did in the Hall is undone, and others fight on there."
         );
         assert_eq!(
             [back_in(4_200), back_in(1)],
