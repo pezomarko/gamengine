@@ -7,9 +7,7 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-#[cfg(not(target_arch = "wasm32"))]
-use gm_core::trace::CollisionWorld;
-use gm_core::trace::Hull;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::Status;
 use gm_model::Model;
 use gm_model::anim::{Act, Animator, Motion};
