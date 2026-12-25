@@ -10,6 +10,7 @@ use gm_core::sim::{Input, anim, buttons, tick_delta};
 use gm_core::tick::Tick;
 use gm_core::vocab::{EntityId, Status};
 
+use crate::courtesy::Courtesy;
 use crate::kit::{GuardPlan, KitPlan, Use};
 use crate::nav::Navigator;
 use crate::sense::{Body, Senses};
@@ -105,6 +106,8 @@ pub struct Fighter {
     /// companion, which has a fight of its own to mind; more for somebody who does nothing
     /// but mend.
     pub mends_below: u16,
+    /// Whom it goes round, and whose picture it keeps out of: a companion's commander.
+    pub courtesy: Courtesy,
 }
 
 /// Yaw and pitch that look from `eye` at `point` (positive pitch looks down).
@@ -152,6 +155,7 @@ impl Fighter {
             lanes: false,
             lane: None,
             mends_below: 800,
+            courtesy: Courtesy::default(),
         }
     }
 
@@ -451,13 +455,15 @@ impl Fighter {
             self.yaw = (self.yaw + angle_diff(yaw, self.yaw).clamp(-max, max)).rem_euclid(360.0);
             self.pitch = (self.pitch + (pitch - self.pitch).clamp(-max, max)).clamp(-89.0, 89.0);
         }
+        let rests = f.aim.is_some() && f.wish.length() < 0.6;
+        let wish = self.courtesy.mind(s, f.wish, rests);
         let (fwd, right) = yaw_vectors(self.yaw);
         Input {
             buttons: f.buttons,
             yaw: self.yaw,
             pitch: self.pitch,
-            forward: f.wish.dot(fwd).clamp(-1.0, 1.0),
-            side: f.wish.dot(right).clamp(-1.0, 1.0),
+            forward: wish.dot(fwd).clamp(-1.0, 1.0),
+            side: wish.dot(right).clamp(-1.0, 1.0),
             ability: f.ability,
             held: 0,
             target: 0,

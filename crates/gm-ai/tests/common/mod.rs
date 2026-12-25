@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use glam::Vec3;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_ai::view::ZoneView;
-use gm_ai::{BodyKind, Mate, Raider, Request, objectives};
+use gm_ai::{BodyKind, Doing, Mate, Raider, Request, objectives};
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
@@ -27,6 +27,9 @@ pub fn content() -> ContentPack {
 
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
+    /// Ticks of the commander's companions, all of them; in his body; in a fight; and in a
+    /// fight between him and his eye.
+    pub courtesy: [u32; 4],
     /// The humans, the commander first.
     pub humans: Vec<EntityId>,
     /// Parties on the ledger of the last encounter while it was engaged, at most.
@@ -381,6 +384,27 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         director.pre_step(&mut zone, world);
         spent += t0.elapsed();
         zone.step(world);
+        // How its squad minds him (COMPANIONS.md 4.1): in him, or in his picture in a fight.
+        let him = zone
+            .player(commander)
+            .map(|p| (p.alive, p.mover.mv.origin, p.mover.yaw));
+        if let Some((true, at, yaw)) = him {
+            for m in director.squad(commander).iter() {
+                let Some(p) = zone.player(m.id).filter(|p| p.alive) else {
+                    continue;
+                };
+                let off = p.mover.mv.origin - at;
+                let (f, r) = gm_core::movement::yaw_vectors(yaw);
+                let (ahead, right) = (off.dot(f), off.dot(r));
+                let level = off.z.abs() < 48.0;
+                let fights = matches!(m.mind.doing(), Doing::Fight(_) | Doing::Heal(_));
+                out.courtesy[0] += 1;
+                out.courtesy[1] += (level && off.truncate().abs().max_element() < 30.0) as u32;
+                out.courtesy[2] += fights as u32;
+                let seen = ahead < 0.0 && gm_ai::companion::in_the_way(ahead, right);
+                out.courtesy[3] += (fights && level && seen) as u32;
+            }
+        }
         let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
         for ev in &events {
             match ev {

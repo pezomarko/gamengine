@@ -112,9 +112,14 @@ const STAY: f32 = 220.0;
 /// it (40 units while he stands), and goes on until it is there: with one line for both it
 /// stopped and set out again at every step of one who walked slower than it runs.
 const SETS_OUT: f32 = 64.0;
-/// A commander faster than this is on the march; a follower within `SETS_OUT` of its place
-/// falls in beside him, and falls out when it is this far off it with something between them.
-const MARCH_SPEED: f32 = 40.0;
+/// A commander is on the march while his way over the last while is faster than this: who
+/// turns about in a room, half a second this way and half a second that, goes nowhere, and
+/// whoever stands well by him goes on standing.
+const MARCH_SPEED: f32 = 60.0;
+const LEAD_SECS: f32 = 0.5;
+/// He stands once he has not moved for so long: who is in his way then steps out of it.
+const STOOD_SECS: f32 = 0.5;
+/// A follower on the march falls out when it is this far off its place with something between.
 const FALLS_OUT: f32 = 128.0;
 /// How much faster than its commander a follower goes for each unit it is behind, a second.
 const CATCH_UP: f32 = 3.0;
@@ -197,7 +202,7 @@ fn straight_to(s: &Senses<'_>, c: &Body, at: Vec3) -> bool {
 }
 
 /// How far ahead and to the right of `c` a point is.
-fn seen_from(c: &Body, at: Vec3) -> (f32, f32) {
+pub(crate) fn seen_from(c: &Body, at: Vec3) -> (f32, f32) {
     let (f, r) = yaw_vectors(c.yaw);
     let to = at - c.pos;
     (to.dot(f), to.dot(r))
@@ -268,6 +273,10 @@ pub struct Companion {
     looks: f32,
     /// The way the squad's places lie round its commander, and when it was last so.
     faces: Option<(Tick, f32)>,
+    /// Where he is really going, and how fast: his way over the last while (`LEAD_SECS`).
+    lead: Vec2,
+    /// When he last moved.
+    stood: Tick,
     fighter: Fighter,
     target: Option<EntityId>,
     target_seen: Tick,
@@ -297,6 +306,8 @@ impl Companion {
             clear: false,
             looks: yaw,
             faces: None,
+            lead: Vec2::ZERO,
+            stood: 0,
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
             target: None,
             target_seen: 0,
@@ -389,29 +400,32 @@ impl Companion {
     /// doorways if any is. A tank takes the one ahead.
     fn choose_place(&self, s: &Senses<'_>, c: &Body, taken: &[u8]) -> Option<u8> {
         let me = s.pos();
-        let still = c.vel.truncate().length() < 10.0;
-        let marches = c.vel.truncate().length() > MARCH_SPEED;
+        let marches = self.marches();
         let (ahead, right) = seen_from(c, me);
-        if (self.place.is_none() || still)
+        // (While he is about in a room, one who is in his way this moment is not the next:
+        // it is asked once he has stood for a moment.)
+        let stood = self.he_stands(s);
+        if (self.place.is_none() || !marches)
             && ahead.hypot(right) <= STAY
-            && !in_the_way(ahead, right)
             && straight_to(s, c, me)
-            && !in_a_doorway(s.world, me)
+            && !(stood && (in_the_way(ahead, right) || in_a_doorway(s.world, me)))
         {
             return None;
         }
         let cost = |i: u8| -> Option<f32> {
             let at = place_of(s.nav, c, i)?;
-            // (On the march its own place stays its own, whoever crosses it: they walk too.)
-            let own = marches && self.place == Some(i);
+            // (Its own place stays its own when one of the squad crosses it, and on the march
+            // whoever does: they walk too.)
+            let own = self.place == Some(i);
             let free = !taken.contains(&i)
                 && !s.bodies.iter().any(|b| {
-                    !own && b.alive
+                    b.alive
+                        && !(own && (marches || b.party == s.party))
                         && b.id != s.id
                         && b.id != c.id
                         && (b.pos - at).truncate().length() < 40.0
                 });
-            if !free || !straight_to(s, c, at) || still && shuts_a_way(s.world, at) {
+            if !free || !straight_to(s, c, at) || stood && shuts_a_way(s.world, at) {
                 return None;
             }
             let mut cost = (at - me).truncate().length();
@@ -480,14 +494,24 @@ impl Companion {
         spot
     }
 
+    /// Whether its commander has stood where he is for a moment.
+    fn he_stands(&self, s: &Senses<'_>) -> bool {
+        tick_delta(s.tick, self.stood) as f32 * s.dt() > STOOD_SECS
+    }
+
+    /// Whether its commander is going somewhere, and not only about where he is.
+    fn marches(&self) -> bool {
+        self.lead.length() > MARCH_SPEED
+    }
+
     /// The way the squad's places lie round their commander `c`: turned after him, not with
     /// him. He turns a corner, or looks aside, at once; places that did so too swung round
     /// him, and each follower was sent past its way and back.
     fn squad_faces(&mut self, s: &Senses<'_>, c: &Body) -> f32 {
         let (seen, was) = self.faces.unwrap_or((s.tick, c.yaw));
         let off = (c.yaw - was + 180.0).rem_euclid(360.0) - 180.0;
-        let marches = c.vel.truncate().length() > MARCH_SPEED;
-        let (secs, rate) = if marches { MARCH_TURN } else { STILL_TURN };
+        let stands = c.vel.truncate().length() < 10.0;
+        let (secs, rate) = if stands { STILL_TURN } else { MARCH_TURN };
         let now = if tick_delta(s.tick, seen) as f32 * s.dt() > 0.5 {
             c.yaw
         } else {
@@ -505,6 +529,12 @@ impl Companion {
             yaw: self.squad_faces(s, commander),
             ..*commander
         };
+        if c.vel.truncate().length() > 10.0 {
+            self.stood = s.tick;
+        } else if c.anim == anim::SIT {
+            self.stood = s.tick.wrapping_sub(s.hz); // (who sits has stopped)
+        }
+        self.lead += (c.vel.truncate() - self.lead) * (1.0 - (-s.dt() / LEAD_SECS).exp());
         if tick_delta(s.tick, self.next_place) >= 0 {
             self.next_place = s.tick.wrapping_add(PICK_EVERY);
             self.place = self.choose_place(s, c, taken);
@@ -520,7 +550,7 @@ impl Companion {
             .place
             .and_then(|i| place_of(s.nav, c, i))
             .or(self.aside);
-        let marches = c.vel.truncate().length() > MARCH_SPEED;
+        let marches = self.marches();
         let (goal, near, arrive) = match place {
             Some(at) if self.aside == Some(at) => (at, 12.0, 6.0),
             Some(at) if marches => (at, SETS_OUT, 24.0),
@@ -545,7 +575,7 @@ impl Companion {
         if self.beside {
             self.looks = commander.yaw;
             self.fighter
-                .march(s, (abreast(c.vel.truncate(), off) / own).extend(0.0))
+                .march(s, (abreast(self.lead, off) / own).extend(0.0))
         } else if self.going {
             self.looks = commander.yaw;
             let speed = c.vel.truncate().length() + (far - arrive) * CATCH_UP;
@@ -556,7 +586,7 @@ impl Companion {
             self.fighter.sit(s)
         } else {
             let turned = (commander.yaw - self.looks + 180.0).rem_euclid(360.0) - 180.0;
-            if turned.abs() > GLANCE_DEG {
+            if turned.abs() > GLANCE_DEG && self.he_stands(s) {
                 self.looks = commander.yaw;
             }
             self.fighter.stand(s, self.looks)
@@ -570,6 +600,7 @@ impl Companion {
 
     /// One frame.
     pub fn think(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Input {
+        self.fighter.courtesy.to = squad.commander.map(|c| c.id);
         let me = s.pos();
         let party = s.party;
         let my_id = s.id;
@@ -1124,7 +1155,16 @@ mod tests {
         // There and back the places round him change sides, and a follower turns to its new
         // one and back with him.)
         type Lead = fn(f32) -> (f32, f32);
-        let walks: [(&str, u32, Lead); 7] = [
+        let walks: [(&str, u32, Lead); 8] = [
+            // (As somebody looks about a room: half a second this way, half a second that.)
+            ("about in a room", 6, |s| match s % 4.6 {
+                t if t < 0.75 => (180.0, 1.0),
+                t if t < 1.45 => (90.0, 1.0),
+                t if t < 2.0 => (0.0, 1.0),
+                t if t < 2.4 => (270.0, 0.0),
+                t if t < 3.0 => (270.0, 1.0),
+                _ => (270.0, 0.0),
+            }),
             ("round corners", 2, |s| {
                 ((s / 2.0) as u32 as f32 * 90.0 % 360.0, 1.0)
             }),
