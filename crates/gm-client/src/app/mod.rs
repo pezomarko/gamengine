@@ -88,6 +88,7 @@ mod backdrop;
 mod doll;
 mod faces;
 mod facing;
+mod first_person;
 mod frame;
 mod hud_view;
 mod input;
@@ -191,7 +192,7 @@ struct View {
     tilt_to: Option<f32>,
     /// The other bodies that stand before the own one, and how much of each is drawn.
     thinned: HashMap<u32, f32>,
-    /// The scope's zoom this frame (1 without one): the field of view is divided by it
+    /// The zoom of a scope or a closer look (1 without): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,
     bench_yaw0: f32,
@@ -255,6 +256,8 @@ struct Scene {
     /// The party's other members: `None` when no body of that name is here, else the
     /// health the wire carries for it, when it does.
     party_view: Vec<(String, Option<Option<u16>>)>,
+    /// The body under the sight is out of the reach of what the hand shoots.
+    falls_short: bool,
     /// The script's aim (`--script fight`): the nearest living enemy as of the last frame,
     /// its id, position and velocity, and when it was seen.
     script_target: Option<(u32, Vec3, Vec3, Instant)>,

@@ -778,10 +778,10 @@ fn the_cards_say_what_this_body_s_keys_do() {
         let hand = MANIFEST.with(|m| Arrival::of(&pack(), body, Mode::Fps, Looks(Some(m))).hand);
         let holds = format!("{}, second move, knife", crate::words::item_name(&hand));
         assert!(run.says(&holds), "{holds}: {:?}", run.said());
-        // Only the musket has a scope for the right button.
+        // Only the musket has a scope for the right button; the others have a closer look.
         let scope = run.says("Shoot, scope");
         assert_eq!(scope, hand == "musket", "{}: {:?}", body.key, run.said());
-        let shoot = run.said().iter().any(|t| t == "Shoot");
+        let shoot = run.said().iter().any(|t| t == "Shoot, look closer");
         assert_eq!(shoot, !scope, "{}", body.key);
         run.click("#create.back");
     }
