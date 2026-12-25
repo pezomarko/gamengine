@@ -3,6 +3,8 @@
 //! on the native device, the browser's own nodes in the browser.
 
 pub mod air;
+#[cfg(target_arch = "wasm32")]
+pub mod air_web;
 pub mod cues;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod device;

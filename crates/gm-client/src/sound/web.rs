@@ -76,6 +76,8 @@ pub struct Audio {
     /// Cues the graph took, and how many took a chain from a sound still playing.
     started: u32,
     stolen: u32,
+    /// The air's voices (SOUND.md 3.3: `air_web.rs`).
+    air: super::air_web::Voices,
     /// The context, made by the handler of the first click or key on the page: the
     /// gesture a browser wants before it plays, and some browsers (Safari) want the
     /// context made or resumed on the gesture's own call stack, not at the next frame.
@@ -85,7 +87,7 @@ pub struct Audio {
 /// Move a parameter from where it is now to `value` over `secs` (0: at once). A ramp
 /// runs from the parameter's previous event, which may be long past: so the present
 /// value is set first, as the anchor, and what was scheduled after now is cancelled.
-fn move_param(p: &AudioParam, now: f64, value: f32, secs: f64) {
+pub(super) fn move_param(p: &AudioParam, now: f64, value: f32, secs: f64) {
     let _ = p.cancel_scheduled_values(now);
     let _ = p.set_value_at_time(p.value(), now);
     if secs > 0.0 {
@@ -146,6 +148,7 @@ impl Audio {
             scratch: vec![0.0; 1024],
             started: 0,
             stolen: 0,
+            air: Default::default(),
             context,
         }
     }
@@ -157,9 +160,10 @@ impl Audio {
             let context = self.context.try_borrow().ok().and_then(|c| c.clone());
             let Some(context) = context else { return };
             self.graph = self.build(context);
-            if self.graph.is_some() {
-                // The patches are the browser's buffers now.
+            if let Some(g) = &self.graph {
+                // The patches are the browser's buffers now; the air told before plays.
                 self.patches = Arc::new(Vec::new());
+                self.air.build((&g.context, &g.master, &g.buffers));
             }
         }
         let Some(g) = &self.graph else { return };
@@ -238,10 +242,14 @@ impl Audio {
                 }
                 true
             }
-            // (The browser's air voices are the next package's commit: until then a browser
-            // plays the air's one-shots and not its loops.)
-            Command::Air(_) => true,
+            Command::Air(t) => {
+                let g = self.graph.as_ref();
+                self.air
+                    .told(t, g.map(|g| (&g.context, &g.master, &g.buffers[..])));
+                true
+            }
             Command::Quiet => {
+                self.air.quiet();
                 if let Some(g) = &mut self.graph {
                     for chain in g.chains.iter_mut() {
                         if let Some(s) = chain.source.take() {

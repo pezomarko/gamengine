@@ -614,8 +614,15 @@ firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers wh
 its source was, so that an older source's late `ended` cannot free the chain under a
 newer one. No free chain: the quietest is **stolen** (its source stopped). A `Stop` ramps
 the chain whose source plays that voice to nothing over 8 ms (`move_param`) and stops the
-source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
-sources that loop, through a gain of their own into the master, faded over a second;
+source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). The air's
+one-shots are cues into the same chains, started only while eight are free (3.3). An **air
+voice** (since 2026-12-25, in place of v1's two looping sources; `air_web.rs`) is a source
+that loops, into a gain, into a panner, into the master: the pair of ears it is told is one
+gain, `hypot(left, right)`, and one pan, `(4 / pi) atan2(right, left) - 1` (exact for one
+voice), each moved over the native voice's 0.1 s line with `move_param`, the pitch its
+`playbackRate` ramped the same way, its phase the offset it is started at; a voice told
+another loop lets its nodes go out over the line and makes new ones; told before the graph
+exists, a voice plays when it is made. The voices given out are the frame's, as natively;
 nothing of the mixer of 4 is compiled into the browser build. The music (since 2026-12-25,
 MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
 sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
