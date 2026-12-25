@@ -403,15 +403,16 @@ EOF
     fail "the run by real input did not reach its end"
   fi
 
-  # 5. No hub named anywhere: the client says so, and the offline walk is one click away.
+  # 5. No hub named anywhere: the client says so, and the offline walk is one click away,
+  #    says what it is and has its way back.
   if [[ -e "$ROOT/client.toml" ]]; then
     echo "note: this build ships a client.toml (a hub of its own): the screen for no hub was not run"
   else
     : > "$tmp/nohub.toml"
-    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
+    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nexpect #notice.teach says "You are offline"\nkey Escape\nwait screen menu\nclick #menu.title\nwait screen title\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
     if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "$ROOT/target/release/gm-client" --software \
          --settings "$tmp/nohub.toml" --ui-script "$tmp/nohub.ui") > "$tmp/nohub.log" 2>&1; then
-      ok "with no hub named: the screen that says so, the offline walk, the menu, Quit"
+      ok "with no hub named: the screen that says so, the offline walk with its sentence, the menu, back to the title, Quit"
     else
       show "$tmp/nohub.log"; fail "the client with no hub named did not end well"
     fi

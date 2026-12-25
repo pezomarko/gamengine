@@ -51,7 +51,7 @@ browser, from the page's `config.json` (WEB.md 5).
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
 | `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS`, `--land-cell PIXELS` and `--land-trees MODEL,CROWN[,HEIGHTS]` are for measuring; a land's pieces, water and trees are drawn (WORLD.md 8), `--no-scenery` leaves the trees out with the props; headless, the body falls from its start until it stands |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
-| no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
+| no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit**. No other first page offers the walk (2026-12-25: a page that had a hub did, and a visitor stood in a dark room without a word). The walk says what it is for as long as it lasts, where a lesson stands in the game (`ui.offline.walk`, `notice::walk`), and its menu has **Back to the title** (`menu.title`); a run of a command line's or a script's has neither |
 
 The window opens at once in every case, and what is behind the screens while no zone is
 played is the **backdrop** (`app/backdrop.rs`, 2026-12-24). A person's screens (the login, or
@@ -86,7 +86,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `mod.rs` | `App` and its parts by concern (`View`, `Offline`, `Scene`, `World`, `Screens`, `Pointer`, `Session`, `Clock`, `Prefs`; `Web` in a browser), the constants, the winit handler |
 | `start.rs` | `run` (the settings, the hub, what the client starts with, the run's end) and `run_web` (the page's options) |
 | `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the present, the clock, the title, the run's end |
-| `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
+| `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn and their sway (`DollSpin`), what the selector's and the equipment window's hold and wear |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the re-aim, the facings, the script's fight (the third person's eye is `src/camera.rs`, MODES.md 14) |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
@@ -401,14 +401,15 @@ notice the page shows is the same sentence of the same table.
 2026-10-09, `showcase.rs`) is what creation's first step and the characters share: a body
 in the middle of the frame, in the open over the scene (the paperdoll of LOOK.md 5,
 `paperdoll_open`: the body as the zone draws it, idle, facing the viewer at three quarters
-and turning slowly until it is dragged, with a word about dragging on a plate at its feet
-until somebody has); left of it **a card on paper** that says who it is; right of it **a
-panel on wood** that says what it is made of; **a strip at the top** on a plate that says
-where one is; **a strip at the bottom** on a plate with the row of faces to pick from and
-the button that leads on. The card and the panel are as tall as what they say, measured by
-a dry run before they are drawn, and say as much as the frame has room for: second lines
-are the first to go (`stage::most_that_fits`), so a 640 by 360-dot frame holds every body.
-Every word stands on a plate, a panel or paper: none on the scene.
+and swaying a little until it is dragged, its back never shown before (2026-12-25), with a
+word about dragging on a plate at its feet until somebody has); left of it **a card on
+paper** that says who it is; right of it **a panel on wood** that says what it is made of;
+**a strip at the top** on a plate that says where one is; **a strip at the bottom** on a
+plate with the row of faces to pick from and the button that leads on. The card and the
+panel are as tall as what they say, measured by a dry run before they are drawn, and say
+as much as the frame has room for: second lines are the first to go
+(`stage::most_that_fits`), so a 640 by 360-dot frame holds every body. Every word stands
+on a plate, a panel or paper: none on the scene.
 
 **The characters** (`front/roster.rs`; the screen is `characters`). The one picked stands on
 the stage with the model and the things the hub's list names (HUB.md 3.9).
@@ -1553,7 +1554,7 @@ functions are empty there, compiled and checked all the same.
    **By real input** (`xdotool`): the email is filled in from the settings, the password
    is pasted from the clipboard with Ctrl+V, Enter logs in, a click plays, Escape opens the
    menu, a click on Quit ends the program. Then a client with no hub named anywhere: the
-   screen that says so, the offline walk, the menu, Quit.
+   screen that says so, the offline walk with its sentence, the menu, back to the title, Quit.
 3. **`--browser`**: both builds in headless Chromium: the page's form filled by the
    browser's own input events (a click into the field, text, Tab, text, Enter), then the
    canvas screens by UI script: a character, the town, chat both ways with a bot, the
