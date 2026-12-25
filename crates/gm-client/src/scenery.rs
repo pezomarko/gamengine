@@ -7,10 +7,13 @@
 //!
 //! A prop is never waited for: one whose model has not arrived, or which the pack lacks,
 //! is not drawn, and the lack is logged once.
+//!
+//! The fixtures' models (a chest, its lid, a door's leaf, a key: CONTENT.md 14.8) are drawn
+//! here too, each frame where whoever moves them says ([`Scenery::thing`]).
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Affine3A, Mat4, Vec3, Vec4};
 use gm_bsp::{Bsp, When};
 use gm_core::trace::{Contents, Hull};
 use gm_model::Model;
@@ -21,6 +24,18 @@ use crate::render::{DEPTH_FORMAT, GLOBALS_WGSL, Gpu, eye_of};
 
 /// The pack's scenery under the content bundle's directory.
 pub const DIR: &str = "world/scenery";
+/// And its fixtures' models: a key that begins so is a file there.
+const FIXTURES: &str = "fixtures/";
+
+/// The file of a model under the bundle's directory, without its ending.
+fn path_of(key: &str) -> String {
+    if key.starts_with(FIXTURES) {
+        format!("world/{key}")
+    } else {
+        format!("{DIR}/{key}")
+    }
+}
+
 /// The lightmap is stored at half brightness (`Renderer::lightmap_scale`).
 const LIGHT_SCALE: f32 = 2.0;
 /// A prop is no brighter than a body may be (avatars.rs `MAX_LIGHT`). It has no floor: a
@@ -162,6 +177,38 @@ pub struct Extra {
     pub yaw: f32,
     pub scale: f32,
     pub dye: Option<[f32; 3]>,
+}
+
+/// A fixture's model where it is this frame (`Scenery::thing`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Thing {
+    /// Index among the things' keys.
+    model: usize,
+    at: Affine3A,
+    light: [f32; 3],
+}
+
+impl Thing {
+    fn instance(&self, shape: &Shape) -> Instance {
+        let m = Mat4::from(self.at) * Mat4::from_scale(Vec3::from(shape.scale));
+        let [r, g, b] = self.light;
+        Instance {
+            rows: [m.row(0).into(), m.row(1).into(), m.row(2).into()],
+            light: [r, g, b, 1.0],
+            dye: [0.0; 4],
+        }
+    }
+
+    /// Whether any of it is in the view of `viewer`, and near enough to be drawn.
+    fn seen_by(&self, shape: &Shape, viewer: &Viewer) -> bool {
+        let centre = self.at.transform_point3(shape.centre);
+        let m = self.at.matrix3;
+        let scale = [m.x_axis, m.y_axis, m.z_axis].map(|a| a.length());
+        let radius = shape.radius * scale.into_iter().fold(0.0, f32::max);
+        // How a door or a chest stands is read from across a room, whatever draws it.
+        centre.distance(viewer.eye) - radius <= viewer.reach.far
+            && (viewer.planes.iter()).all(|pl| pl.truncate().dot(centre) + pl.w >= -radius)
+    }
 }
 
 /// The models a map with a market draws without placing them: a stall is opened by its
@@ -477,6 +524,10 @@ pub struct Scenery {
     slots: HashMap<String, Slot>,
     /// The keys of the map being drawn, in order; `Placed::model` indexes this.
     keys: Vec<String>,
+    /// The fixtures' models ever asked for, and where they are this frame. (A `Range` of
+    /// them counts on from the map's keys.)
+    thing_keys: Vec<String>,
+    things: Vec<Thing>,
     placed: Vec<Placed>,
     sight: Sight,
     instances: wgpu::Buffer,
@@ -627,6 +678,8 @@ impl Scenery {
             }),
             slots: HashMap::new(),
             keys: Vec::new(),
+            thing_keys: Vec::new(),
+            things: Vec::new(),
             placed: Vec::new(),
             sight: Sight::none(),
             instances: instance_buffer(device, capacity),
@@ -726,13 +779,14 @@ impl Scenery {
         let etc = gpu.wanted == TextureFormat::Etc2Srgb;
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let dir = std::path::Path::new(&self.base).join(DIR);
+            let file = std::path::Path::new(&self.base).join(path_of(key));
+            let read = |ending| std::fs::read(file.with_extension(ending)).ok();
             // The ETC2 variant where the GPU samples it and the pack has one (a cutout
             // has none: its BC1 file is decoded).
             let bytes = etc
-                .then(|| format!("{key}.etc.gmm"))
-                .and_then(|f| std::fs::read(dir.join(f)).ok())
-                .or_else(|| std::fs::read(dir.join(format!("{key}.gmm"))).ok());
+                .then(|| read("etc.gmm"))
+                .flatten()
+                .or_else(|| read("gmm"));
             self.arrived(gpu, key, bytes.as_deref());
         }
         #[cfg(target_arch = "wasm32")]
@@ -745,12 +799,8 @@ impl Scenery {
 
     #[cfg(target_arch = "wasm32")]
     fn fetch(&self, key: &str, etc: bool) {
-        let file = if etc {
-            format!("{key}.etc.gmm")
-        } else {
-            format!("{key}.gmm")
-        };
-        let url = format!("{}/{DIR}/{file}", self.base);
+        let ending = if etc { "etc.gmm" } else { "gmm" };
+        let url = format!("{}/{}.{ending}", self.base, path_of(key));
         let (inbox, key) = (self.inbox.clone(), key.to_string());
         wasm_bindgen_futures::spawn_local(async move {
             let bytes = crate::web::fetch_bytes(&url).await.unwrap_or_else(|e| {
@@ -776,7 +826,7 @@ impl Scenery {
                 Slot::Missing
             }
             None => {
-                log::warn!("scenery `{key}`: not in the pack ({}/{DIR})", self.base);
+                log::warn!("scenery `{key}`: not in the pack ({})", self.base);
                 Slot::Missing
             }
         };
@@ -851,6 +901,78 @@ impl Scenery {
         }
     }
 
+    /// The fixtures' models `keys` are on the GPU, or on their way, from here on.
+    pub fn want<'k>(&mut self, gpu: &Gpu, keys: impl IntoIterator<Item = &'k str>) {
+        for key in keys {
+            self.thing_model(gpu, key);
+        }
+    }
+
+    /// A fixture's model by its key in `assets/fixtures/models.toml`, asked for the first
+    /// time it is named.
+    fn thing_model(&mut self, gpu: &Gpu, key: &str) -> usize {
+        let named = |k: &String| k.strip_prefix(FIXTURES) == Some(key);
+        if let Some(i) = self.thing_keys.iter().position(named) {
+            return i;
+        }
+        let key = format!("{FIXTURES}{key}");
+        self.ask(gpu, &key);
+        self.thing_keys.push(key);
+        self.thing_keys.len() - 1
+    }
+
+    /// The fixture's model `key` stands at `at` in this frame, in the light `light`: any
+    /// matrix, in the map's units. `false` while its file is not here, or if the pack has
+    /// none: whoever asked draws what it has in its place.
+    pub fn thing(&mut self, gpu: &Gpu, key: &str, at: Affine3A, light: [f32; 3]) -> bool {
+        let model = self.thing_model(gpu, key);
+        self.things.push(Thing { model, at, light });
+        matches!(
+            self.slots.get(&self.thing_keys[model]),
+            Some(Slot::Ready(..))
+        )
+    }
+
+    /// A new frame: nothing of the last one's things stands.
+    pub fn clear_things(&mut self) {
+        self.things.clear();
+    }
+
+    /// The things of this frame that `viewer` sees, after what is staged: a draw a model.
+    fn stage_things(&mut self, viewer: &Viewer) {
+        self.things.sort_by_key(|t| t.model);
+        for t in &self.things {
+            let Some(Slot::Ready(_, shape)) = self.slots.get(&self.thing_keys[t.model]) else {
+                continue;
+            };
+            if !t.seen_by(shape, viewer) {
+                continue;
+            }
+            let model = self.keys.len() + t.model;
+            match self.ranges.last_mut() {
+                Some(r) if r.model == model => r.count += 1,
+                _ => self.ranges.push(Range {
+                    model,
+                    first: self.staging.len() as u32,
+                    count: 1,
+                }),
+            }
+            self.staging.push(t.instance(shape));
+        }
+    }
+
+    /// The model a range is of.
+    fn model_of(&self, r: &Range) -> Option<(&GpuModel, &Shape)> {
+        let key = match r.model.checked_sub(self.keys.len()) {
+            Some(thing) => self.thing_keys.get(thing),
+            None => self.keys.get(r.model),
+        };
+        match self.slots.get(key?) {
+            Some(Slot::Ready(m, shape)) => Some((m, shape)),
+            _ => None,
+        }
+    }
+
     /// What this frame draws, seen through `view_proj`, written to the instance buffer.
     pub fn prepare(&mut self, gpu: &Gpu, view_proj: Mat4) {
         #[cfg(target_arch = "wasm32")]
@@ -863,7 +985,7 @@ impl Scenery {
                 .count(),
             ..Drawn::default()
         };
-        if self.placed.is_empty() && self.extras.is_empty() {
+        if self.placed.is_empty() && self.extras.is_empty() && self.things.is_empty() {
             self.ranges.clear();
             return;
         }
@@ -906,8 +1028,10 @@ impl Scenery {
             first: r.first + first,
             ..r
         }));
-        for r in &self.ranges {
-            let triangles = shapes[r.model].map_or(0, |s| s.triangles) as usize;
+        self.stage_things(&viewer);
+        for i in 0..self.ranges.len() {
+            let r = self.ranges[i];
+            let triangles = self.model_of(&r).map_or(0, |(_, s)| s.triangles) as usize;
             self.drawn.instances += r.count as usize;
             self.drawn.triangles += triangles * r.count as usize;
         }
@@ -928,7 +1052,7 @@ impl Scenery {
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, globals: &wgpu::BindGroup) {
         let mut two_sided = None;
         for r in &self.ranges {
-            let Some(Slot::Ready(m, _)) = self.slots.get(&self.keys[r.model]) else {
+            let Some((m, _)) = self.model_of(r) else {
                 continue;
             };
             if two_sided != Some(m.two_sided) {
@@ -1311,6 +1435,48 @@ mod tests {
         };
         assert_eq!(p.instance(&BALL).light, [0.5, 0.4, 0.3, 1.0]);
         assert_eq!(p.instance(&tree).light, [0.9, 0.8, 0.7, 1.0]);
+    }
+
+    #[test]
+    fn a_thing_stands_as_a_prop_of_the_same_place_and_is_seen_as_one() {
+        let at = Vec3::new(40.0, 8.0, 3.0);
+        let p = Placed {
+            at,
+            yaw: 30.0,
+            scale: 1.5,
+            ..prop(0, 0.0)
+        };
+        let turn = glam::Quat::from_rotation_z(30f32.to_radians());
+        let t = Thing {
+            model: 0,
+            at: Affine3A::from_scale_rotation_translation(Vec3::splat(1.5), turn, at),
+            light: p.light,
+        };
+        let (a, b) = (p.instance(&BALL), t.instance(&BALL));
+        for (row, own) in a.rows.iter().flatten().zip(b.rows.iter().flatten()) {
+            assert!((row - own).abs() < 1e-3, "{a:?} {b:?}");
+        }
+        assert_eq!((a.light, a.dye), (b.light, b.dye));
+        let (eye, planes) = view();
+        // (From across a room on a processor too, where a prop of its size is left out.)
+        let viewer = Viewer {
+            eye,
+            planes,
+            reach: Reach::CPU,
+        };
+        assert!(t.seen_by(&BALL, &viewer));
+        let moved = |x: f32| Thing {
+            at: Affine3A::from_translation(Vec3::new(x, 0.0, 0.0)),
+            ..t
+        };
+        assert!(moved(1000.0).seen_by(&BALL, &viewer));
+        assert!(!moved(-600.0).seen_by(&BALL, &viewer), "behind the eye");
+    }
+
+    #[test]
+    fn a_fixture_s_model_is_a_file_of_the_fixtures() {
+        assert_eq!(path_of("barrel"), "world/scenery/barrel");
+        assert_eq!(path_of("fixtures/key_brass"), "world/fixtures/key_brass");
     }
 
     #[test]
