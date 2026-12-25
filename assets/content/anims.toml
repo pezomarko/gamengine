@@ -855,6 +855,27 @@ pose = [
 ]
 point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
 
+# Purify: both hands brought together before her chest, the wand's tip to the book's far edge;
+# at the strike both arms swept out and down, the wash leaving her.
+[[clip]]
+key = "purify_wash"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.07]
+mirror = true
+strike = 0.2667
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.0667, upper_arm_l = "rz(54.7) ry(-24) rx(-134.1)", forearm_l = "rz(-43.6) ry(61.3) rx(-47.1)", hand_l = "rz(-28.7) ry(26.6) rx(-77.8)", upper_arm_r = "rz(-46.9) ry(8.1) rx(79.5)", forearm_r = "rz(10) ry(5.5) rx(8.5)", hand_r = "rz(45.8) ry(-3.8) rx(7.6)" },
+    { at = 0.10, upper_arm_l = "rz(41) ry(-25) rx(-139.8)", forearm_l = "rz(-22.9) ry(50.8) rx(-27.9)", hand_l = "rz(-18.4) ry(9.7) rx(-61.8)" },
+    { at = 0.1333, upper_arm_l = "rz(38.2) ry(-15.3) rx(-142.5)", forearm_l = "rz(-22.1) ry(38.5) rx(-32.9)", hand_l = "rz(-8.4) ry(-10.1) rx(-61.2)", upper_arm_r = "rz(-7.2) ry(9.1) rx(28.3)", forearm_r = "rz(33.5) ry(-9.3) rx(24)", hand_r = "rz(43.2) ry(-6.3) rx(42.3)" },
+    { at = 0.1667, upper_arm_l = "rz(40.5) ry(-19.5) rx(-139.6)", forearm_l = "rz(-16.9) ry(32.7) rx(-27.5)", hand_l = "rz(-4.4) ry(-15.3) rx(-59.8)", upper_arm_r = "rz(-12.7) ry(5.7) rx(30.4)", forearm_r = "rz(30.4) ry(-4.2) rx(21.6)", hand_r = "rz(29.7) ry(-9.4) rx(42.9)" },
+    { at = 0.20, upper_arm_l = "rz(47.2) ry(-21.9) rx(-136.4)", forearm_l = "rz(-10.4) ry(21.5) rx(-12.8)", hand_l = "rz(0.7) ry(-24.5) rx(-58.8)", upper_arm_r = "rz(-23) ry(1) rx(30.2)", forearm_r = "rz(27.6) ry(13.2) rx(25.4)", hand_r = "rz(-5.7) ry(-22.6) rx(55.4)" },
+    { at = 0.2333, upper_arm_r = "rz(-31.8) ry(-4) rx(32.1)", forearm_r = "rz(17) ry(20.5) rx(27.2)", hand_r = "rz(-40.9) ry(-20.5) rx(67.9)" },
+    { at = 0.2667, upper_arm_l = "rz(54.7) ry(-40.4) rx(-127)", forearm_l = "rz(-1.6) ry(1.4) rx(-9.3)", hand_l = "rz(5.7) ry(-40.8) rx(-42)", upper_arm_r = "rz(-46) ry(-16.2) rx(34.7)", forearm_r = "rz(15.8) ry(25.2) rx(33.1)", hand_r = "rz(-58.3) ry(-13.5) rx(67.9)" },
+    { at = 0.4667, upper_arm_l = "rz(67.4) ry(-27.7) rx(-131.2)", forearm_l = "rz(-2.7) ry(5.6) rx(-21.1)", hand_l = "rz(1.2) ry(-30.5) rx(-26.1)", upper_arm_r = "rz(-42.8) ry(-1.4) rx(47.9)", forearm_r = "rz(8.3) ry(-17.8) rx(22.9)", hand_r = "rz(-57.8) ry(-16.6) rx(64.4)" },
+    { at = 0.70, upper_arm_l = "rz(22.4) ry(-27.6) rx(-101.9)", forearm_l = "rz(-33.1) ry(55.2) rx(-20)", hand_l = "rz(-3) ry(32) rx(-19.9)", upper_arm_r = "rz(-57) ry(31.7) rx(79.6)", forearm_r = "rz(29.4) ry(-11.2) rx(6)", hand_r = "rz(43.9) ry(-3.4) rx(7.6)" },
+]
+
 # ---- the end of the Elder's kit ----
 
 # The shield arm's guard, standing.
@@ -1379,6 +1400,11 @@ clip = "idle_focus"
 state = "cast"
 ability = "mend"
 clip = "mend_lift"
+
+[[play]]
+state = "cast"
+ability = "purify"
+clip = "purify_wash"
 
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
