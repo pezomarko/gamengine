@@ -307,6 +307,15 @@ impl App {
             let camera = self.online_frame(frame_dt, event_loop)?;
             if self.in_zone() {
                 crate::marks::mark("in_zone");
+            } else {
+                // A join's frames are the sound's too (`hear` has not run): the welcome's
+                // piece begins behind the screens, and a browser's conductor runs on (review
+                // RA4's M1).
+                let here = crate::sound::Listener {
+                    pos: Vec3::ZERO,
+                    yaw: 0.0,
+                };
+                self.sound.end_frame(frame_dt, here);
             }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {

@@ -193,6 +193,9 @@ impl Graph {
 
     fn run(&mut self) {
         let until = ((self.context.current_time() + MARGIN) * self.rate) as i64;
+        // What should have begun before the audio clock's present is over (a page that slept,
+        // a frame that came late): not started all at once now (review RA4's M1).
+        self.conductor.late_before = until - (MARGIN * self.rate) as i64;
         // (A page that slept: its blocks are read from where the clock is, not caught up.)
         if until - self.conductor.pos > 64 * BLOCK as i64 {
             let gap = until - self.conductor.pos;
@@ -241,8 +244,11 @@ impl Graph {
             self.last[bus] = b;
             self.moving[bus] = a != b;
         }
-        while let Some(w) = self.conductor.waits.pop_due(end - 1) {
-            self.voice(w, pos);
+        while let Some(mut w) = self.conductor.waits.pop_due(end - 1) {
+            // (One that waited through a sleep: over, or held on from here.)
+            if self.conductor.in_time(&mut w.spec) {
+                self.voice(w, pos);
+            }
         }
         self.conductor.end_block();
     }

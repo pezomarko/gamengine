@@ -803,3 +803,155 @@ fn ra4_f_the_title_plays_again_after_a_join_that_failed() {
         "the front screens are silent after a join that failed"
     );
 }
+
+/// What `Graph::block` of `music_web.rs` (206 to 248) does with the conductor, without the
+/// nodes: the voices it starts in this block, each by the audio clock at `spec.start.max(pos)`
+/// (`Graph::voice`, 271, and `start_with_when`, 343): its nominal start and the sample it is
+/// started at.
+fn web_block(c: &mut Conductor) -> Vec<(i64, i64)> {
+    let (pos, end) = (c.pos, c.pos + BLOCK as i64);
+    let _ = c.step();
+    let mut started = Vec::new();
+    while let Some(mut w) = c.waits.pop_due(end - 1) {
+        if c.in_time(&mut w.spec) {
+            started.push((w.spec.start, w.spec.start.max(pos)));
+        }
+    }
+    c.end_block();
+    started
+}
+
+/// `Graph::run` (194 to 204) at the audio clock's sample `clock`: a frame of the page.
+fn web_frame(c: &mut Conductor, clock: i64) -> Vec<(i64, i64)> {
+    let until = clock + (0.1 * f64::from(c.rate)) as i64;
+    // (As `Graph::run` with the cure: what is over is not started.)
+    c.late_before = until - (0.1 * f64::from(c.rate)) as i64;
+    if until - c.pos > 64 * BLOCK as i64 {
+        let gap = until - c.pos;
+        c.pos += gap / BLOCK as i64 * BLOCK as i64;
+    }
+    let mut started = Vec::new();
+    while c.pos < until {
+        started.extend(web_block(c));
+    }
+    started
+}
+
+/// `WebMusic::apply` (75 to 85).
+fn web_apply(c: &mut Conductor, o: Order) {
+    c.now = c.pos;
+    c.apply(o);
+}
+
+/// RA4-D. MUSIC.md 3.1, 7.1, 15.1 in a browser: the conductor runs on the frame. When no
+/// frame comes for a while (the tab in the background: no frames, the audio clock runs on;
+/// the join of a zone, when `online_frame` returns before `hear` and nothing calls
+/// `Sound::end_frame`; a slow frame), `Graph::run` moves the conductor's clock on, but the
+/// readers stand where they stood: the next block reads every note of the gap, the queue
+/// keeps the first 64 of them, and every one is started at once at the frame's sample.
+#[test]
+fn ra4_d_in_a_browser_the_notes_of_a_sleep_all_start_at_once() {
+    let rate = 48_000u32;
+    let fresh = || {
+        let mut c = Conductor::new(rate);
+        web_apply(&mut c, Order::Set(SetRef(set())));
+        web_apply(&mut c, Order::Gain(0.49));
+        c
+    };
+    let frame = i64::from(rate) / 60;
+    let late = |v: &[(i64, i64)]| v.iter().filter(|(nominal, at)| at > nominal).count();
+    let most_at_once = |v: &[(i64, i64)]| {
+        v.iter()
+            .map(|(_, at)| v.iter().filter(|(_, b)| b == at).count())
+            .max()
+            .unwrap_or(0)
+    };
+
+    // The tab in the background for thirty seconds, a minute into the valley.
+    let mut c = fresh();
+    web_apply(&mut c, valley());
+    web_apply(&mut c, Order::Holy(true));
+    let mut clock = 0;
+    let mut before = Vec::new();
+    while clock < 60 * i64::from(rate) {
+        before.extend(web_frame(&mut c, clock));
+        clock += frame;
+    }
+    let dropped_before = c.waits.dropped;
+    clock += 30 * i64::from(rate);
+    let woke = web_frame(&mut c, clock);
+    println!(
+        "RA4-D: a minute of frames at 60 a second: {} voices, {} late, at most {} on one sample, {} dropped. The frame after 30 s in the background: {} voices started, {} of them late (by up to {:.1} s), {} on one sample, {} more found the queue full",
+        before.len(),
+        late(&before),
+        most_at_once(&before),
+        dropped_before,
+        woke.len(),
+        late(&woke),
+        woke.iter().map(|(n, at)| at - n).max().unwrap_or(0) as f64 / f64::from(rate),
+        most_at_once(&woke),
+        c.waits.dropped - dropped_before
+    );
+
+    // The join of a zone: the title plays; no frame's sound for four seconds while the zone
+    // is joined (the welcome comes in them and names the town); then the body stands there.
+    let mut c = fresh();
+    web_apply(
+        &mut c,
+        Order::Place {
+            piece: Some(n("title")),
+            round: None,
+        },
+    );
+    let mut clock = 0;
+    while clock < 10 * i64::from(rate) {
+        let _ = web_frame(&mut c, clock);
+        clock += frame;
+    }
+    let _ = std::iter::from_fn(|| c.log.take()).count();
+    web_apply(&mut c, valley()); // the welcome's `Music::zone`, as the join begins
+    let began = std::iter::from_fn(|| c.log.take())
+        .find_map(|(at, s)| (s == Said::Began(n("valley"))).then_some(at))
+        .unwrap();
+    clock += 4 * i64::from(rate);
+    let joined = web_frame(&mut c, clock);
+    println!(
+        "RA4-D: the first frame in the zone after a join of 4 s: the valley's first tick was {:.2} s before the frame's sample; {} voices started, {} of them on one sample, the latest by {:.2} s",
+        (clock - began) as f64 / f64::from(rate),
+        joined.len(),
+        most_at_once(&joined),
+        joined.iter().map(|(n, at)| at - n).max().unwrap_or(0) as f64 / f64::from(rate)
+    );
+
+    // One slow frame of 0.4 s, a minute into the valley.
+    let mut c = fresh();
+    web_apply(&mut c, valley());
+    web_apply(&mut c, Order::Holy(true));
+    let mut clock = 0;
+    while clock < 60 * i64::from(rate) {
+        let _ = web_frame(&mut c, clock);
+        clock += frame;
+    }
+    clock += (0.4 * f64::from(rate)) as i64;
+    let slow = web_frame(&mut c, clock);
+    println!(
+        "RA4-D: the frame after one slow frame of 0.4 s: {} voices, {} of them asked to start before the audio clock's present (the browser starts those at once), the latest by {:.0} ms",
+        slow.len(),
+        slow.iter().filter(|(_, at)| *at < clock).count(),
+        slow.iter()
+            .map(|(_, at)| clock - at)
+            .max()
+            .unwrap_or(0)
+            .max(0) as f64
+            * 1000.0
+            / f64::from(rate)
+    );
+    assert!(
+        most_at_once(&woke) <= 8 && late(&woke) == 0,
+        "the notes of the sleep start at once"
+    );
+    assert!(
+        most_at_once(&joined) <= 8,
+        "the valley's first bars start at once"
+    );
+}

@@ -14,7 +14,7 @@ use gm_model::music::num::{db, sin_cos};
 use gm_model::music::queue::{Queue as Waits, Waiting};
 use gm_model::music::stream::Stream;
 use gm_model::music::voice::voice_for;
-use gm_model::music::{Layer, StreamKind};
+use gm_model::music::{Kind, Layer, StreamKind};
 
 /// The streams of the first set, in this order (MUSIC.md 11): what a map's `gm_music` and
 /// `gm_danger` name, the rounds and the stings.
@@ -274,6 +274,9 @@ pub struct Heard {
     pub rounds: AtomicU32,
     pub stings: AtomicU32,
     pub dropped: AtomicU32,
+    /// Notes whose time had passed when they were read or came due (a browser's page that
+    /// slept, a frame that came late: review RA4's M1).
+    pub late: AtomicU32,
     pub taken: AtomicU32,
     pub most: AtomicU32,
 }
@@ -285,6 +288,7 @@ pub static HEARD: Heard = Heard {
     rounds: AtomicU32::new(0),
     stings: AtomicU32::new(0),
     dropped: AtomicU32::new(0),
+    late: AtomicU32::new(0),
     taken: AtomicU32::new(0),
     most: AtomicU32::new(0),
 };
@@ -367,6 +371,11 @@ pub struct Conductor {
     pub block: u64,
     /// The sample an order takes hold at: the next to be rendered.
     pub now: i64,
+    /// A voice that would start before this sample is not started (a browser's page that
+    /// slept or a frame that came late, MUSIC.md 15.6: its notes are over), but a held one
+    /// whose end is to come: it starts here and is held to its end, as the holy layer's
+    /// catch-up does (8.1). Natively nothing is ever before it.
+    pub late_before: i64,
     slots: [Slot; SLOTS],
     /// The slot of the place's piece (or its round alone).
     current: Option<usize>,
@@ -406,6 +415,7 @@ impl Conductor {
             pos: 0,
             block: 0,
             now: 0,
+            late_before: i64::MIN,
             slots: std::array::from_fn(|_| Slot::empty()),
             current: None,
             sting: None,
@@ -870,10 +880,32 @@ impl Conductor {
         if let Some(t) = start_now {
             spec.start = t;
             spec.hold = spec.hold.map(|_| (n.end - t).max(1) as u64);
+        } else if !self.in_time(&mut spec) {
+            return;
         }
         let pan = n.track.pan;
         if !self.waits.push(Waiting { spec, bus, pan }) {
             count(&HEARD.dropped);
+        }
+    }
+
+    /// Whether a voice may still start (`late_before`): one that is over is counted and not
+    /// started; a held one whose end is to come starts at `late_before` and is held to its end.
+    pub fn in_time(&self, spec: &mut gm_model::music::voice::VoiceSpec) -> bool {
+        let t = self.late_before;
+        if spec.start >= t {
+            return true;
+        }
+        match spec.hold {
+            Some(h) if spec.kind == Kind::Held && spec.start + h as i64 > t => {
+                spec.hold = Some((spec.start + h as i64 - t) as u64);
+                spec.start = t;
+                true
+            }
+            _ => {
+                count(&HEARD.late);
+                false
+            }
         }
     }
 
@@ -1453,7 +1485,7 @@ pub fn traced(log: &mut Log, out: &mut impl std::io::Write, frame: (u64, f64), r
 pub fn report() -> String {
     let n = |c: &AtomicU32| c.load(Ordering::Relaxed);
     format!(
-        " music_set={} music_notes={} music_pieces={} music_rounds={} music_stings={} music_dropped={} music_taken={} music_most={}",
+        " music_set={} music_notes={} music_pieces={} music_rounds={} music_stings={} music_dropped={} music_late={} music_taken={} music_most={}",
         if SET.get().is_some() {
             "loaded"
         } else {
@@ -1464,6 +1496,7 @@ pub fn report() -> String {
         n(&HEARD.rounds),
         n(&HEARD.stings),
         n(&HEARD.dropped),
+        n(&HEARD.late),
         n(&HEARD.taken),
         n(&HEARD.most)
     )
