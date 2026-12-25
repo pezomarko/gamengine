@@ -701,6 +701,12 @@ impl App {
                 crate::web::tell_page("fullscreen", "toggle");
                 self.screens.menu = None;
             }
+            MenuAction::PageTitle => {
+                #[cfg(target_arch = "wasm32")]
+                crate::web::tell_page("title", "");
+                self.screens.menu = None;
+                self.screens.title = self.screens.walk.take().and_then(|walk| walk.0);
+            }
         }
         match front {
             Action::None => {}
@@ -1055,7 +1061,10 @@ impl App {
         ui.touch = self.pointer.fingers.seen;
         if let Some(title) = &self.screens.title {
             match crate::menu::title(&mut ui, title) {
-                Some(true) => self.screens.title = None,
+                Some(true) => {
+                    let begun = self.screens.title.take();
+                    self.screens.walk = Some(crate::menu::Walk(begun));
+                }
                 Some(false) => actions.front[1] = Action::Quit,
                 None => {}
             }
@@ -1267,6 +1276,9 @@ impl App {
             idle: self.screens.lessons.idle(),
             here,
         };
+        if self.screens.walk.is_some() && !covered {
+            crate::notice::walk(ui, &at, &frame);
+        }
         let card = self.screens.notices.frame(ui, &at, &frame);
         let asked = card.map(|(card, slot)| {
             let action = self.screens.cards.frame(ui, card, slot, &frame);
@@ -1513,6 +1525,7 @@ impl App {
                         && self.online.as_ref().is_some_and(|o| o.gm),
                     travel: playing && hub.is_some(),
                     leave: returns && self.online.is_some(),
+                    title: self.screens.walk.is_some(),
                     fullscreen: cfg!(not(target_arch = "wasm32")),
                     #[cfg(target_arch = "wasm32")]
                     page_fullscreen: Some(crate::web::fullscreen_on()),
