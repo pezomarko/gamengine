@@ -1163,16 +1163,16 @@ boxes = [
 ]
 
 [pine_c_crown]
-source = ["sn:Pine_4"]
+source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
-place = "the far crown of pine_c: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
-triangles = 72
+place = "the far crown of pine_c: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space, stored at half like its tree; made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
 texture = 64
-bytes = 3683
-etc_bytes = 3655
+bytes = 2583
+etc_bytes = 2402
 cutout = false
-mins = [-55, -56, 0]
-maxs = [43, 59, 226]
+mins = [-64, -60, 0]
+maxs = [42, 53, 231]
 blocks = false
 boxes = []
 
@@ -1204,5 +1204,33 @@ etc_bytes = 0
 cutout = true
 mins = [-43, -46, 0]
 maxs = [43, 46, 27]
+blocks = false
+boxes = []
+
+[pine_a_crown]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the far crown of pine_a: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space (stored at its size, as pine_a is); made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
+texture = 64
+bytes = 2310
+etc_bytes = 2287
+cutout = false
+mins = [-92, -70, 0]
+maxs = [45, 71, 253]
+blocks = false
+boxes = []
+
+[pine_b_crown]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the far crown of pine_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); in its tree's own space (stored at its size, as pine_b is); made, not hulled: three stacked cones fitted to the needles (CONTENT.md 14.6e); opaque, one-sided, no collider (its tree's row has them)"
+triangles = 56
+texture = 64
+bytes = 2460
+etc_bytes = 2309
+cutout = false
+mins = [-78, -72, 0]
+maxs = [51, 67, 236]
 blocks = false
 boxes = []

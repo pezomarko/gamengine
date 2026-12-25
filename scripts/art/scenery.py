@@ -481,6 +481,7 @@ def recipes():
     model('bo_pine', bo_pine(), **blocked)
     model('bo_tree', bo_tree(), **blocked)
     valley_growth(model)
+    valley_things(model)
     # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
     # know which of the tree's atlas is leaves.
     for m in r.values():
@@ -511,6 +512,41 @@ def tree(file, leaves, bark, leaf_hsv, bark_tint=BARK_TINT, bark_hsv=BARK_HSV, l
             kit(file, keep=[leaves], hsv=leaf_hsv, **({'tint': leaf_tint} if leaf_tint else {}))]
 
 
+# A conifer's far crown (2026-12-25, W14): made, not hulled from the leaf points as the broad
+# trees' are, because a hull of directions from the needles' middle rounds a cone into a pear
+# and four lumps stack into blobs (W12b: bulkier than a slim tiered pine, round from 300 m).
+# Three stacked seven-sided cones on a six-sided trunk, as the blocked-out pine is (which read
+# as a conifer at 10, 100 and 600 m, W7), fitted to the pine's needles as its own .glb holds
+# them in its stored space: each tier's foot at a height of the needles' profile, its radius
+# the 90th percentile of their distance from the trunk's line there, its middle theirs; painted
+# flat in the needles' colour with no occlusion, opaque and one-sided: 56 triangles. Tiers:
+# (foot, radius, top, x, y) in metres, Blender's axes; `size` draws the radii in or out and
+# `gain` the paint's light, set as the broad crowns' are (LOOK.md 16.8).
+PINE_CROWNS = {
+    'pine_a': dict(tiers=[(1.8, 2.4, 4.6, -0.1, 0.5), (3.6, 2.15, 6.4, 0.1, 0.85), (5.4, 1.85, 7.9, 0.35, 1.05)],
+                   trunk=0.2, needles=(58, 87, 15), bark=(98, 66, 50), size=0.956, gain=0.951),
+    'pine_b': dict(tiers=[(2.5, 2.1, 5.0, -0.2, 0.3), (4.0, 1.6, 6.4, 0.0, 0.35), (5.4, 1.2, 7.35, 0.0, 0.3)],
+                   trunk=0.13, needles=(55, 88, 12), bark=(108, 72, 56), size=1.083, gain=0.915),
+    'pine_c': dict(tiers=[(2.0, 1.85, 4.6, -0.2, 0.25), (3.6, 1.45, 6.0, 0.0, 0.35), (5.2, 1.1, 7.2, 0.0, 0.3)],
+                   trunk=0.14, needles=(45, 69, 13), bark=(92, 72, 66), size=1.0, gain=1.0),
+}
+CONE_OUTS = ([1.0, 0.88, 0.96, 0.9, 1.0, 0.85, 0.94], [0.93, 1.0, 0.87, 0.97, 0.9, 1.0, 0.9],
+             [1.0, 0.9, 0.95, 0.86, 1.0, 0.92, 0.9])
+CONE_MODEL = dict(texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, fill='near', two_sided=False, island_margin=0.16)
+
+
+def conifer_crown(tiers, trunk, needles, bark, size, gain):
+    green = tuple(c * gain for c in flat(*needles))
+    # The trunk leans from the foot to the lowest tier's middle, its ends level (none dips
+    # under the ground).
+    parts = [hull([ring(trunk, 0.0, 6), ring(trunk * 0.7, tiers[0][0] + 0.3, 6, at=(tiers[0][3], tiers[0][4]))], WHITE,
+                  tint=tuple(c * gain for c in flat(*bark)))]
+    for k, (foot, radius, top, x, y) in enumerate(tiers):
+        parts.append(hull([ring(radius * size, foot, 7, at=(x, y), turn=360 / 14 * (k % 2), out=CONE_OUTS[k])], WHITE,
+                          apex=(x, y, top), tint=green))
+    return parts
+
+
 def valley_growth(model):
     """The valley's seven trees, their far crowns, a flowering bush and a fern."""
     def grown(key, parts, leaves, scale, crown, cards=None, **kw):
@@ -522,6 +558,10 @@ def valley_growth(model):
         # set by what captures of tree and crown at the change measured: the same pixels
         # covered and the same light, front-lit and back-lit, at seven of the tree's heights
         # (LOOK.md 16.8), since the mips keep the leaves' share (2026-12-25).
+        if isinstance(crown, dict):
+            # A conifer's: made (above).
+            model(key + '_crown', conifer_crown(**crown), **CONE_MODEL)
+            return
         size, gain = crown
         model(key + '_crown', [], crown=dict(tree=key, lumps=4, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
                                              size=size, gain=gain),
@@ -546,13 +586,21 @@ def valley_growth(model):
     # The slopes' third pine (with pine_a and pine_b, whose needles it keeps): 14.3 m, a
     # hero for its bark.
     grown('pine_c', tree('sn:Pine_4', 'Leaves_Pine', 'Bark_NormalTree', (0.5, 1.0, 1.0)), 'Leaves_Pine', 0.7,
-          (0.934, 0.982), triangles=3000, texture=512, hero=True)
+          PINE_CROWNS['pine_c'], triangles=3000, texture=512, hero=True)
     # The wood's edge and the gardens: the kit's flowering bush as it is (1,368 triangles,
     # its flowers its own), at its own size; the wood's floor: the fern, `detail`.
     model('bush_flowers', [kit('sn:Bush_Common_Flowers', hsv=(0.535, 0.81, 0.46), regrade_only=['Leaves_NormalTree'])],
           cutout=True, shared={'Leaves_NormalTree': LEAF_RECT}, rest=BARK_RECT, fill='near')
     model('fern', kit('sn:Fern_1', hsv=(0.553, 0.97, 0.56)), cutout=True, shared={'Leaves': (0.0, 0.0, 1.0, 1.0)},
           fill='near')
+
+
+def valley_things(model):
+    """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
+    # The far crowns of the two pines the old family has, in their trees' own space (they are
+    # not stored at half), so that the land may stand them with pine_c on the slopes.
+    for t in ('pine_a', 'pine_b'):
+        model(t + '_crown', conifer_crown(**PINE_CROWNS[t]), **CONE_MODEL)
 
 
 def sources_of(m):
