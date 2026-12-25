@@ -515,6 +515,7 @@ mod tests {
                         quit: true,
                         style: keys::Style::Action,
                         platform: keys::Platform::Native,
+                        dash: false,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

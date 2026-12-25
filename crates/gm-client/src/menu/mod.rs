@@ -86,6 +86,9 @@ pub struct Offers {
     /// played, and what the hands are on.
     pub style: keys::Style,
     pub platform: Platform,
+    /// The body played has a dash (`keys::dodges`): the action style plays it on the jump's
+    /// key, and the Keys page says so.
+    pub dash: bool,
 }
 
 /// Where the menu is open: the zone played, whose character, and the journey's stages

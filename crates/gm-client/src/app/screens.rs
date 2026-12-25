@@ -1208,6 +1208,16 @@ impl App {
         Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
+    /// The place of the journey's the own body stands at, by its key; `None` at no such
+    /// place. What the sign says of a zone newly come to: a new character stands in the
+    /// Yard, and the Town is what lies round it.
+    fn place_arrived_at(&self) -> Option<&str> {
+        let o = self.online.as_ref()?;
+        let at = o.client.as_ref()?.mover.mv.origin;
+        let stages = &o.pack.as_ref()?.stages;
+        self.hud_kept.marks.place_of(at, &o.zone_name, stages)
+    }
+
     /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
     /// where its plates really are (the tracker's foot, the bar).
     fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
@@ -1242,7 +1252,9 @@ impl App {
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         if playing {
-            self.screens.notices.arrive(here);
+            let place = self.place_arrived_at().unwrap_or(here).to_string();
+            let here = here.to_string();
+            self.screens.notices.arrive(&here, &place);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }
@@ -1485,6 +1497,14 @@ impl App {
         } else {
             self.input.platform()
         };
+        let dash = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let dash = dash.is_some_and(|c| {
+            let kit = &c.sheet.kit;
+            let moves = kit.actives.iter().flatten();
+            moves
+                .filter_map(|slot| kit.abilities.get(*slot as usize))
+                .any(|ability| crate::keys::dodges(ability))
+        });
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1511,6 +1531,7 @@ impl App {
                     quit: cfg!(not(target_arch = "wasm32")),
                     style,
                     platform,
+                    dash,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),

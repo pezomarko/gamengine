@@ -352,7 +352,7 @@ fn the_name_is_checked_as_it_is_typed() {
     // What the hub's own rule refuses is said at once, and the hub is not asked.
     run.field("#create.name", "A");
     assert!(
-        run.says("A name needs at least 2 letters."),
+        run.says("A name needs at least 2 characters."),
         "{:?}",
         run.said()
     );
@@ -595,4 +595,138 @@ fn the_bodies_are_asked_for_again_while_they_are_missing() {
         .filter(|r| matches!(r, PlayerRequest::Content { .. }))
         .count();
     assert!(times >= 2, "asked {times} times");
+}
+
+/// What an element does for a body is said where one is suggested, in the body's own row
+/// (`body.*.element`), and it is what the content has: whose blows and skills are of the
+/// element with the weapon it begins with, by name, or that the weapon has no use for one.
+#[test]
+fn what_an_element_does_for_a_body_is_what_the_content_says() {
+    use gm_core::matrix::{Aspects, Element};
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+    let pack = gm_content::load_dir(dir, TickRate::COMBAT).expect("the content");
+    let looks = gm_content::looks::Looks::load_dir(dir).expect("the looks");
+    for (i, body) in pack.bodies.iter().enumerate() {
+        // The names on its bar that are of `e`, with what it holds in its own style: the
+        // attack, the second move, the weapon skill; and how many of the three there are.
+        let of = |e: Element| {
+            let build = Build::of_body(
+                &pack,
+                i as u16,
+                body.mode,
+                body.suggested,
+                Aspects::one(e),
+                Vec::new(),
+            )
+            .expect("its build");
+            let mut hands = vec![String::new(); 6];
+            hands[0] = body.start.weapon.clone();
+            hands[1] = body.start.off.clone();
+            let worn = gm_content::worn::worn_of(&looks, &pack, &build, &hands);
+            [worn.primary, worn.secondary, worn.spell]
+                .into_iter()
+                .flatten()
+                .map(|a| &pack.abilities[a as usize])
+                .filter(|a| a.aspect == Some(e))
+                .map(|a| crate::words::ability_name(&a.key, &a.ability.name))
+                .collect::<Vec<_>>()
+        };
+        let row = gm_words::find("body", &body.key, "element").expect("a row for every body");
+        let names = match body.element {
+            Some(e) => of(e),
+            None => Element::ALL.into_iter().flat_map(of).collect(),
+        };
+        let weapon = crate::words::item_name(&body.start.weapon).to_lowercase();
+        match names.as_slice() {
+            [] => assert!(row.contains("no use for"), "{}: {row}", body.key),
+            [one] => assert!(row.contains(one.as_str()), "{}: {row}", body.key),
+            all => {
+                assert_eq!(all.len(), 3, "{}: {all:?}", body.key);
+                assert!(row.starts_with("Every spell"), "{}: {row}", body.key);
+            }
+        }
+        // (A greataxe is an axe in a sentence.)
+        let named = [weapon.as_str(), weapon.trim_start_matches("great")];
+        assert!(
+            named.iter().any(|n| row.contains(n)),
+            "{}: {row} does not name its {weapon}",
+            body.key
+        );
+        assert!(row.contains("which spells hurt you more"), "{row}");
+    }
+    // And it is read on the first step, under the element suggested.
+    let mut run = newcomer(vec![]);
+    for body in ["brute", "veteran", "sorceress"] {
+        run.click(&format!("#create.body.{body}"));
+        let row = gm_words::find("body", body, "element").unwrap();
+        assert!(run.reads(row), "{body}: {:?}", run.said());
+    }
+}
+
+/// The Rite is named once on the first step, with what it is, and nothing before it dates a
+/// thing by it (PLAY-A, A-12; PLAY-C, C-2); and what "Unbound" is stands beside the name
+/// before the word does.
+#[test]
+fn the_rite_is_named_with_what_it_is_and_unbound_before_it_is_worn() {
+    let mut run = newcomer(vec![]);
+    let rite = |run: &Run| run.said().iter().filter(|t| t.contains("Rite")).count();
+    for body in pack().bodies {
+        run.click(&format!("#create.body.{}", body.key));
+        assert_eq!(rite(&run), 1, "{}: {:?}", body.key, run.said());
+        assert!(run.reads("the Rite, the act at the end of the dungeon that fixes your build."));
+    }
+    run.click("#create.next");
+    run.click("#create.next");
+    assert!(run.reads(w(W::UiCreateNameUnbound)), "{:?}", run.said());
+}
+
+/// The cards say what the keys do for the body picked (PLAY-A, A-6, A-11, A-21): how to
+/// walk, a dash on Space for the one that has it, and in First Person the weapon that is in
+/// its hand, not a gun and a pistol nobody has.
+#[test]
+fn the_cards_say_what_this_body_s_keys_do() {
+    let mut run = newcomer(vec![]);
+    for body in &pack().bodies {
+        run.click(&format!("#create.body.{}", body.key));
+        run.click("#create.next");
+        let walks = run.said().iter().filter(|t| *t == "W").count();
+        assert_eq!(walks, 2, "{}: {:?}", body.key, run.said());
+        let dash = body.key == "whelp";
+        assert_eq!(run.says(w(W::UiCreateStyleGuardDash)), dash, "{}", body.key);
+        assert_eq!(run.says("Guard, jump"), !dash, "{}", body.key);
+        let hand = MANIFEST.with(|m| Arrival::of(&pack(), body, Mode::Fps, Looks(Some(m))).hand);
+        let holds = format!("{}, second move, knife", crate::words::item_name(&hand));
+        assert!(run.says(&holds), "{holds}: {:?}", run.said());
+        // Only the musket has a scope for the right button.
+        let scope = run.says("Shoot, scope");
+        assert_eq!(scope, hand == "musket", "{}: {:?}", body.key, run.said());
+        let shoot = run.said().iter().any(|t| t == "Shoot");
+        assert_eq!(shoot, !scope, "{}", body.key);
+        run.click("#create.back");
+    }
+}
+
+/// Under fingers a card has no key cap (PLAY-C, C-22: `bar`, `second` are no keys): a
+/// sentence a row says what a finger does.
+#[test]
+fn under_fingers_the_cards_are_sentences() {
+    let mut run = newcomer(vec![]);
+    run.touch = true;
+    run.frame(&UiInput::default());
+    run.click("#create.next");
+    for cap in ["bar", "second", "stick", "tap", "drag", "jump", "sights"] {
+        assert!(
+            !run.said().iter().any(|t| t == cap),
+            "{cap}: {:?}",
+            run.said()
+        );
+    }
+    for says in [
+        w(W::UiCreateStyleTouchAction0),
+        w(W::UiCreateStyleTouchRpg1),
+        w(W::UiCreateStyleTouchFps2),
+    ] {
+        assert!(run.reads(says), "{says:?} not in {:?}", run.said());
+    }
+    run.tidy();
 }

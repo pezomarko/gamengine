@@ -279,10 +279,7 @@ impl Run {
             .get(&human)
             .is_some_and(|slot| self.parties.of(slot.character).is_some());
         if trials && of_a_party {
-            zone_line(
-                s,
-                "a party of people passes no role trial: those are for one player and a squad",
-            );
+            zone_line(s, words::w(words::W::SaidTrialsForOneText));
         }
     }
 
