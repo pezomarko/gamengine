@@ -824,9 +824,10 @@ whoever it struck or was struck by within the fight lock (the zone's ten seconds
 `gear_after_fight`) first, then the nearest, ties by entity id, so the same crowd is always the
 same choice. `K` = 96 and `R_far` = 6,144 units unless the zone is told otherwise
 (`gm-server --sky-k N --sky-far UNITS`). The distance bands are as before. The datagram's 1,100
-bytes drop the farthest first, as before, but on land in the choice's order from its end
-(2026-12-25, review RW2 F4): the bodies of the count go first, farthest first, and the party, the
-target, the bodies fought, the companions and those within touch last. Squad sight is a map's
+bytes drop the farthest first, as before, but on land a drop frees what the record cost (F1) and
+the cap goes in the choice's order from its end (F4; review RW2, 2026-12-25, PROTOCOL.md 1): the
+bodies of the count go first, farthest first, and the party, the target, the bodies fought, the
+companions and those within touch last. On a map the cap is as it was. Squad sight is a map's
 (the companions' PVS rows); on land the companions are sent anyway. On a map the PVS rule is the
 same code, to the bit. A zone's report says, a window at a time, how many other bodies a
 snapshot carried (counted after the cap since 2026-12-25), how many a client was sent that it
@@ -1355,22 +1356,25 @@ walkers on the roads, put down by the hundred and walking the same lines in file
 some 500 to 600 times a bot a minute, nearly all explained by a body within 128 units, which at
 600 tells little (review RW2, N8). Today's town, a map whose PVS shows nearly everyone to
 everyone, is another workload (its bots swing and jump and its creatures have minds: review RW2,
-N7a); with the cap cured its clients are sent whom they see, and at 64 Hz 200 of them are sent
-34.4 KB a second a player, over the line, and 400 are over every line (8.65 ms at the mean, 6.6
-of it the snapshots; 66.1 KB a second, every snapshot at the cap; 970 MB); 600 hold neither
-(47.8 ms a tick, 38.4 of it the snapshots: the zone makes 27 of its 64 ticks a second; 2,059
-MB). Until 2026-12-25 the town's rows from 200 were of clients the cap left blind (4.8 to 14.7
-KB a second), and "today's town takes 400 and not 600" compared the land with them. The play
-stack's town runs at 20 Hz, a third of these bytes. Turned at 600 (WS1, one run each, the bots
-in one process: their bytes are not measured as received): `K` 48 in the square, 21.0 KB/s and
-313 MB; `R_far` 3,072 on the roads, 60 others and 21.6 KB/s; 12,288, 78 others and 20.6 KB/s.
-`K` 192 with the cap cured (the review's run, three bot processes): 251 to 262 others, 44 to 48
-KB a second a player and 780 MB, over both lines (until 2026-12-25 this row read "`K` is bounded
-by the datagram, not by the tick": that was the cap's fault F1, whose clients were blind). What
-a wall would save (`--sky-probe`, 200 bodies): in the Great Square 4.0% of the bodies sent are
-behind something (the Bell Tower), on the roads none; a body in the City's lanes was not
-measured. Section 5's proposal stands on these numbers: the country in one process, the City's
-crowd held by `K`, with no cut of the densest place's bytes needed yet (6% to spare).
+N7a). Its rows from 200 were measured with the land's cure of the cap applied to the map too (as
+these commits first had it, later that night made the land's alone: 13), and are what curing the
+map's cap would cost: its clients are sent whom they see, and at 64 Hz 200 of them are sent 34.4
+KB a second a player, over the line, and 400 are over every line (8.65 ms at the mean, 6.6 of it
+the snapshots; 66.1 KB a second, every snapshot at the cap; 970 MB); 600 hold neither (47.8 ms a
+tick, 38.4 of it the snapshots: the zone makes 27 of its 64 ticks a second; 2,059 MB). On the
+map as it is, the cap's fault stands: from 200 on its clients are sent none of a crowd they were
+never sent (WS1's rows: 4.8 to 14.7 KB a second), and "today's town takes 400 and not 600"
+compared the land with that. The play stack's town runs at 20 Hz, a third of these bytes. Turned
+at 600 (WS1, one run each, the bots in one process: their bytes are not measured as received):
+`K` 48 in the square, 21.0 KB/s and 313 MB; `R_far` 3,072 on the roads, 60 others and 21.6 KB/s;
+12,288, 78 others and 20.6 KB/s. `K` 192 with the cap cured (the review's run, three bot
+processes): 251 to 262 others, 44 to 48 KB a second a player and 780 MB, over both lines (until
+2026-12-25 this row read "`K` is bounded by the datagram, not by the tick": that was the cap's
+fault F1, whose clients were blind). What a wall would save (`--sky-probe`, 200 bodies): in the
+Great Square 4.0% of the bodies sent are behind something (the Bell Tower), on the roads none; a
+body in the City's lanes was not measured. Section 5's proposal stands on these numbers: the
+country in one process, the City's crowd held by `K`, with no cut of the densest place's bytes
+needed yet (6% to spare).
 
 **What the rows at 400 and 600 were** (until 2026-12-25; review RW2, F2): every bot of a run in
 one process, on one UDP socket, which takes in some 13,000 snapshots a second. The bots took in
@@ -1634,51 +1638,59 @@ that every zone's inputs share.
   tick: a client that arrived in a crowd on land, or was unheard for a second, was sent nobody
   (the review's 130 bots at the West Pass saw nobody in 50 s; its test: none of 96 after 192
   snapshots). Cured: a drop frees what the record cost (PROTOCOL.md 1); the zone counts "others"
-  after the cap and reports the cap's drops (`cap_drops_s`). On a map a client is sent more when
-  its snapshot is over 1,100 bytes. **`K` stays 96, for another reason**: at 192 with the cure
-  the zone sent 44 to 48 KB a second a player and held 780 MB (the review's run): `K` is bounded
-  by the bytes and the memory, not by the datagram. **F4, the cap's order**: it dropped the
-  farthest first whoever they were, so the party member, the target and the body fought that the
-  sky had chosen before the nearest were the first to go (the review's test: a party member in
-  sight across a melee for 451 snapshots, known in none). Cured: on land the cap drops the
-  count's bodies first and the sky's first class, the companions and those within touch last
-  (6); the same test, known in 451 of 451. **F2, the measurement**: every bot of a run shared
-  one UDP socket, which takes in some 13,000 snapshots a second; at 400 and 600 the bots took in
-  a third to a half of what the zone sent and went up to 2.8 s without a snapshot, and at 600 in
-  the square a quarter of the bodies stood stacked on their spawns (F3). The rows of 11 at 400
-  and 600 and the town's from 200 were measured again with the cures in and with bots that
-  receive: the script runs them in processes of a hundred set going two seconds apart and fails
-  a run whose bots did not receive (11). On them the country in one zone process stands on the
-  tick, the memory and the bytes: 600 in the Great Square inside every line at a moderate load
-  (3.3 ms of 8 at the mean, 446 MB of 512, 28.5 KB of 30.7 a second a player), 600 along the
-  roads too; the bytes there are nearest their line (93 to 94%), then the memory; on a loaded
-  machine the tick's mean and p99 go over first. "What gives first is the bytes", of the old
-  rows, is withdrawn; the densest place's bytes need no cut on these numbers (6% to spare). On
-  today's town (64 Hz in these runs) the clients the cap left blind are sent their bodies now:
-  200 are sent 34.4 KB a second a player, over the line, and 400 are over every line (8.65 ms a
-  tick, 66.1 KB a second, 970 MB): a map that shows everyone to everyone is over its lines from
-  200 on (the play stack's town runs at 20 Hz). **F3, arrivals stacked** at a spawn whose 33
-  spots near it are taken: the next package's (the stack on land); these runs set their bots
-  going in waves of a hundred, which stacks nobody. **F5, open**: a bolt or an area within the
-  far radius is always sent, has no count and cannot be dropped by the cap, so a fight's bolts
-  can carry a datagram over 1,100 bytes; no run has had a bolt on land (the bots there do not
-  strike). A count for bolts and areas as for bodies, nearest first and those of the client's
-  own fight first, waits for the first fight on land. **The review's notes**: the fight list has
-  a test now (N1); a map's client is pinned (N2); the count of who a snapshot carried is one
-  merged walk, on a map too (N4); the churn at the edge of `K` is an ignored measurement (N5);
-  the swarm's script fails what it took for a pass (N6); a land without a spawn is refused at
-  the start (N7c), the cap's drops are reported (N7f), BUILDING.md's walk starts at the West
-  Pass (N7g). Open: a client may name any body its target (gm-core, not checked), and on land a
-  named body is chosen first: the far radius and stealth bound it today, and the table of what
-  is seen must not let the name through (N7b); a body inside a piece is sent everything within
-  the far radius, the piece's own PVS not asked (N9); "a correction explained by a body within
-  128 units" tells nothing at 600, where somebody is that near nine ticks in ten (N8): the
-  evidence that the mover and the prediction agree on land is the spaced walk and the thin
-  crowds, not a crowd's "explained"; the bots cannot find a fault of the collider's edges, which
-  they never walk into (N10); a walker held short of its way's end reports the way's whole
-  length (N7d: `to_end` beside it is the honest number); the map's condition of who is sent,
-  written anew, hides a body whose distance or stealth radius is NaN, which the old one sent
-  (N3: no finite simulation makes one).
+  after the cap and reports the cap's drops (`cap_drops_s`). **The cure is the land's** (the
+  architect's, later that night): on a map the cap drops as on main, byte for byte, held by a
+  test against main's arithmetic (`session::tests`), so that the first owner's swarm gate reads
+  what it read. The same fault stands on maps, as found: a client with some 80 bodies or more in
+  its PVS that it was never sent (82 at 19 bytes a record, 106 at 16) is sent none of them; what
+  curing it there costs is the town's rows of 11 (at 64 Hz, 200 in view are sent 34.4 KB a
+  second a player, over the line; 400 are over every line). Open, for the game's owner: the
+  reviewer's patch is the cure, and a count on maps as on land is what would bound the bytes.
+  **`K` stays 96, for another reason**: at 192 with the cure the zone sent 44 to 48 KB a second
+  a player and held 780 MB (the review's run): `K` is bounded by the bytes and the memory, not
+  by the datagram. **F4, the cap's order**: it dropped the farthest first whoever they were, so
+  the party member, the target and the body fought that the sky had chosen before the nearest
+  were the first to go (the review's test: a party member in sight across a melee for 451
+  snapshots, known in none). Cured: on land the cap drops the count's bodies first and the sky's
+  first class, the companions and those within touch last (6); the same test, known in 451 of
+  451. **F2, the measurement**: every bot of a run shared one UDP socket, which takes in some
+  13,000 snapshots a second; at 400 and 600 the bots took in a third to a half of what the zone
+  sent and went up to 2.8 s without a snapshot, and at 600 in the square a quarter of the bodies
+  stood stacked on their spawns (F3). The rows of 11 at 400 and 600 and the town's from 200 were
+  measured again with the cures in and with bots that receive: the script runs them in processes
+  of a hundred set going two seconds apart and fails a run whose bots did not receive (11). On
+  them the country in one zone process stands on the tick, the memory and the bytes: 600 in the
+  Great Square inside every line at a moderate load (3.3 ms of 8 at the mean, 446 MB of 512,
+  28.5 KB of 30.7 a second a player), 600 along the roads too; the bytes there are nearest their
+  line (93 to 94%), then the memory; on a loaded machine the tick's mean and p99 go over first.
+  "What gives first is the bytes", of the old rows, is withdrawn; the densest place's bytes need
+  no cut on these numbers (6% to spare). With the land's cure applied to today's town too (64 Hz
+  in these runs), its clients that the cap leaves blind would be sent their bodies: 200 are sent
+  34.4 KB a second a player, over the line, and 400 are over every line (8.65 ms a tick, 66.1 KB
+  a second, 970 MB): a map that shows everyone to everyone is over its lines from 200 on once
+  its cap is cured (the play stack's town runs at 20 Hz). That cure is left to the map's owner
+  (F1, above). **F3, arrivals stacked** at a spawn whose 33 spots near it are taken: the next
+  package's (the stack on land); these runs set their bots going in waves of a hundred, which
+  stacks nobody. **F5, open**: a bolt or an area within the far radius is always sent, has no
+  count and cannot be dropped by the cap, so a fight's bolts can carry a datagram over 1,100
+  bytes; no run has had a bolt on land (the bots there do not strike). A count for bolts and
+  areas as for bodies, nearest first and those of the client's own fight first, waits for the
+  first fight on land. **The review's notes**: the fight list has a test now (N1); a map's
+  client is pinned (N2); the count of who a snapshot carried is one merged walk, on a map too
+  (N4); the churn at the edge of `K` is an ignored measurement (N5); the swarm's script fails
+  what it took for a pass (N6); a land without a spawn is refused at the start (N7c), the cap's
+  drops are reported (N7f), BUILDING.md's walk starts at the West Pass (N7g). Open: a client may
+  name any body its target (gm-core, not checked), and on land a named body is chosen first: the
+  far radius and stealth bound it today, and the table of what is seen must not let the name
+  through (N7b); a body inside a piece is sent everything within the far radius, the piece's own
+  PVS not asked (N9); "a correction explained by a body within 128 units" tells nothing at 600,
+  where somebody is that near nine ticks in ten (N8): the evidence that the mover and the
+  prediction agree on land is the spaced walk and the thin crowds, not a crowd's "explained";
+  the bots cannot find a fault of the collider's edges, which they never walk into (N10); a
+  walker held short of its way's end reports the way's whole length (N7d: `to_end` beside it is
+  the honest number); the map's condition of who is sent, written anew, hides a body whose
+  distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
+  one).
 
 ## 14. The land on disk
 
