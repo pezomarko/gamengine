@@ -339,6 +339,13 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   for line (the largest grid is the arena's 4,586 nodes, and no map has more than 2,048
   components, so no search runs where the table answers). Land is beyond both limits and
   has a grid in tiles of its own (docs/WORLD.md 7).
+- **On land (2026-12-25, package WN2).** The director holds the land's tiles round its posts
+  and round the bodies its minds are near, and its minds walk them as they walk a map's grid,
+  with the same rules and numbers (docs/WORLD.md 7, "Minds on land"). Two things are the land's:
+  a mind's search there stops at 20,000 nodes (`MIND_EXPANSIONS`: the tiles have no table to say
+  at once that there is no way), and a tile nobody holds is, to a mind, a tile without a floor
+  (none is built inside a tick). Posts, leashes, encounters and pull one, fight all are this
+  document's, unchanged.
 
 ## 8. Creatures
 

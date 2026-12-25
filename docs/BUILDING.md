@@ -1559,6 +1559,20 @@ target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zo
   --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
 ```
 
+Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its
+`gm_creature` places, with `--wild`. The pair has none; `--posts FILE` adds development posts,
+an entities file of `gm_creature`s alone, each stood on the land's ground under its x and y:
+
+```sh
+# one camp of five on the hillside by the West Pass and one bot of the Soldier's kit that pulls
+# it and fights it (CASE=fight), or sixteen camps of four round the Great Square and a bot at
+# each spawn, 64 creatures awake (CASE=awake): the zone's report, its peak memory, every
+# creature's chase (who pulled it, how far it chased, where it stood when the fight was over),
+# checked against budgets.toml; about a minute and a half each
+CASE=fight scripts/check-land-camps.sh
+CASE=awake scripts/check-land-camps.sh
+```
+
 ## Music (2026-12-24)
 
 The music's contract is `docs/MUSIC.md`; its sources are the scores in

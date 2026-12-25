@@ -989,6 +989,118 @@ not change); a rule that a straight line keeps half a body from an edge (the way
 the face already, and a line between them is drawn over floor); the edge's cost on the
 map's grid (a map's ways would move).
 
+**As built: minds on land (2026-12-25, package WN2).** A zone on land runs minds as a zone on
+a map does: the same creatures on their posts, the same minds, orders and numbers; what changes
+is where the grid comes from. Its director (`Director::on_land`) floods no map's grid (its
+`nav` is empty there) but holds a `LandGrid`: one `Tiles` store for the zone, which its minds
+walk through a `TiledNav` at the land's cost of an edge (`MindsNav`), seeded at the land's
+spawns and at the creatures' posts. On a map the director is built and runs as before, to the
+bit.
+
+- **What it holds.** Each post holds the tiles round it as far as its creature's leash and the
+  chase's margin (256 units: a creature chases no farther than its tether, its leash less the
+  margin or half its leash), built when the zone starts and held while it runs. Once a second
+  the director holds anew the tiles round every body a mind is near (within the sight and the
+  margin of a living creature with a mind: 512 units round it, the two rings of cells a search
+  snaps its end to and a second's run) and round every commander with a squad (as far as a
+  `MoveTo` reaches, 4,096), and drops every tile nothing holds (`Tiles::drop_unused`). A body a
+  creature knows that is farther off is not held for it: where its tiles are not held a search
+  towards it finds no floor at its end and ends at once, and the creature, leashed, goes no
+  farther than its tether whichever way.
+- **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
+  `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
+  that there is no way; the tiles held round a zone are hundreds of thousands and have no
+  table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
+  and a companion's way to its commander expand a few thousand. The searches and those that
+  gave up are counted (the zone's report: `searches`, `gave_up`).
+- **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
+  renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
+  all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
+  **Never in a mind's own search**: the minds think while the store does not build
+  (`Tiles::set_builds`), and a tile nobody holds is, to their searches, a tile without a floor,
+  counted (`LandStats::unheld`; the zone's report: `tiles_unheld`). A tile of the pair takes a
+  fifth of a second to flood; one built inside a tick stalls the zone for everybody, and the
+  first run of this package's chase had the sentinel's own search build one while its soldier
+  ran off (its log 02).
+- **Posts** are the land's entities as a map's are a map's: `gm_creature`s among the land's
+  places, read by the same reader. The pair has none by design. For development a zone on land
+  takes `--posts FILE`, an entities file of `gm_creature`s alone (anything else is refused),
+  stood beside the land's own; nothing of it ships in the pair's inputs. The tests' lands carry
+  their posts in their places.
+- **What a zone says.** At the start, the tiles its posts hold and their bytes; in every report,
+  the tiles held, their bytes, those built, the unheld asks and the longest renewal; on land,
+  when a fight is reset or cleared, one line a creature (`Director::take_chases`): whom it turned
+  on first, how far from its post it came, how far from it it stood when the fight was over (a
+  reset then stands it on its post at once, COMPANIONS.md 8.2).
+- **Squads and recruits stay refused on land.** Not for nothing yet: a `MoveTo` on land would
+  need the zone's world in `Director::order` (a signature every caller shares; on land the
+  director's map grid is empty, so such an order is refused as "nobody can stand there"), and
+  a commander's hold, four of the pair's tiles round him, is built as he walks, a fifth of a
+  second for each new tile, inside the tick, until tiles are built off the tick's thread.
+
+Measured (`cargo test -p gm-ai --test minds_on_land`, a land of six by six tiles of 1,024 units
+with hills of 48 units, a wall 230 units high, the test room as a piece on a level ground, and
+the real content; the package's logs 03 to 08): six posts (a camp of five on a corner of four
+tiles, a lone sentinel) hold 24 tiles, 617,850 bytes; their creatures stand on the floor under
+their posts for five seconds, five renewals drop nothing a post holds and no search asks for an
+unheld tile. **A sentinel** (sight 700, leash 900, a tether of 644) is pulled by sight in its
+first decision, follows the soldier round the wall's end to where he stands behind it (53 units
+from him, its sword's reach), chases him to 658 units from its post when he runs off east, and
+when his party has been out of the fight for five seconds (at 15 s) the fight is reset and it
+stands on its post; beyond its sight and the margin the soldier's tiles are not held for it, and
+of its 607 searches none gave up. **A camp of five** (the sentinel at its fire, two
+cutthroats east and west of him and two venomers north and south, 224 units off) answers as
+one: the east cutthroat sees the soldier first and the four others turn on him eight ticks
+later, a decision of theirs (pull one, fight all, COMPANIONS.md 9). Each keeps its leash: the
+venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthroats (383 and
+391, of a tether of 200) a dash past their tethers and inside their leashes, as on a map (both
+kits have Dash). **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
+the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
+map's.
+
+**Over the wire, and on the pair** (`cargo test -p gm-server --test minds_on_land`, and
+`scripts/check-land-camps.sh` on the built pair with development posts; the package's logs 14
+to 16, 19). On a land of hills with a wall whose places hold a camp of five, a bot of the
+Soldier's kit (the build `blade`, the duelist) that arrives 900 units off walks up, pulls the
+camp and fights it over real UDP: in 40 s 74 blows, 19 of them bolts and thrown knives, three
+engagements and two resets, one kill and two deaths, no correction unexplained. On the pair, a
+camp of five on the hillside by the West Pass and one such bot (`CASE=fight`): the five turn on
+it, chase out to 198 to 530 units from their posts (blows knock back: a kick is 320) and walk
+back to them when it falls, 5 to 11 units off at the reset; the tick 42 us at the median and
+132 at the 99th hundredth, 4.5 KB a second to the player. **Sixty-four awake** (`CASE=awake`:
+sixteen camps of four round the Great Square's ring of spawns and a bot at each): 0.45 ms at the
+median and 9.5 ms at the 99th (the tick's 99th is the snapshot pass's wall time on the loaded
+machine: every tick that overran did there, none in the minds), the minds 129 us a tick (2 a
+mind), 7.1 KB a second a player, 63.7 MB at most, four tiles held (4.6 MB), and of 592 searches
+none gave up. Before the two rules above (the first run, log 12) the same 64 went from a 0.7 ms
+median to ticks of 0.7 to 1.16 s twenty seconds in: creatures kept the bots on their threat
+tables however far they ran, the bots' tiles were held, and every search towards one expanded a
+map's whole cap, again each time the bot moved 64 units. **What the posts hold**: the sixteen
+camps of four round the square, 4 tiles (4.6 MB, 0.8 s to build at the start); the same 64
+creatures at sixteen camps spread over Quarry Hills one a tile (log 19), 27 tiles, 32.8 MB, 8.2 s
+at load 30 before the zone serves: a fifteenth of the zone's memory line (512 MiB).
+
+Rejected: a second kind of mind for land (the brief's); building a tile when a mind's search
+reaches one nobody holds (a fifth of a second inside a tick, above); a renewal that builds
+whatever its bodies need (a crowd that arrives at once would stall the tick for a second);
+holding the tiles of every body on a threat table however far (the run of log 12); the map's
+cap of 200,000 for a mind's search on land (the same run); a hold as wide as a creature's sight
+round its post (the bodies its minds are near are held instead, and a post's tiles are the ones
+its creature can stand on); a post's tiles dropped while its creature is dead (its encounter
+stands again where they are).
+
+**As built: the coarse graph's second pass (2026-12-25, package WN2).** A tile that gains an
+entry after its areas were taken (a floor only a later neighbour's flood leads onto) had what
+that entry reaches in the fine grid and not in the coarse graph: on the pair (-2, 13) and
+(6, 11). `Coarse::build` sweeps the tiles again when a sweep finds such tiles: the store
+remembers every entry it has seen, so the next sweep builds each tile with them from the start
+(three sweeps at most; `Made` says how many, which tiles were late in the first and which are
+left). On the pair the first sweep finds those two and the second leaves none: 166.5 s for both
+at load 19 to 50 (276 ms a tile a sweep), 24,907 areas, 149,394 edges (log 17). The graph is the
+land build's to write (the generators' track, answer 3 of WN1); there a second sweep is a build's
+minute.
+
 ## 8. Drawing
 
 Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light
@@ -1302,6 +1414,7 @@ the machine and its load.
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
 | Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
+| Minds on land | `cargo test -p gm-ai --test minds_on_land`; `cargo test -p gm-server --test minds_on_land`; `scripts/check-land-camps.sh` (`CASE=fight`, `CASE=awake`) on the pair with development posts (WN2, logs 14 to 19, branch `world/minds-on-land` on `main` 5a0e3f04) | A test land's camp of five answers as one (pulled one, the four others turn eight ticks later), each keeps its leash, a reset stands them on their posts; a bolt crosses open ground, a hill stops one. Over real UDP a bot of the Soldier's kit pulls a camp and fights it (74 blows in 40 s). On the pair: one camp and one bot, the tick 42 us at the median and 132 at the 99th, 46.7 MB; 64 creatures awake with 16 bots, 0.45 ms and 9.5 ms (the snapshot pass's wall time), the minds 129 us a tick, 7.1 KB a second a player, 63.7 MB, no search given up of 592. 64 creatures at sixteen camps hold 4 tiles round the square (4.6 MB) or 27 spread over Quarry Hills (32.8 MB, 8.2 s at the start). Ryzen 9 9950X, load 9 to 31 (section 7) |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | 600 in one place inside the tick, the memory and the bytes at a moderate load, with bots that receive (below; measured again after review RW2) |
 | Build | `land build` a zone, twice, the same bytes | |
 
