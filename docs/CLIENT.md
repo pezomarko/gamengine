@@ -692,8 +692,8 @@ window first. For the same reason the chat log gives way to every window (since 
 to this one alone until then, and at 1280×720 its words stood in the smith's shop, the
 people's page, a trade, the controls, the settings and the travel card): the windows are drawn
 first and tell the toolkit where they stand, and the log has what they leave of its room
-(`Ui::free_of_windows`): the rows under a window's foot (five at 1080p), or the column left
-of it where that is 150 dots wide, whichever is larger; where neither is, or a card dims the
+(`Ui::free_of_windows`): the rows under a window's foot (five at 1080p), or, where there is
+none, the column left of it if that is 150 dots wide; where neither is, or a card dims the
 frame, it is not drawn (`App::chat_screen`).
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the

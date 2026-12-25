@@ -743,9 +743,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas.clip(was);
     }
 
-    /// What the windows drawn so far leave of `room`: all of it; what is under their foot
-    /// or left of them, the larger of the two; `None` where neither is `least` wide and
-    /// high, and where the frame is dimmed. (The frame's layers are one, all plates and then all ink: words under a window
+    /// What the windows drawn so far leave of `room`: all of it; what is under their foot,
+    /// or else left of them; `None` where neither is `least` wide and high, and where the
+    /// frame is dimmed. (The frame's layers are one, all plates and then all ink: words under a window
     /// would be read through its plate.)
     pub fn free_of_windows(&self, room: Rect, least: (f32, f32)) -> Option<Rect> {
         if self.dimmed {
@@ -762,8 +762,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let beside = Rect::new(left.x, left.y, window.x - gap - left.x, left.h);
             left = [under, beside]
                 .into_iter()
-                .filter(|r| r.w >= least.0 && r.h >= least.1)
-                .max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)))?;
+                .find(|r| r.w >= least.0 && r.h >= least.1)?;
         }
         Some(left)
     }
