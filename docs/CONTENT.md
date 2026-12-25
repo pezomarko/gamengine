@@ -721,6 +721,19 @@ a beat, its patch, beat, place and stopping beats by name, so that a client play
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
 read with the manifest. `content report` prints every line.
 
+**The format's number** (2026-12-24, the first review's M2) is the record's first field in
+every format, and a client reads it before it reads the record (`Manifest::decode`):
+`bitcode` writes a record field by field, so a manifest's bytes begin with that number as it
+is written by itself (two bytes for a number under 256), and the shortest head of the file
+that reads as a number is it. A manifest of another format is refused by its number and the
+client's (`manifest format 9; this client reads 10`), whatever else its format changed. Until
+then the whole record was read as the client's own format first, which a file of another
+format never is, and every such file was "not a manifest": main's manifest of format 9
+(15,651 bytes) was, and so is a record with one more table after the sounds. "Resolves what it
+can" (above, and 6) holds inside one format; a bundle of another format is refused whole, and
+the client's log now says which it is. A format that moved the number from the record's head
+would be "not a manifest" to every client before it: it stays the first field.
+
 **The effect recipes** (2026-12-24, LOOK.md 13.14, FEEL.md 4): `fx.toml`, checked (5.1), is
 carried in the manifest as it is (`Manifest.inks` and `Manifest.fx`, manifest format 11): an
 ink's key and its three tones in linear light; a recipe's key, its `like` and its beats, each

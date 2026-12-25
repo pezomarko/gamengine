@@ -355,6 +355,12 @@ impl App {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        let steps = match &self.land {
+            Some(land) => self.sim.advance(&land.world, &input, frame_dt),
+            None => self.sim.advance(&self.bsp, &input, frame_dt),
+        };
+        #[cfg(target_arch = "wasm32")]
         let steps = self.sim.advance(&self.bsp, &input, frame_dt);
         // The steps that read the keys: a script's key is let go only after one did.
         #[cfg(not(target_arch = "wasm32"))]
@@ -442,7 +448,10 @@ impl App {
             kick: 0.0,
             swing: 0.0,
             reload,
-            light: crate::avatars::light_at(&self.bsp, eye),
+            light: match &self.land {
+                Some(land) => land.body_light(),
+                None => crate::avatars::light_at(&self.bsp, eye),
+            },
         });
         (eye, self.sim.yaw, self.sim.pitch)
     }
@@ -512,7 +521,7 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(&self.bsp, seat, frame_dt);
+        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
         shot.eye
     }
@@ -760,7 +769,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(&self.bsp, &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).

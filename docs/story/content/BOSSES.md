@@ -9,7 +9,8 @@ here.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built but the Warden. Written to the
 director's rulings of that day: Zvonimir is the Traitor King and is fought; the Faithless
-are his men; a true Giant is ground to fight on, never a body to fight.
+are his men; a true Giant is ground to fight on, never a body to fight. Second round
+(2026-12-25): brought in step with the quests added since; INDEX.md 11 has the list.
 
 ## How to read an entry
 
@@ -88,7 +89,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/oak`, `catalyst/umbra`, `gem/quartz`. Top `core/giantbone` (a tooth of the Sleeper), `frame/ironwood`, `catalyst/umbra`, `gem/garnet`. Coin 3.
 - **Stands again.** The earth will not take him. He is at the stones by the next new moon, with nobody's blood left to buy a face.
 - **Says.** "I pressed a seal. Wax and a ring. That is all a seal is." · "I grind for the whole Vale. Ask them who feeds them." · "One of mine each month. I counted. I always counted."
-- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds.
+- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds. His flour is `murk`. He is two rows, one for each shape: SLICE-QUEENS-VALE.md 5 has them.
 
 ### Sadron
 `kept` · rank VI · under the Black Mill's bed-stone · **For** a few
@@ -99,7 +100,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 3 pieces. Standard `core/bronze`, `frame/yew`, `catalyst/rime`. Top `core/steel`, `frame/yew`, `catalyst/rime`. Coin 3.
 - **Stands again.** The School writes his name in again. It costs the School something each time, and Galdot can say what.
 - **Says.** "A face for a kinsman. He thought it cheap. They always do." · "I was one of twelve. I was the one who was slow at the door." · "Read it, then. I have not heard it in a long time."
-- **New.** A reading that ends a fight; a body with no shadow.
+- **New.** A reading that ends a fight; a body with no shadow. His row and what it waits for are in SLICE-QUEENS-VALE.md 5.
 
 ### Trnovita
 `trnovita` · rank VII · the Sleeper's ribs, under the hawthorn hill · **For** many · a great dragon

@@ -79,7 +79,7 @@ the count. Names fit the table's 16.
 | `hot_chain` | Hot Chain | A thrown chain: pulls one target to the thrower and leaves Burning. |
 | `night_weight` | Night Weight | Sits on one target: Knocked Down and drained until another strikes the sitter. |
 | `fever` | Fever | A sickness that lingers and passes to who stands close: Weakened, slowly hurt, until purified. |
-| `murk` | Murk | A cloud of ink or mud: those inside see no farther than arm's reach. |
+| `murk` | Murk | A cloud of ink, mud or flour: those inside see no farther than arm's reach. |
 | `sea_fire` | Sea Fire | Fire that burns on water: a pool of Burning that spreads over wet ground. |
 | `unsaying` | Unsaying | A held chant: takes one learned ability from a target for a while. Can be interrupted. |
 | `trample` | Trample | A run down a marked lane: knocks down all in it. |

@@ -49,6 +49,7 @@ browser, from the page's `config.json` (WEB.md 5).
 | a hub, a user and a password, no character | logs in by itself, then shows the characters (4.2): from there a person chooses |
 | a hub, a user, a password and a character | **autopilot**: logs in (registers with `--register`), creates the character if it is new and a build is named, enters the zone named (or the default, 7), plays; a refusal anywhere ends the program with the reason, as before |
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
+| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS` and `--land-cell PIXELS` are for measuring |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
@@ -1396,7 +1397,9 @@ burst lasts, so its frames come at the pace they would have come at. A frame of
 (`ui-script: shot NAME-01`, so `stage.sh` packs and checks them), with `NAME.frames.tsv`
 beside them: for each picture its frame number (the frames presented before it, the
 number the sound's trace gives too), when it began (seconds since the client started),
-the render tick the other bodies were drawn at, the own body's predicted tick, where its
+the render tick the other bodies were drawn at (with its part of a tick, to three places:
+where between two samples the frame was drawn; a whole tick only from 2026-12-24's merge of
+the shown tick until the first review's R3), the own body's predicted tick, where its
 sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
 still loading. The script's next line runs once every file is whole. A burst has no
 `.seen.tsv`.
@@ -1420,6 +1423,16 @@ cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again` renders t
 traced voices again through the mixer and compares the dump to the bit, a voice under
 another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
+
+**Not under `--headless`** (2026-12-25, the first review's R6): a headless run draws its
+pictures through no window, so it has no sound and no screens for a script to play. Given
+`--ui-script`, `--sound-dump` or `--sound-trace` with it, the client names the flag and ends
+with status 2 before it draws anything (`--sound-dump does nothing with --headless, ...`).
+Until then it drew its pictures, dropped the flag without a word and ended with 0, and a
+recipe for a reel or a kit's WAV written that way made neither. Rejected: sound and scripts
+in the headless run, which is the bench's loop and has none of the frame that makes them
+(the screens, the sound's scene, the script's runner are the window's). A reel and a WAV
+are made in a window, on a stage slot (docs/BUILDING.md, "A stage per slot").
 
 **Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
 the frame before drew: every other body at the render tick (its stance, its statuses, how
