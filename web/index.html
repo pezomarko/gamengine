@@ -114,6 +114,11 @@
   @container (max-width: 480px) { #tabs { padding: 0 8px; } .tab { padding: 0 10px; } #fields { padding: 14px 16px 12px; gap: 8px; } #notice { min-height: 24px; } }
   /* 720 lines: a new account's three fields fit without a scroll. */
   @container (max-height: 760px) { #fields { padding: 16px 24px 14px; gap: 8px; } #notice { min-height: 24px; } }
+  /* The password's rule goes onto its label's line where the window is low: under the field
+     it costs a row, and a small tablet's form lost its last one. */
+  @container (max-height: 760px) {
+    #fields div { position: relative; } #fields .own { position: absolute; right: 0; top: 0; margin: 0; font-size: 16px; line-height: 22px; }
+  }
   /* A low frame (a phone on its side, a keyboard over the page): everything closer. The
      rows are a finger high (44 pixels, docs/WEB.md 3.5). */
   @container (max-height: 620px) {
@@ -144,9 +149,10 @@
        where the finger that pressed it is. */
     #fields > #notice, #fields > .last { grid-column: 1 / -1; order: 1; }
     #fields > #notice:not(:empty) ~ .last { display: none; }
-    /* (The password's rule on its label's line: under the field it would cost a row.) */
-    #fields div { position: relative; } #fields .own { position: absolute; right: 0; top: 0; margin: 0; font-size: 16px; line-height: 22px; }
+    #fields .own { font-size: 14px; }
   }
+  /* (Where the two fields' columns are too narrow for both, the refusal says it.) */
+  @container (max-height: 620px) and (min-width: 640px) and (max-width: 719px) { #fields .own { display: none; } }
   /* With the browser's bars up (a Galaxy S23 on its side: 280 pixels) a new account's
      form, the taller of the two, is whole as well. */
   @container (max-height: 300px) and (min-width: 640px) {
