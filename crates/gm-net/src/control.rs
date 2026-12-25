@@ -1026,6 +1026,10 @@ pub enum GmOp {
     /// Play a row of the scene table, by its key, before the own body, with whoever its
     /// cast's rule names (docs/SCENES.md 8.1; v51).
     Scene { key: String },
+    /// A fixture of the map (START.md 5, "Doors"), by its place among the map's
+    /// `gm_fixture`s, is put in a state at once, whatever its rules: for a test, a capture,
+    /// the scenes' bench (v51).
+    Fixture { fixture: u8, state: u8 },
 }
 
 /// What the zone answers a game master (GM.md 2).

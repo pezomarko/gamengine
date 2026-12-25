@@ -77,6 +77,39 @@ pub fn way_locked(door: &str, chest: &str) -> String {
     say(W::SaidWayLockedText, &args)
 }
 
+/// `E` while a scene plays in the room.
+pub fn busy() -> &'static str {
+    w(W::SaidFixtureBusyText)
+}
+
+/// The first `E` at a door while `name`, of the same party, is elsewhere in the dungeon.
+pub fn wait(name: &str) -> String {
+    say(W::SaidDoorWaitText, &[("name", name.into())])
+}
+
+/// What a chest held goes out before it was opened, because `name`, whom it owes, is
+/// leaving; `chest` is its key.
+pub fn shared_early(name: &str, chest: &str) -> String {
+    let args = [("name", name.into()), ("place", the(chest).into())];
+    say(W::SaidChestSharedEarlyText, &args)
+}
+
+/// A later room's fight becomes his while `stage`, by its key, is still before him.
+pub fn not_yours(stage: &str) -> String {
+    let stage = capital(crate::order::the(stage));
+    say(W::SaidRaidNotYoursText, &[("stage", stage.as_str().into())])
+}
+
+/// To an arrival in a raid that has won `rooms` (their places' keys) already.
+pub fn under_way(rooms: &[&str]) -> String {
+    let names: Vec<String> = rooms
+        .iter()
+        .map(|r| crate::order::the(r).to_string())
+        .collect();
+    let rooms = crate::joined(&names, W::ListAnd);
+    say(W::SaidRaidUnderWayText, &[("rooms", rooms.as_str().into())])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,5 +144,27 @@ mod tests {
             locked(Some("chest_cellar")),
             "Locked. Its key lies in the chest."
         );
+    }
+
+    #[test]
+    fn the_raids_sentences_name_their_rooms_and_people() {
+        assert_eq!(
+            not_yours("gate"),
+            "This fight will not count for you, and pays you nothing: The Gate comes first."
+        );
+        assert_eq!(
+            under_way(&["gate", "hall"]),
+            "A raid is under way: the Gate and the Hall already won. They stand again when the \
+             Dungeon is empty."
+        );
+        assert_eq!(
+            wait("Ana"),
+            "Ana is not at the door. Press again to go on without them."
+        );
+        assert_eq!(
+            shared_early("Ana", "chest_warden"),
+            "Ana is gone: what the Warden's chest holds is shared out now."
+        );
+        assert_eq!(busy(), "Not now.");
     }
 }

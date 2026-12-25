@@ -4,6 +4,7 @@
 //! compiled pack over the wire.
 #![forbid(unsafe_code)]
 
+pub mod fixtures;
 pub mod item_words;
 pub mod items;
 pub mod looks;
@@ -1810,6 +1811,8 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
         &read("journey.toml", true)?,
         rate,
     )?;
+    pack.fixtures = fixtures::load_fixtures(&read("fixtures.toml", true)?)?;
+    pack.raids = fixtures::load_raids(&read("raid.toml", true)?)?;
     // The scenes (docs/SCENES.md 3): a table of their own, read beside the six.
     pack.scenes = scenes::load(&read("scenes.toml", true)?)?;
     if dir.join("items.toml").exists() {

@@ -1,0 +1,28 @@
+# A raid (START.md 5, "Doors"): one life of a dungeon, from the moment it is made new to
+# the next. A row a map. Nothing stands up while raiders are inside; the dungeon is made
+# new when it is empty; and so long after its last fight is won everybody is taken home
+# (the owner, 2026-12-25: "3 min -> auto teleport to town -> everything respawns for the
+# next raiders").
+#
+# ends       the encounter whose clearing ends the raid and starts its clock.
+# close_s    seconds from then until everybody is taken to `home`.
+# tell_s     the seconds left at which everybody is told again.
+# wait_s     at the end: how long the going waits for scenes to end and a rite's bind to be
+#            answered.
+# empty_s    a raid whose last raider was lost (a dropped line, no travel) is kept this long
+#            for him or his party; anybody else who comes gets a new dungeon.
+# idle_s     whoever has pressed no key and turned no way for this long is taken to `home`.
+# longest_s  a raid this old begins to close as if its last fight were won.
+# warn_s     how long before either of the two he is told.
+
+[[raid]]
+map = "dungeon"
+ends = "warden"
+close_s = 180
+tell_s = [60, 10]
+wait_s = 15
+empty_s = 120
+idle_s = 300
+longest_s = 3600
+warn_s = 60
+home = "town"

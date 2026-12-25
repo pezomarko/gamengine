@@ -2330,6 +2330,7 @@ why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
 why_carried = "Your squad carried this one."                   # he did something, and less than is asked
 back_in = "They stand again in {secs}."
+back_new = "They stand again when the Dungeon is made new."    # in a raid nothing stands up while raiders are inside
 back_now = "They stand there again."
 # The Antechamber's lesson, while venom is on him.
 wash = "Their venom does not pass. Wash it off at the shrine."
@@ -3617,7 +3618,19 @@ text = "The coin for this went to {who}: a stage pays an account once."   # the 
 [said.room_shut]
 text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
 [said.out_of_turn]
-text = "{stage} comes first. Win there, then fight here again."   # the hub's refusal of a pass that came too early
+text = "{stage} comes first, and it is fought once a raid. Leave with your party: the Dungeon is new when it is empty."   # the hub's refusal of a pass that came too early
+
+# ---------- doors, chests and the raid (START.md 5, "Doors"; gm-words fixture.rs says them) ----------
+[said.door_wait]
+text = "{name} is not at the door. Press again to go on without them."   # the first E at a door while a mate is elsewhere in the dungeon
+[said.fixture_busy]
+text = "Not now."                                                 # E while a scene plays in the room
+[said.chest_shared_early]
+text = "{name} is gone: what {place} holds is shared out now."   # a chest's drop goes out before it is opened, because one it owes leaves; {place}: `the Warden's chest`
+[said.raid_not_yours]
+text = "This fight will not count for you, and pays you nothing: {stage} comes first."   # as a later room's fight becomes his
+[said.raid_under_way]
+text = "A raid is under way: {rooms} already won. They stand again when the Dungeon is empty."   # to an arrival; {rooms}: `the Gate and the Hall`
 [said.room_empty]
 text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
 [said.room_returns_for]

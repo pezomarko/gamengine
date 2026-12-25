@@ -1,0 +1,90 @@
+# The kinds of fixtures (START.md 5, "Doors"): what a door or a chest IS. Where one stands
+# is the map's (a `gm_fixture` names its kind: BUILDING.md, "The vocabulary"); what its
+# models look like is `assets/fixtures/models.toml`. The pack carries these rows to the zone
+# and to every client, so the wall a shut door is, is one box on both sides.
+#
+# key       the kind's name: what a `gm_fixture`'s `kind` says.
+# is        `door` (states shut, open) or `chest` (guarded, ready, open). The rules of `E`
+#           go by it; the states are numbers on the wire in that order.
+# opening   a door: across and up at scale 1. A shut door is a wall this large, 16 thick
+#           about the plane of its sill, to every body, blow, bolt and line of sight, until
+#           the motion that opens it is over.
+# reach     from its origin to the feet of whoever presses `E`, along the ground (72).
+# calm_s    how long after the last blow he gave or took `E` is answered, where the press
+#           starts no scene (2; a scene's own `calm` says it where one does).
+# key_model a door: the model of its key (a scene shows it; the HUD's chip is baked from it).
+# body      the model that never moves; `solid`: boxes of the fixture's own frame
+#           (`[mins, maxs]`; +X a door's way on, a chest's front) that are solid in every state.
+# parts     each a rigid model: `at` where its origin stands in the fixture's frame when it
+#           is shut (for a part `of` a body: the `at` of its row in the models' table, said
+#           here again so that the pack needs no second file; the content's check holds the
+#           two to each other), `yaw` about Z, and `hinge` or `slide` with its axis.
+# state.S   `turn`: how far each part has moved in state S, in degrees (a slide: units), a
+#           number a part (none: 0); `secs` and `ease` (linear, smooth, out, back): the motion
+#           into S when no scene gives one.
+# press.S   the scene `E` starts while it is in state S (`assets/content/scenes.toml`). No
+#           such row in the pack, or none named: what `E` does is done at once.
+#
+# The leaves: a leaf's origin is the axis of its round post, 4 off the jamb and 4 inside
+# the tunnel; the second is the same model turned half round, so it turns the other way.
+# 90 degrees is the most in a tunnel as wide as its mouth (ART-3, 2026-12-25).
+
+[[kind]]
+key = "door_dungeon"
+is = "door"
+opening = [192, 160]
+key_model = "key_brass"
+parts = [
+  { model = "door_dungeon_leaf", at = [4, -92, 0], hinge = "z" },
+  { model = "door_dungeon_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
+]
+state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
+press.shut = "door"
+
+# The Warden's two: the same leaf in black and red.
+[[kind]]
+key = "door_boss"
+is = "door"
+opening = [192, 160]
+key_model = "key_skull"
+parts = [
+  { model = "door_warden_leaf", at = [4, -92, 0], hinge = "z" },
+  { model = "door_warden_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
+]
+state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
+press.shut = "door"
+
+# The broad stair is 256 wide and 160 high, which no uniform scale of a leaf serves: the
+# same two leaves hang between two fixed posts, 32 wide each, that are the fixture's body
+# and are solid whatever its state.
+[[kind]]
+key = "door_boss_wide"
+is = "door"
+opening = [256, 160]
+key_model = "key_skull"
+body = "door_dungeon_posts"
+solid = [[[-8, -128, 0], [8, -96, 160]], [[-8, 96, 0], [8, 128, 160]]]
+parts = [
+  { model = "door_warden_leaf", at = [4, -92, 0], hinge = "z" },
+  { model = "door_warden_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
+]
+state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
+press.shut = "door"
+
+[[kind]]
+key = "chest_plain"
+is = "chest"
+body = "chest_plain"
+solid = [[[-13, -20, 0], [13, 20, 28]]]
+parts = [{ model = "chest_plain_lid", at = [-11.4, 0, 16], hinge = "y" }]
+state.open = { turn = [105], secs = 1.0, ease = "back" }
+press.ready = "chest"
+
+[[kind]]
+key = "chest_warden"
+is = "chest"
+body = "chest_warden"
+solid = [[[-13, -20, 0], [13, 20, 28]]]
+parts = [{ model = "chest_warden_lid", at = [-11.4, 0, 16], hinge = "y" }]
+state.open = { turn = [105], secs = 1.0, ease = "back" }
+press.ready = "chest"

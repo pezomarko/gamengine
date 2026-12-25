@@ -11,6 +11,11 @@ impl Run {
             }
             return;
         };
+        // A chest that still holds his share gives it first, and the hub's answer is waited
+        // for (START.md 5, "Doors"): the travel is asked again when it has come.
+        if self.travel_waits(id, &to_zone) {
+            return;
+        }
         let Some(slot) = self.hub_slots.get(&id) else {
             return;
         };

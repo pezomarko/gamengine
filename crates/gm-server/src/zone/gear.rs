@@ -83,6 +83,7 @@ impl Run {
                 r
             }
             GmOp::Scene { key } => self.gm_scene(id, &key),
+            GmOp::Fixture { fixture, state } => self.gm_fixture(fixture, state),
         };
         (result, tuned)
     }

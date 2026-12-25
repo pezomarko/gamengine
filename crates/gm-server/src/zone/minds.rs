@@ -8,8 +8,11 @@ impl Run {
     /// The director's own step after the simulation's, and what it did.
     pub(super) fn direct(&mut self, events: &[ZoneEvent]) {
         let t_minds = Instant::now();
-        self.director
-            .post_step(&mut self.zone, self.world.collision(), events);
+        self.director.post_step(
+            &mut self.zone,
+            &fixtures::walled(&self.world, &self.fixed),
+            events,
+        );
         self.phases.minds += t_minds.elapsed();
         for ev in std::mem::take(&mut self.director.events) {
             match ev {
@@ -245,6 +248,9 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
+        if matches!(state, EncounterState::Cleared { .. }) {
+            self.chest_ready(&name);
+        }
         // Its fight is over: so are the marks of who practised in it (the trials of a
         // clearing were judged before this, `directed_trial`).
         if state != EncounterState::Engaged {
@@ -333,6 +339,12 @@ impl Run {
     ) {
         // The kill's reference: unique across restarts of this zone process.
         let reference = ((self.started_unix & 0xffff_ffff) << 24) as i64 | kill as i64;
+        // A chest its creatures guarded holds the drop until it is opened (START.md 5,
+        // "Doors"): the same grants, by character, told and reported then.
+        let grants = match self.hold_loot(&encounter, reference, grants) {
+            Ok(()) => return,
+            Err(grants) => grants,
+        };
         let mut items: Vec<(CharacterId, String)> = Vec::new();
         let mut coins: Vec<(CharacterId, i64)> = Vec::new();
         for g in &grants {
@@ -354,17 +366,7 @@ impl Run {
         }
         // One report per kill, repeated until the hub answers; the hub pays a
         // reference once (ECONOMY.md 9).
-        if let Some(link) = self.cfg.hub.clone()
-            && (!items.is_empty() || !coins.is_empty())
-        {
-            tokio::spawn(async move {
-                match link.grant_kill(reference, items, coins).await {
-                    Ok(true) => {}
-                    Ok(false) => info!(reference, "the kill was already paid"),
-                    Err(e) => warn!(reference, "the drop of a kill is lost: {e}"),
-                }
-            });
-        }
+        self.report_kill(reference, items, coins);
     }
 
     /// `DirectorEvent::Trial`: a trial judged its candidate. The client is told the

@@ -108,6 +108,12 @@ impl Run {
         if self.order.rooms.is_empty() {
             return;
         }
+        // A map with doors holds nobody by a line of his own (START.md 5, "Doors"): its
+        // doors are everybody's walls, and nothing is called back for anybody.
+        if !self.fixed.all.is_empty() {
+            self.director.set_order(&mut self.zone, body, 0, 0);
+            return;
+        }
         let (journey, rooms) = (&slot.journey, &self.order.rooms);
         let shut = rooms::shut_rooms(rooms, &self.pack, &journey.passed, journey.bound)
             .iter()
