@@ -806,7 +806,7 @@ fn ra3_k5_eight_burns_end_in_one_frame() {
 #[test]
 #[ignore = "a measurement, by hand"]
 fn ra3_what_a_frame_pays_with_sixteen_casting() {
-    use std::time::Instant;
+    use web_time::Instant;
     let (mut s, _) = scene(TickRate::COMBAT);
     let o = Vec3::ZERO;
     let kit = [id("firebolt"), id("flame_burst"), id("fireball")];
