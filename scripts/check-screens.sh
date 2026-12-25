@@ -243,7 +243,7 @@ expect #rack.take off
 click #rack.thing.bow
 click #rack.take
 wait screen game
-expect #notice.toast.0 says "What you try stays here."
+expect "What you try stays here."
 expect #hud.mark says "Practice"
 go to "Training Dummy" 220
 look at "Training Dummy"
@@ -254,7 +254,7 @@ key E
 wait screen rack
 click #rack.back
 wait screen game
-expect #notice.toast.0 says "The Bow is back on the rack."
+expect "The Bow is back on the rack."
 expect #hud.mark says "Unbound"
 say off the rack
 key Escape

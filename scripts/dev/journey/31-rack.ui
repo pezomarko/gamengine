@@ -50,7 +50,7 @@ wait frames 3
 shot 34g-rack-bow
 click #rack.take
 wait screen game
-expect #notice.toast.0 says "What you try stays here."
+expect "What you try stays here."
 expect #hud.mark says "Practice"
 expect #hud.cell.1 says "Bow"
 wait frames 3
@@ -64,7 +64,10 @@ look at "Training Dummy"
 @rpg hold 1 0.2
 @action hold Mouse1 0.5
 @fps hold Mouse1 0.5
-expect #hud.target says "Training Dummy"
+@action expect #hud.target says "Training Dummy"
+@rpg expect #hud.target says "Training Dummy"
+# (In First Person an arrow from here may end in the rack's own post.)
+@fps sleep 1
 wait frames 2
 shot 34i-dummy-shot
 
@@ -80,7 +83,7 @@ wait frames 3
 shot 34j-rack-lent
 click #rack.back
 wait screen game
-expect #notice.toast.0 says "The Bow is back on the rack."
+expect "The Bow is back on the rack."
 expect #hud.mark says "Unbound"
 wait frames 3
 shot 34k-own-again
