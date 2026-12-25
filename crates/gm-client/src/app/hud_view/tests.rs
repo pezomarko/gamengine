@@ -549,6 +549,14 @@ fn the_cells_say_names_and_where_they_are_earned() {
     );
     assert!(state.shows("Shift"), "the guard's cap");
     assert!(state.shows("#hud.squad.2 says \"Mender, Healer, heals you\""));
+    // A press on a row is one on that companion, and on nothing behind the plate.
+    let mender = rect_of(&state, "hud.squad.2");
+    let middle = (mender.x + mender.w * 0.5, mender.y + mender.h * 0.5);
+    assert_eq!(
+        mate_row_at(&state.seen, middle),
+        Some(MateRow::Companion(1))
+    );
+    assert_eq!(mate_row_at(&state.seen, (960.0, 400.0)), None);
     for seen in state.seen.iter().filter(|s| {
         s.id.as_ref()
             .is_some_and(|i| i.as_str().starts_with("hud.squad"))

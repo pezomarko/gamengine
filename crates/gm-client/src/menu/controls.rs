@@ -78,6 +78,7 @@ fn does(action: keys::Action, style: keys::Style, dash: bool) -> Option<W> {
         #[cfg(not(target_arch = "wasm32"))]
         A::OpenGm => W::UiMenuGm,
         A::Menu => W::UiControlsMenu,
+        A::Controls => W::UiMenuKeys,
         A::Chat => W::UiControlsChat,
         A::Report => W::UiControlsReport,
         A::StallOpen | A::StallClose => W::UiControlsStallOpen,
@@ -179,7 +180,7 @@ fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
         for (n, (_, caps, _)) in rows.iter().enumerate() {
             let mut at = x;
             for cap in caps.iter() {
-                at += ui.keycap(at, area.y + n as f32 * LINE * s, cap) + 3.0 * s;
+                at += ui.keycap_told(at, area.y + n as f32 * LINE * s, cap) + 3.0 * s;
             }
             reach = reach.max(at - x);
         }
@@ -230,8 +231,10 @@ impl GameMenu {
         bar_note(ui, win.inner, &style);
         ui.focus_default(&id!("keys.close"));
         body(ui, win.inner, &cols);
-        if win.closed {
-            self.page = Page::Main;
+        match win.closed {
+            true if self.alone => return MenuAction::Resume,
+            true => self.page = Page::Main,
+            false => {}
         }
         MenuAction::None
     }

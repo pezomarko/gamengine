@@ -260,6 +260,62 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     assert!(!b.st.seen.iter().any(|s| s.text == "C" || s.text == "Esc"));
 }
 
+/// A-20: the letters drawn beside the menu's rows work in the menu, each as a click on its
+/// row; so does every key any page of it has drawn on a thing.
+#[test]
+fn every_key_drawn_in_the_menu_does_what_its_row_does() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.offers.gm = true;
+    b.idle(Some(&hub));
+    let rows: Vec<(String, String)> =
+        b.st.caps
+            .iter()
+            .map(|cap| {
+                let on = |s: &&crate::ui::Seen| {
+                    s.id.is_some() && s.kind == SeenKind::Button && s.rect.meet(cap.rect).is_some()
+                };
+                let row = b.st.seen.iter().find(on).expect("a row under the cap");
+                (
+                    row.id.as_ref().unwrap().as_str().to_string(),
+                    cap.cap.clone(),
+                )
+            })
+            .collect();
+    let caps: Vec<&str> = rows.iter().map(|(_, cap)| cap.as_str()).collect();
+    assert_eq!(caps, ["Esc", "C", "I", "J", "P", "G", "F1"]);
+    for (id, cap) in &rows {
+        let (mut by_hand, mut by_key) = (Bench::new(), Bench::new());
+        by_hand.offers.gm = true;
+        by_key.offers.gm = true;
+        let clicked = by_hand.click(id, Some(&hub));
+        by_key.idle(Some(&hub));
+        let pressed = by_key.frame(&crate::ui::tests::cap(cap), Some(&hub));
+        assert_eq!(pressed, clicked, "{id} by {cap}");
+        assert_eq!(by_key.menu.page, by_hand.menu.page, "{id} by {cap}");
+        assert!(
+            clicked != MenuAction::None || by_hand.menu.page != Page::Main,
+            "{id} does something"
+        );
+    }
+}
+
+/// A-19: F1 opens the page of the keys from the game, and closing it is the game again; from
+/// the menu it is a page of the menu's.
+#[test]
+fn the_controls_opened_from_the_game_lead_back_to_it() {
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_controls();
+    b.idle(None);
+    assert!(b.st.shows("Control style: Action"));
+    assert_eq!(b.key(Key::Escape, None), MenuAction::Resume);
+    b.menu = GameMenu::default();
+    b.click("menu.keys", None);
+    assert_eq!(b.menu.page, Page::Keys);
+    assert_eq!(b.key(Key::Escape, None), MenuAction::None);
+    assert_eq!(b.menu.page, Page::Main);
+}
+
 /// CLIENT.md 3, "Under fingers": on a phone (780 by 360 dots) every page of the menu is whole
 /// at the phone's own scale, no words run into others, and what one presses is a finger's:
 /// the menu's rows 40 dots high in two columns, everything else 24 at least, which with the
