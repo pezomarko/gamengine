@@ -1,12 +1,11 @@
 # The art pipeline rebuilt from its sources and compared with the repository byte for byte
-# (CONTENT.md 7.6). On demand only: it downloads from itch.io's pages, which change without
-# notice, and one source can no longer be downloaded at all, so it is no nightly gate. Run it
-# after a change under scripts/art/. What every pull request checks is ci.yml's `art`.
+# (CONTENT.md 7.6). On demand only: what the people are made of comes from this repository's
+# mirror, but the tiles' and the scenery's kits from itch.io's pages, which change without
+# notice, so it is no nightly gate. Run it after a change under scripts/art/. What every pull
+# request checks is ci.yml's `art`.
 #
-# --skip-by-hand leaves out what needs a source only a hand can put in the cache. Today that
-# is EVERY PERSON and the sword: a green run here proves the other 21 props, and says so with
-# a warning. The people are verified on a machine that has the archive:
-#     scripts/art/build.py people --verify
+# --skip-by-hand leaves out what needs a source only a hand can put in the cache, and says so
+# with a warning: today that is the sword alone.
 name: art
 
 on:
