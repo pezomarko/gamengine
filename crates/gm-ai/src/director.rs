@@ -1830,6 +1830,9 @@ impl Director {
                 let rest = (l.coin - each * grants.len() as u32) as usize;
                 for (i, g) in grants.iter_mut().enumerate() {
                     g.coin = each + u32::from(i < rest);
+                    // And one of each thing the kill gives everybody it pays (a
+                    // bandage: ECONOMY.md 12.2), after the parts.
+                    g.items.extend(l.each.iter().cloned());
                 }
                 self.kills += 1;
                 self.events.push(DirectorEvent::Loot {

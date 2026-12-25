@@ -161,8 +161,11 @@ for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "
   GM_BOT_PASSWORD="${who%% *}-password" "${hub[@]}" --bot-accounts "${who#* }" > "$tmp/mark.log" 2>&1 \
     || { show "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
 done
-# Three owners list an avatar each in the tavern and stay away.
-HIRE=150
+# Three owners list an avatar each in the tavern and stay away, at what the play stack's
+# recruits ask (scripts/dev/play.sh, `HIRE`: 10 silver on the price ladder of 2026-12-25,
+# ECONOMY.md 12.2; 1 gold 50 until then).
+HIRE="$(sed -n 's/^HIRE=\([0-9]*\).*/\1/p' scripts/dev/play.sh)"
+number "$HIRE" || { echo "FAIL: scripts/dev/play.sh names no HIRE"; exit 1; }
 "${bot[@]}" --bots 3 --user 'owner-{i}@bots.test' --password owner-password \
   --character 'Avatar{i}' --builds "$RECRUITS" --zone town --list-for-hire $HIRE --secs 0 > "$tmp/owners.log" 2>&1 \
   || { show "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }
@@ -232,8 +235,10 @@ else
     # (The ladder of 2026-10-22, SKILLS.md 5, put the hall's pack and the antechamber's
     # between the gate and the Warden: each is an encounter of its own.)
     equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g' | once)" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
+    # (A component is `layer/name`; the bandage he gives each one beside them, ECONOMY.md
+    # 12.2, is `kit` and is not counted here.)
     loot="$(field "$raid" loot | tr -d '[]')"
-    n=0; [[ -n "$loot" ]] && n="$(echo "$loot" | tr ',' '\n' | wc -l)"
+    n="$(echo "$loot" | tr ',' '\n' | /usr/bin/grep -c / || true)"
     atleast "$n" 1 "$who: components from the Warden"
     c="$(field "$raid" coin)"; number "$c" || c=0
     drops=$((drops + n)); coins=$((coins + c))
@@ -289,7 +294,7 @@ else
   # What the one in the town got from the Warden: what it will offer (the newest thing it
   # carries: the last of its share).
   # (By its key, `frame/whalebone`: its cell on the screens is `trade.theirs.frame_whalebone`.)
-  drop="$(field "$(plain "$tmp/bojan-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" loot | tr -d '[]' | tr ',' '\n' | tail -1)"
+  drop="$(field "$(plain "$tmp/bojan-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" loot | tr -d '[]' | tr ',' '\n' | /usr/bin/grep / | tail -1)"
   thing="$drop"
   [[ -n "$thing" ]] || { fail "the one in the town carries nothing from the dungeon"; thing="nothing"; }
 fi

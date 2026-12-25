@@ -86,6 +86,13 @@ fn two_humans_of_one_party_are_one_party_to_the_ledger_and_both_are_paid() {
         assert!(a.2.abs_diff(b.2) <= 1, "seed {seed}: {:?}", o.loot);
         // The Warden's two silver are the party's (ECONOMY.md 12): one each.
         assert_eq!((a.2, b.2), (1, 1), "seed {seed}: {:?}", o.loot);
+        // His bandage is not split (12.2: a run pays its coin and a bandage): one each,
+        // after the parts; and the three parts are the two's together.
+        for (_, items, _) in [a, b] {
+            assert_eq!(items.last().map(String::as_str), Some("kit"), "seed {seed}");
+        }
+        let parts = |items: &[String]| items.iter().filter(|i| i.contains('/')).count();
+        assert_eq!(parts(&a.1) + parts(&b.1), 3, "seed {seed}: {:?}", o.loot);
         // A trial for one human and its squad is not passed by two. The Warden's fall is
         // a step of the journey: everyone's who did its part of it (START.md 5), and
         // these two stood back and commanded: neither has it.

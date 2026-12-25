@@ -12,6 +12,9 @@ const NEED: f32 = crate::front::PANEL_UNITS;
 
 const S: SessionId = SessionId([7; 16]);
 const ME: CharacterId = 41;
+/// What this scripted smith takes to move an Essence: the screen shows and asks what the
+/// pack gives it (`ContentPack::essence_fee`), as it shows this scripted hub's prices.
+const ESSENCE_FEE: i64 = 20;
 
 fn part(id: i64, material: &str) -> ItemSummary {
     ItemSummary {
@@ -184,13 +187,8 @@ impl Run {
     fn shop_frame(&mut self, s: &mut Smithy, input: &UiInput, hub: &Hub) -> SmithyAction {
         let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let mut ui = Ui::begin(&mut canvas, &mut self.st, input, s.name(), NEED);
-        let a = s.frame(
-            &mut ui,
-            hub,
-            ItemLooks::default(),
-            self.essence.clone(),
-            self.t,
-        );
+        let essence = (self.essence.clone(), ESSENCE_FEE);
+        let a = s.frame(&mut ui, hub, ItemLooks::default(), essence, self.t);
         ui.end();
         whole(&canvas, &self.st);
         a
@@ -310,7 +308,7 @@ fn the_shop_shows_the_wares_by_shelf_and_buys_the_picked_one() {
     run.essence = Some(("Seal of Silence".into(), false));
     run.shop_frame(&mut s, &UiInput::default(), &hub);
     assert!(run.why("smithy.essence").starts_with("Not enough coin."));
-    let fee = gm_hub_proto::protocol::ESSENCE_FEE;
+    let fee = ESSENCE_FEE;
     hub.0.borrow_mut().coin = fee;
     let mut s = Smithy::open(&hub, S, ME, run.t);
     run.shop_frame(&mut s, &UiInput::default(), &hub);

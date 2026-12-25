@@ -58,6 +58,10 @@ top = ["core/dragonbone", "frame/whalebone", "catalyst/basalt"]
 # (ECONOMY.md 12, 2026-12-24: a reward is 1 to 2 silver) it is the whole party's, and one
 # who fells him alone has all of it: 2. It was 30.
 coin = 2
+# One of each to everybody the kill pays, beside its share (ECONOMY.md 12.2; the owner,
+# 2026-12-25: "2-5s for a run + health kit sounds ok"): a bandage, onto the stack carried,
+# up to its cap of five and never beyond it.
+each = ["kit"]
 
 # The town (2026-10-06): a dummy to count one's damage on.
 

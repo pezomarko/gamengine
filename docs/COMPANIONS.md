@@ -365,6 +365,7 @@ wears = { chest, head, legs }            # an npc's look alone (ITEMS.md 6.6): a
 respawn_s                                # 0 = never while the zone runs
 [creature.loot]                          # bosses only
 components, standard = [materials], top = [materials], coin
+each = [stacks]                          # one of each to everybody the kill pays (ECONOMY.md 12.2: a bandage)
 ```
 
 A creature's sheet is a build without a budget: attributes may leave the floors and the points, nothing is
@@ -546,6 +547,11 @@ On `cleared`, for an encounter with a boss:
    share is split among those who stayed.
 6. Each recipient is told `Loot { encounter, items, coin }`. A zone without a hub says the
    same and persists nothing.
+7. **Everybody the kill pays is given one of each thing the creature's `each` names**
+   (2026-12-25, ECONOMY.md 9 item 8 and 12.2: the Warden's is a bandage, `each = ["kit"]`;
+   the owner: "2-5s for a run + health kit sounds ok"). It is not split: one a recipient,
+   after its components in `items`, by the stack's template. The hub adds it to the stack
+   carried up to the cap and makes nothing beyond it, on the ground or anywhere.
 
 Creatures that are not bosses drop nothing (PLAN.md 0: no junk loot).
 

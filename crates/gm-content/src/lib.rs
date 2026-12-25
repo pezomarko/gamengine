@@ -174,6 +174,16 @@ struct JourneyFile {
     stage: Vec<StageToml>,
     #[serde(default)]
     after: Vec<AfterToml>,
+    #[serde(default)]
+    essence: EssenceToml,
+}
+
+/// `[essence]`: what the smith takes to move an Essence, in silver (SKILLS.md 4).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EssenceToml {
+    #[serde(default)]
+    fee: u32,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -793,6 +803,9 @@ struct LootToml {
     top: Vec<String>,
     #[serde(default)]
     coin: u32,
+    /// One of each to everybody the kill pays: stacks of items.toml.
+    #[serde(default)]
+    each: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1498,6 +1511,7 @@ fn compile_creature(c: &CreatureToml, pack: &ContentPack) -> Result<CreatureDef,
             standard: l.standard.clone(),
             top: l.top.clone(),
             coin: l.coin,
+            each: l.each.clone(),
         }),
     })
 }
@@ -1642,6 +1656,7 @@ pub fn load_all(
         fps_ammo: jf.start.fps.ammo.clone(),
         fps_rounds: jf.start.fps.rounds,
     };
+    pack.essence_fee = jf.essence.fee;
     pack.validate(rate)?;
     Ok(pack)
 }
@@ -1749,6 +1764,15 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
                 if !items.materials.iter().any(|known| &known.id == m) {
                     return Err(ContentError::Invalid(format!(
                         "creature {}: drops {m:?}, which items.toml does not define",
+                        c.key
+                    )));
+                }
+            }
+            // What everybody a kill pays is given beside its share is a stack (a kit).
+            for t in c.loot.iter().flat_map(|l| &l.each) {
+                if items.stack(t).is_none() {
+                    return Err(ContentError::Invalid(format!(
+                        "creature {}: gives each {t:?}, which is no stack of items.toml",
                         c.key
                     )));
                 }

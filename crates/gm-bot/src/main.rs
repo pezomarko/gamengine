@@ -70,8 +70,11 @@ struct Args {
     stalls: usize,
     list_for_hire: Option<i64>,
     hire: usize,
-    /// Keepers of a stall put what they carry up for sale at this price.
-    sell_at: Option<i64>,
+    /// Keepers of a stall put what they carry up for sale at this price, or each thing
+    /// at what the content says it is worth (`ladder`).
+    sell_at: Option<Price>,
+    /// The content the ladder is read from (items.toml).
+    content: PathBuf,
     /// The first bot invites the character of this name into a party, and asks again
     /// until it is in one with it (PARTY.md 9).
     invite: Option<String>,
@@ -79,13 +82,50 @@ struct Args {
     /// whisper.
     sociable: bool,
     /// In a trade: offer one thing it carries and accept when the other offers at least
-    /// this much coin.
-    trade_for: Option<i64>,
+    /// this much coin, or what the content says the thing is worth (`ladder`).
+    trade_for: Option<Price>,
     /// Characters that do not exist yet are made of these bodies, as the creation screen
     /// makes them (START.md 3), cycled over the bots; empty: of `builds`.
     bodies: Vec<String>,
     /// Their control style (none: what each body is offered first).
     mode: Option<gm_core::vocab::Mode>,
+}
+
+/// A price as it is said on the command line: silver, or the word `ladder`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Price {
+    Silver(i64),
+    Ladder,
+}
+
+impl Price {
+    fn parse(flag: &str, word: &str) -> Result<Price, String> {
+        if word == "ladder" {
+            return Ok(Price::Ladder);
+        }
+        match word.parse::<i64>() {
+            Ok(silver) if silver > 0 => Ok(Price::Silver(silver)),
+            Ok(_) => Err(format!("{flag}: a price is more than nothing")),
+            Err(e) => Err(format!("{flag}: silver, or the word ladder: {e}")),
+        }
+    }
+
+    /// The ask a bot goes by; the ladder is the content's (`items`, read once).
+    fn ask(
+        self,
+        items: &mut Option<std::sync::Arc<gm_content::items::ItemContent>>,
+        dir: &std::path::Path,
+    ) -> anyhow::Result<gm_bot::hub_flow::Ask> {
+        Ok(match self {
+            Price::Silver(silver) => gm_bot::hub_flow::Ask::Silver(silver),
+            Price::Ladder => {
+                if items.is_none() {
+                    *items = Some(std::sync::Arc::new(gm_content::items::load_items(dir)?));
+                }
+                gm_bot::hub_flow::Ask::Ladder(items.clone().expect("just loaded"))
+            }
+        })
+    }
 }
 
 /// The character of bot `i` of a swarm: its name of the list, else the template with the
@@ -104,9 +144,9 @@ const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:POR
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
 [--list-for-hire SILVER: list the character in the tavern; with --secs 0 it then stays offline] \
 [--hire N: hire up to N avatars from the tavern before entering] \
-[--sell-at SILVER: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price] \
+[--sell-at SILVER|ladder: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price; ladder: each at what the content says it is worth, the cheapest first] [--content DIR: the content the ladder is read from (assets/content)] \
 [--invite NAME: the first bot asks that character into a party] [--sociable: join whoever invites, trade with whoever asks, answer lines] \
-[--trade-for SILVER: in a trade, offer one thing carried and accept for that much coin] \
+[--trade-for SILVER|ladder: in a trade, offer one thing carried and accept for that much coin; ladder: for what the thing is worth] \
 [--body KEY,...: a new character is a player's, of this body with what the content suggests for it, instead of a preset of --builds] [--mode action|rpg|fps: its control style] \
 (--behaviour journey: in the town the first blow, the rack and a sparring master, then --travel-to when that is done, --travel-after being the most it may take; in a dungeon the posts and the altar; one line a stage at the end)";
 
@@ -149,6 +189,7 @@ fn parse_args() -> Result<Args, String> {
         list_for_hire: None,
         hire: 0,
         sell_at: None,
+        content: PathBuf::from("assets/content"),
         invite: None,
         sociable: false,
         trade_for: None,
@@ -297,23 +338,12 @@ fn parse_args() -> Result<Args, String> {
                     .parse()
                     .map_err(|e| format!("--hire: {e}"))?
             }
-            "--sell-at" => {
-                let price: i64 = value("--sell-at")?
-                    .parse()
-                    .map_err(|e| format!("--sell-at: {e}"))?;
-                if price <= 0 {
-                    return Err("--sell-at: a price is more than nothing".into());
-                }
-                a.sell_at = Some(price);
-            }
+            "--sell-at" => a.sell_at = Some(Price::parse("--sell-at", &value("--sell-at")?)?),
+            "--content" => a.content = PathBuf::from(value("--content")?),
             "--invite" => a.invite = Some(value("--invite")?),
             "--sociable" => a.sociable = true,
             "--trade-for" => {
-                a.trade_for = Some(
-                    value("--trade-for")?
-                        .parse()
-                        .map_err(|e| format!("--trade-for: {e}"))?,
-                )
+                a.trade_for = Some(Price::parse("--trade-for", &value("--trade-for")?)?)
             }
             "--teams" => {
                 a.teams = value("--teams")?
@@ -398,6 +428,16 @@ async fn main() -> anyhow::Result<()> {
         let swarm = args.user.contains("{i}");
         let count = if swarm { args.bots } else { 1 };
         let hub_cert_der = std::fs::read(&args.hub_cert)?;
+        // What the bots ask for their things: a number, or the content's ladder.
+        let mut ladder = None;
+        let sell_at = match args.sell_at {
+            Some(price) => Some(price.ask(&mut ladder, &args.content)?),
+            None => None,
+        };
+        let trade_for = match args.trade_for {
+            Some(price) => Some(price.ask(&mut ladder, &args.content)?),
+            None => None,
+        };
         let mut set = tokio::task::JoinSet::new();
         for i in 0..count {
             let number = format!("{i:03}");
@@ -452,8 +492,8 @@ async fn main() -> anyhow::Result<()> {
                 },
                 play: Duration::from_secs(args.secs),
                 list_for_hire: args.list_for_hire,
-                sell_at: args.sell_at,
-                trade_for: args.trade_for,
+                sell_at: sell_at.clone(),
+                trade_for: trade_for.clone(),
                 hire: args.hire,
             };
             let newborn = (!args.bodies.is_empty()).then(|| gm_bot::Newborn {

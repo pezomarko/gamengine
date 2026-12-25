@@ -134,7 +134,11 @@ each the key of a file in 2:
 
 Since content v3 (2026-10-07, MODES.md 11.1) `[[template]]` has a third `kind`, `stack`:
 no layers, a `cap` (the most one holder carries, 1–1,000) and an optional `heals`; a
-firearm's `ammo` names one. A stack has no model or icon yet: a glyph of its kind. Since
+firearm's `ammo` names one. Since 2026-12-25 a stack has its place on the price ladder
+(ECONOMY.md 12.2): `lot` of it are sold together for `price` silver (both or neither; a
+lot is 1 to the cap, a price a silver at least), which is what a seller of the stack asks
+(`ItemContent::worth`) and what `play.sh` hands the supplier a slot. A material's `price`
+is checked the same day: a silver at least, and within a layer nothing better is cheaper. A stack has no model or icon yet: a glyph of its kind. Since
 content v9 (2026-10-13, ITEMS.md 2) a fourth, `shield`: worn in the left hand (`held =
 "left"`), guarding like an armour, its model a prop like a weapon's. Since content v10
 (the same evening, EQUIPMENT.md 5.4) a fifth, `trinket`: no model, built round a
@@ -408,6 +412,12 @@ read the one table. None of it is in the built bundle (`manifest.gmc` is the loo
   pointer; none: always).
 - **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
   `fps = { weapon, ammo, rounds }`.
+- **`[essence]`**: `fee`, what the smith takes to move an Essence into another weapon of
+  its form, in silver (SKILLS.md 4; `ContentPack::essence_fee`, since 2026-12-25: the
+  client shows it and the hub asks for it, where both held a constant).
+- **A boss's `[creature.loot]`** (`creatures.toml`): `components`, `standard`, `top`, `coin`,
+  and since 2026-12-25 `each`: stacks of `items.toml`, one of each to everybody the kill
+  pays (ECONOMY.md 9 item 8); a key that is no stack refuses the content.
 - **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
   creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
   `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of

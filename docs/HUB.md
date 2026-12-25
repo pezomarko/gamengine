@@ -337,7 +337,11 @@ it does not know goes on to the next: one stream, one notice.
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
-  per `(zone, reference)`.
+  per `(zone, reference)`. Since `HUB_VERSION` 33 (2026-12-25, no migration) an entry of
+  `components` may name a stack's template in place of a material: what the kill gives
+  everybody it pays (a bandage, ECONOMY.md 9 item 8). One more onto the stack carried, a
+  new stack where a slot is free, nothing at the cap or for one who has left the zone, and
+  no id in the answer.
 
 ### 3.6 Browsers (WEB.md 2)
 
@@ -646,8 +650,9 @@ it does not know goes on to the next: one stream, one notice.
   weapon chosen at the altar (since 2026-12-24: "The rite as an act" above; before that
   the first pass of the Warden's trial woke it in the weapon in hand), in the form
   `essence_of` gives that weapon's prop;
-  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for
-  `ESSENCE_FEE` silver, burned. `GearReading.essence` carries the form and whether the
+  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for the
+  content's fee, burned (`ContentPack::essence_fee`, a row of `journey.toml`, 2 silver:
+  ECONOMY.md 12.2; until 2026-12-25 `ESSENCE_FEE`, a constant of this protocol, 20). `GearReading.essence` carries the form and whether the
   weapon in hand holds it. An item that leaves the game leaves the Essence sitting nowhere.
 
 - **Bodies** (BODIES.md 3; `HUB_VERSION` 21, `PLAYER_VERSION` 15, protocol v28,

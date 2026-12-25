@@ -2030,7 +2030,8 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
                 return Err(HubError::Unauthorized);
             }
-            e.infuse(character, fee, |t| form_of(hub, t))
+            let asks = i64::from(hub.cfg.content.essence_fee);
+            e.infuse(character, fee, asks, |t| form_of(hub, t))
                 .await
                 .map_err(econ_err)?;
             e.gear(character, &hub.cfg.items)

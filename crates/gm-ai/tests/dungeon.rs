@@ -368,12 +368,13 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
         cleared += 1;
         slowest = slowest.max(secs);
         // The kill: three components from the standard list (a party with companions never
-        // draws from the top list) and the coin, all to the one human.
+        // draws from the top list), a bandage after them (what he gives everybody he pays,
+        // ECONOMY.md 12.2) and the coin, all to the one human.
         assert_eq!(o.loot.len(), 1, "seed {seed}: one recipient");
         let (_, items, coin) = &o.loot[0];
         assert_eq!(
             items,
-            &["core/iron", "frame/ash", "catalyst/basalt"],
+            &["core/iron", "frame/ash", "catalyst/basalt", "kit"],
             "seed {seed}"
         );
         // (Two silver since 2026-12-24, the owner's scale, ECONOMY.md 12; it was 30.)

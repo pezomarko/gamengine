@@ -312,7 +312,7 @@ the tavern and enters:
 
 ```sh
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user owner@example.com \
-    --password '...' --register --character Bulwark --builds ironclad --zone dungeon --list-for-hire 100 --secs 0
+    --password '...' --register --character Bulwark --builds ironclad --zone dungeon --list-for-hire 10 --secs 0
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user you@example.com \
     --password '...' --character Marko --zone dungeon --behaviour raid --hire 3 --secs 420
 ```
@@ -572,10 +572,12 @@ it (`E`, **Buy**). A bot can keep one for a test:
 ```sh
 GM_BOT_PASSWORD=keeper-password $HUB --bot-accounts keeper@bots.test    # a bot's account (HUB.md 2.1)
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user keeper@bots.test \
-    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
+    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at ladder \
     --secs 900 --behaviour stroll --maps-dir assets/maps/built
 # its log says where its stall stands ("stall stands ... x= y= z= yaw="); whatever it is
-# handed that can be worn, it lists at 1 g 20 s
+# handed that can be worn, and every stack, it lists at what the content says the thing is
+# worth (docs/ECONOMY.md 12.2: a plain sword 18 silver, a bandage 1), the cheapest first;
+# `--sell-at 120` lists everything at that one price, as the gates do
 ```
 
 In a UI script the two keys are `key I` and `key E`, and the pages are called `inventory`,
