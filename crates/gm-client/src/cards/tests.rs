@@ -271,7 +271,59 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
     ] {
         out.push((name.to_string(), Body::Rite(Box::new(facts))));
     }
+    out.push(("the squad lent".to_string(), Body::Squad(lent())));
+    // A squad of five (COMPANIONS.md 3.2), of the ones with the longest lines.
+    let mut five = lent();
+    for (key, role) in [("musketeer", "Striker"), ("shaman", "Healer")] {
+        five.mates.push(squad::Mate::of(key, role, None));
+    }
+    out.push(("a squad of five".to_string(), Body::Squad(five)));
     out
+}
+
+/// The three the dungeon lends (scripts/dev/play.sh).
+fn lent() -> squad::Facts {
+    let mates = [
+        ("ironclad", "Vanguard"),
+        ("mender", "Healer"),
+        ("frostweaver", "Striker"),
+    ];
+    squad::Facts {
+        mates: mates
+            .map(|(key, role)| squad::Mate::of(key, role, None))
+            .into(),
+    }
+}
+
+/// B-5: "Who are they, do I pay them, can I lose them, are they players?"
+#[test]
+fn the_squad_s_card_answers_what_a_newcomer_asks() {
+    let (mut cards, card, mut notices) = hold(Body::Squad(lent()));
+    assert_eq!(cards.name(card), Some("squad"));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 10.0, UiInput::default(), &mut state);
+    for mate in &lent().mates {
+        assert!(state.shows(&mate.name) && !mate.line.is_empty(), "{mate:?}");
+        assert!(state.shows(&mate.role), "{mate:?}");
+    }
+    let said = texts(&state).join(" ");
+    for answer in [
+        "garrison",
+        "not players",
+        "cost you nothing",
+        "stands up again",
+        "your blows wound them too",
+    ] {
+        assert!(said.contains(answer), "{answer:?} in {said:?}");
+    }
+    one_frame(&mut cards, card, 10.6, UiInput::default(), &mut state);
+    let now = pressed(Key::Enter);
+    assert_eq!(
+        one_frame(&mut cards, card, 10.7, now, &mut state),
+        CardAction::Done
+    );
+    notices.answer(card);
+    assert!(notices.card_up().is_none());
 }
 
 /// The hub's card for a new character of `body` with its suggested build, carrying these

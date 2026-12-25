@@ -1088,3 +1088,42 @@ fn nothing_of_the_world_lies_under_a_plate() {
         }
     }
 }
+
+/// A-13: whatever sits in a locked cell, wherever it is earned, its press is answered with one
+/// short sentence that names both.
+#[test]
+fn a_locked_cell_says_whose_it_is_and_where_it_is_earned() {
+    use gm_core::build::opens;
+    let action = keys::Action::Skill(2);
+    let mut most = 0;
+    for name in rows_of("ability", "name") {
+        for stage in ["yard", "gate", "hall", "warden"] {
+            let c = locked(
+                cell("2", action, "any", &name, "spell"),
+                stage,
+                true,
+                opens::SPELL,
+            );
+            let said = c.why_locked();
+            assert_eq!(said, format!("{name} is earned at {}.", stage_place(stage)));
+            most = most.max(said.chars().count());
+        }
+    }
+    assert!((20..=60).contains(&most), "{most}");
+    let rite = gm_net::control::RITE;
+    let c = locked(
+        cell("3", action, "signature", "Signature", "signature"),
+        rite,
+        false,
+        opens::SIGNATURE,
+    );
+    assert_eq!(c.why_locked(), "Your signature is earned at the Rite.");
+    let mut c = locked(
+        cell("2", action, "any", "Kick", "second"),
+        "",
+        false,
+        opens::SECOND,
+    );
+    c.earned_at = None;
+    assert_eq!(c.why_locked(), "You have not earned that yet.");
+}

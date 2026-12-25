@@ -272,6 +272,8 @@ impl App {
                 (-89.0, 89.0)
             };
             self.sim.pitch = (self.sim.pitch + self.input.mouse_dy * tilt).clamp(low, high);
+            let by_hand = self.input.mouse_dx.abs() + self.input.mouse_dy.abs();
+            self.screens.lessons.turned(by_hand * turn.abs());
             if self.input.mouse_dy != 0.0 {
                 self.view.tilt_to = None;
             }
