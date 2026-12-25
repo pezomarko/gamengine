@@ -742,6 +742,21 @@ frame the key is pressed; the zone tells everyone the same hand with a `Look` wh
 changes (6.2: the musket, the pistol, the knife's dagger), so a stranger's body holds
 what the gunner switched to.
 
+**A second move with no weapon of its own** (2026-12-25, package AP15): while the
+secondary in the hand names no `prop` (the Kick, a blow of the legs; a focus's Mend, a
+wand's Dispel, a dagger's thrown knife), the hand keeps the primary's prop. The zone's
+`look_of` and the client's `gun_hand_prop` say the same, so the hand is one hand to its
+holder and to everybody: the Sorceress's staff stays in her hand when she picks her Kick, as
+it does in Action and Classic, where the hand holds what is worn whatever is pressed. A
+secondary that names a prop holds its own (the pistol); the primary and the knife are as
+before. Until then the hand was empty while such a move was in it: no view model at all in
+First Person, an empty hand to everybody who looked at her (the tester's strips and the
+package's own). Rejected: the staff drawn in her own view alone while everybody else saw her
+hand empty. The move is still struck by no weapon (FEEL.md 6.1, `bare_blow` asks the
+ability's own prop, `gun_hand_own_prop`): the staff dips through the Kick instead of being
+carried across the view as a staff's blow would be. Nothing on the wire changes: the `Look`
+the zone sends when the hand changes holds the staff's index where it held `NONE`.
+
 **The reload** (MODES.md 3.2): while the firearm in hand is being reloaded (the own
 predicted mover's reload, 0 to 1 over its `reload_ms`), the view model is brought down
 4.5 units, 3 nearer and 3 to the left, tipped 24° and rolled 40° over towards the off

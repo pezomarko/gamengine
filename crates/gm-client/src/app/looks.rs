@@ -246,20 +246,52 @@ pub(super) fn view_fit_of(content: &Content, key: &str) -> Mat4 {
         .map_or(Mat4::IDENTITY, gm_model::pose::view_fit)
 }
 
-/// The prop of the weapon in the own hand in the gun mode (MODES.md 3.7): the ability
-/// switched to, by its key in the pack, through the manifest; `None` in another mode or
-/// for a hand with nothing. The zone says the same with a `Look`, a round trip later.
+/// The prop of the weapon in the own hand in the gun mode (MODES.md 3.7, LOOK.md 6.4): the
+/// ability switched to, by its key in the pack, through the manifest; while a second move
+/// that names no prop of its own is in the hand (the Kick, a blow of the legs), the
+/// primary's, which stays in it (2026-12-25); `None` in another mode or for a hand with
+/// nothing. The zone says the same with a `Look`, a round trip later (`look_of`).
 pub(super) fn gun_hand_prop(
     content: &Content,
     pack: Option<&ContentPack>,
     c: &gm_net::client::ClientState,
 ) -> Option<String> {
     let kit = &c.sheet.kit;
-    if kit.mode != gm_core::vocab::Mode::Fps {
-        return None;
+    let in_hand = gun_hand(c)?;
+    match kit_prop(content, pack, kit, in_hand) {
+        None if Some(in_hand) == kit.secondary => kit_prop(content, pack, kit, kit.primary?),
+        own => own,
     }
-    let slot = c.mover.in_hand(kit)? as usize;
-    let def = kit.abilities.get(slot)?.id.0.checked_sub(1)? as usize;
+}
+
+/// The prop the ability in the own hand in the gun mode names itself (MODES.md 3.7):
+/// `None` for one that names none (the Kick: a blow struck by no weapon, whatever the hand
+/// holds), in another mode or for a hand with nothing.
+pub(super) fn gun_hand_own_prop(
+    content: &Content,
+    pack: Option<&ContentPack>,
+    c: &gm_net::client::ClientState,
+) -> Option<String> {
+    kit_prop(content, pack, &c.sheet.kit, gun_hand(c)?)
+}
+
+/// The kit's slot in the own hand in the gun mode; `None` in another mode.
+fn gun_hand(c: &gm_net::client::ClientState) -> Option<u8> {
+    let kit = &c.sheet.kit;
+    (kit.mode == gm_core::vocab::Mode::Fps)
+        .then(|| c.mover.in_hand(kit))
+        .flatten()
+}
+
+/// The prop a kit slot's ability names (CONTENT.md 3), by its key in the pack, through the
+/// manifest.
+fn kit_prop(
+    content: &Content,
+    pack: Option<&ContentPack>,
+    kit: &gm_core::build::Kit,
+    slot: u8,
+) -> Option<String> {
+    let def = kit.abilities.get(slot as usize)?.id.0.checked_sub(1)? as usize;
     let key = &pack?.abilities.get(def)?.key;
     content
         .manifest
@@ -288,4 +320,80 @@ pub(super) fn reload_progress(c: &gm_net::client::ClientState) -> f32 {
 /// lowered and worked as for a reload.
 pub(super) fn kit_progress(c: &gm_net::client::ClientState) -> f32 {
     c.mover.use_progress(c.tick, c.rate.dt()).unwrap_or(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The gun mode's own hand (MODES.md 3.7, LOOK.md 6.4, 2026-12-25), the frame a key is
+    /// pressed, as the zone tells everybody a round trip later (`look_of`): on `1 2 3` the
+    /// weapon switched to; a second move that names no prop of its own (the Kick) keeps the
+    /// primary's weapon in the hand, one that names one (the pistol) holds its own. The
+    /// ability's own prop (`gun_hand_own_prop`, which says a blow is struck by no weapon) is
+    /// the Kick's none whatever the hand holds.
+    #[test]
+    fn the_gun_hand_keeps_its_weapon_through_a_move_without_one() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let content = Content::load(&assets);
+        let rate = TickRate::COMBAT;
+        let pack = gm_content::load_dir(&assets.join("content"), rate).expect("the pack");
+        let index = |key: &str| {
+            pack.find(key)
+                .unwrap_or_else(|| panic!("{key} in the pack"))
+        };
+        let musketeer = pack.build("musketeer").expect("the gun's preset").clone();
+        type Hands = [Option<&'static str>; 3];
+        // (the primary, the second move, what the hand holds on 1, 2, 3, and what the
+        // ability on each names itself)
+        let kits: [(&str, &str, Hands, Hands); 4] = [
+            (
+                "firebolt",
+                "kick",
+                [Some("staff"), Some("staff"), Some("dagger")],
+                [Some("staff"), None, Some("dagger")],
+            ),
+            (
+                "musket",
+                "kick",
+                [Some("musket"), Some("musket"), Some("dagger")],
+                [Some("musket"), None, Some("dagger")],
+            ),
+            (
+                "musket",
+                "pistol",
+                [Some("musket"), Some("pistol"), Some("dagger")],
+                [Some("musket"), Some("pistol"), Some("dagger")],
+            ),
+            (
+                "fire_blow",
+                "kick",
+                [None, None, Some("dagger")],
+                [None, None, Some("dagger")],
+            ),
+        ];
+        for (primary, secondary, hands, own) in kits {
+            let mut build = musketeer.clone();
+            build.primary = index(primary);
+            build.secondary = index(secondary);
+            let mut c = ClientState::new(1, rate, Sheet::new(build, &pack, 1));
+            for key in 0..3 {
+                c.mover.held = key as u8;
+                let what = format!("{primary} and {secondary}, key {}", key + 1);
+                assert_eq!(
+                    gun_hand_prop(&content, Some(&pack), &c).as_deref(),
+                    hands[key],
+                    "{what}"
+                );
+                assert_eq!(
+                    gun_hand_own_prop(&content, Some(&pack), &c).as_deref(),
+                    own[key],
+                    "{what}"
+                );
+            }
+            // Out of the gun mode the hand is what is worn, which the zone's look draws.
+            c.sheet.kit.mode = gm_core::vocab::Mode::Action;
+            assert_eq!(gun_hand_prop(&content, Some(&pack), &c), None);
+        }
+    }
 }

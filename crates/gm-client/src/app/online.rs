@@ -801,11 +801,12 @@ fn own_look(
     }
 }
 
-/// Whether the own body strikes with the hand empty in the first person (FEEL.md 6): it is
-/// drawn in a blow whose ability is the one in the hand (MODES.md 3.7) and names no prop (the
-/// Kick on key 2: a blow of the legs, which the view does not show). A blow pressed on another
-/// key (Mighty Strike) is struck with what the hand holds and is carried across the view, as
-/// the knife's is.
+/// Whether the own body strikes with no weapon in the first person (FEEL.md 6): it is drawn
+/// in a blow whose ability is the one in the hand (MODES.md 3.7) and names no prop of its
+/// own (the Kick on key 2: a blow of the legs, which the view does not show; the staff it
+/// keeps in the hand dips instead of cutting, LOOK.md 6.4). A blow pressed on another key
+/// (Mighty Strike) is struck with what the hand holds and is carried across the view, as the
+/// knife's is.
 fn bare_blow(
     content: &crate::content::Content,
     pack: Option<&ContentPack>,
@@ -818,7 +819,7 @@ fn bare_blow(
         && c.mover
             .script
             .is_some_and(|s| c.mover.in_hand(&c.sheet.kit) == Some(s.ability))
-        && gun_hand_prop(content, pack, c).is_none()
+        && gun_hand_own_prop(content, pack, c).is_none()
 }
 
 /// How far the own body's cast has come (FEEL.md 6), 0 at its first tick and 1 at its

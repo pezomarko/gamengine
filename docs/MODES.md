@@ -191,7 +191,9 @@ may not buy one: no parry with a musket). Actives stay (a dash, a vanish); `Shif
 (half speed, no footsteps, SOUND.md), not guards. The weapons it wears are the ones these
 hands hold (ITEMS.md 2, 2026-10-08): a musket, a pistol, a dagger; a staff or a sword is
 refused in words and greyed in the bag. The mode stays the character's: no weapon worn
-turns a gunman into a bladesman mid-fight (1, 8).
+turns a gunman into a bladesman mid-fight (1, 8). A second move with no weapon of its own
+(the Kick, Mend, Dispel, a thrown knife) is made with the primary's weapon still in the hand
+(LOOK.md 6.4, 2026-12-25): the hand shows what the primary holds, as it does in Action.
 
 ### 3.8 On the wire and in the HUD
 

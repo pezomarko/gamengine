@@ -158,6 +158,70 @@ fn a_body_that_rests_draws_when_the_sheath_pass_says_so() {
     );
 }
 
+/// The gun mode's hand (MODES.md 3.7, LOOK.md 6.4, 2026-12-25): the prop of the weapon
+/// switched to on `1 2 3`; a second move that names no prop of its own (the Kick, Mend,
+/// Dispel, a thrown knife) keeps the primary's weapon in the hand, and one that names one
+/// (the pistol) holds its own. Every kit of the content's that holds such a move.
+#[test]
+fn the_gun_mode_s_hand_keeps_its_weapon_through_a_move_without_one() {
+    let (looks, pack) = content();
+    let mut zone = zone(&pack);
+    let musketeer = pack.build("musketeer").unwrap().clone();
+    let index = |key: &str| {
+        pack.find(key)
+            .unwrap_or_else(|| panic!("{key} in the pack"))
+    };
+    // (the primary, the second move, what the hand holds on 1, on 2 and on 3)
+    let kits = [
+        // The Sorceress with her staff: Firebolt, the Kick, the knife (her kit, 2026-12-24).
+        (
+            "firebolt",
+            "kick",
+            [Some("staff"), Some("staff"), Some("dagger")],
+        ),
+        // The Soldier with his musket: the Kick too.
+        (
+            "musket",
+            "kick",
+            [Some("musket"), Some("musket"), Some("dagger")],
+        ),
+        // A focus worn brings Mend, a wand alone Dispel, a dagger its thrown knife.
+        ("wand", "mend", [Some("wand"), Some("wand"), Some("dagger")]),
+        (
+            "wand",
+            "dispel",
+            [Some("wand"), Some("wand"), Some("dagger")],
+        ),
+        ("knife_hands", "throwing_knife", [Some("dagger"); 3]),
+        // The musketeer's pistol is a weapon of its own.
+        (
+            "musket",
+            "pistol",
+            [Some("musket"), Some("pistol"), Some("dagger")],
+        ),
+        // Bare hands of magic name nothing: the Kick finds nothing to keep.
+        ("fire_blow", "kick", [None, None, Some("dagger")]),
+    ];
+    for (primary, secondary, hands) in kits {
+        let mut build = musketeer.clone();
+        build.primary = index(primary);
+        build.secondary = index(secondary);
+        let id = zone.add_body(Sheet::new(build, &pack, 1), Vec3::ZERO, 0.0, Driver::Mind);
+        for (key, want) in hands.iter().enumerate() {
+            zone.player_mut(id).expect("a body").mover.held = key as u8;
+            let look = look_of(&looks, &zone, &BTreeMap::new(), &HashMap::new(), id);
+            assert_eq!(
+                said(&looks, look)[0],
+                *want,
+                "{primary} and {secondary}, key {}",
+                key + 1
+            );
+            assert_eq!([look.off, look.body], [Look::NONE; 2]);
+            assert!(!look.sheathed);
+        }
+    }
+}
+
 #[test]
 fn a_character_is_nobody_else_and_a_keeper_carries_its_weapon_on_its_back() {
     let (looks, _) = content();

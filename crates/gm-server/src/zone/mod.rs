@@ -338,6 +338,11 @@ fn consume_stack(
     }
 }
 
+/// The look of a body as everybody is told it (LOOK.md 6). In the gun mode the hand holds
+/// the prop of the ability switched to (MODES.md 3.7, LOOK.md 6.4); while a second move
+/// that names no prop of its own is in it (the Kick, a blow of the legs; Mend, Dispel, a
+/// thrown knife), the primary's weapon stays in the hand (2026-12-25): a staff does not
+/// vanish while its holder kicks, to her or to anybody.
 fn look_of(
     looks: &gm_content::looks::Looks,
     zone: &Zone,
@@ -349,13 +354,23 @@ fn look_of(
     if let Some(p) = player
         && p.sheet.kit.mode == gm_core::vocab::Mode::Fps
     {
-        let in_hand = p
-            .mover
-            .in_hand(&p.sheet.kit)
-            .and_then(|slot| p.sheet.kit.abilities.get(slot as usize))
-            .map(|a| a.id.0.saturating_sub(1) as usize);
+        let kit = &p.sheet.kit;
+        // The prop a slot's ability names, by the ability's place in the pack.
+        let prop_of = |slot: Option<u8>| {
+            let def = slot
+                .and_then(|s| kit.abilities.get(s as usize))
+                .map(|a| a.id.0.saturating_sub(1) as usize);
+            looks.held(None, def)
+        };
+        let in_hand = p.mover.in_hand(kit);
+        let held = match prop_of(in_hand) {
+            gm_content::looks::NONE if in_hand.is_some() && in_hand == kit.secondary => {
+                prop_of(kit.primary)
+            }
+            held => held,
+        };
         return Look {
-            held: looks.held(None, in_hand),
+            held,
             worn: [Look::NONE; gm_net::control::BODY_PLACES],
             off: Look::NONE,
             sheathed: false,
