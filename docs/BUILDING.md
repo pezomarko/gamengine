@@ -1270,6 +1270,7 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
+| `gm_fixture` (2026-12-25) | `key` (its name, unique in the map), `kind` (a row of the content's fixtures), `angle`, `scale` (1), `room` (the `gm_area` its party stands in), `marks` (a named set of a scene's marks, for a place with little room); a chest: `encounter` (the fight that guards it), `opens` (the `key` of the door its key is for) | `Bsp::fixtures()`: nobody yet (the zone, the client, the bots and the scenes with the packages that follow; START.md 5, "Doors") | a door or a chest: a thing with a state and parts that move. A door's origin is the middle of its sill on the plane it shuts, `angle` the way on (its party stands behind it); a chest's the middle of its footprint, `angle` its front. A fixture's place among the map's `gm_fixture`s is its number everywhere. **No brush stands for one**: what of it is solid, and when, is its kind's. The dungeon's generator derives every one from its rooms and stairs (`DOORS`, `CHESTS` in `dungeon.rs`): four doors, each in the mouth of the stair that leaves a room, and four chests, each by the door its key is for |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::doors()`) | a door: the prompt at it, and `E` goes through (CLIENT.md 4.7). A `gm_goal` `to:<zone>` is one too where no `gm_travel` leads to that zone |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
@@ -1454,12 +1455,13 @@ ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95
 
 Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
-twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+twice in one map; a `gm_fixture`'s key twice, or one whose `opens` is no other fixture of the
+map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
 one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
 than 32 textures (one array); a texture without pixels in the map that is no tile and no
 older name of `assets/textures/textures.toml`, or whose size in the map is not its tile's
-span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, fixture, rack, travel, sign, stage, forge, shrine, campfire
 or stall grid that a body cannot walk to from the map's first spawn on the nav grid
 (`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
 does not know what a zone will ask of a key.
