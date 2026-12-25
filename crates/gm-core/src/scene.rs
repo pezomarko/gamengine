@@ -621,6 +621,10 @@ pub enum Ending {
     Empty,
 }
 
+/// A body of a cast, what it is of it, and the mark and slot it is given: none for one who
+/// keeps his own place.
+pub type Seated = (EntityId, Part, Option<(u8, u8)>);
+
 /// Who of a cast stands where: `players` are the trigger first, then the others, each
 /// with his companions in his squad's order (none where the row's squads stay). The marks
 /// go to the players, then to companions, the trigger's first, commander by commander; a
@@ -632,7 +636,7 @@ pub fn seating(
     set: &MarkSet,
     players: &[(EntityId, Vec<EntityId>)],
     free: &dyn Fn(u8, u8) -> bool,
-) -> Vec<(EntityId, Part, Option<(u8, u8)>)> {
+) -> Vec<Seated> {
     let mut marks = (0..set.marks.len() as u8).filter(|m| free(*m, 0));
     let mut out = Vec::new();
     let mut on: Vec<Option<u8>> = Vec::new();
@@ -865,7 +869,7 @@ impl SceneDef {
 
     /// The shot that runs `t` seconds in, with its place in the row.
     pub fn shot_at(&self, t: f32) -> Option<(usize, f32, &Shot)> {
-        let shots = self
+        let mut shots = self
             .beats
             .iter()
             .enumerate()
@@ -873,6 +877,6 @@ impl SceneDef {
                 BeatKind::Shot(s) if b.at <= t.max(0.0) => Some((n, b.at, s)),
                 _ => None,
             });
-        shots.last()
+        shots.next_back()
     }
 }

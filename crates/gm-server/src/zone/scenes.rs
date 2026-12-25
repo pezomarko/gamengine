@@ -996,7 +996,7 @@ mod tests {
                 assert!((run.zone.player(*mate).unwrap().mover.yaw - YAW).abs() < 0.01);
             }
             let moved = (3, "open".to_string(), ticks(0.4, run.rate), Ease::Back);
-            assert_eq!(run.scenes.states, [moved.clone()]);
+            assert_eq!(run.scenes.states.as_slice(), std::slice::from_ref(&moved));
             assert_eq!(given.load(Ordering::SeqCst), 0);
             steps(&mut run, 0.4);
             assert_eq!(given.load(Ordering::SeqCst), 1);
