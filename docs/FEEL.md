@@ -127,8 +127,17 @@ A picture and a sound belong together when they are made from the same moment. T
    it (the swing's clock begins on the frame whose tick reached the strike, rule 2), or of the
    word's frame if that is later, and is let go if the swing is drawn no more before it
    bites; a clip without the mark bites at its strike. The body struck is held on the word's
-   frame, and every confirmation stays on the word. A blow a guard took part of holds its
-   striker alone; the own parry holds the parrier and the striker it turned, 60 ms. **One's
+   frame, and every confirmation stays on the word. **The body struck takes its blow from
+   what the frame has of the striker** (2026-12-25, AP14, RA2's W1): drawn in its swing or its
+   recovery; drawn winding it up (the word was shown before the strike was drawn, where rule 5
+   gives way); or, drawn in no blow, by its track: a wind-up whose end the render tick reached
+   within a far band's interval with no swing drawn (the swing's samples lost), or a sample of
+   the blow in hand that the render tick has not reached. Only where the striker's track holds
+   no sample of the blow at all as the word is shown is the body struck held by nothing and
+   made to flinch by nothing (in the strike test's eight weathers 21 of 4,368 hits, in its
+   four worse ones 394 of 2,184: 8). The striker itself is held in its swing alone. A blow a
+   guard took part of holds its striker alone; the own parry holds the parrier and the striker
+   it turned, 60 ms. **One's
    own striker holds on the zone's word** (the architect's decision on RA2's O1, 2026-12-25,
    `OWN_HOLD_ON_TEST` false): a heavy blow of one's own is held, once, when its word is shown,
    while the own body is drawn in that blow's swing or its recovery (the word comes a round
@@ -191,8 +200,108 @@ parry, a miss and a heal.)
 
 ## 6. First Person and Classic
 
-(Comes with the first kit: what a first-person blow and cast show without arms; what
-Classic shows of another body's targeted area.)
+(2026-12-25, package AP14, from the first kit: the Sorceress's, as its designer decided it,
+SORCERESS-KIT.md part 4, a working document kept outside the repository.) A kit is one kit
+in the three styles: its beats, its recipes, its sounds and its clips are the same in each;
+what differs is where a glow is anchored, what moves when there is no body of one's own to
+move, and how the aim is made.
+
+### 6.1 First Person: the held prop is the view model
+
+First Person draws no body of one's own and no arms: the held prop is the view model
+(LOOK.md 6.4), drawn in view space in the lower right of the frame at one place,
+`avatars::view_place` (its grip 26 u along the look, 11 right, 10 down from the eye), then
+the template's `fit_view`. It is moved by the own body as the frame draws it (`Sway::step`,
+stepped in `App::own_view` before the camera's angles are made):
+
+- the stride's bob, as before;
+- a blow struck with what the hand holds (the knife, Mighty Strike) is carried across the
+  view by its stance as before: drawn back through its wind-up, cut across from the frame
+  the own strike is drawn in (rule 2), eased back in its recovery;
+- a release kicks it back 4 u and tips it up 14 degrees, gone in a sixth of a second: a bolt
+  let go as before (Firebolt, the Fireball, a firearm's shot), and now an area cast too (the
+  Seal);
+- **a cast held raises it** (SORCERESS-KIT.md 4.1): lifted 2 u and tipped up 6 degrees as
+  far as the cast has come (`cast_progress`, from its first tick to the tick of its first
+  bolt or area), the staff raised at what it aims at, falling back at the kick's pace when
+  the cast ends, released or cut. On the stage the staff's head is drawn 58 to 63 px higher
+  by the release of Firebolt (200 ms), the Fireball and the Seal (400 ms) than at rest;
+- **a blow struck with the hand empty** (`bare_blow`: the blow is the ability in the hand,
+  MODES.md 3.7, and it names no prop: the Kick on key 2, a blow of the legs, which the view
+  cannot show) is not carried across the view: what is drawn dips 4 u through its wind-up,
+  and the view nods 1.5 degrees down on the strike's frame and returns as the recoil's punch
+  does (`JOLT_NOD`, most of it gone in 0.15 s). The nod is a jolt (3.6): angles in the
+  picture alone, within the jolts' bounds (1.5 degrees at most, one in a quarter of a
+  second) and turned off with them (CLIENT.md 8, `jolt`). On the stage the world is drawn
+  19 px higher on the strike's frame and is back in 0.15 s. With the Kick in the hand the
+  hand is empty (the zone's look in First Person holds the prop of the ability in the hand,
+  and the Kick has none: no view model is drawn), so what dips is the empty hand's place,
+  and the staff only for the round trip after the switch while it is still drawn; the nod
+  is what shows.
+- a reload or an item's use, as before.
+
+**Where a recipe's anchor lies.** When the eye is the own body's, the own body's points are
+the view model's (`Avatars::eye_points`, for the points a pose is asked for, LOOK.md 13.14):
+a point of what the hand holds is where the view model is drawn this frame; both palms lie
+on its grip; with the hand empty, every point lies on the empty hand's place, the eye + 20
+forward, 9 right, 9 down (moved with the bob, the kick and the lift); no left hand is drawn,
+so its points lie on the right palm. So a first-person cast glows on the staff's head in the
+view model, at about (1175, 655) of a 1920×1080 frame at rest and (1202, 580) at the
+release's full kick, 48 px from where the bolt begins, never at the frame's foot (a warm
+tint there would say nothing of where the bolt leaves, and would read as the red edge of
+being hurt); an empty hand's (Ember Flick) at about (1277, 857). How large a glow is drawn
+there (a third of its size in the third person) and that the free hand's glint is left out
+in First Person are the recipes' (`Avatars::eye` says the frame is a first person's).
+
+**Quickening** has no body to be seen on: as Quickened lands on the own body (by the
+predicted statuses: a status on the actor is predicted, its bit on the cast's own tick) both
+sides of the frame go pale, drawn by the HUD as the hurt edge is (`hud_quickened`): three
+thin bands at each side, the widest 6% of the frame's width, in air's light ink, a quarter
+covered at the very edge, fading to nothing over 0.40 s. On the stage the sides are 26 to
+32 grey levels paler from the first frame after the press and even again by 0.45 s.
+
+**Her marks on herself** are the HUD's chips. **A press refused while Silenced** (an
+elemental cell: the prediction refuses it, the bar's cell says "silenced") begins nothing,
+so nothing of the view model or the camera moves for it; its fizzle at the staff's head is
+the effects' `refused` beat, on the anchor above.
+
+Not in her First Person kit: the Parry (no guard in First Person, MODES.md 3.7), Flame Burst
+and the staff's plain blow (a second move that does not shoot and a melee weapon are not held
+there, GEAR.md 5.1).
+
+### 6.2 Classic: when the show begins, and where a placed cast faces
+
+- **A walk-then-cast shows nothing until its script starts.** A key with a target out of
+  range or unseen walks the body (MODES.md 5.3) and presses the ability once it is within
+  range; the own stance and the times its clip is stretched to come from the predicted
+  script, so no clip moves while she walks, and the cast's pose begins on its first tick (as
+  built before this package, and seen so on the stage). The glow, the charge and the
+  telegraph start at the same tick: the effects' and the sound's rules.
+- **A cast placed on a point** (a key without a target, then a click on the floor) is aimed
+  there: the frames carry the line from the eye to the point while it waits and while its
+  script runs (`Rpg::aim_from`), so the bolt flies there, the Seal lands there and Flame
+  Burst's cone dips toward it (as built before). **The drawn body faces it too** (`own_look`,
+  2026-12-25): while the placed cast's script runs the body is drawn along the mover's
+  facing, which the frames turned to the point, and with the aim's pitch, as a
+  target-action's lock turns it. Before, a placed cast held no lock, the RPG body was free of
+  the camera, and a free body that acts turns to its look, which was the camera's: on the
+  stage she cast a Seal placed 150 u west of her facing north, where the camera looked.
+- What Classic shows of another body's targeted area is the telegraph's (LOOK.md 13): the
+  cast's target is not on the wire, so another's Classic Seal or Fireball is drawn under the
+  first body on her line (SORCERESS-KIT.md 2.5). Nothing of it is the feel's.
+
+### 6.3 The same kit in three styles
+
+| | Action | Classic | First Person |
+|---|---|---|---|
+| Aim | the crosshair, re-aimed from the camera to the eye | the zone at the target; a placed point | the crosshair from the eye |
+| A cast | the clip; the glow at the staff's head | the same, facing the target or the placed point | the view model raised; the glow at its head |
+| A release | the clip's strike and follow-through | the same | the kick |
+| A blow with a weapon | the clip, the arc | the same | the view model carried across |
+| A blow of the legs (the Kick) | the clip | the same | the dip and the 1.5 degree nod |
+| Quickening | the gesture, the ring | the same | the pale edge at the frame's sides |
+| Her own marks | on her body, and the HUD's chips | the same | the HUD's chips |
+| The camera | behind her shoulder | from above and behind | her eyes |
 
 ## 7. The audit table
 
@@ -241,6 +350,14 @@ that is not marked "by design, because".
   (`the_own_striker_holds_from_its_blow_s_bite`) on the first frame that has reached both its
   test's contact and its bite, 35 of the 42 after the strike's frame.
 
+  The first person as an axis (2026-12-25, AP14; 6.1): the own cases are drawn in the first
+  person too, the view model stepped as `App::own_view` steps it (`Sway`). In all 42 it is
+  carried toward the cut from the frame whose predicted tick has reached the swing, the frame
+  of the clip's strike, the slash and the sound, and nothing nods. Struck with the hand
+  empty (`a_bare_blow_nods_the_first_person_on_its_strike`, 42 cases) the view nods on that
+  frame, once, the view model dipped more than nine tenths of its 4 u there and never carried
+  across. Another body is drawn the same in the three styles: it has no such axis.
+
   `a_hit_is_shown_on_the_drawn_strike_once` (2026-12-24): every case of another body's
   strike, its blow landing on the swing's tick on a body beside it whose health the wire
   carries, on a stranger, or on the own body, and the zone's word of it arriving with that
@@ -277,7 +394,10 @@ that is not marked "by design, because".
   would.) In every case: one slash and one strike's sound at most, both or neither, in
   one frame with the clip's strike; the hit shown once and heard once at most; the
   render tick never back; and the hit not shown before its striker's drawn strike.
-  While the hold only counted ticks, 617 failed the last (9).
+  While the hold only counted ticks, 617 failed the last (9). Since 2026-12-25 (AP14) it also
+  asks, in these and the four worse weathers below, that a hit shown with the body struck
+  held by nothing be one whose striker's track held no sample of the blow as it was shown
+  (3.6): 21 of the 4,368 are such, and 394 of the 2,184.
   `the_strike_is_one_moment_in_worse_weather`: four weathers in which rule 5 gives way
   (the snapshots 120 ms later from just before the swing; every snapshot 120 ms late;
   every snapshot of the wind-up lost; nine lost from the swing's on): 2,184 cases. All
@@ -991,6 +1111,64 @@ that is not marked "by design, because".
      look over it as over any clip.
   4. Not built: the riposte after a met parry (a parry is not told to the animator; no
      stance carries the riposte, CLIPS-AS-BUILT.md 5).
+- 2026-12-25. What First Person and Classic show of the first kit (package AP14, coder seat;
+  6; SORCERESS-KIT.md 4.1 and 4.2 as the architect took them). Built: the view model's place
+  as one function and the first person's anchors on it (`view_place`, `Avatars::eye_points`,
+  the join with the effects' pass over the posed bodies); its motion as one stepper (`Sway`):
+  a cast held raises it, a release kicks it (an area cast's too), a blow struck with the
+  hand empty dips it and nods the view; Quickened's pale edge; a placed cast in Classic drawn
+  facing its point. Measured on the stage (slot 33, the software GPU at 1920×1080, muted, the
+  town at 20 Hz, the machine's load 18 to 55): the staff's head 58 to 63 px higher at the
+  release of her three casts than at rest, and still through them before; the Kick's nod 19
+  px on its strike's frame, back in 0.15 s; the sides 26 to 32 grey levels paler at
+  Quickened's landing, gone by 0.45 s; the knife's swing and the musket's shot and reload
+  drawn as before. Decided by the coder, for the architect to confirm:
+  1. **The Kick in First Person empties the hand**: the zone's look in First Person holds
+     the prop of the ability in the hand (`look_of`), and the Kick has none, so no view model
+     is drawn while it is held (the kit's page said today's view model swings as if the staff
+     struck; it draws nothing). Built: the dip on whatever is drawn (the staff, for the round
+     trip after the switch while it is still drawn; the empty hand's place and its anchors)
+     and the 1.5 degree nod, which is what shows. Rejected: the staff drawn in the own view
+     while the zone shows everybody else the hand empty. For the architect: the hand could
+     keep the primary's prop while a secondary that names none is in it (the zone's
+     `look_of` and the client's `gun_hand_prop`, not this package's files); the dip shows
+     then.
+  2. A blow dips when it is struck with the hand empty (the ability in the hand names no
+     prop), not whenever its ability names no prop: Mighty Strike names none and is pressed
+     with the musket in the hand, and is carried across as before.
+  3. A release kicks for an area cast (the Seal) as for a bolt: the kit's release row is the
+     casts'. The lift is the cast's progress for both its parts (2 u and 6 degrees at the
+     release) and falls back at the kick's pace (a cut cast too).
+  4. The anchors: both palms on the grip; a left hand's points on the right palm (none is
+     drawn); with the hand empty, every point on the empty hand's place, moved with the bob,
+     the kick and the lift.
+  5. Quickened's edge begins as the status lands (the predicted bit, on the cast's own
+     tick), not at the press: the same tick, and it says what landed. Its form is the hurt
+     edge's (three bands, the very edge 0.25 covered).
+  6. A press refused while Silenced moves nothing of the feel: no motion was decided for it,
+     and none is invented; its fizzle is the effects'.
+  7. A placed cast's body faces its point while its script runs and takes the aim's pitch;
+     a target's lock wins; nothing changes while it waits or walks.
+- 2026-12-25. RA2's W1, what AP13 left (AP14; 3.6). A hit shown while its striker was not
+  drawn in its swing or its recovery held nobody and made nobody flinch: in the eight
+  weathers 42 of 4,368, every one a blow no frame drew; in the four worse ones 643 of 2,184
+  (294 of a blow never drawn, 349 shown early). The body struck now takes its blow from the
+  striker drawn winding it up (the reviewer's cure, `struck_by`) or, drawn in no blow, from
+  its track (`ended_blow`: a wind-up ended within a far band's interval with no swing drawn,
+  or a sample of the blow ahead of the render tick). After, by the weather harness, which
+  asks it in all twelve weathers: every hit shown with nobody held is one whose striker's
+  track held no sample of the blow; 21 of the 4,368 (the far band at 20 Hz, the dagger,
+  three snapshots lost round the swing) and 394 of the 2,184 (the snapshots 120 ms later from
+  just before the swing, 115; every snapshot of the wind-up lost, 279). No word is shown
+  later or held longer, and the early ones are as early as before (rule 5 gives way where it
+  did). Decided by the coder, for the architect to confirm: it changes the rule AP10 left
+  (its item 4: a word whose striker is drawn neither in its swing nor its recovery holds
+  nobody): a word shown while its striker winds up a blow, or has one in its track, holds the
+  body struck and makes it flinch by that blow, also when the word is a bolt's landing then,
+  as a bolt's word shown on a drawn swing already did and as a word about the own body does
+  (`newest_blow`); a pulse's stays felt by nobody. Rejected: holding the word until the
+  striker's samples come (the first review's other cure), which holds it for as long as they
+  are lost and is the stamp's matter (above, RAF1's item 4).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
