@@ -380,6 +380,11 @@ impl Mixer {
 /// bent toward 1 and never over it (a lone sound is not bent at all).
 const KNEE: f32 = 0.7;
 
+/// What the soft clip bends a sum toward and never reaches: -1.3 dBFS (review T5, the
+/// architect's answer 2: SOUND.md 7's ceiling, no true peak over -1 dBTP; at full scale, a
+/// stack of loud cues in the gate's random fight of sixteen read -0.67 dBTP, at this -1.35).
+pub const CLIP: f32 = 0.86;
+
 /// A change of the master (the volume, the mute) is ramped over this long, from silence to
 /// full in it (review T5: a step clicked). The browser's master moves the same way.
 pub const MASTER_SECS: f32 = 0.005;
@@ -389,8 +394,8 @@ fn soft(x: f32) -> f32 {
     if a <= KNEE {
         return x;
     }
-    let over = (a - KNEE) / (1.0 - KNEE);
-    let y = KNEE + (1.0 - KNEE) * over / (1.0 + over);
+    let over = (a - KNEE) / (CLIP - KNEE);
+    let y = KNEE + (CLIP - KNEE) * over / (1.0 + over);
     y.copysign(x)
 }
 
@@ -616,22 +621,20 @@ mod tests {
         }
         let mut out = vec![0.0_f32; 2 * 4410];
         m.render(&q, &mut out);
-        assert!(out.iter().all(|v| v.abs() < 1.0));
+        assert!(out.iter().all(|v| v.abs() < CLIP));
         assert!(rms(&out) > 0.3);
-        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut.
+        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut, and
+        // nothing reaches the clip's ceiling (`CLIP`, SOUND.md 7's).
         assert_eq!(soft(0.5), 0.5);
         assert_eq!(soft(-0.7), -0.7);
-        assert!(soft(1.0) > 0.8 && soft(1.0) < 1.0);
-        assert!(soft(10.0) < 1.0 && soft(10.0) > soft(1.0));
+        assert!(soft(1.0) > 0.75 && soft(1.0) < CLIP);
+        assert!(soft(10.0) < CLIP && soft(10.0) > soft(1.0));
         q.send(Command::Quiet);
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
         assert_eq!(rms(&out), 0.0);
     }
 
-    /// SOUND.md 4 (AP6a): a voice stopped by its id falls silent over `STOP_SECS` and is
-    /// over; a voice beside it plays to the bit as it would alone, and a stop of an id no
-    /// voice has touches nothing.
     /// Review T5 (from the code: a device's mute or volume change was a step, so a click on
     /// the speakers): the master moves to a new gain over `MASTER_SECS`, a step a sample, while
     /// anything sounds; in silence at once.
@@ -672,6 +675,9 @@ mod tests {
         assert_eq!(m.master, 0.0);
     }
 
+    /// SOUND.md 4 (AP6a): a voice stopped by its id falls silent over `STOP_SECS` and is
+    /// over; a voice beside it plays to the bit as it would alone, and a stop of an id no
+    /// voice has touches nothing.
     #[test]
     fn a_stopped_voice_is_silent_after_its_fade_and_nothing_else_is_touched() {
         let rate = 44_100;

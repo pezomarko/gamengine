@@ -189,10 +189,11 @@ pub(crate) fn read_tracks(
 }
 
 /// The master at full volume, before the soft clip (review T5's ceiling, SOUND.md 7): with a
-/// death and the own hurt at `cues::LOUDEST_GAIN`'s 0.7, the tester's fights of sixteen at
-/// full gain hold -10 LUFS momentary and -1 dBTP with 1.4 LU and 0.2 dB to spare. A dump
-/// renders at it (what the gate measures).
-pub const FULL: f32 = 0.9;
+/// death and the own hurt at `cues::LOUDEST_GAIN`'s 0.7 and today's `cast` and `burst` at 0.8
+/// and 0.7 (the verbs' sets), the tester's six fights of sixteen at full gain read no
+/// momentary loudness over -12.2 LUFS and no true peak over -1.5 dBTP, and the gate's own
+/// fight -12.5 and -1.3. A dump renders at it (what the gate measures).
+pub const FULL: f32 = 0.8;
 
 /// What the client plays through.
 #[cfg(not(target_arch = "wasm32"))]
@@ -962,8 +963,9 @@ mod tests {
             if a <= 0.7 {
                 return x;
             }
-            let over = (a - 0.7) / 0.3;
-            (0.7 + 0.3 * over / (1.0 + over)).copysign(x)
+            let (knee, clip) = (0.7, mixer::CLIP);
+            let over = (a - knee) / (clip - knee);
+            (knee + (clip - knee) * over / (1.0 + over)).copysign(x)
         };
         let q = |v: f32| (soft(v).clamp(-1.0, 1.0) * 32767.0) as i16;
         let text = std::fs::read_to_string(&trace).unwrap();

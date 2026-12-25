@@ -363,10 +363,11 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68. Again for
     // review T5, the architect's answer 5: her two areas are heard as they come, the render
     // delay sooner, the bodies they caught a frame sooner; it was 0x0753_4e8c_c955_7ea6. Again
-    // for T5's ceiling: a dump at the master's `FULL`, 0.9; it was 0x7421_37ef_95fa_f2f0.)
+    // for T5's ceiling: a dump at the master's `FULL`, 0.9; it was 0x7421_37ef_95fa_f2f0; and
+    // at 0.8, the ceiling held on the gate's own fight too; it was 0x7328_1a06_8b98_ea56.)
     assert_eq!(
         hash(&wav),
-        0x7328_1a06_8b98_ea56,
+        0x4eba_0e99_ba1c_0fbc,
         "the kit's scene sounds otherwise"
     );
 }

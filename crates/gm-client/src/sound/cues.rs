@@ -52,8 +52,7 @@ const SPREAD: f32 = 0.08;
 pub const NO_BEAT: u8 = u8::MAX;
 /// A death's and the own body's hurt's gain (review T5's ceiling, SOUND.md 7: the loudest
 /// voices of a fight of sixteen, a 600 ms falling saw and the own body's at the listener,
-/// stacked past the soft clip's knee; at this gain and the master's `FULL`, the tester's two
-/// fights read no momentary loudness over -11.4 LUFS and no true peak over -1.2 dBTP).
+/// stacked past the soft clip's knee; the master's `FULL` says what holds the ceiling).
 const LOUDEST_GAIN: f32 = 0.7;
 /// A stagger heard in the frame of a hit of a row's own set on the same body is at this gain
 /// (the architect's answer 7 to the Soldier's kit: a heavy bite, its thump and the stagger

@@ -623,13 +623,19 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    2026-12-25, review T5 and the architect's answer 2: the tester's fight of sixteen read
    -4.5 LUFS and +0.4 dBTP before the cures, and -9.5 and -0.9 on the cured first kit, the
    soft clip driven 3.6 times over, its loudest voices a death, the own hurt and `burst`).
-   It is kept by levels, measured on the tester's two fights rendered again from their
-   traces (`the_fight_s_ceiling_by_hand`): a death and the own hurt at 0.7, the master at
-   full volume 0.9 before the soft clip (`FULL`; the volume's square times it below); so
-   both read -11.7 and -12.6 LUFS, -1.3 and -1.2 dBTP (and -12.9, -11.4 LUFS on the first
-   kit's first tip). Rejected: the master alone at 0.85 (-10.6 LUFS and -1.1 dBTP at the
-   worst, everything 1.4 dB quieter); a death alone at 0.7 (-0.93 dBTP); a cap on deaths
-   at once (with a death heard once, F1, they no longer stack).
+   It is kept by levels and the soft clip, measured on the tester's fights rendered again
+   from their traces (`the_fight_s_ceiling_by_hand`) and on the gate's own: a death and the
+   own hurt at 0.7, today's `cast` at 0.8 and `burst` at 0.7 (the verbs' sets), the master at
+   full volume 0.8 before the soft clip (`FULL`; the volume's square times it below), and the
+   soft clip bending a sum toward 0.86 of full scale, -1.3 dBFS, never reached (`CLIP`, where
+   it was 1). The tester's six fights (A and B on the first tip, on the cured tip, on `main`)
+   read no momentary loudness over -12.2 LUFS and no true peak over -1.8 dBTP; the gate's own
+   fight, two runs, -12.7 and -14.2 LUFS, -1.5 and -2.7 dBTP (before the clip's ceiling the
+   gate's fight read -0.67 dBTP once, a stack of staggers: its fifteen duelists are presets,
+   random, and louder than the tester's at the listener, its client's own `cast` and `burst`
+   at full gain). Rejected: the master alone (0.85: -10.6 LUFS and -1.1 dBTP on the tester's
+   fights, not the gate's); levels alone without the clip's ceiling (the gate's fight failed
+   the true peak in two of four runs).
 4. **Both browser builds** in headless Chromium: the same fight with a click on the canvas
    three seconds in (which both takes the pointer and allows the sound), the page's
    `GM-DONE` line carrying `sound: …`: `context=running`, `started ≥ 1`, strikes ≥ 1, no

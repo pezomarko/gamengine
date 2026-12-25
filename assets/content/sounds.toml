@@ -3,7 +3,9 @@
 # heard by `verb/<verb>`, the set of the verb that makes each beat (a blow's strike the melee
 # arc's, a bolt's release and impact the projectile's, an area's the area's, a dash the move's,
 # a parry the guard's; a cast and a hit the row's first verb's). The six below are what every
-# row sounded like before the table existed, to the bit: they are today's sound, as data.
+# row sounded like before the table existed, to the bit: they are today's sound, as data. Since
+# 2026-12-25 (review T5, the architect's answer 2: a fight's ceiling, SOUND.md 7) today's `cast`
+# at 0.8 and today's `burst` at 0.7: the loudest of them in a fight of sixteen.
 #
 # A line:  <beat> = { patch = "...", pitch = 1.0, vary = 0.0, gain = 1.0, at = "...",
 #                     stop = ["..."], most = N, layer = { patch = "...", pitch = 1.0, gain = 1.0 },
@@ -36,7 +38,7 @@ hit = { patch = "hit", vary = 0.08 }
 
 [[set]]
 key = "verb/projectile"
-cast = { patch = "cast" }
+cast = { patch = "cast", gain = 0.8 }
 release = { patch = "launch" }
 impact = { patch = "impact" }
 impact_body = { patch = "impact" }
@@ -44,19 +46,19 @@ hit = { patch = "hit", vary = 0.08 }
 
 [[set]]
 key = "verb/area_effect"
-cast = { patch = "cast" }
-release = { patch = "burst" }
-impact = { patch = "burst" }
+cast = { patch = "cast", gain = 0.8 }
+release = { patch = "burst", gain = 0.7 }
+impact = { patch = "burst", gain = 0.7 }
 hit = { patch = "hit", vary = 0.08 }
 
 [[set]]
 key = "verb/apply_status"
-cast = { patch = "cast" }
+cast = { patch = "cast", gain = 0.8 }
 hit = { patch = "hit", vary = 0.08 }
 
 [[set]]
 key = "verb/move_self"
-cast = { patch = "cast" }
+cast = { patch = "cast", gain = 0.8 }
 release = { patch = "dash" }
 hit = { patch = "hit", vary = 0.08 }
 

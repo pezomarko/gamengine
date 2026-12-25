@@ -632,10 +632,12 @@ fn the_scripted_fight_sounds_as_it_did() {
     // two areas start 8 frames sooner, every voice by the same rule, patch and gains, the
     // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f. Again for
     // T5's ceiling, the architect's answer 2: a death and the own hurt at 0.7, a dump at the
-    // master's `FULL`, 0.9; it was 0xf33e_d96f_e611_84f4.)
+    // master's `FULL`, 0.9; it was 0xf33e_d96f_e611_84f4. Again, the ceiling held on the
+    // gate's own fight too: today's `cast` at 0.8 and `burst` at 0.7, the master 0.8; it was
+    // 0x6467_2730_6d90_94ff.)
     assert_eq!(
         hash(&wav),
-        0x6467_2730_6d90_94ff,
+        0xf104_96db_f151_d9b4,
         "the fight sounds otherwise"
     );
 }
