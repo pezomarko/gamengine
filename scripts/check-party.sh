@@ -110,7 +110,7 @@ started() { # pid, name, log
 # Wait (so many seconds) until a log shows a line, while the program that writes it lives.
 shown() { # log, text, pid, seconds
   for _ in $(seq 1 $(( ${4:-30} * 10 ))); do
-    if plain "$1" 2>/dev/null | /usr/bin/grep -aqF "$2"; then return 0; fi
+    if /usr/bin/grep -aqF "$2" < <(plain "$1" 2>/dev/null); then return 0; fi
     kill -0 "$3" 2>/dev/null || return 1
     sleep 0.1
   done
@@ -211,12 +211,18 @@ else
   # 4. Both left the game; they meet again in the dungeon within the time a party waits,
   #    and are of it there. They clear it together, each with the zone's recruits, and the
   #    hub splits what the Warden drops between them.
+  #    The Yard is behind both, as behind anybody who comes to the dungeon; from the Gate on
+  #    each walks it in order (docs/START.md 5, "In order"): one that had no part in a room
+  #    stays for it, and the other with him, so a room may be cleared twice.
+  for who in Ana Bojan; do past_the_yard "$who" || { echo "FAIL: $who may not enter"; exit 1; }; done
   "${bojan[@]}" --zone dungeon --secs 420 --behaviour raid --sociable > "$tmp/bojan-dungeon.log" 2>&1 &
   bojan_pid=$!; pids+=("$bojan_pid")
   ana_ok=1
   "${ana[@]}" --zone dungeon --secs 420 --behaviour raid > "$tmp/ana-dungeon.log" 2>&1 || ana_ok=0
   bojan_ok=1; wait $bojan_pid || bojan_ok=0
   [[ "$ana_ok" == 1 && "$bojan_ok" == 1 ]] || { show "$tmp/ana-dungeon.log" 5; show "$tmp/bojan-dungeon.log" 5; fail "the two did not both finish the dungeon"; }
+  # A list with what comes twice named once, where it came first.
+  once() { tr -d '[]' | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/.*/[&]/'; }
   both=0; coins=0; drops=0
   for who in ana bojan; do
     raid="$(plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)"
@@ -225,7 +231,7 @@ else
     equal "$(field "$raid" done)" true "$who: the dungeon was finished"
     # (The ladder of 2026-10-22, SKILLS.md 5, put the hall's pack and the antechamber's
     # between the gate and the Warden: each is an encounter of its own.)
-    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
+    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g' | once)" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
     loot="$(field "$raid" loot | tr -d '[]')"
     n=0; [[ -n "$loot" ]] && n="$(echo "$loot" | tr ',' '\n' | wc -l)"
     atleast "$n" 1 "$who: components from the Warden"
@@ -235,8 +241,10 @@ else
     # everyone who was there (SKILLS.md 5; gm-ai/tests/party.rs says the same). The
     # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
     # a `warden_*` in this list is a party that passed one.
-    equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no role trial"; then
+    equal "$(field "$raid" trials_passed | once)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
+    # (To the log's end, not -q: a grep that leaves at its match kills the sed that still
+    # writes, and pipefail calls that "not told": 7 to 16 of 300 readings of one log.)
+    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a "a party of people passes no role trial" > /dev/null; then
       both=$((both + 1))
     fi
   done
@@ -272,7 +280,7 @@ else
   # The other stays away: the hub's sweep takes it out of the party, and one is no party.
   # (Whoever of the two the hub has leading by now.)
   if { shown "$tmp/bojan.log" " party name=Bojan party=Ana,Bojan" $bojan_pid 15 \
-       || plain "$tmp/bojan.log" | /usr/bin/grep -aqF " party name=Bojan party=Bojan,Ana"; } \
+       || /usr/bin/grep -aqF " party name=Bojan party=Bojan,Ana" < <(plain "$tmp/bojan.log"); } \
      && shown "$tmp/bojan.log" "The party is no more." $bojan_pid $((AWAY + 25)); then
     ok "somebody who stays away is let go of: the one who is left is in no party"
   else

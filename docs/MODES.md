@@ -372,15 +372,26 @@ screen plays every mode now, with the RPG mode the one made for it:
 | walk | a tap on the ground (5.5); the stick is not drawn | a stick on the left of the frame, around where the finger landed |
 | camera | a drag anywhere; two fingers for the distance | a drag on the right |
 | target / primary | a tap on a body, then on the target | a tap on the right: one blow, one shot |
-| secondary | a long press on the target, or the `2` button bottom right | the `2` button bottom right, held |
+| secondary | a long press on the target, or the second move's button bottom right | the second move's button bottom right, held |
 | jump, guard, abilities | the hotbar's cells, as their keys; Shift's cell guards while held; no jump | `jump` bottom right; the hotbar's cells (`X` guards, `LMB`/`RMB` fire) |
 | menu, Tab | `menu` top right (Escape); no Tab: tap the next body | `menu` top right |
 
 (2026-12-24, LOOK.md 3: a finger's buttons are round plates with their words: `Menu` and
 `Sit` under the tracker's corner top right, the second move and the jump bottom right, over
-the bar's line where the bar reaches under them, `E` above them while something is in reach;
-the cells have no key caps, and `Hot(n)` is the `n`th cell the bar shows: a locked one does
-nothing.)
+the bar's line where the bar reaches under them, `Use` above them while something is in
+reach; the cells have no key caps, and `Hot(n)` is the `n`th cell the bar shows: a locked one
+does nothing. The same evening, after the first session was walked at a phone's size: none
+is smaller than a cell, 44 dots (`Menu` and `Sit` were 36); `Sit` stands beside `Menu` where a
+long tracker leaves no room under it; the second button says `Scope` in the gun mode, where
+it said `2`; they are drawn over the names in the world and not under them; and each is on the
+frame's record, `hud.touch.menu`, `.sit`, `.jump`, `.second`, `.use`, for a script and for a
+layout's test. **In the RPG mode a tap beside an enemy is at it** (`Rpg::near`): within 16 dots
+of its body on the glass, or on its name over its head, and in sight; a body across the Yard is
+ten dots wide on a phone, and a tap at it was a walk to the ground behind it. Friends are left
+out: near them one walks. **A long press has been drawn four times**, not only held 0.45 s:
+over a frame that takes half a second the quickest tap was heard of as one, and did nothing. The
+objective's paper is a control too: a finger on it opens the journey's map, CLIENT.md 4.5.2,
+which has no key on the glass.)
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
@@ -389,7 +400,7 @@ its dead zone of an eighth; a long press at 0.45 s; a tap's primary held 0.12 s;
 across the width half a turn (`touch::LOOK_GAIN` 3 counts a CSS pixel); the stick's share
 of the width 45 %. The canvas's text fields (a new character's name, the stall's prices)
 type from the phone's keyboard through a box of the page's (WEB.md 3.6); the page's
-fullscreen bar and the menu's Fullscreen button are WEB.md 3.7; the chat line is
+strip to fullscreen and the menu's Fullscreen button are WEB.md 3.7; the chat line is
 not a field of the toolkit and has no keyboard on a phone yet (WEB.md 10).
 
 ## 6. What goes
@@ -1099,8 +1110,8 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `walk` |  |  |  |  |  |  | Shift | Ctrl |  |
 | `sit` | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit |
 | `attack` | LMB | LMB | tap, bar | 1 | 1 | bar | LMB | LMB | tap |
-| `second` | RMB | RMB | 2, bar | 2, RMB | 2, RMB | 2, hold, bar |  |  |  |
-| `scope` |  |  |  |  |  |  | RMB | RMB | 2 |
+| `second` | RMB | RMB | second, bar | 2, RMB | 2, RMB | second, hold, bar |  |  |  |
+| `scope` |  |  |  |  |  |  | RMB | RMB | sights |
 | `guard` | X | X | bar | Shift | Ctrl | bar |  |  |  |
 | `quick_skill` | Shift | Ctrl |  |  |  |  |  |  |  |
 | `skill1` | 1 | 1 | bar | 3 | 3 | bar | 4 | 4 | bar |
@@ -1116,12 +1127,12 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `weapon3` |  |  |  |  |  |  | 3 | 3 | bar |
 | `reload` | R | R |  |  |  |  | R | R |  |
 | `next_target` |  |  |  | Tab | Tab |  |  |  |  |
-| `use` | E | E | E | E | E | E | E | E | E |
+| `use` | E | E | use | E | E | use | E | E | use |
 | `character` | C | C |  | C | C |  | C | C |  |
 | `gear` | O | O |  | O | O |  | O | O |  |
 | `skills` | K | K |  | K | K |  | K | K |  |
 | `bag` | I | I |  | I | I |  | I | I |  |
-| `journey` | J | J |  | J | J |  | J | J |  |
+| `journey` | J | J | journey | J | J | journey | J | J | journey |
 | `people` | P | P |  | P | P |  | P | P |  |
 | `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
@@ -1155,10 +1166,10 @@ without `Action::OpenGm`, has no row for it.)
 
 **New** (leads/ui.md Q4, decided): `C` is "my character", `O` its gear, `K` its skills,
 `I` the bag, `J` the journey map, `P` people, `G` the game master's page for a game
-master (natively: a browser build has neither the page nor the key). The one window and the map are not built, so `screen_key` sends `C` to the stats
-sheet, `O` to the equipment, `K` to the character's page, `I` to the inventory, `P` to the
-people (each what it opened before), and `J` to nothing: it is in the table, on no row of
-the Keys page, and does nothing when pressed, as before.
+master (natively: a browser build has neither the page nor the key). `C`, `O` and `K` are
+one window's tabs since 2026-12-24 (CLIENT.md 4.5.1), and `J` opens the journey's map since
+the same day (4.5.2), as a finger on the objective's paper does (`Button::Journey`: with it
+the fingers have one control more than the 64 pairs above).
 
 **What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
 field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and

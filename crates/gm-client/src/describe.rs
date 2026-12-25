@@ -2,12 +2,6 @@
 //! under an ability's description, the rows a build comes to, coin. The sentences are the
 //! words table's (`gm_words`); the numbers are the content's and the matrix's; nothing here
 //! decides anything.
-//!
-//! 2026-12-23: no screen calls this yet. `character::words_of`, `character::stat_rows` and
-//! `bag::coin_words` still draw what the review board saw ("a swing of 48 u", "blows x0.84");
-//! the screens' packages switch to this module one by one, and the allowance below goes
-//! with the last of them.
-#![allow(dead_code)]
 
 use gm_core::build::AbilityDef;
 use gm_core::matrix::{Attributes, Derived};
@@ -56,13 +50,29 @@ fn kind(dtype: DamageType) -> &'static str {
     })
 }
 
+/// `6 Slash damage`: a number that came off somebody, of its kind.
+pub fn damage_of(n: u32, dtype: DamageType) -> String {
+    say(
+        W::RulesDamage,
+        &[("n", n.into()), ("kind", kind(dtype).into())],
+    )
+}
+
+/// The kind of damage an ability's first blow, bolt or area deals; nothing for one that
+/// deals none.
+pub fn damage_kind(def: &AbilityDef) -> Option<DamageType> {
+    def.ability.steps.iter().find_map(|step| match &step.verb {
+        Verb::MeleeArc(m) => Some(m.damage.dtype),
+        Verb::Projectile(p) => Some(p.damage.dtype),
+        Verb::AreaEffect(area) => area.damage.map(|d| d.dtype),
+        _ => None,
+    })
+}
+
 /// What a blow deals: `6 Slash damage`, and `Stagger 20` beside it (against Poise).
 fn damage(chips: &mut Vec<String>, d: &DamagePacket) {
     if d.amount > 0 {
-        chips.push(say(
-            W::RulesDamage,
-            &[("n", d.amount.into()), ("kind", kind(d.dtype).into())],
-        ));
+        chips.push(damage_of(d.amount as u32, d.dtype));
     }
     if d.stagger > 0 {
         chips.push(say(W::RulesStagger, &[("n", (d.stagger as u32).into())]));

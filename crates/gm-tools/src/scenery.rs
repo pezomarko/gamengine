@@ -17,8 +17,9 @@ use serde::Deserialize;
 
 mod draw;
 
-/// `[art] max_scenery_models`: how many rows the table may have.
-pub const MAX_MODELS: usize = 64;
+/// `[art] max_scenery_models`: how many rows the table may have (128 since 2026-12-25; a
+/// land's instances index at most 256 models, `gm_land::land::LandError::Models`).
+pub const MAX_MODELS: usize = 128;
 /// How far a box may reach past its model's bounds, in units: a thin thing (a fence, a
 /// banner) gets a collider or a shadow caster with some body to it.
 pub const BOX_SLACK: i32 = 4;
@@ -957,6 +958,31 @@ boxes = [{boxes}]
         assert_eq!(
             budgets["art"]["max_scenery_models"].as_integer(),
             Some(MAX_MODELS as i64)
+        );
+    }
+
+    #[test]
+    fn the_table_holds_the_budget_s_count_of_models_and_no_more() {
+        let ok = r#"{ solid = "shadowed", mins = [-100, -20, 0], maxs = [100, 20, 40] }"#;
+        let mut table = row(ok, true);
+        let one = table.model[0].clone();
+        table.model = (0..MAX_MODELS)
+            .map(|i| Row {
+                key: format!("thing{i}"),
+                ..one.clone()
+            })
+            .collect();
+        assert_eq!(check_table(&table), Vec::<String>::new());
+        table.model.push(Row {
+            key: "one_more".to_string(),
+            ..one
+        });
+        assert_eq!(
+            check_table(&table),
+            vec![format!(
+                "{} models; the budget is {MAX_MODELS}",
+                MAX_MODELS + 1
+            )]
         );
     }
 

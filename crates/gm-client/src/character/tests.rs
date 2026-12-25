@@ -357,6 +357,9 @@ fn every_tab_is_whole_at_every_size() {
                     ui.end();
                     let what = format!("{body}, {state}, {tab:?} at {size:?}");
                     tidy(&canvas, &bench.st, WIDE);
+                    if size == (1560.0, 720.0) {
+                        crate::ui::tests::words_apart(&bench.st, &what);
+                    }
                     assert!(
                         bench.st.clipped.is_empty(),
                         "{what}: cut {:?}",
@@ -656,13 +659,20 @@ fn the_journey_is_a_record_of_its_stages() {
         bench.click("sheet.way").action,
         SheetAction::ShowWay("yard".into())
     );
-    // The Hall asks no part: nothing is said of one. A stage that is done has no way.
+    // The Hall asks no part: nothing is said of one. A stage that another comes before
+    // has no way yet, and says which; one that is done has none any more.
     bench.click("sheet.stage.3");
     bench.look();
     assert!(!bench.st.shows("It is yours when"));
+    assert!(bench.st.shows("#sheet.way says \"Opens after the Yard.\""));
     bench.click("sheet.stage.0");
     bench.look();
     assert!(bench.st.shows("#sheet.way off"));
+    // The map is a button away.
+    assert_eq!(
+        bench.click("sheet.map").action,
+        SheetAction::Open(crate::keys::Action::OpenJourney)
+    );
     // What the Yard gives is the second move this character's hands would get.
     let second = &bench.scene.pack.abilities[bench.scene.build.secondary as usize];
     let name = crate::words::ability_name(&second.key, &second.ability.name);
@@ -684,21 +694,21 @@ fn what_cannot_be_taken_is_off_and_says_why() {
     // A firearm in an action build; a sword and a guard in an FPS build.
     assert_eq!(
         why_not(&pack, &blade, Slot::Primary, by("musket")).as_deref(),
-        Some("a firearm: only an FPS build holds one")
+        Some(w(W::SaidBuildGunStyleText))
     );
     assert_eq!(
         why_not(&pack, &musketeer, Slot::Primary, by("sword")).as_deref(),
-        Some("an FPS build's weapon shoots: a firearm or a bow")
+        Some(w(W::SaidBuildStyleWeaponText))
     );
     assert_eq!(
         why_not(&pack, &musketeer, Slot::Guard, by("parry")).as_deref(),
-        Some("an FPS build has no guard")
+        Some(w(W::SaidBuildStyleGuardText))
     );
     // An aspect the build lacks; what is in the kit already is fine. (The nova and
     // the stomp are the staff's second moves since BODIES.md 3.6: secondaries.)
     assert_eq!(
         why_not(&pack, &ironclad, Slot::Active, by("frost_nova")).as_deref(),
-        Some("needs the water aspect")
+        Some("Frost Nova needs Water. Choose Water as one of your elements.")
     );
     assert_eq!(why_not(&pack, &ironclad, Slot::Active, by("fortify")), None);
     assert_eq!(

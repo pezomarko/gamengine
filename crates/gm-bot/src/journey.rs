@@ -5,15 +5,16 @@
 //! it asks at the altar there). It knows what a client knows, and it keeps
 //! what it was told of every stage (`JourneyReport`): `scripts/check-journey.sh` reads that.
 //!
-//! What the zone answers "that is not built yet" (the practice ground, the rite) is written
-//! down as refused and walked past: the day it is built, the same bot does it.
+//! What the zone refuses at the practice ground is written down and walked past. At the altar
+//! it asks for the card, again in a moment when the altar refuses (as somebody would who came
+//! from the fight too fast), and binds with the weapon in hand.
 
 use std::collections::HashMap;
 
 use glam::Vec3;
 use gm_ai::{Body, Engage, Fighter, KitPlan, NavGrid, Senses, Use};
 use gm_bsp::Bsp;
-use gm_core::build::{ContentPack, opens};
+use gm_core::build::{Build, ContentPack, opens};
 use gm_core::sim::Input;
 use gm_core::vocab::EntityId;
 use gm_net::client::{ClientState, RenderEntity};
@@ -23,6 +24,7 @@ use gm_net::control::{
 use gm_net::snapshot::SpawnInfo;
 
 use crate::raid::{Raid, flood, frame_of};
+use crate::tester::{Tester, word_of};
 
 /// The trial of the Yard, and the encounters its masters are posted as (`yard#2`: the same).
 const YARD: &str = "yard";
@@ -32,6 +34,13 @@ const TAKEN: f32 = 240.0;
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
+/// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
+/// is late (`FromZone::RiteLate`), and then the wait begins again.
+const BIND_S: u32 = 15;
+/// The altar is asked for its card this often at most, this far apart, when it refuses
+/// (a blow dealt or taken within ten seconds is "not during a fight").
+const ALTAR_ASKS: u8 = 6;
+const AGAIN_S: u32 = 3;
 /// The hub's word on a pass is waited for this long after the zone's.
 const BOOKS_S: u32 = 8;
 
@@ -90,6 +99,19 @@ pub struct JourneyReport {
     pub card: Option<RiteCard>,
     pub form: Option<String>,
     pub bound: bool,
+    /// Whether it was bound in the reading that first had the Warden's trial, and whether it
+    /// was ever told it is bound without having asked an altar for it: nothing but the
+    /// player's own act binds (START.md 3.2).
+    pub warden_bound: Option<bool>,
+    pub bound_unasked: bool,
+    /// The build it came with and the one it left with (`tester::word_of`), and what one that
+    /// tries things out changed of it, or why it could not.
+    pub came_as: String,
+    pub left_as: String,
+    pub changed: Vec<String>,
+    pub not_changed: String,
+    /// The stages whose creatures were called back for itself (START.md 5, "In order").
+    pub called_back: Vec<String>,
     pub passed: Vec<String>,
     pub deaths: u32,
     /// Everything this map had for it is done, and what it was at when it ended.
@@ -166,6 +188,16 @@ impl JourneyReport {
             self.bound,
             self.passed.join(","),
         )];
+        out.push(format!(
+            "build {who}: came_as={} left_as={} changed={} not_changed={} warden_bound={} bound_unasked={} called_back=[{}]",
+            word(&self.came_as),
+            word(&self.left_as),
+            list(self.changed.iter().cloned()),
+            word(&self.not_changed),
+            or_dash(self.warden_bound),
+            self.bound_unasked,
+            self.called_back.join(","),
+        ));
         out.extend(self.stages.iter().map(|s| {
             format!(
                 "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} wash={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
@@ -199,6 +231,8 @@ enum Step {
     Rack,
     Begin(u32),
     Take(u32),
+    /// The weapon is lent, and it changes its build with it in hand (`tester`).
+    Change,
     /// The weapon is lent: a second for the kit to come, then the end is asked for.
     Lent(u32),
     End(u32),
@@ -209,6 +243,9 @@ enum Step {
     Raid,
     Altar,
     Card(u32),
+    /// The altar refused the card (a blow too lately, another ask in the way): it
+    /// asks again in a moment, as a person presses the key again.
+    Again(u32),
     Bind(u32),
     Done,
 }
@@ -218,10 +255,11 @@ impl Step {
         match self {
             Step::Blow => "first_blow",
             Step::Rack | Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_) => "rack",
+            Step::Change => "change",
             Step::Master => "master",
             Step::Books(_) => "books",
             Step::Raid => "raid",
-            Step::Altar | Step::Card(_) | Step::Bind(_) => "altar",
+            Step::Altar | Step::Card(_) | Step::Again(_) | Step::Bind(_) => "altar",
             Step::Done => "done",
         }
     }
@@ -235,12 +273,16 @@ pub struct Newcomer {
     kit: Vec<u16>,
     seed: u64,
     raid: Option<Raid>,
+    /// It tries things out at the rack ("test, then commit").
+    pub tester: Option<Tester>,
     kinds: HashMap<EntityId, BodyKind>,
     dummies: Vec<Vec3>,
     masters: Vec<Vec3>,
     first_spawns: Vec<Vec3>,
     rack: Option<Vec3>,
     altar: Option<Vec3>,
+    /// How often it has asked the altar for the card.
+    asked: u8,
     /// The master's post it is on its way to or fighting at.
     post: Option<Vec3>,
     /// Whom it last exchanged a blow with, and when.
@@ -297,6 +339,7 @@ impl Newcomer {
                 raid.silent = true;
                 raid
             }),
+            tester: None,
             kinds: HashMap::new(),
             dummies: of("dummy"),
             masters,
@@ -308,6 +351,7 @@ impl Newcomer {
                 .collect(),
             rack: goal("rack"),
             altar: goal(RITE),
+            asked: 0,
             post: None,
             fighting: None,
             locked,
@@ -430,8 +474,21 @@ impl Newcomer {
             }
             FromZone::Journey(journey) => self.on_journey(&journey.passed, journey.bound),
             FromZone::Worn(worn) => self.on_locked(worn.locked),
+            FromZone::RespecResult(answer) => {
+                if let Some(tester) = self.tester.as_mut() {
+                    tester.hear(answer);
+                }
+            }
+            FromZone::Returning(Some(back)) if back.who.is_empty() => {
+                if !self.report.called_back.contains(&back.stage) {
+                    self.report.called_back.push(back.stage.clone());
+                }
+            }
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::Rite(answer) => self.on_card(answer),
+            FromZone::RiteLate if matches!(self.step, Step::Bind(_)) => {
+                self.step = Step::Bind(self.tick);
+            }
             FromZone::Bound { form } => {
                 self.report.form = form
                     .and_then(|f| pack.abilities.get(f as usize))
@@ -441,6 +498,11 @@ impl Newcomer {
             }
             _ => {}
         }
+    }
+
+    /// The raid it leads in a dungeon.
+    pub fn raid_mut(&mut self) -> Option<&mut Raid> {
+        self.raid.as_mut()
     }
 
     fn tell_raid(&mut self) {
@@ -499,6 +561,10 @@ impl Newcomer {
         if self.raid.is_some() || !self.booked(YARD) {
             return;
         }
+        if self.tester.is_some() {
+            self.step = Step::Change;
+            return;
+        }
         let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
         self.step = if asks { Step::Altar } else { Step::Done };
     }
@@ -506,6 +572,14 @@ impl Newcomer {
     fn on_journey(&mut self, passed: &[String], bound: bool) {
         let before = std::mem::replace(&mut self.report.passed, passed.to_vec());
         self.report.bound = bound;
+        if self.told {
+            let news = passed.iter().any(|t| t == WARDEN) && !before.iter().any(|t| t == WARDEN);
+            if news {
+                self.report.warden_bound = Some(bound);
+            }
+            // (`Bound` is told before the reading that says it.)
+            self.report.bound_unasked |= bound && self.report.rite != Asked::Done;
+        }
         if !std::mem::replace(&mut self.told, true) {
             self.pick_up();
             return;
@@ -526,7 +600,10 @@ impl Newcomer {
     /// The kit's locks as the zone last read them: what fell since is what the last stage
     /// booked opened. (In the practice ground every lock is off, and nothing was earned.)
     fn on_locked(&mut self, locked: u8) {
-        if matches!(self.step, Step::Begin(_) | Step::Take(_) | Step::Lent(_)) {
+        if matches!(
+            self.step,
+            Step::Begin(_) | Step::Take(_) | Step::Change | Step::Lent(_)
+        ) {
             self.report.locked_there = Some(locked);
             return;
         }
@@ -544,7 +621,10 @@ impl Newcomer {
 
     fn on_practice(&mut self, answer: &Result<Option<PracticeState>, String>) {
         match (self.step, answer) {
-            (Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_), Err(why)) => {
+            (
+                Step::Begin(_) | Step::Take(_) | Step::Change | Step::Lent(_) | Step::End(_),
+                Err(why),
+            ) => {
                 self.report.practice = Asked::Refused(why.clone());
                 self.step = Step::Master;
             }
@@ -563,7 +643,10 @@ impl Newcomer {
             },
             (Step::Take(_), Ok(Some(state))) if !state.weapon.is_empty() => {
                 self.report.lent.clone_from(&state.weapon);
-                self.step = Step::Lent(self.tick);
+                self.step = match self.tester {
+                    Some(_) => Step::Change,
+                    None => Step::Lent(self.tick),
+                };
             }
             (Step::End(_), Ok(None)) => {
                 self.report.practice = Asked::Done;
@@ -577,9 +660,14 @@ impl Newcomer {
         match answer {
             Err(why) => {
                 self.report.rite = Asked::Refused(why.clone());
-                if matches!(self.step, Step::Card(_) | Step::Bind(_)) {
-                    self.step = Step::Done;
-                }
+                // A card that is refused is asked for again, a few times (the fight
+                // with the Warden is ten seconds behind it at most); a bind that is
+                // refused is written down.
+                self.step = match self.step {
+                    Step::Card(_) if self.asked < ALTAR_ASKS => Step::Again(self.tick),
+                    Step::Card(_) | Step::Bind(_) => Step::Done,
+                    other => other,
+                };
             }
             Ok(card) => {
                 self.report.card = Some(card.clone());
@@ -628,6 +716,7 @@ impl Newcomer {
                 .map(|s| (*s - at).truncate().length())
                 .min_by(f32::total_cmp);
         }
+        self.testing(&client.sheet.build, pack);
         self.waiting();
         if self.step == Step::Raid
             && let Some(raid) = self.raid.as_mut()
@@ -641,6 +730,28 @@ impl Newcomer {
         }
         let input = self.act(client, others, world, pack, team);
         (input.unwrap_or(still), std::mem::take(&mut self.say))
+    }
+
+    /// The build it wears, as the report has it, and the changes of one who tries things out.
+    fn testing(&mut self, wears: &Build, pack: &ContentPack) {
+        if self.tick.is_multiple_of(self.hz / 4) {
+            self.report.left_as = word_of(wears);
+        }
+        let (Step::Change, Some(tester)) = (self.step, self.tester.as_mut()) else {
+            return;
+        };
+        self.say
+            .extend(tester.think(self.tick, self.hz, wears, pack));
+        if tester.done() {
+            self.report.changed = tester.changed().iter().map(|c| c.to_string()).collect();
+            self.report.not_changed = tester.failed.clone().unwrap_or_default();
+            // (One that came back past the Yard tried it where it stood, with no rack.)
+            self.step = if self.report.lent.is_empty() {
+                Step::Done
+            } else {
+                Step::Lent(self.tick)
+            };
+        }
     }
 
     /// The steps that wait for an answer or for the hub.
@@ -657,10 +768,15 @@ impl Newcomer {
                 self.say.push(FromClient::Practice(PracticeAsk::End));
                 self.step = Step::End(self.tick);
             }
-            Step::Card(since) | Step::Bind(since) if self.waited(since, ANSWER_S) => {
+            Step::Card(since) if self.waited(since, ANSWER_S) => {
                 self.report.rite = nobody();
                 self.step = Step::Done;
             }
+            Step::Bind(since) if self.waited(since, BIND_S) => {
+                self.report.rite = nobody();
+                self.step = Step::Done;
+            }
+            Step::Again(since) if self.waited(since, AGAIN_S) => self.step = Step::Altar,
             Step::Books(since) => {
                 let told = self.report.stages.iter().all(|s| s.booked || !s.passed);
                 // (Two seconds at least: a kill's loot and the kit the pass opened are
@@ -760,6 +876,7 @@ impl Newcomer {
             self.step = Step::Begin(self.tick);
         } else if there && self.step == Step::Altar {
             self.say.push(FromClient::Altar);
+            self.asked += 1;
             self.step = Step::Card(self.tick);
         }
         Some(input)
@@ -914,21 +1031,27 @@ mod tests {
         assert_eq!(yard.opened, opens::SECOND);
         assert!(matches!(n.step, Step::Books(_)));
         let lines = n.finish().lines("Nova One");
-        assert!(lines[2].starts_with("stage Nova_One yard: passed=true secs=12 "));
-        assert!(lines[2].contains(" opened=second "), "{}", lines[2]);
+        assert!(lines[3].starts_with("stage Nova_One yard: passed=true secs=12 "));
+        assert!(lines[3].contains(" opened=second "), "{}", lines[3]);
     }
 
     #[test]
-    fn what_is_not_built_is_written_down_and_walked_past() {
+    fn what_is_refused_is_written_down_and_walked_past() {
         let (mut n, _) = newcomer("town");
         n.step = Step::Begin(0);
-        n.on_practice(&Err("that is not built yet".into()));
+        n.on_practice(&Err("Not right now.".into()));
         assert_eq!(n.step, Step::Master);
+        // The altar is asked again, as a person would, and then no more.
         n.step = Step::Card(0);
-        n.on_card(&Err("that is not built yet".into()));
+        n.asked = 1;
+        n.on_card(&Err("Not during a fight. Wait until it is over.".into()));
+        assert!(matches!(n.step, Step::Again(_)));
+        n.step = Step::Card(0);
+        n.asked = ALTAR_ASKS;
+        n.on_card(&Err("Walk up first.".into()));
         assert!(n.done());
         let line = &n.finish().lines("Nova")[0];
-        assert!(line.contains(" practice=refused:that_is_not_built_yet "));
-        assert!(line.contains(" rite=refused:that_is_not_built_yet "));
+        assert!(line.contains(" practice=refused:Not_right_now. "));
+        assert!(line.contains(" rite=refused:Walk_up_first. "));
     }
 }

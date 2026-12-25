@@ -17,6 +17,7 @@ pub(crate) fn open(time: f32) -> Frame<'static> {
         playing: true,
         covered: false,
         typing: false,
+        idle: false,
         here: "town",
     }
 }
@@ -125,6 +126,21 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
     }
     assert_eq!(order, ["c", "urgent", "a", "b", "d"]);
     assert!(ids(&n, Lane::Banner).is_empty());
+}
+
+/// What a card says now is not said by the banner behind it as well.
+#[test]
+fn a_banner_withdrawn_leaves_the_lane_to_the_next() {
+    let mut n = Notices::default();
+    n.banner("result.gate", Banner::line("The Gate is open", ""));
+    n.banner("place.town", Banner::line("Town", ""));
+    n.banner("result.hall", Banner::line("The Hall is clear", ""));
+    n.tick(0.0, all);
+    n.withdraw("result.gate");
+    n.withdraw("result.hall");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
+    assert_eq!(n.waiting(Lane::Banner), 0);
 }
 
 #[test]
@@ -274,14 +290,11 @@ fn what_is_shown_is_written_to_the_chat_log_once() {
     lanes_on(&mut canvas, &mut n, &open(0.0), false);
     lanes_on(&mut canvas, &mut n, &open(0.1), false);
     let said = n.take_said();
-    assert_eq!(said.len(), 5, "{said:?}");
+    assert_eq!(said.len(), 4, "{said:?}");
     assert!(said.iter().any(|l| l == w(W::UiStallBought)));
     assert!(said.iter().any(|l| l == "+12 Mender"));
-    // A lesson's line has the keys of who plays; a prompt is of the moment and has none.
-    assert!(
-        said.iter().any(|l| l.contains("Tap X just before")),
-        "{said:?}"
-    );
+    // A lesson is no event and a prompt is of the moment: neither has a line.
+    assert!(!said.iter().any(|l| l.contains("Tap ")), "{said:?}");
     assert!(!said.iter().any(|l| l.contains(w(W::PersonSmithPrompt))));
     assert!(said.iter().any(|l| l.starts_with("Sweep")), "{said:?}");
 }
@@ -433,6 +446,25 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
             state.find_id("notice.corner").is_some(),
             !touch && size.0 >= 760.0 * s && size.1 >= 440.0 * s
         );
+    }
+}
+
+/// The rooms themselves, not only what this test's sample says in them: a longer line of the
+/// zone ran in under the unlock's banner at 1440p.
+#[test]
+fn the_longest_toast_ends_where_the_banners_room_does() {
+    for size in SIZES {
+        let s = scale_for(size, PANEL_HIGH, 0);
+        let at = HudLayout::of(size, s, false);
+        let toasts = at.toasts.unwrap();
+        assert!(
+            apart(&at.banner, &toasts),
+            "{size:?}: banners in {:?}, toasts in {toasts:?}",
+            at.banner
+        );
+        // Still as wide as the tracker over it, and against the same edge.
+        assert!(toasts.w >= 190.0 * s, "{size:?}: {toasts:?}");
+        assert_eq!(toasts.x + toasts.w, size.0 - 10.0 * s, "{size:?}");
     }
 }
 

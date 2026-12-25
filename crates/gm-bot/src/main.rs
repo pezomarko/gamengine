@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gm_bot::{Behaviour, BotConfig, run_bot};
+use gm_bot::{Behaviour, BotConfig, Land, World, run_bot};
 use gm_bsp::Bsp;
 use gm_core::tick::TickRate;
 use gm_net::transport::client_config;
@@ -24,6 +24,15 @@ struct Args {
     web: Option<String>,
     web_cert: Option<String>,
     map: PathBuf,
+    /// A land's directory in place of a map (docs/WORLD.md 5); the ways its walkers follow
+    /// (files of `x y` lines, in units), whether they walk them back, and how far its
+    /// wanderers go from where they arrive.
+    land: Option<PathBuf>,
+    ways: Vec<PathBuf>,
+    patrol: bool,
+    leash: f32,
+    pace: f32,
+    walk_gap: f32,
     bots: usize,
     secs: u64,
     /// How each bot plays, cycled like the builds (empty: wander).
@@ -88,8 +97,8 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
     }
 }
 
-const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
@@ -108,6 +117,12 @@ fn parse_args() -> Result<Args, String> {
         web: None,
         web_cert: None,
         map: PathBuf::from("assets/maps/built/test_room.bsp"),
+        land: None,
+        ways: Vec::new(),
+        patrol: false,
+        leash: 1500.0,
+        pace: 1.0,
+        walk_gap: 0.0,
         bots: 16,
         secs: 30,
         behaviours: Vec::new(),
@@ -153,6 +168,31 @@ fn parse_args() -> Result<Args, String> {
             "--web" => a.web = Some(value("--web")?),
             "--web-cert" => a.web_cert = Some(value("--web-cert")?),
             "--map" => a.map = PathBuf::from(value("--map")?),
+            "--land" => a.land = Some(PathBuf::from(value("--land")?)),
+            "--ways" => {
+                a.ways = value("--ways")?
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .collect()
+            }
+            "--patrol" => a.patrol = true,
+            "--pace" => {
+                a.pace = value("--pace")?
+                    .parse()
+                    .map_err(|e| format!("--pace: {e}"))?
+            }
+            "--walk-gap" => {
+                a.walk_gap = value("--walk-gap")?
+                    .parse()
+                    .map_err(|e| format!("--walk-gap: {e}"))?
+            }
+            "--leash" => {
+                a.leash = value("--leash")?
+                    .parse()
+                    .map_err(|e| format!("--leash: {e}"))?
+            }
             "--bots" => {
                 a.bots = value("--bots")?
                     .parse()
@@ -299,9 +339,18 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         .filter(|t| t.1)
         .map(|t| t.0.as_str())
         .collect();
+    // The rooms whose creatures were called back for itself (START.md 5, "In order").
+    let mut called_back: Vec<&str> = r
+        .returning
+        .iter()
+        .flatten()
+        .filter(|b| b.who.is_empty())
+        .map(|b| b.stage.as_str())
+        .collect();
+    called_back.dedup();
     let cleared: Vec<String> = r.cleared.iter().map(|(n, s)| format!("{n}:{s}s")).collect();
     format!(
-        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
+        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] held_at=[{}] called_back=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
         r.name,
         r.raid_done,
         r.secs,
@@ -315,6 +364,8 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         r.loot.join(","),
         r.coin,
         passed.join(","),
+        r.held_at.join(","),
+        called_back.join(","),
         r.creatures_announced,
         r.creature_health_seen,
         r.rx_bytes_per_s(),
@@ -520,7 +571,25 @@ async fn main() -> anyhow::Result<()> {
         Some(_) => None,
         None => Some(CertificateDer::from(std::fs::read(&args.cert)?)),
     };
-    let world = Arc::new(Bsp::load(&args.map)?);
+    let world: World = match &args.land {
+        None => World::Map(Arc::new(Bsp::load(&args.map)?)),
+        Some(dir) => {
+            let fail =
+                |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
+            let land = gm_land::LandDir::open(dir).map_err(fail)?;
+            let mut land = Land::new(land.world().map_err(fail)?);
+            land.ways = args
+                .ways
+                .iter()
+                .map(|path| read_way(path))
+                .collect::<anyhow::Result<_>>()?;
+            land.patrol = args.patrol;
+            land.leash = args.leash;
+            land.pace = args.pace;
+            land.walk_gap = args.walk_gap;
+            World::Land(Arc::new(land))
+        }
+    };
     let bind: SocketAddr = if args.connect.is_ipv4() {
         "0.0.0.0:0".parse().unwrap()
     } else {
@@ -628,6 +697,56 @@ async fn main() -> anyhow::Result<()> {
     {
         println!("{}", raid_line(r));
     }
+    // On land: each walk, and the wanderers' turns.
+    let mut walks: Vec<&gm_bot::BotReport> = reports.iter().filter(|r| r.walk.is_some()).collect();
+    walks.sort_by(|a, b| a.name.cmp(&b.name));
+    for r in walks
+        .iter()
+        .take(if walks.len() > 8 { 0 } else { usize::MAX })
+    {
+        let w = r.walk.as_ref().unwrap();
+        println!(
+            "walk {}: way={} done={} ends={} secs={:.1} along={:.0} of {:.0} u slowest_half_s={:.0} u/s off={:.1} u end={:.0},{:.0},{:.0} to_end={:.1} u corrections={} unexplained={} travelled={:.0} u",
+            r.name,
+            w.way,
+            w.done,
+            w.ends,
+            w.secs,
+            w.progress,
+            w.length,
+            w.slowest,
+            w.off,
+            w.end[0],
+            w.end[1],
+            w.end[2],
+            w.to_end,
+            r.client.corrections,
+            r.client.corrections_unexplained,
+            r.travelled
+        );
+    }
+    if args.land.is_some() {
+        let mins = avg(&|r| r.secs) / 60.0;
+        println!(
+            "land: walkers {} done {} | corrections a bot a minute {:.3} unexplained {:.3} (max {}) | travelled avg {:.0} u | wander refused {} stood {} | others seen max {}",
+            walks.len(),
+            walks
+                .iter()
+                .filter(|r| r.walk.as_ref().is_some_and(|w| w.done))
+                .count(),
+            avg(&|r| r.client.corrections as f64) / mins.max(1e-6),
+            avg(&|r| r.client.corrections_unexplained as f64) / mins.max(1e-6),
+            reports
+                .iter()
+                .map(|r| r.client.corrections_unexplained)
+                .max()
+                .unwrap_or(0),
+            avg(&|r| r.travelled as f64),
+            reports.iter().map(|r| r.wander_refused).sum::<u32>(),
+            reports.iter().map(|r| r.wander_stood).sum::<u32>(),
+            reports.iter().map(|r| r.others_seen_max).max().unwrap_or(0),
+        );
+    }
     let respecs: u32 = reports.iter().map(|r| r.respecs).sum();
     if respecs > 0 {
         let mut finals: Vec<&str> = reports.iter().map(|r| r.final_build.as_str()).collect();
@@ -635,6 +754,32 @@ async fn main() -> anyhow::Result<()> {
         println!("respecs {respecs}; final builds {finals:?}");
     }
     Ok(())
+}
+
+/// A way's points: a line `x y` each (units of the land's frame); `#` begins a comment.
+fn read_way(path: &std::path::Path) -> anyhow::Result<Vec<glam::Vec2>> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display()))?;
+    let mut pts = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let xy: Vec<f32> = line
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|e| anyhow::anyhow!("{} line {}: {e}", path.display(), n + 1))?;
+        match xy[..] {
+            [x, y] => pts.push(glam::Vec2::new(x, y)),
+            _ => anyhow::bail!("{} line {}: wants `x y`", path.display(), n + 1),
+        }
+    }
+    if pts.len() < 2 {
+        anyhow::bail!("{}: a way is two points or more", path.display());
+    }
+    Ok(pts)
 }
 
 /// What bot `i` says in the chat, and every how many seconds: the first bot only.

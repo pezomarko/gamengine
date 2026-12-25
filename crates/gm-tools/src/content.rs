@@ -82,6 +82,16 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
+    /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
+    /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
+    /// model it is of, whole, from the front and from its left.
+    Faces {
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// The directory the pictures go to.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Write one of the tool's own flat-coloured props as a .glb (CONTENT.md 7: the
     /// procedural source): sword, greatsword, shield, hammer, musket, pistol.
     Synth {
@@ -177,6 +187,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
             Ok(())
         }
+        ContentCmd::Faces { built, out } => faces(&built, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
                 "sword" => gm_ingest::synth::sword_prop(0.85),
@@ -197,6 +208,34 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `gm-tools content faces --out DIR`: every look's face and the body it is of, from the
+/// models the bundle holds.
+fn faces(built: &Path, out: &Path) -> Result<()> {
+    let manifest = Manifest::decode(&read(&built.join("manifest.gmc"))?)?;
+    std::fs::create_dir_all(out)?;
+    let side = atlas::ICON as u32 * atlas::MAX_DENSITY as u32;
+    let edge = gm_ingest::raster::PREVIEW_SIDE as u32;
+    for a in &manifest.avatars {
+        let model =
+            Model::decode(&read(&built.join(&a.file))?).map_err(|e| anyhow!("{}: {e}", a.file))?;
+        let face = gm_ingest::raster::portrait(&model, side as usize);
+        let height = model.pivot(rig::bone::HEAD).z * 1.05;
+        let body = gm_ingest::raster::preview(&model, height);
+        let png = |w, h, rgba: &[u8]| gm_ingest::write::png(w, h, rgba);
+        std::fs::write(out.join(format!("{}.png", a.key)), png(side, side, &face))?;
+        std::fs::write(
+            out.join(format!("{}_body.png", a.key)),
+            png(2 * edge, edge, &body),
+        )?;
+    }
+    println!(
+        "content: {} looks and their faces -> {}",
+        manifest.avatars.len(),
+        out.display()
+    );
+    Ok(())
 }
 
 /// `gm-tools content import KIND KEY FILE`: the file packed and put where the standard
@@ -501,10 +540,17 @@ pub const PIECES: &[&str] = &[
     // Marks.
     "lock",
     "mark_done",
+    "card_done",
+    "card_dead",
     "mark_here",
     "mark_new",
     "mark_taken",
     "mark_worn",
+    // The journey's map (white, tinted by the client).
+    "tick",
+    "medal_cut",
+    "medal_ring",
+    "medal_halo",
     "waypoint",
     "edge_arrow",
     "edge_arrow_down",
@@ -637,6 +683,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         .map_err(|e| anyhow!("{e}"))
         .context("the tables")?;
     let looks = Looks::load_dir(dir).map_err(|e| anyhow!("{e}"))?;
+    // The sound sets (CONTENT.md 3, SOUND.md 2.1): every set a row names, and the verbs'.
+    let sounds = gm_content::sounds::SoundSets::load_dir(dir, &looks.abilities);
     let content_version: u32 = std::fs::read_to_string(dir.join("VERSION"))
         .with_context(|| {
             format!(
@@ -658,6 +706,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let mut props: BTreeMap<String, Model> = BTreeMap::new();
 
     let licensed = |file: &str| licenses.contains(file);
+    let sounds = sounds.unwrap_or_else(|p| {
+        problems.extend(p);
+        Default::default()
+    });
 
     // Props, from the templates (with their fits) and the abilities (bare, no fit). An
     // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
@@ -1079,6 +1131,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let mut manifest = Manifest {
         format: MANIFEST_VERSION,
         content_version,
+        sounds: sounds.entries(),
         ..Default::default()
     };
     // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
@@ -1218,17 +1271,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         baked.push(icon.clone());
         Some(icon)
     };
+    // The eight bodies' are drawn before the game (creation, the account's characters), so
+    // they are the atlas's; the cast's and the traders' are met in the world alone and are
+    // art like an ability's picture: they go to the icon sheets (CONTENT.md 8.3).
     for a in manifest.avatars.clone() {
-        // A trader's look (`[[look]]`) has no portrait: a trader is a character, and no
-        // screen shows a face by its look; five of them were 91 KB of the interface.
-        if looks.named.iter().any(|l| l.model == a.key) {
-            continue;
-        }
         let name = a
             .file
             .trim_start_matches("avatars/")
             .trim_end_matches(".gmm");
         if let Some(icon) = face(&a.key, IconSource::Avatar(name.to_string())) {
+            if a.named {
+                sheet.insert(icon.clone());
+            }
             manifest.portraits.push(IconEntry { key: a.key, icon });
         }
     }
@@ -2190,11 +2244,12 @@ fn print_summary(b: &Bundle) {
         );
     }
     println!(
-        "content: version {}, {} templates, {} materials, {} abilities, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
+        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
         b.manifest.content_version,
         b.manifest.templates.len(),
         b.manifest.materials.len(),
         b.manifest.abilities.len(),
+        b.manifest.sounds.len(),
         b.manifest.creatures.len(),
         b.manifest.props.len(),
         b.manifest.avatars.len(),
@@ -2350,6 +2405,41 @@ fn report(b: &Bundle) {
             a.prop.as_deref().unwrap_or("-"),
             a.sound.as_deref().unwrap_or("- (by verb)")
         );
+    }
+    println!();
+    // The sound sets (SOUND.md 2.1): a line a beat, its patch and how it is played.
+    println!("{:<20} {:<12} {:<8} line", "sound set", "beat", "patch");
+    for set in &b.manifest.sounds {
+        for l in &set.lines {
+            let mut how = vec![if l.charge {
+                "pitch charge".to_string()
+            } else {
+                format!("pitch {}", l.pitch)
+            }];
+            if l.vary > 0.0 {
+                how.push(format!("vary {}", l.vary));
+            }
+            how.push(format!("gain {}", l.gain));
+            how.extend(l.at.as_ref().map(|a| format!("at {a}")));
+            if !l.stop.is_empty() {
+                how.push(format!("stop {}", l.stop.join(" ")));
+            }
+            if l.most > 0 {
+                how.push(format!("most {}", l.most));
+            }
+            how.extend(
+                l.layer
+                    .as_ref()
+                    .map(|y| format!("layer {} pitch {} gain {}", y.patch, y.pitch, y.gain)),
+            );
+            println!(
+                "{:<20} {:<12} {:<8} {}",
+                set.key,
+                l.beat,
+                l.patch,
+                how.join(", ")
+            );
+        }
     }
     println!();
     let thin = &b.atlases[0];
@@ -2719,6 +2809,77 @@ mod tests {
                 "{skill} has no picture"
             );
         }
+    }
+
+    /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
+    /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
+    /// kit's rows name their own (since AP6a), every other row none (each heard by its verbs'
+    /// sets: today's sound, as data).
+    #[test]
+    fn the_sound_sets_are_in_the_manifest() {
+        use gm_model::sound::{Beat, Cue, VERBS};
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for verb in VERBS {
+            let set = m
+                .sound_set(&format!("verb/{verb}"))
+                .unwrap_or_else(|| panic!("no set of {verb}"));
+            for l in &set.lines {
+                assert!(Beat::named(&l.beat).is_some(), "{verb}: {}", l.beat);
+                assert!(Cue::named(&l.patch).is_some(), "{verb}: {}", l.patch);
+            }
+        }
+        let strike = &m.sound_set("verb/melee_arc").unwrap().lines[0];
+        assert_eq!(
+            (strike.beat.as_str(), strike.patch.as_str(), strike.vary),
+            ("strike", "swing", 0.08)
+        );
+        let named: Vec<(&str, &str)> = m
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.sound.as_deref()?)))
+            .collect();
+        let kit = [
+            "staff",
+            "firebolt",
+            "parry",
+            "haste",
+            "fireball",
+            "kick",
+            "flame_burst",
+            "fire_blow",
+            "seal_of_silence",
+        ];
+        assert_eq!(named.len(), kit.len(), "{named:?}");
+        for (key, set) in &named {
+            assert!(kit.contains(key) && key == set, "{key}: {set}");
+            assert!(m.sound_set(set).is_some(), "{set}");
+        }
+        let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
+        assert_eq!(file.sounds, m.sounds);
+    }
+
+    /// CONTENT.md 5.1: a sound set that names what does not exist fails the build (the
+    /// sentences that name the rows are gm-content's, and its tests hold each).
+    #[cfg(unix)]
+    #[test]
+    fn a_sound_set_s_unknown_name_fails_the_build() {
+        let dir = std::env::temp_dir().join(format!("gm-sounds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(sources()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name() != "sounds.toml" {
+                std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
+            }
+        }
+        // (`fire_charge` until it was made, AP7a: a name no patch will have.)
+        let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
+            + "\n[[set]]\nkey = \"test/unknown\"\ncast = { patch = \"not_a_patch\" }\n";
+        std::fs::write(dir.join("sounds.toml"), table).unwrap();
+        let err = build(&dir).err().expect("refused");
+        assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A piece's finer picture is the piece's own size times the density, or refused; one

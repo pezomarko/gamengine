@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v42 (the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -23,7 +23,17 @@ Section 10 records the independent design review this version went through and w
   **1,100 bytes** (`MAX_DATAGRAM_PAYLOAD`), well under the 1,200-byte initial QUIC MTU minus
   framing, so nothing depends on MTU discovery or on VPN/PPPoE paths. A snapshot that would not
   fit drops the farthest entities' updates for that tick (they are still tracked and catch up on
-  the next tick); the server counts the event.
+  the next tick); the server counts the event. A record the client has is carried forward
+  stale, one it never had is left out. On a map the cap drops `excess / 6 + 1` records an
+  encode, whatever each frees, by distance alone, as it always did. On land (2026-12-25, review
+  RW2: WORLD.md 6) a dropped record frees what it cost, a changed record's delta of about 6
+  bytes carried and a record written whole of 16 to 19 left out (F1: reckoned at 6 whatever it
+  freed, the cap dropped every first-sight record of a client with no baseline of some 80
+  bodies or more, tick after tick, and on land such a client was sent nobody), and the cap
+  undoes the open sky's choice from its end: the bodies of its count go first, farthest first,
+  and its party, its target, whoever it fought, its companions and whoever is within touch last
+  (F4). The same fault stands on a map (WORLD.md 13, open). The zone's report says the drops a
+  client a second (`cap_drops_s`).
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
@@ -54,7 +64,10 @@ Section 10 records the independent design review this version went through and w
 - A `Reject` or a `Kick` is followed by the close, not accompanied by it: after `Reject` the
   zone finishes the stream and waits up to 1 s for the client to hang up, after `Kick` it
   closes 0.5 s later. A connection closed under an unread message can take the message with
-  it.
+  it. **That holds for every `Kick`** since 2026-12-25: a zone that stopped, and one whose
+  character another zone claimed, closed in the same instant until then, and the player read
+  that his connection was lost. A zone that stops tells everybody at once and waits until the
+  last of them has hung up, 0.5 s at most.
 - The entry token (hub-signed, ed25519, HUB.md 3.1) rides in `Hello.token`. A zone started
   without `--hub` accepts an empty token (development and tests); under a hub the token is
   mandatory, the zone verifies it offline, claims the character at the hub, and takes the
@@ -249,12 +262,23 @@ Rules:
 - An entity that is unchanged since the baseline is not listed at all (carry-forward costs zero
   bytes). An entity that is not scheduled this tick by its distance band is likewise not listed
   and is **not** in `removed`.
+- **Which of the two an unlisted record is, the client has to know** (2026-12-24): the first says
+  how the body is now, the second how it was at the baseline, which is what the client acked some
+  ticks ago and so older than what it has seen since. Until then it took both for news, and every
+  body in the half and the far band (from 512 u, in the arena and the dungeon) was put back two to
+  four ticks on every tick between two updates: 18 u of a runner's way at 1,000 u, thirty times a
+  second. The client reads the schedule the zone keeps (`gm_net::bands`, by its own distance and
+  128 u more, for the two may differ): on a tick the body is not listed for certain, an unlisted
+  record is no sample. A body that is again exactly as the baseline had it is shown so at the next
+  tick it is listed for certain, six ticks at the most.
 - `vel`, the `jump held`, `script running` and `commanding` flags and the own block are sent
   for the **own entity only**. `health` is sent for the own entity, for the bodies of the
   viewer's party (its companions) and for creatures (COMPANIONS.md 13); a record that is not
   scheduled this tick keeps the health of its baseline. Nothing else about other players'
   resources is sent; their `status` mask is the aura, not the numbers.
-- Only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8). An entity counts
+- On a map, only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8); on a
+  land, whom the open sky's rule chooses (docs/WORLD.md 6: no PVS, a far radius and a count,
+  the same 128 u and companions, the same bands; no wire change). An entity counts
   as in the PVS when the leaf of its origin or of its eye point is in the row. The client's own
   entity is always sent, and so is any player within **128 u** of the client's eye whatever the
   PVS says: a body that close can block the client's movement, and prediction cannot handle a
@@ -314,6 +338,27 @@ wire changed.
    (the server runs exactly those values), run `gm-core` (`sim::step_mover`) for the own entity
    against the newest known positions of other players, store `(tick, input, predicted mover
    state)` in a ring of 128.
+   **A wire yaw's direction is the same bits on every target** (2026-12-24, the architect,
+   under Josip's delegation): for each of the 3,600 yaws the wire carries,
+   `movement::yaw_vectors` gives the bits the Linux server has always given, on the server, on
+   a native client of any system and in both browser builds (gm-core's `movement/yaw.rs`: the
+   angle taken as before, its sine and cosine worked in f64 by `+ - * /` alone and rounded
+   once, the nearest f32 at all 7,200 values, then moved one unit in the last place at the 84
+   where glibc's sine or cosine is not the nearest; pinned by
+   `every_wire_yaw_gives_the_servers_bits`). Until then a browser build's sine,
+   compiler-builtins' own, was a unit in the last place from the server's at 82 of the 3,600
+   yaws, and its prediction left the server's by a hair on every tick at one of them. A yaw
+   the wire cannot carry still takes the platform's sine; a held turn (`lock_yaw`: the
+   magnet, a turn toward a target, a taunt, from `yaw_toward`'s `atan2`) is one, so a dash
+   begun under it may still differ by a hair. On `main` at 21997202 the browser builds' wasm
+   grew by 888 and 881 bytes (WebGPU, WebGL; packed +806 and +1,498, brotli's noise: the same
+   change gave +323 and -136 on 673404b5) and the native client by 64. Rejected, measured on
+   673404b5: a table of the 3,600 (+29,006 and +29,011 bytes, +15,067 and +13,050 packed); a
+   quarter of it (today's bits have no symmetry, the angle being rounded before the sine: the
+   half turn's fails at 1,746 of 1,800 yaws); the libm crate on every target with its 82 corrections (+3,994 bytes
+   in the WebGPU build, which links none of it yet; +580 in the WebGL build, where naga does);
+   a sine new on every target (every pinned movement hash and replay would move for a
+   difference nobody can see); and leaving it (the land's contract promises agreement).
 2. On a snapshot with `last_input_tick = t`: compare the server's own-entity state with the
    predicted state stored for `t`. If position differs by more than **2 u** or velocity by more
    than **16 u/s**, replace the state at `t` with the server's and replay inputs `t + 1 ..= now`.
@@ -358,14 +403,31 @@ carried copies instead would hold a far body for five ticks and cross the whole 
 the walk cycle stalling and the body jumping forward. When a body changes after more than one
 band interval of rest, a rest sample one interval back is added first (the body was where it
 was through the last tick its band listed it), so the move starts from there rather than
-snapping to where it already is. When only the older sample exists (a gap, or a body standing
+snapping to where it already is; no later than a snapshot that said so, since a tick lost on
+the way is not a tick of rest (2026-12-24: a runner stood for it). When only the older sample exists (a gap, or a body standing
 still), the entity holds its last position; no extrapolation. **A projectile is the exception**
 (2026-12-24): it never rests, so it is shown from the tick of its first sample to the last
 tick whose table had it, and not before or after. (Every other entity is shown at its first
 sample until the render time gets there. A bolt so shown hung in the air for the delay, and at
 its end for a round trip more: a removal is only listed against a baseline that had the
-entity, and one that lives a tick or two is in none.) (Draining the buffer by
-time-scaling instead of stepping is a Phase 3 refinement.)
+entity, and one that lives a tick or two is in none.)
+
+**Time runs, it does not step** (2026-12-24; the refinement Phase 3 left). The render time
+above is read off the newest snapshot, and that wanders: a snapshot is read by the first frame
+after it came (up to a frame late, twenty times a second in a town), it comes when the line and
+the zone's own clock let it, and the delay grows and shrinks by whole ticks (50 ms in a town).
+Until now every body was moved by as much each time: the owner's "they stutter a bit". A client
+that draws goes through `gm_net::client::Shown`: the shown tick advances by the frame's own
+length, at a pace up to a quarter faster or slower until the error is made good (an error of
+50 ms: a tenth faster), jumps only when it is 250 ms out (the line was away), and never passes
+the newest snapshot. The `view_tick` of the input frames is the stepped one still: it says what
+the client has, and the two differ by a fraction of a tick. Ticks a client compares are doubles:
+in singles a zone up for eighteen hours at 64 Hz had half ticks left between two numbers.
+
+**The way a body goes** is not `vel`, the step between two samples: a place is told to a quarter
+of a unit, and of the three units a stroller goes in a town's tick that is some five degrees
+either way, another five every tick. `ClientState::travel` reads it from 90 ms before the shown
+tick to 90 ms after (as far as it is known), and is what a drawing is turned by (LOOK.md 13.9).
 
 ### 7.4 Lag compensation (melee)
 A `MeleeArc` activated by a frame is resolved against other entities' positions at the
@@ -384,7 +446,11 @@ World: BSP hull traces (gm-bsp). Players against players: axis-aligned box sweep
 players exactly as against walls. One exception, the same on both sides: a body whose own box,
 as its step begins, is inside another's by more than a unit on every axis is not held by that
 body for that step (two bodies that ended up in each other, at a crowded spawn or after a
-blink, walk apart instead of being stuck for good). And since 2026-12-24 **a commander and its
+blink, walk apart instead of being stuck for good). One that is in another by a unit or less
+is held by it as by a wall at the face it is nearest to: it goes away from it and along it, and
+no further in (until 2026-12-24 every one of its sweeps began in a solid and it could not take a
+step: a creature raised half a unit inside a companion stood there for 400 seconds, and the
+companion with it). And since 2026-12-24 **a commander and its
 companions do not collide, either way** (`Player::commander` in the zone); everybody else
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
@@ -1100,7 +1166,12 @@ in hand, answered by a line.
 `PROTOCOL_VERSION` 36 (SKILLS.md 5): `Worn` carries `locked`, the kit's cells not yet earned
 (`gm_core::build::locked`: the second move 1, the trick 2, the spell 4); the zone and the
 client compile the same kit from it. `FromClient::Shrine` asks the shrine the player stands
-at to wash every harmful status off the body, answered by a line.
+at to wash every harmful status off the body, answered by a line. The word overtakes the steps
+before it (they wait their turn among the inputs), so one pressed on the run came while the body
+was still short of the shrine for the zone and was answered "Walk up to the shrine first.": since
+2026-12-24 a press from no more than 160 units short waits for the steps, half a second at most
+(`gm-server/src/zone/press.rs`, `tests/press.rs`: 116 units off at 306 units a second). An altar's
+`FromClient::Altar` waits the same way.
 
 
 ## 43. Changes in v37 (the bodies' looks, 2026-10-23)
@@ -1192,7 +1263,7 @@ sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs`
 (decided 2026-12-23: the servers keep sentences for this campaign).
 
 The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 28
-since 2026-12-24 for the answer to a zone's `Trial`).
+since 2026-12-24 for the answer to a zone's `Trial`, 32 for the rite).
 
 **The map's entities** the journey reads (one vocabulary for the zone, the client and the
 map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
@@ -1210,8 +1281,73 @@ A stage's marker: the `gm_goal` of the stage's key in this map; if the stage's z
 another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` is the
 stage's trial's; else none.
 
-As built in v38: `Journey` is sent and kept true; `Altar` and `Bind` (and until 2026-12-24 `Practice`) are
-answered `that is not built yet`; `Bound` is not sent yet.
+As built in v38, `Journey` alone was sent, and `Practice`, `Altar` and `Bind` were answered `that
+is not built yet`. Since 2026-12-24 all of it is built.
+
+**The rite is an act since 2026-12-24** (START.md 3.2; the shapes are v38's, and `RiteLate`,
+section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
+`gm-server/src/zone/rite.rs`).
+
+- **`Altar`** is answered by exactly one `Rite`. `Rite(Ok(card))`: the hub's card, as it
+  is now. `RiteCard` field by field:
+
+  | Field | Means | A client shows |
+  |---|---|---|
+  | `ready` | every stage before the rite is passed (always true beside `bound`) | false: what is still to do (the first stage of the pack whose trial is not in `Journey.passed`); no way to bind |
+  | `bound` | the rite was performed | the card of the bound: nothing to confirm |
+  | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
+  | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade, and one the build's control style can hold | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
+  | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
+
+  A bound character without an Essence (`bound`, `essence` none) whose `forms` is not
+  empty may still wake it, once: `Bind { item: Some(..) }`.
+- **`Bind { item }`** is for the build of the card this client was last shown (the zone
+  keeps which; the hub binds that build or refuses). It is answered by `Bound { form }`,
+  or by one `Rite(Err(sentence))`. A client asks `Altar` first. One thing at a time is
+  asked of the hub for a player: an `Altar` or a `Bind` while another ask of the session
+  (a card, a bind, a thing put on, a change of build) is unanswered is `One thing at a
+  time. Try again in a moment.`, and so is one within a second of a bind that was
+  performed or of a thing put on. A card and a refused bind do not count: a `Bind` may
+  follow its card, and an `Altar` a refusal, at once.
+- **After `Bound { form }`**, in this order, to the same client: `Journey` (`bound`),
+  `Worn` when the kit changed (the signature in it, when the weapon in hand holds the
+  Essence; none when the Essence woke in a weapon in the bag or none woke), `Unlocked {
+  stage: "rite", cell: 8, ability }` when an Essence woke (`ability` none while the
+  weapon in hand does not hold it), `Unlocked { stage: "rite", cell: 16, ability: None
+  }` (the arena). After the one late waking: `Bound { form }`, `Worn` when the weapon is in
+  hand, and the signature's `Unlocked`. (No line of the zone goes with it: the client's
+  banner says it.)
+- **A late answer.** When the hub has not answered a bind in the zone's patience (10 s):
+  `RiteLate` (section 50), once; every `Altar`, `Bind`, `Respec` and `Wear` of the session is
+  refused as one thing at a time until the answer is in; then `Bound` and what follows it, as
+  in time, or a line of the zone (`ChatFrom` from 0): `The Rite was not performed.` and the
+  refusal's own sentence.
+- **What a refusal says** (`Rite(Err(..))`; the words table's `said.*` rows):
+
+  | When | Sentence |
+  |---|---|
+  | no hub's character, dead, a ghost | `Not right now.` |
+  | not within reach of an altar | `Walk up to the altar first.` |
+  | within the fight lock (10 s of a blow dealt or taken) | `Not during a fight. Wait until it is over.` |
+  | it or its squad is in an engaged encounter | `Not while the fight goes on. You or your companions are in it.` |
+  | a weapon of the practice rack is in its hands | `Put the practice weapon back on the rack first.` |
+  | another ask is unanswered, or an act came within the second | `One thing at a time. Try again in a moment.` |
+  | `Bind` before any card | `Look at the altar before you bind.` |
+  | a stage before the rite is missing | `The Rite is the end of the journey. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
+  | the build changed since the card | `Your build changed since the altar showed it. Look at the altar again.` |
+  | the build has abilities slotted by hand (a preset's) | `This build holds skills nobody may choose. It cannot be bound.` |
+  | bound already, nothing left to wake | `You are bound already.` |
+  | a weapon named, and an Essence is awake (unbound) | `Your Essence is awake already. Bind without choosing a weapon.` |
+  | the weapon is not in the inventory | `That weapon is no longer with you.` |
+  | it is for sale at the own stall | `That weapon is up for sale at your stall. Take it back first.` |
+  | it is offered in a trade | `That weapon is offered in a trade. Take it back first.` |
+  | it takes no form | `That weapon holds no Essence. Bind without one, or choose one that does.` |
+  | the control style does not hold it | `First Person has no use for Dagger. It takes bows and guns.` (the inventory's own) |
+  | the character is between places at the hub | `You are on your way somewhere. Try again when you arrive.` |
+  | the hub was busy, or failed | `That did not go through. Try again.`, `The game server had a problem. Try again in a moment.` |
+  | the card was not answered in time | `The game server did not answer. Try again.` |
+  | the bind's answer was lost | `The altar did not answer. Look at it again to see whether you are bound.` |
 
 **`Unlocked` and `TrialResult` are sent since 2026-12-24** (the ladder, SKILLS.md 5; no
 shape changed, no version byte moved; `gm-server/src/zone/gear.rs`, `minds.rs`). Both go
@@ -1225,11 +1361,12 @@ to the client of the character they are about, and to nobody else.
   against a hub in trouble); if the hub could not be given it, no `TrialResult` is sent
   and a line of the zone says so in words. A body without a hub is told at once. It comes
   right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
-  (its sentence is what the client prints today; it goes when a client draws the result).
+  (the client draws the result from `TrialResult` and takes from `Trial` one sentence: why a
+  first pass brought no coin; the rest of it is the log's and the bots').
   When a first pass is paid no coin because another character of the account had the
   stage's (ECONOMY.md 9.2), `reward.coin` is 0 and `detail` is the sentence that names that
-  character (`said.stage_coin_had`), in the place of the shares: a card takes it from there.
-  Until a client draws one the zone says the same in a line of its own (`ChatFrom` from 0).
+  character (`said.stage_coin_had`), in the place of the shares: the client's card or banner
+  takes it from there (CLIENT.md 4.8) and the zone says it nowhere else.
   `first`: the hub's answer: this report wrote the pass (always false for a failure and
   for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
   wire): the candidate's own part: its own work (the damage it dealt, the healing it is
@@ -1266,8 +1403,8 @@ to the client of the character they are about, and to nobody else.
   Arena: it was not bound and is. Never at a join (the client reads `Journey` and `Worn`
   there), and never for the body skill, which no stage gives. The order with
   `TrialResult` is fixed: the verdict (`TrialResult`, `Trial`), then, from the reading
-  that came with the hub's answer, `Journey`, the chat line of before, `Worn`,
-  `Unlocked`.
+  that came with the hub's answer, `Journey`, `Worn`, `Unlocked`. (Until the client drew
+  them a chat line of the zone stood between: "You have earned your Second move.")
 - The first blow: the trial `arrival` has no encounter and no `TrialResult`; the client
   learns of it from `Journey` (the reading in the hub's answer to the zone's report). It
   is reported once a body, from the town alone (the hub takes a trial from a zone of its
@@ -1423,3 +1560,38 @@ no message told them:
   one that holds back looks like one with nothing to do, which is the thing a player must be
   told; the ability's index in `Hit` (the client would then need the target's elements as the
   zone counts them, and who a pulse of a status was cast by).
+
+## 49. Changes in v43 (the dungeon in order, 2026-12-24)
+
+`PROTOCOL_VERSION` 43 (START.md 5, "In order").
+
+- **The rooms that are shut are not on the wire.** Both sides work them out from what they
+  have: the map's `gm_area`s and `gm_goal`s, the pack's stages and trials, and `Journey`
+  (`gm_bsp::rooms`, `shut_rooms`). They are walls to the own body alone, in the mover
+  (`collide::sweep_ward`), so a client that did not predict them (`ClientState::set_wards`)
+  would run on and be corrected at every step: that, and not a changed message, is why an
+  older client is refused. Between the zone's reading of a new `Journey` and the client's a room
+  may be open here and shut there for a round trip; a pass is never taken back, so it is never
+  the other way round.
+- **`FromZone::Returning(Option<Returning>)`**, appended: `Returning { stage, in_ms, who, bare }`:
+  the creatures of the room this body stands in (the stage's key) stand there again in so many
+  milliseconds, for `who` (empty: for this one), and would have carried something and do not
+  (`bare`). Once when it begins, again when anything of it changes, and to whoever comes into the
+  room meanwhile; `None` when they stand there, when nobody who needs them is left, or when this
+  body has left the room. The zone looks four times a second.
+- **`TrialFailure::OutOfTurn { first }`**, appended: the hub has not written the pass; the pack's
+  stage at that index comes first. With `passed: false`, whatever the zone's own verdict was.
+- The hub's `TrialPass` gains `waits_for` (HUB.md 3.9, `HUB_VERSION` 31).
+
+## 50. Changes in v44 (the rite's late answer, 2026-12-24)
+
+`PROTOCOL_VERSION` 44 (START.md 3.2; the rite's whole exchange is in section 44).
+
+- **`FromZone::RiteLate`**, appended, without a field: the hub has not answered a `Bind` in the
+  zone's patience and may have performed the rite. Said once, to the client that asked. What
+  follows is `Bound` (and all that follows it) or a line of the zone that says why it was not
+  performed. A client takes its card down and says that the answer is still to come.
+- Until now this came as `Rite(Err(sentence))`, which a client reads as "nothing was done": the
+  card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
+  later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
+  a line of the zone alone (the card would wait on, with every button off and no word why).

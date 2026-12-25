@@ -1,9 +1,12 @@
 //! The ladder (SKILLS.md 5, START.md 5): the cells of the kit a character has not earned
 //! yet, and what a stage of the journey pays at its first pass. Both are read from the
 //! pack's stages (`assets/content/journey.toml`): which stage opens what and pays what is
-//! data, and the hub holds no list of its own.
+//! data, and the hub holds no list of its own. And the journey's order (START.md 5, "In
+//! order"): a pass that comes before its turn is not written ([`first_comes`]).
 
 use gm_core::build::{ContentPack, Reward, locked};
+use gm_core::trial::TrialDef;
+use gm_net::control::RITE;
 use gm_words::{W, w};
 use sqlx::Row;
 
@@ -28,6 +31,9 @@ pub const YARD: &str = "yard";
 pub struct Step {
     /// The trial whose pass completes the stage.
     pub trial: String,
+    /// The other trials the same fight is judged by (the Warden's role trials): their turn
+    /// is the stage's.
+    pub beside: Vec<String>,
     /// What the pass opens, bits of `gm_core::build::opens`.
     pub opens: u8,
     /// An encounter's clearing passes it: until it has, no later stage opens its cell (a
@@ -39,18 +45,46 @@ pub struct Step {
 
 /// The pack's stages in the order they are walked.
 pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
+    let beside = |trial: &str| -> Vec<String> {
+        let Some(own) = pack.trials.iter().find(|t| t.key == trial) else {
+            return Vec::new();
+        };
+        let same = |t: &&TrialDef| {
+            t.key != own.key
+                && !t.encounter.is_empty()
+                && (&t.map, &t.encounter) == (&own.map, &own.encounter)
+        };
+        let others = pack.trials.iter().filter(same);
+        others.map(|t| t.key.clone()).collect()
+    };
     pack.stages
         .iter()
         .map(|s| Step {
             trial: s.trial.clone(),
+            beside: beside(&s.trial),
             opens: s.opens,
-            blocks: pack
-                .trials
-                .iter()
-                .any(|t| t.key == s.trial && !t.encounter.is_empty()),
+            blocks: pack.fought(s),
             reward: s.reward,
         })
         .collect()
+}
+
+/// The stage a pass of `trial` has to wait for (START.md 5, "In order"): the trial of the
+/// first fought stage before `trial`'s own that a character with `passed` has not passed.
+/// `None`: it is `trial`'s turn; or it has no turn to wait for: no stage's fight is judged
+/// by it, the character has it already, or its journey is walked (the rite is done).
+pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Option<&'a str> {
+    let has = |t: &str| passed.iter().any(|p| p == t);
+    if has(trial) || has(RITE) {
+        return None;
+    }
+    let at = ladder
+        .iter()
+        .position(|s| s.trial == trial || s.beside.iter().any(|t| t == trial))?;
+    ladder[..at]
+        .iter()
+        .find(|s| s.blocks && !has(&s.trial))
+        .map(|s| s.trial.as_str())
 }
 
 /// The cells of the kit that `passed` has not opened (bits of `locked`): every cell some
@@ -82,11 +116,21 @@ pub struct Passed {
     /// How long ago the first pass was written, in milliseconds by the database's clock;
     /// 0 when it is this one.
     pub age_ms: u64,
-    /// The form the Essence woke in with this pass, if it did.
-    pub woke: Option<String>,
     /// The name of the account's other character that was paid this stage's coin: this
     /// one then is paid none.
     pub coin_went_to: Option<String>,
+    /// The pass came before its turn and nothing of it was written ([`first_comes`]): the
+    /// trial of the stage that comes first. The rest of this is then nothing.
+    pub waits_for: Option<String>,
+}
+
+/// The trials a character has passed, by key.
+pub(crate) async fn passes_of(tx: &mut Tx<'_>, character: i64) -> Result<Vec<String>, EconError> {
+    sqlx::query_scalar("select trial from trials where character_id = $1")
+        .bind(character)
+        .fetch_all(&mut **tx)
+        .await
+        .map_err(internal)
 }
 
 pub(crate) async fn locked_in(
@@ -94,13 +138,7 @@ pub(crate) async fn locked_in(
     character: i64,
     ladder: &[Step],
 ) -> Result<u8, EconError> {
-    let passed: Vec<String> =
-        sqlx::query_scalar("select trial from trials where character_id = $1")
-            .bind(character)
-            .fetch_all(&mut **tx)
-            .await
-            .map_err(internal)?;
-    Ok(locked_by(ladder, &passed))
+    Ok(locked_by(ladder, &passes_of(tx, character).await?))
 }
 
 /// Fill the stack `template` of the holder `inv` up to `to`, or to its cap if that is less:
@@ -271,14 +309,16 @@ impl Economy {
         Ok(())
     }
 
-    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time
+    /// A character passed a trial (COMPANIONS.md 11). **In its turn** (START.md 5, "In
+    /// order"): a pass that comes while a fought stage before it is missing is refused
+    /// whole, before anything is written: no row, no pay, no cell, no Essence
+    /// (`Passed::waits_for`). Else it is recorded once, the fastest time
     /// kept; and at the first pass of a stage's trial the stage's reward is paid (START.md
     /// 5), in the same transaction, in which the insert was the first or nothing is
     /// paid: a pass reported twice pays once. Its coin is paid once an account
     /// (`coin_claimed`). `ammo_of`: the stack a weapon template's
-    /// firearm is loaded from, if it is one. `form_of`: the form the Essence wakes in,
-    /// in a weapon of that template, when this pass wakes it (in the weapon in hand,
-    /// once: a character that has one keeps it); the same transaction again.
+    /// firearm is loaded from, if it is one. No pass wakes the Essence: the rite does,
+    /// at an altar (`rite.rs`; until 2026-12-24 the Warden's fall did, here).
     pub async fn pass_trial(
         &self,
         character: i64,
@@ -286,10 +326,18 @@ impl Economy {
         zone: &str,
         secs: u32,
         ammo_of: impl Fn(&str) -> Option<String>,
-        form_of: impl Fn(&str) -> Option<String>,
     ) -> Result<Passed, EconError> {
         let secs = secs.min(i32::MAX as u32) as i32;
         let mut tx = self.begin().await?;
+        // (Passes are only ever added: whatever is written beside this statement can make a
+        // pass's turn come, never take it away.)
+        let passes = passes_of(&mut tx, character).await?;
+        if let Some(stage) = first_comes(&self.ladder, trial, &passes) {
+            return Ok(Passed {
+                waits_for: Some(stage.to_string()),
+                ..Passed::default()
+            });
+        }
         let first = sqlx::query(
             "insert into trials (character_id, trial, zone, secs) values ($1, $2, $3, $4) \
              on conflict (character_id, trial) do nothing",
@@ -319,28 +367,8 @@ impl Economy {
             paid = read_paid(books);
             age_ms = age.max(0) as u64;
         }
-        // The bag before the character's row, as everywhere (`infuse`): one lock order.
         let inv = character_holder(&mut tx, character).await?;
         lock_holders(&mut tx, &[inv]).await?;
-        // The Essence (SKILLS.md 4), at every pass that may wake it: a character whose
-        // hand was empty at the first one is woken at a later one.
-        let mut woke = None;
-        if let Some((item, template)) = weapon_in(&mut tx, character).await?
-            && let Some(form) = form_of(&template)
-        {
-            let done = sqlx::query(
-                "update characters set essence_form = $2, essence_item = $3 \
-                 where id = $1 and essence_form is null",
-            )
-            .bind(character)
-            .bind(&form)
-            .bind(item)
-            .execute(&mut *tx)
-            .await
-            .map_err(internal)?
-            .rows_affected();
-            woke = (done == 1).then_some(form);
-        }
         let stage = self.ladder.iter().position(|s| s.trial == trial);
         let mut coin_went_to = None;
         if stage.is_some_and(|at| self.ladder[at].reward.coin > 0) {
@@ -374,8 +402,8 @@ impl Economy {
             first,
             paid,
             age_ms,
-            woke,
             coin_went_to,
+            waits_for: None,
         })
     }
 }
@@ -388,10 +416,45 @@ mod tests {
     fn step(trial: &str, opens: u8, blocks: bool) -> Step {
         Step {
             trial: trial.into(),
+            beside: Vec::new(),
             opens,
             blocks,
             reward: Reward::default(),
         }
+    }
+
+    /// START.md 5, "In order": a pass waits for the first fought stage missing before its
+    /// own; a role trial's turn is that of the fight it is judged by; an act neither waits
+    /// nor is waited for; what is there already, or a journey walked, waits for nothing.
+    #[test]
+    fn a_pass_waits_for_the_stages_before_it() {
+        let mut warden = step("warden", 0, true);
+        warden.beside = vec!["warden_leader".into()];
+        let ladder = [
+            step("arrival", 0, false),
+            step("yard", opens::SECOND, true),
+            step("gate", opens::SPELL, true),
+            warden,
+        ];
+        let waits = |trial: &str, passed: &[&str]| {
+            let passed: Vec<String> = passed.iter().map(|s| s.to_string()).collect();
+            first_comes(&ladder, trial, &passed).map(str::to_string)
+        };
+        let yard = Some("yard".to_string());
+        assert_eq!(waits("arrival", &[]), None);
+        assert_eq!(waits("yard", &[]), None, "the first blow holds nobody back");
+        assert_eq!(waits("gate", &["arrival"]), yard);
+        assert_eq!(waits("gate", &["yard"]), None);
+        assert_eq!(waits("warden", &["arrival", "warden_leader"]), yard);
+        for trial in ["warden", "warden_leader"] {
+            assert_eq!(waits(trial, &["yard"]).as_deref(), Some("gate"));
+            assert_eq!(waits(trial, &["yard", "gate"]), None);
+            assert_eq!(waits(trial, &["rite"]), None);
+        }
+        assert_eq!(waits("warden", &["warden"]), None);
+        // No stage's fight: a trial of its own has no turn. And no ladder, no order.
+        assert_eq!(waits("fishing", &[]), None);
+        assert_eq!(first_comes(&[], "warden", &[]), None);
     }
 
     /// START.md 5: a cell opens with its stage's pass once every fought stage before it

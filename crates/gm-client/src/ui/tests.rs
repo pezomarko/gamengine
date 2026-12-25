@@ -39,7 +39,7 @@ impl Recorder {
 
 /// The frame sizes a screen must be whole in: a small laptop, the common ones, 4K,
 /// and the gate's own small window.
-pub const SIZES: [(f32, f32); 7] = [
+pub const SIZES: [(f32, f32); 8] = [
     (640.0, 360.0),
     (1024.0, 600.0),
     // 1280×720: 640×360 dots at scale 2, the smallest frame the redesign is drawn for.
@@ -48,6 +48,8 @@ pub const SIZES: [(f32, f32); 7] = [
     (1560.0, 720.0),
     (1366.0, 768.0),
     (1920.0, 1080.0),
+    // The owner's own screens: 853×480 dots at scale 3, between the two above it.
+    (2560.0, 1440.0),
     (3840.0, 2160.0),
 ];
 
@@ -157,6 +159,36 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
                 apart,
                 "{} at {w}x{h}: {:?} and {:?} overlap",
                 state.screen, a.text, b.text
+            );
+        }
+    }
+}
+
+/// No line of text runs into another. `tidy` holds the things one can press apart and a
+/// button's words inside it; plain words laid out for a desk's small print met each other on
+/// a phone, whose small print is the text face (WEB.md 3.8). `what`: which screen, for the
+/// failure.
+pub fn words_apart(state: &UiState, what: &str) {
+    let lines: Vec<&Seen> = state
+        .seen
+        .iter()
+        .filter(|s| s.kind == SeenKind::Label && s.id.is_none())
+        .filter(|s| !s.text.trim().is_empty() && !s.text.starts_with("tooltip: "))
+        // (The body on its stage is on the record by this word, and is a picture.)
+        .filter(|s| s.text != "paperdoll")
+        .collect();
+    // (A paragraph is on the record whole and line by line.)
+    let same = |a: &Seen, b: &Seen| a.text.contains(&b.text) || b.text.contains(&a.text);
+    for (i, a) in lines.iter().enumerate() {
+        for b in lines[..i].iter().filter(|b| !same(a, b)) {
+            let met = a.rect.meet(b.rect).filter(|m| m.w > 2.0 && m.h > 2.0);
+            assert!(
+                met.is_none(),
+                "{what}: {:?} at {:?} runs into {:?} at {:?}",
+                a.text,
+                a.rect,
+                b.text,
+                b.rect
             );
         }
     }
@@ -828,6 +860,7 @@ fn checkboxes_and_sliders_change_by_mouse_and_keys() {
             "speed",
             v,
             (0.0, 2.0),
+            "middling",
         );
         ui.end();
     };
@@ -1637,7 +1670,7 @@ fn rows_caps_chips_and_a_slider_that_says_its_value() {
         ui.chip(at.x + w + 4.0 * s, at.y, "Bleeding", false);
         let mut volume = 0.7;
         let slide = col.take(26.0 * s);
-        ui.slider_said(
+        ui.slider(
             id!("t.volume"),
             slide,
             "Volume",

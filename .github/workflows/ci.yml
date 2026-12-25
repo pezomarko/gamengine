@@ -36,6 +36,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
       - name: Format
         run: cargo fmt --all -- --check
+      - name: The scripts ask no question through a pipe that ends early (it misses lines)
+        run: scripts/check-scripts.sh --self-test && scripts/check-scripts.sh
       # (And a test that is ignored says why, and which lane runs it: BUILDING.md.)
       - name: Clippy, native (warnings are errors)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::ignore_without_reason
@@ -95,25 +97,29 @@ jobs:
         run: scripts/fetch-ericw-tools.sh
       - name: The generated maps are their generators' output (BUILDING.md, "Maps")
         run: |
-          for m in arena town dungeon title vocab; do
+          for m in arena town dungeon title vocab north-gate; do
             cargo run -q -p gm-tools --locked -- map "gen-$m" --check
           done
       - name: Rebuild the maps with the pinned compiler; the committed ones are the same but for another machine's light
         run: |
           status=0
-          for m in test_room arena town dungeon title vocab; do
+          for m in test_room arena town dungeon title vocab north_gate; do
             cargo run -q -p gm-tools --locked -- map build "assets/maps/src/$m.map" --out target/ci-maps
             cargo run -q -p gm-tools --locked -- map same --light-drift "assets/maps/built/$m.bsp" "target/ci-maps/$m.bsp" || status=1
           done
           exit $status
       - name: The built maps hold to the vocabulary and every place in them can be walked to
         run: cargo run -q -p gm-tools --locked -- map check assets/maps/built/*.bsp
+      - name: The land of the first two zones is its generator's output, by its pin (WORLD.md 15)
+        run: cargo run -q -p gm-tools --locked -- land build pair --check
       - name: Asset budgets
         run: scripts/check-budgets.sh
       - name: Asset budgets self-test (an over-budget asset must fail)
         run: scripts/check-budgets.sh --self-test
       - name: The content tables, and the committed bundle reproduced byte for byte (CONTENT.md 5)
         run: cargo run -q -p gm-tools --locked -- content check --built assets/built/content
+      - name: The music's streams are their scores' output, the bank is its pin (MUSIC.md 13.2)
+        run: cargo run -q -p gm-tools --locked -- music check
       - name: The words table against its lint and the content's rows (WORDS.md 6)
         run: cargo run -q -p gm-tools --locked -- words check
       - name: The scenery table, and the committed scenery reproduced byte for byte (CONTENT.md 14)

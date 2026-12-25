@@ -143,6 +143,29 @@ payload                          one zlib stream to the end of the file:
                down to the level whose smaller side is 4
 ```
 
+**A cutout's levels** (2026-12-25, the valley's trees, CONTENT.md 14.6d). The largest level's
+one-bit alpha is the cutoff's; every level below is made in linear light with each texel's
+cover carried along (the share of it that is opaque), and **every 4 × 4 block of every level
+has as many opaque texels as its cover adds up to**, rounded to a texel, the remainder carried
+to the next block in reading order: so each level is as opaque as the picture, in each block
+and in all. In a block the most covered texels go first; of equal cover, those whose eight
+neighbours are more covered (a leaf grows from its middle, not into stray dots); then the
+first. The opaque texels keep the colour of their opaque part, so a cut edge does not darken.
+Until that day a texel was opaque where at least half of it was: a leaf picture is a quarter
+leaf (23 to 29 % in the nature kit), so from the level where a picture is a few texels across,
+a tree's cards emptied and at 300 m a tree was its branches; measured in the game, a
+broad-leaved tree's far crown covered 2.5 to 3.4 times the pixels of the tree at 300 m, and
+0.9 to 1.4 times with this rule (the package's log). Rejected: that half rule; **one threshold
+a level** that keeps the level's share, the decision as first written down, built and looked
+at beside this rule: where a card is a pixel or two (300 and 600 m) its texels are the last
+level's, a single block, and the two give the same pixels, but at 150 m a broad-leaved tree
+keeps 6 to 11 % fewer of them, because a scenery atlas is half opaque bark, which holds a
+level's share while its leaf half empties: at the level where a 256 atlas is 8 texels across,
+the leaves' 22.6 % fell to the half rule's 12.5 under one threshold and keep 21.9 under the
+blocks; an ordered dither of the cover (stray dots); coverage from the GPU's multisampling
+(the renderer draws without it). A cloth patch keeps the half rule (5.1): where it is not
+cloth the body shows, not the sky, so nothing thins.
+
 **Scenery** (2026-12-23, CONTENT.md 14) is the container with flag bit 4 set
 (`FLAG_SCENERY`): a thing that stands in a map. Rigid as a prop is (the frame byte 255,
 `bone_mask` 1, zero pivots, every vertex on bone 0) and never a prop or an overlay as well;
@@ -193,7 +216,9 @@ A piece of armour that stays inside the body's silhouette (the ranger's jerkin, 
 trousers; CONTENT.md 3.3, LOOK.md 6.6) is not a mesh of its own but **pixels on the
 official avatar's own atlas**, the way World of Warcraft dressed a character in 2004 and
 GoldSrc swapped a skin: the file holds, per mip level of that atlas, only the 4 × 4 BC1
-blocks the cloth touches, with the one-bit alpha saying which texels are cloth. A client
+blocks the cloth touches, with the one-bit alpha saying which texels are cloth (a texel of a
+coarser level is cloth where at least half of it is: a model's cutout rule, 5, is not a
+patch's). A client
 lays them over the body's blocks (`gm_model::patch::composite`: a block the cloth fills
 whole is copied, a block it fills in part is decoded, the cloth's texels put over the
 skin's and encoded again with a range fit) and draws the dressed body with that one
@@ -477,7 +502,9 @@ before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames
 raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
 at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the Sorceress's
 five of 2026-12-24 (the staff's casts and the empty hand's flick) the 40 are 1,718 frames
-and **99,981 bytes** (92,429 before them, with the play table of that day).
+and **99,981 bytes** (92,429 before them, with the play table of that day). With the
+Soldier's sixteen of 2026-12-24 (his blows with sword and shield, the shield's moves, the
+struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
@@ -550,6 +577,22 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   all of it from 100. It no longer slides.
 - **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
   inside `[strike, rest)`; a parry is up at three times the speed.
+- **A hold of the pose** (2026-12-24, FEEL.md 3.6: the hit-stop shown). A blow's landing
+  holds the poses of its striker and of the body struck for the row's `hit_stop`
+  (`Animator::hold`, `gm_model::anim::Hold`): from the end of the frame it is told in, the
+  animator is advanced by nothing (the stance's clock, its fade, the stride and the ground
+  it covers), a frame that ends past the hold moving by what is left of it; a change of
+  stance ends it at once, so the next stance begins on its own frame and its own tick. The
+  timing is the server's still: a hold eats drawn motion, never time.
+- **A flinch, a fall, a getting up** (2026-12-24, FEEL.md 3.6). Three clips are played by
+  their keys, not by a row, since no stance chooses them: `hit` is a struck body's flinch
+  and `hit_heavy` its flinch under a heavy blow or a shove (the light one where the set has
+  no heavy one), laid over whatever it is doing for the clip's own length, whole for 60% of
+  it and let go over the rest (`Animator::flinch`; not on a thing, a body on the ground or
+  a stance whose own row is laid over, the stagger's); `get_up` is played at 2.5 times its
+  speed when a knockdown ends into the idle or the stride, and cut by any other stance. The
+  fall is the `down` stance's row, `[[play]] state = "down"`, whose clip plays once and holds
+  its last frame lying; without one the procedural knockdown stays.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
 - **A look's own rows** (2026-12-24, CH-11: nobody in town stands in a fighting stance).
@@ -599,14 +642,30 @@ procedural pose for the same moments.
 | `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
 | `bolt_r` | `bolt` mirrored, 0.37 to 1.47 s | an empty hand's quick spells (Ember Flick and the other flicks); its long ones keep `cast` | the right palm thrust out on the side the bolt leaves from (3.7 u from it); it stands in the library's stance mirrored, as `zap` does |
 | `quicken` | keyed on the idle | Quickening, its own row | from the idle a dip on bent knees (the head 4 u down, the feet where the idle's stand), the staff and the left palm up on a spring, back to the idle; its script is one tick, so it is seen once a clip can play on past its stance |
+| `sword_cut` | the slash, his shield arm keyed | the Sword (the chain's first) | 2026-12-24, on the Soldier from the three cameras at 64 and 20 Hz with sword and shield: the shared `slash` put his right forearm through his shield in the recovery (it plays every blade's and staff's blow, most without a shield, and is not changed); here the shield is carried in the library's own guard and kept clear of the blade and the arm in every frame; a coil to his right hip and a rising cut to his high left |
+| `backcut` | the library's backhand (`Sword_Regular_B` and its recovery) | the Backcut (the second) | the blade drawn across to his left hip in a deep crouch, a backhand out to his right: the chain's only stroke to his right; its sword arm keyed where the library laid the blade through his left shoulder and chest (0.10 to 0.20 s), its shield before him, and its recovery played at twice the library's speed from 0.40 s so that it stands again inside the 281 ms the recovery shows (the library held the crouch to 0.87 s, and the fade to the idle lifted him 18.5 u in 0.12 s) |
+| `mighty` | the smash, his shield arm keyed | Mighty Strike | the blade up behind his head and straight down to the floor before him; the shared smash laid his shield flat across his chin and through his neck and his thigh |
+| `round_cut` | `Sword_Regular_C` without its first low sweep, both arms keyed | Break Armor | a full turn with a hop (his back to the target in the middle of the wind-up), then the cut from high right to low left; told from the Downcut by the turn; the blade kept out of his shin in the crouched recovery |
+| `wave_cut` | the Sword's frames, the strike at 0.27 | Illusion Slash | the cast's [0, 0.27) is the coil and the first half of the cut: the wave leaves as the blade passes his front (the draft's 0.25 is between frames; the tool rounds it); what follows is seen once a clip plays on past its stance |
+| `lunge` | the cross punch, keyed | the Thrust | from the armed idle the fist drawn back beside his ribs and the blade levelled within 0.07 s, the chest turned to his right so that the shield shoulder leads, then the blade driven straight out level (its tip 51 u out at the rest); the draft's step (the hips 6 u forward) is left out: it slid both feet without leg IK |
+| `bash_drawn` | the library's bash, keyed | the Shield Bash | the shield cocked back beside his left shoulder by the strike, the chest turned to his left, then driven forward to before his chest, its face straight ahead; the library's bash held it still from the strike on |
+| `punch_drawn` | the cross punch, keyed | the Fists | the fist drawn back to his chin with the shoulders turned in the wind-up (the library's did not move for 0.17 s), the shield held in guard |
+| `hook` | the library's hook | the Hook | the fist cocked wide to his right and swung in low with a deep lunge; the shield kept up in guard (the library's free arm put it over his face, then through his shin) |
+| `fall` | the library's knockback fall, both arms keyed | knocked down (`down`), held lying | thrown back off his feet and down on his back by 0.26 s; the getting up waits for an exit clip of the stance (until then the fade) |
+| `get_up` | the library's rising from lying, both arms keyed | no row yet (an exit clip of DOWN) | its first frame is the fall's last (the draft's cut from 0.40 s began half risen: the head 16 u apart) |
+| `guard_broken` | the library's shield break, the sword arm keyed | no row yet (a stagger that follows a guard) | the shield thrown out to his left and a step back; the library's arm had his sword through his head |
+| `hit_heavy` | keyed on the idle | no row yet (a flinch laid over any stance) | the chest and head thrown back, the arms out and up, a little down; laid over the stagger it reads as a heavier blow than `hit` |
+| `shield_jolt` | the shield guard, keyed | no row yet (laid over the guard on a block) | the shield jolted 3 u nearer his chest and tipped back, and back again in 0.2 s |
+| `shot_kick` | the aim, keyed | no row yet (a clip played on past the shot's one tick) | the muzzle tipped up 8 deg and the head back, the barrel sliding back through the left hand |
+| `reload_musket` | the aim, keyed, 2.8 s | no row yet (the reload stretched to the gun's reload time, for the musket alone) | the musket upright before him, the left hand to the belt and three strokes on the barrel, levelled again; the draft's strokes at the muzzle are beyond his reach |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
-| `smash` | the same, one hand | the sword's third stroke, the soldier's overhead, **the drill**, the hammers' slam | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
-| `cut` | the library's sword attack | the sword's second stroke | a cut down across the body with a step; unlike the first |
+| `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
+| `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
 | `thrust` | the cross punch, left hand on the shaft | the spear | the spear lies along the arm, so the punch is the thrust: up at the shoulder, then level and out, in both hands |
 | `jab` | the jab, mirrored, wrist pointed | the dagger | side on, the blade running on from the arm |
 | `stab` | the cross punch, wrist pointed | the sword's `thrust`, the dagger's second | as the jab with the hips in it |
 | `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |
-| `bash` | library | the shield's bash | the shield punched forward |
+| `bash` | library | no row since 2026-12-24 (the Shield Bash plays `bash_drawn`) | the shield punched forward |
 | `throw` | the overhand throw, to its release | the thrown knife | the arm back and the throw; the library's follow-through bends double to the ground and is cut off |
 | `shoot`, `aim` | the pistol's aim and shot, wrist levelled | what is aimed: the shot, and the idle (carried) | the Veteran stands and runs with the crossbow levelled in both hands, where it was two straight arms |
 | `draw` | keyed | the bow | the body side on, the bow upright on a straight arm, the left hand at the cheek; the string does not bend (the bow is a rigid prop) |
@@ -635,7 +694,7 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
 
 **Still procedural**, and why:
 
-- **The dash and the brute's charge, the leap's take-off, the knockdown, the reload, the
+- **The dash and the brute's charge, the leap's take-off, the getting up from a knockdown (its fall is `fall` since 2026-12-24), the reload, the
   command stance, sitting**: the free tiers have a roll, a slide, a dive and a chair, none
   of which is these.
 - **A guard with empty hands, a bow or something aimed**: the block is a weapon's.

@@ -662,7 +662,7 @@ licence = "CC0-1.0"
 place = "outside the walls, seen over the roofs; the title road"
 triangles = 1494
 texture = 256
-bytes = 55309
+bytes = 55308
 etc_bytes = 0
 cutout = true
 mins = [-109, -87, 0]
@@ -680,7 +680,7 @@ licence = "CC0-1.0"
 place = "outside the walls; the title road"
 triangles = 1489
 texture = 256
-bytes = 61719
+bytes = 61717
 etc_bytes = 0
 cutout = true
 mins = [-80, -79, 0]
@@ -716,7 +716,7 @@ licence = "CC0-1.0"
 place = "the square's corners, the title road"
 triangles = 900
 texture = 256
-bytes = 32718
+bytes = 32651
 etc_bytes = 0
 cutout = true
 mins = [-32, -31, 0]
@@ -953,5 +953,256 @@ etc_bytes = 53226
 cutout = false
 mins = [-16, -16, 0]
 maxs = [16, 16, 42]
+blocks = false
+boxes = []
+
+[oak]
+source = ["sn:TwistedTree_1"]
+licence = "CC0-1.0"
+place = "the valley's woods (with oak_b and the broadleaves), single trees in pasture, the Green's oak; 15.3 m tall and 11.9 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; drawn from its far crown oak_crown past seven times its height (LOOK.md 16.8)"
+hero = true
+triangles = 2972
+texture = 512
+bytes = 170369
+etc_bytes = 0
+cutout = true
+mins = [-97, -31, 0]
+maxs = [68, 160, 245]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-17, -15, 0], maxs = [17, 19, 76] },
+  { solid = "shadow_only", mins = [-56, -2, 76], maxs = [19, 121, 195] },
+]
+
+[oak_crown]
+source = ["sn:TwistedTree_1"]
+licence = "CC0-1.0"
+place = "the far crown of oak: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3523
+etc_bytes = 3319
+cutout = false
+mins = [-74, -17, 0]
+maxs = [48, 134, 212]
+blocks = false
+boxes = []
+
+[oak_b]
+source = ["sn:TwistedTree_3"]
+licence = "CC0-1.0"
+place = "the valley's woods, with oak; 14.6 m tall and 10.2 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is oak_b_crown"
+hero = true
+triangles = 2975
+texture = 512
+bytes = 168194
+etc_bytes = 0
+cutout = true
+mins = [-91, -64, 0]
+maxs = [65, 99, 233]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-18, -18, 0], maxs = [14, 12, 71] },
+  { solid = "shadow_only", mins = [-61, -34, 71], maxs = [25, 48, 200] },
+]
+
+[oak_b_crown]
+source = ["sn:TwistedTree_3"]
+licence = "CC0-1.0"
+place = "the far crown of oak_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3755
+etc_bytes = 3594
+cutout = false
+mins = [-78, -51, 0]
+maxs = [53, 78, 229]
+blocks = false
+boxes = []
+
+[broadleaf]
+source = ["sn:CommonTree_4"]
+licence = "CC0-1.0"
+place = "the valley's woods among the oaks; 13.3 m tall, 5.4 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is broadleaf_crown"
+triangles = 1489
+texture = 256
+bytes = 67430
+etc_bytes = 0
+cutout = true
+mins = [-47, -41, 0]
+maxs = [38, 46, 213]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-10, -15, 0], maxs = [14, 11, 162] },
+  { solid = "shadow_only", mins = [-25, -19, 162], maxs = [17, 27, 190] },
+]
+
+[broadleaf_crown]
+source = ["sn:CommonTree_4"]
+licence = "CC0-1.0"
+place = "the far crown of broadleaf: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3480
+etc_bytes = 3120
+cutout = false
+mins = [-37, -29, 0]
+maxs = [27, 38, 204]
+blocks = false
+boxes = []
+
+[broadleaf_b]
+source = ["sn:CommonTree_2"]
+licence = "CC0-1.0"
+place = "the valley's woods among the oaks, the woods' edge band at a smaller scale; 11.6 m tall, 6.6 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is broadleaf_b_crown"
+triangles = 1485
+texture = 256
+bytes = 69353
+etc_bytes = 0
+cutout = true
+mins = [-45, -53, 0]
+maxs = [59, 54, 186]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-13, -13, 0], maxs = [14, 13, 102] },
+  { solid = "shadow_only", mins = [-23, -29, 102], maxs = [22, 26, 153] },
+]
+
+[broadleaf_b_crown]
+source = ["sn:CommonTree_2"]
+licence = "CC0-1.0"
+place = "the far crown of broadleaf_b: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3543
+etc_bytes = 3224
+cutout = false
+mins = [-34, -38, 0]
+maxs = [47, 39, 181]
+blocks = false
+boxes = []
+
+[orchard_tree]
+source = ["sn:CommonTree_5"]
+licence = "CC0-1.0"
+place = "the orchard's rows and the monastery's garden; 4.6 m tall, 2.8 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is orchard_tree_crown"
+triangles = 1489
+texture = 256
+bytes = 65962
+etc_bytes = 0
+cutout = true
+mins = [-23, -20, 0]
+maxs = [22, 19, 74]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -4, 0], maxs = [6, 6, 38] },
+  { solid = "shadow_only", mins = [-11, -11, 38], maxs = [10, 8, 62] },
+]
+
+[orchard_tree_crown]
+source = ["sn:CommonTree_5"]
+licence = "CC0-1.0"
+place = "the far crown of orchard_tree: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3566
+etc_bytes = 3241
+cutout = false
+mins = [-16, -15, 0]
+maxs = [15, 14, 69]
+blocks = false
+boxes = []
+
+[alder]
+source = ["sn:CommonTree_3"]
+licence = "CC0-1.0"
+place = "along the stream, paler than the woods; 11.4 m tall, 5.1 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is alder_crown"
+triangles = 1491
+texture = 256
+bytes = 66102
+etc_bytes = 0
+cutout = true
+mins = [-40, -38, 0]
+maxs = [42, 38, 182]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-8, -10, 0], maxs = [11, 10, 78] },
+  { solid = "shadow_only", mins = [-18, -21, 78], maxs = [21, 19, 155] },
+]
+
+[alder_crown]
+source = ["sn:CommonTree_3"]
+licence = "CC0-1.0"
+place = "the far crown of alder: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3692
+etc_bytes = 3574
+cutout = false
+mins = [-33, -29, 0]
+maxs = [37, 28, 177]
+blocks = false
+boxes = []
+
+[pine_c]
+source = ["sn:Pine_4"]
+licence = "CC0-1.0"
+place = "the slopes above the valley's floor, with pine_a and pine_b; 14.4 m tall, 7.6 m across at scale 1; stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is pine_c_crown"
+hero = true
+triangles = 2973
+texture = 512
+bytes = 153267
+etc_bytes = 0
+cutout = true
+mins = [-66, -65, 0]
+maxs = [55, 66, 230]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-7, -7, 0], maxs = [7, 7, 93] },
+  { solid = "shadow_only", mins = [-30, -21, 93], maxs = [10, 18, 213] },
+]
+
+[pine_c_crown]
+source = ["sn:Pine_4"]
+licence = "CC0-1.0"
+place = "the far crown of pine_c: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (past seven times its height on a GPU; LOOK.md 16.8); stored at half size like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 72
+texture = 64
+bytes = 3683
+etc_bytes = 3655
+cutout = false
+mins = [-55, -56, 0]
+maxs = [43, 59, 226]
+blocks = false
+boxes = []
+
+[bush_flowers]
+source = ["sn:Bush_Common_Flowers"]
+licence = "CC0-1.0"
+place = "the woods' edge band and the gardens, beside bush; at its own size (1.6 m); stops nobody (W4 3.5: an edge band of 400 a hectare must stay passable); no far crown: it ends with the near band"
+triangles = 1368
+texture = 256
+bytes = 64131
+etc_bytes = 0
+cutout = true
+mins = [-32, -31, 0]
+maxs = [32, 31, 51]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-22, -22, 6], maxs = [22, 22, 44] },
+]
+
+[fern]
+source = ["sn:Fern_1"]
+licence = "CC0-1.0"
+place = "the woods' floor, in clumps; at its own size (0.8 m tall, 2.8 m across); detail: never on a phone, never solid"
+tier = "detail"
+triangles = 288
+texture = 256
+bytes = 7708
+etc_bytes = 0
+cutout = true
+mins = [-43, -46, 0]
+maxs = [43, 46, 27]
 blocks = false
 boxes = []

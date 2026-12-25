@@ -277,11 +277,13 @@ you_move = "you move at {pct}"
 [style.action]
 name = "Action"
 line = "The camera sits over your shoulder. You aim with the mouse and fight with its buttons."
+line_touch = "The camera sits over your shoulder. Drag to aim, tap to strike."      # a phone: there is no mouse
 hands = ["Mouse: look and aim", "Left and right button: attack, second move", "Number keys: skills"]
 
 [style.rpg]
 name = "Classic"
 line = "The pointer is free. Click an enemy and your character walks up and fights it."
+line_touch = "Tap an enemy and your character walks up and fights it."
 hands = ["Click: target or walk", "Number keys: attack and skills", "Right drag: turn the camera"]
 
 [style.fps]
@@ -433,7 +435,7 @@ frozen = "Frozen"
 unbound = "Unbound"
 bound = "Bound"
 unbound_line = "Your build is free: points, elements and control style can change until the Rite."
-bound_line = "Your build was fixed at the Rite. Your weapon carries your Essence."
+bound_line = "Your build was fixed at the Rite. Your gear is still yours to change."
 the_act = "the Rite"
 verb = "Bind"
 
@@ -1643,6 +1645,11 @@ name = "Altar Room"
 the = "the Altar Room"
 line = "Behind the Warden's Chamber. The Rite is performed here."
 
+[place.altar]
+name = "Altar"
+the = "the altar"
+line = "The Rite is performed here."
+
 # ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
 [place.shrine]
 name = "Shrine"
@@ -1664,6 +1671,139 @@ name = "Weapon Rack"
 the = "the weapon rack"
 line = "Take any weapon to try it in the Yard."
 
+# The test pair, Quarry Hills and the City (study W5 4.7, its words-proposed.toml): the places
+# its areas, signs and goals name.
+
+[place.city]
+name = "City"
+the = "the City"
+line = "A walled city with a gate on each side and the Bell Tower in its middle."
+
+[place.quarry_hills]
+name = "Quarry Hills"
+the = "Quarry Hills"
+line = "Hills of cut stone and thin pines between the City and the mountains."
+
+[place.main_quarry]
+name = "Main Quarry"
+the = "the Main Quarry"
+line = "The largest pit in the hills. The North Road crosses it on a spine of rock."
+
+[place.great_crane]
+name = "Great Crane"
+the = "the Great Crane"
+line = "A timber crane over the Main Quarry. You see it from the North Road."
+
+[place.north_tunnel]
+name = "North Tunnel"
+the = "the North Tunnel"
+line = "A tunnel into the mountains at the end of the North Road. A rockfall closes it."
+
+[place.west_pass]
+name = "West Pass"
+the = "the West Pass"
+line = "The gap between two ridges where the road crosses into Monastery Valley."
+
+[place.monastery_valley]
+name = "Monastery Valley"
+the = "Monastery Valley"
+line = "A high valley ringed by mountains, beyond the West Pass."
+
+[place.high_moor]
+name = "High Moor"
+the = "High Moor"
+line = "Open heath and wind west of the hills."
+
+[place.lake_country]
+name = "Lake Country"
+the = "Lake Country"
+line = "A long lake under the mountains, east of the City."
+
+[place.river_mouth]
+name = "River Mouth"
+the = "River Mouth"
+line = "Fields and a harbour where the river meets the sea, south of the City."
+
+[place.old_forest]
+name = "Old Forest"
+the = "the Old Forest"
+line = "Dense old trees west of the City."
+
+[place.north_gate]
+name = "North Gate"
+the = "the North Gate"
+line = "The City's gate to Quarry Hills and the North Road."
+
+[place.great_square]
+name = "Great Square"
+the = "the Great Square"
+line = "The middle of the City, under the Bell Tower. A well stands beside it."
+
+[place.bell_tower]
+name = "Bell Tower"
+the = "the Bell Tower"
+line = "The tallest building there is. Every road into the City ends on it."
+
+[place.great_market]
+name = "Great Market"
+the = "the Great Market"
+line = "Open ground for stalls, south-west of the Great Square."
+
+[place.fish_market]
+name = "Fish Market"
+the = "the fish market"
+line = "A paved market by the river, across from the City's middle."
+
+[place.south_bridge]
+name = "South Bridge"
+the = "the South Bridge"
+line = "The one bridge over the river in the City. South Street crosses on it."
+
+[place.castle_hill]
+name = "Castle Hill"
+the = "Castle Hill"
+line = "The City's highest ground, with the castle on top."
+
+[place.castle]
+name = "Castle"
+the = "the Castle"
+line = "Walls, four towers and a keep on Castle Hill. Its gate is shut."
+
+[place.green_city]
+name = "The Green"
+the = "the Green"
+line = "Open grass and trees inside the north-west wall."
+
+[place.gardens]
+name = "Gardens"
+the = "the Gardens"
+line = "Rows of trees north of the Great Square."
+
+[place.smiths_quarter]
+name = "Smiths' Quarter"
+the = "the Smiths' Quarter"
+line = "Streets of workshops round the forge, north-west of the Great Square."
+
+[place.market_quarter]
+name = "Market Quarter"
+the = "the Market Quarter"
+line = "The south-west of the City, round the Great Market and the Storehouse."
+
+[place.river_quays]
+name = "River Quays"
+the = "the River Quays"
+line = "Stone banks and paved quays along the river."
+
+[place.storehouse]
+name = "Storehouse"
+the = "the Storehouse"
+line = "Where the Storekeeper keeps your storage."
+
+[place.forge]
+name = "Forge"
+the = "the forge"
+line = "A smith's forge in the Smiths' Quarter."
+
 # ---------- the stages (data-driven, INTENT 3.4): the journey map and the objective tracker ----------
 #   name      on the journey map (Title Case, with its article where it reads as a place)
 #   where     the place key above
@@ -1671,9 +1811,12 @@ line = "Take any weapon to try it in the Yard."
 #             {k.*} = a key from the character's real key map, never a literal key)
 #   teaches   the journey map's "what you learn" (at most 48)
 #   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
+#   short     the same under the stage's medallion on the map, where `gives` is too long for it
+#   win       the journey map's "to win it" (at most 90): how, not how much; true of every body
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
+#   away      the objective line outside the stage's own zone, where "In the Dungeon: ..." is not the truth
 # A stage whose place is another area prefixes the HUD line with that area: "In the Dungeon: ..."
 # (place_prefix below), so the line is never an order that cannot be followed where you stand (SN-09).
 
@@ -1682,6 +1825,7 @@ name = "Arrival"
 do = "Strike a training dummy."
 teaches = "Moving, looking, your attack and your body skill"
 gives = ""
+win = "Any blow counts: your Attack, or your body's own skill."
 done = "Your first blow"
 said = "Welcome. Now find the Sparring Master in the Yard and beat him."
 
@@ -1690,6 +1834,7 @@ name = "The Yard"
 do = "Beat the Sparring Master."
 teaches = "The guard and the second move"
 gives = "Second move: {unlock}"
+win = "His swing is slow. Block it, parry it or step out of it, then strike."
 done = "The Yard is behind you"
 
 [stage.gate]
@@ -1697,6 +1842,7 @@ name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
 teaches = "Getting around a guard; fighting with a squad"
 gives = "{cell}: {unlock}"
+win = "His shield covers only his front. Get behind him, or hit him as he swings."
 done = "The Gate is open"
 
 [stage.hall]
@@ -1704,6 +1850,8 @@ name = "The Hall"
 do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
 gives = "Coin, and your bandages and shot refilled"
+short = "Coin, bandages and shot"
+win = "Three at once is too many. Stay with your squad, and drop them one at a time."
 done = "The Hall is clear"
 
 [stage.antechamber]
@@ -1712,6 +1860,7 @@ do = "Kill the venomers. The shrine washes off their venom."
 do_2 = "The venomers are dead. Wash off their venom at the shrine."
 teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
+win = "Bring them down quickly, then wash off their venom at the shrine: the room asks for both."
 done = "The Antechamber is clear"
 
 [stage.warden]
@@ -1719,13 +1868,16 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
+win = "Every heavy blow shows on the ground before it lands. Step out of it."
 done = "The Warden is dead"
 
 [stage.rite]
 name = "The Rite"
 do = "Go to the altar and begin the Rite."
+away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
+win = "You choose the weapon your Essence wakes in. Your build is then fixed for good."
 done = "You are bound"
 
 [stage.after]
@@ -1734,6 +1886,17 @@ do = "The Arena is open. The smith and the Tavern have more now."
 teaches = ""
 gives = "The Arena, crafting, hiring"
 done = ""
+# What the world offers after the Rite, by the keys of journey.toml's [[after]]: a line of the
+# box at the end of the journey map (at most 26), who or where it is, and what one does there.
+arena = "The Arena opens to you."
+arena_at = "Arena"
+arena_do = "Fight other bound characters."
+smith = "The smith moves Essences."
+smith_at = "Smith"
+smith_do = "Forge better weapons, and move your Essence into one."
+hire = "Fighters for hire."
+hire_at = "Tavern"
+hire_do = "Hire other players' characters for your squad."
 
 # What a stage gives is data (journey.toml). The lines above follow the ladder decided on
 # 2026-12-23: Yard -> second move, Gate -> weapon skill, Hall -> spoils. The journey map
@@ -1759,6 +1922,11 @@ route_dungeon_to_town = "The Town is back up the road."
 nothing_left = "Every stage is done."
 
 # ---------- the HUD corner (frame.rs:1048: "{zone id}  Esc menu  Enter chat") ----------
+# A mouse button on the key cap inside a sentence (on a cell of the bar it is LMB, RMB).
+[keycap]
+left_click = "Left click"
+right_click = "Right click"
+
 [corner]
 here = "{place}"
 menu = "{k.menu} Menu"
@@ -1766,156 +1934,156 @@ chat = "{k.chat} Chat"
 
 
 # ====================== teaching ======================
-# Teaching prompts: said once, in context, one sentence, with the key (INTENT 3.5).
+# Lessons (CLIENT.md 4.10): said once a character, the first time a thing matters, with its
+# key. When each is due and what ends it is `teach.rs`; what stands here is what it says.
 #
-#
-# A prompt is { text, text_classic?, text_first?, text_touch?, text_touch_classic? }:
+# A lesson is { text, text_classic?, text_first?, text_touch?, text_touch_classic? }:
 #   text          the Action control style on a keyboard and mouse
 #   text_classic  the Classic style, where the hands differ
 #   text_first    First Person, where the hands differ
-#   text_touch    a touch screen in Action or First Person; text_touch_classic for Classic on touch
+#   text_touch    a touch screen; text_touch_classic for Classic on touch
 # {k.NAME} is a key cap drawn from the character's REAL key map for its style and platform
-# (never a literal: Shift and Ctrl swap in a browser, input.rs:9-10): k.move k.look k.jump
-# k.attack k.second k.guard k.body k.weapon k.signature k.item k.sit k.use k.crouch k.reload
-# k.scope k.next k.menu k.chat k.build k.gear k.journey k.inventory k.people k.command k.report.
-# {body_skill} {second} {weapon_skill} {signature} are the character's own abilities' names.
-# Limits: at most 80 characters after the key caps are filled; one sentence where one will
-# do, never more than two short ones. A prompt leaves when its action is done once, or after 20 s; it never returns.
+# (never a literal: Shift and Ctrl swap in a browser): k.move k.look k.zoom k.jump k.attack
+# k.scope k.guard k.item k.sit k.use k.next k.build k.journey; {k.cell} is the key of the cell the
+# lesson is about. A row for a touch screen has none: a finger has no keys.
+# {body_skill} {second} {weapon_skill} {signature} {guard} {item} are the names on the
+# character's own bar, {a} the creature in a sentence (a training dummy), {effect} what the
+# body is (Bleeding).
+# Limits: at most 80 characters after everything is filled (a skill's line with its hint
+# too); never more than two short sentences; no stop or comma right after a key cap (it
+# would stand alone). No row names where a thing stands in a map.
 
 # ---------- the first minute, in order ----------
 [teach.look]
 text = "Move the mouse to look around."
-text_classic = "Hold the right button and drag to turn the camera. The wheel zooms."
-text_touch = "Drag on the right side to look around."
-text_touch_classic = "Drag anywhere to turn the camera. Pinch to zoom."
+text_free = "Click once, then move the mouse to look around."
+text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
+text_touch = "Drag on the right side of the screen to look around."
+text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
-text_classic = "Click the ground to walk there, or use {k.move}."
-text_touch = "Drag on the left side to walk."
+text_classic = "Click where you want to go, or hold {k.move} to walk."
+text_touch = "Drag on the left side of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
+# One strikes with a weapon that has to be close, shoots with one that aims, and looks
+# through the scope of a gun that has one (without it a musket spreads wide). text_missed:
+# a blow was struck and met nobody.
 [teach.attack]
-text = "{k.attack} to attack. Hit the dummy."
-text_classic = "Click the dummy to target it, then {k.attack} to attack."
-text_first = "{k.attack} to strike or shoot. Aim at the dummy."
-text_touch = "Tap the right side to attack. Hit the dummy."
-text_touch_classic = "Tap the dummy, then tap it again to attack."
+text = "Walk up to {a}. {k.attack} to attack it."
+text_classic = "Click {a} to choose it. Click it again to attack."
+text_missed = "That missed. Go right up to {a}, then {k.attack} again."
+text_touch = "Walk up to {a}, then tap the right side to attack."
+text_missed_touch = "That missed. Go right up to {a}, then tap the right side."
+text_touch_classic = "Tap {a} to choose it. Tap it again to attack."
 
-[teach.damage_numbers]
-text = "The number is your damage. Smaller, paler numbers are other people's."
-
-[teach.body_skill]
-text = "{k.body} is {body_skill}, your body's own skill. Try it."
-text_touch = "Tap {body_skill} on the bar. It is your body's own skill."
-
-[teach.chain]
-text = "Press {k.attack} again as a blow lands to chain the next one."
-
-[teach.objective]
-text = "The line at the top says what to do next, and the marker shows where."
-
-[teach.journey_map]
-text = "{k.journey} opens the journey map: every stage and what it gives."
-
-# ---------- the Yard ----------
-[teach.guard]
-text = "Hold {k.guard} to guard. Blocked hits cost stamina, not health."
-text_first = "Guns have no guard. Keep your distance, or crouch with {k.crouch}."
-
-[teach.parry]
-text = "Tap {k.guard} just before his blow lands to parry and strike back."
-
-[teach.stamina]
-text = "The yellow bar is stamina (ST). It returns by itself after a moment."
-
-[teach.second]
-text = "{k.second} is {second}, your second move."
-text_touch = "Tap {second} on the bar: your second move."
-
-[teach.rack]
-text = "{k.use} at the rack to try any weapon. What you try here stays in the Yard."
-
-[teach.build]
-text = "{k.build} opens your build. Change points and elements freely until the Rite."
-
-[teach.styles]
-text = "You can change your control style here too. Try each on a dummy."
-
-# ---------- the town ----------
-[teach.purse]
-text = "You have {coin}. {k.use} at a stall to see what it sells."
-
-[teach.smith]
-text = "The smith sells parts and forges them. You can leave this for later."
-
-[teach.inventory]
-text = "{k.inventory} opens your inventory. Drag a weapon onto your hand to wear it."
-
-[teach.item_bar]
-text = "Drag a bandage onto the bar. {k.item} uses one."
-
-[teach.road]
-text = "The Dungeon Road leaves the Square. Follow the marker."
-
-# ---------- the dungeon ----------
-[teach.squad]
-text = "Three fighters go with you. They follow you and fight what you fight."
-
-[teach.mana]
-text = "The blue bar is mana (MP). It returns only while you sit: {k.sit}."
-
-[teach.rest]
-text = "{k.sit} to sit and rest. After a moment health and mana return."
-text_touch = "Tap Sit to rest. After a moment health and mana return."
-
-[teach.weapon_skill]
-text = "{k.weapon} is {weapon_skill}, your weapon's skill."
-
-[teach.harm]
-text = "The red icon by your bars is a harmful effect. Point at it to read what it does."
-text_touch = "The red icon by your bars is a harmful effect. Tap it to read what it does."
-
-[teach.shrine]
-text = "{k.use} at the shrine washes every harmful effect off you."
-
-[teach.boss_ring]
-text = "A ring on the ground is about to burst. Get out of it."
-
-[teach.downed_ally]
-text = "A companion who goes down gets up when the fight is over."
-
-# ---------- the rite ----------
-[teach.altar]
-text = "The altar is behind the Warden. {k.use} there begins the Rite. No hurry."
-
-[teach.signature]
-text = "{k.signature} is {signature}, your signature. It is strong, and slow to return."
-
-# ---------- things said once, whenever they first matter ----------
-[teach.crouch]
-text = "{k.crouch} to crouch. A crouched shot is steadier."
-
-[teach.reload]
-text = "{k.reload} to reload."
+[teach.shoot]
+text = "Aim at {a}. {k.attack} to shoot it."
+text_touch = "Aim at {a}, then tap the right side to shoot."
 
 [teach.scope]
-text = "{k.scope} to look through the scope."
+text = "{k.scope} for the scope, then {k.attack} to shoot {a}."
+text_touch = "The round button by Jump is the scope. Tap the right side to shoot."
+
+[teach.body_skill]
+text = "{k.cell} to try {body_skill}, your body's skill."
+text_touch = "Tap {body_skill} on the bar: your body's skill."
+
+# How a skill reaches what it is for, after its line.
+[teach.hint]
+close = "Use it up close."
+aimed = "Aim it at an enemy."
+alone = "It needs no aim."
+chosen = "You walk up by yourself."
+click = "Then click an enemy."
+click_anywhere = "Then click the ground."
+tap = "Then tap an enemy."
+tap_anywhere = "Then tap the ground."
+
+[teach.reload]
+text = "The gun reloads itself after its last shot. Keep your distance while it does."
+
+[teach.objective]
+text = "What to do next is at the top right. The gold marker shows where."
+
+# (The number over the first blow whose element matters says "Weak!" or "Resisted".)
+[teach.weak]
+text = "\"Weak!\": your element hurts this enemy more. The icons at the top say which."
+text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
+
+# ---------- a fight ----------
+[teach.guard]
+text = "Hold {k.guard} to block, or step out of the red shape before the blow lands."
+text_touch = "Hold {guard} on the bar to block, or step out of the red shape."
+
+[teach.parry]
+text = "Tap {k.guard} just before the blow lands to parry, or leave the red shape."
+text_touch = "Tap {guard} just before the blow lands, or step out of the red shape."
+
+[teach.dodge]
+text = "You have no guard. Step back when an enemy raises a weapon."
+
+[teach.kit]
+text = "You are hurt. {k.item} to use a {item}. It gives health (HP) back."
+text_touch = "You are hurt. Tap {item} on the bar to get health (HP) back."
+
+[teach.rest]
+text = "{k.sit} to sit down. Stay seated, and health and mana come back."
+text_touch = "Tap Sit and stay seated. Health and mana come back."
+
+[teach.stamina]
+text = "The yellow bar is stamina (ST). It fills again when you pause."
+
+[teach.mana]
+text = "The blue bar is mana (MP). {k.sit} to sit down: it fills only then."
+text_touch = "The blue bar is mana (MP). It fills only while you sit."
+
+[teach.harm]
+text = "You are {effect}: the red plate over the bar. It runs out by itself."
+
+[teach.cleanse]
+text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
+text_touch = "You are {effect}. Go to the shrine to wash it off."
 
 [teach.next_target]
-text_classic = "{k.next} picks the next enemy in sight."
+text = "{k.next} chooses the next enemy in sight."
 
-[teach.chat]
-text = "{k.chat} to answer."
+# ---------- the journey ----------
+[teach.second]
+text = "{k.cell} to try {second}, your second move."
+text_first = "{k.cell} then {k.attack} to try {second}, your second move."
+text_touch = "Tap {second} on the bar: your second move."
 
-[teach.party]
-text = "{who} invites you to a party. {k.people} to answer."
+[teach.weapon_skill]
+text = "{k.cell} to try {weapon_skill}, your weapon's skill."
+text_touch = "Tap {weapon_skill} on the bar: your weapon's skill."
 
-[teach.death]
-text = "You get up again. Read the card: it says what killed you."
+[teach.signature]
+text = "{k.cell} to try {signature}, your signature."
+text_touch = "Tap {signature} on the bar: your signature."
 
-[teach.locked_cell]
-text = "That cell is locked. It opens at {stage}."
+[teach.squad]
+text = "Your squad follows you. They wait for your first blow, then fight beside you."
+
+[teach.build]
+text = "You are unbound: until the Rite, {k.build} changes your points and elements."
+text_touch = "You are unbound: Menu, then My character, changes your points and elements."
+
+[teach.journey_map]
+text = "{k.journey} opens your journey: every stage and what it gives."
+text_touch = "Tap Journey at the top right: every stage and what it gives."
+
+# ---------- rows that wait for what they teach ----------
+# Nothing says these yet: the rack and the styles of the practice ground, the altar.
+[teach.rack]
+text = "{k.use} at the rack to try any weapon. What you try stays here."
+
+[teach.styles]
+text = "You can change your control style here too. Try each one."
+
+[teach.altar]
+text = "{k.use} at the altar begins the Rite. No hurry."
 
 
 # ====================== cards ======================
@@ -1928,9 +2096,14 @@ text = "That cell is locked. It opens at {stage}."
 # Drawn as:   [icon]  title
 #                     line      (= the ability's own `line` from abilities.toml words)
 #                     foot
-# Replaces gm-server zone/gear.rs:417-421 ("You have earned your second move: the right button, or 2.").
+# The words as drawn (cards/unlock.rs, 2026-12-24): `over` is the red line over the ability's
+# name, whose key stands beside it as a cap and says nothing more; `nothing` stands in for the
+# ability's line where the weapon in hand brings nothing to the cell.
 [unlock]
 title = "{cell} unlocked: {ability}"
+over = "{cell} unlocked"
+nothing = "The weapon in your hands brings nothing here. Another weapon may."
+paid = "You get {list}."
 foot = "{k.cell} to use it"
 foot_touch = "It is on your bar now"
 essence_title = "The Essence wakes: {ability}"
@@ -1950,6 +2123,38 @@ next = "Next: {do}"
 [stagecard]
 title_done = "{stage}: done"
 title_not = "{stage}: not yet"
+# The card as drawn (cards/result.rs, mockup 08): the line over the title, three facts (a
+# value and what it is of), whether it counts, what one gets, what is next, who did what.
+over_done = "Stage {n} of {max} · done"
+over_not = "Stage {n} of {max} · not yet"
+time_of = "The fight"
+nobody = "Nobody died"
+some = { one = "{n} died", other = "{n} died" }
+side_of = "You and your side"
+part_of = "Your part of the fight"
+blow = "The last blow"
+blow_of = "Was yours"
+blow_counts = "It counts: the last blow was yours."
+wash_counts = "It counts: you washed their venom off."
+gets_head = "What you get"
+gets = "You get {list}."
+kits = { one = "{n} bandage", other = "{n} bandages" }
+shot = "Your shot is full again."
+gets_text = "{text}."
+# Every pass says what it paid; these say why it paid none (cards/pay.rs).
+kits_full = "Your bandages were full already."
+kits_none = "No bandages were added: you had enough, or no room."
+no_coin = "This stage pays no coin."
+again_done = "{stage}: done again."
+again_pays = "Passed before, so it pays nothing."
+dropped = "From the fight: {list}."
+next = "Next: {stage}."
+who = "Who did what"
+back = "Back"
+beside = "Beside you"
+damage = "Damage"
+healing = "Healing"
+mix = "Your own work: {list}"
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
@@ -1958,17 +2163,18 @@ died = { one = "{n} of your side died.", other = "{n} of your side died." }
 # and the card (2026-12-24): what counts, by what the player's own kit makes of him, said while
 # a fight is on and nothing of his counts yet, and again when it was won and did not pass; ...
 counts_strike = "Strike them yourself and the fight is yours."
-counts_tank = "Strike, or take their blows on your guard: then it is yours."
-counts_heal = "Strike, or heal your wounded: then the fight is yours."
+counts_tank = "Strike, or take their blows on your guard, and the fight is yours."
+counts_heal = "Strike, or heal your wounded, and the fight is yours."
 # ... that it counts, by what most of his part is made of; ...
-took_fought = "This fight counts for you: your blows tell."
-took_guarded = "This fight counts for you: you take their blows."
-took_mended = "This fight counts for you: your healing carries it."
-took_helped = "This fight counts for you: your help tells."
+took_fought = "This fight counts for you: you struck them."
+took_guarded = "This fight counts for you: you took their blows."
+took_mended = "This fight counts for you: you healed your side."
+took_helped = "This fight counts for you: you helped your side."
 # ... and why a fight that was won did not pass, and when it can be had again.
 why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
 back_in = "They stand again in {secs}."
+back_now = "They stand there again."
 # The Antechamber's lesson, while its fight is on and venom may be on him.
 wash = "This room asks for the shrine too: it washes off venom."
 your_share = "Your part of the fight: {pct}"
@@ -1978,9 +2184,6 @@ mix_guarded = "Guarding"
 mix_mended = "Healing"
 mix_helped = "Helping"
 last_blow = "The last blow was yours."
-counted = "It counts: you fought in it."
-not_counted = "It does not count yet: your squad fought it without you."
-not_counted_how = "Strike, guard against its blows or heal an ally yourself, and it is yours."
 # What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
 # work); a tank and a healer should know themselves in it.
 part_how = "It is yours when you strike, guard or heal in it yourself."
@@ -1998,8 +2201,8 @@ go_on = "Go on"
 
 # ---------- the Warden's trials (trial.rs:68-110 Failure's Display) ----------
 [trialcard]
-passed = "{trial}: passed"
-failed = "{trial}: not this time"
+passed = "{trial}: passed."
+failed = "{trial}: not this time."
 too_slow = "It took {secs}. The limit is {limit}."
 deaths = { one = "{n} of your side died. At most {limit} may.", other = "{n} of your side died. At most {limit} may." }
 humans = "This trial is for one player with a squad."
@@ -2007,7 +2210,7 @@ damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
 healing = "You did {have} of the healing. The trial asks for {need}."
 command = "{have} of the squad's damage came under your orders. The trial asks for {need}."
-own = "Your squad fought it without you. Strike, guard or heal, and it counts."
+practised = "You fought it with the practice ground's open skills. That proves nothing."
 
 # ---------- loot (online.rs:804-814: "loot (warden): core/iron, frame/ash, catalyst/basalt, 30 silver") ----------
 [loot]
@@ -2025,6 +2228,7 @@ bag_full = "Your inventory is full. The rest waits in your storage."
 title = "You died"
 by_creature = "{a} killed you with {ability}."
 by_player = "{who} killed you with {ability}."
+by_name = "{who} killed you."
 by_effect = "{effect} killed you. {a} put it on you."
 by_fall = "The fall killed you."
 by_unknown = "Something killed you."
@@ -2033,15 +2237,36 @@ returns_in = "You get up in {secs}."
 returns_at = "You get up at {the}."
 lose_nothing = "You keep everything you carry."
 get_up = "Get up"
-change_build = "Change your build"
+change_build = "Change my build"
 to_yard = "Back to the Yard"
+# The card as drawn (cards/death.rs, mockup 09): what hit you, what to try, where and when you
+# get up. The arena has one line of it, a toast (`arena`).
+hits_head = "What hit you"
+last = "The last blow"
+damage = "{n} damage"
+each = "{n} a second"
+try_head = "What to try"
+up_dungeon = "You get up at the Dungeon's door."
+up_town = "You get up in the Town."
+up_here = "You get up where you came in."
+wait_secs = "In {secs}."
+wait_moment = "In a moment."
+wait_fight = "When the fight you died in is over."
+wait_over = "You are on your feet again."
+returns_after = "You get up when the fight you died in is over."
+close = "Close"
+arena = "{who} killed you. You get up in {secs}."
+nobody = "Something"
 
 # General advice, checked in this order; one line is shown. Each at most 90.
 [advice]
-no_guard = "You never guarded. Hold {k.guard} when a blow is coming."
+no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
+no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
-never_healed = "You carried bandages and used none. {k.item} uses one."
+never_healed = "You still had bandages. {k.item} uses one."
+never_healed_touch = "You still had bandages. The bandage on your bar uses one."
+own_cleanse = "Your {ability} washes that off you. Use it as soon as you see it."
 alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
@@ -2073,9 +2298,35 @@ wakes_none = "A gun holds no Essence. You can bind without one and wake it later
 after_head = "After the Rite"
 after_1 = "Points, elements and control style can never be changed again."
 after_2 = "Gear you may still change. The Essence stays in this kind of weapon."
+after_2_none = "Gear you may still change."   # none wakes (a gun): after_2 speaks of a weapon there is not
 after_3 = "The Arena opens."
 not_yet = "Not yet"
 not_yet_line = "Walk away, change your build, practise in the Yard. The altar waits."
+tick = "I have played this build, and I keep it."
+tick_first = "Mark the box first: this cannot be undone."
+asking = "The altar has not answered yet."
+# The card as drawn (cards/rite.rs, mockup 18): the line over the title, the build's rows, the
+# weapon the Essence wakes in; `late_*` is the same card for one who bound without an Essence.
+over = "Stage {n} of {max}"
+row_style = "Control style"
+row_element = "Element"
+row_points = "Points"
+row_hand = "In hand"
+wakes_in = "The Essence wakes in your {item} as"
+kept = "Your Essence is awake already, as"
+late_lead = "You are bound. Your Essence is still to wake."
+late_once = "It wakes once, and what it becomes is for good."
+late_tick = "This is the weapon I want it in."
+late_not_yet_line = "Walk away and come back with another weapon. The altar waits."
+wake = "Wake it"
+wake_prompt = "Wake your Essence"
+# What the altar says instead of a card, and the banner once it is done.
+no_weapon = "Nothing you carry and can use holds an Essence. Bring a weapon that does."
+done_over = "You are bound · Signature unlocked"
+done_late = "Signature unlocked"
+done_arena = "The Arena is open to you."
+done_elsewhere = "It lives in your {item}. Hold it to use it."
+done_without = "Your build is yours for good. Wake your Essence later, at an altar."
 bind = "Bind this build"
 confirm_title = "Bind for good?"
 confirm_line = "There is no undoing this."
@@ -2196,6 +2447,8 @@ no_draw = "This browser cannot draw the game. Use a current Chrome, Edge or Fire
 no_connect = "This browser cannot connect to the game. Use a current Chrome or Edge."
 fullscreen = "Fullscreen"
 tap_fullscreen = "Tap here for fullscreen"
+turn = "Turn your phone on its side."                                 # a phone held upright, over the game
+turn_later = "You play with the phone on its side."                   # the same under the login form
 download_failed = "The game did not finish loading. Reload the page."
 stopped = "The game stopped. Reload the page to play again."
 disconnected = "The connection to the game was lost. Reload the page to play again."
@@ -2263,6 +2516,7 @@ in_hands = "In hand: {a} and {b}."
 gun_too = "In your inventory: {item} and {list}."
 gun_instead = "These hands take only what shoots: your {item} waits in your inventory, with {list}."
 touch = "Best with a mouse and a keyboard."
+easiest = "The easiest on a phone."
 not_sure = "Not sure? Take any. In the Yard you can switch as often as you like, until the Rite."
 
 # ---------- creation, step 3: the name (front.rs:934-944, 1074-1089) ----------
@@ -2334,6 +2588,7 @@ reset_tip = "Every point back in your hand, to place again."
 one_more = "One more point:"
 one_less = "One point less:"
 style_note = "Your keys change with the style. Try it on the training dummies."
+style_note_touch = "Try it on the training dummies."
 changing = "Changing..."
 wait = "Wait for the answer to your last change."
 dead = "Not while you are dead."
@@ -2341,6 +2596,22 @@ dead = "Not while you are dead."
 journey_done = "{n} of {max} done"
 show_way = "Show the way"
 map = "Journey map"
+
+# ---------- the journey map, on J (journey_map.rs) ----------
+[ui.map]
+title = "Your journey"
+gives = "It gives"
+win = "To win it"
+how = "How"
+where = "Where"
+show = "Show me the way"
+in_place = "{place}, in {the}"
+way_there = "The way there starts {dist} from here."
+by_travel = "Travel, in the menu, takes you there."
+no_mark = "No marker leads there yet."
+follow = "Follow the gold marker to {the}."
+after = "After the Rite"
+after_do = "What opens to you once you are bound."
 
 # ---------- skills tab (character.rs:1413-1439: "in hand and in the body", "the weapon", ...) ----------
 [ui.skills]
@@ -2532,6 +2803,7 @@ title = "No game server"
 [ui.settings]
 title = "Settings"
 sensitivity = "Mouse speed"
+look_speed = "Look speed"                 # the same number, under a finger
 sensitivity_value = "{n}"                 # 1 to 10, never 0.07
 volume = "Volume"
 volume_value = "{n}%"                     # never 70.00
@@ -2539,6 +2811,8 @@ mute = "No sound"
 text_size = "Text size"
 text_auto = "Fits the window"
 invert = "Invert mouse up and down"
+invert_look = "Invert look up and down"   # the same, under a finger
+jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -2592,6 +2866,58 @@ quick_skill = "First skill, held"
 gear = "Gear"
 skills_window = "Skills"
 
+# ---------- the game master's page (gm.rs; character/editor.rs, kit.rs): whoever tunes the game
+# reads it, so its times are in milliseconds, as the content has them ----------
+[ui.gm]
+title = "Game master"
+tab_timing = "Timing"
+tab_build = "Build"
+tab_body = "Body"
+close = "Close"
+asked = "Asked."
+retuned = "The numbers have changed."
+as_written = "All as written."
+changed = { one = "Tempo {pct} · {n} skill changed", other = "Tempo {pct} · {n} skills changed" }
+refused = "Not changed: {why}"
+tempo = "How long every move takes"
+set_tempo = "Set tempo"
+reset_all = "Reset all tuning"
+skill = "Skill"
+cast = "Cast"
+moves = "Windup · blow · after"
+windup = "Windup"
+blow = "Blow"
+recovery = "Recovery"
+cooldown = "Cooldown"
+ms = "{n} ms"
+set_skill = "Set this skill"
+forget_skill = "Forget this skill"
+wear = "Wear it now"
+worn = "Back to worn"
+healed = "Full health, stamina and mana. Every cooldown is ready and every effect is gone. The dead stay dead."
+heal_me = "Heal me"
+heal_all = "Heal everyone here"
+heal_sure = "Heal everyone: sure?"
+start_from = "Start from"
+custom = "Custom"
+size_huge = "Huge"                       # the four kinds of body, for a preset without one of the eight
+size_middling = "Middling"
+size_slight = "Slight"
+size_small = "Small"
+who = "{body} · Body skill: {ability}"
+elements = "Elements: none, one or two"
+base = "Base {n} · {text}"
+least = "That is the least there is."
+most = "That is the most there is."
+pick = "Point at a skill to read what it does."
+hands = "Hands and body"
+hands_do = "Your main hand has the attack and the second move. Your off hand has the guard. Empty-handed: {list}."
+skills = "Skills: {n} at most"
+none = "None"
+have = "It is in the build already."
+shared = "It shares a cooldown with {ability}."
+full = "{n} skills are the most. Take one out first."
+
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]
 objective = "{do}"
@@ -2605,6 +2931,8 @@ command = "Command: pick a companion, then a place or a target"   # hud_view.rs:
 touch_menu = "Menu"
 touch_jump = "Jump"
 touch_sit = "Sit"
+touch_use = "Use"
+touch_scope = "Scope"
 view_first = "First person"
 view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
@@ -2781,22 +3109,14 @@ text = "Not during a fight. Wait until it is over."              # zone/gear.rs:
 text = "You are on your way somewhere. Try again when you arrive."   # hub_link.rs:361 "you are between zones"
 
 # ---------- connection (FromZone::Reject, Kick; net.rs:648-749; session.rs:282) ----------
-[said.old_client]
-text = "This copy of the game is out of date. Download the new one to play."   # "protocol version mismatch"
 [said.kicked_idle]
-text = "You were away too long and were logged out."             # zone/step.rs:112 "no input for {secs} seconds"
+text = "You were away too long and were put out of the game. Press Play to go back in."   # zone/step.rs:112 "no input for {secs} seconds"
 [said.kicked_stopped]
-text = "This place is closing for a moment. Log in again shortly."   # zone/run.rs:183 "zone stopped"
+text = "This place is closing for a moment. Press Play again shortly."   # zone/run.rs:183 "zone stopped"
 [said.kicked_elsewhere]
 text = "Your character entered another place. This window is done."  # zone/arrivals.rs:388 "claimed by another zone"
-[said.kicked_behind]
-text = "Your connection fell behind and was restarted."         # zone/step.rs:13 "fell behind; resynchronising"
-[said.kicked_bad]
-text = "The connection broke. Log in again."                    # zone/conduct.rs:12 "malformed datagrams"; "malformed token"
 [said.disconnected]
-text = "You lost the connection to the game. Log in again."     # online.rs:440, 500 "disconnected: {reason}"
-[said.wrong_map]
-text = "This copy of the game is out of date. Download the new one to play."   # online.rs:464-576 (map hash, unknown map)
+text = "You lost the connection to the game. Press Play to go back in."   # net/mod.rs `Ended::told`: whoever was in the game is back at the characters, still logged in
 
 # ---------- a new account's name (gm-hub-proto names::check_account; HUB.md 4) ----------
 [said.account_short]
@@ -2876,6 +3196,8 @@ text = "Your hands are empty. Wear a bow or a gun from your inventory."   # zone
 # ---------- wearing and using things (Wear/TakeOff results; economy.rs:1262-1270; hub/mod.rs:1224-1246; bag.rs:79-87) ----------
 [said.wear_done]
 text = "Worn."                                                   # bag.rs:619 "what is worn changed"
+[said.in_hand_now]
+text = "In hand now:"                                            # before the names of the attack and the guard (online.rs `on_worn`)
 [said.wear_not_there]
 text = "That item is no longer in your inventory."               # hub_link.rs:393 "there is no such item"; bag.rs:706-719
 [said.wear_wrong_place]
@@ -2946,6 +3268,10 @@ text = "There is no market here. Stalls stand in the Town's Market."   # zone/ma
 text = "Stand on a free market tile to open a stall."            # zone/market.rs:43
 [said.stall_have_one]
 text = "You already have a stall."                               # zone/market.rs:48
+[said.stall_opened]
+text = "Your stall is open. Pick a thing in your inventory and press Sell."   # online.rs `on_stall_result`: {k.stall_open} on a market tile
+[said.stall_taken_down]
+text = "Your stall is closed. What was left is in your inventory, or your storage."   # the same, {k.stall_close}: gm-hub economy.rs `stall_close` puts it where there is room
 [said.stall_none]
 text = "You have no stall to close."
 [said.stall_overfull]
@@ -2977,6 +3303,23 @@ text = "That came with your character. It cannot be taken apart."
 [said.stage_coin_had]
 text = "The coin for this went to {who}: a stage pays an account once."   # the verdict of a stage's first pass by a second character of the account
 
+# ---------- the dungeon is walked in order (START.md 5, "In order"; gm-words order.rs says them) ----------
+# {place} begins the sentence and {stage} stands inside it: a place's `the`.
+[said.room_shut]
+text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
+[said.out_of_turn]
+text = "{stage} comes first. Win there, then fight here again."   # the hub's refusal of a pass that came too early
+[said.room_empty]
+text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
+[said.room_returns_for]
+text = "The enemies of {place} come back for {who}."               # the same, to everybody else who stands there
+[said.room_bare]
+text = "They carry nothing this time."                              # after either of the two, for the Warden
+[said.room_back_in]
+text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
+[said.room_bare_fight]
+text = "The enemies of {place} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
+
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]
 text = "You have no Essence yet. It wakes at the Rite."
@@ -2998,6 +3341,26 @@ text = "That weapon is no longer with you."
 text = "That weapon is up for sale at your stall. Take it back first."
 [said.rite_done]
 text = "You are bound already."
+[said.rite_not_ready]
+text = "The Rite is the end of the journey. Finish {stage} first."  # a stage before the Rite is not passed (the Warden has rite_warden_stands); the altar's word and the client's (gm-words order.rs)
+[said.rite_build_changed]
+text = "Your build changed since the altar showed it. Look at the altar again."
+[said.rite_build_bought]
+text = "This build holds skills nobody may choose. It cannot be bound."   # abilities slotted by hand (a preset's): what a change of build refuses too
+[said.rite_no_form]
+text = "That weapon holds no Essence. Bind without one, or choose one that does."
+[said.rite_offered]
+text = "That weapon is offered in a trade. Take it back first."
+[said.rite_essence_awake]
+text = "Your Essence is awake already. Bind without choosing a weapon."
+[said.rite_no_card]
+text = "Look at the altar before you bind."                       # a Bind no card came before (a client never sends one)
+[said.rite_late]
+text = "No answer yet. You are told when the Rite is done."        # the answer to a Bind is late (FromZone::RiteLate); it is still waited for
+[said.rite_late_refused]
+text = "The Rite was not performed."                              # the late answer was a refusal; its own sentence follows
+[said.rite_no_answer]
+text = "The altar did not answer. Look at it again to see whether you are bound."
 [said.practice_wear]
 text = "Put the practice weapon back on the rack first."
 # The practice ground's refusals (gm-server zone/practice.rs; START.md 3.3) and what a
@@ -3031,7 +3394,7 @@ text = "The shrine washes it away."
 [said.shrine_clean]
 text = "Nothing ails you."
 [said.shrine_owed]
-text = "You wash, and the room is yours. Remember the shrine when venom is on you."   # the Antechamber's fight was won and this was left
+text = "The venom is off, and the room is yours. Next time, wash as soon as it is on you."   # the Antechamber's fight was won and this was left
 
 # ---------- the squad (gm-ai director.rs:468-520; FromZone::OrderRefused; online.rs:655 "order refused: {why}") ----------
 [said.order_no_stance]
@@ -3178,12 +3541,6 @@ text = "Skills are not bought. A build is its points, its elements and its style
 text = "This character has no body of its own, so its build cannot change."
 [said.pass_not_recorded]
 text = "{stage}: your win was not recorded. Fight it again."
-[said.essence_wakes]
-text = "The Essence wakes in your weapon: {ability}."
-[said.earned_weapon_skill]
-text = "You have earned your Weapon skill."
-[said.earned_second]
-text = "You have earned your Second move."
 [said.enter_fight_not_over]
 text = "The fight you left here is not over. Come back when it is."
 [said.place_full]
@@ -3197,11 +3554,11 @@ text = "The party is no more."
 [said.party_out]
 text = "You are out of the party."
 [said.join_no_ticket]
-text = "This place is entered through the login. Log in again."
+text = "The way in has closed. Press Play again."
 [said.kicked_banned]
 text = "This account is banned. Reason: {reason}"
 [said.kicked_flood]
-text = "You wrote too fast and were logged out."
+text = "You wrote too fast and were put out of the game."
 [said.chat_too_fast]
 text = "Too many lines. Wait a moment."
 [said.no_coin_fee_plain]

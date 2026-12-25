@@ -11,7 +11,10 @@ use gm_core::vocab::EntityId;
 
 use crate::fighter::{Engage, Fighter};
 use crate::kit::{KitPlan, Role};
-use crate::nav::{CELL, NavGrid};
+use crate::nav::{CELL, Nav};
+// The tests below build a map's whole grid (they reach it through `use super::*`).
+#[cfg(test)]
+use crate::nav::NavGrid;
 use crate::sense::{Body, Senses};
 
 /// How far a companion perceives.
@@ -105,9 +108,31 @@ pub const ARRIVALS: [(f32, f32); 10] = {
 };
 /// A follower that stands well stays while it is within this of its commander.
 const STAY: f32 = 220.0;
+/// Behind a commander on the march a follower sets out for its place once it is this much off
+/// it (40 units while he stands), and goes on until it is there: with one line for both it
+/// stopped and set out again at every step of one who walked slower than it runs.
+const SETS_OUT: f32 = 64.0;
+/// A commander faster than this is on the march; a follower within `SETS_OUT` of its place
+/// falls in beside him, and falls out when it is this far off it (a wall, somebody).
+const MARCH_SPEED: f32 = 40.0;
+const FALLS_OUT: f32 = 128.0;
+/// How much faster than its commander a follower goes for each unit it is behind, a second.
+const CATCH_UP: f32 = 3.0;
+/// The least of its speed it walks at: the last steps to its place.
+const LEAST_PACE: f32 = 0.3;
+/// A follower at its place looks the way its commander does, and turns after him once he has
+/// turned this far: not at every glance.
+const GLANCE_DEG: f32 = 40.0;
 /// Walls nearer than this to each other, on opposite sides of a body, make a doorway or a
 /// passage. (The dungeon's are 160 and 192 wide, its narrowest room 512.)
 const DOORWAY: f32 = 224.0;
+/// A way narrower than this is shut by two bodies side by side, and one in its middle
+/// leaves less than another needs on either side of it when it is under 98: a follower does
+/// not rest in one, nor before its mouth. (The way in to the Antechamber's shrine is 92 or 96
+/// wide.) One with no place left by its commander goes this far at most to be out of it.
+const NARROW: f32 = 132.0;
+const BEFORE_IT: [f32; 3] = [24.0, 48.0, 72.0];
+const OUT_OF_IT: f32 = 240.0;
 /// The client's cameras behind the body, `(back, right)`: the action mode's and the RPG
 /// mode's (gm-client `camera::BACK`, `rpg::DIST_DEFAULT`).
 const CAMERAS: [(f32, f32); 2] = [(110.0, 24.0), (240.0, 0.0)];
@@ -121,10 +146,10 @@ pub fn beside(pos: Vec3, yaw: f32, (ahead, right): (f32, f32)) -> Vec3 {
 }
 
 /// A place on the floor there is: his own height, or a flight of stairs up or down.
-fn place_of(nav: &NavGrid, c: &Body, i: u8) -> Option<Vec3> {
+fn place_of(nav: &dyn Nav, c: &Body, i: u8) -> Option<Vec3> {
     let at = beside(c.pos, c.yaw, PLACES[i as usize % PLACES.len()]);
     [0.0, 48.0, -48.0, 96.0, -96.0].into_iter().find_map(|up| {
-        let floor = nav.pos(nav.nearest(at + Vec3::Z * up)?);
+        let floor = nav.floor_near(at + Vec3::Z * up)?;
         ((floor - at).truncate().length() <= CELL).then_some(at.with_z(floor.z))
     })
 }
@@ -167,11 +192,29 @@ pub fn in_the_way(ahead: f32, right: f32) -> bool {
 
 /// Whether a body at `at` stands in a doorway or a passage ([`DOORWAY`]).
 fn in_a_doorway(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    between_walls(world, at, DOORWAY)
+}
+
+/// Whether `at` has walls on opposite sides less than `width` apart.
+fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
     (0..4).any(|i| {
         let (dir, _) = yaw_vectors(i as f32 * 45.0);
-        let free = |to: Vec3| world.trace(Hull::Point, at, at + to * DOORWAY).fraction;
+        let free = |to: Vec3| world.trace(Hull::Point, at, at + to * width).fraction;
         free(dir) + free(-dir) < 1.0
     })
+}
+
+/// Whether a body that rests at `at` shuts a narrow way ([`NARROW`]) to others: it is in it,
+/// or before its mouth.
+fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    between_walls(world, at, NARROW)
+        || (0..8).any(|i| {
+            let dir = yaw_vectors(i as f32 * 45.0).0;
+            BEFORE_IT.iter().any(|off| {
+                let by = at + dir * *off;
+                world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, NARROW)
+            })
+        })
 }
 
 pub struct Companion {
@@ -183,7 +226,17 @@ pub struct Companion {
     post: Option<Vec3>,
     /// Its place by the commander ([`PLACES`]); `None`: it stands well where it is.
     place: Option<u8>,
+    /// Where it rests out of a narrow way it would shut to others ([`shuts_a_way`]), when no
+    /// place by its commander is left; until he moves.
+    aside: Option<Vec3>,
+    /// Where it stood when it last asked whether it shuts a way, and whether it does and
+    /// there is a spot to go to: a squad at rest asks once, and looks for a spot once.
+    shuts: Option<(Vec3, bool)>,
     next_place: Tick,
+    /// On its way there, or going beside him; and, once there, the way it looks.
+    going: bool,
+    beside: bool,
+    looks: f32,
     fighter: Fighter,
     target: Option<EntityId>,
     target_seen: Tick,
@@ -205,7 +258,12 @@ impl Companion {
             standing: Order::Follow,
             post: None,
             place: None,
+            aside: None,
+            shuts: None,
             next_place: 0,
+            going: false,
+            beside: false,
+            looks: yaw,
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
             target: None,
             target_seen: 0,
@@ -317,7 +375,7 @@ impl Companion {
                         && b.id != c.id
                         && (b.pos - at).truncate().length() < 40.0
                 });
-            if !free || !straight_to(s, c, at) {
+            if !free || !straight_to(s, c, at) || still && shuts_a_way(s.world, at) {
                 return None;
             }
             let mut cost = (at - me).truncate().length();
@@ -346,26 +404,95 @@ impl Companion {
             .or(self.place)
     }
 
+    /// Where to rest when it would shut a narrow way where it is and no place by its
+    /// commander is left (he sits in an alcove): the nearest spot it can walk to that shuts
+    /// none, and nobody stands on.
+    fn step_aside(&mut self, s: &Senses<'_>) -> Option<Vec3> {
+        let me = s.pos();
+        let taken = |at: Vec3| {
+            let other = |b: &&Body| b.alive && b.id != s.id;
+            let mut others = s.bodies.iter().filter(other);
+            others.any(|b| (b.pos - at).truncate().length() < 40.0)
+        };
+        if let Some(at) = self.aside.filter(|at| !taken(*at)) {
+            return Some(at);
+        }
+        let same = |&(at, _): &(Vec3, bool)| (at - me).length() < 1.0;
+        let known = self.shuts.filter(same);
+        let (_, shuts) = *self
+            .shuts
+            .insert(known.unwrap_or_else(|| (me, shuts_a_way(s.world, me))));
+        if !shuts {
+            return None;
+        }
+        let good = |at: &Vec3| !taken(*at) && !shuts_a_way(s.world, *at);
+        let rings =
+            (1..=(OUT_OF_IT / CELL) as i32).flat_map(|ring| (0..16).map(move |i| (ring, i)));
+        let spots = rings.filter_map(|(ring, i)| {
+            let at = me + yaw_vectors(i as f32 * 22.5).0 * (ring as f32 * CELL);
+            let floor = s.nav.floor_near(at)?;
+            ((floor - at).truncate().length() <= CELL).then_some(floor)
+        });
+        let walk = |at: &Vec3| {
+            s.nav.path_between(me, *at).is_some_and(|way| {
+                let length: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+                length < OUT_OF_IT * 1.5
+            })
+        };
+        let spot = spots.filter(good).find(walk);
+        self.shuts = Some((me, spot.is_some()));
+        spot
+    }
+
     /// One frame of following with nobody to fight.
     fn follow(&mut self, s: &Senses<'_>, c: &Body, taken: &[u8]) -> Input {
         if tick_delta(s.tick, self.next_place) >= 0 {
             self.next_place = s.tick.wrapping_add(PICK_EVERY);
             self.place = self.choose_place(s, c, taken);
+            let rests = c.vel.truncate().length() < 10.0 && self.place.is_none();
+            self.aside = rests.then(|| self.step_aside(s)).flatten();
         }
         let me = s.pos();
-        let place = self.place.and_then(|i| place_of(s.nav, c, i));
+        let place = self
+            .place
+            .and_then(|i| place_of(s.nav, c, i))
+            .or(self.aside);
+        let marches = c.vel.truncate().length() > MARCH_SPEED;
         let (goal, near, arrive) = match place {
+            Some(at) if self.aside == Some(at) => (at, 12.0, 6.0),
+            Some(at) if marches => (at, SETS_OUT, 24.0),
             Some(at) => (at, 40.0, 24.0),
             // It stands well, or there is no place at all and it keeps within reach.
             None => (c.pos, STAY, 100.0),
         };
-        if (goal - me).truncate().length() > near {
-            self.fighter.go(s, goal, arrive).0
+        let off = (goal - me).truncate();
+        let far = off.length();
+        let own = (s.sheet.derived.max_speed * s.me.statuses.speed_scale()).max(1.0);
+        // Beside him on the march it goes as he goes, and mends what it is off its place on
+        // the way: it falls in instead of running up and standing still by turns.
+        let falls_out = if self.beside { FALLS_OUT } else { near };
+        self.beside = marches && place.is_some() && far < falls_out;
+        // (Told on its way that it stands well where it is, it stands.)
+        let on_the_way = self.going && place.is_some();
+        self.going = self.beside || far > if on_the_way { arrive } else { near };
+        if self.beside {
+            self.looks = c.yaw;
+            let wish = (c.vel.truncate() + off * CATCH_UP) / own;
+            self.fighter.march(s, wish.extend(0.0))
+        } else if self.going {
+            self.looks = c.yaw;
+            let speed = c.vel.truncate().length() + (far - arrive) * CATCH_UP;
+            let pace = (speed / own).clamp(LEAST_PACE, 1.0);
+            self.fighter.amble(s, goal, arrive * 0.5, pace)
         } else if c.anim == anim::SIT {
             // The commander rests, and its squad with it (SKILLS.md 2).
             self.fighter.sit(s)
         } else {
-            self.fighter.idle(s, Some(s.eye() + c.facing() * 200.0))
+            let turned = (c.yaw - self.looks + 180.0).rem_euclid(360.0) - 180.0;
+            if turned.abs() > GLANCE_DEG {
+                self.looks = c.yaw;
+            }
+            self.fighter.stand(s, self.looks)
         }
     }
 
@@ -406,7 +533,7 @@ impl Companion {
             && self.post.is_none()
         {
             let (input, arrived) = self.fighter.go(s, point, 24.0);
-            if arrived || s.nav.nearest(point).is_none() {
+            if arrived || s.nav.floor_near(point).is_none() {
                 self.post = Some(me);
             }
             self.doing = Doing::Move;
@@ -630,10 +757,20 @@ mod tests {
     /// A squad of three round a commander who stands at `at` facing +x, after four seconds:
     /// where each stands, as he sees it.
     fn squad_round(world: &BoxWorld, at: Vec3, starts: [Vec3; 3]) -> Vec<(Vec3, (f32, f32))> {
+        squad_round_facing(world, at, 0.0, starts)
+    }
+
+    /// The same round one who faces `yaw`.
+    fn squad_round_facing(
+        world: &BoxWorld,
+        at: Vec3,
+        yaw: f32,
+        starts: [Vec3; 3],
+    ) -> Vec<(Vec3, (f32, f32))> {
         let rate = TickRate::COMBAT;
         let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
         let build = zone.content.build("blade").unwrap().clone();
-        let leader = zone.add_player_at(build.clone(), 0, at, 0.0);
+        let leader = zone.add_player_at(build.clone(), 0, at, yaw);
         let sheet = zone.player(leader).unwrap().sheet.clone();
         let nav = NavGrid::build(world, &[at]);
         let mut squad: Vec<_> = (0..3)
@@ -644,7 +781,11 @@ mod tests {
             })
             .collect();
         for t in 1..=256 {
-            zone.queue_input(leader, t, Input::default(), 0);
+            let looks = Input {
+                yaw,
+                ..Input::default()
+            };
+            zone.queue_input(leader, t, looks, 0);
             let view = ZoneView::of(&zone, &|_| None);
             for i in 0..squad.len() {
                 let taken: Vec<u8> = (0..squad.len())
@@ -712,6 +853,94 @@ mod tests {
         }
     }
 
+    /// Whether somebody else can walk from `from` to `to` between the walls and the bodies
+    /// that stand at `bodies`: over the places a hull fits, four units apart.
+    fn stands_clear(world: &BoxWorld, bodies: &[Vec3], from: Vec3, to: Vec3) -> bool {
+        let fits = |at: Vec3| {
+            !world.trace(Hull::Player, at, at).start_solid
+                && bodies
+                    .iter()
+                    .all(|b| (*b - at).truncate().abs().max_element() >= 32.0)
+        };
+        let step = |(x, y): (i32, i32)| from + Vec3::new(x as f32, y as f32, 0.0) * 4.0;
+        let (mut seen, mut open) = (std::collections::HashSet::new(), vec![(0_i32, 0_i32)]);
+        while let Some((x, y)) = open.pop() {
+            if x.abs().max(y.abs()) > 200 || !seen.insert((x, y)) || !fits(step((x, y))) {
+                continue;
+            }
+            if (step((x, y)) - to).truncate().length() < 16.0 {
+                return true;
+            }
+            open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+        }
+        false
+    }
+
+    /// Where every spot in its reach shuts the way (a passage 100 wide), it stays, and does not
+    /// look for another every eighth of a second: a hundred spots, each asked a hundred traces.
+    #[test]
+    fn a_squad_that_finds_no_better_spot_looks_once() {
+        let mut world = BoxWorld::floor();
+        for y in [[-600.0, -50.0], [50.0, 600.0]] {
+            world.push(
+                Vec3::new(-2000.0, y[0], 0.0),
+                Vec3::new(2000.0, y[1], 200.0),
+            );
+        }
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let at = |x: f32| Vec3::new(x, 0.0, 24.0);
+        let leader = zone.add_player_at(build.clone(), 0, at(0.0), 0.0);
+        let me = zone.add_player_at(build, 0, at(-60.0), 0.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut mind = Companion::new(1, &sheet, 0.0);
+        let nav = NavGrid::build(&world, &[at(0.0)]);
+        let view = ZoneView::of(&zone, &|_| None);
+        let s = view.senses(&zone, me, &world, &nav).unwrap();
+        assert!(s.body(leader).is_some() && shuts_a_way(&world, s.pos()));
+        assert_eq!(mind.step_aside(&s), None);
+        assert_eq!(mind.shuts, Some((s.pos(), false)), "it has its answer");
+        assert_eq!(mind.step_aside(&s), None);
+    }
+
+    /// The Antechamber's shrine stands in an alcove, 224 by 128, with a way in 92 wide, and
+    /// a player who sat down at it had his squad in the way in: nobody else came to the
+    /// shrine (2026-12-24, the gates' bots). A squad at rest leaves a way by.
+    #[test]
+    fn a_squad_at_rest_leaves_a_way_in_open_to_others() {
+        let mut world = BoxWorld::floor();
+        let mut wall = |x: [f32; 2], y: [f32; 2]| {
+            world.push(Vec3::new(x[0], y[0], 0.0), Vec3::new(x[1], y[1], 200.0));
+        };
+        // The room (y < 0), the wall with the way in (x 0 to 92), the alcove behind it.
+        wall([92.0, 700.0], [0.0, 32.0]);
+        wall([-600.0, 0.0], [0.0, 160.0]);
+        wall([224.0, 700.0], [0.0, 160.0]);
+        wall([-600.0, 700.0], [160.0, 200.0]);
+        let (room, shrine) = (Vec3::new(46.0, -140.0, 24.0), Vec3::new(128.0, 112.0, 24.0));
+        // (The shrine is in reach from 120 units off: as far as another has to come.)
+        let there = Vec3::new(46.0, 60.0, 24.0);
+        assert!(stands_clear(&world, &[], room, there), "the scene is open");
+        let mut shut = Vec::new();
+        for at in [
+            shrine,
+            Vec3::new(190.0, 90.0, 24.0),
+            Vec3::new(170.0, 60.0, 24.0),
+        ] {
+            for yaw in [0.0, 90.0, 180.0, 270.0] {
+                let starts = [-20.0, 16.0, 60.0].map(|y| Vec3::new(46.0, y - 40.0, 24.0));
+                let round = squad_round_facing(&world, at, yaw, starts);
+                let mut bodies: Vec<Vec3> = round.iter().map(|(p, _)| *p).collect();
+                bodies.push(at);
+                if !stands_clear(&world, &bodies, room, there) {
+                    shut.push(format!("he at {at} facing {yaw}: {bodies:?}"));
+                }
+            }
+        }
+        assert!(shut.is_empty(), "nobody comes by:\n{}", shut.join("\n"));
+    }
+
     #[test]
     fn followers_wait_above_a_stair_and_not_on_it() {
         // A room 64 up, a flight of steps out of it down a passage 192 wide; he stands at
@@ -730,6 +959,121 @@ mod tests {
         let starts = [-40.0, -90.0, -140.0].map(|x| Vec3::new(x, 0.0, 88.0));
         for (p, _) in squad_round(&world, at, starts) {
             assert!(p.x < 0.0 && !in_a_doorway(&world, p), "{p}");
+        }
+    }
+
+    /// Three followers of a commander who walks as `lead` says (his yaw and his push, a
+    /// tick), begun behind him: a tick at a time, the way each faced and how fast it went,
+    /// from two seconds on (they fall in till then).
+    fn following(ticks: u32, lead: impl Fn(u32) -> (f32, f32)) -> Vec<Vec<(f32, f32)>> {
+        let rate = TickRate::COMBAT;
+        let world = BoxWorld::floor();
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let at = |i: usize| Vec3::new(-80.0 * i as f32, 0.0, 24.0);
+        let leader = zone.add_player_at(build.clone(), 0, at(0), 0.0);
+        let sheet = zone.player(leader).unwrap().sheet.clone();
+        let nav = NavGrid::build(&world, &[at(0)]);
+        let mut squad: Vec<_> = (1..4)
+            .map(|i| {
+                let id = zone.add_player_at(build.clone(), 0, at(i), 0.0);
+                zone.set_commander(id, leader);
+                (id, Companion::new(i as u64, &sheet, 0.0), Vec::new())
+            })
+            .collect();
+        for t in 1..=ticks {
+            let (yaw, forward) = lead(t);
+            let input = Input {
+                yaw,
+                forward,
+                ..Input::default()
+            };
+            zone.queue_input(leader, t, input, 0);
+            let view = ZoneView::of(&zone, &|_| None);
+            for i in 0..squad.len() {
+                let taken: Vec<u8> = (0..squad.len())
+                    .filter(|j| *j != i)
+                    .filter_map(|j| squad[j].1.place())
+                    .collect();
+                let (id, mind, _) = &mut squad[i];
+                let s = view.senses(&zone, *id, &world, &nav).unwrap();
+                let commander = s.body(leader).copied();
+                let squad = Squad {
+                    commander: commander.as_ref(),
+                    foes: &[],
+                    held: &[],
+                    taken: &taken,
+                };
+                let input = mind.think(&s, &squad);
+                zone.queue_input(*id, t, input, 0);
+            }
+            zone.step(&world);
+            for (id, _, told) in &mut squad {
+                let m = &zone.player(*id).unwrap().mover;
+                if t > 2 * rate.hz() {
+                    told.push((m.yaw, m.mv.velocity.truncate().length()));
+                }
+            }
+        }
+        squad.into_iter().map(|s| s.2).collect()
+    }
+
+    #[test]
+    fn a_follower_neither_twitches_nor_stops_and_starts() {
+        // How often a body turned more than half a degree and back within 300 ms, and how
+        // often it stopped for less than a third of a second or set off for as little.
+        let faults = |told: &[(f32, f32)]| {
+            let mut line = vec![told[0].0];
+            for (yaw, _) in told {
+                let last = *line.last().unwrap();
+                line.push(last + (yaw - last + 180.0).rem_euclid(360.0) - 180.0);
+            }
+            let (mut twitches, mut at) = (0, 1);
+            while at + 1 < line.len() {
+                let back = (at.saturating_sub(19)..at).any(|a| {
+                    (at + 1..(a + 20).min(line.len())).any(|c| {
+                        let (there, back) = (line[at] - line[a], line[at] - line[c]);
+                        there * back > 0.0 && there.abs().min(back.abs()) > 0.5
+                    })
+                });
+                twitches += back as u32;
+                // (The ticks round a twitch are the same one.)
+                at += if back { 20 } else { 1 };
+            }
+            let mut blips = 0;
+            let mut since = (told[0].1 > 10.0, 0);
+            for (t, (_, speed)) in told.iter().enumerate() {
+                let going = *speed > 10.0;
+                if going != since.0 {
+                    blips += (since.1 > 0 && t - since.1 < 21) as u32;
+                    since = (going, t);
+                }
+            }
+            (twitches, blips)
+        };
+        let secs = |t: u32| t as f32 / 64.0;
+        // (Before 2026-12-24: 1, 2, 39 and 16 twitches at most. There and back the places
+        // round him change sides, and a follower turns to its new one and back with him.)
+        type Lead = fn(f32) -> (f32, f32);
+        let walks: [(&str, u32, Lead); 4] = [
+            ("straight on", 0, |_| (0.0, 1.0)),
+            ("at a walk", 0, |_| (0.0, 0.5)),
+            ("in a circle", 0, |s| (s * 40.0 % 360.0, 1.0)),
+            ("on and off, there and back", 8, |s| {
+                let leg = (s / 2.0) as u32;
+                (
+                    if leg % 4 < 2 { 0.0 } else { 180.0 },
+                    if s % 2.0 < 1.5 { 1.0 } else { 0.0 },
+                )
+            }),
+        ];
+        for (how, most, lead) in walks {
+            let all = following(14 * 64, |t| lead(secs(t)));
+            for (i, told) in all.iter().enumerate() {
+                let (twitches, blips) = faults(told);
+                let what = format!("{how}, follower {i}: {twitches} twitches, {blips} blips");
+                assert!(twitches <= most && blips <= 2, "{what}");
+            }
         }
     }
 
@@ -769,6 +1113,28 @@ mod tests {
             zone.player(me).unwrap().mover.seated(),
             "it sat with its commander"
         );
+    }
+
+    /// A body that cannot sit at the first press (it still falls) presses again: held, the
+    /// button is one press, and a companion or a raider stood through a whole rest.
+    #[test]
+    fn who_cannot_sit_yet_sits_as_soon_as_it_can() {
+        let rate = TickRate::COMBAT;
+        let world = BoxWorld::floor();
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let me = zone.add_player_at(build, 0, Vec3::new(0.0, 0.0, 200.0), 0.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut fighter = Fighter::new(1, KitPlan::of(&sheet.kit), 0.0);
+        let nav = NavGrid::build(&world, &[Vec3::new(0.0, 0.0, 24.0)]);
+        for t in 1..=96 {
+            let view = ZoneView::of(&zone, &|_| None);
+            let s = view.senses(&zone, me, &world, &nav).unwrap();
+            let input = fighter.sit(&s);
+            zone.queue_input(me, t, input, 0);
+            zone.step(&world);
+        }
+        assert!(zone.player(me).unwrap().mover.seated());
     }
 
     /// LOOK.md 3.1: what a companion says it does is what it does: it fights whom it goes

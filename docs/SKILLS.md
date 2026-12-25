@@ -74,23 +74,63 @@ Tests: Fury, Cleanse, Dispel, the share costs, retired rows; the arena legs re-m
 
 ## 4. The Essence
 
+As rebuilt on 2026-12-24 (START.md 3.2 is the contract; package J5). Until then the
+Essence woke at the Warden's fall, in whatever was in hand (the trial `rite` was the
+Warden's until 2026-12-23, and its waking stayed there one day longer).
+
 - Content: the ten forms, appended, each with `essence_of` (the weapon props it fits);
   Sanctuary becomes Healing Spring, the wand's form. Signatures cost a share of 600.
-- Hub: migration 0020, `characters.essence_form` and `characters.essence_item`. A `rite`
-  trial (dungeon, warden, no conditions): its first pass awakens the Essence in the worn
-  weapon if that weapon has a form. `ZoneEconOp::Infuse { character, fee }`: the smith
-  moves it into the weapon in hand, of the same form, for `ESSENCE_FEE` (20 silver, a plain
-  sword's forging when it was set; that forging is 2 silver since 2026-12-24 and this fee
-  has not followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
-  `GearReading.essence`: the form and whether the weapon in hand holds it. Healing Spring's zone lasts 10 s, the limit of an area.
+- **It wakes at the rite, in the weapon chosen.** The rite is an act at an altar
+  (`gm_altar`): the hub's `Bind` (`gm-hub/src/rite.rs`) writes the trial `rite`,
+  `characters.essence_form` and `characters.essence_item` (migration 0020) in one
+  transaction under the character's row. The weapon is any one the character carries
+  that takes a form, named by the player on the rite's card, the one in hand offered
+  first: carried in its own inventory (not at its stall, not in storage), offered in no
+  open trade, and one its control style can hold, since the rite fixes the style. No pass of any trial wakes it: `Economy::pass_trial` has no `form_of` and
+  `Economy::awaken` is gone.
+- **A firearm takes no form.** Its owner binds without an Essence (`Bind` with no item)
+  and wakes it once later, at an altar, with a weapon that takes one: the same request,
+  from a bound character that has none. Anything else of a bound character is "You are
+  bound already."
+- **Once.** A character whose Essence is awake keeps it, and its form is for good.
+  Moving it into another weapon of the same form stays the smith's:
+  `ZoneEconOp::Infuse { character, fee }` for `ESSENCE_FEE` (20 silver, a plain sword's
+  forging when it was set; that forging is 2 silver since 2026-12-24 and this fee has not
+  followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
+- **Who woke at the Warden keeps it** (decided 2026-12-24). For some hours of that day
+  (from the ladder's deploy to this one) a character that felled the Warden had its
+  Essence woken in the weapon it held and no `rite`. Such a character is unbound with
+  the rite pending, as the design has it; its Essence stays where it is: the card shows
+  it (`essence`) and offers no weapon, a `Bind` that names one is refused in words, and
+  `Bind` with none binds. Asked of both live databases right before this was built:
+  none on the LAN, none on the cloud; and by the owner's word of the same day the play
+  databases are emptied at the deploy that brings the rite, so no play produces such a
+  character any more: this is the answer to a state only an operator's hand can make,
+  and nothing is migrated or repaired for it. Rejected: taking the Essence back by a migration
+  (taking a signature away is worse than having skipped a choice); letting such a
+  character choose again at the rite (a second form where everybody else has one).
+- `GearReading.essence`: the form and whether the weapon in hand holds it. Healing
+  Spring's zone lasts 10 s, the limit of an area.
 - Core and zone: `Worn.signature`, put after the spell by `kit_slots` (the third active:
   keys 3, 5 and 6, as the hotbar has them). `Mover::rearm` carries each cooldown over by
-  `AbilityId` to wherever that ability sits in the new kit, so a swap resets nothing.
-- Client: the smith's screen moves it; the C sheet names it.
-- HUB_VERSION 23, PROTOCOL 35, content.
+  `AbilityId` to wherever that ability sits in the new kit, so a swap resets nothing. A
+  character whose Essence sits in a weapon in its bag has no signature until it holds
+  that weapon (`Unlocked` for the signature then carries no ability).
+- **What the rite changes for a character** is one table in START.md 3.2, "What a bound
+  character is": its points, elements and control style are fixed, its gear is not, the
+  Signature follows the weapon that holds the Essence, the arena opens. In the arena a
+  preset may be worn over the bound build for the visit, and nothing of it is saved.
+- Client: the smith's screen moves it; the C sheet names it; the rite's card and its banner
+  are CLIENT.md 4.8.
+- HUB_VERSION 23, PROTOCOL 35, content; the rite as an act: HUB_VERSION 32,
+  PROTOCOL 44 (`RiteLate`), no migration.
 
-Tests: awaken once and only with a formed weapon; infuse within the form; the fee; the
-refusals; the kit; rearm.
+Tests: the rite wakes the chosen form once (`gm-hub` `tests/rite.rs`:
+`the_rite_binds_wakes_the_chosen_form_and_opens_the_arena`,
+`a_firearm_binds_without_an_essence_and_wakes_once_later`, `the_rite_is_done_once`,
+`a_weapon_in_a_stall_or_a_trade_is_no_form`, `the_warden_s_fall_wakes_nothing`,
+`one_who_woke_at_the_warden_keeps_its_essence`); infuse within the form, the fee, the
+refusals (`tests/economy.rs`); the kit; rearm.
 
 ## 5. The ladder
 
@@ -106,10 +146,15 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   constant `LADDER` is gone) and sends what is still locked in the gear reading; it rides
   in `Worn` (the zone and the client compile the same kit), and `Build::kit_slots_in` drops
   what is not earned. The signature needs the Essence.
-- **In order.** A cell opens once its stage's trial and the trial of every *fought* stage
-  before it have passed: a character carried through the Gate has no Weapon skill until
-  it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
-  nothing back, so a character from before 2026-12-24 keeps its cells.
+- **In order.** A pass is written once every *fought* stage before it is behind the
+  character, and not before (START.md 5, "In order"; since the afternoon of 2026-12-24:
+  until then the hub took any pass at any time and only the cells waited). One that comes
+  early opens nothing, pays nothing and wakes nothing (`gm_hub::ladder::first_comes`,
+  `Passed::waits_for`); the role trials of a fight wait with its stage. The cells' own
+  rule stands under it (`locked_by`): a cell opens once its stage's trial and that of
+  every fought stage before it have passed, whatever an operator's hand has written. A
+  stage no fight passes (the first blow, the rite) holds nothing back. The rooms of the
+  dungeon are shut the same way (`gm_bsp::shut_rooms`), so the hub's word is the backstop.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
   `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
   per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
@@ -140,7 +185,8 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   has not passed it lands a hit on any other body in the town, whatever it hit and however.
 - **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a
   cell, the signature or the arena, and `TrialResult` at every verdict (PROTOCOL.md 44).
-  The chat lines of before ("You have earned ...") stay until a client draws them.
+  The client draws both (CLIENT.md 4.8); the chat lines of before ("You have earned ...")
+  are gone since it does (2026-12-24).
 - **Three masters.** A post named `yard#2` is another post of the encounter `yard`: its
   clearing is judged by the trial `yard` (`gm_ai::encounter_base`). A client is never
   sent a name with `#`.
@@ -152,9 +198,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   as built before (a newcomer in the gateway read "yard: engaged" and "yard#2: engaged"
   for other people's fights).
 - HUD: the MP bar after `yard`; one line saying what to do next.
-- The arena runs with `--requires warden,rite` since 2026-12-24 (any one of a zone's trials
-  opens it): `rite` is being bound, and until the rite is an act a player can perform
-  (START.md 3.2) the Warden's fall opens the arena too. play.sh grants its bots the pass.
+- The arena runs with `--requires rite`: it is for the bound, and the rite is an act at an
+  altar (START.md 3.2, section 4 above). For some hours of 2026-12-24, while the altar
+  still refused, it ran with `--requires warden,rite` (any one of a zone's trials opens
+  it). play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
   swing for 1; 30 HP; beaten he rests 30 s and does not strike first at who beat him,
   START.md 5). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
@@ -172,7 +219,7 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   the ground's edge resets none.
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
-  (`gm_shrine`: E cleanses; since 2026-12-24 the room's pass asks for it, START.md 5); a campfire (`gm_campfire`: near it the client shows
+  (`gm_shrine`: E cleanses, on the run too; since 2026-12-24 the room's pass asks for it, START.md 5); a campfire (`gm_campfire`: near it the client shows
   "Insert: sit"); the Warden was the rite until 2026-12-23 (START.md 3.2). Maps and
   content rebuilt.
 
@@ -186,7 +233,7 @@ the gate's portal and the pack of three in the hall, leashed to it, so the steps
 trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
 in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
-(`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `rite NAME FORM` for trying a
+(`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `pass NAME STAGE` for standing at a stage and `rite NAME FORM` for trying a
 signature. Minds: a shield that waits for an opening swings after 2 s; the raider counts a
 creature at the post nearest to it; after a post the raider sits 15–60 s, and a companion
 sits when its commander does (MATRIX.md 24).
@@ -206,6 +253,13 @@ converted at once; `gear_in`'s doc comment back on `gear_in`; `Bsp::points` not 
 creature posts' limit; the seat's eye drop named; the rest tests on one helper. Left as it
 is: `test_content.rs` mirrors every new row (the fixture test asks it to); `Mover.away` (four
 places suffice, a kit has one signature); the `away`/`rearm` and the ladder's SQL.
+
+Gemini 3.1 Pro on the code of "In order" (START.md 5), 2026-12-24. Nothing taken; three
+findings, each read against the code: "a body at a corner of a shut room slides in along the
+other face" (it is within a unit of the nearer face all the way, which is along the outside);
+"the client is not sent the journey after a pass" (`take_reading` sends it, from the reading
+in the hub's answer); "a pass the hub could not be given leaves the client waiting" (it is told
+in words, `said.pass_not_recorded`, and the room comes back for it).
 
 Gemini 3.1 Pro on the plan with the code it touches, 2026-10-22. Taken:
 - `rearm` must move cooldowns by `AbilityId`, not by kit index (step 4 says so).

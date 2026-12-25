@@ -1,6 +1,20 @@
 use super::*;
 use gm_words::{W, w};
 
+/// What a finger's button is called on the record (`hud.touch.menu`): a script taps it by
+/// this, and a layout's test holds it apart from the rest.
+fn touch_key(button: TouchButton) -> &'static str {
+    match button {
+        TouchButton::Menu => "menu",
+        TouchButton::Sit => "sit",
+        TouchButton::Jump => "jump",
+        TouchButton::Secondary => "second",
+        TouchButton::Use => "use",
+        TouchButton::Hot(_) => "cell",
+        TouchButton::Journey => "journey",
+    }
+}
+
 /// A finger's controls (MODES.md 5.6): the stick where the finger landed, and round
 /// buttons in the corners, each with its word, lit while held. The bar's cells are their
 /// own buttons.
@@ -31,12 +45,13 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
         let locked = *button == TouchButton::Secondary && second.is_some_and(|c| c.locked());
         let second = second.map(|c| c.name.as_str());
         let word = match button {
-            TouchButton::Hot(_) => continue,
+            // (The bar's cells and the tracker's paper are drawn as themselves.)
+            TouchButton::Hot(_) | TouchButton::Journey => continue,
             TouchButton::Menu => w(W::UiHudTouchMenu),
             TouchButton::Sit => w(W::UiHudTouchSit),
             TouchButton::Jump => w(W::UiHudTouchJump),
-            TouchButton::Secondary if second.is_some() => second.unwrap_or(""),
-            other => keys::cap_of(keys::Input::Button(*other)),
+            TouchButton::Use => w(W::UiHudTouchUse),
+            TouchButton::Secondary => second.unwrap_or(w(W::UiHudTouchScope)),
         };
         let held = touch.held.contains(button);
         let centre = Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
@@ -49,6 +64,15 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
         }
         ui.canvas.wedge(centre, radius - s, 0.0, 1.0, ui::PLATE);
         ui.set_ground(ui::Ground::Wood);
+        ui.saw(ui::Seen {
+            // (As a cell of the bar is: its word is not held to the disc's width.)
+            kind: ui::SeenKind::Cell,
+            id: Some(Id::of("hud.touch", touch_key(*button))),
+            text: word.to_string(),
+            rect: *r,
+            off: locked,
+            ..ui::Seen::default()
+        });
         // The words in the text face where they fit the plate on one line, else in
         // small print, a word a line where two are too wide together.
         let room = r.w - 8.0 * s;

@@ -49,6 +49,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
 use crate::hud::Hud;
+use crate::journey_map::{JourneyMap, MapAction};
 use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
@@ -68,14 +69,34 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+/// The world a body, a camera and a shadow meet: the map, or natively the land that
+/// stands in its place (WORLD.md 4). It borrows the two fields alone.
+macro_rules! solid {
+    ($app:expr) => {{
+        #[cfg(not(target_arch = "wasm32"))]
+        let world: &dyn CollisionWorld = match &$app.land {
+            Some(land) => &land.world,
+            None => &$app.bsp,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let world: &dyn CollisionWorld = &$app.bsp;
+        world
+    }};
+}
+
 mod backdrop;
 mod doll;
+mod faces;
+mod facing;
 mod frame;
 mod hud_view;
 mod input;
+mod journey_view;
 #[cfg(test)]
 pub(crate) mod keys_pin;
+mod lessons;
 mod looks;
+mod moments;
 mod online;
 mod report;
 mod screens;
@@ -86,11 +107,13 @@ mod window;
 
 use backdrop::*;
 use doll::*;
+use faces::*;
 use frame::*;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
 use input::*;
 use looks::*;
+use moments::Moments;
 use online::*;
 #[cfg(target_arch = "wasm32")]
 use start::fetch_map;
@@ -168,7 +191,11 @@ struct View {
     /// unprojected through.
     last_vp: Option<(glam::Mat4, (f32, f32))>,
     /// The yaw each body was drawn facing last frame (LOOK.md 13.9), by its key.
-    facings: HashMap<u32, f32>,
+    facings: HashMap<u32, facing::Facing>,
+    /// The way the own body is steered, in the world, as the last tick was sent; and what
+    /// its drawing makes of it.
+    wish: Vec3,
+    course: facing::Course,
 }
 
 /// The fitting rooms of the command line (CONTENT.md 9), and where the own body was at
@@ -225,6 +252,10 @@ struct Scene {
     script_target: Option<(u32, Vec3, Vec3, Instant)>,
     /// The script's walk: where it last checked its progress, and the side-step on.
     script_stuck: ScriptStuck,
+    /// What a UI script reads of the game this frame (CLIENT.md 9.1): filled in by the
+    /// frame, read by the script's lines at the start of the next.
+    #[cfg(not(target_arch = "wasm32"))]
+    script_seen: crate::script::stage::Game,
 }
 
 /// The map besides its BSP: its mesh until the renderer takes it, its palette, a map to
@@ -252,6 +283,12 @@ struct Screens {
     chat: Chat,
     /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
     notices: crate::notice::Notices,
+    /// The cards that have or wait for the card lane (CLIENT.md 4.8), and what is kept of
+    /// the zone for them.
+    cards: crate::cards::Cards,
+    moments: Moments,
+    /// What a newcomer is told once, in the teaching lane (CLIENT.md 4.10).
+    lessons: crate::teach::Lessons,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
@@ -264,6 +301,8 @@ struct Screens {
     gm_page: Option<GmPage>,
     /// My character's window (CLIENT.md 4.5): `C`, `O` or `K`, each on its tab.
     character_page: Option<MyCharacter>,
+    /// The journey's map (CLIENT.md 4.5.2): `J`.
+    journey: Option<JourneyMap>,
     /// The toolkit's memory, and what happened since the last frame for it.
     ui: UiState,
     ui_input: UiInput,
@@ -278,6 +317,10 @@ struct Screens {
     /// frame presented with nothing still loading is kept under that name.
     #[cfg(not(target_arch = "wasm32"))]
     shot: Option<(String, Instant)>,
+    /// A burst the script asked for (CLIENT.md 9.1, `shots N NAME`): its frames being kept,
+    /// or written; the script's lines wait for it.
+    #[cfg(not(target_arch = "wasm32"))]
+    burst: Option<crate::shot::Taking>,
 }
 
 /// The game master's page (GM.md 4), asked about by the other screens: a browser never has
@@ -325,6 +368,12 @@ struct Pointer {
     fingers: Fingers,
     touch_buttons: Vec<(TouchButton, ui::Rect)>,
     tap_fire: Option<Instant>,
+    /// The finger on a screen: where it landed and where that counts (`touch::aimed`). It
+    /// presses there until it has moved further than a tap does.
+    aimed: Option<((f32, f32), (f32, f32))>,
+    /// It lifted: from the next frame on nothing is under it (a tip stays for a mouse that
+    /// rests; a finger is gone).
+    lifted: bool,
     /// A finger dragged the look since the last frame, whether or not it is still down: a
     /// swipe shorter than a slow frame (a phone on a software GPU, 2026-10-16) lifts before
     /// the frame that applies it, and its turn must not be thrown away with it.
@@ -363,6 +412,10 @@ struct Clock {
     acquire_timeouts: u32,
     adapter_info: Option<wgpu::AdapterInfo>,
     exit_requested: bool,
+    /// The frames presented so far: a frame's number, in a burst's table and in the
+    /// sound's trace (CLIENT.md 9.1). (`FrameStats::frames` counts the gaps between them.)
+    #[cfg(not(target_arch = "wasm32"))]
+    presented: u64,
 }
 
 /// What the settings file holds (CLIENT.md 8): a change is written within a second.
@@ -404,11 +457,18 @@ struct App {
     /// The window, from its creation: the renderer on it (`active`) may come later.
     window: Option<Arc<Window>>,
     bsp: Bsp,
+    /// The land that stands in the map's place (`--land DIR`, WORLD.md 8): the world a
+    /// body walks on and the renderer draws. `bsp` is then a map of nothing that holds
+    /// the land's places.
+    #[cfg(not(target_arch = "wasm32"))]
+    land: Option<crate::land::Land>,
     /// The map's forges (ITEMS.md 6.6), shrines and campfires (SKILLS.md 5), read from the
     /// map whenever it changes.
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
     campfires: Vec<Vec3>,
+    /// The map's altars (START.md 3.2).
+    altars: Vec<Vec3>,
     /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
     /// the last frame put everything, and the map's goals and signs.
     hud_kept: HudKept,
@@ -449,7 +509,7 @@ impl ApplicationHandler for App {
         }
         #[cfg(not(target_arch = "wasm32"))]
         let attrs = Window::default_attributes()
-            .with_title("gamengine")
+            .with_title(gm_words::w(gm_words::W::GameName))
             .with_inner_size(winit::dpi::PhysicalSize::new(
                 self.opts.width,
                 self.opts.height,
@@ -466,7 +526,7 @@ impl ApplicationHandler for App {
                 .and_then(|d| d.get_element_by_id("gm-canvas"))
                 .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok());
             Window::default_attributes()
-                .with_title("gamengine")
+                .with_title(gm_words::w(gm_words::W::GameName))
                 .with_canvas(canvas)
                 .with_prevent_default(true)
                 .with_focusable(true)

@@ -98,7 +98,7 @@ the same format with icons alone, fetched after the atlas and bound as the HUD's
 texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
 before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
 
-The pieces the toolkit asks for, by name, are the skin's (2.5: 96 of them; `skin.toml` maps
+The pieces the toolkit asks for, by name, are the skin's (2.5: 100 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
 or a line in the palette's colours): what is drawn before the bundle is here.
@@ -205,7 +205,13 @@ Kept: label, button, field, list, check, slider, paragraph. New:
 - **Paperdoll**: a rect that a body is drawn into (5): the own frame, armour tint or model,
   the held prop, idle, turning as the pointer drags across it.
 - **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: the look the body is
-  drawn in, head and shoulders) in a `portrait_frame`.
+  drawn in, head and shoulders) in a `portrait_frame`. **Whose it is, one function says**
+  (`app/faces.rs` `face_of`, 2026-12-24): the HUD's plates and rows and every window about
+  somebody ask it; none picks a face itself.
+- **A window about somebody** (`Ui::window_of`, 2026-12-24) has their face in its bar
+  before the title: a stall's, the smith's, a trade's. **A list of people** (`Ui::row_faces`
+  before the list, `face_list_height` high) begins each row with a head of 16 dots, or the
+  first letter of the name where the bundle has none: the people's page, the tavern.
 - **Bar** with a track piece and a tinted fill, numbers inside. (The HUD's own bars have
   their label before and their numbers after the track since 2026-12-23: never on the fill.)
 
@@ -244,7 +250,7 @@ at 55%, is gone). The words on a piece stand on the piece: a key cap on wood is 
 carries ink, the open tab, the picked segment and the lead button carry ink, a button
 carries bone even on a card (`theme::ground_on`).
 
-**The pieces** (96; names are what the toolkit asks for):
+**The pieces** (100; names are what the toolkit asks for):
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
@@ -263,7 +269,11 @@ carries bone even on a card (`theme::ground_on`).
   the parts of a craft, `core`, `frame`, `catalyst`, `gem`),
   `portrait_frame`, `portrait_foe`;
 - paper: `paper`, `paper_inset`, `stud` (a card's four corner studs), `row_on_paper`;
-- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
+- the journey's map (white, tinted by the client; 2026-12-24): `tick` (16 dots, larger than
+  `mark_done`), `medal_cut` (what lies outside a round of 44 dots, laid in the card's colour
+  over a square picture's corners), `medal_ring`, `medal_halo` (a second line, 48 across);
+- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `card_done` and `card_dead` (32 dots,
+  white, tinted: a card's head, CLIENT.md 4.8), `mark_new`, `mark_taken`,
   `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
   `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
   `coin_silver`, `cursor`, `cursor_drag`.
@@ -331,10 +341,9 @@ plates) are moved by it to where the HUD leaves them room (`HudPlaces::lanes`: t
 under the tracker's foot, the lesson over the statuses' row, no corner plate where the bar
 reaches it).
 
-On a phone's page the "fullscreen" bar lies across the frame's top until it is taken
-(WEB.md 3.7): the own plate, the squad, the one fought and the tracker begin under it
-(`HudView::top`: 52 CSS pixels at the device's ratio while `opts.touch` and the page is not
-fullscreen; `HudPlaces::under`). The hurt edge is three thin bands, the widest a
+On a phone's page the way to fullscreen is a strip beside the picture (WEB.md 3.7), so the
+HUD has the whole of its frame, always. (Until 2026-12-24 it was a bar across the frame's
+top, and the HUD began under it: `HudView::top`, gone.) The hurt edge is three thin bands, the widest a
 twenty-fifth of the frame's height, drawn under the plates: it covered the squad's rows
 when it was a ninth of the frame.
 
@@ -351,7 +360,7 @@ a picture, a status as a 24-dot square with a sweep) is in the history of this f
 
 ### 3.1 Top left: the own body, the squad
 
-One `plate` of 218 by 68 dots: the portrait of the body's look (`portrait_key`) in a
+One `plate` of 218 by 68 dots: the portrait of the body's look (`face_of`) in a
 52-dot `portrait_frame`; the name in the largest of head, text and small print that leaves
 its row's end free; the body's name after it in small print (`body.<key>.name`); at the
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
@@ -360,12 +369,12 @@ a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after 
 column, never on the fill. Mana shows from the first second.
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
-the preset's look), its name from the table (`companion.<preset>.name`) and its role in a word
+the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
 (`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -419,7 +428,7 @@ that are, with the keys they will have. **One rule for all of them** (2026-12-24
   cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
   signature, whose form is chosen at the Rite). Earning it changes no word of it;
 - the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
-  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  foot, on a dark band, where it opens ("The Yard", "The Gate", "The Rite":
   `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
   does not fit the box; nothing where neither does, and the tip has it);
 - the first of them on the journey is lit (`cell_next`, the place in gold).
@@ -453,7 +462,9 @@ right end goes on above.
 A plate for **a target the player chose** (the Classic style's) **or the body the own hand
 hit or that hit the own body in the last 8 s** (`HudState::fought`; while the own hand is at
 one, another's blow does not take the plate); never "the nearest hurt creature", which is
-what was here before. Its face (36 dots, the foe's frame; a wide frame), its name from the
+what was here before. Its face (36 dots, the foe's frame; a wide frame): of what stands
+there, a creature's own, a trader's own, a person's body's (`face_of`; until 2026-12-24 a
+creature had its frame's face, so the Warden was the Brute); its name from the
 table (`creature.<key>.name`), its health as numbers beside the name and a bar under it
 (a creature's whole is the pack's; a stranger's health is not on the wire and has no bar),
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
@@ -461,8 +472,9 @@ off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
-person's body, a companion's role with its health in green. One that cannot be hurt has no
-health there or over its head.
+person's body, a companion's role with its health in green. Somebody the zone draws in a look
+(a trader) is not called by the body behind it (`seen_body`): a line of its own for them is
+not written yet. One that cannot be hurt has no health there or over its head.
 
 ### 3.5 Top right: the tracker, and the way
 
@@ -488,7 +500,7 @@ stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held i
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
-  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+  on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
 - It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
   of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
   never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
@@ -503,14 +515,29 @@ it yours") under the part of the *last* verdict, which stood there until the zon
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
 
+**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
+task, in the red ink, a line each while it is true: in the room of its own stage while that room's
+enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
+zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
+shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
+the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
+back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
+**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
+the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
+and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
+shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
+stopped him); a door model (the map's, and one state for everybody).
+
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
 skin's `waypoint` over it and a plate with the place and the metres. While it is not: a
 plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
 on). Nothing within three metres. (The third place START.md 5 names, the first creature of
 the stage's encounter, a client cannot find: the zone does not say which creature is of
-which encounter.) `HudState::way_to` holds a stage whose way was asked for (the journey
-map's "Show me the way"): the tracker and the way are then that stage's until it is passed.
+which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App::lead_to`,
+CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since
+2026-12-24 the screens ask it for the present stage only, which clears it. The tracker's
+paper opens the journey's map under a finger, and under the Classic style's free pointer.
 
 ### 3.6 Kept, and not the HUD's
 
@@ -559,7 +586,7 @@ runs), and shows its things in grids instead of rows:
 | stall | the keeper's 12 listings, 6 × 2, the price under each cell | the buyer's purse, the picked thing's words and price, **Buy** / **Take back**; a listing is picked, never dragged |
 | price | two fields: gold, silver | **List it**, the whole said back in words |
 | trade | what you give (six slots) and what they give (six), each with its coin and `accepted` on its header line, marks on their cells (`new`, `taken back`, a dim struck cell for what is gone), the carried things in two rows of six under them | a drag from the carried into your offer offers, one back takes back; **Offer**, **Take back**, **Set coin**, **Accept**, **Cancel**; the 3 s lock and the `changed` word exactly as PARTY.md 6 |
-| tavern, people | rows, as PARTY.md 8 (portraits in rows are Phase 15's) | skinned |
+| tavern, people | rows, as PARTY.md 8 (each with a face since 2026-12-24) | skinned |
 | menu, settings, login, characters, new character | skinned panels and widgets | as CLIENT.md 4 |
 
 The tallest panel is now the trade's: `ui::PANEL_HIGH` is 360 units (300 before), so a
@@ -1187,6 +1214,19 @@ health the frame knew showed a second spark and its light when its health droppe
 - **The view model is carried across the view** by the own stance (drawn back to the
   right in the windup, cut across to the left, let go), and stands twice as far from the
   eye as before (26 units): at 14 it filled half the frame in a swing.
+- **A hit holds the pose** (2026-12-24, FEEL.md 3.6): when a blow lands, the striker's pose
+  and the struck body's stop for the row's `hit_stop` (2 or 3 ticks at 64 Hz, 1 or 2 in the
+  20 Hz town), the own striker's from its drawn strike, another's and the struck body's
+  from the frame its word is shown; the view model stops with the own body. What never
+  holds: the camera, the effects (a slash runs on across its arc, a spark and a number fly
+  as before), the sound, every other body, and a thing (the dummy plays no clip).
+- **The struck body flinches** after its hold (FEEL.md 3.6): the library's hit, a nod of the
+  head and the chest, over whatever it was doing, for a third of a second, harder (the set's
+  `hit_heavy`, when it has one) under a heavy blow or a shove from in front; nothing under a
+  blow its guard took part of, on a thing, on the ground.
+- **The camera jolts** for heavy blows given and taken (FEEL.md 3.6): a turn of the view by
+  a degree or two that falls back in a tenth of a second, never of its place; the box on
+  the settings page turns it off.
 
 ### 13.4 Names over bodies
 
@@ -1314,7 +1354,8 @@ fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the 
 `--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
 (its round of stances by the clock, its shadows), and what an online frame draws through
 `fx.rs` is pinned by a test to its vertices' bits before the bench came
-(`the_online_frame_draws_what_it_drew`).
+(`the_online_frame_draws_what_it_drew`; taken again 2026-12-24 when a slash came to be made
+a frame old, so that the strike's frame draws its blade: FEEL.md 3.2 and 9).
 
 **The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
 the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the
@@ -1527,6 +1568,65 @@ that does not turn with it, so an RPG body (snapshot flag `RPG`, v15) is drawn s
 it was left, facing its last travel or the target it last turned to, and runs facing its
 travel whichever way, S included; it turns to its look only for an action, where the zone
 fires.
+
+**A turn is meant** (2026-12-24; `app/facing.rs`). The owner, after the strollers walked: "they
+stutter a bit, erratic micro turning of character is present". A running body was turned to its
+measured travel at once, at 720°/s, and the measure is of places told to a quarter of a unit
+(PROTOCOL.md 7.3): a stroller was drawn turning and turning back 450 times a minute where the
+zone had it turn six times. So:
+
+- **who goes the way it looks is drawn by its look**, which is told to a tenth of a degree:
+  travel within 6° of the look is straight ahead, and further round the body is drawn 6° short of
+  its travel, so that nothing jumps at the line. The travel is read over 180 ms
+  (`ClientState::travel`), not over a tick;
+- **a turn is the calmer the less there is left of it**: 0.35 s for the last degrees, 0.05 s past
+  twelve of them, 720°/s at most as before. An acting stance is turned to its look as quickly as
+  ever: that is where the blow lands;
+- **who has struck, cast or guarded faces on for 0.3 s** before it is turned to a side-step: in a
+  fight a blow follows on a blow, and a duelist was swung to its travel and back between any two;
+- a side-step begins within 100° of the look, as before, and is held to 125°: who circles somebody
+  has its travel a little past square to its look, now over the line and now under it;
+- a runner that covers no ground for a moment (the zone had no frame of its player that tick) goes
+  on as it went instead of turning to its look and back;
+- **a run that breaks off for a moment is drawn running on** (`Facing::stance`): 0.12 s of
+  standing, which a step to the left after one to the right has in it, and 0.25 s of falling, which
+  is a step of a stair (18 u: 0.21 s). The legs were let go and taken up again each time. A jump,
+  which rises, is drawn at once.
+
+- **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
+  once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
+  a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
+  and back; and a side-step is one from the frame the key is down.
+
+Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
+a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
+side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
+CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
+(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
+second:
+
+| Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
+|---|---|---|---|---|---|---|
+| Town strollers | 929, 501 | 609.7 → 0.2 | 0.3 → 0.0 | 0.0 → 0.0 | 25 in 705 s → 0 in 382 s | 23 → 5 |
+| Sellers going to their stalls | 216, 213 | 14.2 → 2.5 | 2.2 → 1.7 | 0.0 → 0.0 | 0 in 4 s → 0 in 2 s | 22 → 7 |
+| Seller at her stall | 464, 251 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Sparring masters at ease | 103, 103 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Arena duelists | 220, 223 | 574.6 → 68.4 | 399.0 → 50.4 | 25.0 → 0.0 | 1 in 44 s → 2 in 30 s | 76 → 45 |
+| Lent companions behind a walking commander | 173, 58 | 225.9 → 40.2 | 114.0 → 73.1 | 0.0 → 0.0 | 2 in 6 s → 0 in 1 s | 88 → 111 |
+| Own body, Action, running a circle | 131, 45 | 37.0 → 2.6 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 92 s → 0 in 37 s | 15 → 15 |
+| Own body, Classic, keys, a circle | 131, 45 | 33.0 → 5.4 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 96 s → 0 in 33 s | 16 → 15 |
+| Own body, Classic, clicks | 62, 21 | 5.8 → 5.8 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 8 s → 0 in 2 s | 12 → 10 |
+| Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
+| Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
+
+The town runs at 20 Hz, the arena and the dungeon, where the squad walks a box, at 64. *As told* are the
+twitches in what the zone said of the body's look: a duelist and a companion do look about, and
+what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
+rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
+the own body count what a run bumped into. Split (`walks.py --own`): in the open 6 twitches in 180
+seconds of circles before and none in 66 after; at 82 touches of a wall or a shoulder 147, and at
+27 touches 6. A walk by clicks and a start from standing are no better than they were (one or two
+twitches in 20 seconds, before and after).
 
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 
@@ -1880,6 +1980,37 @@ end and the alcove are plain from the entry, still green and still deeper than t
 own air; from the middle the Chamber's red brick shows through its door, where it was a
 dark green shape.
 
+### 14.8 The far plane, the depth and the sky on land (2026-12-24, WORLD.md 8)
+
+A map is what this section says: its sky is its `sky*` faces, its far plane 8,192 units,
+its depth 0 at the near plane and 1 at the far one, and its pictures are the same to the
+byte as before land was drawn (15 captures on three adapters). Land (`--land DIR`, the
+native client) has its own of each, asked of `render::Depth` by every pipeline, clear and
+projection: a far plane of 160,000 units (96,000 on an adapter that is a CPU), the depth
+reversed (1 at the near plane, 0 at the far one, greater is nearer: an f32 keeps two faces
+a hand apart at 5 km, where a map's range holds them 250 units apart), and the sky as one
+triangle over the frame at the far depth, drawn after everything solid and before the
+effects, by the same function as a map's sky (the two colours, the grain, the sun's disc
+and glow; the plain air's sky has no sun and no grain, 14.6). Two rules are land's own.
+The fog closes on its own colour over the last fifth before the far plane, by the distance
+from the eye; and the sky is the fog's colour at the horizon and below it, and its own
+from 7 degrees up. So the far edge of the land is never a line against the sky, and a
+mountain past the far plane is not there rather than cut. On land the fog is worked out
+at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
+in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
+horizon): the band between them is that notch.
+
+**A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
+Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
+light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
+is the land's at its distance (the density a map's fog needs for the same share there, so
+that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
+paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
+by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+the land is, in instances of 20 bytes, and in bands by distance: the model, then its
+crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
+they cost: WORLD.md 8).
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
@@ -1902,6 +2033,19 @@ Haven's put through a paint filter (a median and a mode filter to lose the grain
 unsharp mask to keep the shapes, the colour fuller and then graded): a photograph as it
 is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
 are drawn by the script: coals, three cloths, a pane of warm glass.
+
+The land (2026-12-24, CONTENT.md 15.7) keeps the rule and widens the family to the other
+two kits the props come from: rough dry-stone courses from the village kit's trim sheet,
+thatch from the fantasy props kit's straw strip (the straw the Yard's hay targets are made
+of), bark and leaves from the stylized nature kit's own bark and leaf cluster, so that a
+log or a hedge and the kit's trees beside it agree. No kit has a sheet of open ground, so
+the fields, a cart road, mud, a wood's floor, rock, scree and gravel are seven more of Poly
+Haven's photographs through the paint filter, the stony ones painted at their own size
+first so that the stones keep their shapes. The nature kit's rock sheet, the obvious source
+for crags, is an atlas of its rock models' facets and does not tile; a rock face's
+photograph is used instead. The pasture beside the existing rough grass is drawn by the
+script with the same strokes in fresher colours. Of the 47 tiles, 28 are cut from the kits'
+sheets, 12 come from 9 photographs and 7 are drawn.
 
 ### 15.2 Size
 
@@ -2242,6 +2386,60 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
 - **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
+
+### 16.8 What a distant tree becomes (2026-12-25, W12; amended the same day, W12b)
+
+A tree of the valley (CONTENT.md 14.6d) is drawn in three bands, by the distance from the
+eye to the instance's foot, the same instance (origin, yaw, scale) in each (this amends
+16.7's rejection of levels of detail, for trees only; confirmed by the architect on
+2026-12-25):
+
+| Band | A GPU that samples BC | A phone (ETC2) | A processor playing the GPU | What is drawn |
+|---|---|---|---|---|
+| Near | to **7 × the instance's height** (its row's `maxs` z × its scale; the oak at scale 1: 107 m), at most 150 m | to 40 m | to 24 m (768 units) | the tree's model, a cutout |
+| Middle | from there to 2.4 km | 40 to 128 m (4,096) | 24 to 96 m (3,072) | its far crown, `<key>_crown`: opaque, one-sided, through a pipeline without `discard` |
+| Far | beyond 2.4 km | beyond 128 m | beyond 96 m | the wood's canopy shell, made by the generator: not drawn inside the middle band |
+
+A GPU's middle band was 600 m (W4's); the architect set it to 2.4 km on 2026-12-25, when the
+land's drawing of trees measured that a GPU hardly notices the band's length (inside the
+pair's densest wood the integrated GPU took 1.09 ms against 1.02) and that at 600 m a wood a
+kilometre off is a thin strip of floor. The bush and the fern have no crown: they end with the
+near band (the bush at the trees' near distance on each adapter, the fern at its `detail`
+reach).
+
+At seven heights every tree is about 100 pixels tall on a 1920×1080 frame, whatever its size,
+and there each crown is set to cover its tree's pixels and give its light (CONTENT.md 14.6d:
+within 1 % and 2 % on the mean of a front and a back light, within 2.2 % and 1.6 % at the
+scatter's ends). Since 2026-12-25 a cutout keeps its leaves' share at every mip level
+(MODELS.md 5), so a model no longer thins to its branches beyond the switch: at 300 m a
+broad-leaved tree's crown covered 2.5 to 3.4 times its pixels and covers 0.9 to 1.4 times now,
+which matters where a model is drawn far: in a map, which draws every model to its far plane
+and switches nothing, and for scenery that has no crown. At the switch itself the trees look
+as they did. **The change still shows on a pair side by side**: a ragged outline with sky
+through it gives way to faceted lumps with straight edges and flat planes of light, and a
+crown's trunk is one straight pole where an oak's twists and forks
+(`W12b-switch-7h-after-new-crowns.png`); a single tree at 100 pixels, walked towards, is the
+change to watch for. A switch scattered by a tenth from tree to tree (a hash of the instance)
+keeps a wood from changing along a line.
+
+What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees' mean
+2,200 triangles a model and 72 a crown, the edge band's bushes not counted, the middle band at
+600 m): on a GPU 78 models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models
+and 115 crowns, about 36,000; on a processor 4 to 5 models and 67 crowns, about 15,000.
+Measured on captures (`scenery:` line): inside a wood at eye height, 60 instances and 87,760
+triangles in 96 m; a wood of 96 × 192 m from a ridge 300 m off, 371 instances and 468,576
+triangles with models, 214,560 with the trees as crowns, of which the edge band's 253 bushes
+are about 207,000.
+
+The canopy shell's colour: the crowns' paint averages 42 52 29 (sRGB) over the oaks and
+broadleaves since they were set anew (44 53 30 before), lit as a crown is.
+
+Rejected: billboards (cutouts again, a picture a tree and an angle); W4's near band of
+150 m on a GPU (until the mips kept the leaves' share, at 150 m the broadleaves kept half
+their pixels and the switch was a tree's branches turning into a crown; and inside a wood of
+the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
+as the land's drawing measured); a fade between the two (blending, or a dither through
+`discard`, which the middle band is there to avoid).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
 

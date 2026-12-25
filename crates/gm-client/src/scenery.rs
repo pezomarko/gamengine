@@ -587,7 +587,7 @@ impl Scenery {
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH_FORMAT,
                     depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    depth_compare: Some(crate::render::Depth::of_world().nearer()),
                     stencil: wgpu::StencilState::default(),
                     bias: wgpu::DepthBiasState::default(),
                 }),
@@ -727,6 +727,22 @@ impl Scenery {
         self.sight = Sight::of(bsp, &placed);
         self.placed = placed;
         self.keys = keys;
+        self.uploaded.clear();
+    }
+
+    /// On land (WORLD.md 8) the props that stand within a piece take their light from the
+    /// piece's own map, as a map's props do from theirs: the land's map of nothing has no
+    /// light to give them.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn light_from(&mut self, piece: &gm_land::Piece) {
+        let offset = Vec3::from(piece.offset.map(|v| v as f32));
+        for p in &mut self.placed {
+            let own = p.at - offset;
+            if (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32) {
+                p.light = light_around(&piece.bsp, own, &LIGHT_RINGS);
+                p.light_wide = light_around(&piece.bsp, own, &LIGHT_RINGS_WIDE);
+            }
+        }
         self.uploaded.clear();
     }
 

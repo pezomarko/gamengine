@@ -32,28 +32,39 @@ Code follows this document; a change to either goes in one commit.
    waits for it. In the browser the frame thread only creates source nodes. A sound that
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
-5. **Old-school.** 22,050 Hz, twenty patches, thirty-two voices: what a 1998 engine did,
-   done on purpose. Nothing here is a music system.
+5. **Old-school.** 22,050 Hz, a few dozen patches (twenty in v1, thirty-seven since
+   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing
+   here is a music system. Which patch an ability's beat plays, at what pitch and gain, is
+   content since 2026-12-24 (2.1); the patches stay code.
 
 ## 2. How a sound is made
 
-`gm-client/src/sound/synth.rs`. A **patch** is a short program of a few **parts**, each
-rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**, once at start:
+`gm-model/src/sound.rs` (in the client's `sound/synth.rs` until 2026-12-24, when it moved
+unchanged so that `gm-tools content check` knows the patches' names: FEEL.md 4; the client
+re-exports it, and its tests there pin the patches). A **patch** is a short program of a few
+**parts**, each rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**,
+once at start:
 
 - a source: `Sine`, `Triangle`, `Saw` (band-limited: a wavetable whose harmonics stop under
   6 kHz), `Noise` (a 32-bit xorshift seeded by the patch's name and the part's index: the
   same every time);
 - a pitch: a frequency, with an optional **sweep** to another frequency over the part's
   length (exponential: a multiply a sample), and an optional vibrato (rate, depth);
-- an envelope: attack, hold, decay to −60 dB, in milliseconds; a patch is as long as its
-  longest part;
+- an envelope: attack, hold, decay to −60 dB, in milliseconds, from the part's **start**
+  (since 2026-12-24, FEEL.md 9's AP7a: when the part begins after the patch does, in
+  milliseconds, 0 when a part does not say; a fire's crackle is short bursts laid over its
+  roar). Everything of a part runs on its own clock from its start, its sweeps, vibrato and
+  filter too, so a part with a start is the same part moved, sample for sample (a test holds
+  it). A one-shot is as long as its latest part's start and envelope, each a whole number
+  of samples; a loop's parts begin with it. Rejected: a patch format of its own for bursts
+  (a start on a part says it in one field);
 - a filter: a two-pole state-variable low-, band- or high-pass with a resonance and a
   cutoff that may sweep too;
 - a gain per part; the sum is normalised to a peak of **0.8 times the patch's level**
   (the mix between patches: a step is quieter than a death).
 
 **The two builds make the same bytes.** The arithmetic is IEEE basics only: `sin`, `exp`,
-`ln` and `pow` are the module's own series (`synth::det`), not the platform's libm, whose
+`ln` and `pow` are the model crate's own series (`gm_model::det`), not the platform's libm, whose
 last bits differ between the desktop and the browser. A test pins every patch by a hash of
 its samples (whoever changes a sound changes the hash on purpose) and the browser's
 report carries the hash of all of them.
@@ -85,10 +96,154 @@ over the whole loop (a gust, a swell) with whole numbers of periods so that they
 | `murmur` (loop) | 0.4 | noise band-passed around 600 Hz, swelling: a crowd | 3.6 s |
 | `drone` (loop) | 0.5 | three saws at 55, 55.5 and 110 Hz, low-passed at 200 Hz | 3.6 s |
 
-Rendered, the patches take **1,228,060 bytes** of memory (the three loops are 952,560 of
-it); a budget of 2 MiB is set (8). A test renders every patch and checks its length,
-that its peak is 0.8 of its level, that it is finite and not silent, that a loop's join
-is no larger a step than any inside it, and the pinned hashes.
+The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a sound set names
+by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
+bane lifting), written part for part, field for field, from their designers' tables (the
+team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). The Sorceress's sets name hers (since
+AP6a); the Soldier's come with his kit's cues. A kit's sets come
+with the cues that play them.
+
+| Patch | Level | Made of | Length |
+|---|---|---|---|
+| `fire_charge` | 0.6 | a cast gathering: noise band-passed 420 → 1,500 Hz and low-passed 260 → 520 Hz, swelling over 300 ms, a sine 70 → 110 Hz under them, and five crackles of high-passed noise, 9 ms each, at 35, 95, 150, 225 and 290 ms | 340 ms |
+| `fire_release` | 0.8 | a bolt let go, a cone bursting: a sine 150 → 60 Hz, noise band-passed 1,800 → 450 Hz and low-passed 1,200 → 300 Hz, a click, crackles at 60 and 120 ms | 218 ms |
+| `fire_impact` | 0.9 | fire landing: a sine 160 → 45 Hz, noise low-passed 2,400 → 450 Hz and band-passed 900 → 300 Hz, a hiss rising 2,000 → 2,800 Hz, crackles at 25, 70, 130 and 200 ms | 287 ms |
+| `fire_out` | 0.5 | fire put out: noise high-passed 1,800 → 700 Hz and band-passed 1,000 → 350 Hz | 197 ms |
+| `blunt_swing` | 0.45 | a stick through the air: noise band-passed 380 → 1,300 Hz, a sine 92 → 62 Hz | 135 ms |
+| `blunt_hit` | 0.85 | a blunt blow landing: a sine 165 → 70 Hz, noise low-passed 1,400 → 450 Hz, a short band of noise at 1,100 Hz, a triangle 480 → 320 Hz (wood's knock) | 107 ms |
+| `boon_land` | 0.45 | a boon lands (pitched up, a bane lifts): a triangle 520 → 1,040 Hz with a 7 Hz vibrato, a sine 1,040 → 2,080 Hz, a breath of high noise | 315 ms |
+| `boon_end` | 0.35 | a boon ends: a triangle 1,040 → 620 Hz, a sine 2,080 → 1,240 Hz | 233 ms |
+| `silence_land` | 0.7 | a bell with a hand over it: sines at 233, 597 and 1,071 Hz low-passed 2,400 → 260 Hz, a sine 150 → 75 Hz, noise low-passed 700 → 200 Hz | 264 ms |
+| `slash_swing` | 0.5 | a blade through the air: noise band-passed 700 → 4,000 Hz (at the filter's top, 3,675 Hz, for its last 6 ms), a sine 2,200 → 1,400 Hz, a hiss as it starts | 130 ms |
+| `slash_hit` | 0.85 | a blade into a body: a bite of high noise, sines at 2,200 and 3,400 Hz, a sine 140 → 90 Hz, noise low-passed 1,800 → 500 Hz | 122.5 ms |
+| `pierce_hit` | 0.8 | a point into a body: a click, a sine 420 → 260 Hz, noise band-passed 900 → 400 Hz, a sine 120 → 80 Hz | 48.5 ms |
+| `shield_wood` | 0.8 | a shield's planks struck: a triangle 180 → 150 Hz, a sine 410 → 380 Hz, noise band-passed 900 → 500 Hz and low-passed 400 → 300 Hz | 114.5 ms |
+| `shield_iron` | 0.6 | a shield's boss and rim: sines at 920, 1,475 and 2,290 Hz low-passed 3,000 → 1,200 Hz, a click | 142.5 ms |
+| `gunshot` | 1.0 | the musket: a crack of high-passed noise, noise low-passed 1,200 → 200 Hz, a sine 75 → 38 Hz, noise band-passed 600 → 250 Hz | 396 ms |
+| `ram` | 0.5 | a stroke of the ramrod: noise band-passed 2,500 → 1,800 Hz, and from 125 ms a tap of high noise and a sine 1,300 → 1,100 Hz | 167.5 ms |
+| `crack` | 0.55 | armour broken: a snap of high noise, sines at 3,150, 4,470 and 5,800 Hz, a sine 2,400 → 900 Hz | 61.3 ms |
+
+Rendered, the twenty of v1 took **1,228,060 bytes** of memory as floats (the three loops
+952,560 of it), the thirty-seven take **1,517,252** (the seventeen 289,192); a budget of
+2 MiB is set (8). A test renders every patch and checks its length, that its peak is 0.8
+of its level, that it is finite and not silent, that a loop's join is no larger a step
+than any inside it, and the pinned hashes.
+
+**Held in 16 bits natively** (since 2026-12-24, FEEL.md 9's AP7a, decided by the architect:
+it is what lets eight bodies' sounds and the land's air fit the 2 MiB). Rendering stays in
+floats and the pins hash the float render, the same in every build. What the native mixer
+holds is each sample rounded to the nearest of 65,535 steps (−32,767 to 32,767 for −1 to
+1), clipped at the ends, and converted back as it is mixed (`mixer::hold`, `sample_of`):
+**758,626 bytes** for the thirty-seven, half the floats. A browser keeps its floats, which
+are its own audio memory (5). The 16 bits change a sample by at most half a step; under
+each patch's own level the change is (the RMS of the change against the patch's RMS and its
+peak; a test holds every patch 70 dB or more under its RMS, and every sample within half a
+step):
+
+| Patch | Bytes held (16 bits) | RMS (dBFS) | 16 bits under its RMS | under its peak |
+|---|---|---|---|---|
+| `step_a` | 2,646 | −25.6 | 75.5 dB | 91.2 dB |
+| `step_b` | 2,646 | −26.0 | 74.9 dB | 91.0 dB |
+| `land` | 5,292 | −18.8 | 82.3 dB | 94.7 dB |
+| `dash` | 11,026 | −23.8 | 77.3 dB | 93.2 dB |
+| `swing` | 7,056 | −23.9 | 77.2 dB | 93.1 dB |
+| `hit` | 4,896 | −17.6 | 83.7 dB | 97.3 dB |
+| `stagger` | 7,982 | −16.7 | 84.4 dB | 99.2 dB |
+| `parry` | 8,048 | −26.6 | 74.4 dB | 96.0 dB |
+| `cast` | 13,230 | −14.9 | 86.3 dB | 93.2 dB |
+| `launch` | 4,410 | −19.0 | 82.0 dB | 91.1 dB |
+| `impact` | 5,688 | −20.4 | 80.8 dB | 97.3 dB |
+| `burst` | 17,420 | −12.1 | 89.1 dB | 99.2 dB |
+| `hurt` | 6,616 | −18.7 | 82.5 dB | 96.1 dB |
+| `death` | 26,460 | −16.2 | 85.0 dB | 99.2 dB |
+| `click` | 662 | −28.3 | 72.9 dB | 85.3 dB |
+| `blip` | 2,206 | −25.1 | 75.8 dB | 86.9 dB |
+| `chime` | 11,466 | −18.3 | 82.9 dB | 91.3 dB |
+| `wind` | 158,760 | −21.2 | 79.9 dB | 93.1 dB |
+| `murmur` | 158,760 | −24.5 | 76.6 dB | 91.2 dB |
+| `drone` | 158,760 | −18.7 | 82.4 dB | 93.2 dB |
+| `fire_charge` | 14,994 | −21.3 | 79.8 dB | 94.7 dB |
+| `fire_release` | 9,614 | −22.3 | 78.9 dB | 97.3 dB |
+| `fire_impact` | 12,656 | −23.0 | 78.1 dB | 98.3 dB |
+| `fire_out` | 8,688 | −22.9 | 78.1 dB | 93.1 dB |
+| `blunt_swing` | 5,954 | −23.4 | 77.6 dB | 92.2 dB |
+| `blunt_hit` | 4,718 | −20.2 | 80.8 dB | 97.7 dB |
+| `boon_land` | 13,892 | −22.3 | 78.8 dB | 92.2 dB |
+| `boon_end` | 10,276 | −25.0 | 76.1 dB | 90.0 dB |
+| `silence_land` | 11,642 | −21.6 | 79.5 dB | 96.1 dB |
+| `slash_swing` | 5,734 | −25.2 | 75.8 dB | 93.0 dB |
+| `slash_hit` | 5,402 | −24.8 | 76.5 dB | 97.9 dB |
+| `pierce_hit` | 2,138 | −21.0 | 80.1 dB | 97.2 dB |
+| `shield_wood` | 5,050 | −23.2 | 77.8 dB | 97.2 dB |
+| `shield_iron` | 6,284 | −26.6 | 74.6 dB | 94.9 dB |
+| `gunshot` | 17,464 | −23.9 | 77.2 dB | 99.2 dB |
+| `ram` | 7,386 | −28.8 | 72.4 dB | 93.2 dB |
+| `crack` | 2,704 | −28.7 | 72.8 dB | 94.3 dB |
+
+The change is a noise of a step's size: its RMS is −101 dBFS whatever the patch, so a
+quieter patch has it nearer (`ram`, `crack` and `click`, the quietest, 72.4 to 72.9 dB
+under). The designers measured it at 93 to 99 dB under the peak for the Soldier's eight
+(here 93.0 to 99.2) and the land's air at 74 to 85 dB under its own patches. Rejected
+(the architect's): rendering and pinning at 16 bits (the pins would differ between the
+builds that hold floats and those that do not); raising the 2 MiB line (the land's air and
+six more kits are still to come).
+
+### 2.1 Sound sets: which patch a beat plays (2026-12-24, FEEL.md 4)
+
+Which patch an ability's beat plays, at what pitch and gain, is content:
+`assets/content/sounds.toml` (CONTENT.md 3), a **sound set** to a key and a **line** to each
+**beat** the set is heard by. An ability's row names its set with `sound`. A row without one
+is heard by the sets of its verbs, `verb/melee_arc`, `verb/projectile`, `verb/area_effect`,
+`verb/apply_status`, `verb/move_self`, `verb/guard`: each beat by the set of the verb that
+makes it (a blow's strike by the melee arc's, a bolt's release and impact by the
+projectile's, an area's by the area's, a dash by the move's, a parry by the guard's; another
+body's cast and the zone's word of a hit by the row's first verb's; the own body's cast, heard
+as it is let go, by its bolt's or its area's). Those six sets are what every
+ability sounded like before the table: today's cues are their data, not a case in the code.
+A set's lines are its whole sound: a beat it has no line for is silent, and a status's beats
+are its own set's, `status/<name>`. Patches stay code (2): new ones are few and shared, a
+family by kind, and a set makes an ability's own sound out of them (FEEL.md 9, the owner's
+first question: 5.1 MB for a patch an ability against the 2 MiB line).
+
+The beats (`gm_model::sound::Beat`; FEEL.md 2's, and what the first kit adds), and whether
+the client hears them yet (3 says from what):
+
+| Beat | What | Heard |
+|---|---|---|
+| `windup`, `strike`, `recovery` | a blow's wind-up begins; it strikes (the swing's first tick); its recovery | the strike |
+| `cast`, `release` | a spell's cast begins; it is let go (a bolt leaves, an area lands, a move goes) | both |
+| `travel` | a bolt in flight: started as it is let go, from where it left (a voice does not follow its source), stopped by its line's `stop` | yes |
+| `impact`, `impact_body` | a bolt or an area met the world (or ended where what it met is not known); a bolt met a body, heard where it ended | both |
+| `hit`, `caught` | the zone's word that a blow took health, on the drawn blow; each body an area caught, from its word (a row that names a set, whose first step is an area or a bolt that bursts into one): a word told on the area's own tick (the zone tells an area's blows on the tick it is made; a far band's interval of slack either way), on a body within its reach, once; of a bolt that bursts, its own hit (the word nearest where it burst) is its impact; a Burn's pulse is never a catch (since 2026-12-25, review RA3: the window was 0.4 s) | both |
+| `mark`, `pulse`, `ends` | a status lands; a lasting status's pulse (a Burn's); it ends: by the status's bit, whatever laid it (another body's mask in its samples, the own body's prediction), its own set's (`status/<name>`) | the mark and the end |
+| `cut`, `refused` | a cast cut off before its release; a press refused (the own body only: an elemental cast its prediction refused while Silenced, `status/silence`'s) | both |
+| `open`, `parried`, `whiff` | a guard's window opens (another body's `PARRY` stance's first sample, the own prediction's `ParryOpened`); it turned a blow; it closed on nothing (still `PARRY` 0.25 s on: another's by its samples, the own by the zone's word) | all three |
+
+A beat no cue makes yet is read, checked and kept in the manifest, and plays nothing:
+`windup`, `recovery` (the blow's cues, with the Soldier's kit) and `pulse` (a Burn's, told
+by its tick: P12). Another body's `PARRY` is heard by the pack's one parry (no `acting`
+comes with the stance, and only a parry's guard is drawn so), else by the guard's set.
+
+A line (`<beat> = { patch = "...", ... }`):
+
+| Field | Means | Default | Takes effect |
+|---|---|---|---|
+| `patch` | one of the patches of 2, never a loop | (required) | now |
+| `pitch` | the playback step, 0.25 to 4; or `"charge"`, the patch's length over the cast's (a charge that ends on the release whatever the cast's time: the ability's script length at the zone's rate); every step is played within the mixer's 0.25 to 4, in both builds | 1 | now |
+| `vary` | plus or minus this share of the pitch by whose it is and how many have started (3.1's spread; today's blows and hits vary by 0.08) | 0 | now |
+| `gain` | over 0 to 1, times the distance's (3.1) | 1 | now |
+| `at` | where it is heard from: `body`, a point of the pose (`head`, `tip`, `palm_l`, `palm_r`, `spawn`, `feet`, `chest`, `over`), `aim`, `impact`, `hit`, `contact`, `listener` | its beat's place | read and kept; each beat is heard where its rule puts it (3) until the effects hand the pose's points to the sound (P8); a voice that follows its source is later still |
+| `stop` | the beats that stop it, with a short fade (8 ms, 4 and 5), each of the same body's same ability (the scene remembers which voice a body's beat started) | none: it runs out | now (since 2026-12-24, AP6a) |
+| `most` | at most this many of it start in one frame, the nearest | the frame's 8 | now |
+| `layer` | a second patch started with it from its place: `{ patch, pitch, gain }` | none | now |
+
+`gm-tools content check` refuses a set a row names that the table lacks, a beat, a field, a
+patch or a place it does not know, a number out of the ranges above, a `verb/` or `status/`
+set of no verb or status, and a table without the six verbs' sets, each in a sentence that
+names its row (CONTENT.md 5.1). The manifest carries the sets by name (format 10, CONTENT.md
+5.2): 513 bytes for the six of today. A client resolves the zone's pack to them once the
+pack comes, and a client without a manifest hears no ability's beat (CONTENT.md 1.4: it
+plays what it knows).
 
 ## 3. What is heard, and when
 
@@ -107,14 +262,59 @@ samples, half a band's interval earlier): a body's swing is drawn, its slash mad
 clip at its strike on the frame its `swing` starts, and a blow whose wind-up goes straight
 to its recovery between two frames is a swing for the effects as it is here.
 
+**An ability's cue is a beat** (2.1, since 2026-12-24): the line its sound set has for the
+beat, of the ability the body is acting, plays; a body's own sounds (steps, landings,
+staggers, death, hurt) and the screens' are the patches the tables name. Below, a beat is
+written with what it plays by the verbs' sets, which every row without `sound` has (all of
+them today): the same patch, pitch and gain as before the sets, to the byte (FEEL.md 9).
+Which ability a beat is of:
+
+- a body's stance: its sample's `acting` (the pack's id, on the wire with a script's
+  stance: PROTOCOL.md 5), exact; a dash and a parry carry none, and are heard by the move's
+  and the guard's sets;
+- another body's bolt: what its owner last acted (its last non-zero `acting`: the cast it
+  came from), read when its first sample is; another body's area (since 2026-12-25, review
+  RA3's M3, AP5's decision 4 taken back for areas by the architect): the ability of its
+  maker's bolt that bursts and went within two far bands' intervals of it, else what its maker
+  acted on the area's own tick (a body keeps its last two acted abilities with the ticks they
+  began); the own body's: its kit's slot (`def`), and an area a bolt made (`def` 0) the ability
+  of the own drawn bolt that ended where it is made (within 160 units), else the own body's
+  last shot's;
+- the own body's actions: their kit's slot, exact; its drawn bolt's end, its own shot's,
+  exact (`Effects::fly` hands each end with the client tick that let its bolt go; until
+  2026-12-24, AP7a, it was the last shot's, wrong when two bolts of two abilities were in
+  the air); its parry's word, its kit's guard;
+- the zone's word of a hit: the striker's, the own hand's last action or another's last
+  `acting` (`Hit` names no ability: A1 3.3's W1, not taken); a word an area caught is its
+  area's ability (since 2026-12-25), held for it while its maker's bolt of a row that names a
+  set and bursts flies (the own shot's, until its area comes).
+
+An area is a spell's `release` where it lands, and the `impact` of the bolt that made it
+when its ability's first step is a bolt (the Fireball's).
+
+**A row that names a set of its own is heard by the rules of the beats** (since 2026-12-24,
+AP6a; FEEL.md 9): the own body's cast from its first tick (its `cast`: the tick its
+prediction began the script, `App::predict`), let go by its `release` at the release tick,
+and cut by its `cut` when its script stops before it was let go (the zone's stagger, a
+refusal, a death); another body's cast cut likewise when its stance leaves the cast before
+it could have let it go (its first `CAST` sample's tick and the cast's ticks, with a far
+band's interval of slack, 6 ticks at 64 Hz and 2 at 20 Hz). A thing of it is heard once:
+another body's bolt that bursts into an area by its area's `impact` and not where the bolt
+went; the zone's copy of an own area the prediction cast, or of an own bolt's area whose
+drawn flight ended, not again. **A row heard by the verbs' sets keeps the rules those sets
+are the sound of**: its own cast is heard as it is let go (its `cast` beat at its release),
+its bolt that bursts at its end and at its area, its own area's copy when it comes; so the
+sound of every row without a set is today's, to the bit (the scripted fight's hash). A set
+without a line for a beat hears nothing of it (the verbs' sets have no `cut`).
+
 | Change in a body's samples | Cue |
 |---|---|
-| `WINDUP` → `SWING` (or → `RECOVER`, when the blow was too short to be sampled) | `swing` |
+| `WINDUP` → `SWING` (or → `RECOVER`, when the blow was too short to be sampled) | the acted ability's `strike` (`swing`, varied as 3.1) |
 | → `STAGGER` | `stagger` |
-| → `CAST` | `cast` |
-| → `DASH` | `dash` |
+| → `CAST` | the acted ability's `cast` (`cast`) |
+| → `DASH` | `release` of the move's set (`dash`) |
 | → `DEAD` | `death` |
-| `PARRY` ended **within 0.25 s** of opening (the zone closes a window that met a blow at once; one that ran its course was an attempt, and is silent) | `parry` |
+| `PARRY` ended **within 0.25 s** of opening (the zone closes a window that met a blow at once; one that ran its course was an attempt, and is silent) | `parried` of the guard's set (`parry`) |
 | in the air, then on the ground, after a fall of **48 units** or **0.15 s** in the air (a tick off a kerb is nothing), not dead | `land` |
 | on the ground in any state but `DEAD`, `AIR`, `DASH`: every **64 units** of ground travelled, no oftener than every **150 ms**, alternating | `step_a` / `step_b` |
 
@@ -123,20 +323,20 @@ correction), not travel.
 
 | Projectiles and areas | Cue |
 |---|---|
-| a projectile's first sample with its owner's body **behind it on its line of flight** (the bolt's direction is on the wire; the body within **96 units** of the line and no more than **1,500** back): it was launched here. A bolt's first sample is its shooter's lag ahead of the muzzle (PROTOCOL.md 7.4's forward step: hundreds of units), so no distance from the body would do | `launch`, at the owner's body |
-| the own body's projectile's first sample (the own body is not among the samples, and is always here), of a shot its prediction did not make; one it made was heard as it was let go (`cast`, below) and its copy from the zone is not heard again (FEEL.md 3.4, since 2026-12-24): the two are told apart by the client tick that fired it, as the drawing tells them apart | `launch`, at the listener |
-| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed; not the zone's copy of a shot the own prediction made, whose impact is its drawn flight's (below; since 2026-12-24, FEEL.md 3.4) | `impact`, where it was last |
+| a projectile's first sample with its owner's body **behind it on its line of flight** (the bolt's direction is on the wire; the body within **96 units** of the line and no more than **1,500** back): it was launched here. A bolt's first sample is its shooter's lag ahead of the muzzle (PROTOCOL.md 7.4's forward step: hundreds of units), so no distance from the body would do | its `release` (`launch`), at the owner's body |
+| the own body's projectile's first sample (the own body is not among the samples, and is always here), of a shot its prediction did not make; one it made was heard as it was let go (`cast`, below) and its copy from the zone is not heard again (FEEL.md 3.4, since 2026-12-24): the two are told apart by the client tick that fired it, as the drawing tells them apart | its `release` (`launch`), at the listener |
+| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed; not the zone's copy of a shot the own prediction made, whose impact is its drawn flight's (below; since 2026-12-24, FEEL.md 3.4) | its `impact_body` beside a body, else its `impact` (`impact` both), where it was last |
 | a projectile gone otherwise (it went out of sight), or first seen with no owner in sight behind it (it came into sight) | nothing |
-| a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | `burst` |
+| a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | its `release`, or its `impact` when a bolt made it (`burst` both) |
 
 **The own body** is the predicted one, read once a frame (`Sound::own`, and
 `Sound::predicted` with the frame's predicted tick and the script the mover runs):
 
 | The own body | Cue |
 |---|---|
-| a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | `swing` |
-| a predicted `Action::Fire` or `Action::Area`, as it is let go | `cast` |
-| its bolt, drawn from the hand, ended on the world or on a body in the picture, or where the zone's bolt stopped short of its time: on the frame it is last drawn (`Effects::fly`, FEEL.md 3.4; the zone's copy's removal was heard until 2026-12-24) | `impact`, where it ended |
+| a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | its `strike` (`swing`) |
+| a predicted `Action::Fire` or `Action::Area`, as it is let go | its `cast` (`cast`) |
+| its bolt, drawn from the hand, ended on the world or on a body in the picture, or where the zone's bolt stopped short of its time: on the frame it is last drawn (`Effects::fly`, FEEL.md 3.4; the zone's copy's removal was heard until 2026-12-24) | its `impact_body` within **48 units** of a body, else its `impact` (`impact` both), where it ended |
 | the zone's word on it became `STAGGER` / `DEAD` (`ClientState::own_anims`: every snapshot's state since the last frame, so that none between two snapshots of one frame is missed) | `stagger` / `death` |
 | landing and steps as for the bodies, from the mover's own ticks: the travel of each tick predicted this frame, measured across that tick alone (a reconciliation snaps the body between ticks and replays into a sink of its own: neither is travel, and nothing is heard twice) | `land`, `step_a` / `step_b` |
 
@@ -157,9 +357,9 @@ number they show (`Scene::struck`):
 
 | The zone's word | Cue |
 |---|---|
-| a blow took health from a body whose health the wire carries (the own party, creatures, the target), not its death blow (that is the `death`), no oftener than every **0.3 s** a body by the words' stamps (a bleed is told four times a second) | `hit`, where it landed |
+| a blow took health from a body whose health the wire carries (the own party, creatures, the target), not its death blow (that is the `death`), no oftener than every **0.3 s** a body by the words' stamps (a bleed is told four times a second; a hit exactly 0.3 s on is heard, and a step exactly 150 ms on: the zone's clock in doubles of its rate, since 2026-12-25, review RA3's S4) | the striker's ability's `hit` (`hit`, varied as 3.1), where it landed |
 | a blow took health from the own body, not its death blow, as often | `hurt` |
-| the own parry turned a blow | `parry` |
+| the own parry turned a blow | its `parried` (`parry`) |
 
 Until 2026-12-24 the `hit` was the health the wire carries falling in a body's samples, the
 own `hurt` the own health falling and the own `parry` its window closing, all read as the
@@ -173,7 +373,10 @@ up to a band's interval apart from its strike.
 | an invitation or a request to trade shown (not from an ignored name) | `chime` |
 
 - **At most 8 cues** start in one frame: the nearest to the listener (a crowd of twenty
-  bodies landing at once is a few thuds, not twenty).
+  bodies landing at once is a few thuds, not twenty); a set's line with `most` first keeps
+  that many of it, the nearest, and a layer is a cue of its own, beside its line, chosen
+  with its line and never heard without it (a line that takes the eighth place keeps it
+  without its layer; since 2026-12-24, review RA1's M1).
 - **The air**: a loop per map, started at the zone's welcome and faded over a second at a
   change: `wind` outdoors (the arena, the test room), `murmur` and `wind` together in the
   town, `drone` in the dungeon. Which, the map says by its name until a map says it
@@ -195,7 +398,9 @@ has
   forward and the direction to the source, so that what is behind sounds as loud as what
   is in front (there is no rear in stereo);
 - a **pitch** of its own: steps, hits, staggers, swings and landings vary by ±8% from a
-  hash of the entity and the cue count, so that a crowd is not one sound repeated.
+  hash of the entity and the cue count, so that a crowd is not one sound repeated (since
+  2026-12-24 a set's line says its own spread, `vary`, and its pitch and gain: 2.1; the
+  verbs' sets vary today's swing and hit by the same 8%).
 
 ### 3.2 Settings
 
@@ -224,7 +429,11 @@ scales what it measured to 512 frames. It renders from:
 - **The master**: the sum times the master gain, then a **soft clip**: as it is up to a
   knee of 0.7, past the knee bent toward 1 and never over it (a lone sound is not bent at
   all; a sum of thirty-two is not cut).
-- **Commands** (`Cue`, `Loop`, `Master`, `Quiet`) travel from the frame thread in a
+- **A voice can be stopped** (since 2026-12-24, AP6a): a `Cue` carries the voice's name
+  when a later beat may stop it (its line's `stop`, 2.1), and `Stop` fades that voice to
+  nothing over 8 ms, a step an output sample, and ends it (a voice never stopped is mixed as
+  before, to the bit); a stop of a name no voice has touches nothing (a test holds both).
+- **Commands** (`Cue`, `Stop`, `Loop`, `Master`, `Quiet`) travel from the frame thread in a
   `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64: if the
   frame thread holds the lock at that instant, the commands wait one block (never the
   callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
@@ -250,7 +459,9 @@ it, and started. A chain is free when its latest source has **ended** (the sourc
 `ended` event, which fires on a stop as well, through a closure that frees itself after
 firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers which start
 its source was, so that an older source's late `ended` cannot free the chain under a
-newer one. No free chain: the quietest is **stolen** (its source stopped). Loops are
+newer one. No free chain: the quietest is **stolen** (its source stopped). A `Stop` ramps
+the chain whose source plays that voice to nothing over 8 ms (`move_param`) and stops the
+source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
 sources that loop, through a gain of their own into the master, faded over a second;
 nothing of the mixer of 4 is compiled into the browser build.
 
@@ -273,11 +484,15 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 
 ## 6. Deliberately absent
 
-- Music; a music system. Voice. Positional reverb, occlusion by walls (a sound through a
-  wall is as loud as in the open), Doppler, HRTF, more than two channels.
-- Sound for abilities by name (every cast sounds alike; every swing; every hit): the
-  content says nothing of sound yet (a `sound` key per ability is the obvious next step
-  and is not taken here).
+- Voice. Positional reverb, occlusion by walls (a sound through a wall is as loud as in the
+  open), Doppler, HRTF, more than two channels. (Music is no longer absent: since
+  2026-12-24 it is MUSIC.md's, a sequencer of its own on a bank of recorded notes, with
+  voices, a volume and a budget line of its own.)
+- Sound for abilities by name (every cast sounds alike; every swing; every hit): since
+  2026-12-24 a row may name a sound set (2.1); the first kit's nine rows (the Sorceress's:
+  Firebolt, Flame Burst, the Parry, Quickening, the Fireball, the Seal of Silence, Ember
+  Flick, the staff's blow, the Kick) name theirs since AP6a, and every other row is heard
+  alike by its verbs' sets as before.
 - Blocks: a hit that lands on a raised guard is not seen by a client (the body does not
   stagger, and a stranger's health is not on the wire), so it makes no sound. A parry
   does. A hit on a body whose health the wire does not carry (a stranger, an enemy) is
@@ -320,6 +535,13 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    more than half the cues stolen, and `patches=` equal to the native run's hash.
 5. **The sizes**: what the phase added to the WebGPU wasm and to the native client, against
    8 (the client built alone, as the size baseline is).
+6. **Which sound is which, and when** (2026-12-24, FEEL.md 8): `--sound-trace FILE` beside
+   `--sound-dump` names every voice the mixer starts, the rule that made it, its patch,
+   pitch, gain, whose it is and where, at the frame that made it and at the sample of the
+   WAV it begins on (CLIENT.md 9.1); a burst's table gives each picture's frame and sample,
+   so a sound is traced to the frame that shows it without reading the WAV for onsets. The
+   gate traces its own fight and renders the trace again through the mixer: it must be the
+   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4).
 
 ## 8. Budgets (budgets.toml `[sound]`)
 
@@ -327,7 +549,7 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 |---|---|---|
 | bytes of WebGPU wasm this phase adds | 40 KiB | of the 71,334 left (1); the measured delta is in 11 |
 | bytes of the native binary this phase adds | 300 KiB | `cpal` with ALSA, and the mixer |
-| rendered patches in memory | 2 MiB | 2 |
+| rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,517,252 bytes today, beside the line) | 2 MiB | 2 (758,626 bytes today) |
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |
@@ -340,10 +562,21 @@ for a parry that landed; 0.3 s between hits of one body; 96 units off the line a
 behind for a launch, 48 of a body for an impact; 256 units of reference distance and 2,048 of hearing; eight cues
 a frame; 32 voices; volume 70 by default; the loops per map.
 
-Open: **whether sounds become content** (a `sound` key per ability and per creature, so
-that a Warden's maul and a dagger differ); **footsteps by surface** (the map knows its
-textures); **whether a replay should sound**; **music**, which is a different thing and
-a different budget; **whether a stranger's hit should be heard** (it would need the zone
+Decided (2026-12-24, FEEL.md 4 and 9): **sounds become content as sound sets** (2.1), an
+ability's row naming its set and a row without one heard by its verbs' sets; the patches
+stay code, few and shared, a family by kind. Rejected: a patch of its own for every ability
+(5.1 MB against the 2 MiB line, FEEL.md 9's owner question 1); sound as files (principle 2);
+the set chosen in code by an ability's key (it is what the table is for). A creature's own
+set (a Warden's maul) is a row's `sound` like any ability's.
+
+Decided (2026-12-24, the architect under the director's delegation): **music** is a
+different thing with a different budget, and has its own contract, MUSIC.md: a sequencer
+playing streams of notes on a bank of recorded single notes, its own 32 voices, its own
+volume, its own budget line (`[sound] max_music_bank_bytes`). It is mixed into this
+mixer's sum before the master and the soft clip (MUSIC.md 10).
+
+Open: **footsteps by surface** (the map knows its
+textures); **whether a replay should sound**; **whether a stranger's hit should be heard** (it would need the zone
 to say so: a flag on the snapshot, bytes on the wire for a sound, against principle 3);
 **the callback's priority** (it runs at the priority `cpal`'s thread has; one underrun
 in seven seconds was seen on the loaded development machine with the callback costing
@@ -444,6 +677,13 @@ linear interpolation (the aesthetic is the point).
 
 ## 11. What was measured
 
+**The first kit heard** (2026-12-25, AP6a: the stop of a voice, the cast's beats, the kit's
+other beats, her sets; FEEL.md 9): the client built alone on main c957f651 and on the
+package's tip, the machine loaded (load average 10 to 14, other agents' builds): the native
+client **+26,848 bytes** (11,880,944), the WebGPU wasm **+13,163** raw (2,083,665; +3,694
+packed, 695,062), the WebGL wasm **+12,854** raw (4,063,002; +3,850 packed, 1,260,438: 50,282
+left under its 1,310,720). The manifest grows 1,690 bytes (17,999) with her twelve sets.
+
 2026-10-03, the development machine (AMD Ryzen 7 4800U, Renoir iGPU, Arch Linux; other
 sessions loading it), release builds, nothing estimated.
 
@@ -485,3 +725,15 @@ before the gate's click at 3 s are counted and dropped: 114–190), steals a cha
 of them, and the context is `running`; the analyser's loudest RMS 0.076–0.156.
 
 **Tests.** 88 in the client (23 of them the sound's).
+
+**2026-12-24, the first two kits' patches** (FEEL.md 9's AP7a; another machine: AMD Ryzen 9
+9950X, 32 threads, GTX 1070 Ti, other teams' jobs on it, the load beside each number). **37
+patches, 758,626 bytes** held natively in 16 bits (1,517,252 as floats, what a browser
+holds), rendered in 9.6 to 11.0 ms (five runs of the memory test, which builds `gm_model` at
+opt-level 2; load 11) and 11.3 ms (release, load 27 to 33). Their hash, `0xe22d1cdc4c14eeba`,
+is the native build's and both browser builds' (`check-sound.sh --browser`, load 17 to 12):
+WebGPU started 661 cues and WebGL 749, none stolen; the native fight's block 22.0 µs mean a
+512 frames, the walk's 13.3. Sizes, the native client built alone and the browser builds raw
+and packed (brotli 11): from 681b6f0c (11,697,136; 1,968,201 and 656,436; 3,948,458 and
+1,222,217) the package adds 5,168 bytes natively, 4,051 (2,114 packed) to WebGPU and 4,053
+(2,620 packed) to WebGL; the seventeen's tables are 3,858 and 3,851 of it.

@@ -118,6 +118,7 @@ fn fight() -> HudFacts {
             title: "The Gate".to_string(),
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
+            notes: Vec::new(),
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]).into(),
                 part: Some(310),
@@ -151,6 +152,7 @@ fn arrival() -> HudFacts {
         title: "The Yard".to_string(),
         count: Some((2, 7)),
         task: "Beat the Sparring Master.".to_string(),
+        notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Training Yard".to_string(), Some(1024.0))),
@@ -161,6 +163,18 @@ fn arrival() -> HudFacts {
         name: "Training Yard".to_string(),
         dist: 1024.0,
     });
+    facts
+}
+
+/// Somebody who ran through the emptied Hall to the door it opens (START.md 5, "In
+/// order"): the tracker says what shuts it and when the Hall's enemies are back.
+fn held() -> HudFacts {
+    use gm_words::order;
+    let mut facts = arrival();
+    let tracker = facts.tracker.as_mut().expect("a tracker");
+    tracker.title = "The Hall".to_string();
+    tracker.task = "Kill the cutthroats in the Hall.".to_string();
+    tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
     facts
 }
 
@@ -257,7 +271,6 @@ fn draw_with(
                 stick: None,
             },
             fingers,
-            top: 0.0,
             over: &[],
         },
     );
@@ -289,8 +302,9 @@ fn apart(a: Rect, b: Rect) -> bool {
 /// legible at 4.5 to 1 over the brightest sky, and no plate of its own lies on another.
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
-    for size in SIZES {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival())] {
+    // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
+    for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
+        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
@@ -335,6 +349,41 @@ fn the_hud_is_whole_and_legible_at_every_size() {
                 lanes.corner.is_some(),
                 layout.corner.is_some() && lanes.corner.is_some()
             );
+            // And where they share a low frame's height they stay clear of each other once
+            // moved: the prompt lay on the lesson's strip on a phone (2026-12-24).
+            let s = layout.scale;
+            let strip = Rect::new(
+                0.0,
+                lanes.teach.y + lanes.teach.h - 26.0 * s,
+                size.0,
+                26.0 * s,
+            );
+            // (Under 640 by 360 dots no frame holds the lanes apart.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let prompt = lanes.prompt.1 + 24.0 * s;
+                assert!(prompt <= strip.y, "{at}: {:?}, {strip:?}", lanes.prompt);
+                if lanes.low {
+                    assert!(
+                        apart(lanes.chat, strip),
+                        "{at}: {:?}, {strip:?}",
+                        lanes.chat
+                    );
+                }
+                if let Some(t) = lanes.toasts.filter(|_| lanes.low) {
+                    assert!(apart(t, strip), "{at}: {t:?}, {strip:?}");
+                }
+            }
+            // The log beside the bar, not on it: a cell's name is wider than the cell (at
+            // 2560x1440 it lay under the first one's, 2026-12-24), and it stays a column
+            // one can read.
+            for cell in &layout.cells {
+                let named = Rect::new(cell.x - 8.0 * s, cell.y, cell.w + 16.0 * s, size.1);
+                assert!(apart(lanes.chat, named), "{at}: {:?}, {cell:?}", lanes.chat);
+            }
+            assert!(
+                lanes.chat.w >= 150.0 * s && lanes.chat.h >= 30.0 * s,
+                "{at}"
+            );
             assert_eq!(layout.narrow, size.0 / layout.scale < NARROW_DOTS, "{at}");
             // A locked cell is drawn and off; the cell to earn next is one of them.
             assert!(state.shows("#hud.cell.5 off"), "{at}");
@@ -374,7 +423,7 @@ fn the_cells_say_names_and_where_they_are_earned() {
         state.dump()
     );
     assert!(
-        state.shows("the Gate") && state.shows("the Rite"),
+        state.shows("The Gate") && state.shows("The Rite"),
         "{}",
         state.dump()
     );
@@ -394,7 +443,7 @@ fn the_cells_say_names_and_where_they_are_earned() {
     assert!(state.shows("Your part 31%"));
     // What it is made of, in words, and no number that is not the player's.
     assert!(
-        state.shows("This fight counts for you: your blows tell."),
+        state.shows("This fight counts for you: you struck them."),
         "{}",
         state.dump()
     );
@@ -502,6 +551,11 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             assert_eq!(*r, cells[*i as usize]);
             continue;
         }
+        // The objective's paper is its own button: the journey's map.
+        if *button == TouchButton::Journey {
+            assert_eq!(*r, tracker);
+            continue;
+        }
         assert!(apart(*r, tracker), "{button:?} {r:?} on the tracker");
         assert!(
             r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= size.0 && r.y + r.h <= size.1,
@@ -518,27 +572,6 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             .count(),
         cells.len()
     );
-}
-
-/// WEB.md 3.7: a phone's page lays its "fullscreen" bar across the top; the HUD's top
-/// plates begin under it, and the rest of the frame's layout is as it was.
-#[test]
-fn the_top_plates_begin_under_what_the_page_lays_over_them() {
-    let size = (1560.0, 720.0);
-    let plain = HudPlaces::at(size, 2.0, true, 7, 1, 160.0);
-    let under = plain.clone().under(104.0);
-    for (was, is) in [
-        (plain.own, under.own),
-        (plain.squad, under.squad),
-        (plain.target, under.target),
-        (plain.tracker, under.tracker),
-    ] {
-        assert_eq!((is.x, is.y, is.w), (was.x, was.y + 104.0, was.w));
-        assert!(is.y >= 104.0);
-    }
-    assert_eq!(under.cells, plain.cells);
-    assert_eq!(under.statuses, plain.statuses);
-    assert_eq!(under.toast.1, plain.toast.1 + 104.0);
 }
 
 /// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
@@ -587,7 +620,7 @@ fn the_own_part_is_the_zones_word() {
     let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
     let all = said(&mut facts, Some(guards));
     assert!(
-        all.contains("Your part 13%") && all.contains("you take their blows"),
+        all.contains("Your part 13%") && all.contains("you took their blows"),
         "{all}"
     );
     // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
@@ -623,6 +656,10 @@ fn what_was_fought_and_what_was_earned_fade() {
     assert_eq!(hud.fresh_cells(), 4);
     hud.fresh = Some((4, ago(NEW_SECS + 0.1)));
     assert_eq!(hud.fresh_cells(), 0);
+    // Two cells told of in one breath are both lit, and what is long lit is not brought back.
+    hud.light(1);
+    hud.light(8);
+    assert_eq!(hud.fresh_cells(), 1 | 8);
 }
 
 /// LOOK.md 3.2: one rule for every cell not earned yet: named as it will be (two lines
@@ -648,11 +685,12 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
         whole("the locked cells", &canvas, &state);
         assert!(state.shows("#hud.cell.5 off") && state.shows("#hud.cell.6 off"));
         assert!(state.shows("#hud.cell.5 says \"Illusion Slash\""));
-        for (word, inside) in [("Illusion", false), ("Slash", false), ("the Gate", true)] {
+        for (word, inside) in [("Illusion", false), ("Slash", false), ("The Gate", true)] {
+            // (The tracker's title says "The Gate" too, at the top of the frame.)
             let at = state
                 .seen
                 .iter()
-                .find(|s| s.text == word)
+                .find(|s| s.text == word && s.rect.y > size.1 * 0.5)
                 .unwrap_or_else(|| panic!("{word:?} is drawn:\n{}", state.dump()))
                 .rect;
             let r = layout.cells[4];
@@ -663,7 +701,7 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
             );
         }
         // The signature's form is not known before the rite: the cell's own name.
-        assert!(state.shows("#hud.cell.6 says \"Signature\"") && state.shows("the Rite"));
+        assert!(state.shows("#hud.cell.6 says \"Signature\"") && state.shows("The Rite"));
     }
     let mut canvas = Recorder::with_bundle(1280.0, 720.0);
     let mut state = ui::UiState::default();
@@ -675,7 +713,7 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
     };
     assert_eq!(
         (note("yard").as_str(), note("gate").as_str()),
-        ("the Yard", "the Gate")
+        ("The Yard", "The Gate")
     );
     // Every stage of the table says something that fits, or nothing.
     for stage in ["hall", "antechamber", "warden", "rite"] {
@@ -860,7 +898,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
             let mut ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
             ui.touch = fingers;
             let ui = ui;
-            let layout = HudPlaces::of(&ui, facts.cells.iter().map(|c| c.count.is_some()), 0.0);
+            let layout = HudPlaces::of(&ui, facts.cells.iter().map(|c| c.count.is_some()));
             let buttons = if fingers {
                 touch_controls(size, layout.scale, Some(&layout), false, true)
             } else {
@@ -882,7 +920,6 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     stick: None,
                 },
                 fingers,
-                top: 0.0,
                 over: &toast,
             };
             let still = plates(&ui, &facts, &layout, &view).all;

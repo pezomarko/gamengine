@@ -1,5 +1,9 @@
+use super::facing::Facing;
 use super::*;
-use crate::notice::{Banner, Tone};
+use crate::net::Ended;
+use crate::notice::Tone;
+#[cfg(not(target_arch = "wasm32"))]
+use gm_words::{P, count};
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -15,9 +19,17 @@ pub(crate) struct Online {
     pub(super) worn: gm_core::build::Worn,
     pub(super) build_name: String,
     pub(super) accumulator: f32,
+    /// The own script the prediction ran at its last tick (its slot, its first tick, its
+    /// end): what tells the sound a cast began or was stopped (`App::predict`).
+    pub(super) own_script: Option<(u8, u32, u32)>,
+    /// The action key the prediction's last tick was given (`Input::ability`): a press of
+    /// one is new when it differs.
+    pub(super) own_ability_key: u8,
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
+    /// The zone's tick the others are shown at (PROTOCOL.md 7.3).
+    pub(super) shown: gm_net::client::Shown,
     pub(super) rate: TickRate,
     /// Everyone in the zone: name, team, avatar model.
     pub(super) names: HashMap<u32, (String, u8, Option<ModelId>)>,
@@ -34,6 +46,8 @@ pub(crate) struct Online {
     pub(super) squad: Vec<SquadEntry>,
     /// The market: open stalls and their keepers (ECONOMY.md 7).
     pub(super) stalls: Vec<StallEntry>,
+    /// The own stall has just come up, and the zone's answer to who asked for it has not.
+    pub(super) stall_opened: bool,
     /// The zone granted the game master's page (GM.md 1), and its tuning as last told.
     pub(super) gm: bool,
     #[cfg(not(target_arch = "wasm32"))]
@@ -52,7 +66,6 @@ pub(crate) struct Online {
     /// The hash of the map this connection plays on: the one loaded when it began, and
     /// from the zone's `Welcome` on the zone's (once that map is here).
     pub(super) map_hash: u64,
-    pub(super) respec_note: String,
     /// The travel of a change of build to the zone (START.md 3.1): what my character's
     /// window shows before the zone has answered, and why its controls are off.
     pub(super) build_link: crate::character::BuildLink,
@@ -75,6 +88,576 @@ pub(crate) struct Online {
     pub(super) awaiting_map: Option<u64>,
     /// What the HUD keeps of the zone (LOOK.md 3): `app/hud_view/state.rs`.
     pub(super) hud: HudState,
+    /// The own blow under way or last struck, as this client tests it itself (FEEL.md 3.6).
+    pub(super) own_blow: Option<OwnBlow>,
+    /// The first person's view model held with the own body (FEEL.md 3.6).
+    pub(super) view_hold: gm_model::anim::Hold,
+    /// The camera's jolts for heavy blows given and taken (FEEL.md 3.6), and whether the
+    /// own body was drawn knocked down in the frame before (its fall jolts it).
+    pub(super) impulse: Impulse,
+    pub(super) was_down: bool,
+}
+
+/// The camera's jolts (FEEL.md 3.6; SOLDIER-KIT.md 2.5): angles only, added to the view's
+/// yaw and pitch after the camera's place is made, never to what the frames carry. Each is
+/// an instant jolt and an exponential return (`PUNCH_DECAY_SECS`'s form, its own time to a
+/// third); one added while another decays is summed with what is left of it, the total held
+/// to `JOLT_MOST` degrees, and no jolt is taken within `JOLT_EVERY` of the last one taken
+/// (RA2's J1, the architect's bounds of 2026-12-25: under fifteen heavy strikers the view
+/// was a degree off four fifths of the time).
+#[derive(Clone, Debug, Default)]
+pub(super) struct Impulse {
+    /// Each jolt: yaw and pitch in degrees (pitch down positive, as the view's), and its time
+    /// to a third.
+    jolts: Vec<(f32, f32, f32)>,
+    /// Seconds since the last jolt taken (`None` before the first).
+    since: Option<f32>,
+}
+
+/// The largest jolt the view takes, in degrees, however many are summed; and the least kept.
+const JOLT_MOST: f32 = 1.5;
+const JOLT_LEAST: f32 = 0.02;
+/// The view takes at most one jolt in this many seconds.
+const JOLT_EVERY: f32 = 0.25;
+
+/// The jolts by what made them (SOLDIER-KIT.md 2.5): (yaw to the left, pitch down, the time
+/// to a third). A heavy blow of the own hand nods the view down with the blade; a heavy blow
+/// taken snaps it up and away from the side it came from; a shove, a small one up; a
+/// knockdown, a large one up (the eye stays at standing height: the zone's body does not
+/// fall).
+const JOLT_GIVEN: (f32, f32, f32) = (0.0, 1.2, 0.08);
+const JOLT_TAKEN: (f32, f32, f32) = (0.8, -1.4, 0.09);
+const JOLT_SHOVED: (f32, f32, f32) = (0.0, -0.6, 0.08);
+const JOLT_DOWN: (f32, f32, f32) = (0.0, -2.5, 0.12);
+
+impl Impulse {
+    /// A jolt of `yaw` and `pitch` degrees, falling to a third in `third` seconds, unless one
+    /// was taken within `JOLT_EVERY`; whether it was taken.
+    pub(super) fn add(&mut self, (yaw, pitch, third): (f32, f32, f32)) -> bool {
+        if self.since.is_some_and(|s| s < JOLT_EVERY) {
+            return false;
+        }
+        self.since = Some(0.0);
+        self.jolts.push((yaw, pitch, third.max(1e-3)));
+        true
+    }
+
+    /// A frame of `dt` seconds has gone: every jolt returns by its own time, and one under
+    /// `JOLT_LEAST` is let go (a fiftieth of a degree is a third of a pixel at 1080 lines:
+    /// smaller, it only stirred the picture's edges for half a second more).
+    pub(super) fn step(&mut self, dt: f32) {
+        if let Some(s) = self.since.as_mut() {
+            *s += dt.max(0.0);
+        }
+        for (yaw, pitch, third) in &mut self.jolts {
+            let k = (-dt.max(0.0) / *third).exp();
+            *yaw *= k;
+            *pitch *= k;
+        }
+        self.jolts
+            .retain(|(y, p, _)| y.abs() + p.abs() > JOLT_LEAST);
+    }
+
+    /// The view's turn this frame, `(yaw, pitch)` degrees: the jolts summed, no larger than
+    /// `JOLT_MOST`.
+    pub(super) fn angles(&self) -> (f32, f32) {
+        let (y, p) = self
+            .jolts
+            .iter()
+            .fold((0.0, 0.0), |(y, p), j| (y + j.0, p + j.1));
+        let size = (y * y + p * p).sqrt();
+        if size > JOLT_MOST {
+            (y * JOLT_MOST / size, p * JOLT_MOST / size)
+        } else {
+            (y, p)
+        }
+    }
+}
+
+/// Where the own striker's hold is taken (FEEL.md 3.6, the architect's of 2026-12-24): on
+/// this client's own test of the blow at its drawn strike (`true`); else, should that hold
+/// more than once in twenty blows where the zone's word never comes, on the word for a
+/// heavy blow and not at all for a light one. What the strike test measured at 150 ms and 3%
+/// loss is in FEEL.md 9.
+///
+/// Decided `false` by the architect on RA2's O1 (2026-12-25): a hold with no hit came in 8% of
+/// the own blows on a plain 100 ms link with nobody dodging, and in 44% against a body that
+/// dodges (the zone refuses a dodged blow after its geometric test, which a client cannot
+/// know); the hold says "it landed", and a dodge is when a player must see that it did not.
+/// So one's own heavy blow holds on the zone's word of it, once, with the camera's nod, and a
+/// light one does not hold.
+pub(super) const OWN_HOLD_ON_TEST: bool = false;
+
+/// A wind-up this long or longer, as drawn, makes a blow heavy; a knockback this large or
+/// larger makes it a shove (FEEL.md 3.6; SOLDIER-KIT.md 0.5 as the architect took it).
+const HEAVY_WINDUP_SECS: f32 = 0.25;
+const SHOVE_KNOCKBACK: f32 = 200.0;
+
+/// A parry holds the parrier and the blow it turned this long (SOLDIER-KIT.md 2.3).
+const PARRY_HOLD_MS: u32 = 60;
+
+/// A word of the own hand's blow on a body is that blow's while it struck no longer ago
+/// than this; later, it is a bolt's or a pulse's, which hold nothing.
+const OWN_WORD_SECS: f32 = 1.0;
+
+/// What a blow weighs, as the picture tells it (FEEL.md 3.6): heavy by its row's `heavy`
+/// or a wind-up of `HEAVY_WINDUP_SECS` or more in the zone's ticks (what a watcher sees
+/// coming); a shove by a knockback of `SHOVE_KNOCKBACK` or more (what the struck body takes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Weight {
+    pub(super) heavy: bool,
+    pub(super) shove: bool,
+}
+
+/// The melee arc an ability's script begins with, and the ticks before it lands.
+fn blow_arc(ability: &gm_core::vocab::Ability) -> Option<(&gm_core::vocab::MeleeArc, u32)> {
+    match ability.steps.first() {
+        Some(gm_core::vocab::Step {
+            verb: gm_core::vocab::Verb::MeleeArc(arc),
+            at,
+        }) => Some((arc, at + arc.timing.windup)),
+        _ => None,
+    }
+}
+
+/// A blow's weight (`Weight`); `dt` a tick's seconds at the zone's rate. What is no blow
+/// weighs nothing.
+pub(super) fn weight_of(ability: &gm_core::vocab::Ability, dt: f32) -> Weight {
+    blow_arc(ability).map_or(Weight::default(), |(arc, windup)| Weight {
+        heavy: ability.heavy || windup as f32 * dt >= HEAVY_WINDUP_SECS - 1e-4,
+        shove: arc.damage.knockback >= SHOVE_KNOCKBACK,
+    })
+}
+
+/// How long a blow holds the poses it lands on (FEEL.md 3.6, VOCABULARY.md 5.1): its row's
+/// `hit_stop`, whole ticks of the zone's rate; nothing for what is no blow.
+pub(super) fn hit_stop_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<f32> {
+    blow_arc(ability)
+        .filter(|(arc, _)| arc.hit_stop > 0)
+        .map(|(arc, _)| arc.hit_stop as f32 * dt)
+}
+
+/// The own blow under way, tested by this client as the zone will test it (FEEL.md 3.6;
+/// `Zone::resolve_swings`): on each of its active ticks, the predicted eye and facing against
+/// the bodies as the zone will have them on that tick: where they stood at the tick the frame
+/// that began it said it was looking at (its `view_tick`), as the zone clamps that rewind when
+/// the frame comes (`Zone::queue_input`: `MAX_REWIND_TICKS` behind the tick it comes on) and
+/// as far back as its history still reaches then (`HISTORY_TICKS`: a long wind-up's).
+#[derive(Clone, Debug)]
+pub(super) struct OwnBlow {
+    /// The kit's ability and the step that swings, the client tick it was pressed on and the
+    /// client ticks it is active on.
+    pub(super) ability: u8,
+    pub(super) step: u8,
+    pub(super) pressed: u32,
+    pub(super) from: u32,
+    pub(super) until: u32,
+    /// The zone's tick the bodies are rewound to, and the zone's tick the press will run on
+    /// (`None` before the zone has said which of the frames it has run).
+    pub(super) view: u32,
+    pub(super) runs: Option<u32>,
+    /// The tick the test found a body on, and the body.
+    pub(super) contact: Option<(u32, u32)>,
+    /// Its striker's hold and the camera's nod made on its word (once a blow: a cleave's
+    /// three words nod once).
+    pub(super) felt: bool,
+}
+
+impl OwnBlow {
+    /// The zone's tick the bodies are rewound to on the client's active tick `tick`.
+    fn rewound(&self, tick: u32) -> u32 {
+        let Some(runs) = self.runs else {
+            return self.view;
+        };
+        let at = runs.wrapping_add(tick.wrapping_sub(self.pressed));
+        let kept = at.wrapping_sub(gm_core::sim::HISTORY_TICKS as u32 - 1);
+        if gm_core::sim::tick_delta(kept, self.view) > 0 {
+            kept
+        } else {
+            self.view
+        }
+    }
+}
+
+/// The bodies a blow of the own hand could land on as they stood at `view` (the zone's
+/// rewind, `History::body_at`): every other living body, as the zone's capsule of it (a
+/// boss's as large as it is drawn, `size`), but those nothing hurts (`unhurt`: the town's
+/// people).
+pub(super) fn blow_bodies(
+    c: &ClientState,
+    view: u32,
+    unhurt: impl Fn(u32) -> bool,
+    size: impl Fn(u32) -> f32,
+) -> Vec<(u32, gm_core::geom::Capsule)> {
+    c.others_at(view as f64)
+        .into_iter()
+        .filter(|e| e.kind == EntityKind::Player && e.alive() && e.id != c.my_id)
+        .filter(|e| !unhurt(e.id))
+        .filter_map(|e| match e.spawn {
+            SpawnInfo::Player { frame, .. } => Some((
+                e.id,
+                crate::rpg::Body {
+                    id: e.id,
+                    origin: e.pos,
+                    frame: crate::rpg::frame_of(frame),
+                    crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
+                    enemy: true,
+                }
+                .capsule()
+                .scaled(size(e.id)),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether nothing hurts a body: one of the town's people (`CreatureDef::npc`, whom the zone
+/// keeps `unhurt`).
+fn unhurt_of(kinds: &HashMap<u32, BodyKind>, pack: Option<&ContentPack>, id: u32) -> bool {
+    match (kinds.get(&id), pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => {
+            pack.creatures.get(*def as usize).is_some_and(|d| d.npc)
+        }
+        _ => false,
+    }
+}
+
+/// The own blow, a tick of the prediction after it ran (FEEL.md 3.6): a swing begun on it is
+/// kept with the tick its frame went out looking at (`view`) and the zone's tick it will
+/// come on and run on, from the newest snapshot (the zone's tick and the last of the own
+/// frames it had run: one frame a tick after it, the one before it waiting); on each of its
+/// active ticks, while its script still runs, the predicted eye and facing are tested as
+/// `Zone::resolve_swings` tests them, the wall between them too, against the bodies where the
+/// zone will have them (`OwnBlow`; `bodies` gives them at a tick). The body found on this
+/// tick, the first time one is.
+pub(super) fn own_test(
+    c: &ClientState,
+    view: u32,
+    world: &dyn CollisionWorld,
+    blow: &mut Option<OwnBlow>,
+    bodies: impl FnOnce(u32) -> Vec<(u32, gm_core::geom::Capsule)>,
+) -> Option<u32> {
+    let begun = c.actions.iter().find_map(|a| match *a {
+        gm_core::sim::Action::Swing {
+            ability,
+            step,
+            active_from,
+            active_until,
+        } => Some((ability, step, active_from, active_until)),
+        _ => None,
+    });
+    if let Some((ability, step, from, until)) = begun {
+        let newest = c
+            .snapshots()
+            .back()
+            .filter(|s| s.last_input_tick != 0 && view != 0);
+        let runs = newest.map(|s| {
+            s.server_tick
+                .wrapping_add(c.tick.wrapping_sub(s.last_input_tick))
+        });
+        // The zone clamps the rewind on the tick the frame comes on, the one before it runs.
+        let comes = runs.map(|r| r.wrapping_sub(1));
+        let floor = comes.map(|t| t.wrapping_sub(gm_core::sim::MAX_REWIND_TICKS));
+        let view = match floor {
+            Some(f) if gm_core::sim::tick_delta(f, view) > 0 => f,
+            _ => view,
+        };
+        *blow = Some(OwnBlow {
+            ability,
+            step,
+            pressed: c.tick,
+            from,
+            until,
+            view,
+            runs,
+            contact: None,
+            felt: false,
+        });
+    }
+    let b = blow.as_mut()?;
+    let active = gm_core::sim::tick_delta(c.tick, b.from) >= 0
+        && gm_core::sim::tick_delta(c.tick, b.until) < 0;
+    let running = c.mover.script.is_some_and(|s| s.ability == b.ability);
+    if b.contact.is_some() || !active || !running {
+        return None;
+    }
+    let ability = c.sheet.kit.abilities.get(b.ability as usize)?;
+    let Some(gm_core::vocab::Verb::MeleeArc(arc)) =
+        ability.steps.get(b.step as usize).map(|s| &s.verb)
+    else {
+        return None;
+    };
+    let (eye, yaw) = (c.mover.eye(), c.mover.yaw);
+    let found = bodies(b.rewound(c.tick)).into_iter().find(|(_, capsule)| {
+        gm_core::sim::melee_hit_point(eye, yaw, arc, capsule)
+            .is_some_and(|point| world.trace(Hull::Point, eye, point).fraction >= 1.0)
+    })?;
+    b.contact = Some((c.tick, found.0));
+    Some(found.0)
+}
+
+/// Another body's blow a word is of: the ability its striker is drawn acting in its swing
+/// or in the recovery after it (a swing no frame drew), and whether it is drawn swinging.
+pub(super) fn blow_of<'a>(
+    by: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&'a ContentPack>,
+) -> Option<(&'a gm_core::vocab::Ability, bool)> {
+    use gm_core::sim::anim;
+    let e = others
+        .iter()
+        .find(|e| e.id == by && matches!(e.anim, anim::SWING | anim::RECOVER))?;
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| (ability, e.anim == anim::SWING))
+}
+
+/// Whether a word is the zone's about a blow on the own body (the architect's F2 of
+/// 2026-12-24): a hit of another's hand on it, or its parry of another's blow. It is felt as
+/// it comes (`own_struck_of`), not on the striker's drawn strike: the own stagger, the bar
+/// and the knock-back come with the snapshot already.
+pub(super) fn about_own(w: &crate::fx::Word, me: u32) -> bool {
+    match w.said {
+        crate::fx::Said::Hit { on, .. } => on == me && w.by != me,
+        crate::fx::Said::Parried => true,
+        crate::fx::Said::Healed { .. } => false,
+    }
+}
+
+/// The blow a striker's newest record names: the ability it acts, when its script begins
+/// with a blow (it winds up, swings or recovers as the word of its blow comes).
+fn newest_blow<'a>(
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&'a ContentPack>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    striker
+        .filter(|e| gm_core::sim::anim::acts(e.anim))
+        .and_then(|e| (e.acting as usize).checked_sub(1))
+        .and_then(|i| pack?.abilities.get(i))
+        .map(|d| &d.ability)
+        .filter(|a| blow_arc(a).is_some())
+}
+
+/// Whether a word of a hit is a lasting harm's pulse as this client can tell it (FEEL.md 3.6;
+/// the reviewer's interim rule, RA2 P1, decided 2026-12-25, until the wire carries a hit's
+/// kind): stamped on one of the zone's pulse ticks (`DOT_PULSES_PER_S` a second, on its whole
+/// seconds), or on the tick before one (a pulse's word comes just before its tick's snapshot
+/// and is stamped with the one before), about a body that carries Bleed or Burn (`status`,
+/// its bits). Such a word is felt by nobody: it holds no pose, makes no flinch and jolts no
+/// camera. It costs a blow that lands on such a tick on such a body its hold and its flinch.
+pub(super) fn a_pulse(w: &crate::fx::Word, status: u32, rate: TickRate) -> bool {
+    use gm_core::vocab::Status;
+    if !matches!(w.said, crate::fx::Said::Hit { .. }) {
+        return false;
+    }
+    let every = (rate.hz() / gm_core::matrix::DOT_PULSES_PER_S).max(1);
+    let harmed = [Status::Bleed, Status::Burn]
+        .iter()
+        .any(|s| status & (1 << s.index()) != 0);
+    harmed
+        && [w.stamp, w.stamp.wrapping_add(1)]
+            .iter()
+            .any(|t| t % every == 0)
+}
+
+/// The status bits of the body a word of a hit is about, as `others` draw it (0 for one not
+/// among them).
+fn struck_status(w: &crate::fx::Word, others: &[gm_net::client::RenderEntity]) -> u32 {
+    match w.said {
+        crate::fx::Said::Hit { on, .. } => {
+            others.iter().find(|e| e.id == on).map_or(0, |e| e.status)
+        }
+        _ => 0,
+    }
+}
+
+/// The camera's jolt for a blow taken (FEEL.md 3.6, SOLDIER-KIT.md 2.5), as its word comes:
+/// a heavy blow's up and away from the side it came from (`striker_at` against the view
+/// facing `view_yaw` from `me_at`), a shove's small one up; none for a light blow, a blow a
+/// guard took part of, a word of no blow, or a pulse's (`a_pulse`, by the own body's
+/// statuses, `own_status`).
+pub(super) fn jolt_taken(
+    w: &crate::fx::Word,
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&ContentPack>,
+    (me_at, view_yaw): (Vec3, f32),
+    rate: TickRate,
+    own_status: u32,
+) -> Option<(f32, f32, f32)> {
+    if a_pulse(w, own_status, rate) {
+        return None;
+    }
+    let crate::fx::Said::Hit {
+        amount, absorbed, ..
+    } = w.said
+    else {
+        return None;
+    };
+    let blow = newest_blow(striker, pack).filter(|_| amount > 0 && absorbed == 0)?;
+    let weight = weight_of(blow, rate.dt());
+    if weight.heavy {
+        let from = Vec3::from(gm_net::quant::dequantize_pos3(striker?.pos));
+        let (_, right) = gm_core::movement::yaw_vectors(view_yaw);
+        let on_right = (from - me_at).dot(right) > 0.0;
+        let (yaw, pitch, third) = JOLT_TAKEN;
+        Some((if on_right { yaw } else { -yaw }, pitch, third))
+    } else {
+        weight.shove.then_some(JOLT_SHOVED)
+    }
+}
+
+/// What a word about a blow on the own body does to the own body as it comes (F2; FEEL.md
+/// 3.6): how long its pose and the view model are held, and whether it flinches and how hard
+/// (`flinch_of`'s rule). The blow is the striker's as its newest record says (`striker`: it
+/// winds up still, or swings, as the word comes); `me_at` where the own body stands and the
+/// way it faces; the parry holds the parrier `PARRY_HOLD_MS`. Nothing for a pulse's word
+/// (`a_pulse`, by the own body's statuses, `own_status`).
+pub(super) fn own_struck_of(
+    w: &crate::fx::Word,
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&ContentPack>,
+    me_at: (Vec3, f32),
+    rate: TickRate,
+    own_status: u32,
+) -> (Option<f32>, Option<bool>) {
+    if a_pulse(w, own_status, rate) {
+        return (None, None);
+    }
+    let dt = rate.dt();
+    let blow = newest_blow(striker, pack);
+    match w.said {
+        crate::fx::Said::Hit {
+            amount, absorbed, ..
+        } if amount > 0 && absorbed == 0 => {
+            let Some(blow) = blow else {
+                return (None, None);
+            };
+            let weight = weight_of(blow, dt);
+            let front = striker.is_some_and(|e| {
+                let from = Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+                let to = (from - me_at.0).truncate().normalize_or_zero();
+                let (facing, _) = gm_core::movement::yaw_vectors(me_at.1);
+                to.dot(facing.truncate()) >= 0.0
+            });
+            (
+                hit_stop_of(blow, dt),
+                Some((weight.heavy || weight.shove) && front),
+            )
+        }
+        crate::fx::Said::Parried => (Some(rate.ms_to_ticks(PARRY_HOLD_MS) as f32 * dt), None),
+        _ => (None, None),
+    }
+}
+
+/// Whom a word of a hit makes flinch once it is shown (FEEL.md 3.6), by the avatars' keys,
+/// and whether hard: the body a blow took health from, unless a guard took part of it (its
+/// shield jolts instead, SOLDIER-KIT.md 2.6) or it was the death blow; hard under a heavy
+/// blow or a shove that came from in front of it (its striker within 90 degrees of its
+/// facing: thrown back toward a striker behind it, it would read wrong), light otherwise. A
+/// blow's word alone: a bolt's, an area's and a pulse's make none (their striker is drawn in
+/// no blow). `own`: the own blow a word of the own hand is of; `me_at`: where the own body is
+/// drawn and the way it faces.
+pub(super) fn flinch_of(
+    w: &crate::fx::Word,
+    me: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&ContentPack>,
+    own: Option<&gm_core::vocab::Ability>,
+    me_at: (Vec3, f32),
+    rate: TickRate,
+) -> Option<(u32, bool)> {
+    let crate::fx::Said::Hit {
+        on,
+        amount,
+        absorbed,
+        killed,
+        ..
+    } = w.said
+    else {
+        return None;
+    };
+    if amount == 0 || absorbed > 0 || killed || a_pulse(w, struck_status(w, others), rate) {
+        return None;
+    }
+    let blow = if w.by == me {
+        own?
+    } else {
+        blow_of(w.by, others, pack)?.0
+    };
+    let weight = weight_of(blow, rate.dt());
+    let at = |id: u32| {
+        if id == me {
+            Some(me_at)
+        } else {
+            others.iter().find(|e| e.id == id).map(|e| (e.pos, e.yaw))
+        }
+    };
+    let front = match (at(on), at(w.by)) {
+        (Some((pos, yaw)), Some((from, _))) => {
+            let to = (from - pos).truncate().normalize_or_zero();
+            let (facing, _) = gm_core::movement::yaw_vectors(yaw);
+            to.dot(facing.truncate()) >= 0.0
+        }
+        _ => false,
+    };
+    let key = if on == me { OWN } else { on };
+    Some((key, (weight.heavy || weight.shove) && front))
+}
+
+/// Whose poses a word of the zone's holds once it is shown (FEEL.md 3.6), and for how long,
+/// by the keys of the avatars' tracks (`OWN` for the own body): a hit's striker when it is
+/// another body drawn in its swing, for its blow's `hit_stop` (a hold never reaches into a
+/// recovery; the own striker is held by its own test, `OWN_HOLD_ON_TEST`, else a heavy own
+/// blow is held here); the body struck, as long, unless a guard took part of the blow; a
+/// parry of the own body's, the parrier and the striker it turned, for `PARRY_HOLD_MS`.
+/// `own`: the own blow a word of the own hand is of, when one struck lately
+/// (`OWN_WORD_SECS`); `rate` the zone's.
+pub(super) fn held_by(
+    w: &crate::fx::Word,
+    me: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&ContentPack>,
+    own: Option<&gm_core::vocab::Ability>,
+    rate: TickRate,
+) -> Vec<(u32, f32)> {
+    let dt = rate.dt();
+    let key = |id: u32| if id == me { OWN } else { id };
+    let mut held = Vec::new();
+    // A pulse's word holds nobody (`a_pulse`).
+    if a_pulse(w, struck_status(w, others), rate) {
+        return held;
+    }
+    match w.said {
+        crate::fx::Said::Hit {
+            on,
+            amount,
+            absorbed,
+            ..
+        } => {
+            let (blow, swinging) = if w.by == me {
+                (own, false)
+            } else {
+                blow_of(w.by, others, pack).map_or((None, false), |(b, s)| (Some(b), s))
+            };
+            let Some(span) = blow.and_then(|b| hit_stop_of(b, dt)) else {
+                return held;
+            };
+            let heavy = blow.is_some_and(|b| weight_of(b, dt).heavy);
+            if swinging || (w.by == me && !OWN_HOLD_ON_TEST && heavy) {
+                held.push((key(w.by), span));
+            }
+            if amount > 0 && absorbed == 0 {
+                held.push((key(on), span));
+            }
+        }
+        crate::fx::Said::Parried => {
+            let span = rate.ms_to_ticks(PARRY_HOLD_MS) as f32 * dt;
+            held.push((OWN, span));
+            held.push((key(w.by), span));
+        }
+        crate::fx::Said::Healed { .. } => {}
+    }
+    held
 }
 
 impl Online {
@@ -110,16 +693,60 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
     Some((ability, elapsed))
 }
 
+/// The slot a tick's input newly presses, as the mover reads it (`gm_core::sim::mover`'s
+/// own order: an action key, the primary in hand, the secondary, the four actives), for a
+/// press the prediction refused: a key held from the tick before is no new press.
+fn pressed_slot(
+    kit: &gm_core::build::Kit,
+    m: &gm_core::sim::Mover,
+    input: &gm_core::sim::Input,
+    keys_before: u16,
+    key_before: u8,
+) -> Option<u8> {
+    use gm_core::sim::buttons;
+    let pressed = input.buttons & !keys_before;
+    if input.ability > 0 && (input.ability as usize) <= kit.actives.len() {
+        return kit.actives[input.ability as usize - 1].filter(|_| input.ability != key_before);
+    }
+    if pressed & buttons::PRIMARY != 0 {
+        return m.in_hand(kit);
+    }
+    if pressed & buttons::SECONDARY != 0 && kit.mode != gm_core::vocab::Mode::Fps {
+        return kit.secondary;
+    }
+    let actives = [
+        buttons::ABILITY1,
+        buttons::ABILITY2,
+        buttons::ABILITY3,
+        buttons::ABILITY4,
+    ];
+    let i = actives.iter().position(|b| pressed & b != 0)?;
+    kit.actives[i]
+}
+
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
 /// except that its own script is shown from the prediction, a round trip sooner, at the
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
 fn own_anim_of(c: &ClientState) -> u8 {
     use gm_core::sim::anim;
+    use gm_core::vocab::Verb;
     let said = c.own_anim;
+    // A blow or a cast the prediction runs once its dash, guard or parry is over is drawn
+    // before the zone's word of that, which is a round trip old: else a blow pressed as a
+    // dash ends is heard at its strike and drawn late or never (FEEL.md 9; review RA1, F6).
+    // (A dash's or a guard's own script is the zone's word's: it is not drawn over it.)
+    let over = c.mover.dash.is_none() && c.mover.guard == gm_core::sim::GuardState::None;
+    let runs = own_script_of(c).is_some_and(|(a, _)| {
+        !matches!(
+            a.steps.first().map(|s| &s.verb),
+            Some(Verb::MoveSelf(_) | Verb::Guard(_)) | None
+        )
+    });
+    let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
     if !c.synced() {
         anim::IDLE
     } else if !c.own_alive
-        || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
+        || !(anim::acts(said) || drawn_over || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
     {
         // Dead, staggered, commanding, dashing, guarding: the zone's word.
         said
@@ -142,7 +769,15 @@ fn own_anim_of(c: &ClientState) -> u8 {
 /// What the zone says of the own bolts, told to the ones drawn from the hand (LOOK.md
 /// 13.8): each zone's bolt of an own shot, the first place it was seen at, and, once it is
 /// gone, the last and how much of its way was unseen after it. `dt`: a tick's seconds.
-fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
+/// `in_sight`: whether a place is in what the own eye sees (its leaf's PVS): the zone sends
+/// a bolt only while it is (`gm-server`'s session, by the eye's PVS), so one whose way on left it went out of
+/// sight, and met nothing to be heard (FEEL.md 9: review RA1, F3).
+fn heard_own_bolts(
+    c: &ClientState,
+    effects: &mut crate::fx::Effects,
+    dt: f32,
+    in_sight: &dyn Fn(Vec3) -> bool,
+) {
     let place =
         |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
     for (&id, track) in c.tracks() {
@@ -165,6 +800,14 @@ fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
             let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
             (place(last), more as f32 * dt)
         });
+        // Its way on from its last sample, out of the eye's sight: gone from sight, not met.
+        let before = track
+            .samples
+            .iter()
+            .rev()
+            .nth(1)
+            .map_or(place(last), |(_, e)| place(e));
+        let gone = gone.filter(|(last, _)| in_sight(*last + (*last - before)));
         effects.heard(input_tick, id, place(first), gone);
     }
 }
@@ -225,9 +868,59 @@ fn show_hit(
     let known = others.iter().any(|e| e.id == on && e.health.is_some());
     (heard && known).then_some(Struck::Body {
         id: on,
+        by: w.by,
         at,
         tick: w.stamp,
     })
+}
+
+/// What a frame knows of a blow to come from the body `id`, drawn in the stance `drawn`
+/// at the whole render tick `t` (FEEL.md 3.5, `Told::due`): by the samples of its track the
+/// render tick has not reached, in their order. A strike is still to be drawn when one of
+/// them turns the body to the swing or ends its wind-up (FEEL.md 3.2); else it winds up
+/// when the last stance known of it is the wind-up. A body not in the frame holds nothing.
+fn coming_of(c: &ClientState, id: u32, drawn: Option<u8>, t: u32) -> crate::fx::Coming {
+    use crate::fx::Coming;
+    use gm_core::sim::anim::{SWING, WINDUP};
+    let (Some(mut was), Some(track)) = (drawn, c.tracks().get(&id)) else {
+        return Coming::Nothing;
+    };
+    for (_, e) in track.samples.iter().filter(|(tick, _)| *tick > t) {
+        if (e.anim == SWING && was != SWING) || (was == WINDUP && e.anim != WINDUP) {
+            return Coming::Strike;
+        }
+        was = e.anim;
+    }
+    if was == WINDUP {
+        Coming::WindUp
+    } else {
+        Coming::Nothing
+    }
+}
+
+/// The combo counter (MODES.md 4.6) as a word of the zone's is shown (FEEL.md 3.5, `App::told`):
+/// a blow of the own hand on another body counts, and one within `COMBO_SECS` of the one
+/// before goes on with the chain. The counter is a form the word takes, so it is shown when
+/// the picture reaches the word, with the spark and the number; until 2026-12-24 (AP5) it was
+/// counted as the word came, and a bolt's "2 hits" was drawn while the bolt was in the air.
+fn combo_counted(
+    combo: (u32, Option<Instant>),
+    w: &crate::fx::Word,
+    me: u32,
+    now: Instant,
+) -> (u32, Option<Instant>) {
+    let crate::fx::Said::Hit { on, .. } = w.said else {
+        return combo;
+    };
+    if w.by != me || on == me {
+        return combo;
+    }
+    match combo {
+        (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
+            (n + 1, Some(now))
+        }
+        _ => (1, Some(now)),
+    }
 }
 
 /// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
@@ -261,9 +954,12 @@ pub(super) fn online(
         team: 0,
         build_name: String::new(),
         accumulator: 0.0,
+        own_script: None,
+        own_ability_key: 0,
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
+        shown: Default::default(),
         rate: TickRate::COMBAT,
         names: HashMap::new(),
         bodies: HashMap::new(),
@@ -273,7 +969,12 @@ pub(super) fn online(
         squad: Vec::new(),
         social: Social::default(),
         stalls: Vec::new(),
+        stall_opened: false,
         hud: HudState::default(),
+        own_blow: None,
+        view_hold: Default::default(),
+        impulse: Impulse::default(),
+        was_down: false,
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
@@ -283,7 +984,6 @@ pub(super) fn online(
         told: Default::default(),
         heals: Vec::new(),
         map_hash,
-        respec_note: String::new(),
         build_link: Default::default(),
         kit_note: None,
         bar: vec![None; gm_core::sim::BAR_CELLS],
@@ -312,10 +1012,14 @@ struct Predicted {
     /// The client tick of each.
     own_ticks: Vec<u32>,
     own_travel: f32,
+    /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
+    own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
     rpg: bool,
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
+    /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
+    own_contact: Option<u32>,
 }
 
 /// Where the frame is seen from (`App::seen`): the own hull's drawn origin, the eye over
@@ -324,7 +1028,12 @@ struct Seen {
     centre: Vec3,
     eye: Vec3,
     camera: Vec3,
-    t: f32,
+    /// The render tick, and the whole one it has reached: a sample's state takes effect at
+    /// its own tick, for the picture and for the sound alike. Each in a type that holds it
+    /// however long the zone has been up (FEEL.md 3.1): a single holds every whole tick
+    /// only to 2^24, three days of a combat zone.
+    at: f64,
+    t: u32,
     others: Vec<gm_net::client::RenderEntity>,
     my_team: u8,
     viewport: Viewport,
@@ -350,6 +1059,7 @@ impl App {
         self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
+        self.clear_moments();
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -392,6 +1102,7 @@ impl App {
         } else {
             true
         };
+        // What cannot be entered: why, for the log, and what a player reads of it.
         let entered = if reachable {
             self.opts.name = name.clone();
             let entry = Entry {
@@ -405,9 +1116,12 @@ impl App {
                 .pending_map
                 .as_ref()
                 .map_or(self.world.map_hash, |m| m.1);
-            online(&self.opts, &self.sim, loaded, entry).map_err(|e| e.to_string())
+            online(&self.opts, &self.sim, loaded, entry)
+                .map_err(|e| (e.to_string(), w(W::UiLoginErrorServerTrouble).to_string()))
         } else {
-            Err(format!("zone {} has no web listener", ticket.zone))
+            let place = [("place", crate::words::place(&ticket.zone).0.into())];
+            let told = say(W::SaidTravelNoBrowserText, &place);
+            Err((format!("zone {} has no web listener", ticket.zone), told))
         };
         match entered {
             Ok(online) => {
@@ -418,16 +1132,20 @@ impl App {
                     self.settings.character = name;
                 }
             }
-            Err(why) if self.returns_to_screens() => {
+            Err((why, told)) if self.returns_to_screens() => {
+                log::warn!("{why}");
                 if let Some(front) = &mut self.screens.front {
-                    front.back_to_characters(&why);
+                    front.back_to_characters(&told);
                 }
             }
-            Err(why) => self.fail(event_loop, &why),
+            Err((why, told)) => self.give_up(event_loop, &why, &told),
         }
     }
 
-    /// F1–F4 ask the zone for the preset builds, applied at the next respawn.
+    /// The keys that ask the zone for something and open no window: a report (`F9`), a stall
+    /// (`B`, `N`), and a developer's two (`T`, and `F1` to `F4` for the pack's builds, which
+    /// only a team's arena grants). What the zone answers is a toast (`on_report_result`,
+    /// `on_stall_result`, `on_respec_result`); what was asked is in the log.
     pub(super) fn respec_hotkeys(&mut self) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -447,12 +1165,12 @@ impl App {
             if timed {
                 self.opts.travel_after = 0.0;
             }
-            o.net.send_control(FromClient::Travel(target.clone()));
-            o.respec_note = format!("travel to {target} requested");
-            log::info!("{}", o.respec_note);
+            log::info!("travel to {target} requested");
+            o.net.send_control(FromClient::Travel(target));
         }
         // F9 reports the player nearest the crosshair (ANTICHEAT.md 5): the zone keeps the
         // last half minute and the next ten seconds for a moderator.
+        let mut nobody = false;
         if self.input.take(style, keys::Action::Report)
             && let Some(c) = &o.client
         {
@@ -468,33 +1186,31 @@ impl App {
                 .filter(|(_, facing)| *facing > 0.94)
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             match aimed {
-                Some((target, _)) => {
-                    o.net.send_control(FromClient::Report {
-                        target,
-                        reason: gm_net::control::ReportReason::Other,
-                    });
-                    o.respec_note = "report sent".into();
-                }
-                None => o.respec_note = "look at the player to report, then F9".into(),
+                Some((target, _)) => o.net.send_control(FromClient::Report {
+                    target,
+                    reason: gm_net::control::ReportReason::Other,
+                }),
+                None => nobody = true,
             }
         }
         // B opens a stall on the market tile underfoot, N closes the own stall.
         if self.input.take(style, keys::Action::StallOpen) {
             o.net.send_control(FromClient::StallOpen);
-            o.respec_note = "stall requested".into();
         }
         if self.input.take(style, keys::Action::StallClose) {
             o.net.send_control(FromClient::StallClose);
-            o.respec_note = "closing the stall".into();
         }
         for i in 0..4 {
             if self.input.take(style, keys::Action::Preset(i as u8 + 1))
                 && let Some(b) = pack.builds.get(i)
             {
+                log::info!("respec {} requested", b.name);
                 o.net
                     .send_control(FromClient::Respec(BuildChoice::Preset(b.name.clone())));
-                o.respec_note = format!("respec {} requested", b.name);
             }
+        }
+        if nobody {
+            self.refused(w(W::SaidReportLookText));
         }
     }
 
@@ -509,6 +1225,10 @@ impl App {
         self.respec_hotkeys();
         self.viewport_of_mode();
         let o = self.online.as_mut()?;
+        // The camera's jolts of the frames before return; one made in this frame (a word as
+        // it comes, a word shown, the own contact) is whole in this frame's camera, which
+        // `own_view` turns at the frame's end (FEEL.md 3.6).
+        o.impulse.step(frame_dt);
         o.backlog.extend(o.net.poll());
         #[cfg(target_arch = "wasm32")]
         if let Err(cut) = self.await_zone_map(event_loop) {
@@ -531,6 +1251,7 @@ impl App {
         // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
         self.own_bolts(predicted.dt);
         self.told(&seen);
+        self.own_held(&predicted);
         self.script_target(&predicted, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
@@ -540,7 +1261,89 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
+        self.at_the_door();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.script_seen(&seen, own_anim);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
+    }
+
+    /// What a UI script reads of this frame (CLIENT.md 9.1, `script::stage::Game`): the
+    /// ticks it was drawn at, the own body's drawn stance and statuses, every other body
+    /// drawn (its stance at the render tick, its statuses, how far), the one in front (the
+    /// target chosen, else the nearest within 30 degrees of the view and 2,000 units), and
+    /// the own bolts in the air.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn script_seen(&mut self, seen: &Seen, own_anim: u8) {
+        use crate::script::stage::Body as Drawn;
+        // Only a script reads it (its lines, and the table beside its bursts): without one
+        // no frame pays for the bodies' names and their order.
+        if self.screens.ui_script.is_none() {
+            return;
+        }
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else {
+            return;
+        };
+        let mut others: Vec<Drawn> = seen
+            .others
+            .iter()
+            .filter(|e| e.kind == EntityKind::Player)
+            .map(|e| Drawn {
+                id: e.id,
+                name: name_of(o, e.id),
+                stance: e.anim,
+                statuses: e.status,
+                distance: (e.pos - seen.centre).length(),
+            })
+            .collect();
+        others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        let ahead = gm_core::sim::view_dir(self.sim.yaw, 0.0);
+        let chosen = self
+            .rpg
+            .target
+            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let front = chosen.or_else(|| {
+            seen.others
+                .iter()
+                .filter(|e| e.kind == EntityKind::Player && e.alive())
+                .filter(|e| {
+                    let to = (e.pos - seen.centre).truncate();
+                    to.length() <= 2000.0
+                        && to
+                            .normalize_or_zero()
+                            .dot(ahead.truncate().normalize_or_zero())
+                            >= 30f32.to_radians().cos()
+                })
+                .min_by(|a, b| {
+                    (a.pos - seen.centre)
+                        .length_squared()
+                        .total_cmp(&(b.pos - seen.centre).length_squared())
+                })
+                .map(|e| e.id)
+        });
+        self.scene.script_seen = crate::script::stage::Game {
+            // The tick the bodies were drawn at, with its part of a tick: where between two
+            // samples the frame was drawn (CLIENT.md 9.1; review RA1, R3).
+            render_tick: Some(seen.at),
+            predicted_tick: Some(c.tick),
+            own: Some(Drawn {
+                id: c.my_id,
+                name: name_of(o, c.my_id),
+                stance: own_anim,
+                statuses: c.mover.statuses.mask(),
+                distance: 0.0,
+            }),
+            others,
+            front,
+            bolts: self.scene.effects.bolts_drawn() as u32,
+            reads: self.scene.script_seen.reads,
+            window: self
+                .active
+                .as_ref()
+                .map_or((0, 0), |a| (a.config.width, a.config.height)),
+        };
     }
 
     /// Whether the own body stands in the zone being played: its first snapshot is here and
@@ -568,7 +1371,7 @@ impl App {
         o.prev_origin = c.mover.mv.origin;
         o.curr_origin = c.mover.mv.origin;
         (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
-        self.view.facings.insert(OWN, yaw);
+        self.view.facings.insert(OWN, Facing::placed(yaw));
         log::info!("placed facing {yaw:.0}");
     }
 
@@ -600,7 +1403,6 @@ impl App {
     /// `Welcome` waits, except snapshots, which would be stale by then anyway.
     #[cfg(target_arch = "wasm32")]
     fn await_zone_map(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Cut> {
-        let returns = self.returns_to_screens();
         let Some(o) = self.online.as_mut() else {
             return Ok(());
         };
@@ -608,20 +1410,15 @@ impl App {
             return Ok(());
         };
         // The zone hung up meanwhile: say so now, not after a map nobody needs.
-        if let Some(NetEvent::Disconnected(reason)) = o
-            .backlog
-            .iter()
-            .find(|e| matches!(e, NetEvent::Disconnected(_)))
-        {
-            let why = format!("disconnected: {reason}");
-            if returns {
-                self.session.zone_ended = Some(why);
-                return Err(Cut::Here);
-            }
-            self.fail(event_loop, &why);
-            return Err(Cut::End);
+        let ended = o.backlog.iter().find_map(|e| match e {
+            NetEvent::Disconnected(ended) => Some(ended.clone()),
+            _ => None,
+        });
+        if let Some(ended) = ended {
+            return Err(self.zone_gone(&ended, event_loop));
         }
-        match self.web.pending_fetch.borrow_mut().take() {
+        let fetched = self.web.pending_fetch.borrow_mut().take();
+        match fetched {
             None => {
                 o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
                 Err(Cut::Here)
@@ -636,26 +1433,20 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
-                let why = match result {
-                    Err(e) => e,
-                    Ok(_) => "this site's copy of the zone's map is another build".into(),
+                let (why, told) = match result {
+                    Err(e) => (e, W::UiWebDownloadFailed),
+                    Ok(_) => (
+                        "this site's copy of the zone's map is another build".into(),
+                        crate::front::OLD_COPY,
+                    ),
                 };
-                log::error!("{why}");
-                if returns {
-                    self.session.zone_ended = Some(why);
-                    return Err(Cut::Here);
-                }
-                crate::web::tell_page("error", &why);
-                self.clock.exit_requested = true;
-                event_loop.exit();
-                Err(Cut::End)
+                Err(self.zone_over(&why, w(told), event_loop))
             }
         }
     }
 
     /// Everything the zone sent since the last frame, in order.
     fn zone_events(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Cut> {
-        let returns = self.returns_to_screens();
         while let Some(ev) = self.online.as_mut().and_then(|o| o.backlog.pop_front()) {
             match ev {
                 NetEvent::Welcome {
@@ -663,25 +1454,41 @@ impl App {
                     hz,
                     map,
                     map_hash,
-                } => self.on_welcome(entity, hz, map, map_hash, returns, event_loop)?,
+                } => self.on_welcome(entity, hz, map, map_hash, event_loop)?,
                 NetEvent::Snapshot(bytes) => self.on_snapshot(&bytes),
                 NetEvent::Control(msg) => self.on_zone_message(msg),
-                NetEvent::Disconnected(reason) => {
-                    if returns {
-                        log::info!("disconnected: {reason}");
-                        self.session.zone_ended = Some(reason);
-                        return Err(Cut::Here);
-                    }
-                    log::error!("disconnected: {reason}");
-                    #[cfg(target_arch = "wasm32")]
-                    crate::web::tell_page("error", &format!("disconnected: {reason}"));
-                    self.clock.exit_requested = true;
-                    event_loop.exit();
-                    return Err(Cut::End);
-                }
+                NetEvent::Disconnected(ended) => return Err(self.zone_gone(&ended, event_loop)),
             }
         }
         Ok(())
+    }
+
+    /// The connection to the zone ended by itself, or the zone ended it.
+    fn zone_gone(&mut self, ended: &Ended, event_loop: &ActiveEventLoop) -> Cut {
+        let entered = self.online.as_ref().is_some_and(|o| o.welcome.is_some());
+        let why = format!("the zone's connection ended: {}", ended.why());
+        // (A page started straight into a zone has no characters to go back to, and says
+        // its own sentence of a line that was lost.)
+        let told = match ended {
+            Ended::Lost(_) if cfg!(target_arch = "wasm32") && !self.returns_to_screens() => {
+                w(W::UiWebDisconnected)
+            }
+            ended => ended.told(entered),
+        };
+        self.zone_over(&why, told, event_loop)
+    }
+
+    /// The zone cannot be played, or not any more: `why` is the log's, `told` a player's.
+    /// Whoever sits here is taken back to the characters and reads it there; a run nobody
+    /// sits at ends (in a browser, the page says it).
+    fn zone_over(&mut self, why: &str, told: &str, event_loop: &ActiveEventLoop) -> Cut {
+        if self.returns_to_screens() {
+            log::info!("{why}");
+            self.session.zone_ended = Some(told.to_string());
+            return Cut::Here;
+        }
+        self.give_up(event_loop, why, told);
+        Cut::End
     }
 
     /// The zone took the character: its tick rate, its map (loaded or fetched when it is
@@ -692,7 +1499,6 @@ impl App {
         hz: u16,
         map: String,
         map_hash: u64,
-        returns: bool,
         event_loop: &ActiveEventLoop,
     ) -> Result<(), Cut> {
         let Some(o) = self.online.as_mut() else {
@@ -700,6 +1506,10 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
+        o.hud.order = OrderState {
+            map: map.clone(),
+            ..OrderState::default()
+        };
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
         // loaded says its own air now; another map says it as it is switched to
@@ -717,12 +1527,7 @@ impl App {
         // The name becomes a file name or a URL: a zone does not choose paths.
         if !valid_map_name(&map) {
             let why = format!("the zone named a map this client will not load: {map:?}");
-            if returns {
-                self.session.zone_ended = Some(why);
-                return Err(Cut::Here);
-            }
-            self.fail(event_loop, &why);
-            return Err(Cut::End);
+            return Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop));
         }
         if map_hash == o.map_hash {
             return Ok(());
@@ -743,19 +1548,12 @@ impl App {
                     Ok(())
                 }
                 None => {
-                    log::error!(
+                    let why = format!(
                         "zone runs map {map} with hash {map_hash:016x}; ours is {:016x} and {} does not match (wrong map build)",
                         o.map_hash,
                         path.display()
                     );
-                    if returns {
-                        self.session.zone_ended =
-                            Some(format!("this client does not have the zone's map ({map})"));
-                        return Err(Cut::Here);
-                    }
-                    self.clock.exit_requested = true;
-                    event_loop.exit();
-                    Err(Cut::End)
+                    Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
                 }
             }
         }
@@ -763,7 +1561,7 @@ impl App {
         {
             log::info!("zone runs map {map}; fetching it");
             crate::marks::mark("welcome");
-            crate::web::tell_page("status", "loading the zone's map");
+            crate::web::tell_page("status", w(W::UiWebLoading));
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
             wasm_bindgen_futures::spawn_local(async move {
@@ -781,7 +1579,10 @@ impl App {
         };
         if let Some(c) = &mut o.client {
             match c.on_snapshot(&self.bsp, bytes) {
-                Ok(()) => o.last_snapshot = Instant::now(),
+                Ok(()) => {
+                    o.last_snapshot = Instant::now();
+                    crate::trace::came(c.snapshots().back());
+                }
                 Err(e) => log::debug!("snapshot dropped: {e}"),
             }
         }
@@ -789,6 +1590,7 @@ impl App {
 
     /// A message of the zone's on the control stream, by what it is about.
     fn on_zone_message(&mut self, msg: FromZone) {
+        self.lessons_heard(&msg);
         match msg {
             FromZone::Content {
                 pack,
@@ -816,7 +1618,7 @@ impl App {
             // else in a toast.
             FromZone::TravelRefused(reason) => {
                 if !self.travel_refused(&reason) {
-                    self.zone_noted(reason);
+                    self.refused(&reason);
                 }
             }
             FromZone::Roster(players) => self.on_roster(players),
@@ -842,11 +1644,20 @@ impl App {
                     o.squad = entries;
                 }
             }
-            FromZone::OrderRefused(why) => self.refused("order", &why),
+            FromZone::OrderRefused(why) => self.refused(&why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
-            FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
+            // The bar's cell lit, then the banner or the card's word of it.
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                self.hud_unlocked(cell);
+                self.on_unlocked(&stage, cell, ability)
+            }
             FromZone::Part(part) => self.hud_part(part),
-            FromZone::TrialResult(result) => self.stage_not_passed(&result),
+            FromZone::TrialResult(result) => self.on_trial_result(result),
+            FromZone::Returning(news) => self.on_returning(news),
             FromZone::Loot {
                 encounter,
                 items,
@@ -858,10 +1669,15 @@ impl App {
                 passed,
                 detail,
                 ..
-            } => self.on_trial(&key, name, passed, detail),
+            } => self.on_trial(&key, &name, passed, &detail),
+            FromZone::Death(death) => self.on_death(death),
+            FromZone::Rite(answer) => self.on_rite(answer),
+            FromZone::Bound { form } => self.on_bound(form),
+            FromZone::RiteLate => self.on_rite_late(),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {
+                self.on_journey_step(&journey);
                 self.on_journey(&journey);
                 self.hud_journey(journey)
             }
@@ -932,11 +1748,13 @@ impl App {
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                 {
-                    o.told.push(crate::fx::Word {
+                    let word = crate::fx::Word {
                         stamp: c.newest_tick,
                         by: other,
                         said: crate::fx::Said::Parried,
-                    });
+                    };
+                    o.told.push(word);
+                    self.own_struck(&word);
                 }
             }
             FromZone::Impact { at, normal } => {
@@ -986,18 +1804,10 @@ impl App {
         crate::words::caps(text, self.style(), platform)
     }
 
-    /// A refusal in a server's own sentence, as a toast: in the table's words where the
-    /// table has them (`goods::heard`).
-    fn refused(&mut self, id: &str, why: &str) {
-        self.toast(id, Tone::Bad, crate::goods::heard(why));
-    }
-
-    /// A refusal of the zone's: the window's note, the log, and a toast.
-    fn zone_noted(&mut self, text: String) {
-        if let Some(o) = self.online.as_mut() {
-            o.respec_note = text.clone();
-        }
-        self.refused("refused", &text);
+    /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
+    /// is counted on its line, another has a line of its own.
+    fn refused(&mut self, why: &str) {
+        self.toast(why, Tone::Bad, why);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -1047,6 +1857,7 @@ impl App {
     /// the log has it, and nothing is drawn.
     fn on_encounter(&mut self, name: String, state: EncounterState) {
         log::info!("encounter {name}: {state:?}");
+        self.fight_told(&name, state);
     }
 
     /// What a fight gave, in one line (the words table's; the trial's card will say more).
@@ -1072,31 +1883,8 @@ impl App {
                 ],
             ),
         };
+        self.fight_gave(&encounter, &text);
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
-    }
-
-    /// A trial's verdict in one sentence, until its card says the whole of it: a banner
-    /// for a pass, a toast for a role trial that was not; the ledger's own words are the
-    /// log's. (A stage not passed has said more by now: `stage_not_passed`.)
-    fn on_trial(&mut self, key: &str, name: String, passed: bool, detail: String) {
-        log::info!("trial {name}: passed {passed}: {detail}");
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        if !passed && pack.is_some_and(|p| p.stage_of(key).is_some()) {
-            return;
-        }
-        let trial = [("trial", name.as_str().into())];
-        if passed {
-            let line = say(W::TrialcardPassed, &trial);
-            self.screens
-                .notices
-                .banner(&format!("trial.{name}"), Banner::line(line, ""));
-        } else {
-            self.toast(
-                &format!("trial.{name}"),
-                Tone::Bad,
-                say(W::TrialcardFailed, &trial),
-            );
-        }
     }
 
     /// The hub revoked a model: nobody wears it from here on, and the renderer lets it
@@ -1123,25 +1911,29 @@ impl App {
             return;
         };
         log::info!("{} opened a stall", stall.owner);
+        o.stall_opened |= stall.owner == self.opts.name;
         o.stalls.retain(|s| s.id != stall.id);
         o.stalls.push(stall);
     }
 
+    /// The zone's answer to a stall opened or closed (`B`, `N`). It does not say which it
+    /// answers; a stall that was opened was told of just before (`FromZone::StallOpened`).
     fn on_stall_result(&mut self, result: Result<(), String>) {
         let Some(o) = self.online.as_mut() else {
             return;
         };
-        o.respec_note = match result {
-            Ok(()) => "stall: done".into(),
-            Err(e) => format!("stall refused: {e}"),
-        };
-        log::info!("{}", o.respec_note);
+        let opened = std::mem::take(&mut o.stall_opened);
+        match result {
+            Ok(()) if opened => self.toast("stall.open", Tone::Good, w(W::SaidStallOpenedText)),
+            Ok(()) => self.toast("stall.closed", Tone::Good, w(W::SaidStallTakenDownText)),
+            Err(why) => self.refused(&why),
+        }
     }
 
     fn on_report_result(&mut self, result: Result<(), String>) {
         match result {
             Ok(()) => self.toast("report", Tone::Good, w(W::SaidReportSentText)),
-            Err(why) => self.refused("report", &why),
+            Err(why) => self.refused(&why),
         }
     }
 
@@ -1172,7 +1964,7 @@ impl App {
             Some(c) => {
                 log::info!("content tuned: {} abilities", pack.abilities.len());
                 c.set_sheet(Sheet::wearing(own, o.worn.clone(), &pack, team));
-                o.gm_note = "tuned".into();
+                o.gm_note = w(W::UiGmRetuned).into();
             }
             None => {
                 log::info!(
@@ -1193,6 +1985,9 @@ impl App {
         }
         o.pack = Some(pack);
         o.bar_wanted = true;
+        // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
+        self.sound
+            .know(self.content.manifest.as_ref(), o.pack.as_ref());
     }
 
     /// What the zone says to its game master (GM.md).
@@ -1208,15 +2003,17 @@ impl App {
             }
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
-                    "as authored".into()
+                    w(W::UiGmAsWritten).into()
                 } else {
-                    format!("tempo x{:.2}, {} set", t.tempo, t.abilities.len())
+                    let tempo = gm_words::num::signed_pct(t.tempo);
+                    let set = t.abilities.len() as i64;
+                    count(P::UiGmChanged, set, &[("pct", tempo.as_str().into())])
                 };
                 o.tuning = t;
             }
             GmNews::Refused(why) => {
                 log::info!("gm refused: {why}");
-                o.gm_note = format!("refused: {why}");
+                o.gm_note = say(W::UiGmRefused, &[("why", why.as_str().into())]);
             }
         }
     }
@@ -1234,12 +2031,9 @@ impl App {
             if let Some(c) = &mut o.client {
                 // The zone's body kept each cooldown with its ability (MATRIX.md 25.1):
                 // so does the prediction, as when what is worn changes.
-                let was = c.sheet.kit.clone();
-                c.set_sheet(sheet);
-                c.mover.rearm(&was, &c.sheet, c.tick);
+                c.rearm(sheet);
             }
             o.build_name = name;
-            o.respec_note = format!("now {}", o.build_name);
             log::info!("build applied: {}", o.build_name);
         }
     }
@@ -1264,23 +2058,26 @@ impl App {
         }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
-            let was = c.sheet.kit.clone();
-            c.set_sheet(sheet);
-            c.mover.rearm(&was, &c.sheet, c.tick);
-            let name = |i: Option<u8>| {
-                i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
-                    .map(|a| a.name.clone())
+            // What is in the two hands, in words.
+            let hands = |c: &ClientState| {
+                let kit = &c.sheet.kit;
+                let names: Vec<&str> = [kit.primary, kit.guard]
+                    .into_iter()
+                    .filter_map(|i| Some(kit.abilities.get(i? as usize)?.name.as_str()))
+                    .collect();
+                names.join(w(W::RulesJoin))
             };
-            let hands: Vec<String> = [c.sheet.kit.primary, c.sheet.kit.guard]
-                .into_iter()
-                .filter_map(name)
-                .collect();
-            let hands = hands.join(w(W::RulesJoin));
-            log::info!("worn: {hands}");
-            let lead = w(W::UiControlsWeaponInHand);
-            self.screens
-                .notices
-                .toast_from("worn", Tone::Plain, lead, hands);
+            let before = hands(c);
+            c.rearm(sheet);
+            let now = hands(c);
+            log::info!("worn: {now}");
+            // (A stage's pass changes the kit and not the hands: its banner says it.)
+            if now != before {
+                let lead = w(W::SaidInHandNowText);
+                self.screens
+                    .notices
+                    .toast_from("worn", Tone::Plain, lead, now);
+            }
         }
     }
 
@@ -1306,9 +2103,8 @@ impl App {
         }
         let (note, tone) = match result {
             Ok(()) => (w(W::SaidBuildSavedText).to_string(), Tone::Good),
-            Err(e) => (crate::goods::heard(&e), Tone::Bad),
+            Err(e) => (e, Tone::Bad),
         };
-        o.respec_note = note.clone();
         self.toast("build", tone, note);
     }
 
@@ -1364,7 +2160,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.bought(hub, listing, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1383,7 +2179,7 @@ impl App {
             (Some(smithy), Some(hub)) => smithy.bought(hub, &material, result),
             _ => Some(match result {
                 Ok(()) => w(W::UiStallBought).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1401,7 +2197,7 @@ impl App {
             (Some(forge), Some(hub)) => forge.forged(hub, result),
             _ => Some(match result {
                 Ok(_) => w(W::UiStorageTaken).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1419,7 +2215,7 @@ impl App {
             (Some(bag), Some(hub)) => bag.worn(hub, item, result),
             _ => Some(match result {
                 Ok(()) => w(W::SaidWearDoneText).to_string(),
-                Err(e) => crate::goods::heard(&e),
+                Err(e) => e,
             }),
         };
         if let Some(text) = elsewhere {
@@ -1536,9 +2332,9 @@ impl App {
 
     /// A blow landed, the zone says, with its matchup (the zone's word on the blow: "Weak!").
     /// What the HUD keeps of it is kept now: whom the own body fights, the fight my
-    /// character's window waits out, the combo counter of the own hand's blows (MODES.md
-    /// 4.6). What is seen and heard of it waits for the picture (FEEL.md 3.5): the word is
-    /// kept with its stamp, and `told` shows it when it is due (`show_hit` says how).
+    /// character's window waits out. What is seen and heard of it waits for the picture
+    /// (FEEL.md 3.5): the word is kept with its stamp, and `told` shows it when it is due
+    /// (`show_hit` says how), the combo counter with it (`combo_counted`).
     fn on_hit(
         &mut self,
         (attacker, target): (u32, u32),
@@ -1558,11 +2354,12 @@ impl App {
         {
             o.build_link.fought(Instant::now());
         }
+        self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
-            o.told.push(crate::fx::Word {
+            let word = crate::fx::Word {
                 stamp: c.newest_tick,
                 by: attacker,
                 said: crate::fx::Said::Hit {
@@ -1573,18 +2370,70 @@ impl App {
                     matchup,
                     killed: false,
                 },
-            });
+            };
+            o.told.push(word);
+            self.own_struck(&word);
         }
-        if me != Some(attacker) || me == Some(target) {
+    }
+
+    /// A word about a blow on the own body, as it comes (F2): the own pose and the view model
+    /// held, the own body's flinch (FEEL.md 3.6).
+    fn own_struck(&mut self, w: &crate::fx::Word) {
+        let frame = self.frame_no();
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        if !about_own(w, c.my_id) {
             return;
         }
-        let now = Instant::now();
-        self.scene.combo = match self.scene.combo {
-            (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
-                (n + 1, Some(now))
+        let striker = c.tracks().get(&w.by).and_then(|t| t.samples.back());
+        let me_at = (c.mover.mv.origin, c.mover.yaw);
+        let striker = striker.map(|(_, e)| e);
+        let status = c.mover.statuses.mask();
+        let (hold, flinch) = own_struck_of(w, striker, o.pack.as_ref(), me_at, o.rate, status);
+        if let Some(secs) = hold {
+            o.view_hold.tell(secs);
+        }
+        let view = (c.mover.mv.origin, self.sim.yaw);
+        if let Some(jolt) = jolt_taken(w, striker, o.pack.as_ref(), view, o.rate, status) {
+            o.impulse.add(jolt);
+        }
+        if let Some(a) = self.active.as_mut() {
+            if let Some(secs) = hold {
+                a.avatars.hold(OWN, secs);
             }
-            _ => (1, Some(now)),
-        };
+            if let Some(heavy) = flinch {
+                a.avatars.flinch(OWN, heavy);
+            }
+        }
+        Self::feel_line(
+            frame,
+            format_args!("own struck as the word comes: hold {hold:?} flinch {flinch:?}"),
+        );
+    }
+
+    /// The number of the frame being made (CLIENT.md 9.1: the frames presented before it),
+    /// for the feel's debug lines.
+    fn frame_no(&self) -> u64 {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.clock.presented
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            0
+        }
+    }
+
+    /// A line of what a frame felt (FEEL.md 3.6), at `GM_LOG=debug`: what the reel's proof
+    /// reads beside a burst's table.
+    fn feel_line(frame: u64, what: std::fmt::Arguments<'_>) {
+        log::debug!("feel: frame {frame} {what}");
+    }
+
+    fn feel_note(&self, what: std::fmt::Arguments<'_>) {
+        Self::feel_line(self.frame_no(), what);
     }
 
     fn on_killed(&mut self, victim: u32, killer: u32) {
@@ -1621,12 +2470,15 @@ impl App {
         });
         log::info!("<{}> {text}", who.as_deref().unwrap_or("zone"));
         let mine = o.client.as_ref().is_some_and(|c| c.my_id == from);
-        if from == 0 {
-            // The zone's own line (an answer, a refusal) is a toast as well, in the
-            // table's words where it has them; the log has it as the zone said it.
-            let said = self.keyed(&crate::goods::heard(&text));
+        // The zone's own line (an answer, a refusal) is a toast as well, and its key caps
+        // are filled for both. A player's line is that player's, braces and all.
+        let text = if from == 0 {
+            let said = self.keyed(&text);
             self.screens.notices.echo(&said, Tone::Plain, said.as_str());
-        }
+            said
+        } else {
+            text
+        };
         let shown = self.screens.chat.heard(who, text, &self.settings.ignored);
         if shown && !mine && from != 0 {
             self.sound.play(crate::sound::synth::Cue::Blip);
@@ -1650,20 +2502,22 @@ impl App {
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
-                // The words of this zone are stamped by its clock.
+                // The words of this zone are stamped by its clock; so are the own blow's ticks.
                 o.told.clear();
+                o.own_blow = None;
                 o.pack = None;
                 o.names.clear();
                 o.kinds.clear();
                 o.squad.clear();
                 o.stalls.clear();
                 o.zone_name = zone;
-                o.respec_note = format!("travelling to {}", o.zone_name);
+                o.stall_opened = false;
                 // The next zone says what the party is; who asked what stays here.
                 o.social = Social::default();
                 self.screens.bag = None;
                 self.screens.people = None;
                 self.screens.close_gm();
+                self.clear_moments();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }
@@ -1692,6 +2546,7 @@ impl App {
         let mut own_actions: Vec<gm_core::sim::Action> = Vec::new();
         let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
+        let mut own_casts = Vec::new();
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
@@ -1709,6 +2564,7 @@ impl App {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
         let mut no_way = None;
+        let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -1786,10 +2642,52 @@ impl App {
                     o.kit_note = Some(note);
                 }
             }
+            let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
+            self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
+            // What a refused press needs: the statuses and the keys before the tick.
+            let (silenced, keys_before) = (c.mover.statuses.silenced(), c.mover.buttons_prev);
+            let key_before = std::mem::replace(&mut o.own_ability_key, input.ability);
             let datagram = c.local_tick(bsp, input);
+            // The own blow, tested as the zone will test it (FEEL.md 3.6): nothing of the
+            // prediction or of what is sent is changed by it.
+            let (kinds, pack) = (&o.kinds, o.pack.as_ref());
+            let unhurt = |id: u32| unhurt_of(kinds, pack, id);
+            let size = |id: u32| super::looks::drawn_scale(pack, kinds.get(&id));
+            own_contact = own_contact.or(own_test(
+                c,
+                datagram.view_tick,
+                bsp,
+                &mut o.own_blow,
+                |view| blow_bodies(c, view, unhurt, size),
+            ));
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
+            // A script begun, or one stopped before its end, on this tick (or by the
+            // reconciliation before it): the own cast's first tick and its cut (SOUND.md 3).
+            let script = c.mover.script.map(|s| (s.ability, s.started, s.ends));
+            if script.map(|s| (s.0, s.1)) != o.own_script.map(|s| (s.0, s.1)) {
+                use crate::sound::cues::OwnCast;
+                if let Some((slot, _, ends)) = o.own_script
+                    && gm_core::sim::tick_delta(c.tick, ends) < 0
+                {
+                    own_casts.push((c.tick, OwnCast::Stopped(slot)));
+                }
+                if let Some((slot, started, _)) = script {
+                    own_casts.push((started, OwnCast::Began(slot)));
+                }
+            }
+            // A new press of an elemental cast the prediction refused because the body is
+            // Silenced (`try_activate`): the status's `refused` (SOUND.md 3).
+            if silenced
+                && script.map(|s| s.1) == o.own_script.map(|s| s.1)
+                && let Some(slot) =
+                    pressed_slot(&c.sheet.kit, &c.mover, &input, keys_before, key_before)
+                && c.sheet.kit.elemental.get(slot as usize) == Some(&true)
+            {
+                own_casts.push((c.tick, crate::sound::cues::OwnCast::Refused(slot)));
+            }
+            o.own_script = script;
             if c.mover.mv.on_ground {
                 own_travel += (c.mover.mv.origin - before).truncate().length();
             }
@@ -1807,6 +2705,11 @@ impl App {
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
         }
+        // The ticks that read the keys: a script's key is let go only after one did.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.scene.script_seen.reads += steps as u64;
+        }
         // An action let go because no path leads near enough is said, by its name.
         let named = no_way
             .and_then(|act| crate::rpg::Rpg::slot_of(&c.sheet.kit, act))
@@ -1823,10 +2726,12 @@ impl App {
             own_actions,
             own_ticks,
             own_travel,
+            own_casts,
             rpg,
             rpg_bodies,
             scripted,
             dt,
+            own_contact,
         })
     }
 
@@ -1872,7 +2777,10 @@ impl App {
         let c = o.client.as_mut().expect("predicted");
         let dt = predicted.dt;
         let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
-        let t = c.render_tick(extra);
+        let t = o
+            .shown
+            .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
+        crate::trace::frame(frame_dt, t);
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
@@ -1939,7 +2847,8 @@ impl App {
             centre,
             eye,
             camera,
-            t,
+            at: t,
+            t: t.floor() as u32,
             others,
             my_team,
             viewport,
@@ -2015,24 +2924,19 @@ impl App {
         // its body when that is here (the bodies that are people: a hired copy of
         // somebody bears that name too).
         let me = Some(c.my_id);
-        self.scene.party_view =
-            o.social
-                .party
-                .iter()
-                .filter_map(|member| {
-                    let body = o.names.iter().find(|(id, n)| {
-                        n.0 == *member && o.kinds.get(id) == Some(&BodyKind::Human)
-                    });
-                    match body {
-                        Some((id, _)) if Some(*id) == me => None,
-                        Some((id, _)) => {
-                            let health = others.iter().find(|e| e.id == *id).and_then(|e| e.health);
-                            Some((member.clone(), Some(health)))
-                        }
-                        None => Some((member.clone(), None)),
-                    }
-                })
-                .collect();
+        self.scene.party_view = o
+            .social
+            .party
+            .iter()
+            .filter_map(|member| match person_named(o, member) {
+                id if id.is_some() && id == me => None,
+                Some(id) => {
+                    let health = others.iter().find(|e| e.id == id).and_then(|e| e.health);
+                    Some((member.clone(), Some(health)))
+                }
+                None => Some((member.clone(), None)),
+            })
+            .collect();
         // The one whose plate the HUD shows (LOOK.md 3.4): the target the player chose
         // (the Classic style), else the body the own hand hit or that hit the own body
         // in the last seconds; never the nearest hurt creature, nor one of the own side
@@ -2065,6 +2969,7 @@ impl App {
     /// forms (`show_hit`), a healing over its body's head when the frame finds it, the own
     /// parry's sound.
     fn told(&mut self, seen: &Seen) {
+        let frame = self.frame_no();
         let Some(o) = self.online.as_mut() else {
             return;
         };
@@ -2073,14 +2978,75 @@ impl App {
         let hold = gm_net::bands::band_interval(o.rate, f32::INFINITY);
         let effects = &mut self.scene.effects;
         let stance = |id: u32| seen.others.iter().find(|e| e.id == id).map(|e| e.anim);
+        let coming = |id: u32| coming_of(c, id, stance(id), seen.t);
         let due = o
             .told
-            .due(seen.t, me, hold, stance, |at| effects.inbound(at));
+            .due(seen.t, me, hold, coming, |at| effects.inbound(at));
         let own = OwnSpot::of(
             seen.centre + Vec3::Z * Hull::Player.mins().z,
             c.mover.crouched,
         );
+        // The own blow a word of the own hand is of, while it struck lately.
+        let dt = o.rate.dt();
+        let own_blow = o
+            .own_blow
+            .as_ref()
+            .filter(|b| {
+                let ago = gm_core::sim::tick_delta(c.tick, b.from);
+                ago >= 0 && ago as f32 * dt <= OWN_WORD_SECS
+            })
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize));
         for w in due {
+            // Whose poses it holds (FEEL.md 3.6), in the picture alone.
+            // (The own body's part of a word about a blow on it was made as it came.)
+            let mine = about_own(&w, me);
+            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
+                if key == OWN && mine {
+                    continue;
+                }
+                // One's own heavy blow, on its word (`OWN_HOLD_ON_TEST`): once a blow, while
+                // the own body is drawn in that blow's swing or its recovery (the word comes a
+                // round trip after the strike), with the camera's nod.
+                if key == OWN && w.by == me {
+                    let unfelt = o.own_blow.as_ref().is_some_and(|b| !b.felt);
+                    let drawn = own_anim_of(c);
+                    let striking = matches!(
+                        drawn,
+                        gm_core::sim::anim::SWING | gm_core::sim::anim::RECOVER
+                    );
+                    if !(unfelt && striking) {
+                        continue;
+                    }
+                    if let Some(b) = o.own_blow.as_mut() {
+                        b.felt = true;
+                    }
+                    o.impulse.add(JOLT_GIVEN);
+                }
+                if key == OWN {
+                    o.view_hold.tell(secs);
+                }
+                if let Some(a) = self.active.as_mut() {
+                    a.avatars.hold(key, secs);
+                }
+                Self::feel_line(frame, format_args!("hold {key} {secs:.4} on the word"));
+            }
+            // And who flinches, how hard (FEEL.md 3.6).
+            let me_at = (seen.centre, c.mover.yaw);
+            let felt = flinch_of(
+                &w,
+                me,
+                &seen.others,
+                o.pack.as_ref(),
+                own_blow,
+                me_at,
+                o.rate,
+            )
+            .filter(|(key, _)| *key != OWN || !mine);
+            if let (Some((key, heavy)), Some(a)) = (felt, self.active.as_mut()) {
+                a.avatars.flinch(key, heavy);
+                Self::feel_line(frame, format_args!("flinch {key} heavy {heavy}"));
+            }
+            self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
                 crate::fx::Said::Hit { .. } => {
                     if let Some(s) = show_hit(w, me, own, &seen.others, effects) {
@@ -2092,6 +3058,20 @@ impl App {
                         .push((on, amount.min(u16::MAX as u32) as u16, w.by == me));
                 }
                 crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
+            }
+        }
+        // The striker of a blow on the own body is held at its drawn strike (FEEL.md 3.6): its
+        // word was shown as it came (F2), the own body's part made then.
+        let coming = |id: u32| coming_of(c, id, stance(id), seen.t);
+        for w in o.told.strikers(seen.t, hold, coming) {
+            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), None, o.rate) {
+                if key == OWN {
+                    continue;
+                }
+                if let Some(a) = self.active.as_mut() {
+                    a.avatars.hold(key, secs);
+                }
+                Self::feel_line(frame, format_args!("hold {key} {secs:.4} on the strike"));
             }
         }
     }
@@ -2209,15 +3189,17 @@ impl App {
                 (camera, taller),
             );
         }
-        let yaw = facing(
-            self.view.facings.get(&e.id).copied(),
-            e.yaw,
-            e.vel,
-            e.anim,
-            e.flags & gm_net::snapshot::flags::RPG != 0,
-            frame_dt,
-        );
-        self.view.facings.insert(e.id, yaw);
+        let free = e.flags & gm_net::snapshot::flags::RPG != 0;
+        let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
+        let travel = travel.unwrap_or(e.vel);
+        let facing = self
+            .view
+            .facings
+            .entry(e.id)
+            .or_insert_with(|| Facing::first(e.yaw, travel, e.anim, free));
+        let stance = facing.stance(e.anim, travel, frame_dt);
+        let yaw = facing.turn(e.yaw, travel, stance, free, frame_dt);
+        crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
@@ -2229,8 +3211,8 @@ impl App {
             wearer.as_deref(),
             frame,
         );
-        let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
-        if anim != e.anim
+        let anim = Self::npc_anim(o, clock_now, e.id, stance);
+        if anim != stance
             && let Some(a) = self.active.as_mut()
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
@@ -2368,6 +3350,7 @@ impl App {
             use gm_core::trace::CollisionWorld;
             bsp.trace(Hull::Point, from, to).fraction < 1.0
         };
+        self.sound.kit(&c.sheet.kit);
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {
@@ -2385,6 +3368,9 @@ impl App {
                 .copied()
                 .zip(predicted.own_actions.iter().copied())
                 .collect();
+            // The own casts' first ticks and cuts, then what was let go (SOUND.md 3).
+            self.sound.own_casts(&predicted.own_casts);
+            self.sound.own_status(c.mover.statuses.mask());
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,
@@ -2402,7 +3388,7 @@ impl App {
             yaw: yaw.to_radians(),
         };
         self.sound.end_frame(frame_dt, listener);
-        c.prune(seen.t);
+        c.prune(seen.at);
     }
 
     /// The market: every stall with its keeper, who never moves and costs no snapshot.
@@ -2491,6 +3477,45 @@ impl App {
         own_anim
     }
 
+    /// The own striker's hold (FEEL.md 3.6): on the frame whose ticks found the own blow's
+    /// contact, while the own body is drawn in the swing (a hold never reaches into a
+    /// recovery), its pose and the first person's view model are held for the blow's
+    /// `hit_stop`. Nothing it does reaches the prediction or the frames sent.
+    fn own_held(&mut self, predicted: &Predicted) {
+        if !OWN_HOLD_ON_TEST || predicted.own_contact.is_none() {
+            return;
+        }
+        let frame = self.frame_no();
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        if own_anim_of(c) != gm_core::sim::anim::SWING {
+            return;
+        }
+        let span = o
+            .own_blow
+            .as_ref()
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize))
+            .and_then(|a| hit_stop_of(a, predicted.dt));
+        if let Some(span) = span {
+            o.view_hold.tell(span);
+            if let Some(a) = self.active.as_mut() {
+                a.avatars.hold(OWN, span);
+            }
+            Self::feel_line(frame, format_args!("hold own {span:.4} on its own test"));
+        }
+        // A heavy blow of the own hand jolts the view as it lands, with its hold.
+        let heavy = o
+            .own_blow
+            .as_ref()
+            .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize))
+            .is_some_and(|a| weight_of(a, predicted.dt).heavy);
+        if heavy {
+            o.impulse.add(JOLT_GIVEN);
+        }
+    }
+
     /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
     /// (`heard_own_bolts`), and flies on; one whose drawn flight ended on the world or on
     /// a body this frame is heard there, this frame (FEEL.md 3.4).
@@ -2501,7 +3526,14 @@ impl App {
         let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
             return;
         };
-        heard_own_bolts(c, &mut self.scene.effects, dt);
+        // (The eye's row of the PVS, made only when a bolt is gone from the snapshots.)
+        let (bsp, eye) = (&self.bsp, c.mover.eye());
+        let row = std::cell::OnceCell::new();
+        let in_sight = |p: Vec3| {
+            let row = row.get_or_init(|| bsp.decompress_pvs(bsp.leaf_for_point(eye)));
+            gm_bsp::Bsp::leaf_in_pvs(row, bsp.leaf_for_point(p))
+        };
+        heard_own_bolts(c, &mut self.scene.effects, dt, &in_sight);
         let bodies: Vec<_> = rpg_bodies_of(c, o.team)
             .iter()
             .map(|b| (b.id, b.capsule()))
@@ -2757,18 +3789,47 @@ impl App {
         seen: &Seen,
         own_anim: u8,
     ) -> (Vec3, f32, f32) {
+        // The share of the frame the own view model moves by: none while the own body is
+        // held (FEEL.md 3.6), whichever viewport draws this frame.
+        let moving = self
+            .online
+            .as_mut()
+            .map_or(frame_dt, |o| o.view_hold.eat(frame_dt, own_anim));
+        // The camera's jolt (FEEL.md 3.6): a knockdown's on its first frame drawn, then all
+        // that is made by now, as angles turned after the camera's place is made; the frames
+        // sent carry the aim made before it (`App::predict`).
+        let jolt = match self.online.as_mut() {
+            Some(o) => {
+                let down = own_anim == gm_core::sim::anim::DOWN;
+                if down && !o.was_down {
+                    o.impulse.add(JOLT_DOWN);
+                }
+                o.was_down = down;
+                o.impulse.angles()
+            }
+            None => (0.0, 0.0),
+        };
+        let jolt = if self.settings.jolt { jolt } else { (0.0, 0.0) };
+        if jolt != (0.0, 0.0) {
+            self.feel_note(format_args!("jolt yaw {:.3} pitch {:.3}", jolt.0, jolt.1));
+        }
         match seen.viewport {
-            Viewport::First => self.own_view_model(frame_dt, predicted, seen, own_anim),
-            _ => self.own_body(frame_dt, seen, own_anim),
+            Viewport::First => {
+                self.own_view_model(frame_dt, moving, jolt, predicted, seen, own_anim)
+            }
+            _ => self.own_body(frame_dt, jolt, seen, own_anim),
         }
     }
 
     /// The view model (LOOK.md 6.4): the held prop in the frame's corner, with the
     /// stride's bob and a kick on a launch; a swing is carried across the view by the
-    /// own stance. Returns the camera with the recoil's punch (MODES.md 3.3).
+    /// own stance, by `moving` seconds of the frame (a hold takes the rest, FEEL.md 3.6).
+    /// Returns the camera with the recoil's punch (MODES.md 3.3).
     fn own_view_model(
         &mut self,
         frame_dt: f32,
+        moving: f32,
+        jolt: (f32, f32),
         predicted: &Predicted,
         seen: &Seen,
         own_anim: u8,
@@ -2785,7 +3846,7 @@ impl App {
             _ => 0.0,
         };
         let rate = if want == 0.0 { 9.0 } else { 34.0 };
-        self.view.swing += (want - self.view.swing) * (frame_dt * rate).min(1.0);
+        self.view.swing += (want - self.view.swing) * (moving * rate).min(1.0);
         if fired {
             self.view.kick = 1.0;
         }
@@ -2821,8 +3882,8 @@ impl App {
             slot,
             fit,
             eye,
-            yaw: self.sim.yaw + self.view.punch.0,
-            pitch: self.sim.pitch - self.view.punch.1,
+            yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
+            pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
             stride: if c.mover.mv.on_ground {
                 self.view.stride
             } else {
@@ -2835,8 +3896,8 @@ impl App {
         });
         (
             eye,
-            self.sim.yaw + self.view.punch.0,
-            (self.sim.pitch - self.view.punch.1).clamp(-89.0, 89.0),
+            self.sim.yaw + self.view.punch.0 + jolt.0,
+            (self.sim.pitch - self.view.punch.1 + jolt.1).clamp(-89.0, 89.0),
         )
     }
 
@@ -2845,8 +3906,19 @@ impl App {
     /// the magnet's turn, 4.2) and the camera's way otherwise; an RPG body is free of the
     /// camera between actions (MODES.md 5.1): it stands the way it last went or was
     /// turned, where until 2026-10-08 it swung round with the orbit (the director).
-    fn own_body(&mut self, frame_dt: f32, seen: &Seen, own_anim: u8) -> (Vec3, f32, f32) {
-        let camera = (seen.camera, self.sim.yaw, self.sim.pitch);
+    fn own_body(
+        &mut self,
+        frame_dt: f32,
+        jolt: (f32, f32),
+        seen: &Seen,
+        own_anim: u8,
+    ) -> (Vec3, f32, f32) {
+        // (The jolt turns the camera about its own place: FEEL.md 3.6.)
+        let camera = (
+            seen.camera,
+            self.sim.yaw + jolt.0,
+            (self.sim.pitch + jolt.1).clamp(-89.0, 89.0),
+        );
         let Some(o) = self.online.as_ref() else {
             return camera;
         };
@@ -2856,16 +3928,23 @@ impl App {
         let build = &c.sheet.build;
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
-        let yaw = facing(
-            self.view.facings.get(&OWN).copied(),
-            look,
-            c.mover.mv.velocity,
-            own_anim,
-            rpg && !locked,
-            frame_dt,
-        );
-        self.view.facings.insert(OWN, yaw);
+        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        // (In the air it goes where it jumped, whatever is held.)
+        let wish = if c.mover.mv.on_ground {
+            self.view.wish
+        } else {
+            Vec3::ZERO
+        };
+        let velocity = c.mover.mv.velocity;
+        let travel = self.view.course.travel(wish, velocity, frame_dt);
+        let facing = self
+            .view
+            .facings
+            .entry(OWN)
+            .or_insert_with(|| Facing::first(look, travel, own_anim, free));
+        let stance = facing.stance(own_anim, travel, frame_dt);
+        let yaw = facing.turn(look, travel, stance, free, frame_dt);
+        crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -2879,7 +3958,7 @@ impl App {
             origin: seen.centre,
             yaw,
             pitch: self.sim.pitch,
-            anim: own_anim,
+            anim: stance,
             body: build.body,
             named: None,
             // The own body squats from the first frame of a crouch under way, as its eye
@@ -2954,6 +4033,19 @@ impl App {
         {
             o.bar = cells.to_vec();
         }
+    }
+}
+
+/// Who a body is in a trace: its name, or what it is and whose.
+fn trace_name(o: &Online, id: u32) -> String {
+    match o.kinds.get(&id) {
+        Some(BodyKind::Creature { def }) => o
+            .pack
+            .as_ref()
+            .and_then(|p| p.creatures.get(*def as usize))
+            .map_or_else(|| format!("creature {def}"), |c| c.key.clone()),
+        Some(BodyKind::Companion { .. }) => format!("companion {}", name_of(o, id)),
+        _ => name_of(o, id),
     }
 }
 

@@ -12,7 +12,7 @@ const query = new URLSearchParams(location.search);
 const field = (id) => document.getElementById(id);
 // The build's stamp (index.html's `boot.js?v=`, written by scripts/build-web.sh) goes on
 // everything this file fetches: a browser that cached the last build fetches this one
-// instead of meeting the zone's "protocol version mismatch".
+// instead of being told by the zone that it is out of date.
 const stamp = new URL(import.meta.url).searchParams.get("v");
 const v = stamp ? `?v=${encodeURIComponent(stamp)}` : "";
 
@@ -99,6 +99,7 @@ function form(shown, text = "", waiting = false) {
   } else if (!shown) {
     canvas.focus();
   }
+  fitView();
 }
 
 // A new account types its password twice (there is no reset: a typo would lock it away),
@@ -121,6 +122,10 @@ field("login.show_password").addEventListener("change", (e) => {
 panel.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!running || !takesLogin) return;
+  // A phone's browser keeps a quarter of the height for itself, and the game needs it: the
+  // tap that logs in is the gesture fullscreen asks for (docs/WEB.md 3.7). A browser that
+  // says no has said it: the strip beside the picture stays, and nothing else is told.
+  if (coarse) enterFullscreen(true);
   const register = panel.classList.contains("new");
   // What the form can tell by itself, in the sentences the native login says it in; the
   // rest is the game server's to refuse.
@@ -144,14 +149,12 @@ field("login.offline").addEventListener("click", () => {
   location.search = q.toString();
 });
 
-// What a player reads when the client has given up. The client's own reason is for whoever
-// reads the console (`GM-ERROR`): it names files, tables and transports. Here it is one of
-// the table's sentences: the client's, when it sent one; else by what was going on.
+// What a player reads when the client has given up for a reason of the machine's (it names
+// files and devices, and is for whoever reads the console, `GM-ERROR`): one of the table's
+// sentences, by what was going on. A reason a player is meant to read comes as `ended`, in
+// the table's own sentence.
 function sentence(text, build) {
-  if (Object.values(words).includes(text)) return text;
-  if (/version mismatch/.test(text)) return T("ui.login_error.old_page");
   if (/renderer setup failed/.test(text) && build === "webgl") return T("ui.web.no_draw");
-  if (/^disconnected/.test(text)) return T("ui.web.disconnected");
   return T(drawn ? "ui.web.stopped" : "ui.web.download_failed") || NO_WORDS;
 }
 
@@ -212,12 +215,12 @@ async function start(options, build) {
       else leaveFullscreen();
       return;
     }
-    if (kind === "error") {
+    if (kind === "error" || kind === "ended") {
       console.log("GM-ERROR " + text);
       // The WebGPU build could not get a device after all: once, try the other build on
       // a fresh page (a canvas that had a WebGPU context cannot give a WebGL2 one).
       running = false;
-      if (build === "webgpu" && /renderer setup failed/.test(text)) {
+      if (kind === "error" && build === "webgpu" && /renderer setup failed/.test(text)) {
         const retry = new URLSearchParams(location.search);
         retry.set("gl", "1");
         location.search = retry.toString();
@@ -227,16 +230,17 @@ async function start(options, build) {
       takesLogin = false;
       delete globalThis.gmLogin;
       form(false);
-      say(sentence(text, build), true);
+      say(kind === "ended" ? text : sentence(text, build), true);
       return;
     }
-    // The client's word on what it is waiting for (a map, a zone) is the machine's: the
-    // page says it is loading until the client says nothing.
+    // `status`: the client waits for something (a map, a zone) and says so in the table's
+    // words, until it says nothing.
     if (!text) drawn = true;
-    say(text ? T("ui.web.loading") : "");
+    say(text);
   };
   running = true;
   fullscreen.hidden = false;
+  fitView();
   canvas.focus();
   try {
     // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
@@ -249,7 +253,7 @@ async function start(options, build) {
       globalThis.gmWords = new Uint8Array(await fetched);
     } catch (e) {
       console.warn("GM-NOTE no words: " + (e && e.message ? e.message : e));
-      globalThis.gmStatus("error", T("ui.web.download_failed"));
+      globalThis.gmStatus("ended", T("ui.web.download_failed"));
       return;
     }
     console.log(`GM-BUILD ${build} ${stamp || ""}`);
@@ -304,6 +308,8 @@ function keyboardFor(value) {
   if (!composing && keys.value !== value) keys.value = value;
   if (coarse && document.activeElement !== keys) keys.focus({ preventScroll: true });
 }
+keys.addEventListener("focus", () => fitView());
+keys.addEventListener("blur", () => fitView());
 keys.addEventListener("compositionstart", () => { composing = true; });
 keys.addEventListener("compositionend", () => { composing = false; });
 keys.addEventListener("input", () => {
@@ -327,30 +333,64 @@ keys.addEventListener("keydown", (e) => {
 for (const kind of ["pointerdown", "pointerup"]) {
   canvas.addEventListener(kind, (e) => {
     if (e.pointerType !== "touch") return;
-    if (fieldUnderFinger(e.clientX, e.clientY)) keys.focus({ preventScroll: true });
+    if (fieldUnderFinger(e.offsetX, e.offsetY)) keys.focus({ preventScroll: true });
   });
 }
 
 // The view is the visible viewport: a phone's keyboard shortens it (docs/WEB.md 3.6), so
-// the canvas, and the form over it, keep to what is seen. Browsers that shrink the layout
-// viewport themselves (`interactive-widget=resizes-content`) agree with this; the rest,
-// and every browser in fullscreen, get it from here.
+// the form keeps to what is seen. A field of the game's own is another matter: a picture
+// made to fit above the keyboard is drawn at a third of its size, so it stays as it was
+// before the keyboard came, and moves up only as far as the field needs. Browsers that
+// shrink the layout viewport themselves (`interactive-widget=resizes-content`) agree with
+// this; the rest, and every browser in fullscreen, get it from here.
+const upright = () => (screen.orientation ? screen.orientation.type.startsWith("portrait") : innerHeight > innerWidth);
+const phone = coarse && Math.min(screen.width, screen.height) < 600;
+const canFill = !!document.fullscreenEnabled;
+const isField = (el) => !!el && panel.contains(el) && el.matches("input:not([type=checkbox])");
+// The view as it was when a field of the game's took the keyboard.
+let whole = null;
 function fitView() {
   const vv = visualViewport;
-  if (!vv) return;
-  const short = vv.height < innerHeight - 1 || vv.width < innerWidth - 1;
+  const typing = document.activeElement === keys;
+  // Upright, a phone is asked to be turned; on its side the way to fullscreen stands beside
+  // the picture. Neither while a keyboard is up: nothing may move under it.
+  if (!typing) {
+    whole = null;
+    const turned = !(phone && upright());
+    field("turn").hidden = turned || !front.hidden || !running;
+    // (Nor beside a keyboard: what it leaves of the form's height is a line or two.)
+    const low = (vv ? vv.height : innerHeight) < 240;
+    stage.classList.toggle("strip", coarse && canFill && turned && !low && !document.fullscreenElement && !fullscreen.hidden);
+  } else {
+    whole ||= { across: innerWidth, w: view.clientWidth, h: view.clientHeight };
+  }
+  // (A phone turned with the keyboard up is another picture: it takes what is seen.)
+  if (typing && whole.across === innerWidth) {
+    const [, y, , h] = globalThis.gmFields.length ? globalThis.gmFields : [0, 0, 0, 0];
+    const seen = vv ? vv.height : innerHeight;
+    // The line under the field (is the name free?) is to be read too.
+    const up = Math.max(0, Math.min(y + h + 40 - seen, y - 8));
+    Object.assign(view.style, { width: `${whole.w}px`, height: `${whole.h}px`, left: "", top: `${(vv ? vv.offsetTop : 0) - up}px` });
+    return;
+  }
+  const short = vv && (vv.height < innerHeight - 1 || vv.width < innerWidth - 1);
   view.style.width = short ? `${vv.width}px` : "";
   view.style.height = short ? `${vv.height}px` : "";
   view.style.left = short ? `${vv.offsetLeft}px` : "";
   view.style.top = short ? `${vv.offsetTop}px` : "";
+  // The keyboard came after the focus: the field it types in is brought back into sight.
+  if (isField(document.activeElement)) document.activeElement.scrollIntoView({ block: "center" });
 }
 if (globalThis.visualViewport) {
   visualViewport.addEventListener("resize", fitView);
   visualViewport.addEventListener("scroll", fitView);
 }
-// The form's field the keyboard types in is scrolled into the form's view.
+for (const kind of ["resize", "fullscreenchange", "orientationchange"]) addEventListener(kind, fitView);
+if (screen.orientation) screen.orientation.addEventListener("change", fitView);
+// The form's field the keyboard types in is scrolled into the form's view. (Only a field:
+// a button that takes the focus must not move from under the finger that is pressing it.)
 panel.addEventListener("focusin", (e) => {
-  if (e.target.scrollIntoView) e.target.scrollIntoView({ block: "center" });
+  if (isField(e.target)) e.target.scrollIntoView({ block: "center" });
 });
 
 // Fullscreen takes the pointer and, where the browser has the Keyboard Lock API (Chromium),
@@ -359,14 +399,15 @@ panel.addEventListener("focusin", (e) => {
 // (docs/WEB.md 3.5): the game is wide, and a phone held upright shows little of it.
 // The game's menu asks for the same, and for the way back (docs/WEB.md 3.7): the tap on
 // its button is a gesture the browser still honours a frame later.
-async function enterFullscreen() {
+// `quiet`: nobody asked for it by name, so a refusal is not told.
+async function enterFullscreen(quiet = false) {
   try {
-    await stage.requestFullscreen();
+    if (!document.fullscreenElement) await stage.requestFullscreen({ navigationUI: "hide" });
     if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
     canvas.focus();
   } catch (e) {
     console.warn("fullscreen refused: " + e.message);
-    say(T("ui.web.fullscreen_refused"), true, true);
+    if (!quiet) say(T("ui.web.fullscreen_refused"), true, true);
     return;
   }
   try {
@@ -384,11 +425,13 @@ async function leaveFullscreen() {
   }
   canvas.focus();
 }
-fullscreen.addEventListener("click", enterFullscreen);
+for (const el of [fullscreen, field("turn.go")]) el.addEventListener("click", () => enterFullscreen());
 // With a mouse the control stands beside the form, in its corner, and goes with it: in the
 // game the corner is the hint's (the place, Esc, Enter), and the game's menu has the
-// button. Under a finger it is the bar across the top until fullscreen is on (3.7).
+// button. Under a finger it is the strip beside the picture until fullscreen is on (3.7).
 if (!coarse) field("corner").prepend(fullscreen);
+stage.classList.toggle("finger", phone);
+field("turn.go").hidden = !canFill;
 
 (async () => {
   // The words, the build and the site's settings are asked for at once: the words are one
@@ -403,6 +446,7 @@ if (!coarse) field("corner").prepend(fullscreen);
     return;
   }
   fullscreen.textContent = T(coarse ? "ui.web.tap_fullscreen" : "ui.web.fullscreen");
+  field("turn.go").textContent = T("ui.web.fullscreen");
   registering(false);
   if (typeof WebTransport === "undefined") {
     // Offline play needs no transport; say what is missing only when it is needed.

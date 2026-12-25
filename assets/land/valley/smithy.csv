@@ -1,0 +1,20 @@
+# W10: smithy: a piece of the valley's land (W10 5.2). Origin at land (75904, 74752, 6480) u, z 0 = the floor at 202.5 m; x east, y north, never turned. Bounds x 0..256, y 0..384, z -128..256 (local u); sealed with sky 64 u outside them.
+name,kind,geometry,tex,note
+"floor","box","x 0..256 y 0..384 z -64..0","cobble_worn (top); skip (sides, bottom)",""
+"back wall (with the hearth)","box","x 16..40 y 32..352 z 0..144","stone_wall","4.5 m"
+"side wall south","box","x 16..232 y 32..52 z 0..104","stone_wall","3.25 m, open above"
+"side wall north","box","x 16..232 y 332..352 z 0..104","stone_wall",""
+"front post 32","box","x 224..240 y 24..40 z 0..104","wood_dark",""
+"front post 192","box","x 224..240 y 184..200 z 0..104","wood_dark",""
+"front post 352","box","x 224..240 y 344..360 z 0..104","wood_dark",""
+"roof","prism-xz","x,z 8,144 8,160 248,112 248,96 y 24..360","roof_tile","a lean-to from the back wall (4.5 m) to the front (3.25 m)"
+"hearth","box","x 40..88 y 152..232 z 0..29","soot_stone; coals (top)","W4: the hearth on the back wall"
+"chimney","box","x 16..64 y 168..216 z 144..224","brick_red","through the roof to 7 m"
+"quench trough","box","x 120..168 y 300..320 z 0..22","wood_dark",""
+entity,at,angle,note
+"anvil_log","136 192 0","0",""
+"workbench","160 80 0","0",""
+"tool_rack","44 300 40","0","on the back wall"
+"gm_flame","64 192 40","0","size 1.4: the forge fire"
+"light","64 192 56","0","light 240, _color 255 150 70"
+"gm_spawn","160 260 24","0","for map check only"

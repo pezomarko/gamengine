@@ -3,7 +3,7 @@
 //! | Lane | Where | Shows | Life |
 //! |---|---|---|---|
 //! | card | the middle, the world dimmed | a card its owner draws in the slot | until answered |
-//! | banner | upper middle | one at a time, four waiting | 5 s; a place's name 3 s |
+//! | banner | upper middle | one at a time, four waiting | 5 s; a place's name 3 s, an unlock 8 s |
 //! | teaching | over the hotbar | one lesson | until done, or 20 s |
 //! | prompt | under the aim | the thing in reach: key, name, what it does | while set |
 //! | toast | the right edge, under the tracker | three lines | 5 s; the same id is counted |
@@ -11,8 +11,8 @@
 //! Everything a player is told while playing goes through `Notices`; nothing else draws a
 //! message. A notice waits for its lane: a higher priority goes first among those waiting,
 //! and nothing cuts what is up. What is shown is written to the chat log as well
-//! (`take_said`). The lanes are drawn by `Notices::frame`, each at the anchor a
-//! `HudLayout` gives it.
+//! (`take_said`), but for a prompt and a lesson, which are no events. The lanes are drawn
+//! by `Notices::frame`, each at the anchor a `HudLayout` gives it.
 
 use crate::keys::Action;
 
@@ -23,12 +23,14 @@ mod layout;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use draw::Frame;
+pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces};
 pub(crate) use layout::HudLayout;
 
-/// How long a banner stays, and one that only names a place.
+/// How long a banner stays, one that only names a place, and one that tells of a new
+/// skill: its name, its key, what it does and what is next are some thirty words.
 pub(crate) const BANNER_SECS: f32 = 5.0;
 pub(crate) const PLACE_SECS: f32 = 3.0;
+pub(crate) const UNLOCK_SECS: f32 = 8.0;
 /// How long a lesson stays when nothing ends it.
 pub(crate) const TEACH_SECS: f32 = 20.0;
 pub(crate) const TOAST_SECS: f32 = 5.0;
@@ -41,11 +43,8 @@ const WAITING: usize = 8;
 /// An everyday notice. A higher number goes first among those that wait.
 pub(crate) const NORMAL: u8 = 100;
 /// The cards, in the order the plan gives them: the rite over death over a trial's result.
-#[allow(dead_code)]
 pub(crate) const CARD_RESULT: u8 = 100;
-#[allow(dead_code)]
 pub(crate) const CARD_DEATH: u8 = 150;
-#[allow(dead_code)]
 pub(crate) const CARD_RITE: u8 = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,11 +138,11 @@ pub(crate) struct Banner {
     /// place, a stage); else it is drawn as a name from data (`Style::Head`).
     pub name: String,
     pub fixed: bool,
-    /// One sentence under the name (two rows at most).
+    /// One sentence under the name.
     pub line: String,
     /// A picture on the left: the atlas key, if any, and the kind whose glyph stands in.
     pub icon: Option<(Option<String>, String)>,
-    /// A key on the right with a word under it ("its key").
+    /// A key on the right, with a word under it where the key alone does not say it.
     pub cap: Option<(Action, String)>,
     /// Under a rule: what is done, and what is next.
     pub done: String,
@@ -164,7 +163,18 @@ impl Banner {
         }
     }
 
+    /// A line of the words table in the title's face, and one sentence.
+    pub(crate) fn news(name: impl Into<String>, line: impl Into<String>) -> Banner {
+        Banner {
+            name: name.into(),
+            fixed: true,
+            line: line.into(),
+            ..Banner::default()
+        }
+    }
+
     /// A name from data and one sentence.
+    #[cfg(test)]
     pub(crate) fn line(name: impl Into<String>, line: impl Into<String>) -> Banner {
         Banner {
             name: name.into(),
@@ -201,9 +211,6 @@ struct Entry {
     left: f32,
     /// How often it was said while it was there.
     count: u32,
-    /// Its line is in the chat log (a lesson's is written when it is first drawn: its key
-    /// caps are known then).
-    logged: bool,
 }
 
 #[derive(Default)]
@@ -275,7 +282,6 @@ impl Notices {
             notice,
             serial: self.serial,
             count: 1,
-            logged: said.is_some(),
         };
         self.said.extend(said);
         let q = &mut self.lanes[lane as usize];
@@ -295,6 +301,13 @@ impl Notices {
             q.waiting.truncate(waiting);
         }
         self.serial
+    }
+
+    /// A banner that is moot (what it said is on a card now): it goes, up or waiting.
+    pub(crate) fn withdraw(&mut self, id: &str) {
+        let q = self.queue(Lane::Banner);
+        q.shown.retain(|e| e.notice.id != id);
+        q.waiting.retain(|e| e.notice.id != id);
     }
 
     /// A toast: one line, by what it is about.
@@ -331,13 +344,22 @@ impl Notices {
         self.said.truncate(logged);
     }
 
-    /// A banner for five seconds (a place's name: `place`).
+    /// A banner for five seconds (a place's name: `place`; a new skill's: `unlock`).
     pub(crate) fn banner(&mut self, id: &str, banner: Banner) {
+        self.banner_for(id, banner, BANNER_SECS);
+    }
+
+    /// The banner of a new skill, long enough to be read whole.
+    pub(crate) fn unlock(&mut self, id: &str, banner: Banner) {
+        self.banner_for(id, banner, UNLOCK_SECS);
+    }
+
+    fn banner_for(&mut self, id: &str, banner: Banner, ttl: f32) {
         self.put(Notice {
             lane: Lane::Banner,
             priority: NORMAL,
             id: id.to_string(),
-            ttl: BANNER_SECS,
+            ttl,
             payload: Payload::Banner(banner),
         });
     }
@@ -381,8 +403,7 @@ impl Notices {
 
     /// The lesson to show (its id and its sentence), or none. It stays until `None` is
     /// said or twenty seconds have passed; one that ran out is not shown again by saying
-    /// it again (`teaching` then says `None`: mark it seen).
-    #[allow(dead_code)]
+    /// it again (`ran_out` then names it: `teach.rs` marks it had).
     pub(crate) fn teach(&mut self, lesson: Option<(&str, String)>) {
         let Some((id, text)) = lesson else {
             self.queue(Lane::Teaching).shown.clear();
@@ -402,8 +423,18 @@ impl Notices {
         });
     }
 
+    /// Whether the lesson of that id was up for all its twenty seconds.
+    pub(crate) fn ran_out(&self, id: &str) -> bool {
+        self.spent.as_deref() == Some(id)
+    }
+
+    /// Whether a banner is up or waits to be.
+    pub(crate) fn announcing(&self) -> bool {
+        let q = &self.lanes[Lane::Banner as usize];
+        !q.shown.is_empty() || !q.waiting.is_empty()
+    }
+
     /// The lesson that is up, by its id.
-    #[allow(dead_code)]
     pub(crate) fn teaching(&self) -> Option<&str> {
         self.lanes[Lane::Teaching as usize]
             .shown
@@ -414,7 +445,6 @@ impl Notices {
     /// Ask for the card slot: the card is up when `card_up` names it (at once when the
     /// lane is free; behind a card of a higher or the same priority until that one is
     /// answered). Asked again by the same id while it is there, the same card comes back.
-    #[allow(dead_code)]
     pub(crate) fn card(&mut self, id: &str, priority: u8, said: impl Into<String>) -> Card {
         let serial = self.put(Notice {
             lane: Lane::Card,
@@ -437,7 +467,6 @@ impl Notices {
 
     /// The card was answered (or is moot): it leaves, up or still waiting, and the next
     /// one takes the slot.
-    #[allow(dead_code)]
     pub(crate) fn answer(&mut self, card: Card) {
         let q = self.queue(Lane::Card);
         q.shown.retain(|e| e.serial != card.0);
@@ -518,7 +547,7 @@ fn said_of(payload: &Payload) -> Option<String> {
     let line = match payload {
         Payload::Card { said } => said.clone(),
         Payload::Banner(b) => b.said(),
-        // (The log shows the sentence; its key caps are filled where it is drawn.)
+        // (A lesson is no event either: beside its strip the log would only repeat it.)
         Payload::Teach(_) | Payload::Prompt(_) => String::new(),
         Payload::Toast(t) => [t.lead.as_str(), t.rest.as_str()]
             .into_iter()

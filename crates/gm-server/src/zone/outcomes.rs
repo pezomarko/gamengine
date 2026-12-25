@@ -75,6 +75,7 @@ impl Run {
                     self.tell_moment(defender, MomentKind::GuardBroke, attacker);
                     self.tell_moment(attacker, MomentKind::BrokeGuard, defender);
                 }
+                ZoneEvent::Shut { attacker, target } => self.happened_shut(attacker, target),
                 ZoneEvent::Staggered(_) => self.report.staggers += 1,
                 ZoneEvent::StatusApplied {
                     target,
@@ -250,8 +251,7 @@ impl Run {
         // as somebody else, with nothing in his hands, and so did a risen squad.)
         let kind = self.director.kind_of(id);
         if kind != gm_ai::BodyKind::Human {
-            let (looks, sheaths) = (&self.cfg.looks, Some(&self.sheaths));
-            let look = directed_look_as(looks, &self.pack, &self.zone, id, kind, sheaths);
+            let look = self.driven_look(id, kind);
             for s in self.sessions.values() {
                 s.send_control(FromZone::Look { id, look });
             }

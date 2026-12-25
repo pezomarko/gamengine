@@ -1,0 +1,92 @@
+# The City. Composed 2026-12-24 (package C2) for gamengine; how it was built is in
+# SET-NOTES.md 3. G mixolydian, 4/4, 144 eighths a minute (a bar is 3.33 s), 28 bars that
+# repeat (93.3 s) and one bar that closes it when the piece comes to rest.
+#
+#   intro  1-4    the tower's bell, the plucked ground alone; the drone enters in bar 3
+#   A      5-12   the tune: a reed over the ground, which climbs the scale as the tune does
+#   A2    13-20   the violins take the tune, the reed moves where they hold; a hand drum
+#   B     21-24   the river: the harp runs, the strings hold, a high D over it
+#   A3    25-28   the reed's first phrase alone; its question is answered by bar 1's bell
+#   end    29     heard once, when the piece comes to rest: the bell, and the ground's
+#                 chord rolled up to the G the reed's question asked for
+#
+# A fight is heard as the danger round (danger-8.score) laid over it on G, D and F.
+
+piece   city
+centre  G
+mode    mixolydian
+metre   4/4
+unit    1/8
+tempo   144
+gain    3
+loop    1 28
+plays   2
+rest    28
+danger  G2 D2 F2
+
+track bell    bell         base    gain  0    pan  0.25
+track lute    lute         base    gain  0    pan -0.30
+track harp    harp         base    gain -1    pan -0.30
+track oboe    oboe         base    gain  0    pan  0.00
+track vln     violins      base    gain  0    pan -0.40
+track vln2    violins      base    gain  0    pan -0.20
+track vla     violas       base    gain -1.5  pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track cb      basses       base    gain  0    pan  0.15
+track hdrum   handdrum     base    gain  0    pan  0.10
+
+== intro 1
+bell   | mp G3:8 | r:8 | r:8 | r:8 |
+lute   | p G2:2+ B3 D4 D3:2 B3 G3 | % | G2:2+ A3 C4 F3:2 A3 C4 | G2:2+ B3 D4 D3:2 B3 G3 |
+vln2   | r:8 | r:8 | pp D4:8~ | D4:8 |
+vla    | r:8 | r:8 | pp G3:8~ | G3:8 |
+
+== A 5
+bell   | mp G3:8 | r:8 | r:8 | p D4:8 | mp G3:8 | r:8 | r:8 | r:8 |
+lute   | p G2:2+ B3 D4 D3:2 B3 G3 | A2:2+ C4 E4 E3:2 C4 A3 | B2:2+ D4 G4 G3:2 D4 B3 | D3:2+ F4 A4 A3:2 F4 D4 |
+lute   | G2:2+ B3 D4 D3:2 B3 G3 | A2:2+ C4 E4 E3:2 C4 A3 | D3:2+ D4 A4 A3:2 F4 D4 | G2:2+ B3 D4 D3:2 B3 G3 |
+oboe   | mp B4:4 G4:3 A4:1 | C5:4 A4:3 B4:1 | D5:4 E5:2 D5:2 | C5:3 B4:1 A4:3 r:1 |
+oboe   | B4:4 G4:3 A4:1 | C5:4 A4:3 B4:1 | D5:2 E5:2 F5:4+ | G5:6 r:2 |
+vln2   | p D4:8~ | D4:8 | D4:8~ | D4:8 | D4:8~ | D4:8 | D4:8~ | D4:8 |
+vla    | p G3:8~ | G3:8 | G3:8~ | G3:8 | G3:8~ | G3:8 | G3:8~ | G3:8 |
+vc     | r:8 | r:8 | r:8 | r:8 | pp G2:8 | A2:8 | D3:8 | G2:8 |
+
+== A2 13
+bell   | mp G3:8 | r:8 | r:8 | p D4:8 | mp G3:8 | r:8 | r:8 | r:8 |
+lute   | mp G2:2+ B3 D4 D3:2 B3 G3 | A2:2+ C4 E4 E3:2 C4 A3 | B2:2+ D4 G4 G3:2 D4 B3 | D3:2+ F4 A4 A3:2 F4 D4 |
+lute   | G2:2+ B3 D4 D3:2 B3 G3 | A2:2+ C4 E4 E3:2 C4 A3 | D3:2+ D4 A4 A3:2 F4 D4 | G2:2+ B3 D4 D3:2 B3 G3 |
+vln    | mf B4:4 G4:3 A4:1 | C5:4 A4:3 B4:1 | D5:4 E5:2 D5:2 | C5:3 B4:1 A4:3 r:1 |
+vln    | B4:4 G4:3 A4:1 | C5:4 A4:3 B4:1 | D5:2 E5:2 F5:4+ | G5:6 r:2 |
+oboe   | mp r:2 D5 E5 D5:2 r:2 | r:2 E5 D5 C5:2 r:2 | r:2 B4 A4 B4:2 r:2 | r:4 F5:4 |
+oboe   | r:2 D5 E5 D5:2 r:2 | r:2 E5 D5 C5:2 r:2 | F4:2 G4:2 A4:4 | B4:6 r:2 |
+vln2   | mp D4:8~ | D4:8 | D4:8~ | D4:8 | D4:8~ | D4:8 | D4:8~ | D4:8 |
+vla    | mp G3:8~ | G3:8 | G3:8~ | G3:8 | G3:8~ | G3:8 | G3:8~ | G3:8 |
+vc     | p G2:8 | A2:8 | B2:8 | D3:8 | G2:8 | A2:8 | D3:8 | G2:8 |
+cb     | r:8 | r:8 | r:8 | r:8 | p G1:8 | A1:8 | D2:8 | G1:8 |
+hdrum  | pp C4:3+ G4 C4:2 G4:2 | % | % | % | % | % | % | C4:3+ G4 C4:4 |
+
+== B 21
+bell   | p G3:8 | r:8 | r:8 | pp D4:8 |
+harp   | pp F3:1/2+ C4:1/2 F4:1/2 A4:1/2 C5:1/2 A4:1/2 F4:1/2 C4:1/2 F3:1/2 C4:1/2 F4:1/2 A4:1/2 C5:1/2 A4:1/2 F4:1/2 C4:1/2 |
+harp   | E3:1/2+ C4:1/2 E4:1/2 G4:1/2 C5:1/2 G4:1/2 E4:1/2 C4:1/2 E3:1/2 C4:1/2 E4:1/2 G4:1/2 C5:1/2 G4:1/2 E4:1/2 C4:1/2 |
+harp   | F3:1/2+ C4:1/2 A4:1/2 C5:1/2 F5:1/2 C5:1/2 A4:1/2 C4:1/2 F3:1/2 C4:1/2 A4:1/2 C5:1/2 F5:1/2 C5:1/2 A4:1/2 C4:1/2 |
+harp   | D3:1/2+ A3:1/2 D4:1/2 F4:1/2 A4:1/2 F4:1/2 D4:1/2 A3:1/2 A4- F4- D4- A3- |
+vln    | pp D6:8~ | D6:8 | D6:8~ | D6:8 |
+vln2   | pp D4:8~ | D4:8 | D4:8~ | D4:8 |
+vla    | pp A3:8 | G3:8 | A3:8~ | A3:8 |
+vc     | pp F3:8 | E3:8 | F3:8 | D3:8 |
+cb     | pp F2:8 | E2:8 | F2:8 | D2:8 |
+
+== A3 25
+bell   | mp G3:8 | r:8 | r:8 | p D4:8 |
+lute   | p G2:2+ B3 D4 D3:2 B3 G3 | A2:2+ C4 E4 E3:2 C4 A3 | B2:2+ D4 G4 G3:2 D4 B3 | D3:2+ F4 A4 A3:2 F4 D4 |
+oboe   | mp B4:4 G4:3 A4:1 | C5:4 A4:3 B4:1 | D5:4 E5:2 D5:2 | p C5:3 B4:1 A4:3 r:1 |
+vln2   | p D4:8~ | D4:8 | D4:8~ | D4:6 r:2 |
+vla    | p G3:8~ | G3:8 | G3:8~ | G3:6 r:2 |
+
+== end 29
+bell   | mp G3:8 |
+lute   | p G2+ D3 G3 B3 D4 G4:3 |
+vln2   | pp D4:8 |
+vla    | pp G3:8 |
+vc     | pp G2:8 |

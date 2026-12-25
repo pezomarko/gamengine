@@ -9,7 +9,6 @@ pub(super) fn kit_columns<C: Canvas>(
     area: Rect,
     pack: &ContentPack,
     b: &mut Build,
-    worn: &Worn,
 ) -> (Option<u16>, Option<String>) {
     let s = ui.scale;
     let gap = 5.0 * s;
@@ -39,14 +38,15 @@ pub(super) fn kit_columns<C: Canvas>(
     // The labels, and the budget over the actives.
     let head_y = area.y;
     if bodied {
-        ui.label(cols[0].x, head_y, cols[0].w, ui::FAINT, "hands and body");
+        let head = w(W::UiGmHands);
+        ui.label(cols[0].x, head_y, cols[0].w, ui::FAINT, head);
     } else {
-        ui.label(cols[0].x, head_y, cols[0].w, ui::FAINT, "weapon");
-        ui.label(cols[1].x, head_y, cols[1].w, ui::FAINT, "secondary");
+        let heads = [w(W::CellPrimaryName), w(W::CellSecondaryName)];
+        ui.label(cols[0].x, head_y, cols[0].w, ui::FAINT, heads[0]);
+        ui.label(cols[1].x, head_y, cols[1].w, ui::FAINT, heads[1]);
     }
     // Over the actives, which are the kit's choice (nothing is priced, MATRIX.md 20).
-    let what = if bodied { "spells" } else { "actives" };
-    let budget = format!("{what}, up to {most}");
+    let budget = say(W::UiGmSkills, &[("n", (most as u32).into())]);
     let budget_w = area.x + area.w - cols[first_active].x;
     ui.label(cols[first_active].x, head_y, budget_w, ui::FOCUS, &budget);
     // The lists: as many rows as the column has room for, the column's own count at most.
@@ -65,7 +65,7 @@ pub(super) fn kit_columns<C: Canvas>(
             .map(|(_, n, c)| vec![n.clone(), c.clone()])
             .collect();
         if none {
-            rows.push(vec!["none".to_string(), String::new()]);
+            rows.push(vec![w(W::UiGmNone).to_string(), String::new()]);
         }
         rows
     };
@@ -118,52 +118,17 @@ pub(super) fn kit_columns<C: Canvas>(
             ListEvent::None => None,
         }
     };
-    if let Some(skill) = b.body_skill(pack) {
-        // What the hands bring (GEAR.md 2) and what the body does, in words; under them
-        // the weapon's techniques (BODIES.md 3.8) where it has more than one.
-        let text = format!(
-            "The weapon in your right hand is your blow and your second move; the thing in \
-             your left is your guard. Empty-handed: {}, {}{}.\n\nBody skill: {}, always \
-             the first active, at no cost.",
-            name_of(pack, b.primary),
-            name_of(pack, b.secondary),
-            b.guard
-                .map(|g| format!(" and {}", name_of(pack, g)))
-                .unwrap_or_default(),
-            name_of(pack, skill)
-        );
+    if b.body_skill(pack).is_some() {
+        // What the hands bring (GEAR.md 2), in words. (What the body does is said over
+        // the two columns.)
+        let bare: Vec<String> = [Some(b.primary), Some(b.secondary), b.guard]
+            .into_iter()
+            .flatten()
+            .map(|i| name_of(pack, i))
+            .collect();
+        let text = say(W::UiGmHandsDo, &[("list", bare.join(", ").as_str().into())]);
         let r = Rect::new(cols[0].x, lists_y, cols[0].w, room);
-        let used = ui.paragraph(r, ui::TEXT, &text);
-        if worn.techniques.len() > 1 {
-            let label_y = lists_y + used + gap;
-            ui.label(cols[0].x, label_y, cols[0].w, ui::FAINT, "technique");
-            let techniques: Vec<(u16, String, String)> = worn
-                .techniques
-                .iter()
-                .map(|&i| (i, name_of(pack, i), String::new()))
-                .collect();
-            let t_room = area.y + area.h - (label_y + line + gap);
-            let t_fits = ((t_room - 2.0 * s) / row_h).floor().max(1.0) as usize;
-            let list = Rect::new(
-                cols[0].x,
-                label_y + line + gap,
-                cols[0].w,
-                row_height(techniques.len().min(t_fits)),
-            );
-            let current = worn.primary.filter(|p| worn.techniques.contains(p));
-            if let Some(Some(i)) = pick(
-                ui,
-                list,
-                "technique",
-                Slot::Primary,
-                &techniques,
-                current.or(Some(b.primary)),
-                false,
-                b,
-            ) {
-                b.primary = i;
-            }
-        }
+        ui.paragraph(r, ui::TEXT, &text);
     } else {
         if let Some(Some(i)) = pick(
             ui,
@@ -192,7 +157,8 @@ pub(super) fn kit_columns<C: Canvas>(
             b.secondary = i;
         }
         let guard_label_y = sec.y + sec.h + gap;
-        ui.label(cols[1].x, guard_label_y, cols[1].w, ui::FAINT, "guard");
+        let head = w(W::CellGuardName);
+        ui.label(cols[1].x, guard_label_y, cols[1].w, ui::FAINT, head);
         let guard_rows = guards.len() + 1;
         let guard_room = area.y + area.h - (guard_label_y + line + gap);
         let guard_fits = ((guard_room - 2.0 * s) / row_h).floor().max(1.0) as usize;

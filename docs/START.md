@@ -122,8 +122,8 @@ From the rite on the character is **bound** and nothing is redone, as the owner 
   in the repair at entry, and by the hub's `SetBuild`, which refuses a bound character and another
   body. Found on the way: until now a preset put on in the arena was saved as the character's own
   build, body included, so "for ever" was not true.
-- **A team zone's choice is worn there and never saved.** Whether a bound character may wear the
-  arena's presets at all is open (section 14).
+- **A team zone's choice is worn there and never saved**, by the bound too, who are the only ones
+  the arena lets in (3.2, "What a bound character is").
 - Characters that passed the old `rite` trial are bound. The others are unbound.
 
 Rejected: a fee for each change (it taxes the people who know least); a time limit (the commit
@@ -145,6 +145,10 @@ weapon, the Signature joins the bar, the arena opens.
 
 - **Any weapon carried**, worn or in the bag, that takes a form may be chosen, the one in hand
   offered first. The Essence no longer takes the form of whatever was in hand at the kill (SD-18).
+  It must be one the character's control style can hold (added 2026-12-24, seen on the card in the
+  real client): the rite fixes the style for good, and the Essence moves only between weapons of one
+  form, so First Person was offered its bag's dagger, and nothing else, for a Signature it could
+  never have used. Its bow or crossbow is offered; with a musket alone it binds without one.
 - **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
@@ -153,12 +157,69 @@ weapon, the Signature joins the bar, the arena opens.
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
 
-**Until the rite is built (as of 2026-12-24).** The altar still answers "that is not built yet",
-so nobody can be bound by play: a character that fells the Warden stays unbound and may go on
-changing its build. Two things of the rite still happen at the Warden's fall meanwhile: the
-Essence wakes in the weapon in hand, and the arena opens (its zone asks for `warden` or `rite`).
-J5 moves both to the altar. For one day (2026-12-23 to 24) the hub also wrote `rite` at the
-Warden's fall, which bound a character unasked; migration 0023 took those rows back (HUB.md 3.9).
+**As built (2026-12-24, J5 and RITE-1; HUB.md 3.9 and PROTOCOL.md 44 and 50 carry the messages,
+CLIENT.md 4.8 the card).**
+
+- **The card is the hub's.** `Altar` at a `gm_altar` (the stall's rule of reach; alive, in
+  person, out of the fight lock, neither the character nor its squad in an engaged
+  encounter, and no weapon of the practice rack in its hands) is answered with `RiteCard`:
+  whether the rite may be performed, the build as the
+  hub holds it, the weapons that may be chosen with the form each would wake, whether the one
+  in hand takes none, and the Essence that is awake already. Looking writes nothing.
+- **The bind fixes the build the card showed, or nothing.** A build has a number, raised at
+  every write (MATRIX.md 25.2). The card comes with the number of the build it shows; the
+  bind names it; the hub, holding the character's row, refuses when the row's number is
+  another ("Your build changed since the altar showed it. Look at the altar again."). A change
+  of build and the rite each hold that row, so one waits for the other and reads what it
+  wrote. Rejected: binding whatever the row holds (a change that landed late would be fixed
+  unseen); sending the whole build back to be compared (the number says the same, and is what
+  a zone already knows its body by).
+- **All six stages before it** (section 5, "In order"), read from the pack, the first blow
+  too. The passes are written in their order already; it is asked once more under the lock,
+  because this act cannot be undone. The altar behind the Warden stands in a room that is
+  shut until he is dead, so "too early" is said in the town alone: "The Rite is the end of the
+  journey. Finish the Hall first.", by the client in place of a card and by the hub to a bind,
+  from one place (`gm_words::order::rite_waits`).
+- **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
+  the zone tells the client `Bound`, and what the reading after it brings: the journey, the
+  kit with the Signature when the weapon in hand holds the Essence, and what opened.
+- **An answer that is late is waited for.** The player is told once (`RiteLate`), and the card
+  goes: its "Not yet" promises that nothing changes, and by then the rite may be done. Nothing
+  else is asked for the character meanwhile; when the answer comes the rite is done or it is
+  not, and the player is told which. An answer that never comes is healed by the card: it says
+  `bound`.
+- **The Warden's fall wakes nothing and opens nothing** since this was built: the Essence
+  wakes at the rite, and the arena's zone asks for `rite` alone. A character whose Essence
+  the Warden's fall woke in the hours before (SKILLS.md 4) keeps it and binds without a
+  choice of weapon.
+
+For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
+character unasked; migration 0023 took those rows back (HUB.md 3.9).
+
+**What a bound character is** (2026-12-24). It is a character with a `rite` row, and this is
+everything that is different for it:
+
+| | Unbound | Bound |
+|---|---|---|
+| Points, elements, control style | free, out of a fight, as often as wanted | fixed for good. The hub refuses a change in words; the character's page draws no control |
+| Body, name | fixed since creation | fixed |
+| What it wears and carries, its bar | free | free. The weapon in hand still decides the kit |
+| The Signature | none | on the bar while the weapon in hand holds the Essence; the smith moves the Essence to another weapon of its form for a fee (SKILLS.md 4) |
+| Bound without an Essence (a firearm) | – | one late waking, at any altar, with a weapon that takes a form |
+| The arena | shut: "The Arena opens when you are bound." | open |
+| The dungeon's rooms | open one by one (section 5) | all open |
+| The Warden's role trials | not told | told |
+| The practice ground | the rack, every cell open | the same: nothing tried there leaves it |
+
+**In the arena a ready-made build is a costume.** A character fights there as it was bound. It may
+switch to one of the content's presets, worn from the next respawn until it leaves the arena and
+never saved: what it bound is what it comes home as (MATRIX.md 25). This was asked as an open
+question while the arena still let the unbound in (section 14 of 2026-12-23: "may they be worn
+there at all?"). It stays as it is, on the acting director's word: the presets are how a build one
+has not bound is tried against people, they cost and keep nothing, and the arena's balance is
+measured on them. Rejected: a bound character that may wear nothing else (everybody in the arena is
+bound now, so that would take the presets out of the game); a preset that stays on after the visit
+(it would be the change of build the rite ended).
 
 ### 3.3 The Yard, the practice ground
 
@@ -403,7 +464,7 @@ After it the map points at what the world offers next: the arena, the smith, hir
     there and did too little; `role`: which sentence says what would have counted; `back`: the
     seconds until the foes stand there again), and the words are one place's
     (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take their
-    blows on your guard: then it is yours. They stand again in 10 min."
+    blows on your guard, and the fight is yours. They stand again in 10 min."
   - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
     COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
     of 8 at the Gate and at the Warden:
@@ -504,13 +565,73 @@ After it the map points at what the world offers next: the arena, the smith, hir
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
   way to the Yard).
-- **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
-  of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
-  cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
-  the Yard), and opens the moment the missing one is passed. The order is asked for once, at
-  the bind: the rite is performed by a character that has passed the six stages before it (J5).
-  Rejected: refusing a pass whose earlier stage is missing (a party's newcomer would fight the
-  Hall for nothing).
+- **In order** (decided 2026-12-24 on the owner's word; it replaces "the passes are free of
+  order", decided that morning). The owner, after playing main 7222bbe: "The dungeon can be dashed
+  through to the warden, especially when some other NPCs are dead upon entering, it unlocks
+  signature early but doesn't resolve the quest." Somebody else had cleared the Hall and the
+  Antechamber; he ran through both from the Gate, beat the Warden, and had the Warden's pass and his
+  Essence while his line still read the Hall. As a test on that commit: 24 seconds from entering to
+  the Warden's pass, two role trials and the Essence (`gm-server/tests/in_order.rs`). The same night
+  the gates showed it twice without anybody dashing: a Huntress whose squad killed the venomers in
+  11 s without her, and one of two partners who missed the Hall, were given the Warden all the same.
+  - **On the books.** A pass is written only when every *fought* stage before its own is behind the
+    character. One that comes early is refused whole: no row, no coin, no cell, no Essence, and the
+    zone says which stage comes first. The role trials of a fight wait with its stage. An act (the
+    first blow, the rite) neither waits nor is waited for by this rule; the rite's own, stricter one
+    stands (3.2). This is the backstop: an honest player does not meet it, because of the next two.
+  - **In the world.** A character goes no further than the room of its own stage. The rooms are the
+    map's `gm_area`s (BUILDING.md, "The vocabulary"): a stage's is the area of the stage's key, else
+    the one its `gm_goal` stands in. The edge of a room that is shut is **a wall to that body
+    alone**, in the mover the zone and the client's prediction share, worked out by both from the
+    journey the hub reads: nothing is drawn back, nobody else is stopped, and no dash, leap, blink or
+    blow carries anybody through. Whoever comes to it sees a pale sheet over the opening and reads
+    "The Hall is shut to you until the Gate is yours." A body the zone finds in a shut room all the
+    same (a saved place) is put back where it last stood outside.
+  - **Held outside, he is not there.** The creatures of a shut room do not see him, neither side can
+    hurt the other, and mending somebody who fights in there makes the fight nobody's of his. His
+    squad stays with him; it is never held for itself.
+  - **A room that is down stands again for whoever needs it.** Somebody whose stage it is stands in
+    a cleared room, or has run through it to the door it opens: its creatures are back five seconds
+    later (twenty after the clearing, so that a result can be read; the result says so), and
+    everybody in the room is told, with a countdown for the one they come for. Not for one who has
+    won the Antechamber and has the wash left: he needs the shrine, which is on this side of the
+    Warden's door. Only what is long in coming back by itself (60 s and more: every room of the
+    dungeon) is called; the Yard's masters keep their own time.
+  - **No farm.** What was called back carries nothing: no parts, no coin. And the ordinary return
+    keeps its own clock beside it, so a Warden who pays never stands sooner than he would have with
+    nobody calling. Measured (`gm-ai/tests/in_order.rs`: an hour of somebody who fells him whenever
+    he stands, alone, and beside one who needs him and never strikes): with a fight of 1 s 30 kills
+    and 30 drops against 173 and 29; of 45 s, 22 and 22 against 55 and 19; of 150 s, 13 and 13
+    against 21 and 11. The price, said when he is called and again as the fight with him begins: a
+    newcomer who comes within two minutes of the Warden's last fall passes his stage on a Warden
+    without a drop.
+  - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
+    behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
+    say whose pass it is.
+  - **A missed stage is made up the same way**, and it is no rare thing. Measured offline with the
+    squads that wait (above), leaders who give no orders, the eight new bodies, 12 seeds each, before /
+    after this rule on the same tree (a run ends at 900 s):
+
+    | | Runs | A later pass over a missing one | Went back for a room | All four stages at the end | Median, nine of ten |
+    |---|---|---|---|---|---|
+    | Alone | 96 | 5 / 0 | 0 / 0 | 91 / 92 | 287, 556 s / 283, 544 s |
+    | Beside a partner who fights | 96 | **35 / 0** | 0 / 52 | **60 / 96** | 266, 310 s / 288, 334 s |
+
+    The partner's is the case that needed it: beside somebody quick (the preset `blade`) the Huntress,
+    the Sorceress, the Elder and the Veteran go back for a room in 8 to 10 runs of 12, and it costs the
+    two of them 22 seconds in the median. Alone it ends something else: the Warden had been woken from
+    up the stair before the Antechamber was passed in 8 of 96 runs (a Huntress: 3 of 24), and is not
+    any more (0 of 96, 0 of 24): the creatures of a room that is shut to him do not see him.
+  - **The dungeon's door**: the play stack opens it to who has passed the Yard (`--requires yard`),
+    since its first room is shut to anybody else; the travel list says so before the walk.
+  - Those who have passed everything, and the bound, walk everywhere.
+  - Rejected: the zone setting a body back to its room with a sentence, without the wall (the client
+    would have run on and been thrown back, at every door, by a round trip); doors in the map that
+    open for all (a door that is open for one is open for the next); a dungeon for each party
+    (ARCH-14: what it needs is no smaller than this and is left for later); a pass that is written
+    early and "counts later" (the Essence, the coin and the arena had been given by then); loot from a
+    called-back Warden for whoever passes him for the first time (ten characters an account, each
+    with a first time).
 - **A pass is said when it is on the books.** The zone reports a pass to the hub until the hub
   answers (as it reports a kill), the hub writes the pass, its pay and what it wakes in one
   transaction, and only then is the player told; `first` and the reward on the result are the
@@ -526,8 +647,8 @@ After it the map points at what the world offers next: the arena, the smith, hir
   advice), `Moment` (parry, guard break, stagger), `Practice`, `Rite`, `Bound`. An unlock that
   brings this weapon nothing says so. Which key a cell is on is the client's.
 - **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can
-  post three masters. The dungeon's creatures stay shared, and parties may queue for them; giving
-  each party its own (ARCH-14) is left for later.
+  post three masters. The dungeon's creatures stay shared; nobody waits ten minutes for them since
+  2026-12-24 ("In order", above). Giving each party its own (ARCH-14) is left for later.
 - `arrival` is passed by the first blow landed. Its time against the character's creation measures
   goal 3, and the trials table shows where newcomers stop.
 
@@ -604,7 +725,7 @@ looks and the text for behaviour.
 | Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
-| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
+| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" (built 2026-12-24: CLIENT.md 4.5.2) | UI-11 |
 | The bag | docked right; an off button says why | UI-10 |
 | Menu, keys, settings, signpost | a locked place says when it opens and is never picked for the player | UI-12 |
 | The rite card | section 3.2 | UI-07 |
@@ -616,9 +737,13 @@ looks and the text for behaviour.
   reset") are not shown at all (UX-19, CA-14).
 - **Lessons come in context**: the first time something matters, one sentence with its key, one at
   a time, then never again. What was seen is remembered by the client, and so are the death card's
-  last hits.
+  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-one lessons, each due by a
+  kind of thing and never by a place of a map, each ended by the thing done.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
+
+The unlock's banner, the stage's result, the death and the rite's card are built (2026-12-24):
+CLIENT.md 4.8 has the rule for each, and what was rejected.
 
 CLIENT.md 3, 4, 6 and 9 and LOOK.md 2 and 3 carry the details, package by package.
 
@@ -855,7 +980,6 @@ Nothing below is built, and nothing waits for it.
   work does not wait for them.
 - **Mirroring the source archives** (about 470 MB, CC0) as release assets, so that a rebuild does
   not depend on a shop's download page. Recommended: yes.
-- **Arena presets for bound characters**: may they be worn there at all?
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
@@ -869,7 +993,8 @@ Nothing below is built, and nothing waits for it.
 - **The game's name.**
 - **An end date for the WebGL2 build**, the one the browser's code cap presses on.
 
-Closed the same day by the owner: the Whelp's age (section 1).
+Closed the same day by the owner: the Whelp's age (section 1). Closed on 2026-12-24 by the acting
+director: the arena's presets, which the bound may wear for the visit (3.2).
 
 ## 15. Not measured yet
 

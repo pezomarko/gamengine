@@ -76,6 +76,14 @@ a model nothing reads, and `map check` refuses it.
 - **Places**: `gm_area`, a POINT with `origin`, `size "X Y Z"`, `key`, optionally
   `practice "1"` and `fog_density` / `fog_color`. The corner's label is the words key
   `place.<key>.name`.
+- **The rooms of the journey** (since 2026-12-24, START.md 5, "In order"): an area whose `key` is a
+  fought stage's (`gate`, `hall`, `antechamber`, `warden`), and the one the goal `rite` stands in,
+  is that stage's room. To a character who may not enter yet the box is a wall, so it must close
+  every way into the room (from wall to wall, floor to ceiling), begin where the room begins, hold
+  the room's creature posts and, where the stage asks for the wash (the Antechamber), a shrine, and
+  overlap no other stage's room. Several areas of one key are one room. The creatures of a cleared
+  room come back early for who needs them and stands inside it. `crates/gm-ai/tests/maps.rs`
+  (`the_journey_s_rooms_can_be_shut`) says what is missing.
 - **Where to go**: `gm_goal` with `key` = a journey stage's key (`arrival`, `yard`, `gate`,
   `hall`, `antechamber`, `warden`, `rite`), `to:<zone>`, or a place of interest. The HUD's
   tracker and waypoint read these.
@@ -459,10 +467,10 @@ the Gate): the client draws it for as long. A sink and fade after some seconds w
 ### 2.4 Budgets
 
 `gm-tools budget check`: the characters' share is the heaviest 14 bodies, the heaviest
-wardrobe, the props and the clips. On a phone 5,046,326 of 5,242,880 bytes are used (196 KB
-left); on a desktop 6.17 of 8 MiB. The interface's share is 1,401,671 of 1,441,792 (40 KB
-left): a portrait is baked into every interface atlas for every look, which is why `[[look]]`
-rows get none. A new cast model lighter than the 14th-heaviest adds nothing to the share and
+wardrobe, the props and the clips. On a phone 5,059,642 of 5,242,880 bytes are used (183 KB
+left); on a desktop 6,185,916 of 8,388,608. The interface's share is 1,260,046 of 1,441,792 (182 KB
+left): the eight bodies' portraits are baked into every interface atlas; every other look's
+goes to the icon sheets (2026-12-24, 6 KB a face on a phone; CONTENT.md 5.3), whose share has room. A new cast model lighter than the 14th-heaviest adds nothing to the share and
 about 200 KB to what a session downloads.
 
 ### 2.5 Paid packs that would help (all CC0, from the kits' maker)

@@ -287,7 +287,7 @@ pub(super) const BAR: &str = "";
 /// How far a cell of the bar stands under the top of its row when the keys' caps are
 /// drawn over the cells, and when there are none (fingers), in dots.
 const UNDER_CAPS: f32 = 14.0;
-const NO_CAPS: f32 = 5.0;
+const NO_CAPS: f32 = 3.0;
 
 /// What a docked window is filled with: rows from the top down. `rows` says how tall each
 /// is, the window is sized by them, and `body` draws into the rectangles they then are: one
@@ -311,6 +311,7 @@ const ROW_GAP: f32 = 3.0;
 pub(super) fn docked<C: Canvas, B: Body>(
     ui: &mut Ui<'_, C>,
     id: &Id,
+    face: Option<&str>,
     title: (Style, &str),
     body: &B,
 ) -> (Rect, bool, B::Out) {
@@ -328,7 +329,7 @@ pub(super) fn docked<C: Canvas, B: Body>(
     });
     let h = (inner.y + inside + inner.x).min(fh);
     let rect = Rect::new(fw - w - DOCK * s, ((fh - h) * 0.5).round(), w, h);
-    let win = ui.window(id, rect, title, &[], &mut 0);
+    let win = ui.window_of(id, rect, face, title, &[], &mut 0);
     let mut col = Column::new(win.inner, gap);
     let rows: Vec<Rect> = heights.iter().map(|h| col.take(*h)).collect();
     let out = body.body(ui, &rows);
@@ -339,7 +340,7 @@ impl Pack<'_> {
     /// The window where it stands, with the purse in its bar.
     pub fn frame<C: Canvas>(&self, ui: &mut Ui<'_, C>, coin: Option<i64>) -> (Rect, PackEvents) {
         let title = (Style::Title, w(W::UiInventoryTitle));
-        let (rect, closed, mut events) = docked(ui, &id!("bag"), title, self);
+        let (rect, closed, mut events) = docked(ui, &id!("bag"), None, title, self);
         bar_coin(ui, rect, title, coin);
         events.closed = closed;
         (rect, events)
@@ -453,10 +454,14 @@ impl Pack<'_> {
             }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
             // would lie under the picture).
-            let action = Action::Item(cell as u8 + 1);
-            ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            if self.hands.platform != Platform::Touch {
+                let action = Action::Item(cell as u8 + 1);
+                ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            }
         }
-        let h = ui.button_height();
+        // Two on top of each other; under fingers, whose buttons are higher, as high as
+        // the row lets them be.
+        let h = ui.button_height().min((r.h - 3.0 * s) * 0.5);
         let storage = w(W::UiInventoryOpenStorage);
         let gear = w(W::UiGearTitle);
         let cap = keys::cap(Action::OpenGear, self.hands.style, self.hands.platform);

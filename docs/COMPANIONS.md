@@ -199,8 +199,36 @@ picture. So:
   than 224 u apart (the dungeon's openings are 160 and 192).
 - One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
   the way. A commander who looks round does not make his squad run round him.
+- **At rest nobody shuts a narrow way** (2026-12-24, the evening). A commander who sits in an
+  alcove, as at the Antechamber's shrine, leaves his squad no place by him, and each of them
+  stayed where it was: in the way in, 96 u wide, so that no other player came to the shrine. With
+  no place left, a follower that would stand in a way under 132 u, or before its mouth, goes to
+  the nearest spot it can walk to that shuts none (240 u at most), and rests there until he
+  moves. The dungeon's other openings are 160 and 192 wide and are as they were. Rejected:
+  walking through other people's companions, as one does through one's own: a squad is a body in
+  the world to everybody else.
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
+
+**How one follows** (2026-12-24, the evening; the owner: "erratic micro turning of character").
+Measured behind a commander in the dungeon, a lent companion turned and turned back 140 to 200
+times a minute, for three reasons, all answered in `Companion::follow` and `Fighter::march`,
+`bend`, `stand`:
+
+- it took itself for stuck whenever its goal was no nearer than three quarters of a second ago
+  (the navigator's rule), which is so of everybody who keeps up with somebody walking, and
+  stepped aside for a third of a second. Following, only one that hardly moves is stuck;
+- it stepped round whoever was within 76 u ahead, the neighbour that marched beside it too, on
+  and off as he crossed the line. Following, it minds only whom it would meet within 0.8 s by
+  both their ways, and goes as far aside as it must by then;
+- it set out for its place at 40 u and stopped at 40 u, and so stopped and started behind a
+  commander slower than it. Beside a commander on the march (over 40 u/s) it goes as he goes
+  and mends what it is off its place on the way; it falls out at 128 u.
+
+The way changes over 0.12 s and the body looks along it to four degrees. At its place it looks
+where he does and turns after him when he has turned 40°, at 240°/s: not at every glance. A
+fight, an order to go somewhere and a creature's walk home are as they were (`Fighter::walk`,
+`go`: the raids are balanced on them).
 
 What they do in a fight is as before, and an order is kept to the letter: a companion told to hold
 a doorway holds it, and its commander walks through. Rejected: fading out whoever stands before
@@ -299,6 +327,18 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   bodies are not in the grid: a body within 76 u on the way is walked round (section 4).
   (Before that rule a commander kneeling in the inside lane of a corridor's corner held
   its own tank there for a whole fight.)
+- **Its limits, and nothing stops without a word (2026-12-24, package WN1).** A flood makes
+  at most 400,000 nodes (about 632 m square of floor; `gm_nav::MAX_NODES`) and a search
+  expands at most 200,000 (`MAX_EXPANSIONS`). Until this package both stopped silently: a
+  cut flood left the floor beyond it without nodes, and a search that gave up answered as
+  if there were no way. Now a cut flood says so (`NavGrid::cut`), and a search says which of
+  the three it found (`NavGrid::search`: a way, no way, or gave up; `reaches` is `None` when
+  a search had to tell and gave up). `map check` faults a cut flood, and names a mark
+  whose search gave up apart from one nobody can walk to. Nothing else changes: every map's
+  grid, ways and minds are what they were, and the seven built maps check as before, line
+  for line (the largest grid is the arena's 4,586 nodes, and no map has more than 2,048
+  components, so no search runs where the table answers). Land is beyond both limits and
+  has a grid in tiles of its own (docs/WORLD.md 7).
 
 ## 8. Creatures
 
@@ -390,18 +430,20 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
-- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was
-  already fighting the squad in the Antechamber when the player got there. A boss does not
-  notice a companion by sight, and the companion does not go for the boss, until its party faces
-  him: its commander and the boss are in each other's view within 900 u, or one of the party's
-  people is on the boss's threat table. A companion under an `Attack` order naming the boss opens
-  the fight as before; so does one that is struck, and a boss within 350 u of one of a squad is
-  fought whoever has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no
-  orders (as a player, who has none to give): the Warden woke before the Antechamber was cleared in
-  6.9% of the first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
-  commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
-  800 runs each: a revived squad that waits by its commander until it stands together, or is healed
-  as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
+- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was already
+  fighting the squad in the Antechamber when the player got there. A boss does not notice a
+  companion by sight, and the companion does not go for the boss, until its party faces him: its
+  commander and the boss are in each other's view within 900 u, or one of the party's people is on
+  the boss's threat table. A companion under an `Attack` order naming the boss opens the fight as
+  before; so does one that is struck, and a boss within 350 u of one of a squad is fought whoever
+  has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no orders (as a
+  player, who has none to give): the Warden woke before the Antechamber was cleared in 6.9% of the
+  first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
+  commander seeing each other up and down the stair: the map's, and gone since the evening of the
+  same day, because a room that is shut to him does not see him (START.md 5, "In order": 0 of 96
+  first tries). Tried and left out, for no gain in 800 runs each: a revived squad that waits by its
+  commander until it stands together, or is healed as well; the tank sent, or walking, ahead of the
+  commander at the sight of a foe.
 - **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
   review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
   still turning towards them, and he read "not this time". So, in the fight of a stage of the
@@ -435,7 +477,31 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   cooldowns, threat); the ledger is discarded; the dead are released.
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
   Creatures with `respawn_s` return to their posts that much later (not onto a body: a post
-  that is stood on waits) and the encounter is idle again.
+  that is stood on waits) and the encounter is idle again. Sooner, for somebody who needs
+  them:
+- **Walked in order** (9.3, 2026-12-24; START.md 5 has the rule and why;
+  `gm-ai/src/director/order.rs`). `Director::set_rooms` is told which encounter is fought in which
+  room of the journey, `set_order` which rooms are shut to a human and which one it needs.
+  - A creature and a human (or a companion of one) its room is shut to are nothing to each other:
+    no sight, no threat, no blow and no status either way (`gm_core::sim::Player::apart`; a blow
+    that lands for nothing is `ZoneEvent::Shut`), no `Told`; an `Attack` order on it is refused;
+    healing or a boon given to somebody who fights in there puts nobody on the ledger; and a squad
+    does not go to a fight its commander is shut out of, its party's or not.
+  - **Called back**: a cleared encounter whose ordinary return is 60 s or more is called by a human
+    who needs its stage and stands in its room, or within 3 m of a door that is shut to him, alive
+    and in person: its creatures stand on their posts 5 s after that began, and no sooner than 20 s
+    after the clearing. Who has won the fight and owes only the wash (9.2) does not need it: nobody
+    is raised over his head. The call ends when nobody who needs it is left within 16 m of the room.
+    Who is told that he has not passed is told these seconds (`Director::returns_for`), not the ten
+    minutes of the ordinary return. A post that is stood on waits 10 s at most; its creature then
+    comes up beside whoever is on it and walks there (so does one that a reset puts back: found
+    2026-12-24, half a unit in each other two bodies held each other for good, and a Hall took 400
+    s).
+  - What stands before its time is **lent**: its clearing drops nothing, and does not move the
+    ordinary return, which stays where the last kill that paid had put it. Once that time has come
+    and nobody fights them, they are the ordinary ones.
+  - Bots do as a player has to: the raider turns back to the stage that opens the room before it,
+    and stays in a room that is coming back for one of its party (`gm-bot/src/raid.rs`).
 
 Clients are told `Encounter { name, state }` (engaged, reset, cleared with the time) so the
 HUD can say so; only participants and bodies in sight of a creature of the encounter are told.
@@ -893,6 +959,9 @@ back a body at a time, walks into him again within seconds, and seldom recovers.
 (`crates/gm-tools/src/dungeon.rs`). Since 2026-12-23 a staged descent: five
 rooms from west to east, each 2 to 4 m lower than the last, joined by stairs, and a sixth for
 the rite. The keys are the `gm_area`s'; every step has a `gm_goal` of its stage's key.
+Since 2026-12-24 a room's area is also where a character whose stage it is not yet is held
+(START.md 5, "In order"); the stairs between two rooms belong to none, so he is stopped at the foot
+of the stair and sees into the room.
 
 | Room | Floor | What it is |
 |---|---|---|
@@ -929,7 +998,9 @@ at the Warden are not taken in the back.
   (`E`) washes it off, out of their sight.
 - **Resting.** After a post falls the raider sits until the wounds it is shown close, for 15
   to 60 s; a companion sits whenever its commander does and nothing is to be fought. HP and
-  MP come back only while sitting (SKILLS.md 2).
+  MP come back only while sitting (SKILLS.md 2). A raider that fights leaves a fight at 45%
+  of its health, sits out of sight and comes back at 80%; and once it has washed it sits at
+  the post it won, not at the shrine, where its squad would keep the next one from it.
 - **The Warden** (encounter `warden`, boss): colossus, plate, Ground; 7,500 health, stagger
   threshold 400. Slash is halved by its plate and Electric by its ground; Blunt, Water and
   Grass are what a party should bring, which is the matrix lesson of the tutorial.
@@ -1037,6 +1108,17 @@ all green:
    its avatar ends that hire without a refund. `scripts/check-dungeon.sh --online` does the
    same with the real binaries and no help from a test: a first clear with recruits pays
    for the three hires of the second.
+   **A raid that loses a try** (2026-12-25; the nightly lane had one that felled the Warden in
+   the last seconds of its 690, three lost tries behind it, and was called unfinished). Offline,
+   1,600 raids of seven leaders (the blade, who orders; six starters, who give none), fifteen
+   minutes each: 170 lose a try at the Warden, of 400 each the Soldier 92, the blade 46, the
+   Huntress 38, the Elder 12. The leader went back in at once, hurt and with whoever had risen
+   first, and lost the second try in 70 of 170; since then he sits out of sight till the whole
+   squad stands by him and is well, a minute at most, as a person would: 49 of 169, and raids
+   not done in the time 11 for 19. The first try is the same to the bit. The raids over real time
+   have 1200 s (`companions.rs`, `dungeon.rs`), a visit in the journey gate 900. Tried and left
+   out: leaving the fight at three fifths of his health and coming back whole, which helps the
+   Soldier (72 for 92) and the blade (27 for 46) and costs the Veteran (19 for 9 of 200).
 4. *Seen*: the windowed client on a virtual display with a software adapter, driven by
    real key and mouse events: Tab into the tactical viewport, a companion selected with a
    key and sent to a point with a right click, the squad sent into the dark of the gate

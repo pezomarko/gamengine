@@ -1,15 +1,25 @@
 //! Sound (SOUND.md): patches synthesized at start, cues inferred from what the client
-//! draws, a mixer of our own on the native device, the browser's own nodes in the browser.
+//! draws, an ability's beats played as its sound set says (SOUND.md 2.1), a mixer of our own
+//! on the native device, the browser's own nodes in the browser.
 
 pub mod cues;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod device;
+#[cfg(test)]
+mod fight;
+#[cfg(test)]
+mod kit;
 pub mod mixer;
+#[cfg(test)]
+mod ra3;
+pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::Ordering;
 
 use glam::Vec3;
 
@@ -65,28 +75,35 @@ pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
 pub(crate) fn read_tracks(
     scene: &mut Scene,
     tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-    render_tick: f32,
+    render_tick: u32,
     hits_world: &dyn Fn(Vec3, Vec3) -> bool,
 ) -> [u32; 3] {
     use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
     use gm_net::snapshot::{SpawnInfo, flags};
     let mut saw = [0; 3];
     for (&id, track) in tracks {
-        if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
+        if track.removed_at.is_some_and(|at| render_tick >= at) {
             // (Idempotent: an entity already let go of is not known.)
             scene.removed(id, hits_world);
             continue;
         }
         for &(tick, ref e) in &track.samples {
-            if tick as f32 > render_tick {
+            if tick > render_tick {
                 break;
             }
-            let (kind, owner, harmful, shot) = match e.spawn {
-                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0),
+            let (kind, owner, harmful, shot, def, radius) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0, 0),
                 SpawnInfo::Projectile {
-                    owner, input_tick, ..
-                } => (cues::Kind::Projectile, owner, true, input_tick),
-                SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful, 0),
+                    owner,
+                    input_tick,
+                    def,
+                } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
+                SpawnInfo::Area {
+                    owner,
+                    harmful,
+                    def,
+                    radius,
+                } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             let first = scene.sample(Sample {
                 id,
@@ -103,6 +120,10 @@ pub(crate) fn read_tracks(
                     Vec3::ZERO
                 },
                 shot,
+                acting: e.acting,
+                def,
+                status: e.status,
+                radius: radius as f32,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;
@@ -130,8 +151,14 @@ enum Out {
 }
 
 /// Counts of what was started, in `Cue`'s order, for the report.
-#[derive(Default)]
 pub struct Counts(pub [u32; CUES]);
+
+// (Written out: an array's `Default` stops at 32, and there are more patches.)
+impl Default for Counts {
+    fn default() -> Counts {
+        Counts([0; CUES])
+    }
+}
 
 impl Counts {
     pub fn total(&self) -> u32 {
@@ -152,6 +179,9 @@ pub struct Sound {
     #[cfg(target_arch = "wasm32")]
     web: web::Audio,
     pub counts: Counts,
+    /// What was started by beat (a line's or a layer's, `gm_model::sound::Beat`'s order):
+    /// what a set chooses the patch of, counted as the events they are (review RA1, M3).
+    pub beats: [u32; gm_model::sound::BEATS],
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
@@ -164,14 +194,29 @@ pub struct Sound {
     dumping: bool,
     /// Entities first seen, by kind (bodies, projectiles, areas): what there was to hear.
     saw: [u32; 3],
+    /// The trace of every voice started (`--sound-trace FILE`, CLIENT.md 9.1).
+    #[cfg(not(target_arch = "wasm32"))]
+    trace: Option<std::io::BufWriter<std::fs::File>>,
+    /// The frame being made (the frames presented before it) and when it began (seconds
+    /// since the start); and where in the dump that frame's sound begins.
+    #[cfg(not(target_arch = "wasm32"))]
+    frame: (u64, f64),
+    #[cfg(not(target_arch = "wasm32"))]
+    block: Option<(u64, u64)>,
 }
 
 impl Sound {
     /// Synthesize the patches and open the output. `dump`: natively, render into this
-    /// WAV from the frame clock instead of a device.
+    /// WAV from the frame clock instead of a device. The patches are hashed as rendered, in
+    /// floats (both builds alike); the native mixer holds them in 16 bits, and the floats
+    /// are let go; the browser keeps them as floats, its own audio buffers (SOUND.md 2).
     pub fn new(volume: u8, muted: bool, dump: Option<std::path::PathBuf>) -> Sound {
-        let patches = Arc::new(synth::render_all());
-        let patches_hash = synth::fingerprint_all(&patches);
+        let rendered = synth::render_all();
+        let patches_hash = synth::fingerprint_all(&rendered);
+        #[cfg(not(target_arch = "wasm32"))]
+        let patches = Arc::new(mixer::hold_all(&rendered));
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(rendered);
         let dumping = dump.is_some();
         let queue = Queue::default();
         #[cfg(not(target_arch = "wasm32"))]
@@ -197,8 +242,9 @@ impl Sound {
             #[cfg(not(target_arch = "wasm32"))]
             out,
             #[cfg(target_arch = "wasm32")]
-            web: web::Audio::new(patches),
+            web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
+            beats: [0; gm_model::sound::BEATS],
             dropped: 0,
             started: 0,
             volume,
@@ -207,6 +253,12 @@ impl Sound {
             patches_hash,
             dumping,
             saw: [0; 3],
+            #[cfg(not(target_arch = "wasm32"))]
+            trace: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            frame: (0, 0.0),
+            #[cfg(not(target_arch = "wasm32"))]
+            block: None,
         };
         sound.send_master();
         sound
@@ -223,9 +275,27 @@ impl Sound {
         }
     }
 
-    /// The samples' clock: seconds a tick of the zone played.
+    /// The samples' clock: seconds a tick of the zone played. (The sound sets stay.)
     pub fn set_rate(&mut self, dt: f32) {
+        let book = std::mem::take(&mut self.scene.book);
         self.scene = Scene::new(dt);
+        self.scene.book = book;
+    }
+
+    /// The sound sets for the zone's pack (SOUND.md 2.1): the bundle's, each of the pack's
+    /// abilities resolved to its row's set by its key. Called when the pack comes.
+    pub fn know(
+        &mut self,
+        manifest: Option<&gm_model::manifest::Manifest>,
+        pack: Option<&gm_core::build::ContentPack>,
+    ) {
+        self.scene.book = sets::Book::new(manifest, pack);
+    }
+
+    /// The own kit, by the pack's ids of its slots (cheap when it has not changed): what its
+    /// predicted actions are heard by.
+    pub fn kit(&mut self, kit: &gm_core::build::Kit) {
+        self.scene.book.kit(kit);
     }
 
     fn send_master(&mut self) {
@@ -253,25 +323,43 @@ impl Sound {
         }
     }
 
-    /// Start a cue at a place, as the listener hears it.
+    /// Start a cue at a place, as the listener hears it, at its line's pitch and gain.
     fn start(&mut self, listener: Listener, heard: Heard) {
         let Some((left, right)) = ears(listener, heard.at) else {
             return;
         };
+        let (left, right) = if heard.gain == 1.0 {
+            (left, right)
+        } else {
+            (left * heard.gain, right * heard.gain)
+        };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
-        let pitch = match heard.cue {
-            Cue::StepA | Cue::StepB | Cue::Hit | Cue::Stagger | Cue::Swing | Cue::Land => {
-                cues::pitch_of(heard.key, self.started)
-            }
-            _ => 1.0,
-        };
+        // (A layer is its line's beat, not another event.)
+        if let Some(n) = self
+            .beats
+            .get_mut(heard.beat as usize)
+            .filter(|_| !heard.layer)
+        {
+            *n += 1;
+        }
+        // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
+        // set's charge over a cast of a tick or two is the same step in both.)
+        let pitch = if heard.vary > 0.0 {
+            heard.pitch * cues::spread(heard.key, self.started, heard.vary)
+        } else {
+            heard.pitch
+        }
+        .clamp(0.25, 4.0);
         self.send(Command::Cue {
             cue: heard.cue,
             left,
             right,
             pitch,
+            id: heard.voice,
         });
+        #[cfg(not(target_arch = "wasm32"))]
+        self.traced(&heard, left, right, pitch);
     }
 
     /// Every new sample of every entity, in tick order, up to the render tick, and the
@@ -280,7 +368,7 @@ impl Sound {
     pub fn feed(
         &mut self,
         tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-        render_tick: f32,
+        render_tick: u32,
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
         let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);
@@ -296,6 +384,17 @@ impl Sound {
         self.scene.own(now, o, anims, actions);
     }
 
+    /// The own body's scripts begun and stopped this frame, each with its predicted tick
+    /// (`App::predict`): a cast's first tick, a cast cut (`Scene::own_casts`).
+    pub fn own_casts(&mut self, events: &[(u32, cues::OwnCast)]) {
+        self.scene.own_casts(events);
+    }
+
+    /// The own body's statuses this frame, as its prediction has them (`Scene::own_status`).
+    pub fn own_status(&mut self, mask: u32) {
+        self.scene.own_status(mask);
+    }
+
     /// The own body's prediction this frame: its tick, and the ability of the script it
     /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
@@ -308,9 +407,10 @@ impl Sound {
     }
 
     /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// where, and the client tick that let it go, as `fx::Effects::fly` hands them:
     /// `Scene::landed`.
-    pub fn landed(&mut self, at: Vec3) {
-        self.scene.landed(at);
+    pub fn landed(&mut self, end: (Vec3, u32)) {
+        self.scene.landed(end);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,
@@ -320,9 +420,24 @@ impl Sound {
         for h in heard {
             self.start(listener, h);
         }
+        // After the starts: a voice begun and stopped in one frame (a cast of a tick) is
+        // started, then faded.
+        for (voice, cue) in self.scene.stops() {
+            self.send(Command::Stop { id: voice });
+            #[cfg(not(target_arch = "wasm32"))]
+            self.traced_stop(voice, cue);
+            #[cfg(target_arch = "wasm32")]
+            let _ = cue;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &mut self.out {
+            self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
             d.advance(frame_dt);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(t) = &mut self.trace {
+            use std::io::Write;
+            let _ = t.flush();
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -343,6 +458,16 @@ impl Sound {
                 cue,
                 at: None,
                 key: 0,
+                pitch: 1.0,
+                vary: 0.0,
+                gain: 1.0,
+                group: 0,
+                most: 0,
+                layer: false,
+                voice: 0,
+                beat: cues::NO_BEAT,
+                #[cfg(not(target_arch = "wasm32"))]
+                rule: cues::Rule::Screen,
             },
         );
     }
@@ -397,6 +522,9 @@ impl Sound {
         self.scene.clear();
         self.air = [None, None];
         self.send(Command::Quiet);
+        // (The trace says so: a voice sent before it and not yet rendered never sounds.)
+        #[cfg(not(target_arch = "wasm32"))]
+        self.traced_quiet();
     }
 
     /// Microseconds per 512 output frames (mean, max) of what rendered, when something
@@ -440,6 +568,9 @@ impl Sound {
             self.counts.of(Cue::Chime),
             self.patches_hash,
         );
+        for (beat, n) in gm_model::sound::Beat::ALL.iter().zip(self.beats) {
+            line.push_str(&format!(" b_{}={n}", beat.name()));
+        }
         line.push_str(&format!(
             " saw_bodies={} saw_bolts={} saw_areas={}",
             self.saw[0], self.saw[1], self.saw[2]
@@ -469,8 +600,130 @@ impl Sound {
         None
     }
 
+    /// Trace every voice started into this file (`--sound-trace`, CLIENT.md 9.1): a line
+    /// each, tabs between: the frame (the frames presented before it), when it began
+    /// (seconds since the start), where the voice begins in the dumped WAV (its first
+    /// sample, and in seconds: `-` without `--sound-dump`), the rule that made it
+    /// (`cues::Rule`), the patch, its pitch and its gain in each ear, whose it is and
+    /// its id, and where (`-` at the listener).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn trace_into(&mut self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        writeln!(
+            out,
+            "frame\trun_s\tsample\twav_s\trule\tpatch\tpitch\tleft\tright\twhose\tid\tx\ty\tz\tvoice"
+        )?;
+        self.trace = Some(out);
+        Ok(())
+    }
+
+    /// A frame begins: its number (the frames presented before it) and when, in seconds
+    /// since the start, for the trace and a burst's table.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn frame_begins(&mut self, frame: u64, secs: f64) {
+        self.frame = (frame, secs);
+    }
+
+    /// Where in the dumped WAV the sound of frame `frame` begins (its cues' first sample),
+    /// when that frame rendered some.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn frame_sample(&self, frame: u64) -> Option<u64> {
+        self.block.filter(|b| b.0 == frame).map(|b| b.1)
+    }
+
+    /// A voice started, in the trace. Its first sample is the first the dump renders after
+    /// it was sent: the dump takes the queue as it begins to render the frame's time.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced(&mut self, heard: &Heard, left: f32, right: f32, pitch: f32) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let at = heard.at.map_or_else(
+            || "-\t-\t-".to_string(),
+            |p| format!("{:.1}\t{:.1}\t{:.1}", p.x, p.y, p.z),
+        );
+        let voice = match heard.voice {
+            0 => "-".to_string(),
+            v => v.to_string(),
+        };
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}\t{voice}",
+            self.frame.0,
+            self.frame.1,
+            heard.rule.name(),
+            heard.cue.patch().name,
+            heard.rule.whose(),
+            heard.key,
+        );
+    }
+
+    /// A voice stopped, in the trace: `stop`, its patch and its name, at the sample the
+    /// fade begins at (SOUND.md 4: `mixer::STOP_SECS`).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_stop(&mut self, voice: u32, cue: Cue) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\tstop\t{}\t-\t-\t-\t-\t-\t-\t-\t-\t{voice}",
+            self.frame.0,
+            self.frame.1,
+            cue.patch().name,
+        );
+    }
+
+    /// Every voice stopped (a zone entered or left), in the trace: `quiet`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_quiet(&mut self) {
+        use std::io::Write;
+        // (Its place in the WAV in seconds too, as a voice's: report T3, 1.5.)
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        if let Some(out) = &mut self.trace {
+            let _ = writeln!(
+                out,
+                "{}\t{:.4}\t{sample}\t{wav}\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-\t-",
+                self.frame.0, self.frame.1
+            );
+        }
+    }
+
     /// The end of the run: a dump is written. Returns what to log.
     pub fn finish(&mut self) -> Option<String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(t) = &mut self.trace {
+            use std::io::Write;
+            let _ = t.flush();
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Dump(d) = &self.out {
             return Some(match d.finish() {
@@ -520,5 +773,163 @@ mod tests {
         };
         let now_left = ears(turned, Some(Vec3::new(0.0, -100.0, 0.0))).unwrap();
         assert!(now_left.0 > now_left.1 * 10.0, "{now_left:?}");
+    }
+
+    /// CLIENT.md 9.1: with `--sound-dump`, the trace says where each voice begins in the WAV,
+    /// exactly: from that sample on the file holds the patch at the traced gains, and the
+    /// sample before it is silence; through frames of every length, one that renders no
+    /// sample at all among them (its cue waits for the next), and cues of the screens and
+    /// of the scene.
+    #[test]
+    fn the_trace_says_the_sample_each_voice_begins_at_in_the_dump() {
+        let dir = std::env::temp_dir().join(format!("gm-trace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (wav, trace) = (dir.join("t.wav"), dir.join("t.tsv"));
+        let mut sound = Sound::new(70, true, Some(wav.clone()));
+        // (The bundle's sets, as a client has them: the own bolt's end is the verbs' impact.)
+        sound.scene.book = sets::Book::shipped(None);
+        sound.trace_into(&trace).unwrap();
+        let listener = Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        };
+        // Frames of 16 ms, 0.1 ms, 400 ms (a quarter of a second rendered), 33 ms and 0.02
+        // ms (less than a sample: nothing rendered), over and over; a cue every fortieth.
+        let dts = [0.016, 0.0001, 0.4, 0.033, 0.00002];
+        let cues = [Cue::Blip, Cue::Click, Cue::Chime, Cue::Blip, Cue::Click];
+        let mut n = 0;
+        for frame in 0..400u64 {
+            sound.frame_begins(frame, frame as f64 / 60.0);
+            if frame % 40 == 7 {
+                sound.play(cues[n % cues.len()]);
+                n += 1;
+            }
+            if frame == 225 {
+                sound.landed((Vec3::new(300.0, 120.0, 0.0), 0));
+            }
+            sound.end_frame(dts[frame as usize % dts.len()], listener);
+        }
+        sound.finish().unwrap();
+        let bytes = std::fs::read(&wav).unwrap();
+        let pcm: Vec<i16> = bytes[44..]
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        // (What the mixer holds: the patches in 16 bits, SOUND.md 2.)
+        let patches = mixer::hold_all(&synth::render_all());
+        let soft = |x: f32| {
+            let a = x.abs();
+            if a <= 0.7 {
+                return x;
+            }
+            let over = (a - 0.7) / 0.3;
+            (0.7 + 0.3 * over / (1.0 + over)).copysign(x)
+        };
+        let q = |v: f32| (soft(v).clamp(-1.0, 1.0) * 32767.0) as i16;
+        let text = std::fs::read_to_string(&trace).unwrap();
+        let lines: Vec<Vec<&str>> = text
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').collect())
+            .collect();
+        assert_eq!(lines.len(), 11, "{text}");
+        assert!(
+            lines
+                .iter()
+                .any(|l| l[4] == "own-bolt-end" && l[9] == "own")
+        );
+        assert!(lines.iter().filter(|l| l[4] == "screen").count() == 10);
+        for l in &lines {
+            let sample: usize = l[2].parse().unwrap();
+            let cue = Cue::ALL.into_iter().find(|c| c.name() == l[5]).unwrap();
+            let (pitch, left, right): (f32, f32, f32) = (
+                l[6].parse().unwrap(),
+                l[7].parse().unwrap(),
+                l[8].parse().unwrap(),
+            );
+            assert_eq!(pitch, 1.0, "{l:?}");
+            assert_eq!(pcm[2 * sample - 2], 0, "silence before {l:?}");
+            assert_eq!(pcm[2 * sample - 1], 0, "silence before {l:?}");
+            let p = &patches[cue as usize];
+            for (i, held) in p.iter().enumerate().take(p.len() - 1) {
+                let v = mixer::unheld(*held);
+                assert_eq!(pcm[2 * (sample + i)], q(v * left), "{l:?} sample {i}");
+                assert_eq!(pcm[2 * (sample + i) + 1], q(v * right), "{l:?} sample {i}");
+            }
+            let wav_s: f64 = l[3].parse().unwrap();
+            assert!((wav_s - sample as f64 / synth::RATE as f64).abs() < 1e-6);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
+    /// gm-client -- --ignored the_trace_renders_its_dump_again --nocapture`): the trace
+    /// rendered again through the mixer, each voice at its traced sample, pitch and gains and
+    /// a `quiet` where it says, is the dump to the bit: every voice the trace names is in the
+    /// WAV where it says, a voice under another's tail too. Without the variable it fails: a
+    /// check that compared nothing must not pass (report T3, 1.2; review RA1, R4); and it says
+    /// what it compared on the terminal itself, `--nocapture` or not.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_trace_renders_its_dump_again() {
+        let files = std::env::var("GM_TRACE_CHECK")
+            .expect("GM_TRACE_CHECK=FILE.wav,FILE.tsv names the run's dump and its trace");
+        let (wav, tsv) = files.split_once(',').expect("GM_TRACE_CHECK=WAV,TSV");
+        let bytes = std::fs::read(wav).unwrap();
+        let pcm: Vec<i16> = bytes[44..]
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        let frames = pcm.len() / 2;
+        let held = mixer::hold_all(&synth::render_all());
+        let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
+        let q = Queue::default();
+        q.send(Command::Master(1.0));
+        let mut out = vec![0.0_f32; 2 * frames];
+        let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
+        for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
+            let f: Vec<&str> = line.split('\t').collect();
+            let Ok(sample) = f[2].parse::<usize>() else {
+                continue;
+            };
+            if sample > at {
+                m.render(&q, &mut out[2 * at..2 * sample]);
+                at = sample;
+            }
+            if f[4] == "quiet" {
+                q.send(Command::Quiet);
+                quiets += 1;
+                continue;
+            }
+            // (A trace before 2026-12-24 has no `voice` column: no voice of it is stopped.)
+            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
+            if f[4] == "stop" {
+                q.send(Command::Stop { id });
+                stops += 1;
+                continue;
+            }
+            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
+            q.send(Command::Cue {
+                cue,
+                pitch: f[6].parse().unwrap(),
+                left: f[7].parse().unwrap(),
+                right: f[8].parse().unwrap(),
+                id,
+            });
+            voices += 1;
+        }
+        m.render(&q, &mut out[2 * at..]);
+        let again: Vec<i16> = out
+            .iter()
+            .map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
+            .collect();
+        let differ = again.iter().zip(&pcm).filter(|(a, b)| a != b).count();
+        let said = format!(
+            "trace check: {voices} voices, {stops} stopped, {quiets} quiet, {frames} samples, {differ} differ\n"
+        );
+        // (Past the test's capture of `println!`, so that the documented line shows it.)
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        let first = again.iter().zip(&pcm).position(|(a, b)| a != b);
+        assert_eq!(differ, 0, "the first that differs: {first:?}");
     }
 }

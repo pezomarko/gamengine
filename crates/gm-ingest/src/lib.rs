@@ -380,7 +380,7 @@ pub fn ingest_patch(
         ));
         return (report, None);
     }
-    let a = texture::build(&img, [1.0; 4], Some(0.5));
+    let a = texture::build_patch(&img);
     let patch = Patch::from_chain(rig::frame_index(frame), body, a.w, a.h, &a.bc1);
     report.facts.texture = [a.w as u32, a.h as u32];
     report.facts.blocks = patch.blocks() as u32;

@@ -12,6 +12,8 @@
 #   scripts/dev/play.sh gm EMAIL          make an account's characters game masters (G in the game: GM.md)
 #   scripts/dev/play.sh rite NAME FORM    the journey and the rite for an offline character: its Essence in the
 #                                         weapon in its hand, in FORM (break_armor, primal_rage, ... sanctuary)
+#   scripts/dev/play.sh pass NAME STAGE   the journey up to and with STAGE (yard, gate, hall, antechamber, warden) behind
+#                                         an offline character of yours, in its order and paid nothing
 #   scripts/dev/play.sh people            respawn the town's people and the arena's duelists (they live 23 h)
 #   scripts/dev/play.sh hub ARGS...       gm-hub on this stack's database (--place NAME ZONE X,Y,Z YAW, --grant-item, --audit)
 #   scripts/dev/play.sh psql ARGS...      psql on this stack's database
@@ -207,13 +209,14 @@ start() {
   names
   zone town $((P + 2)) --hz 20 --keeper-look "$KEEPER=keeper" --keeper-look "$QUARTERMASTER=quartermaster" \
     --keeper-look "$ARMOURER=armourer" --keeper-look "$WEAPONSMITH=weaponsmith" --keeper-look "$OUTFITTER=outfitter"
-  # The arena is for the bound (the trial `rite`). Until the rite is an act a player can
-  # perform (START.md 3.2), the Warden's fall opens it too: any one of the two.
-  zone arena $((P + 4)) --replay-dir "$D/replays" --requires warden,rite
+  # The arena is for the bound (the trial `rite`: the rite at an altar, START.md 3.2).
+  zone arena $((P + 4)) --replay-dir "$D/replays" --requires rite
+  # The dungeon is for who has beaten the Yard's master (START.md 5, "In order"): its first
+  # room would be shut to anybody else, and the travel list says so before the walk.
   # (GM_PLAY_DUNGEON_ENTRY set empty: a saved place in the dungeon stands, for a stage that
   # puts a character before the Warden for a picture. Nobody's play stack sets it.)
   # shellcheck disable=SC2086
-  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
+  zone dungeon $((P + 6)) --requires yard --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
   # The zones are up when each has written its certificate and ticks (a loaded machine
   # takes longer than the second and a half this used to sleep: the people then found
   # no town to enter).
@@ -257,6 +260,27 @@ BOT_SECS=82800
 # They are for a FRESH database. A stack whose database has the old bots keeps the old names:
 # a row is never renamed, and a new name on an old account would be a second character
 # beside the first, with the first one's stall and stock left behind.
+# A name fits the body it stands on (2026-12-24: Iva was a Soldier, Luka a Sorceress, and
+# Ana, for hire, the Brute): of a group's names, a man's list and a woman's, each bot takes
+# the next one that fits its preset's body (builds.toml `body`; whose bodies are women's is
+# scripts/art/people.toml's `base`). The builds go round as gm-bot deals them.
+WOMEN_BUILDS=" frostweaver shade mender shaman "
+fitting() { # BUILDS MEN WOMEN, each A,B,...: the names in the bots' order, until one list is out
+  local builds men women out=() i=0 m=0 w=0
+  IFS=, read -ra builds <<<"$1"; IFS=, read -ra men <<<"$2"; IFS=, read -ra women <<<"$3"
+  while :; do
+    if [[ "$WOMEN_BUILDS" == *" ${builds[$((i % ${#builds[@]}))]} "* ]]; then
+      [[ $w -lt ${#women[@]} ]] || break; out+=("${women[$w]}"); w=$((w + 1))
+    else
+      [[ $m -lt ${#men[@]} ]] || break; out+=("${men[$m]}"); m=$((m + 1))
+    fi
+    i=$((i + 1))
+  done
+  (IFS=,; echo "${out[*]}")
+}
+STREET=ironclad,blade,frostweaver,shade    # the strollers' and the duelists' presets
+HIRES=ironclad,mender,frostweaver          # who is for hire in the tavern
+SPAR_BUILDS=blade,shade,frostweaver        # the sparring partners' (`spar N BUILDS` names others)
 names() {
   local old="select count(*) from characters where name in ('Keeper','Quartermaster','Armourer','Weaponsmith','Outfitter','Walker000','Duelist000','Avatar000','Spar000')"
   if [[ "$(psql "$URL" -Atc "$old" 2>/dev/null || echo 0)" != 0 ]]; then
@@ -265,10 +289,10 @@ names() {
   else
     KEEPER="Weapon Seller Mara" QUARTERMASTER="Supplier Jure" ARMOURER="Armour Seller Marta"
     WEAPONSMITH="Weapon Seller Stipe" OUTFITTER="Fine Goods Lucija"
-    WALKERS=(--names Dario,Iva,Luka,Petra,Dino,Ema,Fran,Ivo,Klara,Marin,Nina,Roko,Sara,Toma,Vid,Zora)
-    DUELISTS=(--names Ante,Borna,Jelena,Karlo,Maja,Niko,Tena,Zoran,Bruno,Dora,Edi,Gita,Jakov,Lea,Mato,Vesna)
-    OWNERS=(--names Ana,Davor,Mira)
-    SPARS=(--names Goran,Hrvoje,Lana,Pero,Rita,Sven)
+    WALKERS=(--names "$(fitting $STREET Dario,Luka,Dino,Fran,Ivo,Marin,Roko,Toma Iva,Petra,Ema,Klara,Nina,Sara,Zora,Hana)")
+    DUELISTS=(--names "$(fitting $STREET Ante,Borna,Karlo,Niko,Zoran,Bruno,Edi,Jakov Jelena,Maja,Tena,Dora,Gita,Lea,Vesna,Nera)")
+    OWNERS=(--names "$(fitting $HIRES Davor Ana,Mira)")
+    SPARS=(--names "$(fitting "$SPAR_BUILDS" Goran,Hrvoje,Pero,Sven Lana,Rita,Nada,Stela)")
   fi
 }
 # Whether `people` brings this group (GM_PLAY_PEOPLE; unset: everybody).
@@ -279,11 +303,11 @@ people() {
   local walkers=${GM_PLAY_WALKERS:-4} duelists=${GM_PLAY_DUELISTS:-8}
   names
   brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' "${OWNERS[@]}" \
-    --builds ironclad,mender,frostweaver --zone town --list-for-hire 150 --secs 0
+    --builds $HIRES --zone town --list-for-hire 150 --secs 0
   # The arena asks for the rite (SKILLS.md 5): the duelists register first, and `bot`
   # gives whoever it registers the whole journey.
   brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
-    --builds ironclad,blade,frostweaver,shade --zone arena --secs 0
+    --builds $STREET --zone arena --secs 0
   brings keeper && keeper
   brings quartermaster && quartermaster
   brings sellers && sellers
@@ -299,7 +323,7 @@ people() {
     local spots=("-220,120,40 0" "200,220,40 180" "-160,-300,40 90" "300,-160,40 90") names=() i
     IFS=, read -ra names <<<"${WALKERS[1]:-}"
     bot walkers-reg --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
-      --builds ironclad,blade,frostweaver,shade --zone town --secs 0
+      --builds $STREET --zone town --secs 0
     for i in $(seq 0 $((walkers - 1))); do
       # shellcheck disable=SC2086
       # (The bot numbers with three digits: Walker000.)
@@ -307,9 +331,9 @@ people() {
     done
   fi
   brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
-    --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
+    --builds $STREET --zone town --secs $BOT_SECS --behaviour stroll
   brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
-    --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
+    --builds $STREET --zone arena --secs $BOT_SECS --behaviour duelist
 }
 
 # A bot's character, made just before (--secs 0), stood in the Square: one that has never
@@ -448,7 +472,9 @@ sellers() {
 # from the list (default a sword, a dagger, a caster with Ice shard).
 spar() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
-  local n=${1:-3} builds=${2:-blade,shade,frostweaver}
+  local n=${1:-3}
+  [[ -z "${2:-}" ]] || SPAR_BUILDS=$2
+  local builds=$SPAR_BUILDS
   names
   bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs 0
@@ -526,6 +552,18 @@ pass_bots() {
     from characters c join accounts a on a.id = c.account_id \
     cross join (values $JOURNEY) as t (trial) \
     where a.bot on conflict do nothing" >/dev/null
+}
+
+# The journey up to and with a stage behind a character of yours, to stand at the next one
+# (a hub takes a pass in its turn alone: START.md 5, "In order").
+pass() {
+  local who=${1:?the name of a character} stage=${2:?the stage: yard gate hall antechamber warden}
+  [[ "$JOURNEY" == *"('$stage')"* ]] || { echo "no stage $stage: yard gate hall antechamber warden"; return 1; }
+  local upto="${JOURNEY%%"('$stage')"*}('$stage')"
+  psql "$URL" -qc "insert into trials (character_id, trial, zone, secs) select c.id, t.trial, 'play.sh', 0 \
+    from characters c cross join (values $upto) as t (trial) \
+    where c.name = '$who' on conflict do nothing" >/dev/null \
+    && echo "$who: the journey up to $stage is behind it, from the next entry"
 }
 
 # The journey and the rite for a character of yours, to try a signature without the dungeon
@@ -708,6 +746,7 @@ case "${1:-}" in
   give) shift; give "$@" ;;
   gm) shift; gm "$@" ;;
   rite) shift; rite "$@" ;;
+  pass) shift; pass "$@" ;;
   people) people ;;
   hub) shift; need; cd "$R" && hubctl "$@" ;;
   psql) shift; psql "$URL" "$@" ;;

@@ -32,6 +32,17 @@ pub struct Window {
     pub escaped: bool,
 }
 
+/// What the pointer and the keyboard do to a thing a screen draws itself (`Ui::spot`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spot {
+    /// The pointer is on it.
+    pub hot: bool,
+    /// A click, a tap, or Enter with the keyboard on it.
+    pub pressed: bool,
+    /// It has the keyboard.
+    pub focused: bool,
+}
+
 /// What a cell of the hotbar shows (`Ui::cell`).
 #[derive(Clone, Copy, Debug)]
 pub struct CellView<'v> {
@@ -53,6 +64,9 @@ pub struct CellView<'v> {
     pub cooling: Option<(f32, &'v str)>,
     pub count: Option<u32>,
 }
+
+/// What a face takes of a window's bar (`Ui::window_of`), in dots: the bar's height.
+const BAR_FACE: f32 = 28.0;
 
 /// The band under a cell's note: dark enough for small print over any picture.
 const NOTE: [f32; 4] = [0.011, 0.007, 0.005, 0.92];
@@ -140,6 +154,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
         (hot, down, pressed, focused)
     }
 
+    /// The pressing half of a thing a screen draws itself (a medallion of the journey's
+    /// map): nothing is drawn; `r` is pressed by the pointer, a finger, and Enter once Tab
+    /// has come to it, and is on the record under `id` with `words`, picked or not. Draw
+    /// the thing after it, by what it says.
+    pub fn spot(&mut self, id: &Id, r: Rect, words: &str, picked: bool) -> Spot {
+        let (hot, _, pressed, focused) = self.press(id, r);
+        self.note_widget(SeenKind::Cell, id, words, r, false, picked);
+        Spot {
+            hot,
+            pressed,
+            focused,
+        }
+    }
+
     /// A window: its frame, a bar with its title, tabs (`(key, words)`: a tab's id is
     /// `<id>.tab.<key>`) and a close button (`<id>.close`); Escape closes it too. What is
     /// drawn after it stands on wood.
@@ -151,6 +179,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
         tabs: &[(&str, &str)],
         tab: &mut usize,
     ) -> Window {
+        self.window_of(id, r, None, title, tabs, tab)
+    }
+
+    /// A window about somebody (whose stall it is, whom one trades with): their face stands
+    /// in the bar before the title. Without a picture the bar is as any window's.
+    pub fn window_of(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        face: Option<&str>,
+        title: (Style, &str),
+        tabs: &[(&str, &str)],
+        tab: &mut usize,
+    ) -> Window {
         let s = self.scale;
         self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
@@ -158,7 +200,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, 28.0 * s);
         self.piece(bar, &["window_bar"], WELL, None);
         self.canvas.layer(LAYER_INK);
-        let pad = 10.0 * s;
+        let mut pad = 10.0 * s;
+        if let Some(face) = face {
+            let side = (BAR_FACE - 4.0) * s;
+            let at = Rect::new(bar.x + 3.0 * s, bar.y + (bar.h - side) * 0.5, side, side);
+            self.portrait(at, Some(face), title.1);
+            pad = BAR_FACE * s + 4.0 * s;
+        }
         let tw = self.measure(title.0, title.1);
         let at = Rect::new(bar.x + pad, bar.y, tw, bar.h);
         self.put(title.0, Ink::Gold, at, title.1);
@@ -538,6 +586,19 @@ impl<'a, C: Canvas> Ui<'a, C> {
         *picked != before
     }
 
+    /// A press anywhere on `r`, which somebody else drew (a card that picks what its head
+    /// says): nothing is drawn here and the keyboard does not stop at it. `words` is what
+    /// the record says of it.
+    pub fn pressed_on(&mut self, id: &Id, r: Rect, words: &str) -> bool {
+        self.claim(id);
+        let (_, _, click) = self.clicked(id.as_str(), r);
+        if click {
+            self.state.presses += 1;
+        }
+        self.note_widget(SeenKind::Row, id, words, r, false, false);
+        click
+    }
+
     /// `n` of `of` pips lit, from the left of `r` (a pip is 14 by 7 dots, 2 apart: the
     /// skin's picture at its own size).
     pub fn pips(&mut self, r: Rect, n: usize, of: usize) {
@@ -877,7 +938,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
         match inside {
-            Inside::Words => self.put(style, ink, r, words),
+            // (No key does it here: under fingers none has a cap.)
+            Inside::Words | Inside::Cap("") => self.put(style, ink, r, words),
             Inside::Minus | Inside::Plus => {
                 let color = theme::ink_of(ink, self.ground);
                 let (cx, cy) = r.centre();

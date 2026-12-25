@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 9;
+pub const MANIFEST_VERSION: u32 = 10;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -31,7 +31,8 @@ pub struct Manifest {
     pub patches: Vec<PatchEntry>,
     /// Icon keys of the statuses, by status name (`burn`, `chill`, ...).
     pub statuses: Vec<IconEntry>,
-    /// Portraits by frame name (`striker`).
+    /// The faces (CONTENT.md 5.3): one a look, by its model's key (`warden`), and the four
+    /// frames' names (`striker`) for the face of what stands in for the frame. `face` picks.
     pub portraits: Vec<IconEntry>,
     /// The atlases, one per density (LOOK.md 2.2), thinnest first.
     pub atlases: Vec<AtlasEntry>,
@@ -42,6 +43,52 @@ pub struct Manifest {
     /// first: the pictures of abilities, statuses and the things used with a key. Art,
     /// fetched on its own after the atlas; a client without one draws the kinds' glyphs.
     pub icons: Vec<AtlasEntry>,
+    /// The sound sets (CONTENT.md 3, SOUND.md 2.1; format 10, 2026-12-24), as
+    /// `assets/content/sounds.toml` has them: what each beat of the abilities that name a set
+    /// plays (`AbilityEntry.sound`), and `verb/<verb>`, what a row without one is heard by.
+    pub sounds: Vec<SoundSetEntry>,
+}
+
+/// A sound set (SOUND.md 2.1): its key and a line for each beat it is heard by; a beat it
+/// has no line for is silent.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundSetEntry {
+    pub key: String,
+    pub lines: Vec<SoundLine>,
+}
+
+/// One beat of a set: the patch it plays, at what pitch and gain, from where, what stops it,
+/// a second layer with it, and how many of it at most start in one frame. Beats, patches
+/// and places by name (`gm_model::sound`): a client plays what it knows of them.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundLine {
+    /// `sound::Beat::name`.
+    pub beat: String,
+    /// `sound::Cue::name`: the patch.
+    pub patch: String,
+    /// The playback step (2 an octave up and half as long), or with `charge` the patch's
+    /// length over the cast's, so that it ends on the release whatever the cast's time.
+    pub pitch: f32,
+    pub charge: bool,
+    /// Plus or minus this share of the pitch, by whose it is and how many have started.
+    pub vary: f32,
+    /// Times the distance's gain.
+    pub gain: f32,
+    /// Where it is heard from (`sound::PLACES`); none: where its beat is.
+    pub at: Option<String>,
+    /// The beats that stop it with a short fade; none: it runs out.
+    pub stop: Vec<String>,
+    /// At most this many of it start in one frame, the nearest; 0: as many as the frame's.
+    pub most: u8,
+    /// A second patch started with it, from its place.
+    pub layer: Option<SoundLayer>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundLayer {
+    pub patch: String,
+    pub pitch: f32,
+    pub gain: f32,
 }
 
 /// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
@@ -218,6 +265,20 @@ pub struct IconEntry {
     pub icon: String,
 }
 
+/// Whose face `Manifest::face` is asked for: what is known of them, in the order it counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Who<'a> {
+    /// The official look the zone names for them (`AvatarEntry.key`): a creature's, a lent
+    /// companion's, a trader's.
+    pub look: Option<&'a str>,
+    /// The kind of creature they are (`CreatureEntry.key`).
+    pub creature: Option<&'a str>,
+    /// The body they are (`bodies.toml`), for a character.
+    pub body: Option<&'a str>,
+    /// Their frame (`rig::frame_index`).
+    pub frame: Option<u8>,
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ManifestError {
     #[error("not a manifest")]
@@ -233,11 +294,22 @@ impl Manifest {
         bitcode::encode(self)
     }
 
+    /// The format's number of a manifest's bytes, read without the rest of it (CONTENT.md
+    /// 5.2). It is the record's first field in every format, and `bitcode` writes a record
+    /// field by field, so the bytes begin with that number as it is written by itself (two,
+    /// three or five bytes): the shortest head of the bytes that reads as a number is it.
+    fn format_of(bytes: &[u8]) -> Option<u32> {
+        (1..=bytes.len().min(5)).find_map(|n| bitcode::decode(&bytes[..n]).ok())
+    }
+
     pub fn decode(bytes: &[u8]) -> Result<Manifest, ManifestError> {
-        let m: Manifest = bitcode::decode(bytes).map_err(|_| ManifestError::Decode)?;
-        if m.format != MANIFEST_VERSION {
-            return Err(ManifestError::Version(m.format));
+        // The number first: the record of another format is another shape, and read as
+        // this format's it is no manifest at all, whatever its number says.
+        let format = Self::format_of(bytes).ok_or(ManifestError::Decode)?;
+        if format != MANIFEST_VERSION {
+            return Err(ManifestError::Version(format));
         }
+        let m: Manifest = bitcode::decode(bytes).map_err(|_| ManifestError::Decode)?;
         if [
             m.templates.len(),
             m.materials.len(),
@@ -252,9 +324,11 @@ impl Manifest {
             m.portraits.len(),
             m.atlases.len(),
             m.icons.len(),
+            m.sounds.len(),
         ]
         .iter()
         .any(|n| *n > MAX_ENTRIES)
+            || m.sounds.iter().any(|s| s.lines.len() > MAX_ENTRIES)
         {
             return Err(ManifestError::TooMany);
         }
@@ -287,6 +361,11 @@ impl Manifest {
 
     pub fn ability(&self, key: &str) -> Option<&AbilityEntry> {
         self.abilities.iter().find(|a| a.key == key)
+    }
+
+    /// A sound set by its key (`AbilityEntry.sound`, or `verb/<verb>`).
+    pub fn sound_set(&self, key: &str) -> Option<&SoundSetEntry> {
+        self.sounds.iter().find(|s| s.key == key)
     }
 
     pub fn material(&self, key: &str) -> Option<&MaterialEntry> {
@@ -358,6 +437,24 @@ impl Manifest {
             .iter()
             .find(|p| p.key == key)
             .map(|p| p.icon.as_str())
+    }
+
+    /// The one rule of whose face is shown (CONTENT.md 5.3, 2026-12-24): the picture of
+    /// what stands there as it is drawn, asked in the order it is drawn in. The picture a
+    /// creature's row gives; the look the zone names; the creature's own model; the look
+    /// of the body; what stands in for the frame. A key the bundle does not know falls
+    /// through to the next, as the drawing does. Nothing where nothing is known.
+    pub fn face(&self, who: Who<'_>) -> Option<&str> {
+        let row = who.creature.and_then(|key| self.creature(key));
+        let worn = |key: Option<&str>| self.portrait(key?);
+        row.and_then(|c| c.icon.as_deref())
+            .or_else(|| worn(who.look))
+            .or_else(|| worn(row?.model.as_deref()))
+            .or_else(|| worn(Some(&self.avatar_of(who.body, who.frame?)?.key)))
+            .or_else(|| {
+                let frame = crate::rig::frame_from_index(who.frame?)?;
+                worn(Some(crate::rig::frame_name(frame)))
+            })
     }
 
     pub fn status_icon(&self, key: &str) -> Option<&str> {
@@ -437,8 +534,33 @@ mod tests {
             ],
             ..Default::default()
         };
+        let m = Manifest {
+            sounds: vec![SoundSetEntry {
+                key: "verb/melee_arc".into(),
+                lines: vec![SoundLine {
+                    beat: "strike".into(),
+                    patch: "swing".into(),
+                    pitch: 1.0,
+                    vary: 0.08,
+                    gain: 1.0,
+                    stop: vec!["cut".into()],
+                    layer: Some(SoundLayer {
+                        patch: "dash".into(),
+                        pitch: 0.8,
+                        gain: 0.45,
+                    }),
+                    ..Default::default()
+                }],
+            }],
+            ..m
+        };
         let bytes = m.encode();
         assert_eq!(Manifest::decode(&bytes).unwrap(), m);
+        assert_eq!(
+            m.sound_set("verb/melee_arc").map(|s| s.lines[0].vary),
+            Some(0.08)
+        );
+        assert!(m.sound_set("firebolt").is_none());
         assert_eq!(
             m.template("sword").unwrap().model.as_deref(),
             Some("sword_iron")
@@ -471,5 +593,180 @@ mod tests {
             Err(ManifestError::Version(0))
         );
         assert_eq!(Manifest::decode(b"junk"), Err(ManifestError::Decode));
+    }
+
+    /// The manifest as format 9 had it (before the sound sets): every list but `sounds`.
+    #[derive(Encode)]
+    struct Manifest9 {
+        format: u32,
+        content_version: u32,
+        templates: Vec<TemplateEntry>,
+        materials: Vec<MaterialEntry>,
+        abilities: Vec<AbilityEntry>,
+        creatures: Vec<CreatureEntry>,
+        builds: Vec<BuildEntry>,
+        props: Vec<PropEntry>,
+        avatars: Vec<AvatarEntry>,
+        overlays: Vec<OverlayEntry>,
+        patches: Vec<PatchEntry>,
+        statuses: Vec<IconEntry>,
+        portraits: Vec<IconEntry>,
+        atlases: Vec<AtlasEntry>,
+        clips: Option<ClipsEntry>,
+        icons: Vec<AtlasEntry>,
+    }
+
+    /// CONTENT.md 5.2 (the first review's M2, 2026-12-24): a manifest of another format is
+    /// refused as that, by its number and this client's, whatever the rest of it is: the
+    /// number is read before the record is. It was "not a manifest": the whole record was
+    /// read as this format's first, which a file of another shape never is.
+    #[test]
+    fn a_manifest_of_another_format_says_which() {
+        let m = Manifest {
+            format: MANIFEST_VERSION,
+            content_version: 59,
+            templates: vec![TemplateEntry {
+                key: "sword".into(),
+                ..Default::default()
+            }],
+            statuses: vec![IconEntry {
+                key: "burn".into(),
+                icon: "status/burn".into(),
+            }],
+            sounds: vec![SoundSetEntry {
+                key: "verb/melee_arc".into(),
+                lines: vec![SoundLine::default()],
+            }],
+            ..Default::default()
+        };
+        assert_eq!(Manifest::decode(&m.encode()).as_ref(), Ok(&m));
+        // The format before: the same content without the sounds.
+        let nine = Manifest9 {
+            format: 9,
+            content_version: m.content_version,
+            templates: m.templates.clone(),
+            materials: m.materials.clone(),
+            abilities: m.abilities.clone(),
+            creatures: m.creatures.clone(),
+            builds: m.builds.clone(),
+            props: m.props.clone(),
+            avatars: m.avatars.clone(),
+            overlays: m.overlays.clone(),
+            patches: m.patches.clone(),
+            statuses: m.statuses.clone(),
+            portraits: m.portraits.clone(),
+            atlases: m.atlases.clone(),
+            clips: m.clips.clone(),
+            icons: m.icons.clone(),
+        };
+        let refused = Manifest::decode(&bitcode::encode(&nine));
+        assert_eq!(refused, Err(ManifestError::Version(9)));
+        let said = refused.unwrap_err().to_string();
+        assert!(said.contains('9') && said.contains("10"), "{said}");
+        // A format to come: this one's record and one more table after the sounds.
+        let next = Manifest {
+            format: 11,
+            ..m.clone()
+        };
+        let eleven = bitcode::encode(&(next, m.sounds.clone()));
+        assert_eq!(Manifest::decode(&eleven), Err(ManifestError::Version(11)));
+        // A number of any size is read: bitcode writes it in one, two or four bytes.
+        for format in [0, 255, 256, 65_535, 65_536, u32::MAX] {
+            let other = bitcode::encode(&(format, m.sounds.clone()));
+            assert_eq!(
+                Manifest::decode(&other),
+                Err(ManifestError::Version(format))
+            );
+        }
+        // No number at its head, or this format's number and not its record: no manifest.
+        assert_eq!(Manifest::decode(b""), Err(ManifestError::Decode));
+        assert_eq!(Manifest::decode(b"junk"), Err(ManifestError::Decode));
+        let cut = &m.encode()[..8];
+        assert_eq!(Manifest::decode(cut), Err(ManifestError::Decode));
+    }
+
+    /// CONTENT.md 5.3: the face is that of what stands there as it is drawn. The boss of
+    /// the review of 2026-12-24 was a colossus of no body, so he had the brute's.
+    #[test]
+    fn a_face_is_the_look_s_then_the_creature_s_then_the_body_s_then_the_frame_s() {
+        let look = |frame, key: &str, body: Option<&str>, named| AvatarEntry {
+            frame,
+            key: key.into(),
+            body: body.map(str::to_string),
+            named,
+            ..Default::default()
+        };
+        let row = |key: &str, model: Option<&str>, icon: Option<&str>| CreatureEntry {
+            key: key.into(),
+            model: model.map(str::to_string),
+            icon: icon.map(str::to_string),
+            ..Default::default()
+        };
+        let portrait = |key: &str| IconEntry {
+            key: key.into(),
+            icon: format!("portrait/{key}"),
+        };
+        let m = Manifest {
+            avatars: vec![
+                look(1, "striker_mail", None, false),
+                look(0, "brute", Some("brute"), false),
+                look(1, "huntress", Some("huntress"), false),
+                look(0, "warden", None, true),
+                look(1, "armourer", None, true),
+            ],
+            creatures: vec![
+                row("warden", Some("warden"), None),
+                row("wolf", Some("warden"), Some("wolf_face")),
+                row("ghost", None, None),
+            ],
+            portraits: ["striker_mail", "brute", "huntress", "warden", "armourer"]
+                .map(portrait)
+                .into_iter()
+                .chain([IconEntry {
+                    key: "caster".into(),
+                    icon: "portrait/caster".into(),
+                }])
+                .collect(),
+            ..Default::default()
+        };
+        let who = |look, creature, body, frame| {
+            m.face(Who {
+                look,
+                creature,
+                body,
+                frame: Some(frame),
+            })
+        };
+        // The Warden, by the look the zone names and by his kind alone.
+        assert_eq!(
+            who(Some("warden"), Some("warden"), None, 0),
+            Some("portrait/warden")
+        );
+        assert_eq!(who(None, Some("warden"), None, 0), Some("portrait/warden"));
+        // A trader: a character of a body, drawn as the look the zone says.
+        assert_eq!(
+            who(Some("armourer"), None, Some("brute"), 0),
+            Some("portrait/armourer")
+        );
+        // A picture a creature's row gives is its face, whatever it is drawn in.
+        assert_eq!(
+            who(Some("warden"), Some("wolf"), None, 0),
+            Some("wolf_face")
+        );
+        // A person has the face of their body; a creature of no look its frame's.
+        assert_eq!(
+            who(None, None, Some("huntress"), 1),
+            Some("portrait/huntress")
+        );
+        assert_eq!(who(None, Some("ghost"), None, 0), Some("portrait/brute"));
+        // A look, a kind and a body this bundle does not know fall through as the drawing.
+        assert_eq!(
+            who(Some("new"), Some("newer"), Some("newest"), 1),
+            Some("portrait/striker_mail")
+        );
+        // A frame nothing stands in for: the mannequin's face, when there is one.
+        assert_eq!(who(None, None, None, 2), Some("portrait/caster"));
+        assert_eq!(who(None, None, None, 3), None);
+        assert_eq!(m.face(Who::default()), None);
     }
 }

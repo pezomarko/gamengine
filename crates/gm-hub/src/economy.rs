@@ -1553,37 +1553,6 @@ impl Economy {
         })
     }
 
-    /// The rite (SKILLS.md 4): the Essence wakes in the weapon in hand, in the form
-    /// `form_of` gives its template. Once: a character that has one keeps it. `None`: no
-    /// weapon in hand, or one of no form; the next rite may wake it.
-    pub async fn awaken(
-        &self,
-        character: i64,
-        form_of: impl Fn(&str) -> Option<String>,
-    ) -> Result<Option<String>, EconError> {
-        let mut tx = self.begin().await?;
-        let Some((item, template)) = weapon_in(&mut tx, character).await? else {
-            return Ok(None);
-        };
-        let Some(form) = form_of(&template) else {
-            return Ok(None);
-        };
-        let woke = sqlx::query(
-            "update characters set essence_form = $2, essence_item = $3 \
-             where id = $1 and essence_form is null",
-        )
-        .bind(character)
-        .bind(&form)
-        .bind(item)
-        .execute(&mut *tx)
-        .await
-        .map_err(internal)?
-        .rows_affected()
-            == 1;
-        tx.commit().await.map_err(internal)?;
-        Ok(woke.then_some(form))
-    }
-
     /// The smith moves the Essence into the weapon in hand, which must take its form, for
     /// `fee` (what the player was shown), burned (SKILLS.md 4).
     pub async fn infuse(
@@ -1596,9 +1565,8 @@ impl Economy {
             return Err(EconError::Invalid(w(W::SaidPriceChangedText).into()));
         }
         let mut tx = self.begin().await?;
-        let (_, sink) = singletons(&mut tx).await?;
-        let inv = character_holder(&mut tx, character).await?;
-        lock_holders(&mut tx, &[inv]).await?;
+        // The character's row, then the bag (ECONOMY.md 5's order, as a change of build
+        // and the rite take them: `hands.rs`, `rite.rs`).
         let r = sqlx::query(
             "select essence_form, essence_item from characters where id = $1 for update",
         )
@@ -1606,6 +1574,9 @@ impl Economy {
         .fetch_one(&mut *tx)
         .await
         .map_err(internal)?;
+        let (_, sink) = singletons(&mut tx).await?;
+        let inv = character_holder(&mut tx, character).await?;
+        lock_holders(&mut tx, &[inv]).await?;
         let form: Option<String> = r.try_get("essence_form").map_err(internal)?;
         let sits: Option<i64> = r.try_get("essence_item").map_err(internal)?;
         let Some(form) = form else {

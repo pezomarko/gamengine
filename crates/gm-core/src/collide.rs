@@ -40,6 +40,13 @@ impl Aabb {
     pub fn center(&self) -> Vec3 {
         (self.mins + self.maxs) * 0.5
     }
+
+    /// How far apart two boxes are along the axis that parts them most: nothing when they
+    /// touch, less than nothing when they are in each other (by how much).
+    pub fn gap(&self, other: &Aabb) -> f32 {
+        let apart = |k: usize| (other.mins[k] - self.maxs[k]).max(self.mins[k] - other.maxs[k]);
+        (0..3).map(apart).fold(f32::NEG_INFINITY, f32::max)
+    }
 }
 
 /// Sweep `hull` from `start` to `end` against one solid box (Minkowski expansion plus a slab
@@ -133,7 +140,11 @@ pub fn entangled(a: &Aabb, b: &Aabb) -> bool {
 /// Nearest hit among the boxes of other bodies, for a mover whose own box is `own` as its
 /// step begins. A body the mover is already inside does not hold it: two bodies that ended
 /// up in each other (a spawn point that overflowed, a blink into a crowd) can walk apart
-/// instead of being stuck for good. The test costs nothing until a sweep starts in a box.
+/// instead of being stuck for good. Nor does one it is in by a hair, a unit or less (a
+/// position rounded, a body raised beside another): that one is a wall at the face the mover
+/// is nearest to, as a ward is ([`sweep_ward`]), so it goes away from it and along it and no
+/// further in. (Until 2026-12-24 such a start was a start in a solid: neither of the two
+/// could take a step, for good.) The test costs nothing until a sweep starts in a box.
 pub fn sweep_bodies<'a>(
     hull: Hull,
     start: Vec3,
@@ -143,11 +154,64 @@ pub fn sweep_bodies<'a>(
 ) -> Trace {
     let mut best = Trace::clear(start, end);
     for b in boxes {
-        let t = sweep_box(hull, start, end, b);
-        if t.start_solid && own.is_some_and(|own| entangled(&own, b)) {
-            continue;
+        let mut t = sweep_box(hull, start, end, b);
+        if t.start_solid
+            && let Some(own) = own
+        {
+            if entangled(&own, b) {
+                continue;
+            }
+            t = sweep_ward(hull, start, end, b);
         }
         best = nearer(best, t);
+    }
+    best
+}
+
+/// How deep in a ward a body is still held at its face: what the wire's rounding of a
+/// position can put it in by, and more. (One that is deeper in is nobody's to hold: the
+/// zone finds it and puts it back.)
+pub const WARD_SKIN: f32 = 1.0;
+
+/// Sweep `hull` against a ward (START.md 5, "In order"): a box that is a wall to one body
+/// alone. It lets nobody in and holds nobody: from outside it is a solid box; a body at its
+/// face, or rounded a hair into it, may go along it and away; one that stands deeper in it
+/// (it was put there) walks as if there were none, and who put the ward up sees to it.
+pub fn sweep_ward(hull: Hull, start: Vec3, end: Vec3, ward: &Aabb) -> Trace {
+    let tr = sweep_box(hull, start, end, ward);
+    if !tr.start_solid {
+        return tr;
+    }
+    let (emin, emax) = (ward.mins - hull.maxs(), ward.maxs - hull.mins());
+    // The face it is nearest to, and how deep it is in from there.
+    let mut face = (f32::INFINITY, Vec3::ZERO);
+    for a in 0..3 {
+        for (depth, sign) in [(start[a] - emin[a], -1.0), (emax[a] - start[a], 1.0)] {
+            if depth < face.0 {
+                let mut normal = Vec3::ZERO;
+                normal[a] = sign;
+                face = (depth, normal);
+            }
+        }
+    }
+    let (depth, normal) = face;
+    if depth > WARD_SKIN || (end - start).dot(normal) >= 0.0 {
+        return Trace::clear(start, end);
+    }
+    Trace {
+        fraction: 0.0,
+        end: start,
+        plane_normal: normal,
+        plane_dist: normal.dot(start),
+        ..Trace::clear(start, end)
+    }
+}
+
+/// Nearest hit among several wards.
+fn sweep_wards(hull: Hull, start: Vec3, end: Vec3, wards: &[Aabb]) -> Trace {
+    let mut best = Trace::clear(start, end);
+    for w in wards {
+        best = nearer(best, sweep_ward(hull, start, end, w));
     }
     best
 }
@@ -174,11 +238,16 @@ pub struct Composite<'a, W: CollisionWorld + ?Sized> {
     pub solids: &'a [Aabb],
     /// The mover's own box as the step begins ([`sweep_bodies`]).
     pub own: Option<Aabb>,
+    /// The rooms shut to this mover ([`sweep_ward`]).
+    pub wards: &'a [Aabb],
 }
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
     fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
-        let world = self.world.trace(hull, start, end);
+        let mut world = self.world.trace(hull, start, end);
+        if !self.wards.is_empty() {
+            world = nearer(world, sweep_wards(hull, start, end, self.wards));
+        }
         if self.solids.is_empty() {
             return world;
         }
@@ -306,6 +375,8 @@ pub struct EntityWorld<'a, W: CollisionWorld + ?Sized> {
     pub own: Option<Aabb>,
     /// The grid over `solids`, when the caller keeps one.
     pub grid: Option<&'a BodyGrid>,
+    /// As [`Composite::wards`].
+    pub wards: &'a [Aabb],
 }
 
 impl<W: CollisionWorld + ?Sized> EntityWorld<'_, W> {
@@ -316,7 +387,10 @@ impl<W: CollisionWorld + ?Sized> EntityWorld<'_, W> {
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
     fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
-        let world = self.world.trace(hull, start, end);
+        let mut world = self.world.trace(hull, start, end);
+        if !self.wards.is_empty() {
+            world = nearer(world, sweep_wards(hull, start, end, self.wards));
+        }
         // Only the boxes that reach into the sweep's own bounds can meet it.
         let mut near = Vec::new();
         let margin = Vec3::splat(1.0);
@@ -404,6 +478,7 @@ mod tests {
             world: &floor,
             solids: &solids,
             own: None,
+            wards: &[],
         };
         assert!(
             stuck
@@ -416,6 +491,7 @@ mod tests {
             world: &floor,
             solids: &solids,
             own,
+            wards: &[],
         };
         let t = world.trace(Hull::Player, at, at + Vec3::X * 200.0);
         assert!(!t.start_solid, "held by the body it stands in");
@@ -430,6 +506,7 @@ mod tests {
             passes: &[],
             own,
             grid: None,
+            wards: &[],
         };
         // Bodies that only touch are not in each other.
         let beside = Aabb::around(at + Vec3::X * 32.0, Hull::Player);
@@ -444,6 +521,47 @@ mod tests {
         // Walls still hold: a start inside the world is solid.
         let t = world.trace(Hull::Player, at - Vec3::Z * 40.0, at);
         assert!(t.start_solid);
+    }
+
+    /// Two bodies a hair's breadth in each other (a creature raised half a unit inside a
+    /// companion, 2026-12-24: one Hall took 400 seconds): each may walk away from the other
+    /// and along it, neither further in, and it stands on the ground all the while.
+    #[test]
+    fn two_bodies_a_hair_in_each_other_let_each_other_go() {
+        use crate::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let floor = BoxWorld::floor();
+        // Where a body gets to in a second beside another one that stands at the origin.
+        let walks = |from: Vec3, yaw: f32| {
+            let other = [Aabb::around(Vec3::Z * 24.0, Hull::Player)];
+            let mut st = PlayerState::new(from);
+            let input = MoveInput {
+                forward: 1.0,
+                yaw,
+                ..Default::default()
+            };
+            for _ in 0..64 {
+                let world = Composite {
+                    world: &floor,
+                    solids: &other,
+                    own: Some(Aabb::around(st.origin, st.hull)),
+                    wards: &[],
+                };
+                player_move(&world, &MoveVars::QUAKE, &mut st, &input, 1.0 / 64.0);
+            }
+            assert!(st.on_ground, "from {from} by {yaw}: {:?}", st.origin);
+            st.origin - from
+        };
+        for depth in [0.01, 0.5, 0.99, 1.0] {
+            let from = Vec3::new(32.0 - depth, 4.0, 24.0);
+            let away = walks(from, 0.0);
+            assert!(away.x > 200.0, "{depth} in, away: {away}");
+            for yaw in [90.0, -90.0] {
+                let along = walks(from, yaw);
+                assert!(along.y.abs() > 200.0, "{depth} in, along: {along}");
+            }
+            let further = walks(from, 180.0);
+            assert!(further.length() < 0.1, "{depth} in, further: {further}");
+        }
     }
 
     #[test]
@@ -490,6 +608,7 @@ mod tests {
                             passes: &[],
                             own,
                             grid: None,
+                            wards: &[],
                         };
                         let gridded = EntityWorld {
                             grid: Some(&grid),
@@ -514,6 +633,44 @@ mod tests {
             compared == 9600 && hits > 1000,
             "{compared} sweeps, {hits} hits"
         );
+    }
+
+    #[test]
+    fn a_ward_lets_nobody_in_and_holds_nobody() {
+        let floor = BoxWorld::floor();
+        let wards = [Aabb::new(
+            Vec3::new(100.0, -500.0, -64.0),
+            Vec3::new(400.0, 500.0, 256.0),
+        )];
+        let world = Composite {
+            world: &floor,
+            solids: &[],
+            own: None,
+            wards: &wards,
+        };
+        let at = |x: f32| Vec3::new(x, 0.0, 24.0);
+        let hull = Hull::Player;
+        // From outside: a wall, at half a body's width from its face.
+        let t = world.trace(hull, at(0.0), at(300.0));
+        assert!((t.end.x - 84.0).abs() < 0.1 && !t.start_solid, "{t:?}");
+        assert_eq!(t.plane_normal, Vec3::NEG_X);
+        // At its face, and a hair into it (a position the wire rounded): no further, along
+        // it and away.
+        for x in [84.0, 84.125, 84.9] {
+            let t = world.trace(hull, at(x), at(x + 50.0));
+            assert_eq!((t.fraction, t.end, t.start_solid), (0.0, at(x), false));
+            let along = at(x) + Vec3::Y * 50.0;
+            assert_eq!(world.trace(hull, at(x), along).end, along);
+            assert_eq!(world.trace(hull, at(x), at(20.0)).end, at(20.0));
+        }
+        // Deep in it: nothing holds it, whichever way it goes.
+        for to in [0.0, 390.0] {
+            assert_eq!(world.trace(hull, at(200.0), at(to)).end, at(to));
+        }
+        assert_eq!(world.point_contents(hull, at(200.0)), Contents::Empty);
+        // How near a body is to it: what a client says "it is shut" by.
+        let gap = |x: f32| Aabb::around(at(x), hull).gap(&wards[0]);
+        assert_eq!((gap(34.0), gap(84.0), gap(100.0)), (50.0, 0.0, -16.0));
     }
 
     #[test]
@@ -566,6 +723,7 @@ mod tests {
             world: &world,
             solids: &other,
             own: None,
+            wards: &[],
         };
         let t = c.trace(
             Hull::Player,

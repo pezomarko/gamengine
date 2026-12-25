@@ -2,9 +2,15 @@
 //! and never into the sight of a creature that fights. (Blind legs, turned at a wall by a
 //! sidestep, did for a town that was one open square. In the new one, 2026-12-23, strollers
 //! leaned on the Yard's wall for minutes and woke the sparring masters over a newcomer.)
+//!
+//! It walks as a person does (2026-12-24, the owner: "erratic micro turning of character"):
+//! a leg is drawn as few straight lines with their corners rounded, the eye is on a point of
+//! them a step or two ahead, and the body turns no faster than somebody with time on his
+//! hands.
+//! Until then it aimed at the next node of the grid every tick, and turned to it at once.
 
 use glam::{Vec2, Vec3};
-use gm_ai::{NavGrid, Navigator};
+use gm_ai::NavGrid;
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
 use gm_core::rng::Rng;
@@ -17,8 +23,8 @@ const LEASH: f32 = 420.0;
 /// The least a leg is long, and the most of its way that is detour.
 const LEG: f32 = 120.0;
 const DETOUR: f32 = 1.6;
-/// How much farther than its sight a stroller keeps from a creature: the nav grid's
-/// corners are cut on the way.
+/// How much farther than its sight a stroller keeps from a creature: the corners are cut
+/// on the way.
 const MARGIN: f32 = 64.0;
 /// Near enough to a leg's end.
 const ARRIVE: f32 = 24.0;
@@ -34,21 +40,71 @@ const RISE: f32 = 12.0;
 /// In half a second a stroller goes 30 units; one that went less than this has somebody
 /// before it (the nav grid knows of walls, not of people), and turns to go elsewhere.
 const HELD: f32 = 4.0;
+/// The room a stroller leaves between itself and a wall, where there is any.
+const ROOM: f32 = 10.0;
+/// So far a leg begun on the way leads straight on, if it can.
+const STRAIGHT_ON: f32 = 40.0;
+/// Having turned one way it does not turn the other within this long: that is a twitch, and
+/// it walks on straight meanwhile.
+const TURNS_BACK_SECS: f32 = 0.35;
+/// Whoever stands turns on the spot, and sets off once it is off its way by less than this.
+const SETS_OFF: f32 = 12.0;
+/// How far ahead on its way a stroller looks: about half a second's walk.
+const AHEAD: f32 = 32.0;
+/// How far before a corner its way begins to bend, where there is room for that, and into
+/// how many pieces the bend is laid.
+const BEND: f32 = 48.0;
+const BENDS: usize = 6;
+/// The most a stroller turns, in degrees a second, and how long it takes over a turn: the
+/// curve it walks at that is 23 units wide.
+const TURN: f32 = 150.0;
+const TURN_SECS: f32 = 0.25;
+/// Its way wanders by less than this without turning it.
+const ALONG: f32 = 3.0;
+/// While it has so far to turn it goes at this much of its pace: the bend is tighter by as
+/// much and keeps off the walls. (Not less: of a push of under forty units a second the
+/// floor's friction leaves half.)
+const WIDE_TURN: f32 = 45.0;
+const WIDE_PACE: f32 = 0.7;
+/// A new leg is one that begins no further round than this from the way it goes, when
+/// there is one: people do not turn on their heel at every corner.
+const ROUND: f32 = 100.0;
 
 pub struct Stroll {
     nav: NavGrid,
-    navigator: Navigator,
     /// Whom to keep away from, and how far.
     wary: Vec<(Vec3, f32)>,
     home: Option<Vec3>,
-    /// Where it is going, and the tick it gives up at.
-    leg: Option<(Vec3, u32)>,
+    /// The leg: its corners from where it set out to its end, the one walked to, and the
+    /// tick it gives up at. No corners: it stands.
+    way: Vec<Vec3>,
+    next: usize,
+    until: u32,
     rest_until: u32,
-    /// The point of the way last looked at for what it climbs.
-    seen: Vec3,
+    /// The way it last turned (left is more than nothing), and when.
+    bent: (f32, u32),
+    /// It stood when this leg began, and turns to it before it sets off.
+    on_the_spot: bool,
     /// When it next looks at how far it came, and where it was the last time.
     watch: (u32, Vec3),
     rng: Rng,
+}
+
+/// The yaw of a direction on the floor, in degrees.
+pub fn heading(to: Vec3) -> f32 {
+    to.y.atan2(to.x).to_degrees().rem_euclid(360.0)
+}
+
+/// `yaw` turned for one tick toward `want`: the nearer it is the slower (`secs` is the time
+/// a turn takes), and never faster than `most` degrees a second. Also how far it was off, in
+/// degrees. It never goes past `want`, so it never has to come back; and what is off by less
+/// than `ALONG` is the way it goes.
+pub fn turned(yaw: f32, want: f32, most: f32, secs: f32, hz: u32) -> (f32, f32) {
+    let off = (want - yaw + 180.0).rem_euclid(360.0) - 180.0;
+    let dt = 1.0 / hz.max(1) as f32;
+    let turn = off.signum() * (off.abs() - ALONG).max(0.0);
+    let step = (turn * (dt / secs).min(1.0)).clamp(-most * dt, most * dt);
+    ((yaw + step).rem_euclid(360.0), off.abs())
 }
 
 impl Stroll {
@@ -65,83 +121,177 @@ impl Stroll {
         Stroll::among(flood(world), wary, seed)
     }
 
-    fn among(nav: NavGrid, wary: Vec<(Vec3, f32)>, seed: u64) -> Stroll {
+    /// On any floor there is a grid of, wary of the places given.
+    pub fn among(nav: NavGrid, wary: Vec<(Vec3, f32)>, seed: u64) -> Stroll {
         Stroll {
             nav,
-            navigator: Navigator::default(),
             wary,
             home: None,
-            leg: None,
+            way: Vec::new(),
+            next: 0,
+            until: 0,
             rest_until: 0,
-            seen: Vec3::INFINITY,
+            bent: (0.0, 0),
+            on_the_spot: false,
             watch: (0, Vec3::INFINITY),
             rng: Rng::new(seed ^ 0x57_0a11),
         }
     }
 
-    /// Where to walk at `tick`, or `None` to stand.
-    pub fn toward(&mut self, world: &Bsp, me: Vec3, tick: u32, hz: u32) -> Option<Vec3> {
+    /// One tick of a body at `me` that faces `yaw`: the way it faces now, and how hard it
+    /// pushes forward.
+    pub fn step(
+        &mut self,
+        world: &dyn CollisionWorld,
+        me: Vec3,
+        yaw: f32,
+        tick: u32,
+        hz: u32,
+    ) -> (f32, f32) {
+        match self.toward(world, me, yaw, tick, hz) {
+            Some(to) => {
+                let (mut faces, off) = turned(yaw, heading(to - me), TURN, TURN_SECS, hz);
+                let bend = (faces - yaw + 180.0).rem_euclid(360.0) - 180.0;
+                if bend.abs() > 0.01 {
+                    let since = tick.wrapping_sub(self.bent.1) as f32 / hz.max(1) as f32;
+                    if bend * self.bent.0 < 0.0 && since < TURNS_BACK_SECS {
+                        faces = yaw;
+                    } else {
+                        self.bent = (bend, tick);
+                    }
+                }
+                self.on_the_spot &= off > SETS_OFF;
+                let push = match off {
+                    _ if self.on_the_spot => 0.0,
+                    WIDE_TURN.. => PACE * WIDE_PACE,
+                    _ => PACE,
+                };
+                (faces, push)
+            }
+            None => (yaw, 0.0),
+        }
+    }
+
+    /// The point of the way to walk at, or `None` to stand.
+    fn toward(
+        &mut self,
+        world: &dyn CollisionWorld,
+        me: Vec3,
+        yaw: f32,
+        tick: u32,
+        hz: u32,
+    ) -> Option<Vec3> {
         let home = *self.home.get_or_insert(me);
-        if let Some((goal, until)) = self.leg {
-            let steer = self
-                .navigator
-                .steer(&self.nav, world, me, goal, ARRIVE, tick, hz);
-            if self.seen != steer.toward {
-                self.seen = steer.toward;
-                // (The navigator cuts corners, over whatever can be stepped on.)
-                if !low(world, me, steer.toward) {
-                    return self.turn(world, me, home, None, tick, hz);
-                }
-            }
+        let (faces, _) = gm_core::movement::yaw_vectors(yaw);
+        let mut from = me;
+        self.on_the_spot |= self.way.is_empty();
+        if !self.way.is_empty() {
+            let mut held = false;
             if tick >= self.watch.0 {
-                let held = (me - self.watch.1).truncate().length() < HELD;
+                held = (me - self.watch.1).truncate().length() < HELD;
                 self.watch = (tick + hz / 2, me);
-                if held && !steer.arrived {
-                    return self.turn(world, me, home, Some(steer.toward), tick, hz);
+            }
+            match self.ahead(me).filter(|_| tick < self.until) {
+                Some(to) if !held => return Some(to),
+                // Somebody stands there: away from it, whichever way that is.
+                Some(to) => {
+                    self.on_the_spot = true;
+                    let away = |go: Vec3| go.dot(to - me) < 0.0;
+                    return self.set_out(world, me, me, home, tick, hz, away);
                 }
+                None => self.way.clear(),
             }
-            if !steer.arrived && !steer.blocked && tick < until {
-                return Some(steer.toward);
-            }
-            self.leg = None;
             // One leg in three ends in a pause.
             if self.rng.below(3) == 0 {
                 self.rest_until = tick + hz * 2 + self.rng.below(hz * 5);
+            } else {
+                // The next begins on the way, straight on: no tick is lost between the two
+                // (a body that stands for one is seen to).
+                let on = me + faces * STRAIGHT_ON;
+                if self.nav.walkable_line(world, me, on) && low(world, me, on) {
+                    from = on;
+                }
             }
         }
         if tick < self.rest_until {
             return None;
         }
-        self.turn(world, me, home, None, tick, hz)
+        let round = ROUND.to_radians().cos();
+        let ahead = |go: Vec3| go.dot(faces) >= round;
+        self.set_out(world, me, from, home, tick, hz, ahead)
     }
 
-    /// Set out on another leg, away from `from` if somebody stands there; or stand a while.
-    fn turn(
+    /// Set out on another leg, `from` where it stands or from a step ahead of it; one that
+    /// begins the way `likes` says, if there is one; or stand a while.
+    #[allow(clippy::too_many_arguments)]
+    fn set_out(
         &mut self,
-        world: &Bsp,
+        world: &dyn CollisionWorld,
         me: Vec3,
+        from: Vec3,
         home: Vec3,
-        from: Option<Vec3>,
         tick: u32,
         hz: u32,
+        likes: impl Fn(Vec3) -> bool,
     ) -> Option<Vec3> {
-        let away = |goal: &Vec3| {
-            from.is_none_or(|f| (*goal - me).truncate().dot((f - me).truncate()) < 0.0)
-        };
-        self.leg = (0..12)
-            .find_map(|_| self.pick(world, me, home).filter(away))
-            .map(|goal| (goal, tick + LEG_SECS * hz));
-        self.navigator.clear();
-        self.seen = Vec3::INFINITY;
-        self.watch = (tick + hz / 2, me);
-        if self.leg.is_none() {
-            self.rest_until = tick + hz * 2;
+        let mut found = Vec::new();
+        for _ in 0..12 {
+            let Some(way) = self.pick(world, from, home) else {
+                continue;
+            };
+            let liked = likes((way[1] - from).with_z(0.0).normalize_or_zero());
+            if liked || found.is_empty() {
+                found = way;
+            }
+            if liked {
+                break;
+            }
         }
-        None
+        if from != me && !found.is_empty() {
+            found.insert(0, me);
+        }
+        self.way = self.rounded(world, from, &found);
+        self.next = 1;
+        self.until = tick + LEG_SECS * hz;
+        // (Time to turn round in, before it is asked how far it came.)
+        self.watch = (tick + hz * 2, me);
+        if self.way.is_empty() {
+            self.rest_until = tick + hz * 2;
+            return None;
+        }
+        self.ahead(me)
     }
 
-    /// A place near home with a short way there that no creature sees.
-    fn pick(&mut self, world: &Bsp, me: Vec3, home: Vec3) -> Option<Vec3> {
+    /// The point `AHEAD` of a body at `me` on its way; `None` once it is there.
+    fn ahead(&mut self, me: Vec3) -> Option<Vec3> {
+        let end = *self.way.last()?;
+        if (end - me).truncate().length() < ARRIVE {
+            return None;
+        }
+        let from = |way: &[Vec3], i: usize| {
+            let p = near(way[i - 1], way[i], me);
+            (p, (p - me).truncate().length())
+        };
+        // It is on the line that is nearest to it of the next few, and never on one it has
+        // left.
+        let last = (self.next + BENDS).min(self.way.len() - 1);
+        let nearest = (self.next..=last).rev().min_by(|a, b| {
+            let far = |i: usize| from(&self.way, i).1;
+            far(*a).total_cmp(&far(*b))
+        });
+        self.next = nearest.unwrap_or(self.next);
+        let (mut at, _) = from(&self.way, self.next);
+        let (mut left, mut i) = (AHEAD, self.next);
+        while i + 1 < self.way.len() && (self.way[i] - at).length() < left {
+            left -= (self.way[i] - at).length();
+            at = self.way[i];
+            i += 1;
+        }
+        Some(at + (self.way[i] - at).clamp_length_max(left))
+    }
+
+    /// The corners of a short way to some place near home that no creature sees.
+    fn pick(&mut self, world: &dyn CollisionWorld, me: Vec3, home: Vec3) -> Option<Vec<Vec3>> {
         let turn = self.rng.range_f32(0.0, std::f32::consts::TAU);
         let out = Vec2::from_angle(turn) * self.rng.range_f32(0.0, LEASH);
         let goal = self.nav.pos(self.nav.nearest(home + out.extend(0.0))?);
@@ -149,24 +299,94 @@ impl Stroll {
         if straight < LEG || (goal - home).truncate().length() > LEASH {
             return None;
         }
-        let way = self.nav.path_between(me, goal)?;
+        let mut nodes = self.nav.path_between(me, goal)?;
+        nodes.insert(0, me);
+        // From each corner straight to the farthest node that can be walked to so, with room
+        // to the walls if it can be had.
+        let mut way = vec![me];
+        let mut i = 0;
+        while i + 1 < nodes.len() {
+            let open = |j: &usize| {
+                let (a, b) = (nodes[i], nodes[*j]);
+                low(world, a, b)
+                    && self.unseen(me, a, b)
+                    && (*j == i + 1 || self.nav.walkable_line(world, a, b))
+            };
+            let far = || (i + 1..nodes.len()).rev();
+            i = far()
+                .find(|j| roomy(world, nodes[i], nodes[*j]) && open(j))
+                .or_else(|| far().find(open))?;
+            way.push(nodes[i]);
+        }
         let long: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
-        let low = way.windows(2).all(|w| low(world, w[0], w[1]));
-        (low && long <= straight * DETOUR && self.unseen(me, &way)).then_some(goal)
+        (long <= straight * DETOUR).then_some(way)
     }
 
-    /// Whether `way` keeps out of every creature's sight, or, from inside it, leads away.
-    fn unseen(&self, me: Vec3, way: &[Vec3]) -> bool {
+    /// `way` with every corner a bend, as wide as there is room for: a wall inside it, or
+    /// somebody's sight, makes it a narrower one, and where even that does not fit the
+    /// corner stays.
+    fn rounded(&self, world: &dyn CollisionWorld, me: Vec3, way: &[Vec3]) -> Vec<Vec3> {
+        let mut round: Vec<Vec3> = way.first().copied().into_iter().collect();
+        for w in way.windows(3) {
+            let (a, corner, b) = (w[0], w[1], w[2]);
+            let room = (corner - a).length().min((b - corner).length()) * 0.5;
+            let bend = |cut: f32| {
+                let from = corner + (a - corner).clamp_length_max(cut);
+                let to = corner + (b - corner).clamp_length_max(cut);
+                (0..=BENDS)
+                    .map(|i| i as f32 / BENDS as f32)
+                    .map(|t| from.lerp(corner, t).lerp(corner.lerp(to, t), t))
+                    .collect::<Vec<Vec3>>()
+            };
+            let fits = |bend: &Vec<Vec3>| {
+                bend.windows(2).all(|w| {
+                    self.nav.walkable_line(world, w[0], w[1])
+                        && low(world, w[0], w[1])
+                        && roomy(world, w[0], w[1])
+                        && self.unseen(me, w[0], w[1])
+                })
+            };
+            let cuts = [BEND, BEND * 0.5, BEND * 0.25];
+            match cuts.map(|c| bend(c.min(room))).into_iter().find(fits) {
+                Some(bend) => round.extend(bend),
+                None => round.push(corner),
+            }
+        }
+        round.extend(way.iter().skip(1).last());
+        round
+    }
+
+    /// Whether the line from `a` to `b` keeps out of every creature's sight, or, for a body
+    /// at `me` inside it, leads away.
+    fn unseen(&self, me: Vec3, a: Vec3, b: Vec3) -> bool {
         self.wary.iter().all(|(post, far)| {
             let far = far.min((me - *post).length());
-            way.iter().all(|p| (*p - *post).length() >= far - 1.0)
+            (near(a, b, *post) - *post).length() >= far - 1.0
         })
     }
 }
 
+/// The point of the line from `a` to `b` nearest to `p`, as the floor has them.
+fn near(a: Vec3, b: Vec3, p: Vec3) -> Vec3 {
+    let along = (b - a).truncate();
+    let t = (p - a).truncate().dot(along) / along.length_squared().max(1e-6);
+    a.lerp(b, t.clamp(0.0, 1.0))
+}
+
+/// Whether a body that goes from `a` to `b` a little to either side of the line meets no
+/// wall: nobody strolls along with a shoulder to a house, and one that touches it is turned.
+fn roomy(world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+    let along = (b - a).truncate().normalize_or_zero();
+    let aside = along.perp().extend(0.0) * ROOM;
+    [aside, -aside].into_iter().all(|aside| {
+        let up = aside + Vec3::Z * RISE;
+        world.trace(Hull::Player, a + up, b + up).fraction >= 1.0
+    })
+}
+
 /// Whether a body goes from `a` to `b` over nothing higher than a kerb: swept level at that
 /// height over `a`, it meets whatever it would have to climb, `b`'s own height too.
-fn low(world: &Bsp, a: Vec3, b: Vec3) -> bool {
+fn low(world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
     let level = a.z + RISE;
     world
         .trace(Hull::Player, a.with_z(level), b.with_z(level))
@@ -196,14 +416,13 @@ mod tests {
             .collect();
         assert_eq!(masters.len(), 4);
         let mut s = Stroll::among(flood(&world), masters, seed);
-        let mut at = home;
+        let (mut at, mut yaw) = (home, 0.0);
         let mut been = vec![at];
         for tick in 0..180 * HZ {
-            if let Some(to) = s.toward(&world, at, tick, HZ) {
-                let step = (to - at).truncate();
-                at += step.clamp_length_max(60.0 / HZ as f32).extend(0.0);
-                been.push(at);
-            }
+            let (faces, push) = s.step(&world, at, yaw, tick, HZ);
+            yaw = faces;
+            at += gm_core::movement::yaw_vectors(yaw).0 * (push * 300.0 / HZ as f32);
+            been.push(at);
         }
         been
     }

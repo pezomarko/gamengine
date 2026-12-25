@@ -1,0 +1,39 @@
+name,r,g,b,group,what wears it,tile when dressed,tile exists
+bo_hills,130,136,90,ground,Quarry Hills' open ground: grey-green grass on the hills,meadow / grass,"grass yes (too dark and dull, W4); meadow no"
+bo_pinefloor,92,92,62,ground,inside wood.01/02/03,forest_floor,no
+bo_road,176,156,120,ground,"the roads' width; the gate pad outside the wall",earth_road (dirt meanwhile),"dirt yes; earth_road no"
+bo_verge,156,148,108,ground,the roads' shoulders (2 m on the North Road; 1.5 m on the forks),dirt over grass,"dirt yes"
+bo_quarry,186,180,168,ground,"inside the three rims and every cut face: floors, benches, faces (pale cut stone)",rock / scree / gravel,no
+bo_scree,160,154,140,ground,the four spoil heaps,scree,no
+bo_rock,138,134,128,ground,"steeper than 40 deg outside the pits; the notch's faces; the mountains",rock,no
+bo_snow,236,238,240,ground,above 850 m (the summits north of Quarry Hills),flat colour always,-
+bo_paving,168,160,146,ground,"the four main streets, the Great Square, the gate pad inside, the quays, the castle court",cobble / paving,yes
+bo_lane,158,150,136,ground,the ring (12 m) and the 13 lanes (8 m),cobble_worn,yes
+bo_yard,150,138,112,ground,the City's ground between houses,dirt / yard_sand,yes
+bo_grass,112,140,72,ground,"the City's Green, Castle Hill outside the castle; Monastery Valley and Lake Country (bare land)",grass,yes
+bo_garden,120,140,80,ground,the Gardens,grass (field_soil for beds),"grass yes; field_soil no"
+bo_market,178,166,144,ground,the Great Market and the fish market,market_tile,yes
+bo_bank,146,133,117,ground,the river's stone banks (1 in 1.5),stone_wall,yes
+bo_riverbed,96,90,72,ground,the river's bed under the water,gravel,no
+bo_moor,120,100,112,ground (bare land),High Moor,heather (none),no
+bo_forest,76,82,50,ground (bare land),Old Forest,forest_floor,no
+bo_field,196,176,104,ground (bare land),River Mouth,field_crop,no
+bo_marsh,112,128,108,ground (bare land),Salt Marsh,mud,no
+bo_downs,150,160,96,ground (bare land),Sea Cliffs,grass,yes
+bo_flats,196,180,140,ground (bare land),the sea bed and the tidal flats,sand,yes
+bo_water,64,104,132,water,"the river's reaches, the lake",water surface (not built),-
+bo_sea,44,84,120,water,the sea (z 0),water surface (not built),-
+bo_curtain,146,133,117,built,"the City's wall, towers, closed gates, water gates, the castle, the Arena, the South Bridge: stone_wall's average colour, so the gate piece's stone and the boxes meet",stone_wall,yes
+bo_wall,200,186,160,built,"house walls; the Tavern, the forge, the Storehouse",plaster_warm / stone_wall,yes
+bo_roof,168,84,60,built,"house roofs of the map's class red (rA, 680 houses)",roof_tile,yes
+bo_roof_dark,132,66,50,built,"roofs of class dark (rB, 162)",roof_tile darker,yes
+bo_roof_light,190,120,92,built,"roofs of class light (rC, 513)",roof_tile lighter,yes
+bo_slate,80,88,104,built,"roofs of class slate (rS, 9) and the three civic buildings",roof_slate,yes
+bo_tower,236,228,210,built,the Bell Tower's shaft and belfry,stone_wall pale,yes
+bo_spire,190,60,40,built,"the Bell Tower's spire: the one red top of the world",roof_tile red,yes
+bo_timber,120,92,64,built,"the Great Crane; the test edge's gates; the bell beam; the closed gates' panels",wood_dark,yes
+bo_stone,140,140,144,built,"the test edge's field wall, outcrops, boulders, the well's curb, the counterweight, chimneys, the tunnel portal",stone_rough,no
+bo_dark,24,24,30,built,the North Tunnel's dark above the rockfall,flat colour always,-
+bo_pines,44,68,48,woods,the placeholder pine's crown,leaves,no
+bo_canopy,60,84,44,woods,the placeholder broadleaf's crown,leaves,no
+bo_trunk,92,72,56,woods,both placeholders' trunks,bark,no

@@ -668,10 +668,26 @@ pub enum Said {
     Parried,
 }
 
+/// What a frame knows of a blow to come from a word's striker (`Told::due`, FEEL.md 3.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coming {
+    /// Nothing: it is not in the frame, or neither winds up nor is about to strike.
+    Nothing,
+    /// It winds up, drawn so or in a sample the render tick has not reached, and the
+    /// wind-up's end has not come.
+    WindUp,
+    /// A strike of its is still to be drawn: a sample the render tick has not reached
+    /// turns it to the swing, or ends its wind-up.
+    Strike,
+}
+
 /// The words told and not shown yet, in the order they came.
 #[derive(Default)]
 pub struct Told {
     words: Vec<Word>,
+    /// Words of another's blow on the own body, shown as they came (F2), kept for their
+    /// striker's hold, which waits for its drawn strike (`strikers`, FEEL.md 3.6).
+    strikers: Vec<Word>,
 }
 
 /// The most words kept: many times a render delay's worth of a crowded arena's blows.
@@ -700,32 +716,66 @@ impl Told {
     /// Nothing told is shown any more (a zone left).
     pub fn clear(&mut self) {
         self.words.clear();
+        self.strikers.clear();
     }
 
-    /// The words due at render tick `t`, taken out in the order they came (FEEL.md 3.5):
+    /// The words of another's blow on the own body shown already (`due`) whose striker is now
+    /// drawn at its strike, by the rule another's blow waits by: whose striker's pose a word
+    /// holds there (`held_by`; the own body's hold was made as the word came).
+    pub fn strikers(&mut self, t: u32, hold: u32, coming: impl Fn(u32) -> Coming) -> Vec<Word> {
+        let mut due = Vec::new();
+        self.strikers.retain(|w| {
+            let waits = match coming(w.by) {
+                Coming::Strike => true,
+                Coming::WindUp => t < w.stamp.saturating_add(hold),
+                Coming::Nothing => false,
+            };
+            let now = t >= w.stamp && !waits;
+            if now {
+                due.push(*w);
+            }
+            !now
+        });
+        due
+    }
+
+    /// The words due at `t`, the whole tick the render tick has reached (as a whole number:
+    /// a single holds every tick only to 2^24), in the order they came (FEEL.md 3.5):
     /// a word is due when the render tick has reached its stamp, and a blow of another's
-    /// hand no sooner than its striker's drawn strike: while `stance` (the drawn stance
-    /// of a body in the frame, by its id) has its striker winding up, it waits, at most
-    /// `hold` ticks past its stamp (a far band's interval: the strike's sample comes up to
-    /// that much after the swing's tick). The own hand's blow (`me`'s) is due as it comes,
+    /// hand no sooner than its striker's drawn strike. `coming` says what the frame knows
+    /// of a blow to come from a body, by its id: while a strike of the striker's is still
+    /// to be drawn, the word waits for it; while the striker winds up and the end has not
+    /// come, at most `hold` ticks past its stamp (a far band's interval: the strike's
+    /// sample comes up to that much after the swing's tick, in a wire without loss). The
+    /// own hand's blow (`me`'s) is due as it comes,
     /// the own swing being drawn in the present (FEEL.md 9), save one whose own bolt is
-    /// drawn still `inbound` to where it landed.
+    /// drawn still `inbound` to where it landed; so is a blow on the own body, whose
+    /// stagger, health and knock-back come with the snapshot (FEEL.md 3.5, review RA1 F2).
     pub fn due(
         &mut self,
-        t: f32,
+        t: u32,
         me: u32,
         hold: u32,
-        stance: impl Fn(u32) -> Option<u8>,
+        coming: impl Fn(u32) -> Coming,
         inbound: impl Fn(Vec3) -> bool,
     ) -> Vec<Word> {
         let mut due = Vec::new();
         self.words.retain(|w| {
             let now = match w.said {
                 Said::Hit { at, .. } if w.by == me => !inbound(at),
+                Said::Hit { on, .. } if on == me => {
+                    if self.strikers.len() < TOLD_MAX {
+                        self.strikers.push(*w);
+                    }
+                    true
+                }
                 _ => {
-                    let winding = stance(w.by) == Some(anim::WINDUP)
-                        && t < w.stamp.saturating_add(hold) as f32;
-                    t >= w.stamp as f32 && !winding
+                    let waits = match coming(w.by) {
+                        Coming::Strike => true,
+                        Coming::WindUp => t < w.stamp.saturating_add(hold),
+                        Coming::Nothing => false,
+                    };
+                    t >= w.stamp && !waits
                 }
             };
             if now {
@@ -979,7 +1029,8 @@ impl Effects {
                     yaw: f.yaw,
                     swing,
                     side: f.side,
-                    age: 0.0,
+                    // A frame old as it is made: its first frame shows the blade leaving.
+                    age: dt,
                 });
                 #[cfg(test)]
                 {
@@ -1018,12 +1069,17 @@ impl Effects {
 
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
     /// Returns where the drawn flights that ended on the world or on a body this frame
-    /// ended: the own bolts' impacts, heard there and then (FEEL.md 3.4).
-    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) -> Vec<Vec3> {
+    /// ended, each with the client tick that let its bolt go (`Shot::tick`): the own bolts'
+    /// impacts, heard there and then by the ability of that shot (FEEL.md 3.4).
+    pub fn fly(
+        &mut self,
+        world: &dyn CollisionWorld,
+        bodies: &[(u32, Capsule)],
+    ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
         self.tracers
             .iter_mut()
-            .filter_map(|t| t.fly(dt, world, bodies))
+            .filter_map(|t| t.fly(dt, world, bodies).map(|at| (at, t.shot.tick)))
             .collect()
     }
 
@@ -1032,8 +1088,8 @@ impl Effects {
         !self.tracers.is_empty()
     }
 
-    /// The own bolts this frame draws: what the strike test asks of the drawn flight.
-    #[cfg(test)]
+    /// The own bolts this frame draws: what the strike test and a script's `wait bolt` ask
+    /// of the drawn flight.
     pub(crate) fn bolts_drawn(&self) -> usize {
         self.tracers.iter().filter(|t| !t.over).count()
     }
@@ -1304,6 +1360,68 @@ pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
         Ring::Chosen => {
             let ink = [0.93, 0.90, 0.82, 0.85];
             mesh.sector(at, (0.0, 360.0), (16.0, 17.2), ink, ink);
+        }
+    }
+}
+
+/// How near to a shut room its edge is seen, how far along it, and how high.
+const WARD_SEEN: f32 = 256.0;
+const WARD_REACH: f32 = 192.0;
+const WARD_HEIGHT: f32 = 128.0;
+/// The side of the squares it is made of.
+const WARD_CELL: f32 = 16.0;
+/// How much of it there is at its brightest: seen, and seen through (at 0.55 and 0.32 the room
+/// behind it was a fog, on a capture of 2026-12-24).
+const WARD_INK: f32 = 0.22;
+
+/// The edge of a room that is shut to the own body (START.md 5, "In order"): a pale sheet
+/// on the faces of its box the body stands before, brightest where the body would meet it
+/// and gone a few steps to either side, so that a wall nobody else sees is seen by the one
+/// it stops. What the map has before it (the walls beside a doorway) hides it.
+pub fn ward(mesh: &mut FxMesh, room: &gm_core::collide::Aabb, feet: Vec3, time: f32) {
+    let (lo, hi) = (room.mins, room.maxs);
+    for (across, along) in [(0usize, 1usize), (1, 0)] {
+        for (plane, before) in [
+            (lo[across], lo[across] - feet[across]),
+            (hi[across], feet[across] - hi[across]),
+        ] {
+            // Before this face, near it, and opposite some of it.
+            let beside = (lo[along] - feet[along]).max(feet[along] - hi[along]);
+            if !(0.0..WARD_SEEN).contains(&before) || beside > WARD_REACH {
+                continue;
+            }
+            let near = 1.0 - before / WARD_SEEN;
+            let at = |a: f32, z: f32| {
+                let mut p = Vec3::ZERO;
+                (p[across], p[along], p.z) = (plane, a, z);
+                p
+            };
+            let ink = |a: f32, z: f32| {
+                let off = (a - feet[along]).hypot((z - feet.z - 40.0) * 1.5) / WARD_REACH;
+                let wave = 0.75 + 0.25 * (z * 0.09 - time * 2.4 + (a * 0.05).sin() * 1.6).sin();
+                let light = (1.0 - off).max(0.0) * near * near * wave;
+                [0.62, 0.80, 1.0, WARD_INK * light]
+            };
+            let (a0, a1) = (
+                lo[along].max(feet[along] - WARD_REACH),
+                hi[along].min(feet[along] + WARD_REACH),
+            );
+            let (z0, z1) = (lo.z.max(feet.z - 24.0), hi.z.min(feet.z + WARD_HEIGHT));
+            let steps = |from: f32, to: f32| ((to - from) / WARD_CELL).ceil().max(0.0) as usize;
+            for i in 0..steps(a0, a1) {
+                let a = a0 + i as f32 * WARD_CELL;
+                let b = (a + WARD_CELL).min(a1);
+                for k in 0..steps(z0, z1) {
+                    let z = z0 + k as f32 * WARD_CELL;
+                    let up = (z + WARD_CELL).min(z1);
+                    mesh.quad(
+                        (at(a, z), ink(a, z)),
+                        (at(b, z), ink(b, z)),
+                        (at(b, up), ink(b, up)),
+                        (at(a, up), ink(a, up)),
+                    );
+                }
+            }
         }
     }
 }
@@ -1928,6 +2046,31 @@ mod tests {
         }
     }
 
+    /// START.md 5, "In order": the edge of a shut room is seen by whoever stands before it,
+    /// on the face he stands before and nowhere else; not from afar, and not from inside.
+    #[test]
+    fn a_shut_room_s_edge_is_drawn_before_whoever_it_stops() {
+        let room = gm_core::collide::Aabb::new(
+            Vec3::new(100.0, -400.0, 0.0),
+            Vec3::new(900.0, 400.0, 256.0),
+        );
+        let drawn = |x: f32, y: f32| {
+            let mut mesh = FxMesh::default();
+            ward(&mut mesh, &room, Vec3::new(x, y, 0.0), 1.0);
+            mesh.verts
+        };
+        let near = drawn(84.0, 0.0);
+        assert!(!near.is_empty() && near.iter().all(|v| v.pos[0] == 100.0));
+        assert!(near.iter().all(|v| (0.0..=128.0).contains(&v.pos[2])));
+        let brightest = |verts: &[FxVertex]| verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        let light = brightest(&near);
+        assert!((WARD_INK * 0.5..=WARD_INK).contains(&light), "{light}");
+        assert!(brightest(&drawn(-100.0, 0.0)) < brightest(&near) * 0.3);
+        for (x, y) in [(-400.0, 0.0), (84.0, 700.0), (500.0, 0.0)] {
+            assert!(drawn(x, y).is_empty(), "from {x} {y}");
+        }
+    }
+
     /// Every vertex of what a body's frame drew.
     fn frame(fx: &mut Effects, f: &Fighter, dt: f32) -> Vec<FxVertex> {
         let mut mesh = FxMesh::default();
@@ -2038,9 +2181,10 @@ mod tests {
     }
 
     /// FEEL.md 3.5: when the zone's words are due. Another's blow: when the render tick has
-    /// reached its stamp, and not while its striker is drawn winding up, for at most a band
-    /// interval past the stamp; the own hand's as it comes, unless the own bolt is drawn on
-    /// its way there; a healing and a parry at their stamps.
+    /// reached its stamp, and not while its striker winds up, for at most a band interval
+    /// past the stamp, nor while a strike of its is still to be drawn; the own hand's as it
+    /// comes, unless the own bolt is drawn on its way there; a healing and a parry at their
+    /// stamps.
     #[test]
     fn the_words_are_due_on_the_drawn_blow() {
         let me = 1;
@@ -2057,9 +2201,11 @@ mod tests {
             },
         };
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
-            let stance =
-                |id: u32| (id == 4).then_some(if winding { anim::WINDUP } else { anim::SWING });
-            told.due(t, me, 6, stance, |_| inbound).len()
+            let coming = |id: u32| match (id == 4, winding) {
+                (true, true) => Coming::WindUp,
+                _ => Coming::Nothing,
+            };
+            told.due(t.floor() as u32, me, 6, coming, |_| inbound).len()
         };
         let mut told = Told::default();
         told.push(hit(100, 4));
@@ -2085,6 +2231,11 @@ mod tests {
             1,
             "the strike is drawn"
         );
+        // A strike of its striker's still to be drawn holds the word past the count.
+        told.push(hit(100, 4));
+        let strikes = |_| Coming::Strike;
+        assert_eq!(told.due(120, me, 6, strikes, |_| false).len(), 0);
+        assert_eq!(due(&mut told, 121.0, false, false), 1, "drawn now");
         // A striker not in the frame (or the world) holds nothing.
         told.push(hit(100, 3));
         assert_eq!(due(&mut told, 100.0, true, false), 1);
@@ -2108,7 +2259,7 @@ mod tests {
             said: Said::Parried,
         });
         assert_eq!(due(&mut told, 99.0, false, false), 0);
-        let both = told.due(101.0, me, 6, |_| None, |_| false);
+        let both = told.due(101, me, 6, |_| Coming::Nothing, |_| false);
         assert!(matches!(
             both[..],
             [
@@ -2127,7 +2278,7 @@ mod tests {
         told.push(hit(111, 4));
         told.killed(5);
         let killed: Vec<bool> = told
-            .due(120.0, me, 6, |_| None, |_| false)
+            .due(120, me, 6, |_| Coming::Nothing, |_| false)
             .iter()
             .map(|w| matches!(w.said, Said::Hit { killed: true, .. }))
             .collect();
@@ -2312,7 +2463,7 @@ mod tests {
             for n in 1..120 {
                 fx.begin(1.0 / 60.0);
                 told(&mut fx, n as f32 / 60.0);
-                for at in fx.fly(&world, bodies) {
+                for (at, _) in fx.fly(&world, bodies) {
                     ends.push((at, fx.bolts_drawn()));
                 }
             }
@@ -2373,7 +2524,7 @@ mod tests {
             }
             fx.begin(1.0 / 60.0);
             fx.fly(&world, &[]);
-            for w in told.due(0.0, 1, 6, |_| None, |at| fx.inbound(at)) {
+            for w in told.due(0, 1, 6, |_| Coming::Nothing, |at| fx.inbound(at)) {
                 if let Said::Hit { at, amount, .. } = w.said {
                     fx.hit(at, 5, amount, 0, None);
                 }
@@ -2552,10 +2703,11 @@ mod tests {
     /// What an online frame draws through this file is what it drew before the offline
     /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
-    /// the online frame draws changes these numbers and says so in LOOK.md 13.
+    /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
+    /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (229_620, 16_761_189_932_606_962_025));
+        assert_eq!(online_fight(), (229_182, 12_316_256_625_481_565_802));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the

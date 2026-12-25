@@ -225,6 +225,16 @@ expect "First skill, held"
 expect "Say something"
 click #keys.close
 wait screen menu
+click #menu.journey
+wait screen journey
+expect #journey.stage.arrival picked
+expect #journey.way on
+key Down
+expect #journey.way says "Opens after Arrival."
+key Escape
+wait screen game
+key Escape
+wait screen menu
 click #menu.settings
 wait screen settings
 expect #settings.volume says "70%"
@@ -344,6 +354,10 @@ expect "Last seen in the Arena."
 where #roster.play
 wait screen game
 say playing
+wait screen journey
+say on the map
+wait screen game
+say off the map
 wait screen menu
 where #menu.quit
 EOF
@@ -357,7 +371,7 @@ EOF
   real() {
     told "paste" || return 1
     # No window manager is here to give the window the keyboard.
-    "${x[@]}" windowfocus "$("${x[@]}" search --name '^gamengine' | head -1)"
+    "${x[@]}" windowfocus "$("${x[@]}" search --name '^Gamengine' | head -1)"
     sleep 0.2
     "${x[@]}" key ctrl+v
     told "pasted" || return 1
@@ -368,6 +382,12 @@ EOF
     "${x[@]}" mousemove $at
     "${x[@]}" click 1
     told "playing" || return 1
+    # The journey's map by its key, and away by it: while a window is up a letter goes
+    # another way than in the game (App::panel_key), and no script takes that way.
+    "${x[@]}" key j
+    told "on the map" || return 1
+    "${x[@]}" key j
+    told "off the map" || return 1
     "${x[@]}" key Escape
     for _ in $(seq 1 600); do at="$(spot '#menu.quit')"; [[ -n "$at" ]] && break; kill -0 $pid 2>/dev/null || return 1; sleep 0.05; done
     [[ -n "$at" ]] || return 1
@@ -376,7 +396,7 @@ EOF
     "${x[@]}" click 1
   }
   if real && wait $pid; then
-    ok "by real input: the email remembered, the password pasted, Enter, a click on Play, Escape, a click on Quit"
+    ok "by real input: the email remembered, the password pasted, Enter, a click on Play, J for the journey's map and J again, Escape, a click on Quit"
   else
     kill $pid 2>/dev/null || true
     show "$tmp/real.log"

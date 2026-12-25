@@ -10,10 +10,14 @@ mod dungeon;
 mod gen3d;
 mod glb;
 mod hubcli;
+mod land;
 mod mapbuild;
 mod mapcheck;
 mod mapgen;
 mod model;
+mod music;
+mod northgate;
+mod piece;
 mod propsmap;
 mod replay;
 mod scenery;
@@ -47,6 +51,11 @@ enum Cmd {
     Wad {
         #[command(subcommand)]
         cmd: WadCmd,
+    },
+    /// Land (docs/WORLD.md 15): build a land's directory from its inputs, check it, draw it.
+    Land {
+        #[command(subcommand)]
+        cmd: land::LandCmd,
     },
     /// Map compilation (ericw-tools wrapper) and inspection.
     Map {
@@ -88,6 +97,12 @@ enum Cmd {
     Content {
         #[command(subcommand)]
         cmd: content::ContentCmd,
+    },
+    /// Music (docs/MUSIC.md 13): the streams built from their scores and checked, the bank
+    /// against its pin, a piece rendered to a WAV by the game's own code.
+    Music {
+        #[command(subcommand)]
+        cmd: music::MusicCmd,
     },
     /// World art (docs/CONTENT.md 14): the scenery models, their table, pictures of them.
     Art {
@@ -225,6 +240,25 @@ enum MapCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Write the North Gate, a piece of the land (docs/WORLD.md 15): the gatehouse the land
+    /// places at the City's wall and holes itself under.
+    GenNorthGate {
+        #[arg(long, default_value = "assets/maps/src/north_gate.map")]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Write a piece of the land from its table (docs/WORLD.md 2.2): a building one walks
+    /// into, the designer's table brush by brush (`assets/land/valley/church.csv`), into
+    /// `assets/maps/src/<name>.map`.
+    GenPiece {
+        table: PathBuf,
+        /// Default: `assets/maps/src/<the piece's name>.map`.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        check: bool,
+    },
     /// Write the vocabulary's proving ground: one of everything a generator can write,
     /// compiled for the tests (docs/BUILDING.md, "Maps").
     GenVocab {
@@ -356,6 +390,14 @@ fn map(cmd: MapCmd) -> Result<()> {
         }
         MapCmd::GenTitle { out, check } => generated("title", &title::generate(), &out, check),
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
+        MapCmd::GenNorthGate { out, check } => {
+            generated("north-gate", &northgate::generate(), &out, check)
+        }
+        MapCmd::GenPiece { table, out, check } => {
+            let (name, text) = piece::generate_from(&table)?;
+            let out = out.unwrap_or_else(|| PathBuf::from(format!("assets/maps/src/{name}.map")));
+            generated("piece", &text, &out, check)
+        }
         MapCmd::GenProps { out } => generated("props", &propsmap::generate(), &out, false),
         MapCmd::Check {
             maps,
@@ -387,6 +429,7 @@ fn main() -> Result<()> {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Gen3d { cmd } => gen3d::run(cmd),
+        Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
         Cmd::Wad {
@@ -401,6 +444,7 @@ fn main() -> Result<()> {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),
         Cmd::Map { cmd } => map(cmd),
+        Cmd::Land { cmd } => land::run(cmd),
         Cmd::Budget {
             cmd: BudgetCmd::Check { paths, budgets },
         } => budget::check_cli(&paths, &budgets),

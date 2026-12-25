@@ -291,6 +291,7 @@ impl People {
         &mut self,
         ui: &mut Ui<'_, C>,
         hub: &dyn HubApi,
+        here: &[Here],
         looks: crate::bag::ItemLooks<'_>,
     ) -> PeopleAction {
         self.trade_poll(hub);
@@ -309,7 +310,8 @@ impl People {
         });
         let title = say(W::UiTradeTitle, &[("who", (&t.with).into())]);
         let title = (Style::Head, title.as_str());
-        let window = ui.window(&id!("trade"), around(ui, size), title, &[], &mut 0);
+        let (at, face) = (around(ui, size), face_in(here, &t.with));
+        let window = ui.window_of(&id!("trade"), at, face.as_deref(), title, &[], &mut 0);
         ui.focus_default(&id!("trade.carried"));
         let pressed = draw(ui, window.inner, &v, &mut p);
         let armed = stand.armed(self.busy());

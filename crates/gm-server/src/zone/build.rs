@@ -514,6 +514,7 @@ mod tests {
             id,
             HubSlot {
                 arrival_reported: false,
+                rite_card: None,
                 character: WHO,
                 joined: Instant::now(),
                 play_seconds_before: 0,

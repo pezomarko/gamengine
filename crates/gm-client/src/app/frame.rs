@@ -31,6 +31,7 @@ pub(super) struct Actions {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
     pub(super) character: SheetOut,
+    pub(super) journey: MapAction,
 }
 
 impl Default for Actions {
@@ -46,6 +47,7 @@ impl Default for Actions {
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
             character: SheetOut::default(),
+            journey: MapAction::None,
         }
     }
 }
@@ -118,6 +120,9 @@ impl App {
         let Some((now, frame_dt)) = self.frame_begin(event_loop) else {
             return;
         };
+        // What the script read of the last frame is made again by this one.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.scene.script_seen.new_frame();
         // A bench is a flag of the command line: a browser build holds none of it (WEB.md 9).
         let bench = cfg!(not(target_arch = "wasm32")) && self.opts.bench_frames.is_some();
         let returns = self.returns_to_screens();
@@ -190,6 +195,12 @@ impl App {
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;
+        // The frame's number and time, for the sound's trace (CLIENT.md 9.1).
+        #[cfg(not(target_arch = "wasm32"))]
+        self.sound.frame_begins(
+            self.clock.presented,
+            (now - self.clock.started).as_secs_f64(),
+        );
         #[cfg(not(target_arch = "wasm32"))]
         self.pasted();
         if !self.run_script(event_loop) {
@@ -344,7 +355,20 @@ impl App {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
-        self.sim.advance(&self.bsp, &input, frame_dt);
+        #[cfg(not(target_arch = "wasm32"))]
+        let steps = match &self.land {
+            Some(land) => self.sim.advance(&land.world, &input, frame_dt),
+            None => self.sim.advance(&self.bsp, &input, frame_dt),
+        };
+        #[cfg(target_arch = "wasm32")]
+        let steps = self.sim.advance(&self.bsp, &input, frame_dt);
+        // The steps that read the keys: a script's key is let go only after one did.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.scene.script_seen.reads += steps as u64;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = steps;
         self.offline_sound(frame_dt);
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -424,7 +448,10 @@ impl App {
             kick: 0.0,
             swing: 0.0,
             reload,
-            light: crate::avatars::light_at(&self.bsp, eye),
+            light: match &self.land {
+                Some(land) => land.body_light_at(self.sim.origin()),
+                None => crate::avatars::light_at(&self.bsp, eye),
+            },
         });
         (eye, self.sim.yaw, self.sim.pitch)
     }
@@ -494,7 +521,7 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(&self.bsp, seat, frame_dt);
+        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
         shot.eye
     }
@@ -657,6 +684,11 @@ impl App {
             a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
+        // On land a body is lit where it stands: within a piece by the piece's own light.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &self.land {
+            a.avatars.land_light = Some(land.body_light_at(self.sim.origin()));
+        }
         if self.view.viewport == Viewport::Third {
             // What a near eye sees through (MODES.md 14.3).
             let near = crate::camera::DISSOLVE;
@@ -731,7 +763,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(&self.bsp, &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).
@@ -745,26 +777,10 @@ impl App {
         vp
     }
 
-    /// How much of the frame's top the page has something over, in pixels (WEB.md 3.7):
-    /// on a touch screen its "fullscreen" bar lies across the top, 48 CSS pixels high,
-    /// until the page is fullscreen; the HUD begins under it. Nothing in a window.
-    fn hud_top(&self) -> f32 {
-        #[cfg(target_arch = "wasm32")]
-        if self.opts.touch && !crate::web::fullscreen_on() {
-            let ratio = self
-                .active
-                .as_ref()
-                .map_or(1.0, |a| a.window.scale_factor() as f32);
-            return 52.0 * ratio;
-        }
-        0.0
-    }
-
     /// One scale for the HUD and the screens: what the window gives, or what was chosen;
     /// and the atlas made for that scale (LOOK.md 2.2), from the frame it is here. Then
     /// the HUD of the game (COMPANIONS.md 6), unless a screen or a bench hides it.
     fn hud_frame(&mut self, vp: Mat4, camera: Vec3, chosen: u8, watching: bool, bench: bool) {
-        let top = self.hud_top();
         let Some(a) = &mut self.active else {
             return;
         };
@@ -815,7 +831,8 @@ impl App {
             || self.screens.forge.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
-            || self.screens.character_page.is_some();
+            || self.screens.character_page.is_some()
+            || self.screens.journey.is_some();
         // A free pointer rests on the HUD's cells (the Classic style, a finger): a tip
         // stands beside the one it is on. Under a screen, and with the pointer the
         // game's, the HUD has none.
@@ -830,8 +847,11 @@ impl App {
             .layout
             .as_ref()
             .and_then(|l| l.cells.iter().position(|r| r.contains(cursor)));
+        // (Under the journey's map, a card across the frame, its plates and the names over
+        // the bodies would only stick out at the edges.)
+        let mapped = self.screens.journey.is_some();
         let facts = match &self.online {
-            Some(o) => HudFacts::read(
+            Some(o) if !mapped => HudFacts::read(
                 o,
                 &FrameSeen {
                     manifest: self.content.manifest.as_ref(),
@@ -845,7 +865,7 @@ impl App {
                     hovered,
                 },
             ),
-            None => HudFacts::default(),
+            _ => HudFacts::default(),
         };
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
@@ -883,8 +903,8 @@ impl App {
             &facts,
             vp,
             HudView {
-                tags: &tags,
-                pops: &self.scene.pops,
+                tags: if mapped { &[] } else { &tags },
+                pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,
                 chosen,
@@ -908,7 +928,6 @@ impl App {
                     stick: self.pointer.fingers.stick_drawn(),
                 },
                 fingers,
-                top,
                 over: &over,
             },
         );
@@ -958,6 +977,11 @@ impl App {
             Some(_) => Some(crate::shot::grab(&a.gpu, &frame.texture)),
             None => None,
         };
+        // And a burst's frame (CLIENT.md 9.1): every frame presented while it lasts, whatever
+        // is still loading, copied as a shot's and left on the GPU until the last.
+        #[cfg(not(target_arch = "wasm32"))]
+        let kept = matches!(self.screens.burst, Some(crate::shot::Taking::Keeping(_)))
+            .then(|| crate::shot::grab(&a.gpu, &frame.texture));
         a.window.pre_present_notify();
         a.gpu.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
@@ -987,6 +1011,36 @@ impl App {
                     self.clock.exit_requested = true;
                 }
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some(grab) = kept
+                && let Some(crate::shot::Taking::Keeping(b)) = &mut self.screens.burst
+            {
+                let row = crate::shot::Row {
+                    frame: self.clock.presented,
+                    secs: (self.clock.last_frame - self.clock.started).as_secs_f64(),
+                    render_tick: self.scene.script_seen.render_tick,
+                    predicted_tick: self.scene.script_seen.predicted_tick,
+                    wav_sample: self.sound.frame_sample(self.clock.presented),
+                    pending: a.avatars.cache.as_ref().map_or(0, |c| c.pending()),
+                };
+                b.keep(row, grab);
+                // The last of it: read back and written on a thread (`Burst::write`).
+                if b.full()
+                    && let Some(dir) = &self.opts.shots
+                    && let Some(crate::shot::Taking::Keeping(b)) = self.screens.burst.take()
+                {
+                    match b.write(&a.gpu, dir) {
+                        Ok(w) => self.screens.burst = Some(crate::shot::Taking::Writing(w)),
+                        Err(e) => {
+                            log::error!("shots: {e}");
+                            self.clock.exit_requested = true;
+                        }
+                    }
+                }
+            }
+            self.clock.presented += 1;
         }
         self.clock.acquire_timeouts = 0;
         // A bench counts frames once every model its crowd wears is on the GPU.
@@ -1021,21 +1075,25 @@ impl App {
         }
     }
 
-    /// Once a second: the window's title, and the settings kept if they changed. (A page's
-    /// title is the page's: what winit is told in a browser ends as the canvas's `alt`.)
+    /// Once a second: a developer's numbers in the window's title, and the settings kept if
+    /// they changed.
     fn title_frame(&mut self) {
         if self.clock.last_title.elapsed().as_secs_f32() < 1.0 || self.active.is_none() {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        self.window_title();
+        if self.opts.report {
+            self.numbers_title();
+        }
         self.clock.last_title = Instant::now();
         self.keep_settings();
     }
 
-    /// The window's title: where and who, the bars, the frame rate.
+    /// The window's title under `--report`: where and who, the bars, the frame rate. A
+    /// player's window has the game's name and nothing else, from its first frame on
+    /// (WORDS.md 3.9).
     #[cfg(not(target_arch = "wasm32"))]
-    fn window_title(&mut self) {
+    fn numbers_title(&mut self) {
         let Some(a) = &self.active else { return };
         let r = self.clock.stats.report_since(self.clock.title_frame);
         let vp = match self
@@ -1065,7 +1123,7 @@ impl App {
                     });
                 let models = a.avatars.stats();
                 format!(
-                    "gamengine [{}{} team {} {vp}]  hp {hp}/{max_hp}  st {st:.0}  fo {fo:.0}  k {} d {}  {} players  {} stalls  {} models  delay {delay}  corr {corr}  {:.0} fps  {}",
+                    "gamengine [{}{} team {} {vp}]  hp {hp}/{max_hp}  st {st:.0}  fo {fo:.0}  k {} d {}  {} players  {} stalls  {} models  delay {delay}  corr {corr}  {:.0} fps",
                     if o.zone_name.is_empty() {
                         String::new()
                     } else {
@@ -1078,8 +1136,7 @@ impl App {
                     o.names.len(),
                     o.stalls.len(),
                     models.ready,
-                    r.fps_avg,
-                    o.respec_note
+                    r.fps_avg
                 )
             }
             None => format!(
@@ -1143,6 +1200,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         self.gm_act(actions.gm);
         self.character_act(actions.character);
+        self.journey_act(actions.journey);
         self.act(answered, actions.menu, actions.said, event_loop);
         self.act(clicked, MenuAction::None, None, event_loop);
     }

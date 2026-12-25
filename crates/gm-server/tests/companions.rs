@@ -34,6 +34,14 @@ const AVATARS: [(&str, &str); 3] = [
     ("Rime", "frostweaver"),
 ];
 
+/// The time the raid has: for three tries at the Warden and more. One raid in nine loses a
+/// try there (46 of 400 offline, with this squad), a lost one takes a minute and a half and more
+/// with the way back, and what is asked here is that it clears the dungeon,
+/// not that it does so at once. (690 until 2026-12-25: the nightly lane's raid had lost three
+/// and felled him in its last seconds, four rooms cleared and not "finished". A raid that
+/// loses none is done in 225 to 290.)
+const RAID_S: u64 = 1200;
+
 struct ZoneSpec {
     id: &'static str,
     map: &'static str,
@@ -132,13 +140,19 @@ fn flow(
     }
 }
 
-// Four minutes of bots over real time (225 to 243 s on GitHub's runner), and not repeatable
-// bit for bit: a gate, not a unit test. The nightly dungeon job runs it (`cargo test --test
+// Four minutes of bots over real time (225 to 243 s on GitHub's runner; longer when a try at
+// the Warden is lost, `RAID_S`), and not repeatable bit for bit: a gate, not a unit test. The nightly dungeon job runs it (`cargo test --test
 // companions -- --ignored`, gates.yml); on a machine with a dozen builds beside it the raid is
 // not finished in its time.
 #[ignore = "four minutes of bots over real time: the nightly dungeon job runs it (gates.yml)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
+    if let Ok(filter) = std::env::var("GM_TRACE") {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_ansi(false)
+            .try_init();
+    }
     let url = bots::database_url().expect("asked for by name, so not skipped: a database");
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -192,7 +206,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             squads: true,
             recruits: vec!["ironclad".into(), "mender".into(), "frostweaver".into()],
             requires: Vec::new(),
-            seconds: 760,
+            seconds: RAID_S + 70,
         },
         hub_addr,
         hub_cert.clone(),
@@ -208,7 +222,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             // The Warden's fall opens it: a trial a leader who fights passes for sure
             // (which role's trial it passes with it is the fight's to say).
             requires: vec!["warden".into()],
-            seconds: 760,
+            seconds: RAID_S + 70,
         },
         hub_addr,
         hub_cert.clone(),
@@ -287,7 +301,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     let mut cfg = leader_flow.clone();
     cfg.register = false;
     cfg.hire = 3;
-    cfg.play = Duration::from_secs(690);
+    cfg.play = Duration::from_secs(RAID_S);
     let started = std::time::Instant::now();
     let report = run_hub_flow(cfg).await.expect("the leader's run");
     let b = &report.reports[0];

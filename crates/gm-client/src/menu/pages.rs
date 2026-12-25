@@ -20,6 +20,8 @@ type Entry = Option<(Id, W, Option<keys::Action>, Does)>;
 /// A row of the menu is this many dots high, and a window's own parts take this much of
 /// its width and height (`Ui::window`: the edge, the bar, the room under it).
 const ROW: f32 = 21.0;
+/// The same under fingers (WEB.md 3.5), where the menu stands in two columns.
+const FINGER_ROW: f32 = 40.0;
 const WINDOW: (f32, f32) = (24.0, 52.0);
 
 /// The menu's rows, grouped as mockup 16 groups them: back to the game; the character's
@@ -137,7 +139,9 @@ fn menu_row<C: Canvas>(
     (id, words, cap): (Id, W, Option<keys::Action>),
     offers: Offers,
 ) -> bool {
+    // (A finger has no keys, and its menu button is not on this page.)
     let cap = cap
+        .filter(|_| offers.platform != keys::Platform::Touch)
         .map(|action| keys::cap(action, offers.style, offers.platform))
         .filter(|cap| !cap.is_empty());
     ui.button_row(&id, r, w(words), cap, None)
@@ -147,20 +151,48 @@ fn menu_row<C: Canvas>(
 /// once into nothing, for the window's height.)
 fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Option<Does> {
     let s = ui.scale;
-    let mut col = Column::new(area, 4.0 * s);
     let mut does = None;
-    for entry in entries(offers) {
-        match entry {
-            Some((id, words, cap, what)) => {
-                if menu_row(ui, col.take(ROW * s), (id, words, cap), offers) {
-                    does = Some(what);
-                }
+    let y = if ui.touch {
+        // Rows a finger wide, in two columns: the game's windows and the ways out at the
+        // right, under the thumb, and the rest at the left.
+        let gap = 8.0 * s;
+        let [mut left, mut right] = {
+            let halves = ui::Row::new(area, gap).split(2);
+            [halves[0], halves[1]].map(|r| Column::new(r, 6.0 * s))
+        };
+        for (id, words, cap, what) in entries(offers).into_iter().flatten() {
+            let col = match what {
+                Does::Open(_) | Does::Travel => &mut right,
+                _ => &mut left,
+            };
+            if menu_row(ui, col.take(FINGER_ROW * s), (id, words, cap), offers) {
+                does = Some(what);
             }
-            None => rule(ui, col.take(5.0 * s)),
         }
-    }
+        left.rest().y.max(right.rest().y)
+    } else {
+        let entries = entries(offers);
+        // (A game master's menu is a row longer than a frame of 360 dots has room for.)
+        let gap = if entries.iter().flatten().count() > 10 {
+            3.0
+        } else {
+            4.0
+        };
+        let mut col = Column::new(area, gap * s);
+        for entry in entries {
+            match entry {
+                Some((id, words, cap, what)) => {
+                    if menu_row(ui, col.take(ROW * s), (id, words, cap), offers) {
+                        does = Some(what);
+                    }
+                }
+                None => rule(ui, col.take(5.0 * s)),
+            }
+        }
+        col.rest().y
+    };
     // There is no pause in a shared world.
-    let note = col.take(ui.line_of(Style::Small));
+    let note = Rect::new(area.x, y, area.w, ui.line_of(Style::Small));
     let words = w(W::UiMenuLive);
     let x = note.x + ((note.w - ui.measure(Style::Small, words)) * 0.5).max(0.0);
     ui.text(Style::Small, Ink::Dim, x.round(), note.y + 3.0 * s, words);
@@ -207,13 +239,14 @@ impl GameMenu {
         offers: Offers,
         place: Place<'_>,
     ) -> MenuAction {
-        let s = ui.fit_window(260.0, 352.0);
+        let inner = if ui.touch { 390.0 } else { 236.0 };
+        let s = ui.fit_window(inner + 24.0, 352.0);
         // What cannot be asked of anybody is not offered.
         let offers = Offers {
             travel: offers.travel && hub.is_some(),
             ..offers
         };
-        let wide = 236.0 * s;
+        let wide = inner * s;
         let (_, tall) = ui.dry_run(|dry| {
             menu_body(dry, Rect::new(0.0, 0.0, wide, 0.0), offers);
         });
@@ -258,7 +291,7 @@ impl GameMenu {
         offers: Offers,
         settings: &mut Settings,
     ) -> MenuAction {
-        let s = ui.fit_window(404.0, 404.0);
+        let s = ui.fit_window(404.0, 352.0);
         let wide = 380.0 * s;
         let mut copy = settings.clone();
         let (_, tall) = ui.dry_run(|dry| {
@@ -328,7 +361,10 @@ fn settings_body<C: Canvas>(
 ) -> bool {
     let s = ui.scale;
     let h = ui.button_height();
-    let mut col = Column::new(area, 5.0 * s);
+    // (Under fingers the rows are a finger tall, and the page keeps within 352 dots with the
+    // camera's jolt's box by a dot less between them.)
+    let gap = if ui.touch { 4.0 } else { 5.0 };
+    let mut col = Column::new(area, gap * s);
     let mut changed = false;
     let volume = settings.volume.min(100) as i32;
     let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
@@ -363,7 +399,11 @@ fn settings_body<C: Canvas>(
         ui,
         col.take(h),
         &id!("settings.mouse"),
-        W::UiSettingsSensitivity,
+        if ui.touch {
+            W::UiSettingsLookSpeed
+        } else {
+            W::UiSettingsSensitivity
+        },
         &said,
         (speed == 1, speed == 10),
     );
@@ -374,8 +414,19 @@ fn settings_body<C: Canvas>(
     changed |= ui.checkbox(
         id!("settings.invert_mouse"),
         col.take(h),
-        w(W::UiSettingsInvert),
+        w(if ui.touch {
+            W::UiSettingsInvertLook
+        } else {
+            W::UiSettingsInvert
+        }),
         &mut settings.invert,
+    );
+    // The camera's jolt for heavy blows (FEEL.md 3.6): on unless turned off here.
+    changed |= ui.checkbox(
+        id!("settings.jolt"),
+        col.take(h),
+        w(W::UiSettingsJolt),
+        &mut settings.jolt,
     );
     rule(ui, col.take(5.0 * s));
     // The size of everything drawn here: what the window gives, or one of three (a file
@@ -429,4 +480,53 @@ fn settings_body<C: Canvas>(
         );
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::{Recorder, SIZES, tidy};
+    use crate::ui::{UiInput, UiState};
+
+    /// FEEL.md 3.6, CLIENT.md 4.6: the settings page shows the camera's jolt as a box at every
+    /// size it is drawn at, under a mouse and under fingers, whole and in its words, ticked
+    /// while it is on; a click turns it off and says the settings changed.
+    #[test]
+    fn the_settings_show_the_camera_s_jolt_at_every_size() {
+        for size in SIZES {
+            for touch in [false, true] {
+                let mut st = UiState::default();
+                let mut settings = Settings::default();
+                for on in [true, false] {
+                    settings.jolt = on;
+                    let mut canvas = Recorder::with_bundle(size.0, size.1);
+                    let input = UiInput::default();
+                    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "settings", 404.0);
+                    ui.touch = touch;
+                    let mut menu = GameMenu::default();
+                    let offers = Offers {
+                        character: true,
+                        people: true,
+                        gm: false,
+                        travel: true,
+                        leave: true,
+                        fullscreen: true,
+                        page_fullscreen: None,
+                        quit: true,
+                        style: keys::Style::Action,
+                        platform: keys::Platform::Native,
+                    };
+                    menu.settings(&mut ui, offers, &mut settings);
+                    ui.end();
+                    tidy(&canvas, &st, 404.0);
+                    let row = st
+                        .find_id("settings.jolt")
+                        .unwrap_or_else(|| panic!("no box at {size:?}, touch {touch}"));
+                    assert!(row.text.contains(w(W::UiSettingsJolt)), "at {size:?}");
+                    assert_eq!(row.picked, on, "ticked while on, at {size:?}");
+                    assert!(st.clipped.is_empty(), "{:?} at {size:?}", st.clipped);
+                }
+            }
+        }
+    }
 }

@@ -192,6 +192,14 @@ pub(crate) fn hotbar(o: &Online) -> Vec<HotbarCell> {
             bit,
         ));
     }
+    // Bound without an Essence (a gun takes none): the rite is done, and the signature waits
+    // for the altar alone (START.md 3.2).
+    if o.hud.journey.as_ref().is_some_and(|j| j.bound) {
+        let sleeps = |c: &&mut HotbarCell| c.locked() && c.opened_by == opens::SIGNATURE;
+        for cell in cells.iter_mut().filter(sleeps) {
+            cell.earned_at = Some(ALTAR.to_string());
+        }
+    }
     mark_next(pack, &mut cells);
     // The FPS mode (MODES.md 3.7): the weapon in hand is lit.
     if fps
@@ -211,6 +219,10 @@ pub(crate) fn shown_cells(o: &Online) -> Vec<HotbarCell> {
     cells.retain(HotbarCell::shown);
     cells
 }
+
+/// Where the signature of one who bound without an Essence is had: a place of the table's
+/// (`place.altar`), not a stage.
+pub(super) const ALTAR: &str = "altar";
 
 /// What a skill's cell holds, by where its ability comes from: the body's own, the
 /// weapon's spell, the Essence's form.

@@ -210,6 +210,13 @@ fn reach(bsp: &Bsp, report: &mut Report) {
         grid.len(),
         spawns.len()
     ));
+    if grid.cut() {
+        report.faults.push(format!(
+            "the nav flood stopped at its cap of {} nodes with floor left to look at: the grid \
+             is not the whole map, and a mark beyond it is said to be out of reach",
+            gm_nav::MAX_NODES
+        ));
+    }
     for e in &bsp.entities {
         let walked_to = CLASSES
             .iter()
@@ -220,12 +227,22 @@ fn reach(bsp: &Bsp, report: &mut Report) {
         // A mark may stand on the ground or at a body's middle: the floor under it counts.
         let floor = bsp.trace(Hull::Point, at, at - Vec3::Z * 128.0).end;
         let stood = [at, floor + Vec3::Z * 24.0];
-        if !stood.iter().any(|p| grid.reachable(home, *p)) {
-            report.faults.push(format!(
-                "{}: no body can walk there from the first spawn",
-                label(e)
-            ));
+        let found: Vec<Option<bool>> = stood
+            .iter()
+            .map(|p| grid.reaches_between(home, *p))
+            .collect();
+        if found.contains(&Some(true)) {
+            continue;
         }
+        report.faults.push(if found.contains(&None) {
+            format!(
+                "{}: the search for a way there from the first spawn gave up after {} nodes",
+                label(e),
+                gm_nav::MAX_EXPANSIONS
+            )
+        } else {
+            format!("{}: no body can walk there from the first spawn", label(e))
+        });
     }
 }
 
@@ -564,7 +581,17 @@ mod tests {
 
     #[test]
     fn every_committed_map_passes() {
-        for name in ["test_room", "arena", "town", "dungeon", "title", "vocab"] {
+        for name in [
+            "test_room",
+            "arena",
+            "town",
+            "dungeon",
+            "title",
+            "vocab",
+            "smithy",
+            "cloister",
+            "church",
+        ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);
         }

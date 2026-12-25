@@ -5,7 +5,9 @@
 use gm_core::vocab::Mode;
 use gm_words::{W, find, say, w};
 
-use crate::keys::{self, Action, Platform};
+use winit::event::MouseButton;
+
+use crate::keys::{self, Action, Input, Platform};
 
 /// What the page is told when it has no words for this build (an old page beside a new
 /// program, a blob of another table). The one sentence that cannot come from the table;
@@ -40,8 +42,21 @@ pub fn install_from_page() -> Result<(), String> {
     Ok(())
 }
 
+/// What a control style is like, in a sentence: under fingers its own where it has one
+/// (nobody aims a phone with a mouse).
+pub fn style_line(style: Mode, touch: bool) -> &'static str {
+    let key = style.name();
+    touch
+        .then(|| find("style", key, "line_touch"))
+        .flatten()
+        .or_else(|| find("style", key, "line"))
+        .unwrap_or("")
+}
+
 /// The cap of a `{k.NAME}` token for a control style on a platform: an action's own
-/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking.
+/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking. In
+/// a sentence a mouse button is said in words ("Left click"): `LMB` is for a cell of the
+/// bar, beside its picture.
 pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
     if token == "move" {
         let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
@@ -51,8 +66,12 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         .iter()
         .find(|(alias, _)| *alias == token)
         .map_or(token, |(_, name)| *name);
-    let cap = keys::cap(Action::named(name)?, style, platform);
-    (!cap.is_empty()).then(|| cap.to_string())
+    let cap = match keys::first(Action::named(name)?, style, platform)? {
+        Input::Mouse(MouseButton::Left) => w(W::KeycapLeftClick),
+        Input::Mouse(MouseButton::Right) => w(W::KeycapRightClick),
+        input => keys::cap_of(input),
+    };
+    Some(cap.to_string())
 }
 
 /// `text` with every `{k.NAME}` key cap filled for this style and platform (WORDS.md
@@ -115,11 +134,16 @@ pub fn corner(zone: &str, style: Mode, platform: Platform) -> String {
 
 /// What the journey asks next, as the objective line says it: the stage's `do`, with the
 /// place before it when it cannot be done where one stands ("In the Dungeon: Kill the
-/// Warden."). `stage` is the stage's key and `its_zone` where it is done.
+/// Warden."). `stage` is the stage's key and `its_zone` where it is done. A stage that can be
+/// done in more places than that (the rite: the town has an altar too) says so in a line of
+/// its own.
 pub fn objective(stage: &str, its_zone: &str, here: &str) -> Option<String> {
     let todo = find("stage", stage, "do")?;
     if its_zone == here || here.is_empty() {
         return Some(todo.to_string());
+    }
+    if let Some(away) = find("stage", stage, "away") {
+        return Some(away.to_string());
     }
     Some(say(
         W::JourneyPlacePrefix,
@@ -177,7 +201,7 @@ mod tests {
         );
         assert_eq!(
             native("{k.attack} to attack.", Mode::Action),
-            "LMB to attack."
+            "Left click to attack."
         );
         assert_eq!(native("{k.attack} to attack.", Mode::Rpg), "1 to attack.");
         assert_eq!(
@@ -256,6 +280,15 @@ mod tests {
         assert_eq!(
             objective("warden", "dungeon", "dungeon").as_deref(),
             Some("Kill the Warden.")
+        );
+        // The rite has two altars: behind the Warden, and in the town.
+        assert_eq!(
+            objective("rite", "dungeon", "dungeon").as_deref(),
+            Some("Go to the altar and begin the Rite.")
+        );
+        assert_eq!(
+            objective("rite", "dungeon", "town").as_deref(),
+            Some("Begin the Rite at an altar, in the Town or behind the Warden.")
         );
         assert_eq!(objective("no_such", "town", "town"), None);
         assert_eq!(ability_name("fire_blow", "Fire blow"), "Ember Flick");

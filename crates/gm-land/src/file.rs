@@ -30,6 +30,11 @@
 //!   the land's palette (u8), row by row from the south-west.
 //! - `look` (not needed: the drawing): each solid's paints in the order of `SOLD`, its walls'
 //!   and its roof's, indices of the land's palette (2 u8).
+//! - `inst` (not needed: the drawing): the scenery placed by rule whose origin stands on the
+//!   tile (a tree of a wood), each an instance of a model: a count (u32), then each one's
+//!   model, an index of the land's models (u8), its origin in the land's frame (3 i32,
+//!   quarter units), its yaw in tenths of a degree (u16, under 3,600) and its scale in
+//!   thousandths (u16, not 0). What of it stops a body (a trunk) is a solid in `SOLD`.
 
 use thiserror::Error;
 
@@ -43,8 +48,19 @@ pub const HEADER_BYTES: usize = 28;
 pub const FLAG_HALF: u16 = 1;
 /// Every flag this build knows.
 const FLAGS_KNOWN: u16 = FLAG_HALF;
-/// The most bytes a tile's sections may inflate to.
-pub const MAX_BODY_BYTES: u32 = 16 << 20;
+/// The most bytes what stands on a tile may add to its sections: its solids, their paints,
+/// its scenery, and any section this build does not know. 1 MiB, 21 times what the pair's
+/// densest tile holds (48,564 bytes for 666 trunks: docs/WORLD.md 14).
+pub const MAX_EXTRA_BYTES: u32 = 1 << 20;
+
+/// The most bytes the sections of a tile of `cells` cells a side may inflate to, and so the
+/// most a damaged tile can make a reader hold: what its grid's own sections are (its
+/// heights, holes and kinds: 13,062 bytes at 64 cells a side, 3.3 MB at the 1,024 a tile may
+/// have) and [`MAX_EXTRA_BYTES`]. A tile that would hold more is not written.
+pub fn max_body_bytes(cells: u32) -> u32 {
+    let grid = 4 + 2 * samples(cells) + hole_bytes(cells) + (cells as usize).pow(2);
+    grid as u32 + MAX_EXTRA_BYTES
+}
 /// The heights (needed).
 pub const HEIGHTS: [u8; 4] = *b"HGHT";
 /// The hole mask (needed: the collider leaves holes out).
@@ -55,6 +71,10 @@ pub const SOLIDS: [u8; 4] = *b"SOLD";
 pub const KINDS: [u8; 4] = *b"kind";
 /// Each solid's paints (not needed).
 pub const LOOKS: [u8; 4] = *b"look";
+/// The scenery placed by rule on the tile (not needed).
+pub const INSTANCES: [u8; 4] = *b"inst";
+/// The bytes of one instance in `inst`.
+const INSTANCE_BYTES: usize = 17;
 /// miniz_oxide's level: a tile is written once and fetched many times.
 const LEVEL: u8 = 9;
 
@@ -69,10 +89,10 @@ pub enum FileError {
     #[error("The tile's header sets flags {0:#06x}, which this build does not know.")]
     Flags(u16),
     #[error(
-        "The tile's header says its sections are {0} bytes; this build reads at most \
-         16,777,216."
+        "The tile's sections are {said} bytes; a tile of {cells} cells a side holds at most \
+         {most}: its heights, holes and kinds, and 1,048,576 for what stands on it."
     )]
-    BodyLength(u32),
+    BodyLength { said: u32, cells: u32, most: u32 },
     #[error("The tile's sections do not inflate: the file is cut short or damaged.")]
     Inflate,
     #[error("The tile's sections inflate to {got} bytes where its header says {said}.")]
@@ -113,6 +133,39 @@ pub enum FileError {
     SolidCut(usize),
     #[error("The tile holds {solids} solids but paints for {looks}.")]
     Looks { solids: usize, looks: usize },
+    #[error(
+        "Instance {0} of the tile has its origin outside the tile, a yaw of 3,600 tenths or \
+         more, or a scale of 0."
+    )]
+    Instance(usize),
+    #[error("Section inst is cut short, or holds bytes after its last instance.")]
+    InstancesCut,
+}
+
+/// A model placed by rule (a tree of a wood): what the drawing needs of it. What of it stops
+/// a body is a solid of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Instance {
+    /// An index of the land's models (`Manifest::models`).
+    pub model: u8,
+    /// Its origin in the land's frame, in quarter units: the model's foot.
+    pub at: [i32; 3],
+    /// Its yaw in tenths of a degree, counter-clockwise from east: under 3,600.
+    pub yaw: u16,
+    /// Its scale in thousandths: not 0.
+    pub scale: u16,
+}
+
+impl Instance {
+    /// Whether the instance's origin stands on the tile whose south-west corner is `corner`
+    /// (units) and side `side`: its west and south edges included, its east and north not, so
+    /// that every instance is on one tile.
+    pub fn on(&self, corner: [i64; 2], side: u32) -> bool {
+        (0..2).all(|a| {
+            let q = i64::from(self.at[a]);
+            q >= corner[a] * 4 && q < (corner[a] + i64::from(side)) * 4
+        })
+    }
 }
 
 /// What a tile's file holds besides its ground.
@@ -124,6 +177,8 @@ pub struct TileData {
     pub looks: Vec<Look>,
     /// Each cell's ground kind, row by row from the south-west: none, or one a cell.
     pub kinds: Vec<u8>,
+    /// The scenery placed by rule whose origin stands on the tile (`Instance::on`).
+    pub instances: Vec<Instance>,
 }
 
 /// A solid's paints: indices of the land's palette.
@@ -181,6 +236,27 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
         let bytes: Vec<u8> = data.looks.iter().flat_map(|l| [l.walls, l.roof]).collect();
         section(&mut body, LOOKS, &bytes);
     }
+    if !data.instances.is_empty() {
+        let mut bytes = Vec::with_capacity(4 + INSTANCE_BYTES * data.instances.len());
+        bytes.extend_from_slice(&(data.instances.len() as u32).to_le_bytes());
+        for i in &data.instances {
+            bytes.push(i.model);
+            for v in i.at {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+            bytes.extend_from_slice(&i.yaw.to_le_bytes());
+            bytes.extend_from_slice(&i.scale.to_le_bytes());
+        }
+        section(&mut body, INSTANCES, &bytes);
+    }
+    // What no reader would read is not written.
+    let (said, most) = (
+        u32::try_from(body.len()).unwrap_or(u32::MAX),
+        max_body_bytes(cells),
+    );
+    if said > most {
+        return Err(FileError::BodyLength { said, cells, most });
+    }
     let mut out = Vec::with_capacity(HEADER_BYTES + body.len() / 2);
     let flags = match tile.scale() {
         Scale::Quarter => 0,
@@ -193,7 +269,7 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
     out.extend_from_slice(&tile.at()[1].to_le_bytes());
     out.extend_from_slice(&tile.side().to_le_bytes());
     out.extend_from_slice(&tile.spacing().to_le_bytes());
-    out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    out.extend_from_slice(&said.to_le_bytes());
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&body, LEVEL));
     Ok(out)
 }
@@ -221,6 +297,13 @@ fn check_data(tile: &Tile, data: &TileData) -> Result<(), FileError> {
             got: data.kinds.len(),
             want: cells,
         });
+    }
+    if let Some(k) = data
+        .instances
+        .iter()
+        .position(|i| !i.on(tile.corner(), tile.side()) || i.yaw >= 3600 || i.scale == 0)
+    {
+        return Err(FileError::Instance(k));
     }
     Ok(())
 }
@@ -250,8 +333,9 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     let (side, spacing) = (u32_at(16), u32_at(20));
     let cells = check_grid(at, side, spacing)?;
     let said = u32_at(24);
-    if said > MAX_BODY_BYTES {
-        return Err(FileError::BodyLength(said));
+    let most = max_body_bytes(cells);
+    if said > most {
+        return Err(FileError::BodyLength { said, cells, most });
     }
     let body = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(
         &file[HEADER_BYTES..],
@@ -265,7 +349,7 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
         });
     }
     let (mut heights, mut holes, mut skipped) = (None, None, Vec::new());
-    let (mut solids, mut kinds, mut looks) = (None, None, None);
+    let (mut solids, mut kinds, mut looks, mut instances) = (None, None, None, None);
     let mut k = 0;
     while k < body.len() {
         let Some(head) = body.get(k..k + 8) else {
@@ -273,7 +357,14 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
         };
         let tag: [u8; 4] = [head[0], head[1], head[2], head[3]];
         let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
-        let Some(bytes) = body.get(k + 8..k + 8 + len as usize) else {
+        // What is left after the header, compared with the length, so that no sum can pass
+        // a 32-bit `usize` (a damaged length near 4 GiB on a browser's build).
+        let left = body.len() - (k + 8);
+        let Some(bytes) = usize::try_from(len)
+            .ok()
+            .filter(|&n| n <= left)
+            .map(|n| &body[k + 8..k + 8 + n])
+        else {
             return Err(FileError::SectionLength {
                 tag: name(tag),
                 at: k,
@@ -289,17 +380,18 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
             SOLIDS => &mut solids,
             KINDS => &mut kinds,
             LOOKS => &mut looks,
+            INSTANCES => &mut instances,
             t if t[0].is_ascii_uppercase() => return Err(FileError::Needed(name(t))),
             t => {
                 skipped.push(t);
-                k += 8 + len as usize;
+                k += 8 + bytes.len();
                 continue;
             }
         };
         if slot.replace(bytes).is_some() {
             return Err(FileError::Twice(name(tag)));
         }
-        k += 8 + len as usize;
+        k += 8 + bytes.len();
     }
     let heights = heights.ok_or(FileError::NoHeights)?;
     let quarters = decode_heights(heights, cells, scale)?;
@@ -328,6 +420,9 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
                 roof: p[1],
             })
             .collect();
+    }
+    if let Some(bytes) = instances {
+        data.instances = decode_instances(bytes)?;
     }
     check_data(&tile, &data)?;
     Ok(Read {
@@ -450,6 +545,28 @@ fn decode_solids(bytes: &[u8]) -> Result<Vec<Solid>, FileError> {
         return Err(FileError::SolidCut(count));
     }
     Ok(out)
+}
+
+fn decode_instances(bytes: &[u8]) -> Result<Vec<Instance>, FileError> {
+    let count = bytes
+        .get(..4)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        .ok_or(FileError::InstancesCut)?;
+    if count.checked_mul(INSTANCE_BYTES) != Some(bytes.len() - 4) {
+        return Err(FileError::InstancesCut);
+    }
+    Ok(bytes[4..]
+        .chunks(INSTANCE_BYTES)
+        .map(|b| {
+            let i32_at = |k: usize| i32::from_le_bytes([b[k], b[k + 1], b[k + 2], b[k + 3]]);
+            Instance {
+                model: b[0],
+                at: [i32_at(1), i32_at(5), i32_at(9)],
+                yaw: u16::from_le_bytes([b[13], b[14]]),
+                scale: u16::from_le_bytes([b[15], b[16]]),
+            }
+        })
+        .collect())
 }
 
 fn section(body: &mut Vec<u8>, tag: [u8; 4], bytes: &[u8]) {
@@ -608,7 +725,7 @@ mod tests {
         // Flag 1 is half units (FLAG_HALF); flag 2 is nothing this build knows.
         assert_eq!(with(6, 2), Err(FileError::Flags(2)));
         assert!(matches!(with(19, 0x7f), Err(FileError::Tile(_))));
-        assert!(matches!(with(27, 0x7f), Err(FileError::BodyLength(_))));
+        assert!(matches!(with(27, 0x7f), Err(FileError::BodyLength { .. })));
         // A damaged stream fails its checksum.
         for k in [HEADER_BYTES + 10, file.len() / 2, file.len() - 1] {
             let mut f = file.clone();
@@ -666,6 +783,98 @@ mod tests {
         let e = read(&kind).unwrap_err();
         assert_eq!(e, FileError::Needed("KIND".into()));
         assert!(is_sentence(&e), "{e}");
+    }
+
+    #[test]
+    fn a_section_that_says_it_holds_nearly_4_gib_is_refused_with_a_sentence() {
+        // TW1: a length near 4 GiB once made `k + 8 + len` overflow a 32-bit `usize` (a
+        // debug browser build panicked; a release one wrapped). Now it is compared with what
+        // is left, whatever the platform.
+        let tile = Tile::flat([0, 0], 64, 32, 0).unwrap();
+        for len in [u32::MAX, u32::MAX - 7, 1 << 31] {
+            let mut body = Vec::new();
+            body.extend_from_slice(&HEIGHTS);
+            body.extend_from_slice(&len.to_le_bytes());
+            body.extend_from_slice(&[0; 22]);
+            let mut f = write(&tile)[..HEADER_BYTES].to_vec();
+            f[24..28].copy_from_slice(&(body.len() as u32).to_le_bytes());
+            f.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&body, LEVEL));
+            let e = read(&f).unwrap_err();
+            assert!(
+                matches!(e, FileError::SectionLength { at: 0, .. }),
+                "{len}: {e}"
+            );
+            assert!(is_sentence(&e), "{e}");
+        }
+    }
+
+    #[test]
+    fn instances_are_written_read_back_and_kept_on_their_tile() {
+        let tile = hills([2, -1]);
+        let [x0, y0] = tile.corner().map(|c| c as i32 * 4);
+        let side = tile.side() as i32 * 4;
+        let instances = vec![
+            Instance {
+                model: 0,
+                at: [x0, y0, 9000],
+                yaw: 0,
+                scale: 1500,
+            },
+            Instance {
+                model: 3,
+                at: [x0 + side - 1, y0 + side - 1, -40],
+                yaw: 3599,
+                scale: 1,
+            },
+        ];
+        let data = TileData {
+            instances: instances.clone(),
+            ..TileData::default()
+        };
+        let bytes = write_with(&tile, &data).unwrap();
+        let back = read(&bytes).unwrap();
+        assert_eq!(back.data.instances, instances);
+        assert!(back.skipped.is_empty());
+        // The east and north edges are the neighbours': an instance there is refused, as is
+        // a yaw of a whole turn or a scale of nothing.
+        for bad in [
+            Instance {
+                at: [x0 + side, y0, 0],
+                ..instances[0]
+            },
+            Instance {
+                at: [x0, y0 - 1, 0],
+                ..instances[0]
+            },
+            Instance {
+                yaw: 3600,
+                ..instances[0]
+            },
+            Instance {
+                scale: 0,
+                ..instances[0]
+            },
+        ] {
+            let data = TileData {
+                instances: vec![instances[0], bad],
+                ..TileData::default()
+            };
+            let e = write_with(&tile, &data).unwrap_err();
+            assert_eq!(e, FileError::Instance(1));
+            assert!(is_sentence(&e), "{e}");
+        }
+        // Cut at every length within the section: refused with a sentence, never a panic.
+        let body = inflate(&bytes);
+        let at = body.windows(4).position(|w| w == INSTANCES).unwrap();
+        for cut in 0..4 + 2 * INSTANCE_BYTES {
+            let mut b = body[..at].to_vec();
+            section(&mut b, INSTANCES, &body[at + 8..at + 8 + cut]);
+            let mut f = bytes[..HEADER_BYTES].to_vec();
+            f[24..28].copy_from_slice(&(b.len() as u32).to_le_bytes());
+            f.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&b, LEVEL));
+            let e = read(&f).unwrap_err();
+            assert!(is_sentence(&e), "{cut}: {e}");
+        }
     }
 
     #[test]
