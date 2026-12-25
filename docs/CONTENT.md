@@ -2042,18 +2042,18 @@ the committed files byte for byte and the way things turn.
 
 | Model | Triangles | Atlas | Bytes, desktop / phone | |
 |---|---|---|---|---|
-| `chest_plain`, `chest_plain_lid` | 556, 550 | 256, 256 | 19,855, 20,141 / 17,042, 17,288 | the library's `chest`; 25 deep, 39 long, 28 high shut |
-| `chest_warden`, `chest_warden_lid` | 556, 550 | 256, 256 | 18,986, 19,425 / 15,964, 15,833 | the same faces in black boards, blood red iron and gold |
-| `door_dungeon_leaf` | 730 | 256 | 21,566 / 14,836 | 96 wide with its post, 160 high, 8 thick, the same on both faces: two shut a mouth of 192, one of them turned half round |
-| `door_warden_leaf` | 730 | 256 | 22,593 / 17,692 | the same faces in the Warden's colours |
+| `chest_plain`, `chest_plain_lid` | 556, 550 | 256, 256 | 19,878, 20,553 / 17,462, 17,588 | the library's `chest`; 25 deep, 39 long, 28 high shut |
+| `chest_warden`, `chest_warden_lid` | 556, 550 | 256, 256 | 18,882, 19,631 / 16,020, 16,341 | the same faces in black boards, blood red iron and gold |
+| `door_dungeon_leaf` | 730 | 256 | 21,662 / 14,875 | 96 wide with its post, 160 high, 8 thick, the same on both faces: two shut a mouth of 192, one of them turned half round |
+| `door_warden_leaf` | 730 | 256 | 22,628 / 17,855 | the same faces in the Warden's colours |
 | `door_dungeon_posts` | 64 | 256 | 17,234 / 16,029 | two posts of 32 that narrow the broad stair's 256 to 192 |
 | `key_brass` | 262 | 128 | 5,763 / 5,130 | the library's `key_iron`, 15 units long |
 | `key_skull` | 300 | 128 | 16,227 / 16,367 | the library's `key_skull` in bone and red, 16 long |
 
-Nine models, 4,298 triangles, **161,790 bytes on a desktop and 136,181 on a phone**, of the
+Nine models, 4,298 triangles, **162,458 bytes on a desktop and 137,667 on a phone**, of the
 458,752 of `[art] max_fixtures_bytes`. They are charged to the world's share whole, on either
 tier: no map names a model of them, but the dungeon, which a first session goes down to, has one of
-each. (The share on 2026-12-25 with them: desktop 9,968,454 of 12,582,912, phone 5,447,769 of
+each. (The share on 2026-12-25 with them: desktop 9,969,122 of 12,582,912, phone 5,449,255 of
 6,291,456.) They do not count among `max_scenery_models`.
 
 **How they are made: clean faces, painted from the generated picture.** The first try cut the
