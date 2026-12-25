@@ -285,12 +285,20 @@ Which ability a beat is of:
 - a body's stance: its sample's `acting` (the pack's id, on the wire with a script's
   stance: PROTOCOL.md 5), exact; a dash and a parry carry none, and are heard by the move's
   and the guard's sets;
-- another body's bolt: what its owner last acted (its last non-zero `acting`: the cast it
-  came from), read when its first sample is; another body's area (since 2026-12-25, review
-  RA3's M3, AP5's decision 4 taken back for areas by the architect): the ability of its
-  maker's bolt that bursts and went within two far bands' intervals of it, else what its maker
-  acted on the area's own tick (a body keeps its last two acted abilities with the ticks they
-  began); the own body's: its kit's slot (`def`), and an area a bolt made (`def` 0) the ability
+- another body's bolt: what its owner acted on the bolt's first tick (the cast it came
+  from), when it is seen let go from its owner's hand, and that is learnt for the slot of its
+  owner's kit the bolt names (`def`); one first seen in flight (come into sight: its owner may
+  be casting anew) its slot's learnt ability, else what its owner acted on its tick (since
+  2026-12-25, review T5's M3: by its owner's last `acting` a Fireball seen late was the
+  Firebolt cast after it); another body's area (since 2026-12-25, review RA3's M3, AP5's
+  decision 4 taken back for areas by the architect): the ability of its maker's bolt that
+  bursts and went within two far bands' intervals of it, else of its maker's bolt that bursts
+  and is not read gone yet, its last place within the area's extent and 64 units (T5's M3:
+  the zone lists a thing gone only against the snapshot the client acked last, and again on
+  each snapshot until a newer one is acked, so a bolt's end is read up to a round trip after
+  the area it made; that bolt's end adds nothing then), else what its maker acted on the
+  area's own tick (a body keeps its last two acted abilities with the ticks they began); the
+  own body's: its kit's slot (`def`), and an area a bolt made (`def` 0) the ability
   of the own drawn bolt that ended where it is made (within 160 units), else the own body's
   last shot's;
 - the own body's actions: their kit's slot, exact; its drawn bolt's end, its own shot's,

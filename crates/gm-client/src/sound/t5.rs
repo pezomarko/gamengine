@@ -139,3 +139,163 @@ fn t5_f1_a_far_body_s_death_is_heard_once() {
     );
     assert_eq!(deaths, 1, "a death is heard once");
 }
+
+mod m3 {
+    use glam::Vec3;
+    use gm_core::sim::{anim, test_content};
+    use gm_core::tick::TickRate;
+
+    use crate::sound::cues::{Kind, Rule, Sample, Scene};
+    use crate::sound::sets::Book;
+    use crate::sound::synth::Cue;
+
+    fn id(key: &str) -> u16 {
+        test_content::pack(TickRate::COMBAT)
+            .find(key)
+            .expect("in the test pack")
+            + 1
+    }
+
+    fn body(sid: u32, tick: u32, pos: Vec3, stance: u8, acting: u16) -> Sample {
+        Sample {
+            id: sid,
+            kind: Kind::Body,
+            tick,
+            pos,
+            anim: stance,
+            on_ground: true,
+            owner: 0,
+            harmful: false,
+            dir: Vec3::ZERO,
+            shot: 0,
+            acting: if anim::acts(stance) { acting } else { 0 },
+            def: 0,
+            status: 0,
+            radius: 0.0,
+        }
+    }
+
+    fn thing(sid: u32, tick: u32, owner: u32, def: u32, pos: Vec3, dir: Vec3) -> Sample {
+        Sample {
+            kind: if dir == Vec3::ZERO {
+                Kind::Area
+            } else {
+                Kind::Projectile
+            },
+            owner,
+            harmful: true,
+            dir,
+            def,
+            radius: if dir == Vec3::ZERO { 96.0 } else { 0.0 },
+            ..body(sid, tick, pos, 0, 0)
+        }
+    }
+
+    /// What the frame's things made of a bolt's end and of an area: rule, patch, pitch.
+    fn heard(s: &mut Scene) -> Vec<(Rule, Cue, f32)> {
+        s.take(Vec3::ZERO)
+            .iter()
+            .filter(|h| matches!(h.rule, Rule::AreaMade | Rule::BoltGone))
+            .map(|h| (h.rule, h.cue, h.pitch))
+            .collect()
+    }
+
+    /// T5's M3 (the architect: M3 is finished; 6 of 30 and 8 of 34 Fireball bursts were still
+    /// heard as a Firebolt's impact on the cured tip). The zone's record of the tester's fight
+    /// A, Lea at ticks 1,759 to 1,818: her Fireball cast and let go (its bolt, her kit's slot
+    /// 3, heard let go as a Fireball), Quickening, then a Firebolt cast; her Fireball bursts on
+    /// tick 1,809 while she casts the Firebolt. The bolt's end is read four ticks after its
+    /// area (the zone lists a thing gone only against the snapshot this client acked last,
+    /// and again on every snapshot until a newer one is acked): the area found no bolt gone,
+    /// and was heard by what she acted on its tick, the Firebolt (`fire_impact` 1.25). And
+    /// Ana's at tick 7,052: a Fireball first seen in flight, 150 ticks after she let it go,
+    /// while she casts a Firebolt: its end and its area were both a Firebolt's.
+    #[test]
+    fn t5_m3_a_fireball_s_burst_is_the_fireball_s_while_a_firebolt_is_cast() {
+        let (firebolt, fireball, haste) = (id("firebolt"), id("fireball"), id("haste"));
+        let mut s = Scene::new(TickRate::COMBAT.dt());
+        s.book = Book::shipped(Some(&test_content::pack(TickRate::COMBAT)));
+        let her = Vec3::new(300.0, 100.0, 24.0);
+        let stance = |k: u32| match k {
+            1759..1785 => (anim::CAST, fireball),
+            1803 => (anim::CAST, haste),
+            1805..1818 => (anim::CAST, firebolt),
+            _ => (anim::IDLE, 0),
+        };
+        let burst = Vec3::new(-200.0, -300.0, 51.0);
+        let from = her + Vec3::new(16.0, 0.0, 22.0);
+        let dir = (burst - from).normalize();
+        let mut areas = Vec::new();
+        for k in 1750..=1820u32 {
+            let (st, acting) = stance(k);
+            s.sample(body(4, k, her, st, acting));
+            if (1785..1809).contains(&k) {
+                let flown = (burst - from).length() * (k - 1785) as f32 / 24.0;
+                s.sample(thing(201, k, 4, 3, from + dir * flown, dir));
+            }
+            if k == 1809 {
+                s.sample(thing(203, k, 4, 0, burst, Vec3::ZERO));
+            }
+            if k == 1813 {
+                s.removed(201, &|_, _| false);
+            }
+            areas.extend(heard(&mut s));
+        }
+        assert_eq!(
+            areas,
+            [
+                (Rule::AreaMade, Cue::FireImpact, 0.8),
+                (Rule::AreaMade, Cue::Burst, 1.0)
+            ],
+            "Lea's burst, by the Fireball's set"
+        );
+        // Ana's: a Fireball let go in sight teaches her slot 3; the next one is first seen in
+        // flight, far from her, while she casts a Firebolt.
+        let ana = Vec3::new(-400.0, 400.0, 24.0);
+        let mut ends = Vec::new();
+        for k in 2000..=2400u32 {
+            let (st, acting) = match k {
+                2000..2026 => (anim::CAST, fireball),
+                2200..2226 => (anim::CAST, fireball),
+                2380..2393 => (anim::CAST, firebolt),
+                _ => (anim::IDLE, 0),
+            };
+            s.sample(body(1, k, ana, st, acting));
+            if k == 2026 {
+                let at = ana + Vec3::new(16.0, 0.0, 22.0);
+                s.sample(thing(700, k, 1, 3, at, Vec3::X));
+            }
+            if k == 2030 {
+                s.removed(700, &|_, _| false);
+            }
+            if (2385..2390).contains(&k) {
+                let at = Vec3::new(500.0, -500.0, 50.0) + Vec3::X * (k - 2385) as f32 * 20.0;
+                s.sample(thing(785, k, 1, 3, at, Vec3::X));
+            }
+            if k == 2390 {
+                s.removed(785, &|_, _| false);
+                s.sample(thing(
+                    803,
+                    k,
+                    1,
+                    0,
+                    Vec3::new(590.0, -500.0, 50.0),
+                    Vec3::ZERO,
+                ));
+            }
+            if k >= 2385 {
+                ends.extend(heard(&mut s));
+            } else {
+                heard(&mut s);
+            }
+        }
+        assert_eq!(
+            ends,
+            [
+                (Rule::AreaMade, Cue::FireImpact, 0.8),
+                (Rule::AreaMade, Cue::Burst, 1.0)
+            ],
+            "Ana's burst seen late: no Firebolt's end, the Fireball's burst"
+        );
+    }
+}

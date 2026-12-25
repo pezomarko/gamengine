@@ -73,6 +73,10 @@ const BOLT_POINT: f32 = 8.0;
 /// The own area's copy is the ability of an own drawn bolt that ended this near where it is
 /// made (the zone's bolt and the drawn one end apart by a band's travel at most).
 const OWN_END_REACH: f32 = 160.0;
+/// Another body's bolt that bursts is the one an area of its maker's is made by when its
+/// last place is within the area's extent and this much more (a tick of its flight, and its
+/// last sample a band old).
+const BURST_REACH: f32 = 64.0;
 /// The own body's words wait for a bursting shot's area this long after it was let go at
 /// most (a Fireball flies up to 3 s).
 const OWN_BURST_SECS: f32 = 4.0;
@@ -433,6 +437,9 @@ struct Seen {
     prior: [Option<Was>; PRIOR],
     /// The tick of its newest sample not read as carried (each counted once).
     carried_tick: u32,
+    /// A bolt whose area was heard as its burst before its own end was read (review T5,
+    /// M3): its end adds nothing.
+    burst: bool,
 }
 
 impl Seen {
@@ -461,6 +468,7 @@ impl Seen {
             last: Was::of(s),
             prior: [None; PRIOR],
             carried_tick: 0,
+            burst: false,
         }
     }
 
@@ -561,6 +569,9 @@ pub struct Scene {
     /// tick, its ability).
     cuts: Vec<(u32, u32, Of, Vec3)>,
     made: HashMap<u32, (u32, Of)>,
+    /// Another body's kit's slots as its bolts let go from its hand named them (`thing_of`):
+    /// a bolt's `def` is its owner's slot, its ability what the owner acted then.
+    slots: HashMap<(u32, u32), Of>,
     /// The bodies' samples not read as carried records (`Seen::carried_back`), all told.
     pub carried: u32,
     /// The predicted tick the own parry last opened: a hit of the own hand within its
@@ -665,6 +676,7 @@ impl Scene {
             newest: 0,
             cuts: Vec::new(),
             made: HashMap::new(),
+            slots: HashMap::new(),
             carried: 0,
             own_parry_at: None,
             heard: Vec::new(),
@@ -711,6 +723,7 @@ impl Scene {
         self.held_words.clear();
         self.cuts.clear();
         self.made.clear();
+        self.slots.clear();
         self.own_parry_at = None;
         self.heard.clear();
         self.kept.clear();
@@ -897,15 +910,28 @@ impl Scene {
         }
     }
 
-    /// Whose ability a body's thing is (a bolt, an area): the own body's by its kit's slot,
-    /// another's by what its owner last acted.
-    fn thing_of(&self, owner: u32, def: u32) -> Of {
-        if self.own_id == Some(owner) {
-            return Of::Kit(def.min(u8::MAX as u32) as u8);
+    /// Whose ability a bolt is: the own body's by its kit's slot; another body's by what its
+    /// owner acted on the bolt's first tick, when it is seen
+    /// let go from its owner's hand: and that ability is learnt for the owner's kit's slot
+    /// the bolt names (`def`). One that came into sight in flight (its owner acting anew by
+    /// then: a Fireball flies three seconds) is its slot's learnt ability, else what its
+    /// owner acted on its tick (review T5, M3: by the owner's last `acting` a Fireball seen
+    /// late was the Firebolt cast after it, and so was its burst).
+    fn thing_of(&mut self, s: &Sample, launched: bool) -> Of {
+        if self.own_id == Some(s.owner) {
+            return Of::Kit(s.def.min(u8::MAX as u32) as u8);
         }
-        self.seen
-            .get(&owner)
-            .map_or(Of::Unknown, |o| Of::acting(o.acting))
+        let acted = self
+            .seen
+            .get(&s.owner)
+            .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)));
+        if launched {
+            if acted != Of::Unknown {
+                self.slots.insert((s.owner, s.def), acted);
+            }
+            return acted;
+        }
+        self.slots.get(&(s.owner, s.def)).copied().unwrap_or(acted)
     }
 
     /// Whether a body stands within reach of where a thing ended: it met that body.
@@ -927,7 +953,10 @@ impl Scene {
                 && self.shot_of(s.shot).is_some();
             let of = match s.kind {
                 Kind::Body => Of::Unknown,
-                Kind::Projectile => self.thing_of(s.owner, s.def),
+                Kind::Projectile => {
+                    let launched = matches!(self.launched_by(&s), Some(Some(_)));
+                    self.thing_of(&s, launched)
+                }
                 Kind::Area => self.area_of(&s),
             };
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
@@ -1054,6 +1083,28 @@ impl Scene {
             self.burst_bolts.remove(&owner);
             return of;
         }
+        // A bolt of its maker's that bursts, its end not read yet, where the area is made
+        // (review T5, M3): the zone lists a thing gone only against the snapshot this client
+        // acked last, and lists it so again on every snapshot until a newer one is acked, so
+        // that its end is read up to a round trip after the area it made.
+        let bursting = self
+            .seen
+            .iter()
+            .filter(|(_, o)| {
+                o.kind == Kind::Projectile
+                    && o.owner == owner
+                    && !o.burst
+                    && self.book.bursts(o.of)
+                    && o.pos.distance(s.pos) <= s.radius + BURST_REACH
+            })
+            .min_by(|a, b| a.1.pos.distance(s.pos).total_cmp(&b.1.pos.distance(s.pos)))
+            .map(|(&id, o)| (id, o.of));
+        if let Some((id, of)) = bursting {
+            if let Some(bolt) = self.seen.get_mut(&id) {
+                bolt.burst = true;
+            }
+            return of;
+        }
         self.seen
             .get(&owner)
             .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)))
@@ -1069,6 +1120,7 @@ impl Scene {
         self.seen.values().any(|o| {
             o.kind == Kind::Projectile
                 && o.owner == by
+                && !o.burst
                 && self.book.named(o.of)
                 && self.book.bursts(o.of)
         })
@@ -1355,7 +1407,7 @@ impl Scene {
         let Some(seen) = self.seen.remove(&id) else {
             return;
         };
-        if seen.kind != Kind::Projectile || seen.predicted {
+        if seen.kind != Kind::Projectile || seen.predicted || seen.burst {
             return;
         }
         if self.book.bursts(seen.of) {
