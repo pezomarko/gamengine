@@ -76,6 +76,17 @@ impl Order {
         })
     }
 
+    /// Whether the stage fought in an encounter's room is behind a character.
+    pub(super) fn passed(
+        &self,
+        pack: &ContentPack,
+        encounter: &str,
+        journey: &control::Journey,
+    ) -> bool {
+        let room = self.rooms.iter().find(|r| r.encounter == encounter);
+        room.is_some_and(|r| journey.passed.contains(&pack.stages[r.stage].trial))
+    }
+
     /// What whoever begins a fight with creatures that came back early is told.
     pub(super) fn bare_words(&self, encounter: &str) -> String {
         let room = self.rooms.iter().find(|r| r.encounter == encounter);

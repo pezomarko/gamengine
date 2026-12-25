@@ -60,6 +60,11 @@ pub struct Lure {
     ahead: Vec3,
     door: Travel,
     first_seen: Vec<(EntityId, Vec3)>,
+    /// Where it was half a second ago, and the way round somebody in its way: right or left,
+    /// for another half second.
+    was: (Tick, Vec3),
+    round: f32,
+    last_round: f32,
     pub report: LureReport,
 }
 
@@ -82,6 +87,9 @@ impl Lure {
             ahead,
             door: world.doors().into_iter().next()?,
             first_seen: Vec::new(),
+            was: (0, Vec3::ZERO),
+            round: 0.0,
+            last_round: 0.0,
             report: LureReport::default(),
         })
     }
@@ -144,9 +152,20 @@ impl Lure {
         let steer = self
             .navigator
             .steer(raid.nav(), world, me, goal, 12.0, tick, hz);
+        // (Whoever comes after it stands in its way back, in a doorway as like as not.)
+        if gm_core::sim::tick_delta(tick, self.was.0) >= hz as i32 / 2 {
+            let stuck = (me - self.was.1).truncate().length() < 48.0;
+            let other = if self.last_round > 0.0 { -1.0 } else { 1.0 };
+            self.round = if stuck { other } else { 0.0 };
+            if stuck {
+                self.last_round = other;
+            }
+            self.was = (tick, me);
+        }
         Some(Input {
             yaw: heading(steer.toward - me),
-            forward: 1.0,
+            forward: if self.round == 0.0 { 1.0 } else { 0.3 },
+            side: self.round,
             ..Input::default()
         })
     }

@@ -249,8 +249,13 @@ impl Run {
     }
 
     /// The fight a human was in is thrown away, and it is told so in a sentence (B-19: the
-    /// Warden was whole again, and nobody had said it).
+    /// Warden was whole again, and nobody had said it). Not of a room that is behind it, when
+    /// it ran past those who stand there again; a boss is worth the word every time.
     fn say_again(&self, human: EntityId, encounter: &str, goes_on: bool) {
+        let passed = |slot: &HubSlot| self.order.passed(&self.pack, encounter, &slot.journey);
+        if self.hub_slots.get(&human).is_some_and(passed) && !self.director.has_boss(encounter) {
+            return;
+        }
         let squad = !self.director.squad(human).is_empty();
         let said = self
             .order

@@ -1877,7 +1877,7 @@ again = "The Warden is back in the chamber and whole again."
 
 [stage.rite]
 name = "The Rite"
-do = "Go to the altar and begin the Rite."
+do = "Begin the Rite at the altar behind the Warden, or in the Town."   # in the Dungeon; elsewhere `away`
 away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
@@ -2279,6 +2279,7 @@ low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, dash or step back."
 close_in = "It hit you from range. Close the distance, or put a wall between you."
+town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
 # Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard,
 # CloseIn -> close_in. The others are the client's own, from what it saw.

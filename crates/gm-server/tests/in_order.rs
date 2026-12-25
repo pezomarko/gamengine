@@ -313,7 +313,7 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
     stand.made("Runner", &whole).await;
-    let ran = stand.play("Runner", Behaviour::Lure, 90).await;
+    let ran = stand.play("Runner", Behaviour::Lure, 120).await;
     let b = &ran.reports[0];
     let saw = b
         .lure

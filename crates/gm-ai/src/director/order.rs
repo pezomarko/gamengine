@@ -438,6 +438,12 @@ impl Director {
         })
     }
 
+    /// Whether an encounter is fought with a boss.
+    pub fn has_boss(&self, encounter: &str) -> bool {
+        let mut of_it = self.encounters.iter().filter(|e| e.name == encounter);
+        of_it.any(|e| e.boss.is_some())
+    }
+
     /// Whether what stands at an encounter's posts would have dropped something and will
     /// not, having come back before its time: whoever begins that fight is told.
     pub fn bare(&self, zone: &Zone, encounter: &str) -> bool {

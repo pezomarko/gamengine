@@ -153,6 +153,10 @@ weapon, the Signature joins the bar, the arena opens.
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
   return after 600 s, and a player who left to practise should not have to clear it again to bind.
+  Both are named wherever the rite is the next step (2026-12-25; a winner killed on the way to the
+  one had never heard of the other, B-29): the stage's own sentence in the Dungeon, and the first
+  line of advice on the death card of one who falls there with nothing but the rite before him
+  ("The altar in the Town will do as well.").
 
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
