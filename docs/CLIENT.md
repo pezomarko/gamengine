@@ -49,7 +49,7 @@ browser, from the page's `config.json` (WEB.md 5).
 | a hub, a user and a password, no character | logs in by itself, then shows the characters (4.2): from there a person chooses |
 | a hub, a user, a password and a character | **autopilot**: logs in (registers with `--register`), creates the character if it is new and a build is named, enters the zone named (or the default, 7), plays; a refusal anywhere ends the program with the reason, as before |
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
-| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS` and `--land-cell PIXELS` are for measuring |
+| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS`, `--land-cell PIXELS` and `--land-trees MODEL,CROWN[,HEIGHTS]` are for measuring; a land's pieces, water and trees are drawn (WORLD.md 8), `--no-scenery` leaves the trees out with the props; headless, the body falls from its start until it stands |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
@@ -1525,7 +1525,7 @@ empty there, compiled and checked all the same.
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 
 `budgets.toml`: the browser builds inside WEB.md's budgets, the desktop client inside its
-12 MiB cap (10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
+14 MiB cap (12 until 2026-12-25, 10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
 
 `scripts/check-screens.sh`:
 

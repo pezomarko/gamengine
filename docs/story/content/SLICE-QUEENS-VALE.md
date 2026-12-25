@@ -1564,10 +1564,11 @@ reward = { coin = 0 }
 A new family, `quest`, with four fields. `name` is the title, `do` the objective, `said` what
 the giver says giving it, `said_done` what is said when it is done. The strings are
 QUESTS.md's, unchanged but for QV-S5's objective. Limits to add to `lint.toml` with the
-family:
+family. The name's is 34 and not the 28 this sheet first gave: across the nine lands four
+titles are longer than 28, and the longest is 33 (SLICE-QUARRY-HILLS.md 13).
 
 ```toml
-"quest.*.name" = 28
+"quest.*.name" = 34
 "quest.*.do" = 64
 "quest.*.said" = 90
 "quest.*.said_done" = 90

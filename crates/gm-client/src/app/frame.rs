@@ -445,7 +445,7 @@ impl App {
                 },
             },
             light: match &self.land {
-                Some(land) => land.body_light(),
+                Some(land) => land.body_light_at(self.sim.origin()),
                 None => crate::avatars::light_at(&self.bsp, eye),
             },
         });
@@ -680,6 +680,11 @@ impl App {
             a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
+        // On land a body is lit where it stands: within a piece by the piece's own light.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &self.land {
+            a.avatars.land_light = Some(land.body_light_at(self.sim.origin()));
+        }
         if self.view.viewport == Viewport::Third {
             // What a near eye sees through (MODES.md 14.3).
             let near = crate::camera::DISSOLVE;

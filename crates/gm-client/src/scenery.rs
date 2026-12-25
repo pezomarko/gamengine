@@ -705,6 +705,22 @@ impl Scenery {
         }
     }
 
+    /// On land (WORLD.md 8) the props that stand within a piece take their light from the
+    /// piece's own map, as a map's props do from theirs: the land's map of nothing has no
+    /// light to give them.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn light_from(&mut self, piece: &gm_land::Piece) {
+        let offset = Vec3::from(piece.offset.map(|v| v as f32));
+        for p in &mut self.placed {
+            let own = p.at - offset;
+            if (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32) {
+                p.light = light_around(&piece.bsp, own, &LIGHT_RINGS);
+                p.light_wide = light_around(&piece.bsp, own, &LIGHT_RINGS_WIDE);
+            }
+        }
+        self.uploaded.clear();
+    }
+
     /// Start a model's load: read and put on the GPU natively, fetched in a browser.
     fn ask(&mut self, gpu: &Gpu, key: &str) {
         let etc = gpu.wanted == TextureFormat::Etc2Srgb;

@@ -10,7 +10,9 @@
 use anyhow::{Result, anyhow, bail};
 use gm_land::noise::{ONE, ValueNoise};
 
-use super::geom::{Indexed, Near, P, SegIndex, along, arcs, bounds, crossings, dist, in_poly};
+use super::geom::{
+    Indexed, Near, P, SegIndex, along, arcs, bounds, crossings, dist, in_poly, point_at,
+};
 use super::inputs::{Grid64, Inputs};
 
 /// What shaped a node, as the reference names them (check-heights.csv's `shaped_by`).
@@ -112,7 +114,15 @@ pub struct River {
     pub bank: f64,
     /// The reaches: from and to control point, level (m).
     pub reaches: Vec<(usize, usize, f64)>,
+    /// Each reach's first sample: its from point's, but where a weir moved off a grille.
+    pub begin: Vec<usize>,
 }
+
+/// How far out of the City a weir at a water gate moves along the river (the architect's
+/// rule of 2026-12-24, docs/WORLD.md 15: no weir stands under a grille): the gate's arch is
+/// 2 m thick either side of its grille and its towers 6 m, so the City's reach runs under
+/// all three and the fall stands 2 m beyond the towers.
+const WEIR_OUT_M: f64 = 8.0;
 
 impl River {
     /// The level of the water at the nearest point of the line, as the reference takes it: of
@@ -951,9 +961,41 @@ fn river(inp: &Inputs) -> Result<River> {
             _ => bail!("a reach of params.toml's river is not from, to and level_m"),
         }
     }
+    // Each reach from its first sample to the next reach's; a weir at a water gate's river
+    // point moved out of the City, the City's reach running on under the grille.
+    let mut begin: Vec<usize> = reaches.iter().map(|r| at[r.0]).collect();
+    let city = inp.zone("city")?;
+    for g in inp.plan["city"]["wall"]["water_gates"]
+        .as_array()
+        .ok_or_else(|| anyhow!("the plan has no water gates"))?
+    {
+        let p = g["river_point"]
+            .as_u64()
+            .ok_or_else(|| anyhow!("a water gate without its river_point"))?
+            as usize;
+        let Some(r) = reaches.iter().position(|q| q.0 == p) else {
+            continue;
+        };
+        let sp = s[at[p]];
+        let outside = |d: f64| {
+            let q = point_at(&pts, &s, sp + d);
+            !in_poly(city, q[0], q[1])
+        };
+        // Which way is out of the City: the plan's water gates stand 3.6 and 8.2 m off the
+        // wall's line (the river's control points), so it is asked 24 m either side.
+        let to = if outside(24.0) && !outside(-24.0) {
+            sp + WEIR_OUT_M
+        } else if outside(-24.0) && !outside(24.0) {
+            sp - WEIR_OUT_M
+        } else {
+            bail!("the water gate at river point {p} is not on the City's line");
+        };
+        begin[r] = s.partition_point(|&v| v < to);
+    }
     let mut reach_of = vec![0.0; pts.len()];
-    for &(a, b, level) in &reaches {
-        for slot in reach_of.iter_mut().take(at[b] + 1).skip(at[a]) {
+    for (k, &(_, b, level)) in reaches.iter().enumerate() {
+        let end = begin.get(k + 1).map_or(at[b] + 1, |&e| e);
+        for slot in reach_of.iter_mut().take(end).skip(begin[k]) {
             *slot = level;
         }
     }
@@ -969,6 +1011,7 @@ fn river(inp: &Inputs) -> Result<River> {
         freeboard: inp.f64(&["river", "freeboard_m"])?,
         bank: inp.f64(&["river", "bank_run_per_rise"])?,
         reaches,
+        begin,
     })
 }
 

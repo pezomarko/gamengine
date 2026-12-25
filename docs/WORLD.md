@@ -14,6 +14,10 @@ docs/BUILDING.md "Maps", `budgets.toml`); they are listed in section 13.
 
 Code follows this document; a change to either goes in one commit.
 
+Where this document names a log (`logs/WL2/...`), a working document or a folder of pictures
+(`gamengine-teams/...`), it names files kept outside the repository by the team that
+measured: evidence for the one who measured, not something a reader can open here.
+
 ## 1. Principles
 
 1. **A country that is walked.** On foot across any line between two outdoor zones there
@@ -37,7 +41,11 @@ Code follows this document; a change to either goes in one commit.
    town until the switch-over, are sealed BSP maps built by ericw-tools and none of their
    paths change. Land is a second kind of world beside them.
 7. **No invisible walls.** Mountains, a gorge, the sea, a river and a city's wall close the
-   world. Where a body cannot go, something it can see stops it.
+   world. Where a body cannot go, something it can see stops it. A barrier that closes it (a
+   wall, a gate, a grille) stands at least 96 units over the highest ground a body can walk
+   within 12 m of it, on the zone's side and along it, so that no run-up, jump and crouch
+   puts a body on its top and no joint leaves a step to it; it reaches 32 units under the
+   lowest ground under it (the architect's decision of 2026-12-24; measured in 15).
 
 ## 2. What the land is made of
 
@@ -232,7 +240,9 @@ water (wade, be stopped by the bank, swim) is not decided: section 13.
 level in quarter units and an outline of whole units in the land's frame, in the manifest
 (14). The water over a point is the highest body whose outline holds it, ties to the first
 (`LandWorld::water_at`; the sea under a lake's land is then the lake's). Nothing else reads
-it yet: the collider does not, and water is no contents of the land's.
+it yet: the collider does not, and water is no contents of the land's. It is drawn since
+package WL4b (8): each body flat at its level in a paint of the palette, a fall where its
+edge stands over a lower body's water.
 
 ### 2.4 Zones
 
@@ -438,7 +448,7 @@ The seven points, tested in `crates/gm-land/tests` (a test's name says its rule)
    **Measured again with solids (2026-12-24, package WL2).** WL1's commit and this one
    built and benched alternately on the same machine, twice each, within 16 minutes (load
    2.7 to 13.4, Ryzen 9 9950X, 53 GB free; the lower of the two runs, nanoseconds for the
-   player hull; `/home/jrakic/.cache/gamengine/logs/WL2/37-bench-after-fix.txt`). `street`
+   player hull; `logs/WL2/37-bench-after-fix.txt`). `street`
    is the bench's street of a city of 1,552 houses with gable roofs on level land, the body
    between the two rows (its `up` a step onto a kerb along the street); `wall` is beside the
    curved wall of 247 mitred stretches, the body walking along it pressing into it, so its
@@ -554,7 +564,7 @@ one change (when a bump of its slide stops at once against a plane, the body ste
 `DIST_EPSILON` off it along the plane's normal, by a trace, so it never enters anything):
 of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
 at the full speed, and on the cliffs the same; without the change the same copy held the
-same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
+same 12 walks as gm-core does (`logs/WL2/39-nudge-experiment.txt`).
 
 **As built: the slide steps off, where the world asks (2026-12-24, package WL2b).** The
 architect's decision of 2026-12-24: the cure is gm-core's, asked for by the world.
@@ -568,7 +578,7 @@ does any map. The rule, in gm-core's slide (`fly_move`): when a bump stops at on
 stopped dead), the body is moved `DIST_EPSILON` off the plane along its normal, if a sweep
 from where it stands to there meets nothing. A body pushed straight at a wall, whose clipped
 velocity is nothing, is not moved: it stands still as before. Measured (`cargo test -p
-gm-land`; logs in `/home/jrakic/.cache/gamengine/logs/WL2b/`, 03 before, 05 after):
+gm-land`; logs in `logs/WL2b/`, 03 before, 05 after):
 
 - The brief's 768 walks (section 3): none held, before 70. A slide settles where friction (4
   a second, doubled by gm-core's edge friction, whose trace starts in the floor: 13) meets
@@ -841,7 +851,7 @@ links, drops and exits, and every exit joins the same node. 60 ways between node
 land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
 committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
 `reachable`, `leads`) hash the same before and after the map's flood was put into the
-functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+functions the tiles share (`logs/WN1/` logs 07 and 08).
 
 Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
 by construction, but the half of a platform reached from a neighbour has no nodes, and the
@@ -867,7 +877,7 @@ first area beyond that tile, on the fine grid (`TiledNav`), and the next leg whe
 the next tile; on the last tile, to the goal. A walker that the fine way takes across the
 corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
 the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
-good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
+good: `logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
 signs and their arms, goals), so the graph has none and a long way is the shortest; what a
 road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
 there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
@@ -900,7 +910,7 @@ coming on (its slowest second 23 units: a trunk held it until the navigator step
 aside), and no tile is built but its post's 16. On the built pair (the same test with
 `GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
 a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
-besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+besides (`logs/WN1/` logs 25 and 26, with the edge's cost
 below). A navigator walking a body with
 gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
 where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
@@ -915,7 +925,7 @@ it keeps a cell off a drop; and a body standing where no floor is within two rin
 (on a face too steep to stand on, in the air) starts its way from the floor it comes down
 to, the nearest within four cells, a body's height above it or 300 units below it
 (`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
-(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+(the tests' equal ways), cost what they did. Why (`logs/WN1/`
 logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
 was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
 ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
@@ -941,9 +951,10 @@ another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette
 `render::Depth`; `gm_land::shape`).** The native client, started offline with `--land DIR`
 in place of `--map`, draws a land's ground and the solids standing on it under the eye's
 zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
-`scripts/dev/land.sh`). Not built yet, each a package of its own: the trees (the tiles'
-`inst`), the pieces' own meshes and lightmaps, water, baked shadows, loading and letting go
-of tiles as the eye moves, the browser builds, a zone server on land.
+`scripts/dev/land.sh`). The pieces' own meshes and lightmaps, the water and the trees (the
+tiles' `inst`) came with package WL4b (below). Not built yet, each a package of its own:
+baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
+the browser builds, a zone server on land.
 
 - **What is read**: every tile whose square lies within the far plane of the start, once,
   at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
@@ -1065,7 +1076,7 @@ its 1,310,720 packed, before anything that fetches a tile. The native client gro
 274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
 
 **What it lacks to the eye** (looked at on 19 captures at 1920x1080,
-`/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
+`gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
 the ground without a foot and a street is as bright as a field; ground of one kind is one
 colour with no grain, and nothing on a level square says how far a thing is but the
 horizon; a kind's border is a cell's staircase, large beside the eye; the gatehouse is a
@@ -1073,13 +1084,139 @@ gap in the wall with a hole in the pad (the piece is not drawn, and stops a body
 the river is a dry dark trench; a wood is its floor's colour; at 4 km the City is nearly
 the fog's colour (W5's 21% of its contrast).
 
+**As built: the piece, the water, the trees (2026-12-25, package WL4b:
+`crates/gm-client/src/land.rs`, `land/water.rs`, `land/trees.rs`, `land.wgsl`, `render.rs`;
+nothing of gm-land changed).** What the first walk met and did not see.
+
+- **A piece is drawn as a map is**, by the map's own pipeline and shader, in its own
+  coordinates: its mesh and its lightmap atlas are built as a map's are (`world::build`),
+  less its sky faces (the land's sky is behind it) and every triangle wholly outside its
+  inner bounds (where the piece is not; a triangle across the bounds is drawn whole, and
+  the gate has none). It has a block of its own, the one every pass of a map shares: the
+  land's view moved by the piece's offset, worked out in f64, so a piece far from the
+  origin is as exact as one at it. The map's fog is by distance alone; the land's closes on
+  its colour before the far plane, so the piece's block carries the density with which the
+  map's fog comes to the land's at the piece's middle. Its `gm_prop`s and `gm_flame`s stand
+  in the map of nothing where they stand on the land (its spawns and lights do not: the
+  land's places are the land's), the props lit by the piece's own lightmap about their feet
+  as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
+  No leaf's sight is used: a piece is drawn whole when its bounds are in view.
+- **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
+  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  where its ground dips under the body's level, as part of its solid mesh: flat at the
+  level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
+  else `bo_water`, lit as level ground is, drawn after the ground and tested against the
+  depth as a solid is, so under a bridge's deck and never over ground that stands higher.
+  **A fall** hangs under an edge that stands over lower ground where a lower body's water
+  lies beyond it (looked for 4 to 512 units out, past the ramp a weir's sill makes of the
+  bed): a face from the body's level down to the lower one's, lit as a wall is (W5 2.13:
+  "a vertical fall at each weir"). No wave, no reflection, no colour by depth.
+- **Trees** (14: a tile's `inst`, the manifest's `modl`): a model of the land's list is the
+  pack's scenery model of that key, and **its crown is the pack's `<key>_crown`** where
+  there is one (an opaque stand-in of a few dozen triangles; a model without one, as the
+  two placeholders, is its own crown). A tree is drawn as its model near the eye, as its
+  crown further off, and past the crown's band not at all: the far canopy of a wood is a
+  shell its generator will make. **The bands are numbers by adapter** (`trees::Bands`):
+  on a GPU the model to 150 m and no further than seven of the tree's own heights (the
+  designer's measurement of where a tree and its crown cover the same pixels, LOOK.md
+  16.8), the change scattered by a tenth from tree to tree by where it stands, the crown
+  to 2.4 km; on an adapter that is a CPU 24 m and 96 m. A tile's trees are kept by model
+  and by block of 64 m; a frame takes the blocks in view within the crown's band, each
+  whole where it lies wholly in one band, and looks at the trees one by one only in the
+  blocks a band's line crosses; what it takes is written into one buffer (20 bytes a tree:
+  its foot, exact in an f32 to the quarter unit as far as a land reaches, its scale, its
+  turn), a run a draw, so a wood of one model is one draw or two. A tree is lit as a solid
+  is, by the sun and the dome on each corner's normal, over the model's atlas (its own
+  occlusion is in it); a cut-out atlas goes through a pipeline that discards and an opaque
+  one through one that does not. No shadow lies under it. `--no-scenery` draws none;
+  `--land-trees MODEL,CROWN[,HEIGHTS]` is for measuring.
+- **A headless body on land falls until it stands** before its first frame (the
+  simulation takes a quarter of a second a call, 25 units of fall: a view whose start
+  stood higher was pictured from the air), and the run says where it stood.
+
+**Measured (2026-12-25, release build of c807d021 on main f527c832, the same machine; 600
+frames turning 200 degrees at 1920x1080, 120 at 1280x720 on the software GPU; load 15 to
+22).** The gate is 1,152 of its map's 1,293 triangles, one draw; from the same eye in its
+passage the gate on land and the gate as a map differ in 22,265 of 2,073,600 pixels, all
+in the arch's opening. The water of the whole pair is 14,678 triangles and 26 falls: one
+at each of the twelve weirs, five edges of the lake over the first reach, nine of the last
+reach over the sea. The pair holds 14,085 trees.
+
+| View | GTX 1070 Ti, median (99th) | Integrated GPU | Software GPU, 720p |
+|---|---|---|---|
+| a street (T11) | 0.34 ms (0.85) | 0.88 (1.15) | 7.6 (10.7) |
+| the square (T12) | 0.33 (0.82) | 0.85 (1.13) | 7.3 (10.5) |
+| the hills (T02) | 0.33 (0.70) | 0.83 (1.10) | 7.3 (9.4) |
+| the gate from the road (T09) | 0.37 (1.15) | 0.86 (1.08) | 7.9 (10.8) |
+| the river and its bridge | 0.35 (0.47) | 0.88 (1.15) | 8.5 (10.6) |
+| the wood's edge (T07) | 0.38 (0.72) | 1.01 (1.28) | 6.9 (9.6) |
+| inside the wood | 0.41 (1.25) | 1.03 (1.30) | 7.9 (9.2) |
+
+(The crown's band to 600 m on the GPUs in this table. A second sitting on the package's
+tip, the band at 2.4 km, load 5: the GTX 0.35 to 0.43 ms and the software GPU 7.1 to 8.5
+ms in the same views. The integrated GPU ran three times slower in that sitting for every
+build, the last package's own with it, the river's view 2.3 to 3.1 ms where it had been
+0.88: the adapter's state and not the code, as BUILDING.md warns of a monitor in standby;
+its numbers here are the first sitting's.) Against 16 ms the integrated GPU
+has fifteen times the room, against 40 ms the software GPU five. Peak RSS 251 to 282 MB on
+the GTX, 232 to 258 MB on the integrated GPU, 317 to 334 MB on the software GPU. **The
+bands, inside the densest wood** (wood.03, 100 pines a hectare, 12 to 20 m tall), the
+integrated GPU and then the GTX, the crown's band to 600 m, 1.2 km, 2.4 km and the far
+plane, with the placeholders (48 triangles): 1.02, 1.08, 1.09, 1.10 ms and 0.44, 0.43,
+0.47, 0.44 (0.90 and 0.38 without a tree; 6,620 trees and 481,542 triangles at the far
+plane). With the designer's pine and its crown in the placeholder's place (a scratch pack:
+2,200 triangles cut out, and 72): 2.49, 2.61 and 2.61 ms on the integrated GPU, 0.65,
+0.61 and 0.64 on the GTX; the model's band flat at 150 m 3.28 ms (370 models for 212), at
+75 m 2.12, at 300 m 6.35 (1,103 models, 3.5 million triangles). So a GPU's crown band is
+2.4 km: a tenth of a millisecond, and a wood stands at a kilometre before its far shell
+exists. The software GPU at 1280x720: no tree 6.5 ms; 24 and 96 m 8.0; 48 and 192 m 9.4;
+96 and 384 m 12.5; 150 and 600 m 12.9 inside and 15.0 at the edge (99th 21.8); with the
+pine 24 and 96 m is 11.4 (99th 17.8) and 48 and 192 m 18.1 (99th 46.8, over its line):
+it keeps 24 and 96 m. **The walk through the gate in the client** (a UI script on a
+stage's display, the software GPU, muted, `--report`): from 97 m outside the outer face to
+132 m inside the inner one, 253 m at 320 u/s in every second, never in the air, 7 units
+from the road's line at the most, x -18 to 12 in the passage. **Today's maps are the same
+bytes** (15 captures, five views on three adapters, the tip against its base), and **both
+browser builds** are the same size to the byte (2,070,501 and 4,050,147), with the same
+functions (2,554 and 5,316), no function's body changed and the code section the same
+bytes; 39 bytes of each data section differ, the line numbers of the files both builds
+share. The native client grows by 78,880 bytes to 12,204,192 (on main 4d3b4298, where the
+package was rebased: its commits there are 9788addd to 6ae86b9c, and the build measured
+above is ed5ce390's).
+
+**What it lacks to the eye** (37 captures at 1920x1080 and the walk's 14,
+`gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
+piece's baked light*: the gatehouse is a darker, greyer, textured stone (the tile
+`stone_wall` under a lightmap that knows the towers' shade and dirt: 0.66 of its paint on
+the north faces) between stretches of wall in one flat paler paint under a light with no
+shadow and a constant for what the ground gives back; the join is a straight line down
+each tower's side, and across the street the piece's cobbles end in a straight line
+against flat paving. A body darkens as it enters the passage, at once at the bounds. What
+would make it right: the land's solids wearing the tiles a piece wears, the land's own
+baked shadows (the wall's north face then stands in its own shade as the towers do), and
+the body's light eased over a few steps. *Water*: one tone from bank to bank, no shore
+line; a weir is the fall's face over a brown sill, the bed's ramp, ragged by the 4 m
+cells; the lake's level stands over the ground along 4.1 km of its 5 km outline (the
+first rule for falls hung a wall of water there: the land's fault, for its generator);
+the river's banks run on into the sea as a ring. *Trees*: no shadow under them, so a
+wood's floor is evenly lit; the placeholders are one dark green and nearly black against
+the sun; past 2.4 km a wood is its floor; on the software GPU a wood ends 96 m off.
+
 Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
 the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
 tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
 must keep, and a blocked-out land needs neither); the steps sharing one set of vertices (a
 coarse cell would take one fine cell's paint: a road breaks into dashes); a cell's holes
 by `discard` (a test in every pixel of ground for two tiles of 1,482); the land's depth
-for maps too (their pictures are the same to the byte only with their own); the sky drawn
+for maps too (their pictures are the same to the byte only with their own); a piece's
+vertices moved to the land's frame (an f32 147,000 units out is a 64th of a unit, and the
+map's shader would need the land's fog); a piece's sky drawn (a box of sky round the
+gate); the water as one polygon a body (the sea is the whole sheet: its fog by vertex
+would be the far plane's, and nothing of it could be culled); a fall wherever the ground
+beyond an edge is lower (924 of them on the pair, 721 round the lake); a tree's band cut
+in the shader (a tree outside it drawn as a point: every tree of a block was sent, three
+times the vertices in a wood of real trees); billboards; every tree tested each frame
+(only those of the blocks a band's line crosses are: some hundreds); the sky drawn
 first (the software GPU would shade every pixel of it twice); the fog by pixel on land
 (by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
 
@@ -1104,8 +1241,8 @@ the machine and its load.
 
 | What | How | Result |
 |---|---|---|
-| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; not yet turn about with the town, nor on a phone) |
-| The longest frame at a zone's line and through the gate | the same, walking | not measured: the line is crossed in a walk only once tiles load as the eye moves |
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; seven with the gate, the water and the trees, WL4b; not yet turn about with the town, nor on a phone) |
+| The longest frame at a zone's line and through the gate | the same, walking | the walk through the gate: section 8 (WL4b; its frames are not timed apart); the line is crossed in a walk only once tiles load as the eye moves |
 | Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
@@ -1286,7 +1423,7 @@ that every zone's inputs share.
      after it (8): its two caps move before land is drawn in a browser.
 - 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
   coder's). The land was read cold on `main` and attacked; the review is
-  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
+  `gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
   crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
   the first review"; 15, the pin). Here, what belongs to no other section:
   1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
@@ -1316,6 +1453,26 @@ that every zone's inputs share.
      sight lines through a wood); pieces want buckets past some fifty (4); a reader that
      fetches wants the tile's hash in its address (14); the tiles that have not come cost a
      client's sweep a search (4).
+
+- 2026-12-25, package WL4b, the piece, the water and the trees drawn (team World, coder
+  seat, the track "the land in the client"). Built as 8 says, natively; no line of gm-land
+  changed. Chosen by the coder: a piece through a block of its own in its own coordinates,
+  its fog by an equal density; water by tile in the solids' mesh, and falls only where a
+  lower body's water stands beyond the edge; the trees' blocks of 64 m and the one-by-one
+  look only across a band's line; a crown as the pack's `<key>_crown`; a headless body that
+  falls until it stands. Open, for the architect:
+  1. The bands (8): on a GPU the model to 150 m and seven heights, the crown to 2.4 km
+     (not W4's 600 m: the measurement says a tenth of a millisecond); on an adapter that
+     is a CPU 24 m and 96 m. A finished forest zone (60,000 trees) was not measured: the
+     pair's densest wood is 35 hectares.
+  2. The seam of light and of stone at a piece (8): to be closed by the land's baked
+     shadows and by solids that wear tiles, or the piece blocked out in the wall's paint
+     until then.
+  3. The land's own faults the drawing shows (15's to mend): the lake's level over its
+     shore, the river's banks in the sea, a weir's sill ragged by the cells.
+  4. The native client is 12,204,192 of 12,582,912 bytes (on main 4d3b4298): 378,720
+     left; the piece, the water and the trees are 78,880 of it. The browser builds are
+     unchanged (8).
 
 ## 14. The land on disk
 
@@ -1469,7 +1626,7 @@ in the suite, the whole count as ignored tests) and found one fault in the two r
 
 **As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
 `gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
-study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
+study W5 (`gamengine-teams/drafts/world/W5-test-pair-spec.md` and
 its reference implementation), as a land's directory (14). The same inputs give the same
 bytes on every run. The land itself is not committed (the architect's decision of
 2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
@@ -1488,7 +1645,7 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
 | `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
 | `landmarks.csv` | `drafts/world/test-pair/` | the landmarks' boxes (the castle's and the Arena's chords derived) | `3933dd1b…742ea2a` |
-| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5) | `7039c984…76001c9` |
+| `entities.map.txt` | `drafts/world/test-pair/` | the places (2.5); two spawns moved (WG1, below) | `b8ed9daa…7cfc53d4` |
 | `houses.csv` | `drafts/world/test-pair/` | the houses' parts, for the test | `4cf69f16…ab391ff1` |
 | `test-edge.csv` | `drafts/world/test-pair/` | the field wall's chords and its gates', for the test | `a12a031e…79ec080` |
 
@@ -1517,7 +1674,7 @@ specification's table says, where the reference paints bed below its designed su
 1.5 m.
 
 Measured against the reference (`cargo test -p gm-tools land`, logs in
-`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+`logs/WL3/` 05 to 09): the natural ground and the relief are
 the reference's to the bit at every node probed. Of the 1,374 heights of
 `check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
 each listed in the test with its reason: the reference read the plan's lines at their
@@ -1636,6 +1793,127 @@ stretch unformed (11.3% where W5 2.4 designs 7.9%); the generator forms them ove
 Hills' bounds, to the test's edge as W5 2.4 says. The check heights do not move; the two
 field wall stretches and the gate's four boxes there stand 2 to 6 units off the reference's
 table.
+
+**The checks hardened: what a body can do** (2026-12-25, package WG1, after the tester's
+report TW2 of 2026-12-24: four ways out of the pair on foot and two spawns in the gate's
+towers, none of which the checks above saw). The check now says what gm-core's own mover does,
+not what a triangle is; where the flood and the mover disagree, the mover is right (the
+architect's decision of 2026-12-24). Added, each with the tester's planted fault as its test
+(`crates/gm-tools/src/land/probe.rs`, `check.rs`, `tests.rs`):
+
+- **Holes.** Every hole of the ground lies under a piece's inner bounds; a hole no piece
+  covers is refused (a body falls out of the world there: TW2's holed North Road and its gate
+  piece moved 1,024 units off its hole).
+- **The flood crouches and drops.** A step is also open for the crouched hull (28 units tall)
+  at 18 and at 2 units over the ground, so a body crawling under what stands low is seen; and,
+  round by round, a body is walked off every reached triangle onto the steep one below it
+  (two seconds of the mover at 64 ticks a second) and the walkable triangles it comes down on
+  are flooded on from. A triangle reached outside the pair is a way out, named, and the flood
+  does not go on from it, so the rest of the check still judges the pair.
+- **Places.** A spawn's or the start's body is put at its origin: it must be in nothing, come
+  to rest on a floor within 48 units under it in two seconds, and rest on or beside a reached
+  triangle. Posts, signs and goals keep the old test (on or beside a reached cell).
+- **Barriers.** Every side of 32 units or more of every solid whose outside is in a zone, its
+  middle within 400 units of a zone's line, standing on the ground there (the tester's
+  `barrier`), is shot at by the mover, from ground the flood reaches, at 64 and 20 ticks a
+  second: a body set at full speed 48 units before its jump, the jump pressed once at 30 to 230
+  units before the side, the crouch at once in the air or none, at five places along the side
+  and five approaches from square to 45 degrees off (300 shots at 64, 200 at 20); a side whose
+  top stands 96 units or more over the highest reached ground within 12 m of it (the
+  architect's rule, see the edge of the test below) gets 18, as no jump reaches its top. And at
+  each end of every side, the joints: ten walks along it and square to it, standing and
+  crouched. A body more than 2 m past a zone's line with no corner of its box over reached
+  ground walks on away from the zone for three seconds: it is out of the pair if it gets 12 m
+  past the line (the flood's own allowance) or if it stood on a solid's top on its way (it came
+  over a barrier); else it is in a pocket by the line, counted and said (the river before the
+  east water gate's grille, 7.6 m outside the City's line: TW2's F5, which goes with the water
+  gates' move onto the wall's line). Its jump is gm-core's, measured on gm-core's own floor:
+  the feet 57.5 units over the floor at 64 ticks a second with the tuck in the air (the 59.6 of
+  the brief is the jump's continuous apex, 45.6, and the tuck, 14), 53.0 at 20.
+
+Measured on the pair as built on 2026-12-24 (`main` at f527c832, land `0xd9ae697889a6602e`;
+WG1 log 10): the check fails, naming every one of the tester's findings and nothing else: F2,
+10 triangles outside the City under the south water gate's grille, crouched, first at (-575,
+-1,473 m), and the mover's crouched walk there; F4, both spawns at (+-192, 48,000, 1,128) in
+a solid; F1, the field wall on the High Moor border (the beck, -1,843 to -1,770 m by 3,108 to
+4,095 m, and south of it, -1,529 to -1,466 m by 1,709 to 1,898 m), at the north-east corner
+(1,372, 1,377 m) and at the West Pass gate, its leaves and its stretches (1,574 to 1,575 m by
+2,988 to 3,027 m), at both rates: 1,037 sides of 513 solids, 91,498 fair shots at 64 ticks a
+second and 67,752 at 20; 391 and 96 of them out of the pair; 21 and 23 in the east water gate's
+pocket. The release build takes 6.0 s for the whole check on 8 threads (the barriers 2.5 s) at
+a load of 20 to 33, where it took 3.1 s before; a test's build 56 s (the barriers 29 s). The
+tester's planted faults (`tests.rs`): the City wall's joint opened by 48 and by 40 units is
+found by the shots at its joint, the field wall's by 40 at 66 degrees rightly is not (a body's
+box needs 42.4 units there); the holed road and the moved piece are refused; a spawn under the
+ground, in the City wall, in a trunk, 2 m inside a house and in its middle is refused.
+Rejected: the tester's whole grid of 1,176 shots a side (854,118 at each rate, minutes on 8
+threads): the fewer shots and the walks into the joints find all four places where the
+tester's grid crossed, and sides beside them it did not find; a fixed 12 m past the line
+for every body (the bodies that cross the field wall land 2 to 9 m past it and stop on the
+slope beyond, so they were not seen); a body judged over reached ground by its middle alone (a
+triangle whose middle lies within a body's half width of a solid is not reached, though a body
+stands on the rest of it: the river by the grilles).
+
+**The barrier's rule** (2026-12-25, package WG1; the architect's decision of 2026-12-24,
+principle 7). W5 1.3 set each stretch of the field wall 80 units over the highest ground under
+its own 1 m footprint; a body jumps from other ground: a slope rising away from the wall (the
+beck), the next stretch's ground where the wall climbs (the north-east corner), the road as
+formed at a gate, and the crouch adds 14 units to the jump. Now the field wall's stretches,
+its gates' posts and leaves, the City's wall and the boxes of `wall.csv` (but the water gates'
+arches) stand at least 96 units over the highest corner of every walkable triangle (a normal's
+z of 0.7 or more) whose middle lies within 12 m of their sides and along them, on Quarry Hills'
+side for the field wall, either side for the rest; a gate's leaves and a box reach 32 units
+under the lowest ground under them (`things.rs`, `surface.rs` `walkable_high`). Measured: 210
+of the field wall's 219 stretches raised, by 17 to 345 units (the most where it meets the
+mountains, (-1,776, 4,087 m), the ground a body walks within 12 m standing 8 m over the ground
+under the stretch); the West Pass and moor gates' posts by 18 and 39 units, their leaves by 34
+and 55, the leaves' feet lowered by 11 to 29 units; the City's wall, its towers and its shut
+gates stood by the rule already (12 m over the ground); nothing is lowered. On the built pair
+all 1,037 sides that close a zone stand 96 units or more over the ground the flood reaches
+within 12 m of them (the least, 96, at (-1,858, 2,966 m)) and no shot leaves the pair over a
+barrier at either rate. **For the designer's next correction of `test-edge.csv`:** every
+field-wall stretch's top (the generator's test prints each with its change) and the eight
+gate boxes' feet and tops above; its specification and reference are not edited. Rejected:
+raising `params.toml`'s 80 to 96 (the ground under the footprint is not the ground a body
+jumps from: the beck and the joints stay open); every triangle within 12 m, walkable or not
+(the mountain's face would raise the wall at its foot by the face's height); measuring from
+the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
+60 to 95 units over the ground so measured).
+
+**The grilles and the weirs** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). A weir stood under each water gate's grille: the plan's water gates stand at
+the river's control points 3 and 10, and W5 2.13's weirs fall at those points. At the south
+gate the bays are drawn on the upper reach's bed at 235 units and the weir dropped the bed under
+them to 179.25, 55.75 units, so a crouched body (28) walked under (TW2's F2); at the east gate
+the bays stand on the City's reach's bed at 523 and the upper reach's 611 rose at their line.
+Now the weir at a water gate's river point stands 8 m out of the City along the river
+(`ground.rs` `WEIR_OUT_M`: the arch is 2 m either side of the grille, the towers 6 m), so the
+City's reach runs under the grille, its arch and its towers; the water's outlines move with
+it. The reaches it changes: at the south gate reach 9 to 10 (8.25 m) runs on 8 m past point
+10 and reach 10 to 11 (6.5 m) begins 8 m later; at the east gate reach 3 to 4 (17.25 m)
+begins 8 m before point 3, outside the City, and reach 2 to 3 (20.0 m) ends 8 m sooner. And
+each bay of a grille (a `portcullis` prop) has its collider reach 32 units under the lowest
+ground under it, as every solid's foot does (`things.rs` `props`), its model drawn where the
+designer put it. Measured (`cargo test -p gm-tools land`): the 40 bays of the two grilles,
+the lowest bed under each 0.25 units or more over its foot as drawn, each collider 32.18
+units or more under that bed; none of the 1,374 check heights moves. On the built pair the
+flood reaches no triangle outside the pair (50 within 12 m of the line, the south strip
+before the grille, as before the crouch) and no shot leaves it at either rate. **For the
+designer's next correction:** the weirs at control points 3 and 10 in `params.toml` (`weirs`)
+and the reference's water; the bays' origins are unchanged. Rejected: moving the grilles off
+the weirs (the brief: the grille's place is the plan's, and the water gates' move onto the
+wall's line is the designer's correction already decided); a bay's collider down to the
+lower bed alone (the weir would still stand under a grille drawn 55.75 units over that bed:
+a wall a body sees through).
+
+**The spawns in the gate's towers** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). Two of W5's spawns, at (-192, 48,000, 1,128) and (192, 48,000, 1,128), put a
+body's box 16 units into the gate towers' north faces (the piece's local y 448): a body
+spawned there is in a solid and does not move (TW2's F4), and the old check said it was on
+reached ground. They are moved in the land's input, `entities.map.txt`, to the pad's second
+row, local y 480 (world y 48,032), the one hand edit of the inputs since they were copied:
+the check finds each body clear, resting 16 units lower on the pad, on reached ground. **For
+the designer's next correction of `entities.map.txt`:** the two origins above.
 
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass

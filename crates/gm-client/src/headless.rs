@@ -57,7 +57,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let (w, h) = (opts.width.max(1), opts.height.max(1));
     let mut renderer = Renderer::new(&gpu, FORMAT, &mesh, (w, h));
     if let Some(land) = &mut land {
-        renderer.set_land(&gpu, FORMAT, land, opts.land_cell);
+        renderer.set_land(&gpu, FORMAT, land, &palette, opts.land_cell);
     }
     crate::marks::mark("land_gpu");
     let bundle = crate::install_root()
@@ -67,6 +67,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         renderer
             .scenery
             .set_map(&gpu, &bsp, &bundle.to_string_lossy());
+        // A piece's props stand in its own baked light (WORLD.md 8).
+        for piece in land.iter().flat_map(|land| land.world.pieces()) {
+            renderer.scenery.light_from(piece);
+        }
     }
     let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
@@ -183,7 +187,18 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         ..Default::default()
     };
     match &land {
-        Some(land) => sim.advance(&land.world, &idle, 2.0),
+        Some(land) => {
+            // A view's start may stand anywhere over the land (a height read off a map):
+            // the body falls until it stands, a quarter of a second a step as `advance`
+            // takes them, for as long as a fall from the highest mountain lasts.
+            for _ in 0..64 {
+                sim.advance(&land.world, &idle, 2.0);
+                if sim.curr.on_ground {
+                    break;
+                }
+            }
+            0
+        }
         None => sim.advance(&bsp, &idle, 2.0),
     };
     let yaw0 = sim.yaw;
@@ -334,6 +349,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     print_bench_avatars(&report, &avatars, &renderer);
     if let (Some(land), Some(drawn)) = (&land, &renderer.land) {
         println!("{}", land.bench_line(drawn));
+        let at = sim.origin();
+        println!(
+            "bench: body at={:.1},{:.1},{:.1} on_ground={}",
+            at.x, at.y, at.z, sim.curr.on_ground as u8
+        );
         println!("bench: marks={}", crate::marks::line());
     }
     Ok(())
