@@ -153,6 +153,7 @@ impl Run {
         self.sheaths.remove(&id);
         self.armed.remove(&id);
         self.party_waits.remove(&id);
+        self.fell_at.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
     }
@@ -449,6 +450,7 @@ impl Run {
             self.armed.remove(&id);
             self.parties.left(character, Instant::now());
             self.party_waits.remove(&id);
+            self.fell_at.remove(&id);
             self.trade_asks
                 .retain(|asker, (asked, _)| *asker != id && *asked != id);
             depart(
@@ -576,6 +578,7 @@ impl Run {
             }
         }
         self.party_waits.remove(&id);
+        self.fell_at.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
         self.director.human_left(&mut self.zone, id);

@@ -59,6 +59,7 @@ impl Run {
                     heavy,
                     hurt_for,
                 } => {
+                    self.note_fall(victim);
                     self.happened_killed(victim, killer);
                     self.tell_death(victim, killer, kind, dtype, heavy, hurt_for);
                 }
@@ -257,6 +258,8 @@ impl Run {
             }
             return;
         }
+        // On land it stands at the rest place nearest to where it fell (WORLD.md 5).
+        self.stand_at_rest(id);
         // The client's prediction switches to whatever build the respawn applied.
         let mut wears = None;
         if let (Some(s), Some(p)) = (self.sessions.get_mut(&id), self.zone.player(id)) {

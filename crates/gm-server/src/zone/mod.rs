@@ -13,6 +13,7 @@ mod order;
 mod outcomes;
 mod practice;
 mod press;
+mod rest;
 mod rite;
 mod run;
 mod shrine;
