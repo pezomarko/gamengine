@@ -1503,7 +1503,7 @@ impl App {
             let moves = kit.actives.iter().flatten();
             moves
                 .filter_map(|slot| kit.abilities.get(*slot as usize))
-                .any(|ability| crate::keys::dodges(ability))
+                .any(crate::keys::dodges)
         });
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
