@@ -28,7 +28,7 @@ use crate::view::ZoneView;
 mod land;
 mod order;
 pub use land::{
-    BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats, MIND_EXPANSIONS, MindsNav,
+    BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats, MIND_EXPANSIONS, MindsNav, Roads,
 };
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};

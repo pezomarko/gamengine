@@ -53,6 +53,9 @@ pub struct ZoneWorld {
     /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
     /// landed a blow arrives when it has no place of its own here.
     pub first_spawns: Vec<Spawn>,
+    /// On land, the ground's kinds (its palette's indices) that are a road's
+    /// (`gm_nav::tiles::ROAD_KINDS`): its minds' ways pay less along them (docs/WORLD.md 7).
+    pub road_kinds: Vec<u8>,
 }
 
 impl ZoneWorld {
@@ -92,7 +95,13 @@ impl ZoneWorld {
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "land".into());
-        Ok((ZoneWorld::from_land(world, &name, land.hash), secs))
+        let mut zone = ZoneWorld::from_land(world, &name, land.hash);
+        zone.road_kinds = (0..)
+            .zip(&land.manifest.palette)
+            .filter(|(_, p)| gm_ai::nav::tiles::ROAD_KINDS.contains(&p.key.as_str()))
+            .map(|(k, _)| k)
+            .collect();
+        Ok((zone, secs))
     }
 
     pub fn from_land(land: LandWorld, name: &str, hash: u64) -> ZoneWorld {
@@ -134,6 +143,7 @@ impl ZoneWorld {
             creature_posts: gm_bsp::creature_posts_in(places),
             forges: gm_bsp::forge_posts_in(places),
             shrines: gm_bsp::points_in(places, "gm_shrine"),
+            road_kinds: Vec::new(),
             geometry,
             name: name.to_string(),
             hash,

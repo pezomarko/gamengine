@@ -9,15 +9,18 @@
 //! land that is walked (each flooded once, two rows of them held at a time), and the tiles
 //! are dropped; a long way then needs the tiles along it alone.
 //!
-//! The land's places name no roads (docs/WORLD.md 2.5: spawns, signs, goals and the like), so
-//! the graph has none: a long way is the shortest over the areas.
+//! The land's places name no roads (docs/WORLD.md 2.5: spawns, signs, goals and the like), but
+//! its ground does (its road kinds, [`crate::tiles::ROAD_KINDS`]): an area an eighth of whose
+//! nodes or more stand on a road's ground is a road's, and an edge between two road areas costs
+//! [`crate::tiles::ROAD_COST`] of its length, so that a long way keeps to a road where one goes
+//! its way (docs/WORLD.md 7, "Roads").
 
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
 
-use crate::tiles::{NavTile, TiledNav};
+use crate::tiles::{NavTile, ROAD_COST, TiledNav};
 use crate::{CELL, DIRS, cell_of};
 
 /// The coarse graph of a land's tiles.
@@ -31,13 +34,24 @@ pub struct Coarse {
     edges: Vec<(u32, f32)>,
     /// Each block's areas: a range of `areas`.
     blocks: HashMap<(i32, i32), (u32, u32)>,
+    /// Some area is a road's: an edge may cost less than its length.
+    roads: bool,
 }
 
-/// An area of a block: where it is stood for, and how many nodes it has.
+/// An area of a block: where it is stood for, how many nodes it has, and how many of them stand
+/// on a road's ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub pos: Vec3,
     pub nodes: u32,
+    pub road: u32,
+}
+
+impl Area {
+    /// Whether the area is a road's: an eighth of its nodes or more on a road's ground.
+    pub fn is_road(&self) -> bool {
+        self.road > 0 && self.road * 8 >= self.nodes
+    }
 }
 
 /// What making the graph cost.
@@ -193,10 +207,15 @@ impl Coarse {
         for a in 0..g.areas.len() {
             g.first[a + 1] += g.first[a];
         }
+        g.roads = g.areas.iter().any(Area::is_road);
         g.edges = pairs
             .iter()
             .map(|&(a, b)| {
-                let cost = (g.areas[b as usize].pos - g.areas[a as usize].pos).length();
+                let (from, to) = (&g.areas[a as usize], &g.areas[b as usize]);
+                let mut cost = (to.pos - from.pos).length();
+                if from.is_road() && to.is_road() {
+                    cost *= ROAD_COST;
+                }
                 (b, cost)
             })
             .collect();
@@ -229,14 +248,14 @@ impl Coarse {
             .collect();
         keys.sort_unstable_by_key(|&((bx, by), root, k)| (by, bx, root, k));
         let mut area = vec![0u32; n as usize];
-        let mut sums: Vec<(Vec2, f32, u32)> = Vec::new();
+        let mut sums: Vec<(Vec2, f32, u32, u32)> = Vec::new();
         let mut last: Option<((i32, i32), u32)> = None;
         for &(bk, root, k) in &keys {
             if last != Some((bk, root)) {
                 let id = self.areas.len() as u32 + sums.len() as u32;
                 let range = self.blocks.entry(bk).or_insert((id, id));
                 range.1 = id + 1;
-                sums.push((Vec2::ZERO, 0.0, 0));
+                sums.push((Vec2::ZERO, 0.0, 0, 0));
                 last = Some((bk, root));
             }
             let id = self.areas.len() as u32 + sums.len() as u32 - 1;
@@ -246,6 +265,7 @@ impl Coarse {
             s.0 += p.truncate();
             s.1 += p.z;
             s.2 += 1;
+            s.3 += u32::from(tile.is_road(k));
         }
         // Each area stood for by its node nearest its middle.
         let base = self.areas.len() as u32;
@@ -263,6 +283,7 @@ impl Coarse {
             self.areas.push(Area {
                 pos: best[a].1,
                 nodes: s.2,
+                road: s.3,
             });
         }
         area
@@ -329,7 +350,10 @@ impl Coarse {
             }
         }
         let goal = self.areas.get(to as usize)?.pos;
-        let h = |a: u32| (self.areas[a as usize].pos - goal).length();
+        // With road areas an edge may cost less than its length: the estimate is scaled so that
+        // it never says more than a way along roads would cost.
+        let scale = if self.roads { ROAD_COST } else { 1.0 };
+        let h = |a: u32| (self.areas[a as usize].pos - goal).length() * scale;
         let mut cost: HashMap<u32, (f32, u32)> = HashMap::new();
         let mut open = BinaryHeap::new();
         cost.insert(from, (0.0, u32::MAX));

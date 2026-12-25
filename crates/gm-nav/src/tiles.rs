@@ -86,17 +86,34 @@ pub struct NavTile {
     seeds: (u32, u32),
     /// The nodes found from the tile's entries (the last ones the flood found).
     entered: u32,
+    /// Bit `k`: node `k` stands on a road's ground ([`Land::roads`]); empty on a land with
+    /// none.
+    road: Vec<u8>,
 }
 
 /// What tiles are built from: the world a body walks in, the ground's height under a point
-/// (every cell of a tile is sought there for a floor), and the places known to be stood on
-/// (spawns, posts), which seed the tiles they are in.
+/// (every cell of a tile is sought there for a floor), the places known to be stood on
+/// (spawns, posts), which seed the tiles they are in, and where the ground is a road's.
 #[derive(Clone, Copy)]
 pub struct Land<'a> {
     pub world: &'a dyn CollisionWorld,
     pub ground: &'a dyn Fn(f32, f32) -> Option<f32>,
     pub places: &'a [Vec3],
+    /// Whether the ground at a point is of a road's kind ([`ROAD_KINDS`]): a way pays
+    /// [`ROAD_COST`] of a step between two nodes on such ground. `None`: the land has no roads
+    /// (a test's land), and every step costs its length.
+    pub roads: Option<&'a dyn Fn(f32, f32) -> bool>,
 }
+
+/// The ground's kinds that are a road's, by their key in the land's palette (docs/WORLD.md 7,
+/// "Roads"): the ways' formations and their shoulders, the City's streets and lanes, and the
+/// valley's gravel walks.
+pub const ROAD_KINDS: [&str; 5] = ["bo_road", "bo_verge", "bo_paving", "bo_lane", "bo_gravel"];
+
+/// What a step between two nodes on a road's ground costs, of its length: a long way keeps to
+/// a road where one goes its way (docs/WORLD.md 7, "Roads", measured on the designer's walk
+/// and a hundred ways of the pair).
+pub const ROAD_COST: f32 = 0.5;
 
 /// A link while a tile is flooded.
 #[derive(Clone, Copy)]
@@ -270,6 +287,20 @@ impl NavTile {
         let entered = (f.pos.len() - before) as u32;
         let mut tile = NavTile::pack(at, cells, f, seeds);
         tile.entered = entered;
+        if let Some(on) = land.roads {
+            // A node on the ground (not a roof, a bridge or a piece's floor over it) whose
+            // ground is a road's.
+            let mut road = vec![0u8; tile.len().div_ceil(8)];
+            for k in 0..tile.len() as u32 {
+                let p = tile.pos(k);
+                let grounded =
+                    (land.ground)(p.x, p.y).is_some_and(|g| (p.z - (g + STAND)).abs() < LAYER);
+                if grounded && on(p.x, p.y) {
+                    road[k as usize / 8] |= 1 << (k % 8);
+                }
+            }
+            tile.road = road;
+        }
         tile
     }
 
@@ -308,6 +339,7 @@ impl NavTile {
             cut: f.cut,
             seeds,
             entered: 0,
+            road: Vec::new(),
         };
         for (k, &o) in order.iter().enumerate() {
             let o = o as usize;
@@ -342,6 +374,13 @@ impl NavTile {
             tile.links.push(links);
         }
         tile
+    }
+
+    /// Whether node `k` stands on a road's ground.
+    pub fn is_road(&self, k: u32) -> bool {
+        self.road
+            .get(k as usize / 8)
+            .is_some_and(|b| b & (1 << (k % 8)) != 0)
     }
 
     pub fn at(&self) -> [i32; 2] {
@@ -387,6 +426,7 @@ impl NavTile {
             + self.links.capacity() * 8
             + self.drops.capacity()
             + self.exits.capacity() * std::mem::size_of::<Exit>()
+            + self.road.capacity()
     }
 
     /// The global cell of node `k`.
@@ -432,6 +472,7 @@ impl NavTile {
             cut: false,
             seeds: (0, 0),
             entered: 0,
+            road: Vec::new(),
         }
     }
 
@@ -814,6 +855,11 @@ impl Seen<'_> {
         Some(Node { tile: at, index })
     }
 
+    /// Whether node `n` stands on a road's ground.
+    fn is_road(&mut self, n: Node) -> bool {
+        self.tile(n.tile).is_road(n.index)
+    }
+
     /// Whether node `n` is at an edge: a link of it is missing (a wall, a face, a rise) or a
     /// drop. (A link out of its tile counts as a link.)
     fn at_edge(&mut self, n: Node) -> bool {
@@ -914,10 +960,14 @@ impl<'a> TiledNav<'a> {
             return Search::Way(vec![seen.pos(from)]);
         }
         let goal = seen.pos(to);
+        // On a land with roads a step may cost less than its length: the estimate is scaled
+        // so that it never says more than a way along roads would cost.
+        let roads = self.land.roads.is_some();
+        let scale = if roads { ROAD_COST } else { 1.0 };
         let h = |p: Vec3| {
             let d = (p - goal).abs();
             let (lo, hi) = (d.x.min(d.y), d.x.max(d.y));
-            hi + lo * 0.41421354 + d.z
+            (hi + lo * 0.41421354 + d.z) * scale
         };
         let mut cost: HashMap<Node, (f32, Option<Node>)> = HashMap::new();
         let mut open = BinaryHeap::new();
@@ -950,6 +1000,9 @@ impl<'a> TiledNav<'a> {
                 };
                 let there = seen.pos(next);
                 let mut step = (there - here).length();
+                if roads && seen.is_road(n) && seen.is_road(next) {
+                    step *= ROAD_COST;
+                }
                 if drop {
                     // A drop is a commitment: take it only when it saves a real detour.
                     step += 96.0;

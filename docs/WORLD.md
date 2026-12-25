@@ -1101,6 +1101,48 @@ at load 19 to 50 (276 ms a tile a sweep), 24,907 areas, 149,394 edges (log 17). 
 land build's to write (the generators' track, answer 3 of WN1); there a second sweep is a build's
 minute.
 
+**As built: roads are cheaper to walk (2026-12-25, package WN2; answer 4 of WN1).** The land's
+places name no roads, its ground does: a ground kind is a road's when its key in the land's
+palette is one of `ROAD_KINDS` (`bo_road`, the ways' formations; `bo_verge`, their shoulders;
+`bo_paving` and `bo_lane`, the City's streets, square and lanes; `bo_gravel`, the valley's
+walks; no new kind of place). A node on the ground (its floor the ground's, not a roof, a
+bridge or a piece's floor) whose ground is a road's is marked when its tile is flooded
+(`Land::roads`; one bit a node), and a step between two such nodes costs `ROAD_COST` of its
+length, 0.5; the search's estimate is scaled by the same, so that it never says more than a way
+along roads costs. The coarse graph's area is a road's when an eighth of its nodes or more are,
+and an edge between two road areas costs the same share of its length. A land with no roads
+(every test's land; `Land::roads` `None`) and every map cost what they did. The zone's minds
+walk by the same rule on a land whose palette has road kinds.
+
+Measured on the pair (`gm-tools land nav DIR`, its part `noroads` for the grid without; the
+package's log 18, load 19 to 41, the same land and the same hundred ways; the tests' land:
+`cargo test -p gm-nav`, a road 100 units wide 200 north of two points, the way on it for 38 of
+its 49 nodes, 1,642 units against the straight 1,510):
+
+| | without | a road's step at 0.75 | at 0.5 (kept) |
+|---|---|---|---|
+| The designer's walk: farthest off the roads' lines | 642 m | 304 m | 14 m |
+| its metres more than 20 m off them | 3,007 | 1,002 | 0 |
+| walked (the roads' own 4,254 m), on a road's ground | 3,692 m, 357 | 3,967 m, 2,682 | 4,266 m, 3,494 |
+| seconds at 64 ticks a second (W5 along the roads at 320 u/s: 425.4) | 367.6 | 395.8 | 425.7 |
+| its coarse search, the end tiles held | 0.9 ms | 0.9 ms | 0.5 ms |
+| 100 ways: found, walked to the end, a second under 32 u | 100, 100, 1 | 100, 100, 0 | 100, 100, 0 |
+| their metres walked, on a road's ground | 156,519, 7,110 | 160,701, 38,138 | 173,668, 63,081 |
+| their seconds walked | 15,641 | 16,050 | 17,344 |
+| tiles built, the most bytes held (one store for all) | 234, 269 MB | 246, 284 MB | 262, 302 MB |
+
+At 0.5 the designer's walk is the designer's route, metre for metre, and the hundred ways are
+11% longer with 36% of their walk on roads (4.5% without); at 0.75 the walk still cuts a bend of
+the road to the West Pass 304 m off it. Finding a way stays a matter of the tiles at its ends
+(0.7 s for the walk's three); the median of the hundred (208 ms without, 1 ms with) is not the
+search's cost but how many of their end tiles the walks before them had left held. The coarse
+graph is made in the same time (142.7 s without, 152.5 s with: the bit a node).
+
+Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines
+(the ground's kinds are the land's own, the lines the generator's input); 0.75 (above); a
+straight line's walk over a road made cheaper (the navigator's shortcuts are the map's rule: a
+line is walked where it is walkable, and the way's nodes are already the road's).
+
 ## 8. Drawing
 
 Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light
@@ -1415,6 +1457,7 @@ the machine and its load.
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
 | Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
 | Minds on land | `cargo test -p gm-ai --test minds_on_land`; `cargo test -p gm-server --test minds_on_land`; `scripts/check-land-camps.sh` (`CASE=fight`, `CASE=awake`) on the pair with development posts (WN2, logs 14 to 19, branch `world/minds-on-land` on `main` 5a0e3f04) | A test land's camp of five answers as one (pulled one, the four others turn eight ticks later), each keeps its leash, a reset stands them on their posts; a bolt crosses open ground, a hill stops one. Over real UDP a bot of the Soldier's kit pulls a camp and fights it (74 blows in 40 s). On the pair: one camp and one bot, the tick 42 us at the median and 132 at the 99th, 46.7 MB; 64 creatures awake with 16 bots, 0.45 ms and 9.5 ms (the snapshot pass's wall time), the minds 129 us a tick, 7.1 KB a second a player, 63.7 MB, no search given up of 592. 64 creatures at sixteen camps hold 4 tiles round the square (4.6 MB) or 27 spread over Quarry Hills (32.8 MB, 8.2 s at the start). Ryzen 9 9950X, load 9 to 31 (section 7) |
+| Roads | `gm-tools land nav DIR` with and without its part `noroads` (WN2, log 18) | The designer's walk 14 m off the roads at most (642 without), 0 m more than 20 m off (3,007), 4,266 m in 425.7 s (the roads' 4,254 m in 425.4 s); the hundred ways all found and walked, 11% longer, 36% on roads (section 7, "Roads") |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | 600 in one place inside the tick, the memory and the bytes at a moderate load, with bots that receive (below; measured again after review RW2) |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -1804,6 +1847,24 @@ that every zone's inputs share.
   the honest number); the map's condition of who is sent, written anew, hides a body whose
   distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
   one).
+
+- 2026-12-25, package WN2, minds on land (team World, coder seat of navigation and minds;
+  the brief's decisions, measured, section 7 and 11): a zone on land runs minds as a zone on a
+  map does, its creatures pulled, chasing, keeping their leash and standing home again, a camp
+  answering as one, and the first fight on land fought over the wire. Found on the way and cured
+  in the package: a mind's search on land had no table to say there is no way and expanded a
+  map's whole cap towards bodies it could not reach (ticks of over a second with 64 awake): it
+  stops at 20,000 nodes, and a body's tiles are held only while a creature is near it. The coarse
+  graph's second pass takes the two tiles whose entries came late (answer 6 of WN1). Roads are
+  cheaper to walk (answer 4): a step on a road's ground costs half, measured against 0.75 and
+  none. **Proposed, for the architect**: (1) the `[land]` line for the tiles a zone holds,
+  `max_tiles_held_bytes = 67108864` (64 MiB, about fifty tiles of the pair): sixteen camps spread
+  one a tile hold 32.8 MB, round one place 4.6 MB, beside a zone of 600 bodies at 446 to 495 MB
+  of its 512 (WS1), so the country's camps in one process count against that line; (2) the
+  posts' tiles built in threads at the zone's start (8.2 s on one thread for sixteen spread
+  camps before it serves); (3) tiles built off the tick's thread before squads come to land (a
+  commander's hold is four tiles, a fifth of a second each, at a renewal); (4) the road's cost of
+  0.5 kept, to be measured again on the valley's ways.
 
 ## 14. The land on disk
 

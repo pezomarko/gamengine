@@ -398,8 +398,17 @@ fn minds(cfg: &ZoneConfig, world: &Arc<ZoneWorld>, zone: &mut Zone) -> Director 
         let w = Arc::clone(world);
         let ground =
             move |x: f32, y: f32| w.land().and_then(|l| l.ground_at(x, y)).map(|g| g.height);
-        let grid = gm_ai::LandGrid::new(land.ground().side(), seeds, Box::new(ground))
+        let mut grid = gm_ai::LandGrid::new(land.ground().side(), seeds, Box::new(ground))
             .expect("a land's tiles are a grid's");
+        if !world.road_kinds.is_empty() {
+            let (w, kinds) = (Arc::clone(world), world.road_kinds.clone());
+            grid = grid.with_roads(Box::new(move |x: f32, y: f32| {
+                w.land()
+                    .and_then(|l| l.ground_at(x, y))
+                    .and_then(|g| g.kind)
+                    .is_some_and(|k| kinds.contains(&k))
+            }));
+        }
         let mut director =
             Director::on_land(zone, world.collision(), &world.name, grid, &posts, cfg.seed);
         if minded {

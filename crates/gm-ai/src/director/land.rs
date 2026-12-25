@@ -29,6 +29,10 @@ use gm_nav::{Nav, Search};
 /// cell of a tile is sought there for a floor.
 pub type Ground = dyn Fn(f32, f32) -> Option<f32> + Send + Sync;
 
+/// Whether the ground under a point is of a road's kind (`gm_nav::tiles::ROAD_KINDS`): a way
+/// pays less along it.
+pub type Roads = dyn Fn(f32, f32) -> bool + Send + Sync;
+
 /// How far round a body a mind is near its tiles are held: the two rings of cells a search
 /// snaps its end to, and the ground a body covers in the second until the next renewal.
 pub const BODY_HOLD: f32 = 512.0;
@@ -69,6 +73,7 @@ pub struct LandGrid {
     /// The places that seed the tiles they stand in: the spawns and the creatures' posts.
     places: Vec<Vec3>,
     ground: Box<Ground>,
+    roads: Option<Box<Roads>>,
     /// One hold a creature post (by creature), for as long as the zone runs.
     posts: Vec<Hold>,
     /// The holds of the bodies its minds are near, renewed each second.
@@ -85,6 +90,7 @@ impl LandGrid {
             tiles: Tiles::new(side)?,
             places,
             ground,
+            roads: None,
             posts: Vec::new(),
             near: Vec::new(),
             renewed: None,
@@ -92,12 +98,23 @@ impl LandGrid {
         })
     }
 
+    /// The same grid, whose ways pay less along the land's roads (docs/WORLD.md 7, "Roads").
+    pub fn with_roads(mut self, roads: Box<Roads>) -> LandGrid {
+        self.roads = Some(roads);
+        self
+    }
+
     /// What the tiles are built from, in `world` (the land's collider).
     pub fn land<'a>(&'a self, world: &'a dyn CollisionWorld) -> Land<'a> {
+        let roads: Option<&dyn Fn(f32, f32) -> bool> = match &self.roads {
+            Some(r) => Some(&**r),
+            None => None,
+        };
         Land {
             world,
             ground: &*self.ground,
             places: &self.places,
+            roads,
         }
     }
 
