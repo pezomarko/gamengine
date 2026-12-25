@@ -60,6 +60,8 @@ fn quiet() -> Facts {
         seated: false,
         reloading: false,
         target: None,
+        friend: false,
+        wounded: None,
         harm: None,
         shrine: false,
         goal: None,
@@ -88,6 +90,8 @@ struct Play {
     there: bool,
     /// The own blows say "Weak!" (`Some(true)`) or "Resisted".
     tag: Option<bool>,
+    /// The own blows wound Mender.
+    own: bool,
     /// Every lesson that came up, in order.
     said: Vec<String>,
 }
@@ -104,6 +108,7 @@ impl Play {
             notices: Notices::default(),
             there: true,
             tag: None,
+            own: false,
             said: Vec::new(),
         }
     }
@@ -146,6 +151,9 @@ impl Play {
         let was = self.up();
         if let Some(strong) = self.tag {
             self.lessons.tagged(strong);
+        }
+        if self.own {
+            self.lessons.struck_own("Mender".to_string());
         }
         self.lessons
             .frame(self.who, &self.facts, &mut self.taught, &mut self.notices);
@@ -248,6 +256,8 @@ const TRIGGERS: &[Trigger] = &[
     ),
     // (What the zone tells of a blow is no fact of a frame: `Play::tag`.)
     ("weak", |_| {}, |_| {}),
+    ("own_side", |_| {}, |_| {}),
+    ("own_side_again", |_| {}, |_| {}),
     (
         "cleanse",
         |f| {
@@ -306,7 +316,14 @@ fn walk_to_the_goal(p: &mut Play, far: f32) {
 }
 
 /// The lessons that ask for nothing but to be read: they have no act.
-const READ: [&str; 4] = ["weak", "reload", "harm", "stamina"];
+const READ: [&str; 6] = [
+    "weak",
+    "reload",
+    "harm",
+    "stamina",
+    "own_side",
+    "own_side_again",
+];
 
 /// **What is done is done** (A-14, A-18): the act that ends a lesson strikes it off whenever
 /// it is done, before the lesson's moment, behind an open window, while another stands; and
@@ -393,6 +410,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         moment(&mut p.facts);
         p.learns(&[id]);
         p.tag = (*id == "weak").then_some(false);
+        p.own = id.starts_with("own_side");
         // (A goal has to stand before it is one he has not seen.)
         p.run(if *id == "objective" {
             GOAL_SECS + 1.0
@@ -426,7 +444,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         let mut later = Play::grown(quiet(), id);
         later.taught = p.taught.clone();
         moment(&mut later.facts);
-        later.tag = p.tag;
+        (later.tag, later.own) = (p.tag, p.own);
         later.facts.struck = true;
         later.run(30.0);
         assert!(later.said.is_empty(), "{id} for the same character");
@@ -842,10 +860,130 @@ fn who_is_hurt_is_told_to_sit_or_to_use_a_bandage() {
     assert!(p.had("rest"));
 }
 
+/// B-48: three of three bolts went into his healer, and nothing said so. The first blow on
+/// one of the own side is told of by name; and once more to who does it thrice in one fight.
+#[test]
+fn a_blow_on_ones_own_is_told_by_name() {
+    let mut p = Play::knows(quiet(), &["own_side", "own_side_again"]);
+    p.facts.fighting = true;
+    p.run(1.5);
+    p.lessons.struck_own("Mender".to_string());
+    p.run(1.0);
+    assert_eq!(
+        up_says(&p),
+        "That was Mender. Your blows wound your own side."
+    );
+    p.lessons.struck_own("Ironclad".to_string());
+    p.run(1.0);
+    assert!(up_says(&p).contains("Mender"), "the one it is about");
+    p.run(NEWS_SECS + 2.0);
+    // Twice in this fight: enough was said.
+    assert_eq!(p.said, ["own_side"]);
+    p.facts.fighting = false;
+    p.run(TAG_SECS + 2.0);
+    // Another fight: one slip, and another, say nothing; the third does.
+    p.facts.fighting = true;
+    for blow in 1..=3 {
+        p.lessons.struck_own("Ironclad".to_string());
+        p.run(2.0);
+        assert_eq!(p.up().is_some(), blow == 3, "blow {blow}");
+    }
+    assert!(up_says(&p).contains("Ironclad"));
+    p.run(NEWS_SECS + 2.0);
+    for _ in 0..9 {
+        p.lessons.struck_own("Ironclad".to_string());
+        p.run(1.0);
+    }
+    assert_eq!(p.said, ["own_side", "own_side_again"]);
+}
+
+/// B-42: a heal pressed seven times waited for a click, and nothing said so. What mends is
+/// taught when somebody can be mended, and how it is aimed in the style that is played.
+#[test]
+fn a_heal_says_whom_it_goes_to_and_how() {
+    let mut p = Play::grown(quiet(), "second");
+    p.facts.second = cell("Mend", Action::Second, How::Friend);
+    p.facts.enemy = enemy(100.0);
+    p.run(3.0);
+    assert_eq!(p.up(), None, "nobody is wounded");
+    p.facts.wounded = Some(300.0);
+    p.run(1.0);
+    let said = |p: &mut Play, style, platform, target: Option<bool>| {
+        (p.facts.style, p.facts.platform) = (style, platform);
+        p.learns(&["second"]);
+        p.facts.target = target.map(|_| 7);
+        p.facts.friend = target == Some(true);
+        p.run(2.0);
+        crate::words::caps(&up_says(p), style, platform)
+    };
+    use Platform::{Native, Touch};
+    for (style, platform, target, says) in [
+        (Style::Action, Native, None, "Aim it at the one to heal."),
+        (Style::Rpg, Native, None, "Then click the one to heal."),
+        (
+            Style::Rpg,
+            Native,
+            Some(true),
+            "It goes to the one you picked.",
+        ),
+        (
+            Style::Rpg,
+            Native,
+            Some(false),
+            "First click one of your side.",
+        ),
+        (Style::Rpg, Touch, None, "Then tap the one to heal."),
+    ] {
+        let text = said(&mut p, style, platform, target);
+        assert!(text.contains("Mend") && text.ends_with(says), "{text:?}");
+    }
+}
+
+/// B-49: "Healing Spring, your signature. Then click an enemy." What is said of an ability's
+/// aim is what the content has it do.
+#[test]
+fn how_a_skill_is_aimed_is_said_by_what_it_does() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(std::path::Path::new(dir), gm_core::tick::TickRate::COMBAT)
+        .expect("the content");
+    let how = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        How::of(&def.expect("an ability").ability)
+    };
+    let table: [(How, &[&str]); 7] = [
+        (How::Friend, &["mend"]),
+        (How::Side, &["sanctuary"]),
+        (
+            How::Aimed,
+            &["firebolt", "dispel", "arrow_rain", "briar", "charge"],
+        ),
+        (
+            How::Close,
+            &["overhead", "kick", "break_armor", "poison_cloud"],
+        ),
+        (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
+        (How::Own, &["haste", "slip", "will_of_steel"]),
+        (How::Alone, &["dash", "leap", "blink"]),
+    ];
+    for (is, keys) in table {
+        for key in keys {
+            assert_eq!(how(key), is, "{key}");
+        }
+    }
+    let mut f = quiet();
+    let says = |f: &Facts, how| w(reach(f, how)).to_string();
+    assert_eq!(says(&f, How::Side), "Aim it at your own side.");
+    f.style = Style::Rpg;
+    assert_eq!(says(&f, How::Side), "Then click where your side stands.");
+    assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
+    f.platform = Platform::Touch;
+    assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
+}
+
 /// A-11: the key that dodges is not said to jump.
 #[test]
 fn space_is_said_to_do_what_it_does() {
-    for (dash, says) in [(false, "to jump."), (true, "to dodge.")] {
+    for (dash, says) in [(false, "to jump."), (true, "to dash.")] {
         let mut p = Play::grown(quiet(), "move");
         p.facts.dash = dash;
         p.run(1.0);
@@ -1047,10 +1185,13 @@ fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
         })
     };
     let native = Platform::Native;
-    assert!(say(guard("Shield Wall", false), native).starts_with("Hold X to block"));
-    assert!(say(guard("Parry", true), native).starts_with("Tap X just before the blow lands"));
+    assert!(say(guard("Shield Wall", false), native).starts_with("Hold X for your guard"));
+    assert!(say(guard("Parry", true), native).starts_with("Tap X for your guard just before"));
     assert!(say(None, native).starts_with("You have no guard."));
-    assert!(say(guard("Parry", true), Platform::Touch).starts_with("Tap Parry just before"));
+    assert!(
+        say(guard("Parry", true), Platform::Touch)
+            .starts_with("Tap Parry, your guard, just before")
+    );
     // A parry is learned by a parry, not by the key: pressed too early it is still up.
     let mut p = Play::grown(quiet(), "guard");
     p.facts.guard = guard("Parry", true);
@@ -1142,6 +1283,7 @@ fn asked(facts: &Facts, style: Style, platform: Platform) -> Vec<(&'static str, 
     }
     let did = Did {
         tag: facts.target.map(|_| (false, 0.0)),
+        own: Some(("Frostweaver".to_string(), 0.0)),
         hands: Hands {
             struck: facts.target.map(|_| 2.0),
             ..Hands::default()

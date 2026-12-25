@@ -93,37 +93,68 @@ pub(crate) enum Attack {
     Scoped,
 }
 
-/// Where an ability lands.
+/// Whom an ability is for and how it gets there: what its lesson says about aiming it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum How {
     /// On what stands in front of the body.
     Close,
-    /// On what it is aimed at, some way off.
+    /// On an enemy it is aimed at, some way off.
     Aimed,
-    /// On the body itself, or all round it.
+    /// On one of the own side it is aimed at. (It does an enemy good as well.)
+    Friend,
+    /// On the ground where the own side stands.
+    Side,
+    /// All round the body.
+    Round,
+    /// On the body itself.
+    Own,
+    /// Nothing to aim: it moves the body.
     Alone,
 }
 
 impl How {
-    /// By the ability's own steps.
+    /// By the ability's own steps, as the content has them.
     pub(crate) fn of(ability: &gm_core::vocab::Ability) -> How {
-        use gm_core::vocab::{MoveKind, Origin, Verb};
+        use gm_core::vocab::{MoveKind, Origin, StatusTarget, Verb};
+        // The first step that is aimed says it; with none, the one that reaches furthest.
         let mut how = How::Alone;
         for step in &ability.steps {
-            match &step.verb {
+            let near = match &step.verb {
+                Verb::Projectile(bolt) if mends(bolt) => return How::Friend,
                 Verb::Projectile(_) => return How::Aimed,
-                Verb::AreaEffect(area) if matches!(area.origin, Origin::Aim { .. }) => {
-                    return How::Aimed;
-                }
+                Verb::AreaEffect(area) => match area.origin {
+                    Origin::Aim { .. } if area.harmful() => return How::Aimed,
+                    Origin::Aim { .. } => return How::Side,
+                    Origin::Weapon { .. } => How::Close,
+                    _ => How::Round,
+                },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {
                     return How::Aimed;
                 }
-                Verb::MeleeArc(_) => how = How::Close,
-                _ => {}
+                Verb::MeleeArc(arc) if arc.arc_deg >= 360.0 => How::Round,
+                Verb::MeleeArc(_) => How::Close,
+                Verb::ApplyStatus(status) if status.target == StatusTarget::Actor => How::Own,
+                _ => continue,
+            };
+            let first = |how| match how {
+                How::Close => 0,
+                How::Round => 1,
+                How::Own => 2,
+                _ => 3,
+            };
+            if first(near) < first(how) {
+                how = near;
             }
         }
         how
     }
+}
+
+/// A bolt that hurts nobody and does whom it hits good.
+fn mends(bolt: &gm_core::vocab::Projectile) -> bool {
+    use gm_core::vocab::Trigger;
+    let good = |t: &Trigger| matches!(t, Trigger::Status(s) if s.status.is_boon());
+    bolt.damage.amount == 0 && bolt.on_hit.iter().any(good)
 }
 
 /// A cell of the bar that a lesson names.
@@ -210,8 +241,11 @@ pub(crate) struct Facts {
     pub kit: Option<Cell>,
     pub seated: bool,
     pub reloading: bool,
-    /// The Classic style's target.
+    /// The Classic style's target; and it is one of the own side.
     pub target: Option<u32>,
+    pub friend: bool,
+    /// How far the nearest wounded one of the own side is.
+    pub wounded: Option<f32>,
     /// A harmful effect that lasts, by its name, and whether a shrine is near enough to
     /// go to.
     pub harm: Option<String>,
@@ -260,6 +294,10 @@ struct Did {
     followed: bool,
     /// The own blow met an element it is strong or weak against, and how long ago.
     tag: Option<(bool, f32)>,
+    /// The last of the own side that a blow of his wounded, how long ago, and how many blows
+    /// did since the last peace.
+    own: Option<(String, f32)>,
+    own_blows: u8,
     /// My character's window was opened, on the build; and the journey's map.
     sheet: bool,
     journey: bool,
@@ -325,6 +363,14 @@ impl Did {
         self.journey |= f.journey;
         if let Some((_, ago)) = &mut self.tag {
             *ago += dt;
+        }
+        if let Some((_, ago)) = &mut self.own {
+            *ago += dt;
+        }
+        // (Struck in peace, it counts until a while after.)
+        let lately = self.own.as_ref().is_some_and(|(_, ago)| *ago <= TAG_SECS);
+        if self.calm >= CALM_SECS && !lately {
+            self.own_blows = 0;
         }
         acting |= f.sheet || f.journey;
         self.there |= acting;
@@ -535,6 +581,7 @@ impl Lesson {
                 ("signature", name(f.signature.as_ref())),
                 ("item", name(f.kit.as_ref())),
                 ("effect", f.harm.as_deref().unwrap_or("").into()),
+                ("mate", d.own.as_ref().map_or("", |o| o.0.as_str()).into()),
             ],
         )
     }
@@ -553,15 +600,29 @@ const fn style_key(style: Style) -> &'static str {
 /// does anything, and the Classic style wants somebody chosen or a click that says where.
 fn reach(f: &Facts, how: How) -> W {
     let finger = f.platform == Platform::Touch;
-    match (f.style, f.target, how) {
-        (Style::Rpg, None, How::Alone) if finger => W::TeachHintTapAnywhere,
-        (Style::Rpg, None, _) if finger => W::TeachHintTap,
-        (Style::Rpg, None, How::Alone) => W::TeachHintClickAnywhere,
-        (Style::Rpg, None, _) => W::TeachHintClick,
-        (_, _, How::Alone) => W::TeachHintAlone,
-        (Style::Rpg, Some(_), _) => W::TeachHintChosen,
-        (_, _, How::Close) => W::TeachHintClose,
-        (_, _, How::Aimed) => W::TeachHintAimed,
+    let classic = f.style == Style::Rpg;
+    match (how, f.target) {
+        // Nobody is picked: the key waits for a click that says where.
+        (How::Friend, None) if classic && finger => W::TeachHintFriendTap,
+        (How::Friend, None) if classic => W::TeachHintFriendClick,
+        (How::Side, None) if classic && finger => W::TeachHintSideTap,
+        (How::Side, None) if classic => W::TeachHintSideClick,
+        (How::Close | How::Aimed, None) if classic && finger => W::TeachHintTap,
+        (How::Close | How::Aimed, None) if classic => W::TeachHintClick,
+        (_, None) if classic && finger => W::TeachHintTapAnywhere,
+        (_, None) if classic => W::TeachHintClickAnywhere,
+        // Somebody is: it goes to him.
+        (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
+        (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
+        (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
+        (How::Close | How::Aimed, Some(_)) if classic => W::TeachHintChosen,
+        (How::Close, _) => W::TeachHintClose,
+        (How::Aimed, _) => W::TeachHintAimed,
+        (How::Friend, _) => W::TeachHintFriend,
+        (How::Side, _) => W::TeachHintSide,
+        (How::Round, _) => W::TeachHintRound,
+        (How::Own, _) => W::TeachHintOwn,
+        (How::Alone, _) => W::TeachHintAlone,
     }
 }
 
@@ -575,13 +636,25 @@ fn prey(f: &Facts) -> Option<&(String, f32)> {
     f.dummy.as_ref().filter(near).or(f.enemy.as_ref())
 }
 
-/// A skill can be tried: an enemy stands within what it reaches, or in a few steps of it.
+/// A skill can be tried: an enemy stands within what it reaches, or in a few steps of it;
+/// for one that does the own side good, somebody of it who is wounded.
 fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
-    let far = f.enemy.as_ref().map(|e| e.1);
+    let enemy = f.enemy.as_ref().map(|e| e.1);
     cell.as_ref().is_some_and(|cell| {
-        let reach = if cell.how == How::Aimed { 25.0 } else { 12.0 };
+        let (far, reach) = match cell.how {
+            How::Aimed => (enemy, 25.0),
+            How::Friend => (f.wounded, 25.0),
+            How::Side if f.health < 0.9 => (Some(0.0), 25.0),
+            How::Side => (f.wounded, 25.0),
+            How::Close | How::Round | How::Own | How::Alone => (enemy, 12.0),
+        };
         within(far, if up { reach + 10.0 } else { reach })
     })
+}
+
+/// A blow of his wounded one of his own a moment ago, and so many did in this fight.
+fn own_struck(d: &Did, blows: u8) -> bool {
+    d.own_blows >= blows && d.own.as_ref().is_some_and(|(_, ago)| *ago <= TAG_SECS)
 }
 
 /// How one strikes: by the style, and by what the weapon in hand asks for. A blow that met
@@ -700,6 +773,21 @@ const LESSONS: &[Lesson] = &[
     .hands(UNTIL_DONE)
     .proved(|f| f.struck),
     // ---- what a fight brings with it, and takes away again
+    Lesson::new(
+        "own_side",
+        Kind::Fight,
+        |_, d, up| up || own_struck(d, 1),
+        |_, _, up| up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachOwnSideText),
+    ),
+    // (Once more, to who does it three times in one fight.)
+    Lesson::new(
+        "own_side_again",
+        Kind::Fight,
+        |_, d, up| up || own_struck(d, 3),
+        |_, _, up| up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachOwnSideText),
+    ),
     Lesson::new(
         "weak",
         Kind::Fight,
@@ -890,6 +978,18 @@ impl Lessons {
     /// A blow of the own hand's landed on an enemy.
     pub(crate) fn landed(&mut self) {
         self.did.hands.landed = true;
+    }
+
+    /// A blow of the own hand's wounded this one of the own side. (The one who is spoken of
+    /// is not changed by the next.)
+    pub(crate) fn struck_own(&mut self, name: String) {
+        self.did.own_blows = self.did.own_blows.saturating_add(1);
+        let up = self
+            .up
+            .is_some_and(|(i, _)| LESSONS[i].id.starts_with("own_side"));
+        if !up {
+            self.did.own = Some((name, 0.0));
+        }
     }
 
     /// The Classic camera was drawn nearer or away by hand, whatever it could do with it

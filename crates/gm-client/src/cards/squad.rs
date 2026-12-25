@@ -9,8 +9,10 @@ use crate::id;
 use crate::notice::Frame;
 use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
 
-/// A face, in dots.
-const FACE: f32 = 40.0;
+/// A face and what is kept under its row, in dots: of three, and of the larger squad a war
+/// standard leads.
+const FACE: (f32, f32) = (40.0, 5.0);
+const SMALL_FACE: (f32, f32) = (30.0, 2.0);
 
 /// One of the squad.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -72,11 +74,21 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     let s = ui.scale;
     let mut y = r.y + super::head(ui, r, w(W::SquadcardOver), w(W::SquadcardTitle));
     y = rule(ui, r, y);
+    let (face, under) = if facts.mates.len() > 3 {
+        SMALL_FACE
+    } else {
+        FACE
+    };
     for mate in &facts.mates {
-        y += row(mate, ui, Rect::new(r.x, y, r.w, 0.0)) + 5.0 * s;
+        y += row(mate, face, ui, Rect::new(r.x, y, r.w, 0.0)) + under * s;
     }
-    y = rule(ui, r, y - 5.0 * s);
-    for line in [W::SquadcardWho, W::SquadcardWaits, W::SquadcardFalls] {
+    y = rule(ui, r, y - under * s);
+    for line in [
+        W::SquadcardWho,
+        W::SquadcardWaits,
+        W::SquadcardMind,
+        W::SquadcardFalls,
+    ] {
         let at = Rect::new(r.x, y, r.w, 0.0);
         y += super::sentence(ui, Ink::Bone, at, w(line), f);
     }
@@ -84,9 +96,9 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
 }
 
 /// One of them: the face, the name with the role after it, what it does. Returns the height.
-fn row<C: Canvas>(mate: &Mate, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
+fn row<C: Canvas>(mate: &Mate, face: f32, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     let s = ui.scale;
-    let side = FACE * s;
+    let side = face * s;
     ui.portrait(
         Rect::new(r.x, r.y, side, side),
         mate.portrait.as_deref(),

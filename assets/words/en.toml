@@ -1965,10 +1965,10 @@ text_classic = "{k.look} to turn the camera. {k.zoom} to zoom."
 text_touch = "Drag on the right half of the screen to look around."
 text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
-# (text_dash: a body with a dash dodges on the same key, while the dash is ready.)
+# (text_dash: a body with Dash dashes on the same key, while it is ready.)
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
-text_dash = "{k.move} to walk. {k.jump} to dodge."
+text_dash = "{k.move} to walk. {k.jump} to dash."
 text_classic = "Click where you want to go, or hold {k.move} to walk."
 text_touch = "Drag on the left half of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
@@ -1980,12 +1980,12 @@ text_touch_classic = "Tap the ground to walk there."
 # for one who has picked somebody.
 [teach.attack]
 text = "Walk up to {a}. {k.attack} to attack it."
-text_classic = "Click {a} to pick it. Click it again to walk up and strike."
+text_classic = "Click {a} to pick it. Each click after that is a blow."
 text_picked = "Click it again: you walk up and strike. Every click is one blow."
 text_missed = "That missed. Go right up to {a}, then {k.attack} again."
 text_touch = "Walk up to {a}, then tap the right half to attack."
 text_missed_touch = "That missed. Go right up to {a}, then tap the right half."
-text_touch_classic = "Tap {a} to pick it. Tap it again to walk up and strike."
+text_touch_classic = "Tap {a} to pick it. Each tap after that is a blow."
 text_touch_picked = "Tap it again: you walk up and strike. Every tap is one blow."
 
 [teach.shoot]
@@ -1997,8 +1997,8 @@ text = "{k.scope} for the scope, then {k.attack} to shoot {a}."
 text_touch = "The round button by Jump is the scope. Tap the right half to shoot."
 
 [teach.body_skill]
-text = "{k.cell} to try {body_skill}, your body's skill."
-text_touch = "Tap {body_skill} on the bar: your body's skill."
+text = "{k.cell} to try {body_skill}, your body skill."
+text_touch = "Tap {body_skill} on the bar: your body skill."
 
 # How a skill reaches what it is for, after its line.
 [teach.hint]
@@ -2010,6 +2010,20 @@ click = "Then click an enemy."
 click_anywhere = "Then click the ground."
 tap = "Then tap an enemy."
 tap_anywhere = "Then tap the ground."
+# (By what the ability does in the content, teach.rs `How`: all round, on oneself, a charm
+# thrown to one friend, a thing set on the ground for the own side. In the Classic style
+# what is picked decides: `pick_*` with an enemy picked, for he would be healed.)
+round = "It works all round you."
+own = "It works on you alone."
+friend = "Aim it at the one to heal."
+friend_click = "Then click the one to heal."
+friend_tap = "Then tap the one to heal."
+side = "Aim it at your own side."
+side_click = "Then click where your side stands."
+side_tap = "Then tap where your side stands."
+picked = "It goes to the one you picked."
+pick_click = "First click one of your side."
+pick_tap = "First tap one of your side."
 
 [teach.reload]
 text = "The gun reloads itself after its last shot. Keep your distance while it does."
@@ -2022,14 +2036,19 @@ text = "What to do next is at the top right. The gold marker shows where."
 text = "\"Weak!\": your element hurts this enemy more. The icons at the top say which."
 text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
 
+# (Friendly fire is always on, VOCABULARY.md 8, and the number over a friend looks like an
+# enemy's. {mate}: whom the blow wounded, a companion's or a player's name.)
+[teach.own_side]
+text = "That was {mate}. Your blows wound your own side."
+
 # ---------- a fight ----------
 [teach.guard]
-text = "Hold {k.guard} to block, or step out of the red shape before the blow lands."
-text_touch = "Hold {guard} on the bar to block, or step out of the red shape."
+text = "Hold {k.guard} for your guard, or step out of the red shape before the blow lands."
+text_touch = "Hold {guard} on the bar, your guard, or step out of the red shape."
 
 [teach.parry]
-text = "Tap {k.guard} just before the blow lands to parry, or leave the red shape."
-text_touch = "Tap {guard} just before the blow lands, or step out of the red shape."
+text = "Tap {k.guard} for your guard just before the blow lands, or leave the red shape."
+text_touch = "Tap {guard}, your guard, just before the blow lands, or leave the red shape."
 
 [teach.dodge]
 text = "You have no guard. Step back when an enemy raises a weapon."
@@ -2061,7 +2080,7 @@ text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
 text_touch = "You are {effect}. Go to the shrine to wash it off."
 
 [teach.next_target]
-text = "{k.next} chooses the next enemy in sight."
+text = "{k.next} picks the next enemy in sight."
 
 # ---------- the journey ----------
 [teach.second]
@@ -2070,8 +2089,8 @@ text_first = "{k.cell} then {k.attack} to try {second}, your second move."
 text_touch = "Tap {second} on the bar: your second move."
 
 [teach.weapon_skill]
-text = "{k.cell} to try {weapon_skill}, your weapon's skill."
-text_touch = "Tap {weapon_skill} on the bar: your weapon's skill."
+text = "{k.cell} to try {weapon_skill}, your weapon skill."
+text_touch = "Tap {weapon_skill} on the bar: your weapon skill."
 
 [teach.signature]
 text = "{k.cell} to try {signature}, your signature."
@@ -2301,6 +2320,7 @@ over = "Lent to you at the door"
 title = "Your squad"
 who = "They are of the garrison, not players. They cost you nothing."
 waits = "They follow you, and wait for your first blow in every new room."
+mind = "Mind your swing: your blows wound them too."
 falls = "One who falls stands up again after the fight."
 go = "Lead them in"
 

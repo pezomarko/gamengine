@@ -69,6 +69,20 @@ fn striking(c: &ClientState) -> bool {
     })
 }
 
+/// How far the nearest of the squad is who has lost a tenth of his health or more.
+fn wounded(o: &Online, c: &ClientState) -> Option<f32> {
+    let bodies = c.others_at(c.render_tick(0.0));
+    let hurt = bodies.iter().filter(|e| {
+        let mate = o.squad.iter().find(|m| m.id == e.id);
+        let part = mate
+            .zip(e.health)
+            .map(|(m, h)| h as f32 / m.max_health.max(1) as f32);
+        e.alive() && part.is_some_and(|part| part < 0.9)
+    });
+    hurt.map(|e| (e.pos - c.mover.mv.origin).length())
+        .min_by(f32::total_cmp)
+}
+
 /// The character has passed a stage that is a fight.
 fn fought(j: &Journey, pack: &ContentPack) -> bool {
     let fight = |s: &StageDef| s.trial != ARRIVAL && s.trial != RITE;
@@ -180,6 +194,7 @@ impl App {
         let way = o.hud.way_to.is_some();
         let goal = (!way).then(|| way_now(o, &self.hud_kept.marks)).flatten();
         let style = c.sheet.kit.mode;
+        let picked = self.rpg.target.filter(|_| style == Mode::Rpg);
         let part = |now: f32, whole: f32| (now / whole.max(1.0)).clamp(0.0, 1.0);
         let d = &c.sheet.derived;
         let journey = o.hud.journey.as_ref();
@@ -225,7 +240,9 @@ impl App {
                 .and_then(|kit| cell(o, std::slice::from_ref(kit), "item")),
             seated: c.mover.seated(),
             reloading: c.mover.reloading(c.tick),
-            target: self.rpg.target.filter(|_| style == Mode::Rpg),
+            target: picked,
+            friend: picked.is_some_and(|id| side_of(o, id, 0) == BodySide::Friend),
+            wounded: wounded(o, c),
             harm: harm(c),
             shrine: self
                 .shrines
@@ -257,6 +274,17 @@ impl App {
             return;
         };
         let enemy = |id: u32| side_of(o, id, 0) != BodySide::Friend;
+        // (Whom a blow of his wounded that he did not mean to: friendly fire is always on,
+        // VOCABULARY.md 8, and the number over a friend is an enemy's.)
+        let own = match *msg {
+            FromZone::Hit {
+                attacker,
+                target,
+                amount: 1..,
+                ..
+            } if attacker == me && target != me && !enemy(target) => Some(whom(o, target)),
+            _ => None,
+        };
         let lessons = &mut self.screens.lessons;
         match *msg {
             FromZone::Moment {
@@ -283,6 +311,9 @@ impl App {
                 }
             }
             _ => {}
+        }
+        if let Some(name) = own {
+            lessons.struck_own(name);
         }
     }
 

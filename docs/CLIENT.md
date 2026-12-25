@@ -1052,17 +1052,18 @@ again, what is as true in a minute.
 | Lesson | Kind | Due | The act that ends it | Says (Action, a keyboard) |
 |---|---|---|---|---|
 | `kit` (urgent) | fight | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
-| `guard` (urgent, the hands') | fight | a creature near swings at the body, or a fight beside one that sees it | a blow taken on the guard; a parry that turned one; read, with no guard | Hold `X` to block, or step out of the red shape before the blow lands. / Tap `X` just before the blow lands to parry ... |
+| `guard` (urgent, the hands') | fight | a creature near swings at the body, or a fight beside one that sees it | a blow taken on the guard; a parry that turned one; read, with no guard | Hold `X` for your guard, or step out of the red shape before the blow lands. / Tap `X` for your guard just before the blow lands, ... |
 | `look` (the hands') | fight | the first frame | the view turned 8°; in Classic a drag of 24 dots or any turn of the wheel, whatever the camera could do with it | Move the mouse to look around. (Fingers: Drag on the right half of the screen to look around.) |
-| `move` (the hands') | fight | the first frame | walked 3 m | `W A S D` to walk. `Space` to jump. (to dodge, for a body with a dash. Fingers: Drag on the left half of the screen to walk.) |
-| `attack` (the hands') | fight | a creature that only stands within 25 m, else the nearest enemy | the own hand landed a blow in this style | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one and an aim over 8 m off; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again. Classic: Click a training dummy to pick it. Click it again to walk up and strike.; with somebody picked: Click it again: you walk up and strike. Every click is one blow.) |
+| `move` (the hands') | fight | the first frame | walked 3 m | `W A S D` to walk. `Space` to jump. (to dash, for the body with Dash. Fingers: Drag on the left half of the screen to walk.) |
+| `attack` (the hands') | fight | a creature that only stands within 25 m, else the nearest enemy | the own hand landed a blow in this style | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one and an aim over 8 m off; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again. Classic: Click a training dummy to pick it. Each click after that is a blow.; with somebody picked: Click it again: you walk up and strike. Every click is one blow.) |
+| `own_side`, `own_side_again` | fight | a blow of his wounded one of his own; the second, the third such blow of one fight | read | That was Mender. Your blows wound your own side. |
 | `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
 | `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
 | `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
 | `harm` | fight | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
 | `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
-| `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `Right click` to try Shield Bash, your second move. Use it up close. |
-| `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` chooses the next enemy in sight. |
+| `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `Right click` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your own side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
+| `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |
 | `rest` | peace | health under 85%, nobody near who fights | sat down; a bandage used while it stands | You are hurt. `Z` to sit until it heals, or `F` for a Bandage. |
 | `mana` | peace | under 60% | sat down; read | The blue bar is mana (MP). `Z` to sit down: it fills only then. |
 | `objective` | peace | a goal over 8 m off has stood 3 s since the first blow, and he has not gone toward it | came 6 m nearer to it, or had the way shown on the journey's map; read; at the goal | What to do next is at the top right. The gold marker shows where. |
@@ -1122,7 +1123,7 @@ again, what is as true in a minute.
 told a player nothing he asked: who are they, do I pay them, can I lose them, are they
 players). The first time a character stands somewhere with companions the zone lends it, in
 peace and with the place's name read: the three by face, name and role, what each does
-(`companion.*.line`), and three sentences. Once a character (the mark `squad`); one who left
+(`companion.*.line`), and four sentences (one of them that his blows wound them too). Once a character (the mark `squad`); one who left
 with the card up meets it again. It says that they cost nothing, and not "until the Rite": the
 door lends them to the bound as well (COMPANIONS.md 3.2). Whom a player hired he knows. A
 script that walks into the dungeon with a new character answers it (`wait screen squad`, `key

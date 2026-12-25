@@ -301,6 +301,7 @@ fn the_squad_s_card_answers_what_a_newcomer_asks() {
         "not players",
         "cost you nothing",
         "stands up again",
+        "your blows wound them too",
     ] {
         assert!(said.contains(answer), "{answer:?} in {said:?}");
     }
