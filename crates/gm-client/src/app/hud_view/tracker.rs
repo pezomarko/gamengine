@@ -57,7 +57,7 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
     for note in &t.notes {
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
-    y += t.keys.len() as f32 * (KEY_ROW + 3.0) * s;
+    y += t.keys.len() as f32 * (KEY_ROW + 4.0) * s;
     if let Some(share) = &t.share {
         let row = if share.bar.is_some() { 12.0 + 1.0 } else { 0.0 };
         y += (3.0 + row) * s + lines_of(ui, Style::Small, room, &share.line) * small - 2.0 * s;
@@ -143,7 +143,7 @@ fn tracker_body<C: ui::Canvas>(
     for key in &t.keys {
         y += 3.0 * s;
         tracker_key(ui, Rect::new(x, y, room, KEY_ROW * s), key);
-        y += KEY_ROW * s;
+        y += (KEY_ROW + 1.0) * s;
     }
     if let Some(share) = &t.share {
         y += 3.0 * s;

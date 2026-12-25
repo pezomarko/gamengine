@@ -129,12 +129,15 @@ pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Ve
     }
 }
 
-/// The lock of a door whose key the raid holds answers it: a light once a second.
-pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
-    let lock = at.to_map(Point::DOOR_KEYHOLE - Vec3::X * 2.0);
+/// The lock of a door whose key the raid holds answers it: a light on its plate once a
+/// second, round and soft at its rim.
+pub fn answer(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], time: f32) {
+    let out = at.turned(Vec3::NEG_X);
+    let lock = at.to_map(Point::DOOR_KEYHOLE) + out;
     let beat = 0.5 + 0.5 * (time * std::f32::consts::TAU).cos();
-    let (r, a) = (5.0 + 2.5 * beat, 0.45 + 0.55 * beat);
-    fx.glint(lock, r, eye, [ink[0], ink[1], ink[2], a]);
+    let of = |a: f32| [ink[0], ink[1], ink[2], a * (0.4 + 0.6 * beat)];
+    fx.disc(lock, out, 11.0, of(0.5));
+    fx.disc(lock + out * 0.2, out, 5.0, of(0.9));
 }
 
 #[cfg(test)]

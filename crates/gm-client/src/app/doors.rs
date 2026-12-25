@@ -152,7 +152,7 @@ impl App {
                     fixtures::beckon(fx, p, ink, (time, camera));
                 }
                 (Some(FixtureIs::Door), _) if fixtures::to_unlock(all, i, tick) => {
-                    fixtures::answer(fx, p, ink, (time, camera));
+                    fixtures::answer(fx, p, ink, time);
                 }
                 _ => {}
             }
@@ -175,6 +175,10 @@ impl App {
         let all = c.fixtures();
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         let i = at_hand(all, feet)?;
+        // (While a lid is on its way up there is nothing to press and nothing to refuse.)
+        if !all.at_rest(i, c.zone_tick()) {
+            return None;
+        }
         let p = &all.placed()[i];
         let owes = pack.trials.iter().any(|t| {
             t.encounter == p.encounter && o.hud.part_of(&t.key).is_some_and(|part| part.over)

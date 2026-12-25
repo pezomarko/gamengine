@@ -51,8 +51,13 @@ impl Step {
 
     pub(super) fn goal(self, all: &Fixtures, me: Vec3) -> GoalFacts {
         let p = &all.placed()[self.at()];
+        // (On a door the mark stands over the lock, whose light it would hide.)
+        let over = match all.is(self.at()) {
+            Some(FixtureIs::Door) => Vec3::Z * 44.0,
+            _ => Vec3::ZERO,
+        };
         GoalFacts {
-            at: p.origin,
+            at: p.origin + over,
             name: gm_words::capital(said::the(&p.key)),
             dist: (p.origin - me).length(),
         }

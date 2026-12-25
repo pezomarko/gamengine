@@ -35,6 +35,10 @@ hold A 1.4
 hold D 1.4
 sleep 1.5
 @rpg key Tab
+# (At him again before each pair: he walks, and turns to whoever hurts him most. Until
+# 2026-12-26 the script stood still for sixteen blows and fifteen seconds, and fell.)
+repeat 8
+go to "Shield-bearer" 76
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
@@ -43,64 +47,11 @@ sleep 0.35
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
 sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-# (The squad ends it; a wait of a script's own gives up after thirty seconds.)
-sleep 15
+end
+# (His part is done: out of the way, and the squad ends it. A wait of a script's own gives up
+# after thirty seconds.)
+hold S 1.6
+sleep 14
 
 step the card
 wait screen result
@@ -115,4 +66,40 @@ wait frames 2
 shot 55-gate-who-did-what
 key Enter
 wait screen game
+
+# What the guards guarded (START.md 5, "Doors"): the chest, the raid's key, the door. (By the
+# middle of the room first: a walk of a script goes round nothing.)
+step the chest they guarded
+expect #hud.tracker says "The Hall"
+go to gm_goal:gate 48
+look at gm_fixture:chest_gate 4
+pointer 4 4
+wait frames 8
+shot 56-chest-ready
+go to gm_fixture:chest_gate 62
+look at gm_fixture:chest_gate 12
+expect #notice.prompt says "Open the chest"
+wait frames 8
+shot 57-chest-prompt
+# (Two seconds after the last blow at the soonest: the card stood longer.)
+key E
+expect #hud.tracker.key says "The Hall's key"
+expect #notice.prompt.why says "It is empty"
+wait frames 3
+shot 58-the-raid-s-key
+
+step the door it opens
+go to gm_goal:gate 48
+go to gm_fixture:door_hall 60
+look at gm_fixture:door_hall 3
+expect #notice.prompt says "Open the door to the Hall"
+wait frames 8
+shot 59-door-prompt
+key E
+wait gone "Open the door to the Hall"
+sleep 0.4
+shot 59-door-opening
+wait gone "The Hall's key"
+sleep 1.5
+shot 59-door-open
 quit
