@@ -7,7 +7,6 @@
 //! bring another first (PLAY-B, B-33).
 
 use gm_core::build::{Build, ContentPack};
-use gm_core::tick::TickRate;
 use gm_net::control::RiteCard;
 use gm_words::{W, find, say, w};
 
@@ -81,13 +80,13 @@ pub(crate) struct Facts {
 /// What the client knows beside the hub's card.
 pub(crate) struct Around<'a> {
     pub pack: &'a ContentPack,
+    /// The rate `pack` was compiled at.
+    pub rate: gm_core::tick::TickRate,
     pub name: &'a str,
     pub portrait: Option<String>,
     /// What is in the right hand, in words.
     pub in_hand: String,
     pub key: Option<Action>,
-    /// The tick the pack's times are written in.
-    pub rate: TickRate,
 }
 
 impl Facts {
@@ -103,12 +102,14 @@ impl Facts {
         };
         let form = |key: &str| {
             let def = pack.abilities.iter().find(|a| a.key == key);
+            // What it is and does; and what it costs, the wait, which a miss pays as well.
+            let line = find("ability", key, "line").unwrap_or_default();
             let again = def.and_then(|a| crate::describe::cooldown(a, around.rate));
             let again = again.map(|secs| say(W::RiteAgain, &[("secs", secs.as_str().into())]));
             Form {
                 name: name(key),
                 again: again.unwrap_or_default(),
-                line: find("ability", key, "line").unwrap_or_default().to_string(),
+                line: say(W::RiteForm, &[("line", line.into())]),
                 icon: icon(key),
                 ..Form::default()
             }

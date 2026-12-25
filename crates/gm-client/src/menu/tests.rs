@@ -98,6 +98,7 @@ const ALL: Offers = Offers {
     quit: true,
     style: keys::Style::Action,
     platform: Platform::Native,
+    dash: false,
 };
 
 /// A menu on a frame of its own, and what its last frame put on the record.
@@ -438,7 +439,7 @@ fn the_controls_are_the_styles_on_the_platform() {
                     let at = format!("{style:?} {platform:?} gm {gm} at {size:?}");
                     b.tidy(&at);
                     // The same rows as the action map's own page, key for key.
-                    let lines = controls::lines(style, platform, gm);
+                    let lines = controls::lines(style, platform, gm, false);
                     let map = keys::page(style, platform, gm);
                     assert_eq!(lines.len(), map.len(), "{at}");
                     for (line, of_map) in lines.iter().zip(&map) {
@@ -448,7 +449,12 @@ fn the_controls_are_the_styles_on_the_platform() {
                         } else {
                             " "
                         };
-                        assert_eq!(line.caps.join(between), of_map.keys, "{at}");
+                        // (Under fingers a line is a sentence and has no cap.)
+                        let of_map = match platform {
+                            Platform::Touch => "",
+                            _ => of_map.keys.as_str(),
+                        };
+                        assert_eq!(line.caps.join(between), of_map, "{at}");
                         assert!(b.st.shows(line.words), "{at}: {}", line.words);
                         for cap in &line.caps {
                             assert!(b.st.seen.iter().any(|s| s.text == *cap), "{at}: {cap}");
@@ -459,7 +465,11 @@ fn the_controls_are_the_styles_on_the_platform() {
                     assert!(b.st.shows(&style_words), "{at}: {}", b.st.dump());
                     let native = platform == Platform::Native;
                     assert_eq!(b.st.shows("Game master"), gm && native, "{at}");
-                    assert!(b.st.shows("Journey map"), "{at}");
+                    let map = match platform {
+                        Platform::Touch => "Tap Journey, top right, for the map.",
+                        _ => "Journey map",
+                    };
+                    assert!(b.st.shows(map), "{at}");
                     let keyboard = platform != Platform::Touch;
                     assert_eq!(b.st.seen.iter().any(|s| s.text == "W"), keyboard, "{at}");
                     assert_eq!(
@@ -498,13 +508,44 @@ fn the_controls_follow_the_style_while_they_are_up() {
     b.click("menu.keys", None);
     assert_eq!(b.menu.page, Page::Keys);
     b.idle(None);
-    assert!(b.st.shows("Control style: Action") && b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Action") && b.st.shows("Look around"));
+    // One line for Space, and it says what this body's Space does (PLAY-A, A-11).
+    let space = |b: &Bench| b.st.seen.iter().filter(|s| s.text == "Space").count();
+    let dash = "Dash, or jump while Dash is not ready";
+    assert!(b.st.shows("Jump") && !b.st.shows(dash) && space(&b) == 1);
+    b.offers.dash = true;
+    b.idle(None);
+    assert!(b.st.shows(dash) && space(&b) == 1);
     b.offers.style = keys::Style::Rpg;
     b.idle(None);
-    assert!(b.st.shows("Control style: Classic") && b.st.shows("Next enemy in sight"));
-    assert!(!b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Classic") && b.st.shows("Pick the next enemy in sight"));
+    assert!(!b.st.shows(dash) && b.st.shows("Jump"));
     b.click("keys.close", None);
     assert_eq!(b.menu.page, Page::Main);
+}
+
+/// The journey runs through the Dungeon until it is done; then the list says what is there
+/// for whoever has walked it (PLAY-B, B-37).
+#[test]
+fn a_journey_that_is_done_runs_through_no_place() {
+    let all = [
+        "arrival",
+        "yard",
+        "gate",
+        "hall",
+        "antechamber",
+        "warden",
+        "rite",
+    ];
+    for (passed, bound) in [(&all[..5], false), (&all[..], true)] {
+        let hub = hub(passed);
+        let mut b = Bench::new();
+        b.click("menu.travel", Some(&hub));
+        b.idle(Some(&hub));
+        assert_eq!(b.st.shows("Your journey runs through it"), !bound);
+        assert_eq!(b.st.shows("The Warden stands again"), bound);
+        b.tidy("travel, bound or not");
+    }
 }
 
 #[test]
@@ -559,31 +600,6 @@ fn travel_picks_the_next_stages_place_and_never_a_locked_one() {
     );
     b.here = "dungeon";
     assert_eq!(b.idle(Some(&hub)), MenuAction::Resume);
-}
-
-/// Whose journey is walked is not told that it runs through the Dungeon (PLAY-B, B-37).
-#[test]
-fn a_place_says_what_it_is_to_one_whose_journey_is_walked() {
-    let all: Vec<String> = stages().into_iter().map(|s| s.trial).collect();
-    let all: Vec<&str> = all.iter().map(String::as_str).collect();
-    for (passed, line) in [
-        (&all[..6], "Your journey runs through it"),
-        (&all[..], "leaves parts for the smith"),
-    ] {
-        let hub = hub(passed);
-        let mut b = Bench::new();
-        b.click("menu.travel", Some(&hub));
-        b.idle(Some(&hub));
-        b.click("travel.row.dungeon", Some(&hub));
-        b.idle(Some(&hub));
-        b.tidy("travel");
-        // (A sentence over two lines is two on the record.)
-        let said: Vec<&str> = b.st.seen.iter().map(|s| s.text.as_str()).collect();
-        let said = said.join(" ");
-        for other in ["Your journey runs through it", "leaves parts for the smith"] {
-            assert_eq!(said.contains(other), other == line, "{said}");
-        }
-    }
 }
 
 #[test]

@@ -375,12 +375,13 @@ impl Notices {
         });
     }
 
-    /// The body stands in `zone` (said every frame it does): a zone newly come to is
-    /// named in a banner, once.
-    pub(crate) fn arrive(&mut self, zone: &str) {
+    /// The body stands in `zone` (said every frame it does), at `place` of it (the zone
+    /// itself where it is at no place of the journey's): a zone newly come to is named in a
+    /// banner, once, by the place one stands at.
+    pub(crate) fn arrive(&mut self, zone: &str, place: &str) {
         if !zone.is_empty() && self.here != zone {
             self.here = zone.to_string();
-            self.place(zone);
+            self.place(place);
         }
     }
 

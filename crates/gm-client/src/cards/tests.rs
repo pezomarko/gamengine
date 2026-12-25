@@ -345,13 +345,27 @@ fn rite_facts(
     };
     let around = rite::Around {
         pack,
+        rate: crate::describe::RATE,
         name: "Vesna",
         portrait: None,
         in_hand: "Wand".to_string(),
         key: Some(keys::Action::Skill(3)),
-        rate: crate::describe::RATE,
     };
     rite::Facts::of(&card, &around, |key| Some(format!("ability/{key}")))
+}
+
+/// The rite's page ties the words round the Essence together and says what the signature
+/// costs, the wait read from the content (PLAY-B, B-34, B-36).
+#[test]
+fn the_rite_says_what_the_signature_is_and_when_it_is_back() {
+    let pack = pack();
+    let facts = rite_facts(&pack, "sorceress", &["staff"], None, false);
+    let form = facts.forms.first().expect("a staff wakes one");
+    let def = pack.abilities.iter().find(|a| a.key == "seal_of_silence");
+    let back = crate::describe::cooldown(def.unwrap(), crate::describe::RATE).unwrap();
+    assert!(form.line.starts_with("Your signature. "), "{}", form.line);
+    // (The wait beside the name, where the eye is, and not at the end of the line.)
+    assert_eq!(form.again, format!("Ready again after {back}, hit or miss"));
 }
 
 #[test]

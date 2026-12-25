@@ -125,11 +125,11 @@ impl App {
             .unwrap_or(self.opts.name.as_str());
         let around = rite::Around {
             pack,
+            rate: c.rate,
             name,
             portrait: face_of(o, manifest, c.my_id),
             in_hand,
             key: Some(keys::Action::Skill(taken + 1)),
-            rate: c.rate,
         };
         let icon = |key: &str| manifest.and_then(|m| m.ability(key)?.icon.clone());
         Some(rite::Facts::of(card, &around, icon))
