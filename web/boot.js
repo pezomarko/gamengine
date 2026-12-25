@@ -142,12 +142,17 @@ panel.addEventListener("submit", (e) => {
   again.value = "";
   form(true, "", true);
 });
-field("login.offline").addEventListener("click", () => {
+// The walk around a bare map, for a page that cannot play the game: where it can, the
+// button is not shown (it was the one thing on a newcomer's first page that asked for
+// nothing, and it led to an empty room; docs/WEB.md 5).
+function walkOffline(on) {
   const q = new URLSearchParams(location.search);
-  q.set("offline", "1");
+  if (on) q.set("offline", "1");
+  else for (const key of ["offline", "map"]) q.delete(key);
   running = false;
   location.search = q.toString();
-});
+}
+field("login.offline").addEventListener("click", () => walkOffline(true));
 
 // What a player reads when the client has given up for a reason of the machine's (it names
 // files and devices, and is for whoever reads the console, `GM-ERROR`): one of the table's
@@ -207,6 +212,11 @@ async function start(options, build) {
     }
     if (kind === "no-field") {
       keyboardFor(null);
+      return;
+    }
+    if (kind === "title") {
+      // The menu's way back from the offline walk.
+      walkOffline(false);
       return;
     }
     if (kind === "fullscreen") {
@@ -479,6 +489,7 @@ field("turn.go").hidden = !canFill;
     return;
   }
   takesLogin = true;
+  field("login.offline").hidden = true;
   // The client starts at once, behind the form: it asks for the form when it wants it.
   await start({ ...options, "third-person": options["third-person"] || "1" }, build);
 })();
