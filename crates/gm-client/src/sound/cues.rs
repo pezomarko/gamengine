@@ -1190,8 +1190,8 @@ impl Scene {
         {
             return;
         }
-        self.hit_at.insert(key, when);
         let Some(by) = by else {
+            self.hit_at.insert(key, when);
             return self.cue(rule, Cue::Hurt, at, key);
         };
         // The blow's ability: the own hand's last action, another's last `acting`.
@@ -1209,13 +1209,29 @@ impl Scene {
             // Held until its area's sample is read (a word is stamped a tick or a band before
             // its tick's sample; the own hand's comes as it comes, its area's copy a render
             // delay later): `caught_by`, or a `hit` once that time is past.
+            // (It takes the body's gap when it is let go as something heard.)
             self.held_words.push((by, of, key, at, tick));
             if let Some(&a) = self.area_tick.get(&by) {
                 self.caught_by(by, a);
             }
             return;
         }
+        // The gap is a heard hit's (review RA3, M1): a word its set plays nothing for (a Burn's
+        // pulse of her Firebolt, whose set has no `hit`) leaves the body's gap as it was.
+        self.gap_taken(of, Beat::Hit, key, tick);
         self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key, by);
+    }
+
+    /// A word heard as `beat` of `of` on body `key` takes that body's gap (`HURT_GAP_SECS`),
+    /// when its set plays a line for it.
+    fn gap_taken(&mut self, of: Of, beat: Beat, key: u32, tick: u32) {
+        if self
+            .book
+            .line(of, beat, Maker::First(MELEE), self.dt)
+            .is_some()
+        {
+            self.hit_at.insert(key, tick as f64 * self.dt as f64);
+        }
     }
 
     /// A body's area landed at `tick`: the words held for it are the bodies it caught. A
@@ -1230,6 +1246,7 @@ impl Scene {
                 continue;
             }
             if w.0 == by && apart <= window {
+                self.gap_taken(w.1, Beat::Caught, w.2, w.4);
                 self.beat(
                     Rule::WordHit,
                     Beat::Caught,
@@ -1253,6 +1270,7 @@ impl Scene {
         let words = std::mem::take(&mut self.held_words);
         for w in words {
             if gm_core::sim::tick_delta(newest, w.4) > window {
+                self.gap_taken(w.1, Beat::Hit, w.2, w.4);
                 self.beat(
                     Rule::WordHit,
                     Beat::Hit,

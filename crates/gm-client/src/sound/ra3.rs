@@ -981,7 +981,6 @@ fn ra3_k1_an_area_read_in_the_frame_of_its_maker_s_next_cast() {
 /// heard there. A swordsman (a row without a set) strikes the burning body at every tick of
 /// a second.
 #[test]
-#[ignore = "RA3 M1: until its cure"]
 fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
     let (firebolt, sword) = (id("firebolt"), id("sword"));
     let her = Vec3::new(600.0, 0.0, 24.0);
