@@ -537,3 +537,42 @@ fn the_zone_s_own_line_is_a_toast_too_and_is_in_the_log_once() {
     chat.told(w(W::UiStallBought).to_string());
     assert_eq!(chat.zone_said(within), Some("not now"));
 }
+
+/// A-13: a press of a locked cell is answered over the bar, where the eyes are: one line a
+/// press, the next in its place, the lesson behind it with its clock.
+#[test]
+fn a_press_that_did_nothing_is_answered_in_the_lesson_s_place() {
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut n = Notices::default();
+        n.teach(Some(("move", w(W::TeachMoveText).to_string())));
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), touch);
+        let strip = state.find_id("notice.teach").expect("the lesson").rect;
+        n.answer_press("Briar Patch is earned at the Gate.");
+        n.answer_press("Illusion Slash is earned at the Gate.");
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.1), touch);
+        assert!(
+            state.find_id("notice.teach").is_none(),
+            "{size:?}: both at once"
+        );
+        let line = state.find_id("notice.answer").expect("the answer");
+        assert_eq!(line.text, "Illusion Slash is earned at the Gate.");
+        assert_eq!((line.rect.y, line.rect.h), (strip.y, strip.h), "{size:?}");
+        assert!(line.rect.x >= 0.0 && line.rect.x + line.rect.w <= size.0);
+        tidy_in(&canvas, &state, crate::ui::PANEL_HIGH, true);
+        assert_contrast(&canvas, "the answer", 4.5, &[]);
+        // Gone by itself; the lesson had none of that time.
+        for frame in 1..30 {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            lanes_on(&mut canvas, &mut n, &open(0.1 + frame as f32 * 0.1), touch);
+        }
+        assert!(n.answered().is_none());
+        assert_eq!(n.teaching(), Some("move"));
+        assert!(n.take_said().is_empty(), "no line of the log");
+    }
+}

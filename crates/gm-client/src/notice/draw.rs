@@ -99,15 +99,23 @@ impl Notices {
         let card = self.card_up().filter(|_| !f.typing);
         // A window covers the lanes, and a card stands alone: what is not drawn waits.
         let open = !f.covered && card.is_none();
+        let answers = self.answer.is_some();
         self.tick(dt, |lane| {
-            lane == Lane::Card || (open && !(f.idle && lane == Lane::Teaching))
+            lane == Lane::Card || (open && !((f.idle || answers) && lane == Lane::Teaching))
         });
+        if open && let Some((_, left)) = &mut self.answer {
+            *left -= dt;
+        }
+        self.answer = self.answer.take().filter(|(_, left)| *left > 0.0);
         if open {
             if !f.typing {
                 corner(ui, at, f);
             }
             self.draw_toasts(ui, at);
-            self.draw_teaching(ui, at, f);
+            match self.answered() {
+                Some(text) => answer(ui, at, text),
+                None => self.draw_teaching(ui, at, f),
+            }
             if !f.typing {
                 self.draw_prompts(ui, at, f);
             }
@@ -277,20 +285,39 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     saw(ui, id!("notice.prompt"), &said, r, Style::Text);
 }
 
-/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
-fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
-    let s = ui.scale;
-    let (gap, pad, h) = (7.0 * s, 11.0 * s, 26.0 * s);
-    let w = run_width(ui, Style::Text, sentence, gap) + 2.0 * pad;
+/// The strip over the bar, for `w` pixels of words: the lesson's place.
+fn strip(at: &HudLayout, s: f32, w: f32) -> Rect {
     let room = at.teach;
-    let r = held(
+    let h = STRIP.1 * s;
+    held(
         room.x + room.w * 0.5,
         room.y + room.h - h,
-        w,
+        w + 2.0 * STRIP.0 * s,
         h,
         10.0 * s,
         at.size.0 - 10.0 * s,
-    );
+    )
+}
+
+/// What the strip keeps clear at its ends, and its height, in dots.
+const STRIP: (f32, f32) = (11.0, 26.0);
+
+/// Why a press did nothing: a plate in the lesson's place (dark, as the HUD's own word is;
+/// paper teaches).
+fn answer<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, text: &str) {
+    let s = ui.scale;
+    let r = strip(at, s, ui.measure(Style::Text, text));
+    ui.plate(r);
+    let y = r.y + drop_in(ui, Style::Text, r.h);
+    ui.text(Style::Text, Ink::Bone, r.x + STRIP.0 * s, y, text);
+    saw(ui, id!("notice.answer"), text, r, Style::Text);
+}
+
+/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
+fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
+    let s = ui.scale;
+    let (gap, pad, h) = (7.0 * s, STRIP.0 * s, STRIP.1 * s);
+    let r = strip(at, s, run_width(ui, Style::Text, sentence, gap));
     ui.paper(r);
     run(ui, Style::Text, Ink::Bone, sentence, r.x + pad, r.y, h, gap);
     let said: Vec<&str> = sentence

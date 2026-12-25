@@ -295,7 +295,7 @@ fn companion_name(said: &str) -> String {
         .to_string()
 }
 
-fn role_word(role: u8) -> &'static str {
+pub(crate) fn role_word(role: u8) -> &'static str {
     w(match role {
         0 => W::RoleHeal,
         1 => W::RoleTank,
