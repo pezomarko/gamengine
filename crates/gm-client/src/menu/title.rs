@@ -8,6 +8,10 @@ pub struct Title {
     pub why: Option<String>,
 }
 
+/// The offline walk a person went on from the first page, and what its way back shows:
+/// natively the screen it was begun from; in a browser the page has its own.
+pub struct Walk(pub Option<Title>);
+
 /// The screen of a client that a person started and that has no hub to talk to
 /// (CLIENT.md 2): it says so in a player's words and offers the offline walk. Where a
 /// hub is named and what was wrong with the one that was is for whoever set the game up:
