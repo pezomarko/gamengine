@@ -1450,9 +1450,10 @@ three are done here (GRAPH.md 3). US-H1 and US-H5 are given in Pomer.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]
