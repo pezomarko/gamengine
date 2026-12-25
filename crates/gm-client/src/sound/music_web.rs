@@ -56,11 +56,26 @@ struct Graph {
 pub struct WebMusic {
     assets: String,
     fetched: Rc<RefCell<Option<Result<Set, String>>>>,
-    asked: bool,
+    /// A fetch is on its way.
+    asking: bool,
+    /// The browser's own cache was asked: the front screens' only way (WEB.md 4.2).
+    cache_asked: bool,
+    /// Fetches from the site made, and when the next may be: a wait that grows after a
+    /// failure (review RA4's S7).
+    tries: u32,
+    next_try: f64,
+    /// The site has no music (404), or every try failed: no more fetches this visit.
+    given_up: bool,
+    /// The first frame in a zone has come: the session's files are in, and the site may be
+    /// asked (WEB.md 4.2; set and cleared by `Music::frame` and `Music::quiet`).
+    pub in_zone: bool,
     wanted: bool,
     orders: Vec<Order>,
     graph: Option<Graph>,
 }
+
+/// How many times the site is asked, the waits between doubling from two seconds.
+const TRIES: u32 = 6;
 
 impl WebMusic {
     /// Where the page's assets are; the music on or off (MUSIC.md 10.2: no fetch while off).
@@ -84,24 +99,45 @@ impl WebMusic {
         }
     }
 
-    /// The frame: the fetch asked for once there is a context, the graph made once both are
-    /// there, and the blocks read up to the margin ahead of the audio clock.
+    /// The frame: the bank and the streams asked for once there is a context (the browser's
+    /// cache first, the site only from the first frame in a zone, again after a failure), the
+    /// graph made once both are there, and the blocks read up to the margin ahead of the
+    /// audio clock.
     pub fn frame(&mut self, audio: &super::web::Audio) {
         let Some((context, master)) = audio.context_master() else {
             return;
         };
-        if self.wanted && !self.asked {
-            self.asked = true;
-            self.fetch();
-        }
         if self.graph.is_none() {
+            let now = js_sys::Date::now() / 1000.0;
             let got = self.fetched.borrow_mut().take();
             match got {
                 Some(Ok(set)) => {
+                    self.asking = false;
                     self.graph = Graph::new(context.clone(), master, keep(set), &mut self.orders)
                 }
-                Some(Err(e)) => log::info!("music: none ({e})"),
+                Some(Err(e)) => {
+                    self.asking = false;
+                    if e.contains("not on this site") || self.tries >= TRIES {
+                        log::info!("music: none ({e})");
+                        self.given_up = true;
+                    } else if self.tries > 0 {
+                        let wait = f64::from(1u32 << self.tries.min(6));
+                        log::info!("music: not yet ({e}); asked again in {wait} s");
+                        self.next_try = now + wait;
+                    }
+                }
                 None => {}
+            }
+            if self.wanted && !self.asking && !self.given_up && self.graph.is_none() {
+                if !self.cache_asked {
+                    self.cache_asked = true;
+                    self.asking = true;
+                    self.fetch(true);
+                } else if self.in_zone && now >= self.next_try {
+                    self.tries += 1;
+                    self.asking = true;
+                    self.fetch(false);
+                }
             }
         }
         if let Some(g) = &mut self.graph {
@@ -109,11 +145,19 @@ impl WebMusic {
         }
     }
 
-    fn fetch(&self) {
+    /// The bank and the nine streams, under the build's stamp (review RA4's S6): from the
+    /// browser's cache alone (`cache_only`: nothing goes to the network), or from the site.
+    fn fetch(&self, cache_only: bool) {
         let (cell, assets) = (self.fetched.clone(), self.assets.clone());
         wasm_bindgen_futures::spawn_local(async move {
             let got = async {
                 let get = |url: String| async move {
+                    let url = crate::web::stamped(&url);
+                    if cache_only {
+                        return crate::web::cached_bytes(&url)
+                            .await
+                            .ok_or_else(|| format!("{url}: not in the browser's cache"));
+                    }
                     crate::web::fetch_bytes(&url)
                         .await?
                         .ok_or_else(|| format!("{url}: not on this site"))

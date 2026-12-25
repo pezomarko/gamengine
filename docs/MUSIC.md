@@ -640,8 +640,24 @@ What the client's package found open, as built (`gm-client/src/sound/music.rs`):
    `StereoPannerNode` at its track's place (the panner's law is 5.4's), into its bus's gain,
    whose points are the native player's at every block's ends. A ledger of 32 stands for the
    pool: the same rule gives out the same voices (a taken voice dies in half a millisecond
-   there too). What may differ, and is measured in 13.5: the browser's own resampling (not
-   linear) and its ramps between the same points; an order is 0.1 s later in a browser.
+   there too). **A stretch without frames** (a hidden tab, a frame over 0.1 s, a join of a
+   zone; since 2026-12-25, review RA4's M1): what should have begun before the audio clock's
+   present is not started late and together; a note that is over is counted
+   (`music_late=` in the report) and dropped, a held one whose end is to come starts at the
+   present and is held to its end, as the holy layer's catch-up does (8.1). The frames of a
+   join drive the sound as the front screens' do, so the welcome's piece begins at its first
+   tick in both builds. **A zone left** is told to the conductor by the frame's side itself
+   (`Music::quiet` sends `Order::Quiet` in both builds; until review RA4's M2 a browser was
+   never told). **The bank and the streams** are fetched under the build's stamp (WEB.md 5);
+   on the front screens a browser asks only its own cache for them (a request that never
+   goes to the network: if they are there the title's piece plays, as on every visit after
+   the first), and the site from the first frame in a zone, behind the session's files
+   (WEB.md 4.2): a first visit's front screens are silent. A fetch that fails is asked
+   again after 2, 4, 8, 16 and 32 s, and given up after six. What may differ from the native
+   player, and has **not been measured** (no gate captures a browser's audio): the browser's
+   own resampling (not linear) and its ramps between the same points; an order is 0.1 s
+   later in a browser. A run of the sound's gate with a piece playing in each browser build
+   is owed (review RA4's S3).
 7. **Pieces at once**: the place's and two on their way out; a fourth frees the one whose
    fade ends first. The holy layer's catch-up (8.1) keeps the last 16 held notes it read
    while out; coming in, those whose end is to come start: at their time if it is to come,

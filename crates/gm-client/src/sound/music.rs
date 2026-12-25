@@ -1372,6 +1372,11 @@ impl Music {
     /// The frame: where the own eye is, whether an encounter it was told of is engaged (the
     /// lock the HUD's fight holds), whether the own body lives.
     pub fn frame(&mut self, eye: glam::Vec3, engaged: bool, alive: bool) {
+        // (A browser asks the site for the bank from the first frame in a zone: WEB.md 4.2.)
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web.in_zone = true;
+        }
         let holy = !self.title && self.rooms.iter().any(|r| r.contains(eye));
         if holy != self.holy {
             self.holy = holy;
@@ -1408,6 +1413,10 @@ impl Music {
         // builds; natively the mixer's own `Quiet` says it once more, to no effect. Review
         // RA4's M2.)
         self.send(Order::Quiet);
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.web.in_zone = false;
+        }
         self.zone = Place::default();
         self.zone_name.clear();
         self.told = None;
