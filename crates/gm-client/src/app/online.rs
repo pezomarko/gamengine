@@ -1617,8 +1617,8 @@ impl App {
                 token,
                 web,
             } => self.on_travel_ticket(zone, addr, cert_der, token, web),
-            // Said in the card that asked for the travel, when one did (CLIENT.md 4.6);
-            // else in a toast.
+            // Said in the card that asked for the travel, when one did (CLIENT.md 4.7);
+            // else (at a door) in a toast.
             FromZone::TravelRefused(reason) => {
                 if !self.travel_refused(&reason) {
                     self.refused(&reason);
