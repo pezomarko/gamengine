@@ -1085,7 +1085,7 @@ again, what is as true in a minute.
 | `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
 | `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
 | `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
-| `harm` | fight | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `harm` | fight | the same with no shrine near | read | You are Bleeding. The red plate over the bar says for how long. |
 | `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
 | `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
 | `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |
