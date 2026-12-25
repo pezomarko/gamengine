@@ -911,6 +911,17 @@ that is not marked "by design, because".
   to 67 ms before its drawn end, not 67 to 100): theirs begins with the first snapshot
   that comes in the flow. Rejected: changing the sentence and leaving the test on a tick
   no frame is drawn at.
+- 2026-12-25. RA2's W1 again, on the first review's F4 (a word waits for its striker's
+  coming strike): the weather harness now takes the holds of `App::told` with the words'
+  other forms (`the_strike_holds_in_bad_weather`). In its eight weathers (4,368 cases) every
+  hit shown while its striker's blow is drawn holds the body struck, which the test holds;
+  42 hits are shown with nobody held, every one of a blow no frame drew (the far band's
+  dagger, its swing's and its recovery's samples lost). In the four worse weathers (2,184
+  cases, counted, not held to it) 643 are shown with nobody held: 294 of a blow never drawn,
+  and 349 shown before the striker's drawn strike, where F4's rule gives way (rule 5).
+  What is left: a hold for the body struck by a blow its striker was never drawn in, and the
+  early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
+  the body struck alone (`blow_of`), not built.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

@@ -3219,6 +3219,10 @@ struct Weathered {
     struck: Option<usize>,
     /// The frame the render tick went back, if it did, and by how much at most.
     back: f64,
+    /// RA2's W1: how often the hit's word held the body struck and its striker (`held_by`;
+    /// the flinch is made by the same test of the striker's blow, `blow_of`).
+    held_struck: u32,
+    held_striker: u32,
 }
 
 fn weather_case(o: &Other, w: &Weather) -> Weathered {
@@ -3341,7 +3345,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
         let others = c.others_at(at_tick);
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         let own = OwnSpot::of(feet, false);
-        told_step(
+        let held = told_step(
             &mut told,
             &c,
             t,
@@ -3351,8 +3355,12 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
             &mut effects,
             &mut scene,
             &mut combo,
-            None,
+            Some(pack),
         );
+        for (key, _) in held {
+            found.held_striker += u32::from(key == id);
+            found.held_struck += u32::from(key == TARGET_ID);
+        }
         for e in &others {
             let acted = (e.acting as usize)
                 .checked_sub(1)
@@ -3468,6 +3476,8 @@ fn the_strike_is_one_moment_in_worse_weather() {
 /// hit shown before its striker's drawn strike is wrong too, else it is only counted.
 fn weather_wrong(w: &Weather, never_early: bool) -> usize {
     let (mut counted, mut wrong) = (0, Vec::new());
+    // Hits shown with nobody held (RA2's W1), and of them those whose blow no frame drew.
+    let (mut unheld, mut undrawn) = (0u32, 0u32);
     // What went wrong, by kind.
     let mut kinds: std::collections::BTreeMap<&str, u32> = Default::default();
     // The hit before the drawn strike: by rate and band, how many of how many, and by
@@ -3540,6 +3550,17 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
                                 of.0 += 1;
                                 of.2 = of.2.max((struck - spark) as f32 * 1000.0 / fps);
                             }
+                            // RA2's W1: a hit shown while its striker's blow is drawn holds the
+                            // body struck (and, by the same test, makes it flinch), in every
+                            // weather where the rule above holds; one whose blow no frame drew
+                            // (its swing and its recovery lost) holds nobody, and is counted.
+                            if f.sparks == 1 && f.held_struck == 0 {
+                                if never_early && f.struck.is_some() {
+                                    why.push("the hit shown and the body struck not held");
+                                }
+                                unheld += 1;
+                                undrawn += u32::from(f.struck.is_none());
+                            }
                             for k in &why {
                                 *kinds.entry(k).or_default() += 1;
                             }
@@ -3557,7 +3578,8 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
         }
     }
     println!(
-        "weather \"{}\": {counted} cases, {} wrong",
+        "weather \"{}\": {counted} cases, {} wrong; {unheld} hits shown with the body struck \
+         not held, {undrawn} of them with no frame of the blow drawn",
         w.name,
         wrong.len()
     );
