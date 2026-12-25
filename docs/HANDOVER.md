@@ -82,14 +82,17 @@ a model nothing reads, and `map check` refuses it.
   every way into the room (from wall to wall, floor to ceiling), begin where the room begins, hold
   the room's creature posts and, where the stage asks for the wash (the Antechamber), a shrine, and
   overlap no other stage's room. Several areas of one key are one room. The creatures of a cleared
-  room come back early for who needs them and stands inside it. `crates/gm-ai/tests/maps.rs`
+  room come back early for who needs them and stands inside it. They fight inside it and turn at its
+  mouth (since 2026-12-25, COMPANIONS.md 9.4), so leave them ground to fight on. `crates/gm-ai/tests/maps.rs`
   (`the_journey_s_rooms_can_be_shut`) says what is missing.
 - **Where to go**: `gm_goal` with `key` = a journey stage's key (`arrival`, `yard`, `gate`,
   `hall`, `antechamber`, `warden`, `rite`), `to:<zone>`, or a place of interest. The HUD's
   tracker and waypoint read these.
 - **The market and the crafts**: `gm_stall_grid`; `gm_forge`; `gm_shrine`, `gm_campfire`;
   the rite's `gm_altar`; a weapon to try, `gm_rack` (`family`).
-- **Ways out**: `gm_travel` (`to` = a zone's id, `radius`); signposts `gm_sign` (`text` = a
+- **Ways out**: `gm_travel` (`to` = a zone's id, `radius`) is a door: `E` within its radius goes
+  through. A map without one still has a door where its goal `to:<zone>` stands (3 m round it: the
+  Dungeon's stairs), so put that goal where the way out can be seen. Signposts `gm_sign` (`text` = a
   words key). A door that locks is a `gm_prop` with `when "locked:<zone>"` and its twin with
   `when "open:<zone>"`; the client shows one of them by what the hub says.
 - **The front screens**: `gm_camera` (`title`, `creation`) and `gm_stage` (`creation`), in
