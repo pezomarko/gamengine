@@ -548,6 +548,9 @@ impl Conductor {
             );
         }
         self.current = None;
+        // (A sting cut short gives back what it ducked: its end will not be read. Review
+        // RA4's M3.)
+        self.sting_duck.go(now, 1.0, len);
         if self.sting.take().is_some() || self.sting_used {
             self.sting_out = Some(Out {
                 t0: now,
@@ -831,6 +834,11 @@ impl Conductor {
         if kind != DEATH {
             let tenth = self.secs(0.1);
             self.sting_duck.go(at, down(18), tenth);
+        } else {
+            // (The death's sting ducks nothing; an unlock or a trial it cut short gives back
+            // what it ducked, for the piece that begins when the body stands: RA4's M3.)
+            let second = self.secs(1.0);
+            self.sting_duck.go(now, 1.0, second);
         }
         count(&HEARD.stings);
         self.log.say(at, Said::Began(kind));

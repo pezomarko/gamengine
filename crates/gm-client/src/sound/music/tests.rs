@@ -625,3 +625,63 @@ fn ra4_e_a_gain_never_steps() {
         "the old piece's bus steps up"
     );
 }
+
+/// The gain of the place's piece's `base` bus now.
+fn base_gain(p: &Player) -> f32 {
+    let c = p.conductor.current.expect("a piece plays");
+    p.conductor.gain(Conductor::bus(c, 0), p.now())
+}
+
+/// RA4-B. MUSIC.md 9, 10.4: an `unlock` or a `trial` takes everything else 9 dB down "until
+/// the sting's stream has ended" and gives it back over a second. The giving back hangs on
+/// the sting's reader reaching its end (`read_sting`); a reader that is dropped before it (the
+/// own body dies: `sting(DEATH)`; a zone left or the "No music" box: `quiet`) never gives it
+/// back, and the next piece plays 9 dB down until some later `unlock` or `trial` has ended.
+#[test]
+fn ra4_b_a_sting_cut_short_gives_the_piece_back() {
+    // The own body dies two seconds into a trial's sting (6.4 s), and stands again.
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 5.0, 512);
+    p.apply(Order::Sting(TRIAL));
+    let _ = run(&mut p, 2.0, 512);
+    p.apply(Order::Died);
+    let _ = run(&mut p, 5.0, 512);
+    p.apply(Order::Stands);
+    let _ = run(&mut p, 60.0, 512);
+    let died = base_gain(&p);
+
+    // A zone left one second into an unlock's sting (3.2 s); the next zone's welcome.
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 5.0, 512);
+    p.apply(Order::Sting(UNLOCK));
+    let _ = run(&mut p, 1.0, 512);
+    p.apply(Order::Quiet);
+    p.apply(Order::Place {
+        piece: Some(n("dungeon")),
+        round: None,
+    });
+    let _ = run(&mut p, 60.0, 512);
+    let left = base_gain(&p);
+
+    // The "No music" box ticked during an unlock's sting, and unticked.
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 5.0, 512);
+    p.apply(Order::Sting(UNLOCK));
+    let _ = run(&mut p, 1.0, 512);
+    p.apply(Order::Off(true));
+    let _ = run(&mut p, 5.0, 512);
+    p.apply(Order::Off(false));
+    let _ = run(&mut p, 60.0, 512);
+    let boxed = base_gain(&p);
+
+    println!(
+        "RA4-B: the piece's gain a minute later: after a death in a trial's sting {died:.4}, after a zone left in an unlock's sting {left:.4}, after the box in an unlock's sting {boxed:.4} (1 is full; 0.3548 is 9 dB down)"
+    );
+    assert!(
+        died == 1.0 && left == 1.0 && boxed == 1.0,
+        "the duck is not let go: {died} {left} {boxed}"
+    );
+}
