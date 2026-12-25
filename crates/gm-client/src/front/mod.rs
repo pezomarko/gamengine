@@ -176,6 +176,8 @@ pub struct Front {
     prefer: String,
     /// This client itself has just left a zone, which may still be saving.
     left: bool,
+    /// The other window was asked to let go: what is waited for is that.
+    taking_over: bool,
     /// The character no zone let go of when Play was pressed: another window or device is
     /// playing it (CLIENT.md 4.2), and the button plays it here instead.
     elsewhere: Option<CharacterId>,
@@ -228,6 +230,7 @@ impl Front {
             picked: 0,
             prefer,
             left: false,
+            taking_over: false,
             elsewhere: None,
             content: None,
             content_asked: None,

@@ -659,6 +659,7 @@ fn every_page_is_whole_at_every_size() {
         for platform in [Platform::Native, Platform::Touch] {
             let mut b = Bench::new();
             b.size = size;
+            b.touch = platform == Platform::Touch;
             b.offers = Offers {
                 gm: true,
                 platform,

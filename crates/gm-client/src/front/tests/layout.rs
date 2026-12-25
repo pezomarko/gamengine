@@ -203,6 +203,18 @@ fn the_characters_and_the_way_in_are_whole_at_every_size() {
             whole(&mut run);
             run.key(Key::Right);
         }
+        // One that another window plays: what is said of it is one line of the strip.
+        let was = run.front.characters[0].location.clone();
+        run.front.characters[0].location = LocationSummary::Zone("town".into());
+        whole(&mut run);
+        assert!(run.on("roster.play") && run.says("Play here instead"));
+        let line = gm_words::w(gm_words::W::UiCharactersElsewhere);
+        assert!(
+            run.says(line),
+            "cut or wrapped at {size:?}: {:?}",
+            run.said()
+        );
+        run.front.characters[0].location = was;
         // The way in is waited for, with what is waited for said; then the zone.
         run.click("#roster.play");
         run.frame(&UiInput::default());

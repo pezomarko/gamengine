@@ -20,6 +20,14 @@ impl Front {
         let under = Rect::new(st.foot.x, row.y + row.h + 3.0 * s, st.foot.w, line);
         let free = !self.waiting();
         let any = !self.characters.is_empty();
+        // One that is played in another window is played here instead by the same button.
+        let elsewhere = self.picked_elsewhere();
+        let play = if elsewhere {
+            w(W::UiCharactersPlayHere)
+        } else {
+            w(W::UiCharactersPlay)
+        };
+        let (lw, lh) = (stage::lead_width(ui, play), stage::LEAD_H * s);
         let mut clicked = None;
         if let Some(c) = self.characters.get(self.picked) {
             let elsewhere = self.picked_elsewhere();
@@ -28,7 +36,7 @@ impl Front {
                 journey(ui, st.right, pack, c);
             }
             stage::body(ui, st.body);
-            clicked = self.faces(ui, row, side, looks);
+            clicked = self.faces(ui, row, (side, lw), looks);
         } else {
             let words = if self.waiting() {
                 w(W::UiCharactersAsking)
@@ -38,14 +46,6 @@ impl Front {
             stage::centred(ui, Style::Text, Ink::Dim, row, words);
         }
         let bar = self.bar(ui, st.top);
-        // One that is played in another window is played here instead by the same button.
-        let elsewhere = self.picked_elsewhere();
-        let play = if elsewhere {
-            w(W::UiCharactersPlayHere)
-        } else {
-            w(W::UiCharactersPlay)
-        };
-        let (lw, lh) = (stage::lead_width(ui, play), stage::LEAD_H * s);
         let at = Rect::new(row.x + row.w - lw, row.y + (side - lh) * 0.5, lw, lh);
         let off = if any {
             self.busy_reason()
@@ -72,9 +72,8 @@ impl Front {
         }
         let line = Rect::new(under.x, under.y, under.w - lw, under.h);
         if elsewhere && !self.waiting() && self.notice.is_empty() {
-            let name = self.characters.get(self.picked).map_or("", |c| &c.name);
-            let words = say(W::UiCharactersElsewhere, &[("name", name.into())]);
-            stage::para(ui, Style::Text, Ink::Gold, line, &words);
+            let words = w(W::UiCharactersElsewhere);
+            stage::para(ui, Style::Text, Ink::Gold, line, words);
         } else {
             self.notice_line(ui, line);
         }
@@ -154,13 +153,14 @@ impl Front {
         &self,
         ui: &mut Ui<'_, C>,
         row: Rect,
-        side: f32,
+        (side, lead): (f32, f32),
         looks: Looks<'_>,
     ) -> Option<usize> {
         let s = ui.scale;
         let pack = self.content.as_ref();
-        // The row leaves the button that leads on its room at the right.
-        let room = Rect::new(row.x, row.y, row.w - 130.0 * s, row.h);
+        // The row leaves the button that leads on (`lead` wide) its room at the right.
+        let lead = (lead + 12.0 * s).max(130.0 * s);
+        let room = Rect::new(row.x, row.y, row.w - lead, row.h);
         // A face's cell is as wide as its name where the row has the room for all of them
         // (as creation's is), else as wide as the face, and the name is cut.
         let mut widths: Vec<f32> = self

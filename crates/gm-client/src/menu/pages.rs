@@ -175,10 +175,15 @@ fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Optio
             let halves = ui::Row::new(area, gap).split(2);
             [halves[0], halves[1]].map(|r| Column::new(r, 6.0 * s))
         };
+        // (Six at the right are a frame's height: a game master's row goes to the left.)
+        let mut room = 6;
         for (id, words, cap, what) in entries(offers).into_iter().flatten() {
-            let col = match what {
-                Does::Open(_) | Does::Travel => &mut right,
-                _ => &mut left,
+            let window = matches!(what, Does::Open(_) | Does::Travel);
+            let col = if window && room > 0 {
+                room -= 1;
+                &mut right
+            } else {
+                &mut left
             };
             if menu_row(ui, col.take(FINGER_ROW * s), (id, words, cap), offers) {
                 does = Some(what);

@@ -261,6 +261,7 @@ fn draw_with(
         HudView {
             tags: &tags,
             picked: None,
+            stand: Vec3::ZERO,
             pops,
             first_person: false,
             hurt: 0.0,
@@ -597,32 +598,34 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     };
     let yard: Vec<Tag> = (0..8)
         .map(|i| {
-            let (x, dist) = (i as f32 * 70.0 - 245.0, 120.0 + i as f32 * 40.0);
+            // (From the eye, which is far behind, the last is the nearest.)
+            let (x, dist) = (i as f32 * 70.0 - 245.0, 600.0 - i as f32 * 20.0);
             tag(i, &format!("Dummy {i}"), x, dist)
         })
         .collect();
+    let stand = Vec3::new(-245.0, 240.0, 40.0);
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
-    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+    let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "hud", PANEL_UNITS, 3);
     ui.touch = true;
     let names =
         |shown: Vec<&Tag>| -> Vec<String> { shown.iter().map(|t| t.name.clone()).collect() };
     assert_eq!(
-        names(few_tags(&yard, None)),
+        names(few_tags(&yard, None, stand)),
         ["Dummy 0", "Dummy 1", "Dummy 2"]
     );
     assert_eq!(
-        names(few_tags(&yard, Some(7))),
+        names(few_tags(&yard, Some(7), stand)),
         ["Dummy 0", "Dummy 1", "Dummy 2", "Dummy 7"],
         "the one picked is far, and has its name"
     );
     assert_eq!(
-        names(few_tags(&yard, Some(1))).len(),
+        names(few_tags(&yard, Some(1), stand)).len(),
         4,
         "and three beside it"
     );
-    hud_tags(&mut ui, view_of(size), (&yard, Some(7)), &[], &[]);
+    hud_tags(&mut ui, view_of(size), (&yard, Some(7), stand), &[], &[]);
     assert!(ui.touch, "a finger's frame as before");
     ui.end();
     let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
@@ -1018,6 +1021,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
             let view = HudView {
                 tags: &[],
                 picked: None,
+                stand: Vec3::ZERO,
                 pops: &[],
                 first_person: false,
                 hurt: 0.0,

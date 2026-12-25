@@ -47,13 +47,13 @@ pub(super) struct Placed<'t> {
 pub(super) fn hud_tags<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
-    (tags, picked): (&[Tag], Option<u32>),
+    (tags, picked, stand): (&[Tag], Option<u32>, Vec3),
     way: &[Rect],
     still: &[Rect],
 ) {
     let few = phone(ui);
     let shown = if few {
-        few_tags(tags, picked)
+        few_tags(tags, picked, stand)
     } else {
         tags.iter().collect()
     };
@@ -72,16 +72,18 @@ pub(super) fn hud_tags<C: HudCanvas>(
 const FEW_UNITS: f32 = 256.0;
 const FEW: usize = 3;
 
-/// The names a phone's frame has room for: the one picked, wherever it is, and the nearest
-/// few. (Ten plates at once, each five times as wide as the dummy it named, were the
+/// The names a phone's frame has room for: the one picked, wherever it is, and the few
+/// nearest to where the own body stands (`stand`; the Classic style's camera is as far
+/// behind it as these are before it). (Ten plates at once, each five times as wide as the dummy it named, were the
 /// playtest's picture of the Yard, 2026-12-25.)
-pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>) -> Vec<&Tag> {
+pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&Tag> {
+    let far = |t: &Tag| (t.at - stand).length();
     let is_picked = |t: &&Tag| t.of.is_some() && t.of == picked;
     let mut near: Vec<&Tag> = tags
         .iter()
-        .filter(|t| t.dist < FEW_UNITS && !is_picked(t))
+        .filter(|t| far(t) < FEW_UNITS && !is_picked(t))
         .collect();
-    near.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    near.sort_by(|a, b| far(a).total_cmp(&far(b)));
     near.truncate(FEW);
     near.extend(tags.iter().find(is_picked));
     near

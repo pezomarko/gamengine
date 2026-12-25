@@ -78,6 +78,8 @@ pub(crate) struct HudView<'a> {
     pub tags: &'a [Tag],
     /// The body whose plate stands at the top (`TargetSeen::id`).
     pub picked: Option<u32>,
+    /// Where the own body stands (the eye where there is none).
+    pub stand: Vec3,
     /// The numbers floating over the bodies (LOOK.md 13.8).
     pub pops: &'a [crate::fx::Pop],
     /// The frame is seen from the own eyes: the own numbers have no head to float over
@@ -204,7 +206,13 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         }
         None => Vec::new(),
     };
-    hud_tags(ui, vp, (view.tags, view.picked), &marks, &still.all);
+    hud_tags(
+        ui,
+        vp,
+        (view.tags, view.picked, view.stand),
+        &marks,
+        &still.all,
+    );
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
         hud_goal(ui, goal, way);
     }

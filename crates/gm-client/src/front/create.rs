@@ -83,7 +83,7 @@ impl Front {
         }
         if let Some(what) = asked {
             // Asked again, the card is as it was.
-            self.about = Some(what).filter(|_| self.about != asked);
+            self.about = (self.about != asked).then_some(what);
         }
         // Back to the characters; an account with none has nowhere to go back to but out.
         let (back_id, back) = if empty {

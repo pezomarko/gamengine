@@ -2464,7 +2464,7 @@ quit = "Quit"
 not_yet = "Not in the world yet"
 # the same character in a second window (front/roster.rs): what the card, the line under the faces and the button say
 playing = "In the game now, in another window."
-elsewhere = "Another window or device is playing {name}. Close the game there, or play here instead."
+elsewhere = "It is played in another window now. Close it there, or play here instead."
 play_here = "Play here instead"
 taking_over = "The other window is letting go..."
 played = "Played {time}"

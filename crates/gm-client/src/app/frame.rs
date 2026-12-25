@@ -911,6 +911,11 @@ impl App {
             HudView {
                 tags: if mapped { &[] } else { &tags },
                 picked: self.scene.target_view.map(|t| t.id),
+                stand: self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(camera, |c| c.mover.mv.origin),
                 pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,

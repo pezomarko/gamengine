@@ -663,11 +663,19 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
     run.settle();
     assert!(run.says("Last seen in the Arena."), "{:?}", run.said());
 
-    // Play pressed while the zone just left is still saving: that is what is said.
+    // Play pressed before the list has come, while the zone just left is still saving: that
+    // is what is said.
+    let mut away = character(5, "Aldric", Some("arena"));
+    away.location = LocationSummary::Zone("arena".into());
+    run.hub.slow.set(true);
     run.front.back_to_characters("");
-    run.front.wait = None;
-    run.hub.answer(refused(HubError::Busy));
+    run.frame(&UiInput::default());
     run.click("#roster.play");
+    run.hub.answer(Ok(PlayerResponse::Characters(vec![away])));
+    run.frame(&UiInput::default());
+    run.frame(&UiInput::default());
+    run.hub.answer(refused(HubError::Busy));
+    run.frame(&UiInput::default());
     run.frame(&UiInput::default());
     assert!(
         run.says("Your character is still leaving its last place..."),
@@ -680,8 +688,7 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
 /// button plays it here instead, and what is said is true at every moment.
 #[test]
 fn a_character_played_in_another_window_is_taken_over_and_never_said_to_be_leaving() {
-    let elsewhere =
-        "Another window or device is playing Aldric. Close the game there, or play here instead.";
+    let elsewhere = "It is played in another window now. Close it there, or play here instead.";
     let mut away = character(5, "Aldric", Some("town"));
     away.location = LocationSummary::Zone("town".into());
     let mut run = Run::logged_in(
@@ -694,7 +701,7 @@ fn a_character_played_in_another_window_is_taken_over_and_never_said_to_be_leavi
     );
     run.settle();
     assert!(
-        run.says("In the game now, in another window."),
+        run.reads("In the game now, in another window."),
         "{:?}",
         run.said()
     );
@@ -712,9 +719,8 @@ fn a_character_played_in_another_window_is_taken_over_and_never_said_to_be_leavi
         if !actions.is_empty() {
             break;
         }
-        assert!(
-            !run.says("Your character is still leaving its last place. Try again in a moment.")
-        );
+        assert!(!run.reads("still leaving"), "{:?}", run.said());
+        assert!(run.says("The other window is letting go..."), "{:?}", run.said());
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert!(

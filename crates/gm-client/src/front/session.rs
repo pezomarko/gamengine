@@ -188,6 +188,7 @@ impl Front {
         self.retry = None;
         // (Sent away because another window plays it now: nobody is saving, it is played.)
         self.left = why != w(W::SaidKickedTakenText);
+        self.taking_over = false;
         if self.account.is_some() {
             self.screen = Screen::Characters;
             // Where the character is and how long it played have changed, once the zone
@@ -256,7 +257,9 @@ impl Front {
             _ => false,
         };
         if again && let Some((_, step, req, left)) = retry {
-            if step == Step::Enter && self.left {
+            if step == Step::Enter && self.taking_over {
+                self.busy = w(W::UiCharactersTakingOver);
+            } else if step == Step::Enter && self.left {
                 self.busy = w(W::UiLoginLeaving);
             }
             self.again_later(step, req, left - 1);
@@ -299,7 +302,7 @@ impl Front {
             (Step::PlayHere, Ok(PlayerResponse::Ok)) => {
                 // Its zone was told: from here it is a character that is just leaving one.
                 self.elsewhere = None;
-                self.left = true;
+                (self.left, self.taking_over) = (true, true);
                 if let Some(id) = self.characters.get(self.picked).map(|c| c.id) {
                     self.enter(id, String::new());
                     self.busy = w(W::UiCharactersTakingOver);
@@ -309,11 +312,12 @@ impl Front {
             (Step::Enter, Err(RpcError::Refused(HubError::Busy))) if self.auto.is_none() => {
                 // Nobody lets go of it: somebody plays it.
                 self.elsewhere = self.characters.get(self.picked).map(|c| c.id);
-                self.left = false;
+                (self.left, self.taking_over) = (false, false);
                 self.screen = Screen::Characters;
                 Action::None
             }
             (Step::Enter, Ok(PlayerResponse::Ticket(ticket))) => {
+                self.taking_over = false;
                 self.entering = ticket.zone.clone();
                 self.screen = Screen::Entering;
                 self.prefer = self

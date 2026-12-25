@@ -582,7 +582,10 @@ The HUD as before, and:
   world, and the menu says so. A replay and an offline walk have the menu too: it is where
   Quit and the settings are. **Under fingers** its rows are 40 dots high in two columns, the
   game's windows and Travel at the right, the rest at the left (they were 21 dots high, 4
-  apart: 3.8 mm on a Galaxy S23). The rows are words on the left of a button and its key on
+  apart: 3.8 mm on a Galaxy S23), and one row more, *Say something* (`menu.chat`, 2026-12-25): it
+  opens the chat line, which a keyboard opens with Enter; beside the line stand *Send* and
+  *Close* (`chat.send`, `chat.close`), a phone's keyboard having no Escape. In a browser's offline
+  walk the menu has *Back to the title* (`menu.title`, WEB.md 3.9). The rows are words on the left of a button and its key on
   the right; the equipment and the character's page are `O` and `K` until "my character"
   is one window (they were rows of the menu until 2026-12-24).
 - **Travel**, and `E` at a signpost or a door: 4.7.
