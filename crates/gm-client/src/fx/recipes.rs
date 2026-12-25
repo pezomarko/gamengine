@@ -85,6 +85,20 @@ pub enum Pass<'a> {
     Posed(Option<&'a [Vec3]>),
 }
 
+/// Where the area a body casts will land (`fx::aim`): not told, where the body's feet
+/// stand in; nowhere now, where nothing is drawn at the aim; or a place.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Lands {
+    #[default]
+    Untold,
+    Nowhere,
+    At(Vec3),
+}
+
+/// How fast an ember falls behind a bolt: half of 120 units a second squared
+/// (SORCERESS-KIT.md 0.6).
+const EMBER_FALL: f32 = 60.0;
+
 /// The palms at rest in the body's frame (forward, left, up from the feet), where no pose
 /// is drawn: the strike's (SORCERESS-KIT.md 0.3, as built).
 const PALM_REST: [f32; 3] = [18.6, 3.6, 46.7];
@@ -97,13 +111,16 @@ struct Look {
 }
 
 /// What the client knows of an ability of the zone's pack: its row's own recipe, the verb
-/// of its first step, the kind of its first damage, and its bolt's size.
+/// of its first step, the kind of its first damage, its bolt's size, and the area its cast
+/// makes (a cone's length and whole angle, a disc's radius; `fx::aim::shape_of`), which a
+/// bolt makes where it bursts.
 #[derive(Clone, Copy, Debug)]
 struct Known {
     recipe: Option<u16>,
     verb: u8,
     damage: Option<DamageType>,
     radius: f32,
+    area: Option<(f32, f32, f32)>,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -128,6 +145,10 @@ pub struct Place {
     pub at: Vec3,
     pub vel: Vec3,
     pub flown: f32,
+    /// Where the area the body casts will land (`Anchor::Aim`).
+    pub lands: Lands,
+    /// The facing of the surface a thing met there (a mark lies on it); none: the floor's.
+    pub normal: Vec3,
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -285,11 +306,17 @@ impl Book {
                             })
                         }),
                         radius: bolt.map_or(0.0, |p| p.radius),
+                        area: super::aim::area_of(&d.ability).map(super::aim::shape_of),
                     }
                 })
                 .collect();
         }
         book
+    }
+
+    /// The area the ability's cast makes: a cone's length and whole angle, a disc's radius.
+    pub fn area(&self, of: Of) -> Option<(f32, f32, f32)> {
+        self.known(of).and_then(|k| k.area)
     }
 
     /// The own kit, by the pack's ids of its slots; cheap when it has not changed.
@@ -430,7 +457,7 @@ impl Book {
         };
         for d in &look.layers {
             let l = &d.layer;
-            if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
+            if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(..)) {
                 continue;
             }
             // (A release is made at a place or by a body: each draws the layers it has.)
@@ -467,6 +494,11 @@ impl Book {
                 (Anchor::Over, ..) => place.feet + Vec3::Z * OVER_UP,
                 (Anchor::Eye, ..) => place.feet + Vec3::Z * EYE_UP,
                 (Anchor::Spawn, ..) => framed(Vec3::from(SPAWN_OFF) + Vec3::Z * EYE_UP),
+                (Anchor::Aim, ..) => match place.lands {
+                    Lands::At(at) => at,
+                    Lands::Untold => place.feet,
+                    Lands::Nowhere => continue,
+                },
                 _ => place.at,
             };
             let anchor = if l.off != [0.0; 3] {
@@ -486,8 +518,19 @@ impl Book {
             };
             let value = |term: &Term| term.at(row, t, own);
             let half = row.arc_deg * 0.5;
+            // The arc's two ends: the row's own or so many degrees, about the facing; all
+            // round, from the bearing that points back at the body when it is swept.
             let angles = || match (l.arc, &l.sweep) {
-                (Arc::Round, _) => (0.0, 360.0),
+                (Arc::Round, None) => (0.0, 360.0),
+                (Arc::Round, Some(sweep)) => {
+                    let back = (place.feet - centre).truncate();
+                    let from = if back.length_squared() > 1.0 {
+                        back.y.atan2(back.x).to_degrees()
+                    } else {
+                        place.yaw + 180.0
+                    };
+                    (from, from + 360.0 * value(sweep))
+                }
                 (Arc::Row, None) => (place.yaw - half, place.yaw + half),
                 (Arc::Row, Some(sweep)) if l.leftward => (
                     place.yaw + half - row.arc_deg * value(sweep),
@@ -497,16 +540,49 @@ impl Book {
                     place.yaw - half,
                     place.yaw - half + row.arc_deg * value(sweep),
                 ),
+                (Arc::Deg(deg), sweep) => {
+                    let share = sweep.as_ref().map_or(1.0, &value);
+                    match l.leftward {
+                        true => (place.yaw + deg * 0.5 - deg * share, place.yaw + deg * 0.5),
+                        false => (place.yaw - deg * 0.5, place.yaw - deg * 0.5 + deg * share),
+                    }
+                }
             };
             // Where a copy stands, and which way is out from the anchor there: the copies
-            // go round the anchor in the plane facing the eye, or on the floor.
+            // go round the anchor in the plane facing the eye, or on the floor (over an
+            // arc about the facing, when the layer says one); behind a bolt, at its past
+            // places or along its way; risen and flung as the layer says.
             let tau = std::f32::consts::TAU;
-            let alone = l.n <= 1 && l.out.is_constant() && value(&l.out) == 0.0;
-            let copy = |k: u8| -> (Vec3, Vec3) {
+            let moved = l.rise.is_some() || l.fling.is_some() || l.back > 0.0 || l.behind > 0.0;
+            let alone = l.n <= 1 && l.out.is_constant() && value(&l.out) == 0.0 && !moved;
+            let way = place.vel.normalize_or_zero();
+            let copy = |k: u8| -> Option<(Vec3, Vec3)> {
                 if alone {
-                    return (centre, Vec3::Z);
+                    return Some((centre, Vec3::Z));
                 }
-                let a = k as f32 * tau / l.n as f32 + l.turn + l.spin * tau * t;
+                if l.back > 0.0 {
+                    let ago = (k + 1) as f32 * l.back;
+                    let behind = place.vel * ago;
+                    let fallen = Vec3::Z * (EMBER_FALL * ago * ago);
+                    return (behind.length() <= place.flown)
+                        .then(|| (centre - behind - fallen, Vec3::Z));
+                }
+                if l.behind > 0.0 {
+                    let behind = (k + 1) as f32 * l.behind;
+                    return (behind <= place.flown).then(|| (centre - way * behind, -way));
+                }
+                let spread = match l.arc {
+                    Arc::Round => None,
+                    Arc::Row => Some(row.arc_deg),
+                    Arc::Deg(deg) => Some(deg),
+                };
+                let a = match spread.filter(|_| l.floor) {
+                    Some(deg) if l.n > 1 => {
+                        (k as f32 / (l.n - 1) as f32 - 0.5) * deg.to_radians() + l.turn
+                    }
+                    Some(_) => l.turn,
+                    None => k as f32 * tau / l.n as f32 + l.turn + l.spin * tau * t,
+                };
                 let dir = if l.floor {
                     fwd * a.cos() + left * a.sin()
                 } else {
@@ -514,7 +590,25 @@ impl Book {
                     let right = to.cross(Vec3::Z).normalize_or(Vec3::Y);
                     right * a.cos() + right.cross(to) * a.sin()
                 };
-                (centre + dir * value(&l.out), dir)
+                let mut at = centre + dir * value(&l.out);
+                if let Some(rise) = &l.rise {
+                    // (Each copy of a loop a share of the loop after the one before.)
+                    let later = if rise.rate > 0.0 {
+                        k as f32 / (l.n as f32 * rise.rate)
+                    } else {
+                        0.0
+                    };
+                    at += Vec3::Z * rise.at(row, t + later, own);
+                }
+                if let Some([out, up, fall]) = l.fling {
+                    at += dir * (out * t) + Vec3::Z * (up * t - 0.5 * fall * t * t);
+                }
+                Some((at, dir))
+            };
+            // A copy at a bolt's past place is thinner with its age.
+            let aged = |k: u8| match l.back > 0.0 {
+                true => 1.0 - (k + 1) as f32 / (l.n + 1) as f32,
+                false => 1.0,
             };
             // A layer's strength along a swept arc: its taper, from the tail to the lead.
             let tapered = |u: f32| {
@@ -524,6 +618,28 @@ impl Book {
                     None => whole,
                 };
                 (ink(0, k), ink(1, k))
+            };
+            // A standing strip's pieces along `len` units of edge: whole, in dashes (each
+            // piece in the middle of its share), or as teeth; `(from, to, tooth)` as
+            // shares of the edge.
+            let pieces = |len: f32| -> Vec<(f32, f32, bool)> {
+                if let Some([on, off]) = l.dash {
+                    let n = (len / (on + off)).round().max(1.0);
+                    let (share, gap) = (on / (on + off) / n, off / (on + off) / n * 0.5);
+                    (0..n as usize)
+                        .map(|k| {
+                            let from = k as f32 / n + gap;
+                            (from, from + share, false)
+                        })
+                        .collect()
+                } else if l.teeth > 0.0 {
+                    let n = (len / l.teeth).round().max(1.0);
+                    (0..n as usize)
+                        .map(|k| (k as f32 / n, (k + 1) as f32 / n, true))
+                        .collect()
+                } else {
+                    vec![(0.0, 1.0, false)]
+                }
             };
             match l.shape {
                 Shape::Sector => {
@@ -541,6 +657,24 @@ impl Book {
                             mesh.sector(centre, angles(), (r0, r), ink(0, whole), ink(1, whole))
                         }
                         Some(_) => mesh.sector_with(centre, angles(), (r0, r), tapered),
+                    }
+                }
+                Shape::Band if l.dash.is_some() || l.teeth > 0.0 => {
+                    let (r, (a0, a1)) = (value(&l.r), angles());
+                    let z = (value(&l.z[0]), value(&l.z[1]));
+                    let on = |u: f32, z: f32| {
+                        let (sin, cos) = (a0 + (a1 - a0) * u).to_radians().sin_cos();
+                        centre + Vec3::new(cos * r, sin * r, z)
+                    };
+                    let (foot, top) = (ink(0, whole), ink(1, whole));
+                    for (u0, u1, tooth) in pieces(r * (a1 - a0).to_radians()) {
+                        if tooth {
+                            let tip = on((u0 + u1) * 0.5, z.1);
+                            mesh.tri((on(u0, z.0), foot), (on(u1, z.0), foot), (tip, top));
+                        } else {
+                            let piece = (a0 + (a1 - a0) * u0, a0 + (a1 - a0) * u1);
+                            mesh.band_along(centre, piece, r, l.step, |_| z, |_| (foot, top));
+                        }
                     }
                 }
                 Shape::Band => {
@@ -577,27 +711,62 @@ impl Book {
                     }
                 }
                 Shape::Edges => {
-                    let (len, width, colour) = (value(&l.r), value(&l.width), ink(0, whole));
-                    for a in [place.yaw - half, place.yaw + half] {
+                    let len = value(&l.r);
+                    // The two straight sides; of a swept arc, its leading side alone.
+                    let (a0, a1) = angles();
+                    let sides = match (&l.sweep, l.leftward) {
+                        (None, _) => [Some(a0), Some(a1)],
+                        (Some(_), true) => [Some(a0), None],
+                        (Some(_), false) => [None, Some(a1)],
+                    };
+                    for a in sides.into_iter().flatten() {
                         let (sin, cos) = a.to_radians().sin_cos();
-                        mesh.line(
-                            centre,
-                            at + Vec3::new(cos * len, sin * len, l.lift[1]),
-                            width,
-                            colour,
-                        );
+                        if !l.standing {
+                            mesh.line(
+                                centre,
+                                at + Vec3::new(cos * len, sin * len, l.lift[1]),
+                                value(&l.width),
+                                ink(0, whole),
+                            );
+                            continue;
+                        }
+                        let z = (value(&l.z[0]), value(&l.z[1]));
+                        let on =
+                            |u: f32, z: f32| centre + Vec3::new(cos * len * u, sin * len * u, z);
+                        let (foot, top) = (ink(0, whole), ink(1, whole));
+                        for (u0, u1, tooth) in pieces(len) {
+                            if tooth {
+                                let tip = on((u0 + u1) * 0.5, z.1);
+                                mesh.tri((on(u0, z.0), foot), (on(u1, z.0), foot), (tip, top));
+                            } else {
+                                mesh.quad(
+                                    (on(u0, z.0), foot),
+                                    (on(u1, z.0), foot),
+                                    (on(u1, z.1), top),
+                                    (on(u0, z.1), top),
+                                );
+                            }
+                        }
                     }
                 }
-                Shape::Wall => mesh.wall(
-                    centre,
-                    value(&l.r),
-                    value(&l.height),
-                    ink(0, whole),
-                    ink(1, whole),
-                ),
+                Shape::Wall => {
+                    let foot = match &l.rise {
+                        Some(rise) => centre + Vec3::Z * value(rise),
+                        None => centre,
+                    };
+                    mesh.wall(
+                        foot,
+                        value(&l.r),
+                        value(&l.height),
+                        ink(0, whole),
+                        ink(1, whole),
+                    )
+                }
                 Shape::Glint => {
                     for k in 0..l.n {
-                        mesh.glint(copy(k).0, value(&l.r), eye, ink(0, whole));
+                        if let Some((at, _)) = copy(k) {
+                            mesh.glint(at, value(&l.r), eye, ink(0, whole * aged(k)));
+                        }
                     }
                 }
                 Shape::Trail => {
@@ -631,13 +800,19 @@ impl Book {
                 Shape::Tongue => {
                     let (half, lean) = (value(&l.half), l.lean.to_radians());
                     for k in 0..l.n {
-                        let (base, out) = copy(k);
+                        let Some((base, out)) = copy(k) else {
+                            continue;
+                        };
                         let mut height = value(&l.height);
                         if l.height.flicker {
                             height *= Term::flickers(t, k);
                         }
+                        // Upright, leaning out from its anchor; behind a bolt, lying back
+                        // along its way.
                         let up = if alone {
                             Vec3::Z
+                        } else if l.behind > 0.0 {
+                            out
                         } else {
                             Vec3::Z * lean.cos() + out * lean.sin()
                         };
@@ -670,6 +845,7 @@ impl Book {
                         mesh.streak(point(k), point(k + 1), half, eye, tail_ink, head_ink);
                     }
                 }
+                Shape::Disc => mesh.disc(centre, place.normal, value(&l.r), ink(0, whole)),
             }
         }
     }
@@ -1448,5 +1624,340 @@ pub(crate) mod tests {
         assert_eq!(fx.posing(), [4]);
         fx.posed(4, Some(&elsewhere), EYE, &mut later);
         assert_eq!(middles(&later.verts), [points[2]], "where it was made");
+    }
+
+    /// A beat's layers drawn for a place of the test's own.
+    fn drawn_at(book: &Book, look: u16, place: &Place, t: f32, own: f32) -> Vec<FxVertex> {
+        let ctx = Ctx {
+            side: Side::Foe,
+            harmful: true,
+            damage: Some(DamageType::Fire),
+        };
+        let mut mesh = FxMesh::default();
+        book.draw(
+            look,
+            place,
+            &ROW,
+            t,
+            own,
+            &ctx,
+            EYE,
+            Pass::Unposed,
+            &mut mesh,
+        );
+        mesh.verts
+    }
+
+    /// The bearing of `p` from `from`, in degrees from `zero`, 0 to 360.
+    fn bearing(p: Vec3, from: Vec3, zero: f32) -> f32 {
+        let d = (p - from).truncate();
+        (d.y.atan2(d.x).to_degrees() - zero).rem_euclid(360.0)
+    }
+
+    /// FEEL.md 1.1, LOOK.md 13.15: a telegraph is the row's own shape and reach on the
+    /// floor where it will land. A cone is the row's sector about the facing, its front a
+    /// ring at the share of the reach the cast has run; a disc lies at the aim (at the
+    /// feet when no aim is told, nowhere when the aim is nowhere); a rim stands whole, in
+    /// dashes or in teeth, and a cone's sides stand with it; a disc is swept from the
+    /// bearing that points back at the body, its hand the sweep's leading edge.
+    #[test]
+    fn a_telegraph_is_the_row_s_shape_where_it_will_land() {
+        let feet = place().feet;
+        let one = |layer: &[(&str, &str)]| book_of("cast", None, &[layer]);
+        let (book, look) = one(&[
+            ("shape", "sector"),
+            ("at", "feet"),
+            ("lift", "0.6"),
+            ("arc", "row"),
+            ("r", "reach"),
+            ("ink", "fire"),
+        ]);
+        let cone = drawn(&book, look, 0.0, 0.4, Pass::Unposed);
+        let far = |v: &[FxVertex], from: Vec3| {
+            let d = v.iter().map(|v| (at(v) - from).truncate().length());
+            d.fold(0.0, f32::max)
+        };
+        assert!((far(&cone, feet) - ROW.reach).abs() < 1e-3);
+        for p in cone.iter().map(at) {
+            let off = bearing(p, feet, 90.0 - 45.0);
+            let apex = (p - feet).truncate().length() < 1e-3;
+            assert!(apex || off <= 90.01 || off >= 359.99, "{p:?}");
+            assert!((p.z - 0.6).abs() < 1e-4);
+        }
+        let (book, look) = one(&[
+            ("shape", "sector"),
+            ("at", "feet"),
+            ("arc", "row"),
+            ("r", "0 -> reach"),
+            ("width", "4"),
+            ("ink", "fire.C"),
+        ]);
+        let front = drawn(&book, look, 0.2, 0.4, Pass::Unposed);
+        for p in front.iter().map(at) {
+            let r = (p - feet).truncate().length();
+            assert!((r - 32.0).abs() < 1e-3 || (r - 36.0).abs() < 1e-3, "{r}");
+        }
+        // A disc at the aim, in segments of 15 degrees.
+        let (book, look) = one(&[
+            ("shape", "sector"),
+            ("at", "aim"),
+            ("arc", "round"),
+            ("r", "radius"),
+            ("step", "15"),
+            ("ink", "fire"),
+        ]);
+        let aim = Vec3::new(300.0, 80.0, 4.0);
+        let there = Place {
+            lands: Lands::At(aim),
+            ..place()
+        };
+        let disc = drawn_at(&book, look, &there, 0.0, 0.4);
+        assert_eq!(disc.len(), 24 * 6);
+        assert!((far(&disc, aim) - ROW.radius).abs() < 1e-3);
+        assert!(disc.iter().all(|v| v.pos[2] == aim.z));
+        let untold = drawn_at(&book, look, &place(), 0.0, 0.4);
+        assert!(
+            (far(&untold, feet) - ROW.radius).abs() < 1e-3,
+            "at the feet"
+        );
+        let nowhere = Place {
+            lands: Lands::Nowhere,
+            ..place()
+        };
+        assert!(drawn_at(&book, look, &nowhere, 0.0, 0.4).is_empty());
+        // Its rim: 603 units of edge. In teeth 16 wide: 38, each a triangle with its apex 8
+        // up. In dashes of 40 with 24 between: nine, each 25 degrees in four segments.
+        let rim = |name: &'static str, value: &'static str| {
+            let (book, look) = one(&[
+                ("shape", "band"),
+                ("at", "aim"),
+                ("arc", "round"),
+                ("r", "radius"),
+                ("z", "0 | 8"),
+                ("ink", "fire.E | fire.C"),
+                (name, value),
+            ]);
+            drawn_at(&book, look, &there, 0.0, 0.4)
+        };
+        let teeth = rim("teeth", "16");
+        assert_eq!(teeth.len(), 38 * 3);
+        for tooth in teeth.chunks(3) {
+            let (a, b, tip) = (at(&tooth[0]), at(&tooth[1]), at(&tooth[2]));
+            assert!(a.z == aim.z && b.z == aim.z && (tip.z - aim.z - 8.0).abs() < 1e-4);
+            assert!(
+                ((a - b).length() - 15.86).abs() < 0.05,
+                "{}",
+                (a - b).length()
+            );
+        }
+        let dashes = rim("dash", "40 | 24");
+        assert_eq!(dashes.len(), 9 * 4 * 6);
+        // A cone's sides stand with its rim: a quad each, or teeth (72 units: five each).
+        let sides = |teeth: Option<&'static str>| {
+            let mut layer = vec![
+                ("shape", "edges"),
+                ("at", "feet"),
+                ("r", "reach"),
+                ("z", "0 | 8"),
+                ("ink", "fire.E | fire.C"),
+            ];
+            layer.extend(teeth.map(|t| ("teeth", t)));
+            let (book, look) = one(&layer);
+            drawn(&book, look, 0.0, 0.4, Pass::Unposed)
+        };
+        let whole = sides(None);
+        assert_eq!(whole.len(), 2 * 6);
+        for p in whole.iter().map(at) {
+            let off = bearing(p, feet, 45.0);
+            let apex = (p - feet).truncate().length() < 1e-3;
+            assert!(apex || off < 0.01 || (off - 90.0).abs() < 0.01, "{off}");
+            assert!(p.z == 0.0 || p.z == 8.0);
+        }
+        assert_eq!(sides(Some("16")).len(), 2 * 5 * 3);
+        // Swept: a quarter of the cast, a quarter of the disc from the bearing back at
+        // the body; the hand is the one line at the sweep's lead.
+        let back = bearing(feet, aim, 0.0);
+        let (book, look) = one(&[
+            ("shape", "sector"),
+            ("at", "aim"),
+            ("arc", "round"),
+            ("sweep", "0 -> 1"),
+            ("r", "radius"),
+            ("ink", "fire"),
+        ]);
+        let swept = drawn_at(&book, look, &there, 0.1, 0.4);
+        assert!(!swept.is_empty());
+        for p in swept.iter().map(at) {
+            let centre = (p - aim).truncate().length() < 1e-3;
+            let turned = bearing(p, aim, back);
+            assert!(centre || turned <= 90.01 || turned >= 359.99, "{turned}");
+        }
+        let (book, look) = one(&[
+            ("shape", "edges"),
+            ("at", "aim"),
+            ("arc", "round"),
+            ("sweep", "0 -> 1"),
+            ("r", "radius"),
+            ("width", "3"),
+            ("ink", "fire.C"),
+        ]);
+        let hand = drawn_at(&book, look, &there, 0.1, 0.4);
+        assert_eq!(hand.len(), 6, "one line");
+        let tip = hand.iter().map(at).fold(aim, |far, p| {
+            match (p - aim).length() > (far - aim).length() {
+                true => p,
+                false => far,
+            }
+        });
+        assert!(
+            (bearing(tip, aim, back) - 90.0).abs() < 1.5,
+            "at the sweep's lead"
+        );
+        // An arc of its own, in degrees about the facing: a guard's band.
+        let (book, look) = book_of(
+            "open",
+            None,
+            &[&[
+                ("shape", "band"),
+                ("at", "feet"),
+                ("arc", "90"),
+                ("r", "26"),
+                ("z", "30 | 44"),
+                ("ink", "fire"),
+            ]],
+        );
+        let band = drawn(&book, look, 0.0, 0.0, Pass::Unposed);
+        assert!(!band.is_empty());
+        for p in band.iter().map(at) {
+            let off = bearing(p, feet, 45.0);
+            assert!(off <= 90.01 || off >= 359.99, "{off}");
+            assert!(((p - feet).truncate().length() - 26.0).abs() < 1e-3);
+        }
+    }
+
+    /// LOOK.md 13.15: copies move by themselves, in closed form (nothing is kept): they
+    /// rise (a loop's copies a share of the loop apart), are flung out and up and fall,
+    /// stand at a bolt's past places (fallen, thinner with age, none further back than it
+    /// has flown) and lie back along its way; copies on the floor may be laid over an arc
+    /// about the facing.
+    #[test]
+    fn copies_rise_are_flung_and_trail_a_bolt() {
+        let middles = |v: &[FxVertex]| -> Vec<Vec3> { v.chunks(12).map(|g| at(&g[0])).collect() };
+        let chest = place().feet + Vec3::Z * 32.0;
+        let (book, look) = book_of(
+            "cast",
+            None,
+            &[&[
+                ("shape", "glint"),
+                ("at", "chest"),
+                ("n", "2"),
+                ("rise", "0 -> 12 loop 2"),
+                ("r", "1"),
+                ("ink", "fire"),
+            ]],
+        );
+        let risen = middles(&drawn(&book, look, 0.1, 0.4, Pass::Unposed));
+        for (p, up) in risen.iter().zip([2.4, 8.4]) {
+            assert!((*p - chest - Vec3::Z * up).length() < 1e-3, "{p:?}");
+        }
+        let (book, look) = book_of(
+            "hit",
+            Some("0.4"),
+            &[&[
+                ("shape", "glint"),
+                ("at", "hit"),
+                ("n", "3"),
+                ("round", "floor"),
+                ("fling", "60 | 80 | 120"),
+                ("r", "1.5"),
+                ("ink", "fire"),
+            ]],
+        );
+        let hit = place().at;
+        let flung = middles(&drawn(&book, look, 0.2, 0.4, Pass::Unposed));
+        assert_eq!(flung.len(), 3);
+        for p in &flung {
+            let d = *p - hit;
+            assert!((d.truncate().length() - 12.0).abs() < 1e-3, "{d:?}");
+            assert!((d.z - 13.6).abs() < 1e-3, "{d:?}");
+        }
+        // Behind a bolt that has flown 120 units at 1,000 a second.
+        let bolt = Place {
+            at: Vec3::new(500.0, 0.0, 40.0),
+            vel: Vec3::X * 1000.0,
+            flown: 120.0,
+            ..Place::default()
+        };
+        let (book, look) = book_of(
+            "travel",
+            None,
+            &[&[
+                ("shape", "glint"),
+                ("at", "bolt"),
+                ("n", "3"),
+                ("back", "0.05"),
+                ("r", "1.5"),
+                ("ink", "fire"),
+            ]],
+        );
+        let embers = drawn_at(&book, look, &bolt, 0.3, 0.0);
+        assert_eq!(
+            embers.len(),
+            2 * 12,
+            "the third is further back than it has flown"
+        );
+        for (k, p) in middles(&embers).iter().enumerate() {
+            let ago = (k + 1) as f32 * 0.05;
+            let want = bolt.at - Vec3::X * (1000.0 * ago) - Vec3::Z * (60.0 * ago * ago);
+            assert!((*p - want).length() < 1e-3, "{p:?}");
+            let alpha = embers[k * 12].color[3];
+            assert!(
+                (alpha - (1.0 - (k + 1) as f32 / 4.0)).abs() < 1e-5,
+                "{alpha}"
+            );
+        }
+        let (book, look) = book_of(
+            "travel",
+            None,
+            &[&[
+                ("shape", "tongue"),
+                ("at", "bolt"),
+                ("n", "4"),
+                ("behind", "9"),
+                ("height", "8"),
+                ("half", "2"),
+                ("ink", "fire.C | fire"),
+            ]],
+        );
+        let lying = drawn_at(&book, look, &bolt, 0.3, 0.0);
+        assert_eq!(lying.len(), 4 * 3);
+        for (k, tongue) in lying.chunks(3).enumerate() {
+            let base = (at(&tongue[0]) + at(&tongue[1])) * 0.5;
+            let behind = (k + 1) as f32 * 9.0;
+            assert!((base - (bolt.at - Vec3::X * behind)).length() < 1e-3);
+            assert!((at(&tongue[2]) - (bolt.at - Vec3::X * (behind + 8.0))).length() < 1e-3);
+        }
+        // A fan on the floor: five over 48 degrees about the facing (+Y), 60 out.
+        let (book, look) = book_of(
+            "release",
+            Some("0.35"),
+            &[&[
+                ("shape", "glint"),
+                ("at", "feet"),
+                ("n", "5"),
+                ("round", "floor"),
+                ("arc", "48"),
+                ("out", "60"),
+                ("r", "2"),
+                ("ink", "fire"),
+            ]],
+        );
+        let fan = middles(&drawn(&book, look, 0.0, 0.35, Pass::Unposed));
+        assert_eq!(fan.len(), 5);
+        for (k, p) in fan.iter().enumerate() {
+            let off = bearing(*p, place().feet, 90.0 - 24.0);
+            assert!((off - k as f32 * 12.0).abs() < 0.01, "{off}");
+            assert!(((*p - place().feet).length() - 60.0).abs() < 1e-3);
+        }
     }
 }

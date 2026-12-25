@@ -150,7 +150,8 @@ impl Beat {
 /// The row's own numbers a term may scale by: a blow's reach, a bolt's or an area's
 /// radius, a bolt's speed, and the row's times in seconds (its wind-up, its active window,
 /// `sweep`, the least a blade is seen to pass in: the active window and no less than
-/// [`SWEEP_SECS`], and its cast).
+/// [`SWEEP_SECS`], and its cast). A cast has the numbers of the area it will make (a
+/// cone's length as its `reach`, a disc's `radius`): what its telegraph is drawn from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Unit {
@@ -207,18 +208,22 @@ impl Unit {
     pub fn of(self, beat: Beat) -> bool {
         match self {
             Unit::One => true,
-            Unit::Reach | Unit::Windup | Unit::Active | Unit::Sweep => {
+            Unit::Windup | Unit::Active | Unit::Sweep => {
                 matches!(beat, Beat::Windup | Beat::Strike | Beat::Recovery)
             }
+            Unit::Reach => Unit::Windup.of(beat) || matches!(beat, Beat::Cast | Beat::Release),
             Unit::Cast => matches!(beat, Beat::Cast | Beat::Cut),
-            Unit::Radius => matches!(beat.subject(), Subject::Bolt | Subject::Place),
+            Unit::Radius => {
+                matches!(beat.subject(), Subject::Bolt | Subject::Place) || beat == Beat::Cast
+            }
             Unit::Speed => beat.subject() == Subject::Bolt,
         }
     }
 }
 
 /// The row's own numbers, as the frame gives them for the thing a beat dresses; what the
-/// thing has none of is 0.
+/// thing has none of is 0. A cast's and its release's `reach` and `arc_deg` are its cone's
+/// (its length, and its whole angle), its `radius` its disc's.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Row {
     pub reach: f32,
@@ -675,10 +680,12 @@ pub enum Shape {
     Tongue,
     /// A ring facing the eye, of `n` streaks end to end; some may be left out.
     Ring,
+    /// A mark on the surface a thing met: dark in the middle, nothing at its rim.
+    Disc,
 }
 
 impl Shape {
-    pub const ALL: [Shape; 9] = [
+    pub const ALL: [Shape; 10] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -688,6 +695,7 @@ impl Shape {
         Shape::Rays,
         Shape::Tongue,
         Shape::Ring,
+        Shape::Disc,
     ];
 
     pub fn name(self) -> &'static str {
@@ -701,6 +709,7 @@ impl Shape {
             Shape::Rays => "rays",
             Shape::Tongue => "tongue",
             Shape::Ring => "ring",
+            Shape::Disc => "disc",
         }
     }
 
@@ -730,16 +739,30 @@ impl Shape {
                 ("step", false),
                 ("sweeps", false),
                 ("tip", false),
+                ("dash", false),
+                ("teeth", false),
             ],
-            Shape::Edges => &[("r", true), ("width", true)],
-            Shape::Wall => &[("r", true), ("height", true)],
+            Shape::Edges => &[
+                ("r", true),
+                ("width", false),
+                ("z", false),
+                ("arc", false),
+                ("sweep", false),
+                ("dash", false),
+                ("teeth", false),
+            ],
+            Shape::Wall => &[("r", true), ("height", true), ("rise", false)],
             Shape::Glint => &[
                 ("r", true),
                 ("n", false),
                 ("round", false),
+                ("arc", false),
                 ("out", false),
                 ("turn", false),
                 ("spin", false),
+                ("rise", false),
+                ("fling", false),
+                ("back", false),
             ],
             Shape::Trail => &[("length", true), ("half", true)],
             Shape::Rays => &[
@@ -757,10 +780,15 @@ impl Shape {
                 ("lean", false),
                 ("n", false),
                 ("round", false),
+                ("arc", false),
                 ("out", false),
                 ("turn", false),
                 ("spin", false),
+                ("rise", false),
+                ("fling", false),
+                ("behind", false),
             ],
+            Shape::Disc => &[("r", true)],
             Shape::Ring => &[
                 ("n", true),
                 ("r", true),
@@ -771,9 +799,14 @@ impl Shape {
         }
     }
 
-    /// Whether the shape is drawn about the row's own arc, which only a blow has.
-    pub fn needs_the_row_s_arc(self) -> bool {
+    /// Whether the shape is the straight sides of an arc: the row's own where it names none.
+    pub fn sides_of_an_arc(self) -> bool {
         self == Shape::Edges
+    }
+
+    /// Whether the shape may be laid in copies round its anchor.
+    pub fn in_copies(self) -> bool {
+        matches!(self, Shape::Glint | Shape::Tongue)
     }
 }
 
@@ -796,6 +829,9 @@ pub enum Anchor {
     PalmR,
     /// A point of the table (`[[point]]`): of what a hand holds, as the pose has it.
     Point(String),
+    /// Where the area a body casts will land, as far as a client can know it (the zone's
+    /// own aim, traced in the client's picture); the body's feet where it cannot.
+    Aim,
     /// A bolt's place now.
     Bolt,
     /// Where a bolt ended, or where an area lies.
@@ -811,7 +847,8 @@ pub const OVER_UP: f32 = 66.0;
 pub const SPAWN_OFF: [f32; 3] = [16.0, -4.0, -2.0];
 
 impl Anchor {
-    pub const NAMED: [Anchor; 10] = [
+    pub const NAMED: [Anchor; 11] = [
+        Anchor::Aim,
         Anchor::Feet,
         Anchor::Chest,
         Anchor::Over,
@@ -834,6 +871,7 @@ impl Anchor {
             Anchor::PalmL => "palm_l",
             Anchor::PalmR => "palm_r",
             Anchor::Point(key) => key,
+            Anchor::Aim => "aim",
             Anchor::Bolt => "bolt",
             Anchor::Impact => "impact",
             Anchor::Hit => "hit",
@@ -984,13 +1022,15 @@ pub const SIDES: [&str; 3] = ["own", "ally", "foe"];
 /// Every side.
 pub const EVERYBODY: u8 = 0b111;
 
-/// The arc a sector or a band is drawn over.
+/// The arc a sector or a band is drawn over, and copies on the floor are laid over.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Arc {
-    /// The row's own arc, about the body's facing.
+    /// The row's own arc, about the body's facing: a blow's, or the cone a cast will make.
     Row,
     /// All round.
     Round,
+    /// So many degrees, about the body's facing.
+    Deg(f32),
 }
 
 /// What a ring's inner edge is: the centre, a radius of its own, or the outer radius less
@@ -1066,6 +1106,25 @@ pub struct Layer {
     pub skip: u64,
     /// How far from its anchor it stands, in the body's frame: forward, left, up.
     pub off: [f32; 3],
+    /// A band or a standing side in pieces: so many units of it, then so many of none.
+    pub dash: Option<[f32; 2]>,
+    /// A band or a standing side as teeth: triangles so wide, from its foot to its top; 0:
+    /// none.
+    pub teeth: f32,
+    /// Whether the straight sides stand (`z`), where they would lie on the floor (`width`).
+    pub standing: bool,
+    /// How far a copy has risen over where it stands; with `loop`, each copy a share of
+    /// the loop after the one before.
+    pub rise: Option<Term>,
+    /// Copies thrown from where they stand: out and up, in units a second, and what pulls
+    /// them down, in units a second squared.
+    pub fling: Option<[f32; 3]>,
+    /// Copies at a bolt's past places: each so many seconds before the one before, fallen
+    /// as an ember falls and thinner with its age; 0: none.
+    pub back: f32,
+    /// Tongues lying back along a bolt's way, each so many units behind the one before; 0:
+    /// none.
+    pub behind: f32,
 }
 
 impl Layer {
@@ -1220,31 +1279,111 @@ impl Layer {
             }
         };
         let arc = match get("arc") {
+            // (The straight sides are the row's arc's where they name none.)
+            None if shape.sides_of_an_arc() => Arc::Row,
             None | Some("round") => Arc::Round,
             Some("row") => Arc::Row,
-            Some(other) => {
+            Some(other) => match other.parse::<f32>() {
+                Ok(deg) if deg > 0.0 && deg <= 360.0 => Arc::Deg(deg),
+                _ => {
+                    return Err(Problem::Value(
+                        "arc",
+                        other.to_string(),
+                        "`row` (the row's own arc), `round`, or degrees about the facing (over 0, \
+                         at most 360)",
+                    ));
+                }
+            },
+        };
+        let said = get("arc").unwrap_or_default().to_string();
+        if arc == Arc::Row && !Unit::Reach.of(beat) {
+            return Err(Problem::Value(
+                if get("arc").is_some() { "arc" } else { "shape" },
+                if get("arc").is_some() {
+                    "row"
+                } else {
+                    shape.name()
+                }
+                .to_string(),
+                "of this beat: only a blow and a cast have an arc of their own",
+            ));
+        }
+        if matches!(arc, Arc::Deg(_)) && at.subject() != Subject::Body {
+            return Err(Problem::Value(
+                "arc",
+                said,
+                "said of a layer on a body: the degrees are about its facing",
+            ));
+        }
+        if shape.in_copies() && get("arc").is_some() && get("round") != Some("floor") {
+            return Err(Problem::Value(
+                "arc",
+                said,
+                "said of copies laid on the floor (`round = \"floor\"`)",
+            ));
+        }
+        // (A swept arc all round begins at the bearing that points back at the body.)
+        let sweep = share("sweep")?;
+        if shape.sides_of_an_arc() && arc == Arc::Round && sweep.is_none() {
+            return Err(Problem::Value(
+                "arc",
+                "round".to_string(),
+                "an arc with sides: all round has none until it is swept (`sweep`)",
+            ));
+        }
+        let standing = shape.sides_of_an_arc() && get("z").is_some();
+        if shape.sides_of_an_arc() {
+            match (get("width"), get("z")) {
+                (None, None) => return Err(Problem::Missing("width")),
+                (Some(_), Some(_)) => return Err(Problem::Both("width", "z")),
+                _ => {}
+            }
+        }
+        let dash = match list("dash")[..] {
+            [] => None,
+            [on, off] => {
+                let (on, off) = (number("dash", on)?, number("dash", off)?);
+                if !(on > 0.0 && on <= MAX_UNITS) {
+                    return Err(Problem::Range(
+                        "dash",
+                        on,
+                        "over 0 and at most 4096 units of it",
+                    ));
+                }
+                if !(0.0..=MAX_UNITS).contains(&off) {
+                    return Err(Problem::Range("dash", off, "from 0 to 4096 units of none"));
+                }
+                Some([on, off])
+            }
+            _ => {
                 return Err(Problem::Value(
-                    "arc",
-                    other.to_string(),
-                    "`row` (the row's own arc) or `round`",
+                    "dash",
+                    list("dash").join(" | "),
+                    "two numbers: units of it, then units of none",
                 ));
             }
         };
-        let of_a_blow = Unit::Reach.of(beat);
-        if (arc == Arc::Row || shape.needs_the_row_s_arc()) && !of_a_blow {
+        let teeth = within("teeth", (1.0, 256.0), "from 1 to 256 units wide")?;
+        if dash.is_some() && teeth > 0.0 {
+            return Err(Problem::Both("dash", "teeth"));
+        }
+        if (dash.is_some() || teeth > 0.0) && shape.sides_of_an_arc() && !standing {
             return Err(Problem::Value(
-                if arc == Arc::Row { "arc" } else { "shape" },
-                if arc == Arc::Row { "row" } else { shape.name() }.to_string(),
-                "of this beat: only a blow has an arc of its own",
+                if dash.is_some() { "dash" } else { "teeth" },
+                get(if dash.is_some() { "dash" } else { "teeth" })
+                    .unwrap_or_default()
+                    .to_string(),
+                "said of sides that stand (`z`)",
             ));
         }
-        let sweep = share("sweep")?;
-        if sweep.is_some() && arc != Arc::Row {
-            return Err(Problem::Value(
-                "sweep",
-                get("sweep").unwrap_or_default().to_string(),
-                "said of the row's arc (`arc = \"row\"`)",
-            ));
+        for name in ["back", "behind"] {
+            if get(name).is_some() && at != Anchor::Bolt {
+                return Err(Problem::Value(
+                    name,
+                    get(name).unwrap_or_default().to_string(),
+                    "said of a layer on a bolt (`at = \"bolt\"`)",
+                ));
+            }
         }
         let inner = match (get("r0"), get("width")) {
             (Some(_), Some(_)) if shape == Shape::Sector => {
@@ -1423,6 +1562,49 @@ impl Layer {
                     ));
                 }
             },
+            dash,
+            teeth,
+            standing,
+            rise: match get("rise") {
+                None => None,
+                Some(_) => Some(ranged(
+                    "rise",
+                    0.0,
+                    (-MAX_UNITS, MAX_UNITS),
+                    "within 4096 units",
+                )?),
+            },
+            fling: match list("fling")[..] {
+                [] => None,
+                [out, up, fall] => {
+                    let f = [
+                        number("fling", out)?,
+                        number("fling", up)?,
+                        number("fling", fall)?,
+                    ];
+                    if let Some(v) = f[..2].iter().find(|v| v.abs() > MAX_UNITS) {
+                        return Err(Problem::Range("fling", *v, "within 4096 units a second"));
+                    }
+                    if !(0.0..=MAX_UNITS).contains(&f[2]) {
+                        return Err(Problem::Range(
+                            "fling",
+                            f[2],
+                            "from 0 to 4096 units a second squared (the fall)",
+                        ));
+                    }
+                    Some(f)
+                }
+                _ => {
+                    return Err(Problem::Value(
+                        "fling",
+                        list("fling").join(" | "),
+                        "three numbers: out and up in units a second, the fall in units a second \
+                         squared",
+                    ));
+                }
+            },
+            back: within("back", (0.001, 2.0), "over 0 and at most 2 seconds")?,
+            behind: within("behind", (0.5, 256.0), "from 0.5 to 256 units")?,
         })
     }
 }
@@ -1797,12 +1979,15 @@ mod tests {
         said(sector(&[("arc", "half")]), "arc `half` is not `row`");
         said(
             sector(&[("arc", "row")]),
-            "only a blow has an arc of its own",
+            "only a blow and a cast have an arc of their own",
         );
+        said(sector(&[("arc", "400")]), "arc `400` is not `row`");
         said(
-            sector(&[("arc", "round"), ("sweep", "0 -> 1 over 0.2")]),
-            "said of the row's arc",
+            sector(&[("arc", "90")]),
+            "said of a layer on a body: the degrees are about its facing",
         );
+        // (All round, an arc is swept from the bearing that points back at the body.)
+        assert!(sector(&[("arc", "round"), ("sweep", "0 -> 1 over 0.2")]).is_ok());
         said(
             sector(&[("arc", "round"), ("r0", "4"), ("width", "2")]),
             "`r0` and `width` cannot both be said",
@@ -1867,8 +2052,218 @@ mod tests {
         ];
         said(
             layer(&edges, Beat::Stands).map_err(|p| p.to_string()),
-            "only a blow has an arc of its own",
+            "only a blow and a cast have an arc of their own",
         );
+        // What a telegraph adds (LOOK.md 13.15): each field's refusal.
+        let cast = |shape: &'static str, more: &[(&'static str, &'static str)]| {
+            let mut f = vec![("shape", shape), ("at", "aim"), ("ink", "a")];
+            f.extend(more.iter().copied());
+            layer(&f, Beat::Cast).map_err(|p| p.to_string())
+        };
+        let band = [("arc", "row"), ("r", "reach"), ("z", "0 | 8")];
+        let more = |base: &[(&'static str, &'static str)],
+                    more: &[(&'static str, &'static str)]| {
+            let mut f = base.to_vec();
+            f.extend(more.iter().copied());
+            f
+        };
+        assert!(cast("band", &more(&band, &[("dash", "40 | 24")])).is_ok());
+        assert!(cast("band", &more(&band, &[("teeth", "16")])).is_ok());
+        said(
+            cast("band", &more(&band, &[("dash", "40")])),
+            "dash `40` is not two numbers",
+        );
+        said(
+            cast("band", &more(&band, &[("dash", "0 | 24")])),
+            "dash 0 is not over 0",
+        );
+        said(
+            cast("band", &more(&band, &[("teeth", "0.5")])),
+            "teeth 0.5 is not from 1 to 256 units wide",
+        );
+        said(
+            cast(
+                "band",
+                &more(&band, &[("teeth", "16"), ("dash", "40 | 24")]),
+            ),
+            "`dash` and `teeth` cannot both be said",
+        );
+        said(cast("edges", &[("r", "reach")]), "no `width`");
+        said(
+            cast("edges", &[("r", "reach"), ("width", "2"), ("z", "0 | 8")]),
+            "`width` and `z` cannot both be said",
+        );
+        said(
+            cast("edges", &[("r", "reach"), ("width", "2"), ("teeth", "16")]),
+            "said of sides that stand",
+        );
+        said(
+            cast(
+                "edges",
+                &[("r", "radius"), ("width", "2"), ("arc", "round")],
+            ),
+            "all round has none until it is swept",
+        );
+        let glints = [("r", "2"), ("n", "3")];
+        said(
+            cast("glint", &more(&glints, &[("arc", "48")])),
+            "said of copies laid on the floor",
+        );
+        said(
+            cast("glint", &more(&glints, &[("back", "0.05")])),
+            "said of a layer on a bolt",
+        );
+        said(
+            cast("glint", &more(&glints, &[("fling", "60 | 80")])),
+            "fling `60 | 80` is not three numbers",
+        );
+        said(
+            cast("glint", &more(&glints, &[("fling", "60 | 80 | -1")])),
+            "fling -1 is not from 0 to 4096 units a second squared",
+        );
+        said(
+            cast("glint", &more(&glints, &[("rise", "0 -> 5000")])),
+            "rise 5000 is not within 4096 units",
+        );
+        said(cast("disc", &[]), "no `r`, which this shape needs");
+    }
+
+    /// LOOK.md 13.15: a telegraph's layers read. A cast has the numbers of the area it will
+    /// make (a cone's reach and arc, a disc's radius) and where it will land (`aim`); a rim
+    /// stands in dashes or in teeth; sides stand; an arc may be said in degrees; copies
+    /// rise, are flung, trail a bolt.
+    #[test]
+    fn a_telegraph_s_layers_read() {
+        let read = |fields: &[(&str, &str)], beat: Beat| {
+            layer(fields, beat).unwrap_or_else(|p| panic!("{fields:?}: {p}"))
+        };
+        let cone = read(
+            &[
+                ("shape", "sector"),
+                ("at", "feet"),
+                ("arc", "row"),
+                ("r", "0 -> reach"),
+                ("width", "4"),
+                ("ink", "fire.C"),
+            ],
+            Beat::Cast,
+        );
+        assert_eq!((cone.arc, cone.at.clone()), (Arc::Row, Anchor::Feet));
+        let rim = read(
+            &[
+                ("shape", "band"),
+                ("at", "aim"),
+                ("arc", "round"),
+                ("r", "radius"),
+                ("z", "0 | 8"),
+                ("dash", "40 | 24"),
+                ("for", "ally"),
+                ("ink", "silence.E | silence.C"),
+            ],
+            Beat::Cast,
+        );
+        assert_eq!(
+            (rim.at.clone(), rim.dash),
+            (Anchor::Aim, Some([40.0, 24.0]))
+        );
+        assert!(!Anchor::Aim.posed() && Anchor::Aim.subject() == Subject::Body);
+        let sides = read(
+            &[
+                ("shape", "edges"),
+                ("at", "feet"),
+                ("r", "reach"),
+                ("z", "0 | 8"),
+                ("teeth", "16"),
+                ("ink", "fire"),
+            ],
+            Beat::Cast,
+        );
+        assert_eq!(
+            (sides.arc, sides.standing, sides.teeth),
+            (Arc::Row, true, 16.0)
+        );
+        let hand = read(
+            &[
+                ("shape", "edges"),
+                ("at", "aim"),
+                ("arc", "round"),
+                ("sweep", "0 -> 1"),
+                ("r", "radius"),
+                ("width", "3"),
+                ("ink", "silence.C"),
+            ],
+            Beat::Cast,
+        );
+        assert!(hand.sweep.is_some() && !hand.standing);
+        let guard = read(
+            &[
+                ("shape", "band"),
+                ("at", "feet"),
+                ("arc", "90"),
+                ("r", "26"),
+                ("z", "30 | 44"),
+                ("ink", "parry"),
+                ("fade", "1 -> 0 over 0.15"),
+            ],
+            Beat::Open,
+        );
+        assert_eq!(guard.arc, Arc::Deg(90.0));
+        let fan = read(
+            &[
+                ("shape", "tongue"),
+                ("at", "feet"),
+                ("round", "floor"),
+                ("arc", "48"),
+                ("n", "5"),
+                ("out", "60"),
+                ("height", "24"),
+                ("half", "5"),
+                ("ink", "fire.C | fire"),
+            ],
+            Beat::Release,
+        );
+        assert_eq!((fan.arc, fan.floor, fan.n), (Arc::Deg(48.0), true, 5));
+        let embers = read(
+            &[
+                ("shape", "glint"),
+                ("at", "bolt"),
+                ("n", "3"),
+                ("back", "0.05"),
+                ("r", "1.5"),
+                ("ink", "fire.C"),
+            ],
+            Beat::Travel,
+        );
+        assert_eq!(embers.back, 0.05);
+        let flung = read(
+            &[
+                ("shape", "glint"),
+                ("at", "impact"),
+                ("n", "3"),
+                ("round", "floor"),
+                ("fling", "60 | 80 | 120"),
+                ("rise", "0 -> 4 over 0.2"),
+                ("r", "1.5"),
+                ("ink", "fire.C"),
+            ],
+            Beat::ImpactBody,
+        );
+        assert_eq!(flung.fling, Some([60.0, 80.0, 120.0]));
+        assert!(flung.rise.is_some());
+        let scorch = read(
+            &[
+                ("shape", "disc"),
+                ("at", "impact"),
+                ("r", "6"),
+                ("ink", "scorch"),
+            ],
+            Beat::Impact,
+        );
+        assert_eq!(scorch.shape, Shape::Disc);
+        // A cast has its area's numbers, and a release on the body its cone's.
+        assert!(Unit::Reach.of(Beat::Cast) && Unit::Radius.of(Beat::Cast));
+        assert!(Unit::Reach.of(Beat::Release) && !Unit::Reach.of(Beat::Hit));
+        assert!(!Unit::Windup.of(Beat::Cast) && !Unit::Radius.of(Beat::Windup));
     }
 
     /// A moment's `lasts`: seconds, or seconds and a time of the beat's row.

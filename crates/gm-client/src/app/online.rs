@@ -290,6 +290,27 @@ fn combo_counted(
 }
 
 /// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
+/// The bodies of the frame as an aim meets them (LOOK.md 13.15, `fx::aim`): every living
+/// body in sight but `but`, and the own body, standing at `own`, when another aims.
+fn aim_bodies(seen: &Seen, but: u32, own: Option<Vec3>) -> Vec<(u32, gm_core::geom::Capsule)> {
+    let capsule = |e: &gm_net::client::RenderEntity| match e.spawn {
+        SpawnInfo::Player { frame, .. } if e.alive() && e.id != but => Some((
+            e.id,
+            crate::rpg::Body {
+                id: e.id,
+                origin: e.pos,
+                frame: crate::rpg::frame_of(frame),
+                crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
+                enemy: false,
+            }
+            .capsule(),
+        )),
+        _ => None,
+    };
+    let own = own.map(|feet| (OWN, gm_core::geom::Capsule::upright(feet, 14.0, 56.0)));
+    seen.others.iter().filter_map(capsule).chain(own).collect()
+}
+
 fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
     if e.flags & gm_net::snapshot::flags::CROUCHED != 0 {
         gm_core::sim::CROUCH_DROP
@@ -2321,6 +2342,19 @@ impl App {
                 let of = crate::fx::Of::acting(e.acting);
                 let cast = cast_of(&d.ability, predicted.dt);
                 self.scene.effects.acting(e.id, of, cast);
+                // Where the area it casts will land, for its telegraph (LOOK.md 13.15):
+                // along its facing, since its chosen target is on no snapshot.
+                let by = crate::fx::aim::Caster {
+                    feet: e.pos + feet_under,
+                    eye: e.pos + Vec3::Z * (Hull::Player.eye_height() - crouch_drop_of(&e)),
+                    yaw: e.yaw,
+                    pitch: e.pitch,
+                };
+                let bodies = aim_bodies(seen, e.id, Some(seen.centre + feet_under));
+                let dt = predicted.dt;
+                if let Some(at) = crate::fx::aim::lands(&d.ability, &by, None, bsp, &bodies, dt) {
+                    self.scene.effects.aimed(e.id, at);
+                }
             }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
@@ -2667,6 +2701,26 @@ impl App {
                 let of = crate::fx::Of::Kit(s.ability);
                 let cast = cast_of(ability, predicted.dt);
                 self.scene.effects.acting(OWN, of, cast);
+                // Where the area it casts will land, for its telegraph (LOOK.md 13.15):
+                // as the zone will aim it, under the Classic target when there is one.
+                let by = crate::fx::aim::Caster {
+                    feet: seen.centre + feet_under,
+                    eye: c.mover.eye(),
+                    yaw: c.mover.yaw,
+                    pitch: c.mover.pitch,
+                };
+                let bodies = aim_bodies(seen, OWN, None);
+                let target = self.rpg.target.and_then(|t| {
+                    let vel = seen.others.iter().find(|e| e.id == t)?.vel;
+                    let capsule = bodies.iter().find(|(id, _)| *id == t)?.1;
+                    Some(crate::fx::aim::Target { capsule, vel })
+                });
+                let (target, dt) = (target.as_ref(), predicted.dt);
+                if let Some(at) =
+                    crate::fx::aim::lands(ability, &by, target, &self.bsp, &bodies, dt)
+                {
+                    self.scene.effects.aimed(OWN, at);
+                }
             }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {

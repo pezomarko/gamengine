@@ -17,9 +17,13 @@
 #          are moments. `stands` is an area on the floor while it is there.
 # A layer: { shape, at, ink, alpha, fade, for, lift, and the shape's own fields }
 #   shape  sector (a flat piece of ring: arc, r, r0 or width, sweep, taper)
-#          band (standing on an arc: arc, r, z = [foot, top], sweep, taper)
-#          edges (the two straight sides of the row's arc, on the floor: r, width)
-#          wall (standing on a circle: r, height)     glint (a diamond facing the eye: r)
+#          band (standing on an arc: arc, r, z = [foot, top], sweep, taper; whole, or in
+#          pieces: dash = [units of it, units of none], or teeth = how wide each tooth is)
+#          edges (the straight sides of an arc, the row's own where it says none: r, and
+#          width for lines on the floor or z = [foot, top] for sides that stand, whole, in
+#          dashes or in teeth; of a swept arc its leading side alone: a clock's hand)
+#          wall (standing on a circle: r, height, rise)   glint (a diamond facing the eye: r)
+#          disc (a mark on the surface a thing met, the floor where it met none: r)
 #          trail (a bolt's streak back along its way: length, half)
 #          rays (n streaks out from a point, facing the eye: n, r, half, from or length, turn)
 #          tongue (a flame, facing the eye: height, half, dark its darker copy, lean)
@@ -27,8 +31,17 @@
 #          a sector or a band may say step = 15 (its segments; 7.5 without); a band sweeps =
 #          "left", tip (degrees it thins to a point over at each end), and "along" in a term
 #          of its z (it runs along the arc, not over time); a glint or a tongue may stand n
-#          times round its anchor: n, round ("eye" or "floor"), out, turn, spin (turns a second)
-#   at     feet chest over eye spawn (the acting body's) | palm_l palm_r and a [[point]]'s key
+#          times round its anchor: n, round ("eye" or "floor"), out, turn, spin (turns a
+#          second), and on the floor over an arc about the facing (arc). Copies move by
+#          themselves: rise (a term: how far each has risen; a loop's copies a share of the
+#          loop apart), fling = [out, up, fall] (units a second, and the fall in units a
+#          second squared); on a bolt, back (seconds between its past places, where the
+#          copies stand, fallen as an ember falls and thinner with age) and, for a tongue,
+#          behind (units between copies lying back along its way)
+#   at     feet chest over eye spawn (the acting body's) | aim (where the area the body
+#          casts will land, as the zone will aim it in this client's picture: under its
+#          target, where its look meets a body or the ground, where its bolt would burst;
+#          its feet where the client is told none) | palm_l palm_r and a [[point]]'s key
 #          (on its pose) | bolt | impact (where a bolt ended, an area lies) | hit
 #   off    [forward, left, up] from the anchor, in the body's frame
 #   ink    an ink's key, with .C .M .E for its tone (M without); two for a shape's two edges
@@ -39,8 +52,10 @@
 #   alpha  how much it covers, 0 to 1; two for the two edges     fade   its strength over the beat
 #   for    own, ally, foe: the sides it is drawn for (all without)
 #   lift   how far over its anchor it lies, and how far over that
-#   arc    "row" (the row's own arc about the facing) or "round"
-#   sweep  the share of the arc covered, from its right edge
+#   arc    "row" (the row's own arc about the facing: a blow's, or the cone a cast will
+#          make), "round", or degrees about the facing (a guard's band, a fan)
+#   sweep  the share of the arc covered, from its right edge; all round, from the bearing
+#          that points back at the body, anticlockwise
 #   taper  [at the tail, what the leading edge adds]: along a swept arc, by the square
 # A point: [[point]] key, on ("right" or "left": the hand), at (where it is in the space of
 #          what that hand holds), rest (where it is in the body's frame, forward, left, up
@@ -49,7 +64,10 @@
 #          "[C +] A [-> B] [lin|in|out|flare] [over SPAN] [after SPAN] [loop RATE]
 #           [limit LO HI] [flicker] [along]"
 #          A, B: a number, or "[k x] reach|radius|speed|windup|active|sweep|cast [least F]":
-#          the row's own numbers (sweep: the active time, a tenth of a second at least)
+#          the row's own numbers (sweep: the active time, a tenth of a second at least). A
+#          cast and its release have the numbers of the area the cast makes: a cone's
+#          length as `reach` (its angle is the row's arc), a disc's `radius`: a telegraph
+#          is the floor layers of `cast`, drawn from them (docs/LOOK.md 13.15)
 #          SPAN: seconds, or one of the row's times; without `over`, the beat's own time
 
 # --- The inks of before the identity (docs/FEEL.md 5), as a vertex takes them. A kit's

@@ -17,9 +17,10 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
 
+pub mod aim;
 pub mod recipes;
-pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
+pub use recipes::{Lands, Of};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -860,6 +861,8 @@ pub struct Effects {
     /// What each body acts this frame, and its cast's seconds: told while the scene is
     /// built (`acting`), forgotten when the frame ends.
     acts: HashMap<u32, (Of, f32)>,
+    /// Where the area each body casts will land this frame (`aimed`): forgotten with `acts`.
+    aims: HashMap<u32, Lands>,
     areas: HashMap<u32, (f32, u64)>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
@@ -951,6 +954,13 @@ impl Effects {
     /// is its cast's time in seconds, 0 for a blow. Told before `fighter`, every frame.
     pub fn acting(&mut self, key: u32, of: Of, cast: f32) {
         self.acts.insert(key, (of, cast));
+    }
+
+    /// Where the area the body `key` casts will land (`aim::lands`), or nowhere now: where
+    /// the floor layers of its `cast` that stand on the aim are drawn (LOOK.md 13.15). Told
+    /// before `fighter`, every frame of the cast; untold, they are drawn at its feet.
+    pub fn aimed(&mut self, key: u32, at: Option<Vec3>) {
+        self.aims.insert(key, at.map_or(Lands::Nowhere, Lands::At));
     }
 
     /// The ability the body `key` was last told to act, while it has stayed in the frames:
@@ -1205,6 +1215,7 @@ impl Effects {
     pub fn fighter(&mut self, f: &Fighter, mesh: &mut FxMesh) {
         let (frame, dt) = (self.frame, self.dt);
         let (of, cast) = self.acts.get(&f.key).copied().unwrap_or_default();
+        let lands = self.aims.get(&f.key).copied().unwrap_or_default();
         let seen = self.seen.entry(f.key).or_insert(Seen {
             anim: f.anim,
             since: 0.0,
@@ -1253,6 +1264,7 @@ impl Effects {
             feet: f.feet,
             chest: f.chest,
             yaw: f.yaw,
+            lands,
             ..Place::default()
         };
         let ctx = Ctx {
@@ -1260,10 +1272,15 @@ impl Effects {
             harmful: true,
             damage: self.book.bolt(of).0,
         };
-        // A cast shows from its first tick, while it lasts (FEEL.md 1.1).
+        // A cast shows from its first tick, while it lasts (FEEL.md 1.1): the glow on the
+        // body, and on the floor the area it will make, where it will land (its telegraph).
         if f.anim == anim::CAST && cast > 0.0 {
+            let (reach, arc_deg, radius) = self.book.area(of).unwrap_or_default();
             let row = Row {
                 cast,
+                reach,
+                arc_deg,
+                radius,
                 ..Row::default()
             };
             if let Some(look) = self.book.find(of, Beat::Cast, Maker::First(PROJECTILE)) {
@@ -1588,6 +1605,7 @@ impl Effects {
         let frame = self.frame;
         self.seen.retain(|_, s| s.frame == frame);
         self.acts.clear();
+        self.aims.clear();
         self.areas.retain(|_, (_, last)| *last == frame);
         self.bolts.retain(|_, (_, last, _)| *last == frame);
     }

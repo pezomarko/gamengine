@@ -1880,6 +1880,74 @@ beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
 lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
 
+### 13.15 Telegraphs, and what a first kit's layers need (2026-12-25, FEEL.md 1.1)
+
+**A telegraph is the row's own shape and reach, drawn on the floor where it will land, from
+the first tick of the cast** (the architect, 2026-12-25; FEEL.md's standard 1: "an area and a
+cone show their true shape and reach before they land"). It is no beat of its own: it is the
+floor layers of `cast`, as a blow's wedge is the floor layers of `windup`. Three things make
+one, and a recipe writes all three.
+
+1. **A cast has the numbers of the area it will make** (`fx::aim::area_of`, `shape_of`): its
+   first step's area, or the one its bolt bursts in. A cone's length is the cast's `reach`
+   and its whole angle the row's arc (`arc = "row"`); a sphere's or a cylinder's radius is
+   its `radius`. So `{ shape = "sector", at = "feet", arc = "row", r = "reach" }` is the
+   cone a row will make, whatever the row, and `r = "0 -> reach"` its front, which reaches
+   the rim as the cast ends: the count-down is on the floor, where whoever is about to be
+   caught is looking. A release drawn on the body has the same numbers (a blast over the
+   cone it was).
+2. **It lies at the aim the zone will use** (the anchor `aim`; `fx::aim::lands`, a twin of
+   `Zone::spawn_area_from_step` and `Zone::aim_point` in the client's picture of the world
+   and of the bodies): at the feet for an area from the feet; for an aimed area under the
+   target, where the client knows one (the own Classic target) and it is within the
+   ability's range and in sight, else under the first body or on the first surface along
+   the look within the area's range, dropped to the ground as the zone drops it; for a bolt
+   that bursts, where its line from the hand (led at the Classic target as the zone leads
+   it) meets a body or the world within its life, dropped to the ground. The frame tells
+   the effects that place for every body that casts, every frame (`Effects::aimed`), so the
+   telegraph follows the aim until the cast ends. Where the bolt would meet nothing (aimed
+   at the sky) nothing is drawn at the aim. **What a client cannot know**: another body's
+   chosen target is on no snapshot, so its area is traced along its facing, which the zone
+   turns to the target: right when the target is the first thing on that line, wrong when
+   another body stands between or the target is far above or below the line (a byte on
+   the wire would make it exact: not taken, FEEL.md 9); and bodies that are not in its
+   picture. Where the frame tells no place at all, the layers lie at the body's feet.
+3. **Whose it is is the rim's pattern** (FEEL.md 5.3), on a band that stands on the edge
+   (a line on the floor is under a pixel at a cone's far edge): the own one whole, an
+   ally's in dashes (`dash = [40, 24]`: units of band, units of none, fitted to the edge
+   in whole pieces), a foe's in teeth (`teeth = 16`: triangles so wide, from the band's
+   foot to its top), each layer said `for` its side. A cone's straight sides stand with
+   its rim: `edges` with `z = [foot, top]` in place of `width`, whole, dashed or toothed.
+   An arc all round may be swept (`sweep`), from the bearing that points back at the
+   body, anticlockwise: a disc that fills like a clock, and `edges` of a swept arc is its
+   leading side alone, the clock's hand.
+
+**The cone is the row's sector along the facing.** The zone tests a cone along the view,
+pitch included, against each body's middle. Looked level (Classic with a target; Action aimed
+level) the row's sector is what it catches. Looked down at a point near the body the cone
+dips into the floor and catches less than the sector that is drawn; looked up it catches a
+little beyond the sector's sides near the body. The footprint by the zone's own test at the
+view's pitch (SORCERESS-KIT.md 2.1: 585 tests a frame for one cone) is not drawn: the
+architect's rule is the row's own shape, and what the telegraph shows wrong under a pitch is
+measured with the kit (FEEL.md 9).
+
+**The other shapes and fields a first kit's layers need**, all closed-form triangles (nothing
+is kept between frames but a moment's own age):
+
+| Need | Field | What it does |
+|---|---|---|
+| an arc of its own | `arc = 90` | degrees about the facing, for a sector, a band, `edges` (a guard's band, a riposte's arc) |
+| a fan on the floor | `round = "floor"` with `arc` | a glint's or a tongue's copies laid over the arc about the facing, not all round |
+| rising | `rise = "0 -> 12 loop 3.3"` | how far each copy (or a wall's foot) has risen; a loop's copies a share of the loop apart, so that embers follow one another |
+| flung | `fling = [out, up, fall]` | each copy thrown out from the anchor and up, in units a second, falling by `fall` units a second squared: `out·t`, `up·t − fall·t²/2` |
+| a bolt's past places | `back = 0.05` | copies where the bolt was so many seconds ago, each as long before the one before, fallen 60·t² and thinner with age; none further back than the bolt has flown |
+| lying back along a bolt's way | `behind = 9` | a tongue's copies so many units behind the bolt, one behind another, their tips pointing back |
+| a mark on a surface | `shape = "disc"` | dark in the middle, nothing at its rim, on the surface a thing met (`Place::normal`; the floor where it met none) |
+
+Rejected: a telegraph beat (decided with 13.14); a list of sizes a copy ("each of its own
+size": a bolt's trailing tongues are carried at one size); pieces kept and stepped between
+frames (LOOK.md 13.1: nothing is kept); the pitched footprint, above.
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that
