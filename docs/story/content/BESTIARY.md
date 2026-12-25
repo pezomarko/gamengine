@@ -382,7 +382,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Kam
 `kam` · *kam* · the Horde, rank IV · caster · electric · 350
-- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a great storm, three on the summit of the Brow, turning the lightning on the Old Oak.
+- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a storm of their own drumming, three on the summit of the Brow, turning the lightning on the Old Oak.
 - **Fights.** `spark`, `thunderbolt`, `mend`, `haste`.
 - **Answer.** He heals his own: break the mending or kill him first. When he sits and sings he has left his body, and the body cannot step aside.
 - **Line.** "The host's spirit-man. Heals his own and calls thunder on you."
