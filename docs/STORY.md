@@ -95,8 +95,11 @@ kept their tongue, their law and their land.
 (Law 1 wants this sorted, and it is sorted once, here. Attested: Zvonimir was crowned at
 Solin in 1075 or 1076 by the pope's legate and swore fealty to the pope for the kingdom;
 his queen Jelena was the sister of the king of Hungary; that king took Slavonia in 1091,
-and the next king of his house was crowned king of Croatia in 1102. A later writer adds
-that the widow called her brother in. Legend, written down long after: the call to a war
+and the next king of his house was crowned king of Croatia in 1102. The earliest account,
+Thomas of Split, says a Slavonian magnate called that king in; the Hungarian chronicles of
+the fourteenth century say the widow did, and one of them says that Zvonimir himself once
+brought the Hungarian king and duke with their army into Dalmatia. The sources are weighed
+in `docs/story/research/09-zvonimir.md`. Legend, written down long after: the call to a war
 beyond the sea, the killing at the Five Churches and the curse. The sober reading is that
 he died a natural death, and the legend itself takes the king's side against the people.
 The story's own: Zvonimir is the traitor and the enemy, by Josip's word of 2026-12-24
