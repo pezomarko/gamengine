@@ -934,6 +934,7 @@ impl Newcomer {
             let engage = Engage {
                 target,
                 tether: None,
+                within: &[],
                 flank: self.step == Step::Master,
                 range: if shoots { RANGE } else { 0.0 },
                 artillery: None,

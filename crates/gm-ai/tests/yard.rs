@@ -824,6 +824,7 @@ fn learns_from_afar(
         let engage = Engage {
             target: &foe,
             tether: None,
+            within: &[],
             flank: true,
             range: if shoots { 190.0 } else { 0.0 },
             artillery: None,

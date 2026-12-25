@@ -59,6 +59,10 @@ pub enum Behaviour {
     /// zone has judged them.
     Stands,
     Sips,
+    /// Somebody who begins the fight of its stage, runs from it to the next room, which is
+    /// shut, waits there for whoever comes after it, and leaves by the way out
+    /// (`lure::Lure` thinks beside the raid brain).
+    Lure,
     /// The newcomer who tries things out at the rack (START.md 3.1, "test, then commit"):
     /// between the rack's weapon and the end of the practice it changes a point, its element
     /// and its style (`tester::Tester`), and goes on as `Journey` does. One that has passed
@@ -91,6 +95,7 @@ impl Behaviour {
             "walk" => Behaviour::Walk,
             "stands" => Behaviour::Stands,
             "sips" => Behaviour::Sips,
+            "lure" => Behaviour::Lure,
             "test" => Behaviour::Test,
             _ => return None,
         })
@@ -401,6 +406,7 @@ impl Brain {
             | Behaviour::Walk
             | Behaviour::Stands
             | Behaviour::Sips
+            | Behaviour::Lure
             | Behaviour::Test => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
