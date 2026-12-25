@@ -35,7 +35,15 @@ pub(crate) enum Piece {
 
 /// `text` cut at its key caps, each filled from the action map for this style and
 /// platform. A token nobody knows stays in the words, for the lint to find.
+/// Under fingers it is words alone (`words::caps`).
 pub(crate) fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<Piece> {
+    if platform == Platform::Touch {
+        let said = crate::words::caps(text, style, platform);
+        return vec![Piece::Words(said)]
+            .into_iter()
+            .filter(|_| !text.is_empty())
+            .collect();
+    }
     let mut out = Vec::new();
     let mut words = String::new();
     let mut rest = text;

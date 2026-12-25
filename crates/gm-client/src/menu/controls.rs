@@ -5,16 +5,47 @@
 use super::pages::{bar_note, window_for};
 use super::*;
 
-/// A line of the page: its group, the caps of its keys, what they do.
+/// A line of the page: its group, the caps of its keys (none under fingers), what they do.
 pub(super) struct Line {
     pub group: keys::Group,
     pub caps: Vec<&'static str>,
     pub words: &'static str,
 }
 
+/// What a finger does for a row of the page, a sentence each: a phone has no key to show a
+/// cap of, and `bar`, `second` and `menu` are names of nothing a player has seen named.
+fn finger(action: keys::Action, style: keys::Style, dash: bool) -> Option<W> {
+    use keys::Action as A;
+    let classic = style == keys::Style::Rpg;
+    Some(match action {
+        A::Forward | A::Left | A::Back | A::Right => W::UiFingersMove,
+        A::Pick => W::UiFingersTarget,
+        A::Look if classic => W::UiFingersTurnCamera,
+        A::Look => W::UiFingersLook,
+        A::Zoom => W::UiFingersZoom,
+        A::Jump if dash => W::UiFingersDash,
+        A::Jump => W::UiFingersJump,
+        A::Sit => W::UiFingersSit,
+        A::Attack if classic => W::UiFingersAttackBar,
+        A::Attack if style == keys::Style::Fps => W::UiFingersShoot,
+        A::Attack => W::UiFingersAttack,
+        A::Second if classic => W::UiFingersSecondHold,
+        A::Second => W::UiFingersSecond,
+        A::Scope => W::UiFingersScope,
+        A::Guard => W::UiFingersGuard,
+        A::Skill(_) => W::UiFingersSkills,
+        A::Item(_) => W::UiFingersItems,
+        A::Weapon(_) => W::UiFingersWeapons,
+        A::Use => W::UiFingersUse,
+        A::OpenJourney => W::UiFingersJourney,
+        A::Menu => W::UiFingersMenu,
+        _ => return None,
+    })
+}
+
 /// What a row of the action map's page does, in the table's words. `None`: a row the
 /// table has no words for is not shown.
-fn does(action: keys::Action, style: keys::Style) -> Option<W> {
+fn does(action: keys::Action, style: keys::Style, dash: bool) -> Option<W> {
     use keys::Action as A;
     Some(match action {
         A::Forward | A::Left | A::Back | A::Right => W::UiControlsMove,
@@ -22,8 +53,8 @@ fn does(action: keys::Action, style: keys::Style) -> Option<W> {
         A::Look if style == keys::Style::Rpg => W::UiControlsTurnCamera,
         A::Look => W::UiControlsLook,
         A::Zoom => W::UiControlsZoom,
+        A::Jump if dash => W::UiControlsDash,
         A::Jump => W::UiControlsJump,
-        A::Dodge => W::UiControlsDodge,
         A::Crouch => W::UiControlsCrouch,
         A::Walk => W::UiControlsWalkSlow,
         A::Sit => W::UiControlsSit,
@@ -51,7 +82,8 @@ fn does(action: keys::Action, style: keys::Style) -> Option<W> {
         A::Chat => W::UiControlsChat,
         A::Report => W::UiControlsReport,
         A::StallOpen | A::StallClose => W::UiControlsStallOpen,
-        A::Travel | A::Preset(_) | A::Viewport => return None,
+        // (The dodge is said on the jump's line: they are one key.)
+        A::Dodge | A::Travel | A::Preset(_) | A::Viewport => return None,
     })
 }
 
@@ -68,8 +100,11 @@ fn group_words(group: keys::Group) -> W {
 /// nothing that cannot be pressed there, no window that is not built, the game master's
 /// key for a game master), each with its keys one by one, to be drawn as caps (a row of
 /// one action shows every key of it, a row of several the first key of each: a test holds
-/// them to the map's own string), and with the table's words for what they do.
-pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Line> {
+/// them to the map's own string), and with the table's words for what they do. `dash`: the
+/// body played has a dash, which the action style plays on the jump's key.
+pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool, dash: bool) -> Vec<Line> {
+    let fingers = platform == Platform::Touch;
+    let dash = dash && style == keys::Style::Action;
     let mut out = Vec::new();
     for line in keys::page(style, platform, gm) {
         // The row of the map the line was made from: the one that says the same.
@@ -82,7 +117,7 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Lin
         };
         let take = if row.actions.len() > 1 { 1 } else { usize::MAX };
         let mut caps: Vec<&'static str> = Vec::new();
-        for action in row.actions {
+        for action in row.actions.iter().filter(|_| !fingers) {
             for input in keys::inputs(*action, style, platform).take(take) {
                 let cap = keys::cap_in(input, style);
                 if !caps.contains(&cap) {
@@ -90,7 +125,11 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Lin
                 }
             }
         }
-        if let Some(words) = does(row.actions[0], style) {
+        let words = match fingers {
+            true => finger(row.actions[0], style, dash),
+            false => does(row.actions[0], style, dash),
+        };
+        if let Some(words) = words {
             out.push(Line {
                 group: row.group,
                 caps,
@@ -163,7 +202,9 @@ fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
                     });
                 }
                 None => {
-                    ui.text(Style::Text, Ink::Bone, x + reach + 5.0 * s, y, words);
+                    // (Under fingers no line has a cap: the sentences stand at the left.)
+                    let gap = if reach > 0.0 { reach + 5.0 * s } else { 0.0 };
+                    ui.text(Style::Text, Ink::Bone, x + gap, y, words);
                 }
             }
         }
@@ -175,7 +216,7 @@ impl GameMenu {
     /// style made while the page is up), on what the hands are on.
     pub(super) fn keys<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, offers: Offers) -> MenuAction {
         let s = ui.fit_window(620.0, 352.0);
-        let lines = lines(offers.style, offers.platform, offers.gm);
+        let lines = lines(offers.style, offers.platform, offers.gm, offers.dash);
         let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
         let cols = columns(&lines, two);
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;

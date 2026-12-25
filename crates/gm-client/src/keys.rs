@@ -346,9 +346,24 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 }
 
 /// The short label a key cap shows for `action` ("Shift", "LMB", "F"); empty where
-/// nothing does it.
+/// nothing does it, and **under fingers always**: a phone has no keys, and `bar` or `second`
+/// drawn as one is a word that says nothing (PLAY-C, C-22, C-26). What a finger does is a
+/// sentence's to say (`ui.fingers`, a row's `text_touch`).
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
-    first(action, style, platform).map_or("", |input| cap_in(input, style))
+    match platform {
+        Platform::Touch => "",
+        _ => first(action, style, platform).map_or("", |input| cap_in(input, style)),
+    }
+}
+
+/// Whether a move is a dodge, which the action style has on the jump's key while it is ready
+/// (`Action::Dodge`): a dash one cannot be hit in (MODES.md 4.4).
+pub fn dodges(ability: &gm_core::vocab::Ability) -> bool {
+    use gm_core::vocab::{MoveKind, Verb};
+    matches!(
+        ability.steps.first().map(|s| &s.verb),
+        Some(Verb::MoveSelf(m)) if matches!(m.kind, MoveKind::Dash { .. }) && m.iframes > 0
+    )
 }
 
 /// The label of one control in a style: the second button on the glass is the sights of
@@ -360,7 +375,8 @@ pub fn cap_in(input: Input, style: Style) -> &'static str {
     }
 }
 
-/// The label of one control. Every cap the game prints is in this one table.
+/// The label of one control. Every cap the game prints is in this one table; the names of a
+/// finger's controls are the log's and docs/MODES.md 13's, never a screen's (`cap`).
 pub const fn cap_of(input: Input) -> &'static str {
     match input {
         Input::Key(code) => key_cap(code),
@@ -609,13 +625,14 @@ pub const PAGE: &[Row] = &[
     row(Group::Move, A | F, &[Action::Look], "look and aim"),
     row(Group::Move, R, &[Action::Look], "turn the camera"),
     row(Group::Move, R, &[Action::Zoom], "camera nearer or farther"),
-    row(Group::Move, ALL, &[Action::Jump], "jump"),
+    // (One key is one line: what the action style's Space does is the body's to say.)
     row(
         Group::Move,
         A,
-        &[Action::Dodge],
-        "dodge, with the dash ready",
+        &[Action::Jump, Action::Dodge],
+        "jump, or dodge with the dash ready",
     ),
+    row(Group::Move, R | F, &[Action::Jump], "jump"),
     row(
         Group::Move,
         ALL,

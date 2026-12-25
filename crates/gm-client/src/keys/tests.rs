@@ -100,19 +100,19 @@ fn every_action_has_a_name_and_every_bound_control_a_cap() {
 }
 
 #[test]
-fn a_cap_is_the_first_key_of_the_action_there() {
+fn a_cap_is_the_first_key_of_the_action_there_and_a_finger_has_none() {
     use Platform::{Browser, Native, Touch};
     for (action, style, platform, want) in [
         (Action::Attack, Style::Action, Native, "LMB"),
         (Action::Attack, Style::Rpg, Native, "1"),
-        (Action::Attack, Style::Fps, Touch, "tap"),
+        (Action::Attack, Style::Fps, Touch, ""),
         (Action::Second, Style::Action, Browser, "RMB"),
         (Action::Second, Style::Rpg, Native, "2"),
         (Action::Second, Style::Fps, Native, ""),
         (Action::Guard, Style::Action, Native, "X"),
         (Action::Guard, Style::Rpg, Native, "Shift"),
         (Action::Guard, Style::Rpg, Browser, "Ctrl"),
-        (Action::Guard, Style::Rpg, Touch, "bar"),
+        (Action::Guard, Style::Rpg, Touch, ""),
         (Action::Crouch, Style::Rpg, Native, "Ctrl"),
         (Action::Crouch, Style::Rpg, Browser, "Shift"),
         (Action::Crouch, Style::Rpg, Touch, ""),
@@ -121,11 +121,11 @@ fn a_cap_is_the_first_key_of_the_action_there() {
         (Action::Skill(1), Style::Fps, Native, "4"),
         (Action::Item(1), Style::Fps, Browser, "F"),
         (Action::Sit, Style::Action, Native, "Z"),
-        (Action::Sit, Style::Action, Touch, "sit"),
+        (Action::Sit, Style::Action, Touch, ""),
         (Action::Use, Style::Rpg, Native, "E"),
         (Action::OpenJourney, Style::Rpg, Native, "J"),
         (Action::Menu, Style::Fps, Native, "Esc"),
-        (Action::Menu, Style::Fps, Touch, "menu"),
+        (Action::Menu, Style::Fps, Touch, ""),
     ] {
         assert_eq!(
             cap(action, style, platform),
@@ -171,7 +171,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&action, "guard, while held"), Some("X"));
     assert_eq!(line(&action, "your skills"), Some("1 2 3 4"));
     assert_eq!(line(&action, "your first skill, too"), Some("Shift"));
-    assert_eq!(line(&action, "dodge, with the dash ready"), Some("Space"));
+    assert_eq!(
+        line(&action, "jump, or dodge with the dash ready"),
+        Some("Space")
+    );
     assert_eq!(line(&action, "crouch, and the crouch-jump"), Some("Ctrl"));
     assert_eq!(
         line(&action, "sit to rest; again to stand"),
@@ -256,7 +259,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     let touch = page(Style::Action, Touch, false);
     assert_eq!(line(&touch, "walk"), Some("stick"));
     assert_eq!(line(&touch, "attack"), Some("tap or bar"));
-    assert_eq!(line(&touch, "jump"), Some("jump"));
+    assert_eq!(
+        line(&touch, "jump, or dodge with the dash ready"),
+        Some("jump")
+    );
 }
 
 /// Whatever a style binds on a platform is on its page, but a developer's keys, a window

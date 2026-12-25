@@ -71,6 +71,8 @@ pub(crate) struct Facts {
 /// What the client knows beside the hub's card.
 pub(crate) struct Around<'a> {
     pub pack: &'a ContentPack,
+    /// The rate `pack` was compiled at.
+    pub rate: gm_core::tick::TickRate,
     pub name: &'a str,
     pub portrait: Option<String>,
     /// What is in the right hand, in words.
@@ -86,14 +88,20 @@ impl Facts {
     ) -> Facts {
         let pack = around.pack;
         let form = |key: &str| {
-            let packs = pack
-                .abilities
-                .iter()
-                .find(|a| a.key == key)
-                .map_or("", |a| a.ability.name.as_str());
+            let def = pack.abilities.iter().find(|a| a.key == key);
+            let packs = def.map_or("", |a| a.ability.name.as_str());
+            // What it is and does, and what it costs: the wait, which a miss pays as well.
+            let line = find("ability", key, "line").unwrap_or_default();
+            let back = def.and_then(|def| crate::describe::cooldown(def, around.rate));
             Form {
                 name: crate::words::ability_name(key, packs),
-                line: find("ability", key, "line").unwrap_or_default().to_string(),
+                line: back.map_or_else(
+                    || line.to_string(),
+                    |secs| {
+                        let facts = [("line", line.into()), ("secs", secs.as_str().into())];
+                        say(W::RiteForm, &facts)
+                    },
+                ),
                 icon: icon(key),
                 ..Form::default()
             }

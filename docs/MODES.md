@@ -1084,7 +1084,12 @@ browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
 - **The hotbar**: a cell is an action (`cell_actions`), its cap `keys::cap(action, style,
   platform)`, and a finger on it holds the first key of that action.
 - **The Keys page** of the menu (CLIENT.md 4.5): `keys::page(style, platform, gm)`, the
-  rows of the style played on what the hands are on.
+  rows of the style played on what the hands are on. The action style's Space is one row: it
+  jumps, and is the dash of a body that has one.
+- **Nothing under fingers** (2026-12-25): `keys::cap` is empty there, whatever is asked. The
+  finger's words in the table below (`bar`, `second`, `tap`) are this document's and the
+  log's; a phone's screens say what a finger does in sentences (`ui.fingers`, a lesson's
+  `text_touch`), since a key cap with `bar` in it told nobody anything.
 - Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
   cards.
 

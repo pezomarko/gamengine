@@ -9,42 +9,98 @@ use super::stage::{self, Arrival};
 use super::*;
 use crate::keys::{self, Action as Does, Platform};
 
-/// What the hands do in a style, a row a line: the actions whose keys are shown, and
-/// the words beside them.
-fn rows(mode: Mode) -> [(&'static [Does], &'static str); 4] {
+/// What this body's hands do in a style, a row a line: the actions whose keys are shown, and
+/// the words beside them. What differs by body is read from it: whether the jump's key is a
+/// dash too, what the number keys hold with the weapon it has in hand, whether that has a
+/// scope, and its own skill's name.
+fn rows(view: &Cards<'_>, mode: Mode, hand: &str) -> [(&'static [Does], String); 4] {
+    const WALK: &[Does] = &[
+        Does::Forward,
+        Does::Left,
+        Does::Back,
+        Does::Right,
+        Does::Look,
+    ];
     const SKILLS: &[Does] = &[
         Does::Skill(1),
         Does::Skill(2),
         Does::Skill(3),
         Does::Skill(4),
     ];
+    let skill = view.pack.abilities.get(view.body.skill as usize);
+    let skills = |key: W| {
+        let name = skill.map_or_else(String::new, |def| {
+            crate::words::ability_name(&def.key, &def.ability.name)
+        });
+        say(key, &[("body_skill", name.as_str().into())])
+    };
     match mode {
-        Mode::Action => [
-            (&[Does::Look], w(W::UiCreateStyleRowsAction0)),
-            (
-                &[Does::Attack, Does::Second],
-                w(W::UiCreateStyleRowsAction1),
-            ),
-            (&[Does::Guard, Does::Dodge], w(W::UiCreateStyleRowsAction2)),
-            (SKILLS, w(W::UiCreateStyleRowsAction3)),
-        ],
+        Mode::Action => {
+            let guard = match skill.is_some_and(|def| keys::dodges(&def.ability)) {
+                true => W::UiCreateStyleGuardDash,
+                false => W::UiCreateStyleRowsAction2,
+            };
+            [
+                (WALK, w(W::UiCreateStyleRowsAction0).into()),
+                (
+                    &[Does::Attack, Does::Second],
+                    w(W::UiCreateStyleRowsAction1).into(),
+                ),
+                (&[Does::Guard, Does::Jump], w(guard).into()),
+                (SKILLS, skills(W::UiCreateStyleRowsAction3)),
+            ]
+        }
         Mode::Rpg => [
-            (&[Does::Pick], w(W::UiCreateStyleRowsRpg0)),
+            (&[Does::Pick], w(W::UiCreateStyleRowsRpg0).into()),
             (
                 &[Does::Attack, Does::Second, Does::Guard],
-                w(W::UiCreateStyleRowsRpg1),
+                w(W::UiCreateStyleRowsRpg1).into(),
             ),
-            (SKILLS, w(W::UiCreateStyleRowsRpg2)),
-            (&[Does::Look, Does::Zoom], w(W::UiCreateStyleRowsRpg3)),
-        ],
-        Mode::Fps => [
-            (&[Does::Look], w(W::UiCreateStyleRowsFps0)),
-            (&[Does::Attack, Does::Scope], w(W::UiCreateStyleRowsFps1)),
+            (SKILLS, skills(W::UiCreateStyleRowsRpg2)),
             (
-                &[Does::Weapon(1), Does::Weapon(2), Does::Weapon(3)],
-                w(W::UiCreateStyleRowsFps2),
+                &[Does::Look, Does::Zoom],
+                w(W::UiCreateStyleRowsRpg3).into(),
             ),
-            (SKILLS, w(W::UiCreateStyleRowsFps3)),
+        ],
+        Mode::Fps => {
+            let item = crate::words::item_name(hand);
+            let shoot: (&[Does], W) = match view.looks.scoped(view.pack, hand) {
+                true => (&[Does::Attack, Does::Scope], W::UiCreateStyleRowsFps1),
+                false => (&[Does::Attack], W::UiCreateStyleNoScope),
+            };
+            [
+                (WALK, w(W::UiCreateStyleRowsFps0).into()),
+                (shoot.0, w(shoot.1).into()),
+                (
+                    &[Does::Weapon(1), Does::Weapon(2), Does::Weapon(3)],
+                    say(W::UiCreateStyleRowsFps2, &[("item", item.as_str().into())]),
+                ),
+                (SKILLS, skills(W::UiCreateStyleRowsFps3)),
+            ]
+        }
+    }
+}
+
+/// What a finger does in a style, a sentence a row: a phone has no key to draw a cap of, and
+/// the cells of a bar nobody has seen yet are no names of keys.
+fn fingers(mode: Mode) -> &'static [W] {
+    match mode {
+        Mode::Action => &[
+            W::UiCreateStyleTouchAction0,
+            W::UiCreateStyleTouchAction1,
+            W::UiCreateStyleTouchAction2,
+            W::UiCreateStyleTouchAction3,
+        ],
+        Mode::Rpg => &[
+            W::UiCreateStyleTouchRpg0,
+            W::UiCreateStyleTouchRpg1,
+            W::UiCreateStyleTouchRpg2,
+            W::UiCreateStyleTouchRpg3,
+        ],
+        Mode::Fps => &[
+            W::UiCreateStyleTouchFps0,
+            W::UiCreateStyleTouchFps1,
+            W::UiCreateStyleTouchFps2,
         ],
     }
 }
@@ -254,11 +310,41 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, line) + 3.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
-    let platform = if view.touch {
-        Platform::Touch
+    let arrival = Arrival::of(view.pack, view.body, mode, view.looks);
+    if view.touch {
+        for row in fingers(mode) {
+            y += stage::para(ui, Style::Small, Ink::Bone, Rect { y, ..r }, w(*row)) + 3.0 * s;
+        }
     } else {
-        Platform::HERE
-    };
+        y = key_rows(ui, Rect { y, ..r }, view, mode, &arrival.hand);
+    }
+    y += 1.0 * s;
+    stage::rule(ui, r, y);
+    y += 5.0 * s;
+    let holds = arrival.in_hand(W::UiCreateStyleInHand, W::UiCreateStyleInHands);
+    let icon = view.looks.item(&arrival.hand);
+    let more = carried(&arrival, view.body);
+    stage::thing(
+        ui,
+        Rect { y, ..r },
+        (icon.as_deref(), "item"),
+        &holds,
+        more.as_deref(),
+    );
+}
+
+/// The rows of a card on a keyboard, from the top of `r` down: the keys as keys, and the
+/// words beside them, or under them where the card is too narrow. Returns where they end.
+fn key_rows<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    view: &Cards<'_>,
+    mode: Mode,
+    hand: &str,
+) -> f32 {
+    let s = ui.scale;
+    let platform = Platform::HERE;
+    let mut y = r.y;
     // What the hands do is in the text face where the card is wide enough for it.
     let face = if r.w >= 250.0 * s {
         Style::Text
@@ -266,9 +352,10 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
         Style::Small
     };
     let drop = if face == Style::Text { 1.0 } else { 3.0 } * s;
-    for (does, words) in rows(mode) {
+    for (does, words) in rows(view, mode, hand) {
+        let words = words.as_str();
         let mut x = r.x;
-        // (Four skills are four keys, and under a finger one bar: a cap is drawn once.)
+        // (Two actions of one key are one cap.)
         let mut caps: Vec<&str> = Vec::new();
         for action in does {
             let cap = keys::cap(*action, mode, platform);
@@ -294,20 +381,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
             y += 19.0 * s + ui.line_of(face);
         }
     }
-    y += 1.0 * s;
-    stage::rule(ui, r, y);
-    y += 5.0 * s;
-    let arrival = Arrival::of(view.pack, view.body, mode, view.looks);
-    let holds = arrival.in_hand(W::UiCreateStyleInHand, W::UiCreateStyleInHands);
-    let icon = view.looks.item(&arrival.hand);
-    let more = carried(&arrival, view.body);
-    stage::thing(
-        ui,
-        Rect { y, ..r },
-        (icon.as_deref(), "item"),
-        &holds,
-        more.as_deref(),
-    );
+    y
 }
 
 /// What a body carries and does not hold in First Person (START.md 4): the firearm
