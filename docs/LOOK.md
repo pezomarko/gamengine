@@ -481,11 +481,13 @@ not written yet. One that cannot be hurt has no health there or over its head.
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
 debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
 drawing again for the canvas that draws nothing): the stage's name in the
-title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
+title face and "Stage n of N" (counted from `journey.toml`; on a row of its own under the one
+name too long to share, "The Antechamber", which until 2026-12-25 was set in another face
+instead); the task (`stage.<key>.do`, with
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+is not known yet; no picture where it is coin or the way on; no such row where the line is empty: nothing is earned at the arrival, what
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage

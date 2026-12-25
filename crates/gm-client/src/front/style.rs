@@ -11,7 +11,7 @@ use crate::keys::{self, Action as Does, Platform};
 
 /// What the hands do in a style, a row a line: the actions whose keys are shown, and
 /// the words beside them.
-fn rows(mode: Mode) -> [(&'static [Does], &'static str); 4] {
+pub(super) fn rows(mode: Mode) -> [(&'static [Does], &'static str); 4] {
     const SKILLS: &[Does] = &[
         Does::Skill(1),
         Does::Skill(2),

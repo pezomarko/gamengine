@@ -710,6 +710,60 @@ fn every_page_is_whole_at_every_size() {
     }
 }
 
+/// The log has what the windows leave of its room: the rows under a foot, a column beside
+/// one, or nothing (2026-12-25: at 1280 by 720 it was read through every window but one).
+#[test]
+fn the_log_keeps_out_of_the_windows() {
+    use crate::notice::HudLayout;
+    for size in SIZES {
+        for (w, h) in [(620.0, 352.0), (460.0, 300.0), (300.0, 240.0)] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut st = UiState::default();
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut st, &input, "window", 340.0);
+            let s = ui.scale;
+            let room = HudLayout::of(size, s, false).chat;
+            let least = (150.0 * s, 20.0 * s);
+            assert_eq!(ui.free_of_windows(room, least), Some(room));
+            let at = Rect::centred(size, w * s, h * s);
+            ui.window(&id!("t"), at, (Style::Title, "Menu"), &[], &mut 0);
+            if let Some(left) = ui.free_of_windows(room, least) {
+                assert!(at.meet(left).is_none(), "{size:?}: {left:?} on {at:?}");
+                assert!(left.w >= least.0 && left.h >= least.1, "{left:?}");
+                assert_eq!(room.meet(left), Some(left), "in its own room");
+            }
+            ui.dim();
+            assert_eq!(ui.free_of_windows(room, least), None);
+            ui.end();
+        }
+    }
+}
+
+/// With its line open the log is as long as the room under the squad's plate (B-28 of the
+/// playtest: it lay over the healer's state).
+#[test]
+fn the_open_log_stops_where_the_squad_begins() {
+    let mut chat = Chat::default();
+    for _ in 0..30 {
+        chat.heard(Some("Brena".into()), "anyone for the warden?".into(), &[]);
+    }
+    chat.open = true;
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut st = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "chat", 240.0);
+    let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
+    let squad_foot = 420.0;
+    chat.frame_in(&mut ui, &mut Vec::new(), at.chat, squad_foot);
+    ui.end();
+    let plate = chat.plate.expect("a log");
+    assert!(plate.y >= squad_foot, "{plate:?}");
+    assert!(
+        plate.y < squad_foot + 40.0,
+        "as long as it may be: {plate:?}"
+    );
+}
+
 #[test]
 fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
     let mut chat = Chat::default();

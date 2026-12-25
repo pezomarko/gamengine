@@ -450,7 +450,9 @@ What a build comes to in numbers is the character window's (4.5).
 Creation is identity (START.md 3): the body, the control style, the name. One screen state,
 `Screen::Create(step)`, three steps, each a screen of its own for a script (`create body`,
 `create style`, `create name`); the strip at the top shows the three with the one being
-taken lit and the ones done marked (`ui.steps`, `create.steps.<n>`). **Next** and **Back** keep everything chosen; Escape is
+taken lit (`ui.steps`, `create.steps.<n>`). One that is done is a button back to it, as Back is,
+and one to come has no frame and is off (2026-12-25: a player pressed "1 Who are you?" to take
+another body, nothing happened, and he began with the wrong one for good). **Next** and **Back** keep everything chosen; Escape is
 Back. Points and elements are not asked for: the character starts with its body's suggested
 spread and element and may change them freely until the rite (4.5). The body shown always
 wears what the picked body starts with in the picked style, made again on every change of
@@ -463,7 +465,10 @@ a click gives the keyboard back to Next). The card: the body's name in the displ
 who it is in plain words (the blurb: sex, age and build, frankly), **what it starts with**
 (its weapon and what its left hand holds, read from `BodyDef::start`, by the table's names
 with the item's own line under each; its body skill), and its suggested element (or that it
-has none to begin with), with the word that it can be changed until the rite. The panel:
+has none to begin with), with the word that it can be changed until the rite. In a low frame
+the card gives up, in this order, the display face, the lines of what is held, the element's
+line (the strip under the faces says the same) and only then the skill's: "Fade" alone tells
+nobody anything. The panel:
 the five attributes by their names with **five pips and a word** each (weak, low, fair,
 good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
 five), what each is for where there is room, what the body is good and weak at
@@ -479,7 +484,8 @@ this body". Each card: one sentence (`style.<mode>.line`; under fingers `line_to
 one, because nobody aims a phone with a mouse), four rows of what the hands do,
 each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
 show by themselves, and nothing here writes a key's name; one cap once a row: four skills
-under a finger are "bar", not "bar" four times), and what this body holds in that
+under a finger are "bar", not "bar" four times) and its words in one column beside them, on a
+second line where the card is narrow (never under the keys), and what this body holds in that
 style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
 the body's own weapon is none that shoots, in the inventory beside one that does
 (`stage::Arrival`, the rule of the hub's grant, `gm-hub/src/starter.rs`: a weapon's model
@@ -682,10 +688,13 @@ away; the inventory opened over another tab turns the window to the gear
 (`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
 Build tab's elements and control styles with it, and so was its close button). (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
-window first. For the same reason the chat log gives way to the window: it keeps the
-rows of its room that are under the window's foot (five at 1080p), and in a frame where
-the window stands over all of it (640 dots) it is not drawn while the window is up
-(`App::chat_under_window`).
+window first. For the same reason the chat log gives way to every window (since 2026-12-25;
+to this one alone until then, and at 1280×720 its words stood in the smith's shop, the
+people's page, a trade, the controls, the settings and the travel card): the windows are drawn
+first and tell the toolkit where they stand, and the log has what they leave of its room
+(`Ui::free_of_windows`): the rows under a window's foot (five at 1080p), or the column left
+of it where that is 150 dots wide, whichever is larger; where neither is, or a card dims the
+frame, it is not drawn (`App::chat_screen`).
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
 HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
@@ -904,7 +913,9 @@ The chat plate itself is drawn in the room these lanes give it once the HUD has 
 (`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
 leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-24 it was
 drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
-first cell's name.
+first cell's name. With the line open the log reaches up to the squad's plate, or to the own
+one with no squad, and no further (`HudLayout::chat_top`; until 2026-12-25 it lay over the
+squad, whose state is what one looks at in a fight).
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
@@ -1061,6 +1072,7 @@ table.
 | `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
 | `squad` | companions follow, calm | read | Your squad follows you. They wait for your first blow, then fight beside you. (COMPANIONS.md: in a room its commander has not passed, which the first one is.) |
 | `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight see the body | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
+| `altar` | only the Rite is left, and an altar is within 30 m; calm | the altar was asked (`E`); read | `E` at the altar begins the Rite. No hurry. |
 | `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
 
 - **Who does the thing before being told is not told.**
@@ -1095,7 +1107,7 @@ stay readable while the bar fills, and three sentences; not taken: a rest lesson
 sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by the fight's end.
 
 Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
-the zone and no client asks for it yet), `teach.altar` (the rite).
+the zone and no client asks for it yet).
 
 ## 5. Chat
 

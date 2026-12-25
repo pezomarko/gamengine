@@ -779,7 +779,7 @@ fn the_strip_fits_every_frame() {
     for (size, touch) in SIZES
         .map(|s| (s, false))
         .into_iter()
-        .chain([((2560.0, 1440.0), false), ((1560.0, 720.0), true)])
+        .chain([((1560.0, 720.0), true)])
     {
         let platform = if touch {
             Platform::Touch

@@ -91,6 +91,76 @@ fn back_and_next_keep_what_was_chosen_and_escape_is_back() {
     assert_eq!(run.front.screen, Screen::Login);
 }
 
+/// The playtest of 2026-12-25 (A-33): the steps at the top look like a way back and were
+/// none. A done one leads back to it with everything chosen kept; one to come is off.
+#[test]
+fn a_done_step_leads_back_to_it_and_one_to_come_does_not_lead_on() {
+    let mut run = newcomer(vec![free()]);
+    run.click("#create.body.thief");
+    assert!(run.says("#create.steps.1 off") && run.says("#create.steps.2 off"));
+    run.click("#create.next");
+    run.click("#create.style.fps");
+    run.click("#create.next");
+    run.field("#create.name", "Vesna");
+    run.settle();
+    assert!(run.says("#create.steps.2 picked"));
+    run.click("#create.steps.0");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.says("#create.body.thief picked"), "{:?}", run.said());
+    run.click("#create.body.brute");
+    run.click("#create.next");
+    assert!(run.says("#create.style.fps picked"), "{:?}", run.said());
+    run.click("#create.next");
+    assert_eq!(run.front.name, "Vesna");
+    run.click("#create.steps.1");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Style));
+}
+
+/// A-34 of the same: on every card the words of a row stand beside its keys, all of a
+/// card's in one column, at every size.
+#[test]
+fn the_words_of_a_style_s_keys_stand_in_one_column() {
+    for size in crate::ui::tests::SIZES {
+        let mut run = newcomer(Vec::new());
+        run.size = size;
+        run.bundle = true;
+        run.click("#create.next");
+        run.frame(&UiInput::default());
+        for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            let card = run.state.find_id(&format!("create.card.{}", key_of(mode)));
+            let card = card.expect("a card").rect;
+            let inside = |s: &&crate::ui::Seen| {
+                s.rect.x >= card.x && s.rect.x + s.rect.w <= card.x + card.w + 0.5
+            };
+            let rows = style::rows(mode);
+            let starts: Vec<f32> = rows
+                .iter()
+                .map(|(_, words)| {
+                    let first = words.split(' ').next().expect("a word");
+                    let of = |s: &&crate::ui::Seen| {
+                        words.starts_with(&s.text) && s.text.starts_with(first)
+                    };
+                    let seen = run.state.seen.iter().filter(inside).find(of);
+                    seen.unwrap_or_else(|| panic!("{size:?}: {words:?}")).rect.x
+                })
+                .collect();
+            let least = card.x + card.w * 0.4;
+            assert!(
+                starts.iter().all(|x| *x == starts[0] && *x > least),
+                "{size:?} {mode:?}: {starts:?}"
+            );
+        }
+    }
+}
+
+fn key_of(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Action => "action",
+        Mode::Rpg => "rpg",
+        Mode::Fps => "fps",
+    }
+}
+
 #[test]
 fn the_body_step_says_who_in_words_and_no_number() {
     let mut run = newcomer(vec![]);

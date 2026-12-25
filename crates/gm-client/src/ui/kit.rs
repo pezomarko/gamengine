@@ -1096,7 +1096,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// Dim what is behind a card: draw it before the card.
     pub fn dim(&mut self) {
         let (w, h) = self.size();
-        self.windows.push(Rect::new(0.0, 0.0, w, h));
+        self.dimmed = true;
         self.canvas.layer(LAYER_PLATES);
         self.canvas.rect(0.0, 0.0, w, h, [0.05, 0.03, 0.02, 0.45]);
         self.canvas.layer(LAYER_INK);

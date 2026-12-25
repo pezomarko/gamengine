@@ -929,6 +929,7 @@ impl App {
                 },
                 fingers,
                 over: &over,
+                windows: &self.screens.ui.windows,
             },
         );
         tags.truncate(bodies);

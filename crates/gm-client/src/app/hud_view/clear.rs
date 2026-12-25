@@ -85,7 +85,7 @@ pub(super) fn plates<C: HudCanvas>(
 ) -> Still {
     let s = ui.scale;
     let mut still = Still {
-        all: view.over.to_vec(),
+        all: [view.over, view.windows].concat(),
         ..Still::default()
     };
     let out = &mut still.all;

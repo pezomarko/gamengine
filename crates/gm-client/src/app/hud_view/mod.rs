@@ -97,6 +97,8 @@ pub(crate) struct HudView<'a> {
     /// What the screens drew over the HUD in the frame before and may still be there: the
     /// plates of what the game says, the chat's.
     pub over: &'a [Rect],
+    /// The windows that were up in the frame before.
+    pub windows: &'a [Rect],
 }
 
 #[derive(Default)]
@@ -222,7 +224,14 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         hud_target(ui, target, &layout, still.target);
     }
     if let Some(tracker) = &facts.tracker {
-        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), still.tracker);
+        // Under a window's edge it would show half of a line: it steps back while one lies
+        // over it, and keeps its place (what stands under it does not jump).
+        let paper = still.tracker;
+        let bottom = if view.windows.iter().any(|w| w.meet(paper).is_some()) {
+            paper.y + paper.h
+        } else {
+            hud_tracker(ui, tracker, (facts.style, facts.platform), paper)
+        };
         layout.under_tracker(bottom);
     }
     if facts.commanding {
