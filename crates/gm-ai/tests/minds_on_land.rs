@@ -1,17 +1,20 @@
 //! Minds on land (docs/WORLD.md 7, "Minds on land"): the zone's director on the land's tiles,
 //! as a zone on land runs it. A small land of hills, a wall and a piece (the test room); a
 //! lone sentinel and a camp of five with its leader, from the real content. The creatures
-//! stand at their posts with their posts' tiles held.
+//! stand at their posts with their posts' tiles held; they are pulled, chase over the tiles
+//! and round the wall, keep their leash, and stand on their posts again when the fight is
+//! over; the camp answers as one.
 
 use std::path::Path;
 use std::sync::OnceLock;
 
 use glam::{Vec2, Vec3};
-use gm_ai::director::{CreatureSpawn, Director, LandGrid};
+use gm_ai::director::{CreatureSpawn, Director, DirectorEvent, EncounterState, LandGrid};
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
-use gm_core::sim::{Input, Zone, ZoneEvent};
+use gm_core::sim::{Driver, Input, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::EntityId;
 use gm_land::noise::{ONE, ValueNoise};
 use gm_land::piece::Piece;
@@ -124,6 +127,29 @@ fn zone_with(posts: &[CreatureSpawn]) -> (Zone, Director) {
     (zone, director)
 }
 
+/// A body of the Soldier's kit (the build `blade`), nothing hurts it, driven a frame a tick
+/// by the test as a mind drives its body.
+fn soldier(zone: &mut Zone, at: Vec2, yaw: f32) -> EntityId {
+    let build = zone.content.build("blade").unwrap().clone();
+    let start = at.extend(ground_z(at) + 40.0);
+    let probe = zone.add_player_at(build, 0, start, yaw);
+    let sheet = zone.remove_player(probe).unwrap().sheet;
+    let id = zone.add_body(sheet, start, yaw, Driver::Mind);
+    zone.set_unhurt(id, true);
+    id
+}
+
+/// A frame that runs towards `goal`, or stands facing it once there.
+fn toward(zone: &Zone, id: EntityId, goal: Vec2) -> Input {
+    let at = zone.player(id).unwrap().mover.mv.origin.truncate();
+    let to = goal - at;
+    Input {
+        yaw: to.y.atan2(to.x).to_degrees(),
+        forward: if to.length() > 24.0 { 1.0 } else { 0.0 },
+        ..Input::default()
+    }
+}
+
 /// One tick: the body's frame, the director's minds, the simulation, the director's books.
 fn tick(zone: &mut Zone, director: &mut Director, body: Option<(EntityId, Input)>) {
     if let Some((id, input)) = body {
@@ -209,4 +235,237 @@ fn on_land_the_creatures_stand_at_their_posts_and_the_zone_holds_their_tiles_alo
     assert_eq!(grid.held(), (held, bytes));
     assert_eq!(grid.tiles().stats().built, grid.stats.built_for_posts);
     assert_eq!(grid.stats.unheld, 0, "{:?}", grid.stats);
+}
+
+/// What a fight on land came to, for one creature.
+#[derive(Debug, Default)]
+struct Chased {
+    /// The tick it first had a target.
+    pulled_at: Option<u32>,
+    /// How far from its post it came, nearest it came to the body, and whether it was ever
+    /// in something.
+    farthest: f32,
+    nearest: f32,
+    in_solid: bool,
+}
+
+#[test]
+fn a_creature_on_land_is_pulled_chases_round_a_wall_keeps_its_leash_and_stands_home_again() {
+    // The sentinel (sight 700, leash 900: it chases to 644 from its post) west of the wall;
+    // the soldier comes into its sight in the open south of the wall, walks round the wall's
+    // end and stands behind it, then runs off east, far beyond the leash.
+    let home = Vec2::new(2300.0, 3200.0);
+    let (mut zone, mut director) = zone_with(&[post("sentinel", "lone", home, 0.0)]);
+    let (me, _) = director.creatures_of(&zone, "lone")[0];
+    let post_at = origin(&zone, me);
+    let body = soldier(&mut zone, Vec2::new(2400.0, 2650.0), 90.0);
+    let legs = [
+        (Vec2::new(2720.0, 2650.0), 0.0),
+        (Vec2::new(2720.0, 3200.0), 6.0),
+        (Vec2::new(4300.0, 3200.0), 0.0),
+    ];
+    let hz = RATE.hz();
+    let mut leg = 0;
+    let mut wait_until = None;
+    let mut c = Chased {
+        nearest: f32::MAX,
+        ..Chased::default()
+    };
+    let (mut behind_at, mut reset_at, mut beyond_wall) = (None, None, false);
+    let mut chases = Vec::new();
+    for t in 1..=hz * 40 {
+        let (goal, wait) = legs[leg.min(legs.len() - 1)];
+        let input = toward(&zone, body, goal);
+        let there = input.forward == 0.0;
+        if there && leg < legs.len() - 1 {
+            let until = *wait_until.get_or_insert(t + (wait * hz as f32) as u32);
+            if t >= until {
+                leg += 1;
+                wait_until = None;
+            }
+        }
+        tick(&mut zone, &mut director, Some((body, input)));
+        for ev in director.events.drain(..) {
+            if let DirectorEvent::Encounter {
+                state: EncounterState::Reset,
+                ..
+            } = ev
+            {
+                reset_at.get_or_insert(t);
+            }
+        }
+        chases.extend(director.take_chases());
+        let at = origin(&zone, me);
+        let them = origin(&zone, body);
+        if director.creature_target(me) == Some(body) {
+            c.pulled_at.get_or_insert(t);
+        }
+        if world().point_contents(Hull::Player, at) != Contents::Empty {
+            c.in_solid = true;
+        }
+        if reset_at.is_none() {
+            c.farthest = c.farthest.max((at - post_at).truncate().length());
+        }
+        if leg == 1 && there {
+            behind_at.get_or_insert(t);
+        }
+        if leg == 1 {
+            c.nearest = c.nearest.min((at - them).truncate().length());
+            beyond_wall |= at.x > WALL[0][0] as f32 + 16.0;
+        }
+        if reset_at.is_some_and(|r| t > r + hz) {
+            break;
+        }
+    }
+    let tether = 900.0 - 256.0;
+    let grid = director.land().unwrap();
+    println!(
+        "{c:?}; behind the wall from tick {behind_at:?}, round it {beyond_wall}, reset at \
+         {reset_at:?}; chases {chases:?}; tiles {:?}, {:?}",
+        grid.held(),
+        grid.stats
+    );
+    // Pulled by sight within a decision of the soldier's coming into view.
+    assert!(c.pulled_at.is_some_and(|t| t < hz), "{c:?}");
+    // It went round the wall's end to the soldier behind it and stood at its blade's reach.
+    assert!(beyond_wall, "{c:?}");
+    assert!(c.nearest < 120.0, "{c:?}");
+    // It chased to its tether and no farther than a step past it.
+    assert!(
+        c.farthest > tether - 96.0 && c.farthest < tether + 64.0,
+        "{c:?}"
+    );
+    assert!(!c.in_solid, "{c:?}");
+    // The soldier's party went out of the fight: it was reset, and the sentinel stands on its
+    // post again, whole.
+    let reset = reset_at.expect("the fight was reset");
+    assert!(reset > hz * 5, "{reset}");
+    let now = origin(&zone, me);
+    assert!(
+        (now - post_at).truncate().length() < 24.0,
+        "{now} {post_at}"
+    );
+    assert_eq!(chases.len(), 1, "{chases:?}");
+    let ch = &chases[0];
+    assert_eq!(ch.first, Some(body));
+    assert_eq!(ch.state, EncounterState::Reset);
+    assert!((ch.farthest - c.farthest).abs() < 1.0, "{ch:?} {c:?}");
+    assert!(
+        ch.at_end > tether - 96.0 && ch.at_end < tether + 64.0,
+        "{ch:?}"
+    );
+    // Nothing but its post's tiles and the soldier's was ever built for it, and nothing in its
+    // own search (the store builds only for the post and at a renewal); the renewals held the
+    // soldier's tiles before any search of the sentinel's reached them.
+    assert_eq!(
+        grid.tiles().stats().built,
+        grid.stats.built_for_posts + grid.stats.built_renewing,
+        "{:?}",
+        grid.stats
+    );
+    assert!(grid.stats.built_renewing > 0, "{:?}", grid.stats);
+    assert_eq!(grid.stats.unheld, 0, "{:?}", grid.stats);
+}
+
+#[test]
+fn on_land_a_camp_of_five_answers_as_one_each_keeps_its_leash_and_all_stand_home_again() {
+    // The soldier comes from the east into the east cutthroat's sight (520) and stops short
+    // of the leader's (700): pulled one, the five turn on him together; he runs off east
+    // beyond the leash, and each chases as far as its own tether.
+    let middle = Vec2::new(1500.0, 2000.0);
+    let posts = camp(middle);
+    let (mut zone, mut director) = zone_with(&posts);
+    let ids: Vec<EntityId> = director
+        .creatures_of(&zone, "camp")
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(ids.len(), 5);
+    let homes: Vec<Vec3> = ids.iter().map(|&id| origin(&zone, id)).collect();
+    let body = soldier(&mut zone, middle + Vec2::new(1000.0, 0.0), 180.0);
+    let legs = [
+        (middle + Vec2::new(730.0, 0.0), 2.0),
+        (middle + Vec2::new(2600.0, 0.0), 0.0),
+    ];
+    let hz = RATE.hz();
+    let mut leg = 0;
+    let mut wait_until = None;
+    let mut seen: Vec<Chased> = ids.iter().map(|_| Chased::default()).collect();
+    let mut reset_at = None;
+    let mut chases = Vec::new();
+    for t in 1..=hz * 40 {
+        let (goal, wait) = legs[leg.min(legs.len() - 1)];
+        let input = toward(&zone, body, goal);
+        if input.forward == 0.0 && leg < legs.len() - 1 {
+            let until = *wait_until.get_or_insert(t + (wait * hz as f32) as u32);
+            if t >= until {
+                leg += 1;
+            }
+        }
+        tick(&mut zone, &mut director, Some((body, input)));
+        for ev in director.events.drain(..) {
+            if let DirectorEvent::Encounter {
+                state: EncounterState::Reset,
+                ..
+            } = ev
+            {
+                reset_at.get_or_insert(t);
+            }
+        }
+        chases.extend(director.take_chases());
+        for (k, &id) in ids.iter().enumerate() {
+            let at = origin(&zone, id);
+            if director.creature_target(id) == Some(body) {
+                seen[k].pulled_at.get_or_insert(t);
+            }
+            if world().point_contents(Hull::Player, at) != Contents::Empty {
+                seen[k].in_solid = true;
+            }
+            if reset_at.is_none() {
+                seen[k].farthest = seen[k].farthest.max((at - homes[k]).truncate().length());
+            }
+        }
+        if reset_at.is_some_and(|r| t > r + hz) {
+            break;
+        }
+    }
+    for (p, s) in posts.iter().zip(&seen) {
+        println!("{} at {}: {s:?}", p.creature, p.origin);
+    }
+    println!("reset at {reset_at:?}; chases {chases:?}");
+    // The east cutthroat saw him first; the rest turned on him within a second of it.
+    let first = seen
+        .iter()
+        .filter_map(|s| s.pulled_at)
+        .min()
+        .expect("pulled");
+    assert_eq!(seen[1].pulled_at, Some(first), "{seen:?}");
+    for s in &seen {
+        let t = s.pulled_at.expect("every one of the camp turned on him");
+        assert!(t <= first + hz, "{seen:?}");
+    }
+    // Each chased, never in anything, and kept its leash: a venomer as far as its tether (its
+    // 640 leash less the chase's margin), the sentinel and the cutthroats a dash past theirs
+    // (Dash is in both kits; a cutthroat's 400 leash is a tether of 200, half the leash), but
+    // inside the leash, as on a map.
+    for (p, s) in posts.iter().zip(&seen) {
+        let leash = zone.content.creature(&p.creature).unwrap().1.leash;
+        let tether = (leash - 256.0).max(leash * 0.5);
+        let bound = if p.creature == "venomer" {
+            tether + 64.0
+        } else {
+            leash
+        };
+        assert!(s.farthest > 96.0, "{}: {s:?}", p.creature);
+        assert!(s.farthest < bound, "{}: {s:?}", p.creature);
+        assert!(!s.in_solid, "{}: {s:?}", p.creature);
+    }
+    // He went out of the fight: it was reset once, and the five stand on their posts.
+    assert!(reset_at.is_some());
+    for (k, &id) in ids.iter().enumerate() {
+        let now = origin(&zone, id);
+        assert!((now - homes[k]).truncate().length() < 24.0, "{k}: {now}");
+    }
+    assert_eq!(chases.len(), 5, "{chases:?}");
+    assert!(chases.iter().all(|c| c.first == Some(body)), "{chases:?}");
 }

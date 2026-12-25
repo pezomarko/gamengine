@@ -11,6 +11,21 @@ impl Run {
         self.director
             .post_step(&mut self.zone, self.world.collision(), events);
         self.phases.minds += t_minds.elapsed();
+        // On land, each creature's part in a fight that ended: who pulled it, how far it
+        // chased, where it stood when the fight was over (docs/WORLD.md 7).
+        for c in self.director.take_chases() {
+            info!(
+                encounter = %c.encounter,
+                state = ?c.state,
+                creature = c.creature,
+                name = %c.name,
+                first = ?c.first,
+                farthest = format_args!("{:.0}", c.farthest),
+                at_end = format_args!("{:.0}", c.at_end),
+                post = format_args!("{:.0} {:.0} {:.0}", c.post.x, c.post.y, c.post.z),
+                "a creature's chase"
+            );
+        }
         for ev in std::mem::take(&mut self.director.events) {
             match ev {
                 DirectorEvent::Spawned { id, name, kind } => self.directed_spawned(id, name, kind),
