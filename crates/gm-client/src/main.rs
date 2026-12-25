@@ -29,6 +29,8 @@ mod hub;
 mod hud;
 mod journey_map;
 mod keys;
+#[cfg(not(target_arch = "wasm32"))]
+mod land;
 mod marks;
 mod menu;
 mod net;
@@ -61,6 +63,16 @@ pub type Error = Box<dyn std::error::Error>;
 
 pub struct Options {
     pub map: PathBuf,
+    /// `--land DIR` (WORLD.md 8): offline, a land's directory in place of a map.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land: Option<PathBuf>,
+    /// `--land-far UNITS` and `--land-cell PIXELS`: how far the land is drawn and how many
+    /// pixels a cell of its ground covers before a coarser step is taken, in place of the
+    /// adapter's own: what each costs is measured by difference.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_far: Option<f32>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_cell: Option<f32>,
     pub palette: PathBuf,
     /// Zone address; `None` plays offline against the local simulation.
     pub connect: Option<std::net::SocketAddr>,
@@ -215,7 +227,7 @@ pub struct Options {
     pub sound_trace: Option<PathBuf>,
 }
 
-const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
+const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
@@ -230,6 +242,12 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
+            #[cfg(not(target_arch = "wasm32"))]
+            land: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            land_far: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            land_cell: None,
             map_named: false,
             title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
@@ -317,6 +335,24 @@ fn parse_args() -> Result<Options, String> {
             "--map" => {
                 o.map = PathBuf::from(value("--map")?);
                 o.map_named = true;
+            }
+            "--land" => {
+                o.land = Some(PathBuf::from(value("--land")?));
+                o.offline = true;
+            }
+            "--land-far" => {
+                o.land_far = Some(
+                    value("--land-far")?
+                        .parse()
+                        .map_err(|e| format!("--land-far: {e}"))?,
+                )
+            }
+            "--land-cell" => {
+                o.land_cell = Some(
+                    value("--land-cell")?
+                        .parse()
+                        .map_err(|e| format!("--land-cell: {e}"))?,
+                )
             }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {
