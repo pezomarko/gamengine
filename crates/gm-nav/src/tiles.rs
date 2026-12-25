@@ -23,6 +23,7 @@
 //! ([`Tiles::drop_unused`]); a [`Hold`] keeps the tiles around a post or a body.
 
 use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use glam::{Vec2, Vec3};
@@ -411,8 +412,26 @@ impl NavTile {
     /// The floors of a global cell in the tile.
     fn floors(&self, c: (i32, i32)) -> std::ops::Range<u32> {
         match self.local(c) {
-            Some(l) => self.first[l]..self.first[l + 1],
-            None => 0..0,
+            Some(l) if !self.first.is_empty() => self.first[l]..self.first[l + 1],
+            _ => 0..0,
+        }
+    }
+
+    /// A tile nobody holds, read by a store that does not build ([`Tiles::set_builds`]):
+    /// no floor, no link, no exit.
+    fn unheld(at: [i32; 2], cells: u32) -> NavTile {
+        NavTile {
+            at,
+            cells,
+            first: Vec::new(),
+            z: Vec::new(),
+            cell: Vec::new(),
+            links: Vec::new(),
+            drops: Vec::new(),
+            exits: Vec::new(),
+            cut: false,
+            seeds: (0, 0),
+            entered: 0,
         }
     }
 
@@ -507,6 +526,8 @@ impl std::error::Error for TilesError {}
 pub struct Tiles {
     cells: u32,
     state: Mutex<State>,
+    /// Whether a tile asked for and not held is built ([`Tiles::set_builds`]).
+    builds: AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -529,6 +550,8 @@ pub struct Stats {
     pub dropped: usize,
     /// The most bytes of tiles held at once.
     pub peak_bytes: usize,
+    /// Tiles asked for while the store did not build, and read as without a floor.
+    pub unheld: usize,
 }
 
 /// The eight tiles around a tile.
@@ -560,7 +583,17 @@ impl Tiles {
         Ok(Tiles {
             cells,
             state: Mutex::new(State::default()),
+            builds: AtomicBool::new(true),
         })
+    }
+
+    /// Whether a tile that is asked for and not held is built now (the default) or read as
+    /// one without a floor, and counted ([`Stats::unheld`]): a zone's minds think while their
+    /// store does not build, so that no search of theirs floods a tile inside a tick (a tile
+    /// of the pair takes a fifth of a second); the zone builds what they need when it renews
+    /// their holds (docs/WORLD.md 7, "Minds on land").
+    pub fn set_builds(&self, on: bool) {
+        self.builds.store(on, Ordering::Relaxed);
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -588,10 +621,15 @@ impl Tiles {
         self.tile_of_cell(cell_of(p))
     }
 
-    /// The tile at `at`, held or built now and kept.
+    /// The tile at `at`, held or built now and kept; while the store does not build, a tile
+    /// that is not held is one without a floor, and is not kept.
     pub fn get(&self, land: &Land, at: [i32; 2]) -> Arc<NavTile> {
         if let Some(t) = self.held(at) {
             return t;
+        }
+        if !self.builds.load(Ordering::Relaxed) {
+            self.state().stats.unheld += 1;
+            return Arc::new(NavTile::unheld(at, self.cells));
         }
         let mut asked = None;
         let mut work = vec![at];
@@ -658,19 +696,52 @@ impl Tiles {
         self.state().held.get(&at).cloned()
     }
 
-    /// Every tile within `radius` of `around`, built where they are not held, kept for as long
-    /// as the hold lives.
-    pub fn hold(&self, land: &Land, around: Vec3, radius: f32) -> Hold {
+    /// The tiles within `radius` of `around` (the square of them), row by row.
+    fn within(&self, around: Vec3, radius: f32) -> impl Iterator<Item = [i32; 2]> + use<> {
         let side = self.side();
         let lo = ((around.truncate() - Vec2::splat(radius)) / side).floor();
         let hi = ((around.truncate() + Vec2::splat(radius)) / side).floor();
+        let (c0, c1) = (lo.x as i32, hi.x as i32);
+        (lo.y as i32..=hi.y as i32).flat_map(move |row| (c0..=c1).map(move |c| [c, row]))
+    }
+
+    /// Every tile within `radius` of `around`, built where they are not held, kept for as long
+    /// as the hold lives.
+    pub fn hold(&self, land: &Land, around: Vec3, radius: f32) -> Hold {
+        let tiles = self
+            .within(around, radius)
+            .map(|at| self.get(land, at))
+            .collect();
+        Hold { tiles }
+    }
+
+    /// The tiles within `radius` of `around`, kept for as long as the hold lives: those that
+    /// are held, and of the others at most `builds`, built now, the nearest to `around` first;
+    /// how many were built, and how many are left unheld. (A zone that may not stall for long
+    /// holds a body's tiles over a few calls.)
+    pub fn hold_some(
+        &self,
+        land: &Land,
+        around: Vec3,
+        radius: f32,
+        builds: usize,
+    ) -> (Hold, usize, usize) {
+        let side = self.side();
+        let mut missing: Vec<(f32, [i32; 2])> = Vec::new();
         let mut tiles = Vec::new();
-        for row in lo.y as i32..=hi.y as i32 {
-            for column in lo.x as i32..=hi.x as i32 {
-                tiles.push(self.get(land, [column, row]));
+        for at in self.within(around, radius) {
+            match self.held(at) {
+                Some(t) => tiles.push(t),
+                None => {
+                    let mid = Vec2::new(at[0] as f32 + 0.5, at[1] as f32 + 0.5) * side;
+                    missing.push(((mid - around.truncate()).length(), at));
+                }
             }
         }
-        Hold { tiles }
+        missing.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let built = missing.len().min(builds);
+        tiles.extend(missing[..built].iter().map(|&(_, at)| self.get(land, at)));
+        (Hold { tiles }, built, missing.len() - built)
     }
 
     /// Drop every tile that nothing but the store holds; how many were dropped. (The entries

@@ -199,6 +199,39 @@ impl ZoneWorld {
             .copied()
     }
 
+    /// Creature posts for development on a land (docs/WORLD.md 7, "Minds on land"): the
+    /// `gm_creature` entities of an entities file (a map's entity text), stood beside the
+    /// land's own posts; how many. A land's shipped posts are its places; a file with any
+    /// other entity is refused, so that nothing else of a land is changed this way.
+    pub fn add_posts(&mut self, path: &Path) -> anyhow::Result<usize> {
+        if self.land().is_none() {
+            anyhow::bail!("development posts are a land's");
+        }
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display()))?;
+        let entities = gm_bsp::entity::parse_entities(&text)
+            .map_err(|e| anyhow::anyhow!("parsing {}: {e}", path.display()))?;
+        if let Some(other) = entities.iter().find(|e| e.classname() != "gm_creature") {
+            anyhow::bail!(
+                "{}: a development posts file holds only `gm_creature` entities, not `{}`",
+                path.display(),
+                other.classname()
+            );
+        }
+        let posts = gm_bsp::creature_posts_in(&entities);
+        if posts.len() != entities.len() {
+            anyhow::bail!(
+                "{}: {} of its {} posts name no creature or no origin",
+                path.display(),
+                entities.len() - posts.len(),
+                entities.len()
+            );
+        }
+        let n = posts.len();
+        self.creature_posts.extend(posts);
+        Ok(n)
+    }
+
     /// The map of a zone that is known to run on one (tests, tools). Panics otherwise.
     pub fn bsp(&self) -> &Bsp {
         self.map().expect("the zone runs on a map")
