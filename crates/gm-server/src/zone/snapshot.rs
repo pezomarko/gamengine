@@ -141,7 +141,7 @@ impl Run {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use gm_core::sim::HitKind;
     use gm_land::file::TileData;
@@ -149,7 +149,8 @@ mod tests {
     use gm_net::transport::{Identity, SERVER_NAME, client_config, server_config};
 
     /// A session's link: a real connection on loopback, never written to here.
-    async fn a_link() -> (gm_net::link::Link, Vec<quinn::Endpoint>, quinn::Connection) {
+    pub(in crate::zone) async fn a_link()
+    -> (gm_net::link::Link, Vec<quinn::Endpoint>, quinn::Connection) {
         let identity = Identity::generate(&["localhost"]).unwrap();
         let server = quinn::Endpoint::server(
             server_config(&identity).unwrap(),

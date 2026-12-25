@@ -22,7 +22,7 @@ shot 48-arena-door
 
 step a door that is shut says why
 key E
-expect "The Arena opens after the Warden or the Rite."
+expect "The Arena opens after the Rite."
 wait screen game
 pointer 4 4
 wait frames 3
