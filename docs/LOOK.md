@@ -2386,44 +2386,58 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
 
-### 16.8 What a distant tree becomes (2026-12-25, W12)
+### 16.8 What a distant tree becomes (2026-12-25, W12; amended the same day, W12b)
 
 A tree of the valley (CONTENT.md 14.6d) is drawn in three bands, by the distance from the
-eye to the instance's foot, the same instance (origin, yaw, scale) in each (this amends 16.7's rejection of levels of
-detail, for trees only, as drafts W4 0.1 asked; the architect's to confirm):
+eye to the instance's foot, the same instance (origin, yaw, scale) in each (this amends
+16.7's rejection of levels of detail, for trees only; confirmed by the architect on
+2026-12-25):
 
 | Band | A GPU that samples BC | A phone (ETC2) | A processor playing the GPU | What is drawn |
 |---|---|---|---|---|
 | Near | to **7 × the instance's height** (its row's `maxs` z × its scale; the oak at scale 1: 107 m), at most 150 m | to 40 m | to 24 m (768 units) | the tree's model, a cutout |
-| Middle | from there to 600 m | 40 to 128 m (4,096) | 24 to 96 m (3,072) | its far crown, `<key>_crown`: opaque, one-sided, through a pipeline without `discard` |
-| Far | beyond 600 m | beyond 128 m | beyond 96 m | the wood's canopy shell, made by the generator: not drawn inside the middle band |
+| Middle | from there to 2.4 km | 40 to 128 m (4,096) | 24 to 96 m (3,072) | its far crown, `<key>_crown`: opaque, one-sided, through a pipeline without `discard` |
+| Far | beyond 2.4 km | beyond 128 m | beyond 96 m | the wood's canopy shell, made by the generator: not drawn inside the middle band |
 
-The bush and the fern have no crown: they end with the near band (the bush at the trees'
-near distance on each adapter, the fern at its `detail` reach). Seven heights is where a tree
-and its crown cover the same pixels and give the same light within a tenth on a 1920×1080
-frame (60 to 120 m for the big trees, 80 m for the alder, 40 m for the orchard tree, to 200 m
-for the pine; `captures/W12/sheets/W12-bands-measured-north.tsv`, and the same looking
-south). Nearer than that the change shows as a ragged, gappy outline turning into lumps;
-farther, as a tree's bare branches turning into a crown, because the cut leaves thin: from
-about 100 pixels of height the model loses its cards (CONTENT.md 14.6d), and at 300 m it is
-its branches. **The change shows at every distance captured, 40 to 300 m**; least at seven
-heights. A switch scattered by a tenth from tree to tree (a hash of the instance) keeps a wood
-from changing along a line.
+A GPU's middle band was 600 m (W4's); the architect set it to 2.4 km on 2026-12-25, when the
+land's drawing of trees measured that a GPU hardly notices the band's length (inside the
+pair's densest wood the integrated GPU took 1.09 ms against 1.02) and that at 600 m a wood a
+kilometre off is a thin strip of floor. The bush and the fern have no crown: they end with the
+near band (the bush at the trees' near distance on each adapter, the fern at its `detail`
+reach).
 
-What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees'
-mean 2,200 triangles a model and 72 a crown, the edge band's bushes not counted): on a GPU 78
-models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models and 115 crowns,
-about 36,000; on a processor 4 to 5 models and 67 crowns, about 15,000. Measured on captures
-(`scenery:` line): inside a wood at eye height, 60 instances and 87,760 triangles in 96 m; a
-wood of 96 × 192 m from a ridge 300 m off, 371 instances and 468,576 triangles with models,
-214,560 with the trees as crowns, of which the edge band's 253 bushes are about 207,000.
+At seven heights every tree is about 100 pixels tall on a 1920×1080 frame, whatever its size,
+and there each crown is set to cover its tree's pixels and give its light (CONTENT.md 14.6d:
+within 1 % and 2 % on the mean of a front and a back light, within 2.2 % and 1.6 % at the
+scatter's ends). Since 2026-12-25 a cutout keeps its leaves' share at every mip level
+(MODELS.md 5), so a model no longer thins to its branches beyond the switch: at 300 m a
+broad-leaved tree's crown covered 2.5 to 3.4 times its pixels and covers 0.9 to 1.4 times now,
+which matters where a model is drawn far: in a map, which draws every model to its far plane
+and switches nothing, and for scenery that has no crown. At the switch itself the trees look
+as they did. **The change still shows on a pair side by side**: a ragged outline with sky
+through it gives way to faceted lumps with straight edges and flat planes of light, and a
+crown's trunk is one straight pole where an oak's twists and forks
+(`W12b-switch-7h-after-new-crowns.png`); a single tree at 100 pixels, walked towards, is the
+change to watch for. A switch scattered by a tenth from tree to tree (a hash of the instance)
+keeps a wood from changing along a line.
 
-The canopy shell's colour: the crowns' paint averages 44 53 30 (sRGB) over the oaks and
-broadleaves, lit as a crown is.
+What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees' mean
+2,200 triangles a model and 72 a crown, the edge band's bushes not counted, the middle band at
+600 m): on a GPU 78 models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models
+and 115 crowns, about 36,000; on a processor 4 to 5 models and 67 crowns, about 15,000.
+Measured on captures (`scenery:` line): inside a wood at eye height, 60 instances and 87,760
+triangles in 96 m; a wood of 96 × 192 m from a ridge 300 m off, 371 instances and 468,576
+triangles with models, 214,560 with the trees as crowns, of which the edge band's 253 bushes
+are about 207,000.
+
+The canopy shell's colour: the crowns' paint averages 42 52 29 (sRGB) over the oaks and
+broadleaves since they were set anew (44 53 30 before), lit as a crown is.
 
 Rejected: billboards (cutouts again, a picture a tree and an angle); W4's near band of
-150 m on a GPU (at 150 m the broadleaves keep half their pixels, the switch would be a
-tree's branches turning into a crown); a fade between the two (blending, or a dither through
+150 m on a GPU (until the mips kept the leaves' share, at 150 m the broadleaves kept half
+their pixels and the switch was a tree's branches turning into a crown; and inside a wood of
+the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
+as the land's drawing measured); a fade between the two (blending, or a dither through
 `discard`, which the middle band is there to avoid).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)

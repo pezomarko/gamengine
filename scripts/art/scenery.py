@@ -520,7 +520,8 @@ def valley_growth(model):
         # triangles, with sky between them as the tree has, over a trunk of eight, painted
         # from the tree (CONTENT.md 14.6d). `crown` is the lumps' size and the paint's light,
         # set by what captures of tree and crown at the change measured: the same pixels
-        # covered and the same light, within a tenth, from 60 to 100 m.
+        # covered and the same light, front-lit and back-lit, at seven of the tree's heights
+        # (LOOK.md 16.8), since the mips keep the leaves' share (2026-12-25).
         size, gain = crown
         model(key + '_crown', [], crown=dict(tree=key, lumps=4, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
                                              size=size, gain=gain),
@@ -530,22 +531,22 @@ def valley_growth(model):
     # Scale 1 is 0.9 of the kit's: 15 m and 14.5 m.
     tw = ('Leaves_TwistedTree', 'Bark_TwistedTree')
     grown('oak', tree('sn:TwistedTree_1', *tw, (0.786, 0.83, 0.236), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (0.945, 0.87), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (0.926, 0.788), cards=0.5, triangles=3000, texture=512, hero=True)
     grown('oak_b', tree('sn:TwistedTree_3', *tw, (0.775, 0.83, 0.264), bark_tint=None, bark_hsv=None),
-          tw[0], 0.45, (1.0, 0.84), cards=0.5, triangles=3000, texture=512, hero=True)
+          tw[0], 0.45, (1.045, 0.772), cards=0.5, triangles=3000, texture=512, hero=True)
     nt = ('Leaves_NormalTree', 'Bark_NormalTree')
     # The broadleaves among the oaks: 13 m and 11.5 m at scale 1 (1.4 and 1.5 of the kit's).
-    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (1.0, 0.78))
-    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.0, 0.86), cards=0.4)
+    grown('broadleaf', tree('sn:CommonTree_4', *nt, (0.535, 0.81, 0.46)), nt[0], 0.7, (0.982, 0.716))
+    grown('broadleaf_b', tree('sn:CommonTree_2', *nt, (0.535, 0.83, 0.42)), nt[0], 0.75, (1.005, 0.816), cards=0.4)
     # The orchard's and the garden's fruit tree: 4.6 m at scale 1 (0.65 of the kit's).
-    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.0, 0.95), cards=0.6)
+    grown('orchard_tree', tree('sn:CommonTree_5', *nt, (0.524, 0.84, 0.62)), nt[0], 0.325, (1.014, 0.793), cards=0.6)
     # The stream's alder, paler and greyer than the woods so that the stream's line reads
     # from afar: 11.3 m at scale 1.
-    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.0, 0.76), cards=0.5)
+    grown('alder', tree('sn:CommonTree_3', *nt, (0.513, 0.69, 0.85)), nt[0], 0.6, (1.02, 0.722), cards=0.5)
     # The slopes' third pine (with pine_a and pine_b, whose needles it keeps): 14.3 m, a
     # hero for its bark.
     grown('pine_c', tree('sn:Pine_4', 'Leaves_Pine', 'Bark_NormalTree', (0.5, 1.0, 1.0)), 'Leaves_Pine', 0.7,
-          (0.95, 1.0), triangles=3000, texture=512, hero=True)
+          (0.934, 0.982), triangles=3000, texture=512, hero=True)
     # The wood's edge and the gardens: the kit's flowering bush as it is (1,368 triangles,
     # its flowers its own), at its own size; the wood's floor: the fern, `detail`.
     model('bush_flowers', [kit('sn:Bush_Common_Flowers', hsv=(0.535, 0.81, 0.46), regrade_only=['Leaves_NormalTree'])],

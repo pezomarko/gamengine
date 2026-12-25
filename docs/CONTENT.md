@@ -1711,8 +1711,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 64
-  models (`[art] max_scenery_models`);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -1832,31 +1832,34 @@ boxes as `pine_a` has (a third brush a tree); two tiers, as first drawn (three r
 as a conifer at the same triangles); raising `MAX_EXTENT` (a format change for two
 placeholders).
 
-### 14.6d The valley's trees and their far crowns (2026-12-25, W12)
+### 14.6d The valley's trees and their far crowns (2026-12-25, W12; amended the same day, W12b)
 
-The starting valley's woods, orchard, stream and edges (drafts W4 3, W10 7) from the
-stylized nature kit, seven trees with a far crown each, a flowering bush and a fern: 16
-models. Every tree is made at its size at scale 1 and **stored at half** of it, as 14.6c's
-are, so a map stands it at twice its rule's scale; its far crown is in the same space and is
-drawn at the same origin, yaw and scale. The numbers the drawing uses are in LOOK.md 16.8.
+The starting valley's woods, orchard, stream and edges (its inventory and its land's rules,
+working documents kept outside the repository) from the stylized nature kit, seven trees
+with a far crown each, a flowering bush and a fern: 16 models. Every tree is made at its
+size at scale 1 and **stored at half** of it, as 14.6c's are, so a map stands it at twice its
+rule's scale; its far crown is in the same space and is drawn at the same origin, yaw and
+scale. The numbers the drawing uses are in LOOK.md 16.8.
 
 | Tree (kit file, cards kept) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) |
 |---|---|---|---|---|---|
-| `oak` (TwistedTree_1, half) | hero | 2,972, 170,365 | 72, 3,633 / 3,494 | 15.3 m, 11.9 m | 68 × 68, to 152 |
-| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,241 | 72, 3,717 / 3,557 | 14.6 m, 10.2 m | 64 × 60, to 142 |
-| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,450 | 72, 3,472 / 3,224 | 13.3 m, 5.4 m | 48 × 52, to 324 |
-| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,336 | 72, 3,495 / 3,264 | 11.6 m, 6.7 m | 54 × 52, to 204 |
-| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,959 | 72, 3,627 / 3,376 | 4.6 m, 2.8 m | 22 × 20, to 76 |
-| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,091 | 72, 3,709 / 3,603 | 11.4 m, 5.1 m | 38 × 40, to 156 |
-| `pine_c` (Pine_4, all) | hero | 2,973, 153,189 | 72, 3,728 / 3,679 | 14.4 m, 8.2 m | 28 × 28, to 186 |
-| `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,170 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
-| `fern` (Fern_1, all) | `detail` | 288, 7,695 | none | 0.8 m, 2.9 m (true size) | none |
+| `oak` (TwistedTree_1, half) | hero | 2,972, 170,369 | 72, 3,523 / 3,319 | 15.3 m, 11.9 m | 68 × 68, to 152 |
+| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,194 | 72, 3,755 / 3,594 | 14.6 m, 10.2 m | 64 × 60, to 142 |
+| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,430 | 72, 3,480 / 3,120 | 13.3 m, 5.4 m | 48 × 52, to 324 |
+| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,353 | 72, 3,543 / 3,224 | 11.6 m, 6.7 m | 54 × 52, to 204 |
+| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,962 | 72, 3,566 / 3,241 | 4.6 m, 2.8 m | 22 × 20, to 76 |
+| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,102 | 72, 3,692 / 3,574 | 11.4 m, 5.1 m | 38 × 40, to 156 |
+| `pine_c` (Pine_4, all) | hero | 2,973, 153,267 | 72, 3,683 / 3,655 | 14.4 m, 8.2 m | 28 × 28, to 186 |
+| `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,131 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
+| `fern` (Fern_1, all) | `detail` | 288, 7,708 | none | 0.8 m, 2.9 m (true size) | none |
 
 Cutouts have no ETC2 file (14.3): a phone fetches the BC1 file of a tree and the ETC2 file of
-a crown, and no fern. The 16 are 857,877 bytes on a desktop and 848,998 on a phone; no map
-wears them yet, so the first session's share (`budget check`, by wear) is unchanged. The pack
-is **72 models of `[art] max_scenery_models` 64**: over by 8, the one line that fails
-(`art check`, `budget check`, and `gm-tools`' `the_committed_table_parses_and_its_own_rules_hold`).
+a crown, and no fern. The 16 are 857,758 bytes on a desktop and 848,535 on a phone (857,877
+and 848,998 as first built, before the mips and the crowns set anew below); no map wears them
+yet, so they move no first session's share (`budget check`, by wear). The pack is **72 models
+of `[art] max_scenery_models` 128**: 64 until 2026-12-25, when the architect raised it for
+these and the valley's inventory, about 113 (a model costs a client bytes only where a map or
+a land places it; rejected: 96, which the valley alone would reach).
 
 **What the pipeline gained** (`blender-scenery.py`, `scenery.py`):
 
@@ -1878,16 +1881,23 @@ is **72 models of `[art] max_scenery_models` 64**: over by 8, the one line that 
   tree's own atlas, its colour there, times `gain` (in linear light). Opaque, one-sided, a 64
   atlas, no occlusion bake.
 
-**The crowns, settled by looking** (captures in the game's renderer, `captures/W12/`; the
-measurements `captures/W12/sheets/W12-bands-measured-north.tsv`): four lumps of 16 triangles
-and a trunk of 8, **72 triangles** each. One hull of the same triangles (scored first by the
-overlap of its silhouette with the tree's from eight sides and above: 0.59 to 0.76) read as a
-lollipop at 80 to 100 m; four lumps with sky between them read as the tree's clumps, a pine's
-tiers, an oak's lobes, at the same overlap. `size` and `gain` were set per tree so that tree
-and crown cover the same pixels and give the same light within a tenth from 60 to 100 m (the
-first crowns were 10 to 28 % lighter: a hull shows the outer, lit leaves and not the branches
-between): oak 0.945 / 0.87, oak_b 1 / 0.84, broadleaf 1 / 0.78, broadleaf_b 1 / 0.86,
-orchard_tree 1 / 0.95, alder 1 / 0.76, pine_c 0.95 / 1.0.
+**The crowns, settled by looking** (pictures of the game's renderer and their measurements,
+the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One
+hull of the same triangles (scored first by the overlap of its silhouette with the tree's from
+eight sides and above: 0.59 to 0.76) read as a lollipop at 80 to 100 m; four lumps with sky
+between them read as the tree's clumps, a pine's tiers, an oak's lobes, at the same overlap.
+`size` and `gain` are set per tree so that tree and crown cover the same pixels and give the
+same light where one gives way to the other, at seven of the tree's heights (LOOK.md 16.8),
+front-lit and back-lit. First set within a tenth from 60 to 100 m (the first crowns were 10 to
+28 % lighter: a hull shows the outer, lit leaves and not the branches between), they were
+**set anew on 2026-12-25** once the mips kept the leaves' share (below): at seven heights each
+crown covers its tree's pixels within 1 % and gives its light within 2 % on the mean of the
+two lights, within 2.2 % and 1.6 % at 0.9 and 1.1 of the distance (the switch's scatter), each
+light alone 0.955 to 1.057 (a crown is a few percent lighter than its tree when the sun is
+behind it; the orchard tree's crown had been 17 % too light). Size and gain: oak 0.926 /
+0.788, oak_b 1.045 / 0.772, broadleaf 0.982 / 0.716, broadleaf_b 1.005 / 0.816, orchard_tree
+1.014 / 0.793, alder 1.02 / 0.722, pine_c 0.934 / 0.982. The seven crowns, built twice from
+empty work directories, are the same bytes.
 
 **Colours.** Leaves graded towards the land's `leaves` tile (15.3; 55 85 36 at its mean): the
 twisted trees' autumn red turned to a deep green (`hsv` 0.786 and 0.775), the common trees'
@@ -1896,8 +1906,8 @@ line may read, the orchard's fresher; the common trees' bark graded as the `bark
 (0.92 0.96 1.0, ×0.86, saturation 0.72 on its sRGB, as a linear multiply), so that a trunk and
 a log agree; the oaks keep the kit's grey twisted bark. `pine_c` keeps the kit's needles: it
 stands with `pine_a` and `pine_b`, whose needles are the kit's, and is the brightest green of
-the trees. The crowns' paint averages 44 53 30 (oaks and broadleaves): darker and greyer than
-the `leaves` tile by the branches the rays meet.
+the trees. The crowns' paint averages 42 52 29 (oaks and broadleaves; 44 53 30 as first
+built): darker and greyer than the `leaves` tile by the branches the rays meet.
 
 Rejected: a single hull a crown (above); billboards (cutouts again, LOOK.md 16.8); cards kept
 at random; growing the kept cards to make up the area (the half-card oaks read full); a 128
@@ -1905,11 +1915,18 @@ atlas for the crowns (at the change a crown is 50 to 110 pixels tall: the 64 atl
 are a pixel or two); vertex colour (the pipeline writes none); crowns for the bush and the
 fern (below the switch they are a few pixels; LOOK.md 16.8 ends them with the near band).
 
-Measured in the game, and not the pipeline's to mend: **cut leaves thin with distance.**
-`gm-ingest` keeps a mip texel opaque where more than half of it is leaf (`texture.rs`,
-`to_rgba`, a fixed 0.5 at every level), and a kit leaf picture is 23 to 29 % leaf: from about
-100 pixels of tree height the cards empty, and at 300 m a tree is its branches (LOOK.md 16.8).
-`pine_a`, `pine_b` and `bush` thin the same way.
+Measured in the game: **cut leaves thinned with distance.** `gm-ingest` kept a mip texel
+opaque where at least half of it was leaf, at every level, and a kit leaf picture is 23 to 29
+% leaf: from about 100 pixels of tree height the cards emptied, and at 300 m a tree was its
+branches. **Mended in the ingest on 2026-12-25** (MODELS.md 5: every block of every level of a
+cutout keeps its share of opaque texels): at 300 m a broad-leaved tree's crown covered 2.5 to
+3.4 times its pixels and covers 0.9 to 1.4 times now, at 600 m 1.5 to 4.3 and 1.05 to 1.4, and
+at 40 m the trees are as they were, within 4 % (`W12b-mips-040m-before-after.png` to
+`-600m-`). The twelve cutouts were built again: `pine_a` -1, `pine_b` -2, `bush` -67, `oak`
++4, `oak_b` -47, `broadleaf` -20, `broadleaf_b` +17, `orchard_tree` +3, `alder` +11, `pine_c`
++78, `bush_flowers` -39, `fern` +13 bytes. The title stands `pine_a`, `pine_b` and `bush`, and
+the town the two pines, so the first session's world share moved by -70 bytes on both tiers;
+their views look the same (`W12b-maps-before-after.png`).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
