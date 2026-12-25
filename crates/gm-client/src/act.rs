@@ -102,6 +102,17 @@ impl Place {
     }
 }
 
+/// One who sits this near the way to the stone, in degrees, sits before the altar.
+const BEFORE: f32 = 25.0;
+
+/// Whether a body that sits at `man`, turned to `yaw`, kneels before the altar of `place`
+/// (LOOK.md 13.14): the rite turns who performs it to the stone, so everybody who looks on
+/// sees him kneel, and nothing of it is on the wire. Who sits there any other way rests.
+pub(crate) fn kneels(place: &Place, yaw: f32) -> bool {
+    let off = (yaw - place.yaw() + 180.0).rem_euclid(360.0) - 180.0;
+    off.abs() <= BEFORE
+}
+
 /// The places the eye may stand, as turns from straight behind him and heights over the
 /// floor, best first: from behind his shoulder with the stone before him, from the side, then
 /// higher and further behind, where a wall is close on both.
@@ -411,6 +422,18 @@ mod tests {
         let man = Vec3::new(0.0, 0.0, 24.0);
         let place = Place::of(man, Vec3::new(0.0, 40.0, 0.0), std::iter::empty());
         assert_eq!(shot(&world, &place, &[]), None);
+    }
+
+    /// The rite sits him down turned to the stone: that is the kneel, whoever looks. One who
+    /// rests at the same altar with his back or his side to it rests.
+    #[test]
+    fn who_sits_turned_to_the_stone_kneels_and_who_sits_otherwise_rests() {
+        let (_, place) = town();
+        assert!(kneels(&place, place.yaw()));
+        assert!(kneels(&place, place.yaw() - 360.0 + 10.0));
+        for off in [40.0, 90.0, 180.0, -60.0] {
+            assert!(!kneels(&place, place.yaw() + off), "{off}");
+        }
     }
 
     #[test]

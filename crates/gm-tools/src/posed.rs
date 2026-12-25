@@ -1,0 +1,245 @@
+//! `gm-tools content pose` (LOOK.md 13.15): the eight bodies as the game has them, their own
+//! meshes and pictures, in the resting pose or the kneel, from four sides on a line that is the
+//! ground; or one after another through the way down. What is in the ground shows under the line.
+
+use std::path::Path;
+
+use anyhow::{Context, Result, anyhow, bail};
+use glam::Vec3;
+use gm_core::sim::anim;
+use gm_model::manifest::Manifest;
+use gm_model::raster::{self, ModelSoup, Soup, Window};
+use gm_model::rest::{Fit, Ground};
+use gm_model::{Model, Pose, rig, skin_matrices};
+
+/// The side of one body's cell, and the units it shows.
+const CELL: (usize, usize) = (480, 384);
+const SHOWN: f32 = 80.0;
+/// The ground stands this high in the cell.
+const UNDER: f32 = 8.0;
+
+/// What is asked of `content pose`.
+pub struct Asked<'a> {
+    pub built: &'a Path,
+    pub stance: &'a str,
+    /// Keys of the bundle's looks; none: the eight bodies'.
+    pub looks: &'a [String],
+    /// How many moments of the way down, in place of the four sides.
+    pub moments: Option<usize>,
+    pub mirrored: bool,
+    /// A prop on the back, by its key.
+    pub back: Option<&'a str>,
+    /// How far the ground falls ahead of the body, in degrees.
+    pub slope: f32,
+}
+
+const BODIES: [&str; 8] = [
+    "brute",
+    "veteran",
+    "striker",
+    "huntress",
+    "sorceress",
+    "elder",
+    "whelp",
+    "thief",
+];
+
+/// The model's vertices as `Fit::of_mesh` reads them.
+fn vertices(m: &Model) -> impl Iterator<Item = (Vec3, [u8; 4], [f32; 4])> + '_ {
+    (0..m.vertices.len()).map(|i| {
+        let v = &m.vertices[i];
+        (m.position(i), v.joints, v.weights.map(|w| w as f32 / 255.0))
+    })
+}
+
+fn load(built: &Path, file: &str) -> Result<Model> {
+    let path = built.join(file);
+    let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    Model::decode(&bytes).map_err(|e| anyhow!("{file}: {e}"))
+}
+
+/// The heights of a slope of `deg` degrees falling ahead, under a body's marks.
+fn slope(fit: &Fit, mirrored: bool, deg: f32) -> Ground {
+    let tan = deg.to_radians().tan();
+    Ground {
+        over: fit.marks(mirrored).map(|p| -p.x * tan),
+        normal: Vec3::new(deg.to_radians().sin(), 0.0, deg.to_radians().cos()),
+    }
+}
+
+/// The picture: RGBA, its width and height.
+pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
+    let bytes = std::fs::read(asked.built.join("manifest.gmc"))?;
+    let manifest = Manifest::decode(&bytes)?;
+    let keys: Vec<&str> = if asked.looks.is_empty() {
+        BODIES.to_vec()
+    } else {
+        asked.looks.iter().map(String::as_str).collect()
+    };
+    let prop = match asked.back {
+        None => None,
+        Some(key) => {
+            let e = manifest.props.iter().find(|p| p.key == key);
+            let e = e.with_context(|| format!("no prop `{key}`"))?;
+            Some(load(asked.built, &e.file)?)
+        }
+    };
+    let columns = asked.moments.unwrap_or(4);
+    let (w, h) = (columns * CELL.0, keys.len() * CELL.1);
+    let mut out = [58u8, 62, 70, 255].repeat(w * h);
+    for (row, key) in keys.iter().enumerate() {
+        // (By its look's key or its file's: the soldier's is the striker's.)
+        let file = format!("avatars/{key}.gmm");
+        let mut looks = manifest.avatars.iter();
+        let entry = looks.find(|a| a.key == *key || a.file == file);
+        let entry = entry.with_context(|| format!("no look `{key}` in the bundle"))?;
+        let model = load(asked.built, &entry.file)?;
+        let pivots = model.pivots.map(Vec3::from);
+        let fit = Fit::of_model(&model);
+        let ground = slope(&fit, asked.mirrored, asked.slope);
+        for column in 0..columns {
+            let (u, side) = match asked.moments {
+                Some(n) => (column as f32 / (n - 1).max(1) as f32, 1),
+                None => (1.0, column),
+            };
+            let pose = match asked.stance {
+                "sit" => {
+                    let p = fit.resting(u, 0.0, 0.0, asked.mirrored, &ground);
+                    let stands = gm_model::anim::pose(&gm_model::anim::AnimInput {
+                        state: anim::IDLE,
+                        hips_z: pivots[rig::bone::HIPS].z,
+                        ..Default::default()
+                    });
+                    stands.blend(&p, (u / 0.15).min(1.0))
+                }
+                "kneel" => gm_model::anim::pose(&gm_model::anim::AnimInput {
+                    state: anim::KNEEL,
+                    hips_z: pivots[rig::bone::HIPS].z,
+                    ..Default::default()
+                }),
+                other => bail!("no stance `{other}`: sit, kneel"),
+            };
+            if side == 0 {
+                measured(key, &model, &pose);
+            }
+            let cell = Cell {
+                x: column * CELL.0,
+                y: row * CELL.1,
+                width: w,
+                side,
+                fall: asked.slope.to_radians().tan(),
+                ground,
+            };
+            draw(&mut out, &cell, &model, &pose, prop.as_ref());
+        }
+    }
+    Ok((w as u32, h as u32, out))
+}
+
+/// The lowest of each part of the body in its pose, over the ground, printed.
+fn measured(key: &str, model: &Model, pose: &Pose) {
+    let skin = skin_matrices(&model.pivots.map(Vec3::from), model.bone_mask, pose);
+    let mut low = [f32::MAX; rig::BONES];
+    for (p, j, w) in vertices(model) {
+        let b = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
+        let z: f32 = (0..4)
+            .map(|i| skin[j[i] as usize].transform_point3(p).z * w[i])
+            .sum();
+        let b = j[b] as usize;
+        low[b] = low[b].min(z);
+    }
+    let line: Vec<String> = low
+        .iter()
+        .enumerate()
+        .filter(|(_, z)| **z < 4.0)
+        .map(|(b, z)| format!("{} {z:.1}", rig::NAMES[b]))
+        .collect();
+    println!("{key:<10} {}", line.join(", "));
+}
+
+struct Cell {
+    x: usize,
+    y: usize,
+    width: usize,
+    side: usize,
+    fall: f32,
+    ground: Ground,
+}
+
+fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<&Model>) {
+    let pivots = model.pivots.map(Vec3::from);
+    let skin = skin_matrices(&pivots, model.bone_mask, pose);
+    let mut body = ModelSoup::new(model);
+    for (i, (p, j, w)) in vertices(model).enumerate() {
+        let normal = body.normals[i];
+        let (mut at, mut n) = (Vec3::ZERO, Vec3::ZERO);
+        for k in 0..4 {
+            let m = &skin[j[k] as usize];
+            at += m.transform_point3(p) * w[k];
+            n += m.transform_vector3(normal) * w[k];
+        }
+        (body.positions[i], body.normals[i]) = (at, n);
+    }
+    // From before him, his right, behind him, his left; a little from above.
+    let turn = [25.0f32, -90.0, 180.0, 90.0][cell.side].to_radians();
+    let level = Vec3::new(turn.cos(), turn.sin(), 0.0);
+    let right = Vec3::new(-turn.sin(), turn.cos(), 0.0);
+    let window = Window {
+        x0: -SHOWN * 0.5,
+        x1: SHOWN * 0.5,
+        z0: -UNDER,
+        z1: SHOWN * CELL.1 as f32 / CELL.0 as f32 - UNDER,
+        width: CELL.0,
+        height: CELL.1,
+    };
+    let light = (level * 0.6 + Vec3::Z * 0.7 - right * 0.3).normalize();
+    let view = |soup: &Soup<'_>, m: &Model| {
+        let cut = m.cutout();
+        raster::draw_axes(soup, right, Vec3::Z, level, light, window, &|u, v| {
+            !cut || raster::sample(m, u, v)[3] >= 128
+        })
+    };
+    let a = view(&body.soup(), model);
+    let b = prop.map(|prop| {
+        let mut soup = ModelSoup::new(prop);
+        let reach = soup.positions.iter().fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+        );
+        let at = gm_model::rest::attach_back(&pivots, &skin, reach, false, &cell.ground);
+        for p in &mut soup.positions {
+            *p = at.transform_point3(*p);
+        }
+        for n in &mut soup.normals {
+            *n = at.transform_vector3(*n);
+        }
+        (view(&soup.soup(), prop), prop)
+    });
+    for y in 0..CELL.1 {
+        for x in 0..CELL.0 {
+            let at = y * CELL.0 + x;
+            let o = ((cell.y + y) * cell.width + cell.x + x) * 4;
+            let nearer = b.as_ref().filter(|(b, _)| b.depth[at] > a.depth[at]);
+            let (from, m, depth) = match nearer {
+                Some((b, prop)) => (b.frag[at], *prop, b.depth[at]),
+                None => (a.frag[at], model, a.depth[at]),
+            };
+            let across = window.x0 + (x as f32 + 0.5) * SHOWN / CELL.0 as f32;
+            let z = window.z1 - (y as f32 + 0.5) * SHOWN / CELL.0 as f32;
+            let floor = -(right.x * across) * cell.fall;
+            if depth > f32::MIN {
+                let [u, v, shade] = from;
+                let c = raster::sample(m, u, v);
+                let sunk = z < floor && cell.side != 0 && cell.side != 2;
+                for k in 0..3 {
+                    out[o + k] = (c[k] as f32 * shade * 1.25).min(255.0) as u8;
+                }
+                if sunk {
+                    out[o] = 255;
+                }
+            } else if z < floor {
+                out[o..o + 3].copy_from_slice(&[40, 42, 48]);
+            }
+        }
+    }
+}

@@ -17,6 +17,7 @@ mod model;
 mod music;
 mod northgate;
 mod piece;
+mod posed;
 mod propsmap;
 mod replay;
 mod scenery;

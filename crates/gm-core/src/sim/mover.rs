@@ -67,6 +67,17 @@ pub mod anim {
     pub const USE: u8 = 15;
     /// Sitting (SKILLS.md 2).
     pub const SIT: u8 = 16;
+    /// Getting up from it, for the `STAND_MS` that takes: still seated in every rule
+    /// ([`sits`]), and seen to rise by everybody.
+    pub const RISE: u8 = 17;
+    /// On the knees before an altar (LOOK.md 13.14). No zone says it yet: a client draws
+    /// whoever sits before an altar so, and a scene may name it.
+    pub const KNEEL: u8 = 18;
+
+    /// A body the rules hold to be seated: down, or not yet up.
+    pub fn sits(state: u8) -> bool {
+        matches!(state, SIT | RISE | KNEEL)
+    }
 
     /// The stances of a running script: the ones a body's `acting` ability goes with.
     pub fn acts(state: u8) -> bool {

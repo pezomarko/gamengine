@@ -748,6 +748,9 @@ fn own_anim_of(c: &ClientState) -> u8 {
     let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
     if !c.synced() {
         anim::IDLE
+    } else if said == anim::SIT && matches!(c.mover.seat, gm_core::sim::Seat::Rising(_)) {
+        // Getting up from the press on, as the mover does.
+        anim::RISE
     } else if !c.own_alive
         || !(anim::acts(said) || drawn_over || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
     {
