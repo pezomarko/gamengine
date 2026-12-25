@@ -509,8 +509,11 @@ it, and started. A chain is free when its latest source has **ended** (the sourc
 firing: `Closure::once_into_js`, nothing leaked per cue); the chain remembers which start
 its source was, so that an older source's late `ended` cannot free the chain under a
 newer one. No free chain: the quietest is **stolen** (its source stopped). A `Stop` ramps
-the chain whose source plays that voice to nothing over 8 ms (`move_param`) and stops the
-source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
+the chain whose source plays that voice to nothing over 8 ms from the gain its start set
+(`ramp_from`, since 2026-12-25, review RA3's S5: anchored on the parameter's present value,
+a voice begun and stopped in one frame faded from the gain of the voice before it, 0 after
+a stop, 1 on a chain never used, its own start's setting cancelled with the rest) and stops
+the source there (`stop_with_when`); its `ended` frees the chain (since 2026-12-24). Loops are
 sources that loop, through a gain of their own into the master, faded over a second;
 nothing of the mixer of 4 is compiled into the browser build.
 
