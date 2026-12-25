@@ -1096,6 +1096,17 @@ all green:
    its avatar ends that hire without a refund. `scripts/check-dungeon.sh --online` does the
    same with the real binaries and no help from a test: a first clear with recruits pays
    for the three hires of the second.
+   **A raid that loses a try** (2026-12-25; the nightly lane had one that felled the Warden in
+   the last seconds of its 690, three lost tries behind it, and was called unfinished). Offline,
+   1,600 raids of seven leaders (the blade, who orders; six starters, who give none), fifteen
+   minutes each: 170 lose a try at the Warden, of 400 each the Soldier 92, the blade 46, the
+   Huntress 38, the Elder 12. The leader went back in at once, hurt and with whoever had risen
+   first, and lost the second try in 70 of 170; since then he sits out of sight till the whole
+   squad stands by him and is well, a minute at most, as a person would: 49 of 169, and raids
+   not done in the time 11 for 19. The first try is the same to the bit. The raids over real time
+   have 1200 s (`companions.rs`, `dungeon.rs`), a visit in the journey gate 900. Tried and left
+   out: leaving the fight at three fifths of his health and coming back whole, which helps the
+   Soldier (72 for 92) and the blade (27 for 46) and costs the Veteran (19 for 9 of 200).
 4. *Seen*: the windowed client on a virtual display with a software adapter, driven by
    real key and mouse events: Tab into the tactical viewport, a companion selected with a
    key and sent to a point with a right click, the squad sent into the dark of the gate

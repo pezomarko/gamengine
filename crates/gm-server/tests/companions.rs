@@ -35,8 +35,8 @@ const AVATARS: [(&str, &str); 3] = [
 ];
 
 /// The time the raid has: for three tries at the Warden and more. One raid in nine loses a
-/// try there (46 of 400 offline, with this squad: 27 one, 14 two, 5 three), a lost one takes a
-/// minute and a half with the way back, and what is asked here is that it clears the dungeon,
+/// try there (46 of 400 offline, with this squad), a lost one takes a minute and a half and more
+/// with the way back, and what is asked here is that it clears the dungeon,
 /// not that it does so at once. (690 until 2026-12-25: the nightly lane's raid had lost three
 /// and felled him in its last seconds, four rooms cleared and not "finished". A raid that
 /// loses none is done in 225 to 290.)

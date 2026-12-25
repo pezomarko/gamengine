@@ -349,7 +349,7 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 side (`--bodies all`: the eight), and as a player does: they give their squads no orders
 (nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
 Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
-and the first that broke is named. A character may visit the dungeon three times (`TRIES`), ten
+and the first that broke is named. A character may visit the dungeon twice (`TRIES`), fifteen
 minutes and a fresh dungeon each: what it passed stays passed, as a person's would. A stage that
 took more than two goes (verdicts heard, and one at least for a visit that ended before it) is a
 failure with its number (`max_goes`). **A step whose package
