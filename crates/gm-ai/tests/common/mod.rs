@@ -279,9 +279,13 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     // (A new character's journey is known to the zone; a preset has none, unless both of
     // two people are to be new to the dungeon.)
     let both_new = setup.ally.is_some_and(|a| a.new);
-    let ordered = worn.is_some() || both_new;
-    if ordered {
+    if worn.is_some() || both_new {
         director.set_passed(commander, &passed);
+    }
+    // And with it the order. Not of two people: one who has missed a room goes back for it, which
+    // is a mind of the bots' (gm-bot `raid.rs`) and not of this harness.
+    let ordered = worn.is_some() && !both_new;
+    if ordered {
         set_order(&mut director, &mut zone, &rooms, commander, &passed);
     }
     for (i, name) in squad.iter().enumerate() {
@@ -356,7 +360,6 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         if ally.new {
             raider.shrines = setup.shrines.clone();
             director.set_passed(second, &passed);
-            set_order(&mut director, &mut zone, &rooms, second, &passed);
         }
         leaders.push((second, raider));
     }
@@ -565,11 +568,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         }
         if now_passed {
             director.set_passed(commander, &passed);
-            set_order(&mut director, &mut zone, &rooms, commander, &passed);
+            if ordered {
+                set_order(&mut director, &mut zone, &rooms, commander, &passed);
+            }
             if both_new {
-                let second = leaders[1].0;
-                director.set_passed(second, &also_passed);
-                set_order(&mut director, &mut zone, &rooms, second, &also_passed);
+                director.set_passed(leaders[1].0, &also_passed);
             }
         }
         if verbose && std::env::var("GM_POS").is_ok() && t % (hz / 2) == 0 {
