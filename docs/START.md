@@ -593,8 +593,30 @@ After it the map points at what the world offers next: the arena, the smith, hir
     left late.
   - **A tank and a healer** (the owner's word of 2026-12-24): a guard raised at him begins the
     fight, his blows turned are the first round, the second is a turned blow, and the third is the
-    skill, a cleanse as much as a charge. An Elder who never lands a blow passes.
-  - @@TABLE@@
+    skill, a cleanse as much as a charge. An Elder who never lands a blow passes, in the two
+    styles that have a guard.
+  - **Measured** (2026-12-25; offline, 16 seeds for each body and style: `gm-ai/tests/yard.rs`,
+    `table_of_the_master`). The hands are a **script's, not a person's**: it does what he asks at
+    once, one shot in four goes wide, and its guard comes 0.25 to 0.9 s after the wind-up is
+    seen. A person who reads his sentence first takes longer. Seconds to the pass (median) and
+    the least health on the way, before and since:
+
+    | Body | Action, Classic: before | since | First Person: before | since |
+    |---|---|---|---|---|
+    | Brute | 3 s, 129 of 130 | 27 s, 109 | 3 s, 129 | 29 s, 106 |
+    | Veteran | 6 s, 91 of 94 | 43 s, 42 | 6 s, 91 | 38 s, 46 |
+    | Soldier | 3 s, 113 of 114 | 16 s, 107 | 6 s, 112 | 29 s, 90 |
+    | Huntress | 4 s, 92 of 94 | 24 s, 70 | 4 s, 92 | 19 s, 78 |
+    | Sorceress | 3 s, 73 of 74 | 26 s, 50 | 3 s, 73 | 22 s, 54 |
+    | Elder | 15 s, 81 of 86 | 16 s, 72 | 15 s, 81 | 17 s, 74 |
+    | Whelp | 5 s, 96 of 98 | 20 s, 78 | 6 s, 96 | 29 s, 66 |
+    | Thief | 4 s, 72 of 74 | 17 s, 62 | 5 s, 72 | 15 s, 62 |
+
+    All 384 passed; the longest took 58 s (the Veteran, whose crossbow is slow), and no health
+    fell under the three tenths he leaves. **Who only strikes passes with no body** (a minute, 384 of
+    384 still at the second round) and does not die of it. **Who never strikes**, the guard alone:
+    the Elder and the Soldier 18 s, those who parry a median of 68 s. In First Person nobody has a
+    guard (MODES.md), so there the fight begins with a blow and with nothing else.
   - Rejected: more health (of eight new bodies one deals six times what another does: the health
     that keeps a Brute for ten seconds keeps a Veteran for a minute); "he does not fall until one
     blow is turned" alone (the first form of the decision: he stood at his last point of health

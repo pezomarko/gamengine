@@ -36,6 +36,8 @@ const TAKEN: f32 = 240.0;
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
+/// A rack that lends nothing is asked this often.
+const RACK_ASKS: u8 = 5;
 /// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
 /// is late (`FromZone::RiteLate`), and then the wait begins again.
 const BIND_S: u32 = 15;
@@ -299,6 +301,8 @@ pub struct Newcomer {
     altar: Option<Vec3>,
     /// How often it has asked the altar for the card.
     asked: u8,
+    /// How often the rack had nothing for it.
+    empty: u8,
     /// The master's post it is on its way to or fighting at.
     post: Option<Vec3>,
     /// The master who teaches it, and what his round asks for (START.md 5).
@@ -377,6 +381,7 @@ impl Newcomer {
             rack: goal("rack"),
             altar: goal(RITE),
             asked: 0,
+            empty: 0,
             post: None,
             teacher: None,
             fighting: None,
@@ -691,9 +696,17 @@ impl Newcomer {
                     }));
                     self.step = Step::Take(self.tick);
                 }
+                // The zone has it a step short of the rack still, where nothing is lent. It
+                // practises already, and a fight fought so proves nothing: ended, and asked again.
                 None => {
-                    self.report.practice = Asked::Refused("the rack lends nothing".into());
-                    self.step = Step::Master;
+                    self.say.push(FromClient::Practice(PracticeAsk::End));
+                    self.empty += 1;
+                    self.step = if self.empty < RACK_ASKS {
+                        Step::Rack
+                    } else {
+                        self.report.practice = Asked::Refused("the rack lends nothing".into());
+                        Step::Master
+                    };
                 }
             },
             (Step::Take(_), Ok(Some(state))) if !state.weapon.is_empty() => {
@@ -921,11 +934,13 @@ impl Newcomer {
                 ally: &|b| b.creature.is_none(),
                 hostile: &|b| b.id == id,
             };
-            let asks = self.teacher.filter(|(by, _)| *by == id);
-            return Some(match asks {
-                Some((_, asks)) => fighter.learn(&senses, &engage, asks),
-                None => fighter.fight(&senses, &engage),
-            });
+            if self.step != Step::Master {
+                return Some(fighter.fight(&senses, &engage));
+            }
+            // (He asks for blows first: a master it has not struck yet is told nothing else.)
+            let said = self.teacher.filter(|(by, _)| *by == id);
+            let asks = said.map_or(Round::Strike, |(_, asks)| asks);
+            return Some(fighter.learn(&senses, &engage, asks));
         }
         // Nobody there (he fell to somebody else and is on his way back): wait near.
         let arrive = match self.step {

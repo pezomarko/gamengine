@@ -987,12 +987,15 @@ impl Fighter {
     }
 
     /// One frame with the Yard's teacher (START.md 5), whose round asks for `asks`: a person's
-    /// stand-in does as it is told. It strikes him as anybody; told to turn a blow it stands
-    /// before him, strikes no more (no guard comes up in a swing) and guards, or steps back out
-    /// of his reach with nothing to guard with; told to use its skill it uses it.
+    /// stand-in does as it is told. It strikes him as anybody, its skill kept for when he asks
+    /// for it; told to turn a blow it stands before him, strikes no more (no guard comes up in
+    /// a swing) and guards, or steps back out of his reach with nothing to guard with; told to
+    /// use its skill it uses it.
     pub fn learn(&mut self, s: &Senses<'_>, e: &Engage<'_>, asks: Round) -> Input {
         if asks == Round::Strike {
-            return self.fight(s, e);
+            let mut input = self.fight(s, e);
+            input.ability = 0;
+            return input;
         }
         let before_him = Engage {
             tether: None,
@@ -1007,7 +1010,15 @@ impl Fighter {
             Round::Turn if matches!(self.plan.guard, GuardPlan::None) => {
                 let shown = matches!(e.target.anim, anim::WINDUP | anim::SWING);
                 if shown && s.dist(e.target) < THREAT_REACH + 40.0 {
-                    (input.forward, input.side) = (-1.0, 0.0);
+                    // (With a wall behind it: aside, where there is room.)
+                    let (fwd, right) = yaw_vectors(input.yaw);
+                    let me = s.pos();
+                    let free = |way: Vec3| s.nav.walkable_line(s.world, me, me + way * 96.0);
+                    (input.forward, input.side) = match () {
+                        _ if free(-fwd) => (-1.0, 0.0),
+                        _ if free(right) => (0.0, 1.0),
+                        _ => (0.0, -1.0),
+                    };
                 }
             }
             Round::Skill => {

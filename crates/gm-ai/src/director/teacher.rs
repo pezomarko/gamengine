@@ -168,9 +168,10 @@ struct Pupil {
     struck: Option<Tick>,
     /// It has used its body's skill in this fight.
     skilled: bool,
-    /// When it last did anything, and where it stood then.
+    /// When it last did anything, where it stood then, and where it looked.
     acted: Tick,
     at: Vec3,
+    looks: (f32, f32),
 }
 
 impl Pupil {
@@ -185,6 +186,7 @@ impl Pupil {
             skilled: false,
             acted: now,
             at,
+            looks: (0.0, 0.0),
         }
     }
 }
@@ -689,7 +691,11 @@ impl Director {
             (pupil.up, pupil.since) = (up, now);
         }
         let thrown = tick_delta(now, p.last_hit_tick) < zone.rate.ms_to_ticks(THROWN_MS) as i32;
-        if up || p.mover.script.is_some() || (!thrown && (at - pupil.at).length() > WALKS) {
+        // (Whoever turns the view is there, though a wall behind it lets it go nowhere.)
+        let looks = (p.mover.yaw, p.mover.pitch);
+        let looked = std::mem::replace(&mut pupil.looks, looks) != looks;
+        let walked = !thrown && (at - pupil.at).length() > WALKS;
+        if up || looked || walked || p.mover.script.is_some() {
             (pupil.acted, pupil.at) = (now, at);
         } else if thrown {
             pupil.at = at;

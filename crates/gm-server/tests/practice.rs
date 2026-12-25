@@ -79,6 +79,8 @@ struct Shared {
     /// way the body looks (1: forward).
     ability: u8,
     forward: f32,
+    /// And to its right.
+    side: f32,
     /// The item cell the next frames' `USE` names (1-based).
     use_slot: u8,
     health: i32,
@@ -169,7 +171,7 @@ impl Hand {
                                 yaw: s.yaw,
                                 pitch: 0.0,
                                 forward: s.forward,
-                                side: 0.0,
+                                side: s.side,
                                 ability: s.ability,
                                 held: s.held,
                                 target: 0,
@@ -872,12 +874,15 @@ fn take(weapon: &str, off: &str) -> PracticeAsk {
 }
 
 /// `hand` does what the sparring master `at` asks for (START.md 5), wherever he goes, until it
-/// is told a verdict on `key`; a minute and a half at most. It strikes him; it steps back from
-/// a blow of his that is shown, which any body can; it uses its body's skill.
+/// is told a verdict on `key`; two minutes and a half at most. It strikes him; it steps back from
+/// a blow of his that is shown, which any body can, or aside with a wall behind it; it uses its
+/// body's skill.
 async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
     let started = Instant::now();
+    let mut walled = false;
     loop {
         hand.face(at);
+        let stood = hand.origin();
         let asks = {
             let s = hand.shared.lock().unwrap();
             let said = s.heard[mark..].iter().rev().find_map(|m| match m {
@@ -897,10 +902,17 @@ async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
                 let mut s = hand.shared.lock().unwrap();
                 s.buttons = if on { press } else { 0 };
                 s.ability = if on { ability } else { 0 };
-                s.forward = if back { -1.0 } else { 0.0 };
+                (s.forward, s.side) = match (back && on, walled) {
+                    (false, _) => (0.0, 0.0),
+                    (true, false) => (-1.0, 0.0),
+                    (true, true) => (0.0, 1.0),
+                };
             }
-            let ms = if back { 300 } else { 100 };
+            let ms = if back && on { 600 } else { 100 };
             tokio::time::sleep(Duration::from_millis(ms)).await;
+        }
+        if back {
+            walled = !walled && (hand.origin() - stood).length() < 32.0;
         }
         let s = hand.shared.lock().unwrap();
         let told = s.heard[mark..].iter().find_map(|m| match m {
@@ -916,8 +928,8 @@ async fn verdict(hand: &Hand, at: u32, mark: usize, key: &str) -> TrialResult {
             .map(|m| format!("{m:?}").chars().take(100).collect())
             .collect();
         assert!(
-            started.elapsed() < Duration::from_secs(90),
-            "no verdict on {key} in a minute and a half; the zone said {said:#?}"
+            started.elapsed() < Duration::from_secs(150),
+            "no verdict on {key} in two minutes and a half; the zone said {said:#?}"
         );
     }
 }

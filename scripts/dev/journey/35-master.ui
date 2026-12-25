@@ -33,78 +33,14 @@ shot 36-yard-master
 
 # Eight blows, and some that miss: he comes after whoever strikes him.
 step the first round
+repeat 12
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
 @fps sleep 3.2
 @action sleep 0.7
 @rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
-@action sleep 0.7
-@rpg sleep 0.7
+end
 expect "Round 2 of 3"
 wait frames 2
 shot 361-yard-knee
@@ -113,18 +49,10 @@ shot 361-yard-knee
 # shield does it standing: the Soldier's X.)
 step the second round
 @action hold X 6
+repeat 6
 hold S 0.9
 sleep 1.2
-hold S 0.9
-sleep 1.2
-hold S 0.9
-sleep 1.2
-hold S 0.9
-sleep 1.2
-hold S 0.9
-sleep 1.2
-hold S 0.9
-sleep 1.2
+end
 expect "Round 3 of 3"
 wait frames 2
 shot 362-yard-turned

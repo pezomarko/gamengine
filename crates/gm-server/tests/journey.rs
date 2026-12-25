@@ -512,7 +512,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(75),
+        play: Duration::from_secs(150),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,
@@ -525,6 +525,11 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         "newcomer: {:.1} s, cleared {:?}, results {:?}, unlocked {:?}; left with {} silver, trials {:?}",
         b.secs, b.cleared, b.results, b.unlocked, report.coin, report.trials
     );
+    let lesson = b.journey.as_ref().expect("a newcomer's report");
+    lesson
+        .lines("Novak")
+        .iter()
+        .for_each(|line| println!("{line}"));
     // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
     assert_eq!(report.trials, [ARRIVAL, "yard"]);
     assert_eq!(report.coin, 1);
@@ -571,7 +576,6 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         "{told:?}"
     );
     // His three rounds, each asked for once, and which of them it is told with the part.
-    let lesson = b.journey.as_ref().expect("a newcomer's report");
     assert_eq!(lesson.rounds, ["strike", "turn", "skill"]);
     assert!(lesson.yielded && lesson.struck_first == 0, "{lesson:?}");
     let rounds: Vec<u8> = told.iter().filter_map(|p| p.round).map(|r| r.n).collect();
@@ -993,7 +997,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         .unwrap();
     assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
 
-    let report = run_hub_flow(flow("Vesna", false, 60))
+    let report = run_hub_flow(flow("Vesna", false, 150))
         .await
         .expect("it plays");
     let b = &report.reports[0];
@@ -1469,7 +1473,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(100),
+        play: Duration::from_secs(180),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,
