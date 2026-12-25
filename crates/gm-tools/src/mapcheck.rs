@@ -589,6 +589,7 @@ mod tests {
             "title",
             "vocab",
             "smithy",
+            "cloister",
         ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);

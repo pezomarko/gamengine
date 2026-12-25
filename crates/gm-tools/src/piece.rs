@@ -573,6 +573,13 @@ impl Table {
         }
         Ok(table)
     }
+
+    fn brush_mut(&mut self, name: &str) -> Result<&mut Brush> {
+        self.brushes
+            .iter_mut()
+            .find(|b| b.name == name)
+            .ok_or_else(|| anyhow!("the table has no row `{name}`"))
+    }
 }
 
 /// What the generator reads into a table: the tile of its roofs' undersides and ends, and its
@@ -588,9 +595,23 @@ pub struct Reading {
 /// tile, and what it is.
 fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
     match name {
+        "cloister" => Some(("plaster_warm", "the ranges' plaster")),
         "smithy" => Some(("wood_dark", "the shed's timber")),
         _ => None,
     }
+}
+
+/// Set a prism's span from `was` to `now`.
+fn set_span(t: &mut Table, row: &str, was: [f64; 2], now: [f64; 2]) -> Result<()> {
+    let b = t.brush_mut(row)?;
+    let Shape::Prism { span, .. } = &mut b.shape else {
+        bail!("`{row}` is not a prism");
+    };
+    if *span != was {
+        bail!("`{row}`: expected the span {was:?}, found {span:?}");
+    }
+    *span = now;
+    Ok(())
 }
 
 fn thing_mut<'a>(t: &'a mut Table, what: &str, at: [f64; 3]) -> Result<&'a mut Thing> {
@@ -598,6 +619,53 @@ fn thing_mut<'a>(t: &'a mut Table, what: &str, at: [f64; 3]) -> Result<&'a mut T
         .iter_mut()
         .find(|e| e.what == what && e.at == at)
         .ok_or_else(|| anyhow!("the table has no `{what}` at {at:?}"))
+}
+
+/// The cloister's mends.
+fn mend_cloister(t: &mut Table, said: &mut Vec<String>) -> Result<()> {
+    // The east and west ranges' roofs ended 16 units into the north and south ranges, their
+    // ends slate gables standing up to 105 units out of those roofs' slopes. They run on to
+    // the north and south ranges' ridges (y 800 and -800), where two gable roofs meet at an
+    // inside corner.
+    set_span(
+        t,
+        "east range (chapter house, dormitory over), roof",
+        [-656.0, 656.0],
+        [-800.0, 800.0],
+    )?;
+    set_span(
+        t,
+        "west range, north part (stores), roof",
+        [48.0, 656.0],
+        [48.0, 800.0],
+    )?;
+    set_span(
+        t,
+        "west range, south part (stores), roof",
+        [-656.0, -48.0],
+        [-800.0, -48.0],
+    )?;
+    said.push(
+        "the east and west ranges' roofs run on to the north and south ranges' ridges (y 800, \
+         -800): their ends stood out of those roofs' slopes"
+            .into(),
+    );
+    // The garth stands 2 units proud of the walks "so it shows", and its sides were `skip`:
+    // along its edge the walks looked through a strip 2 units high into nothing.
+    let garth = t.brush_mut("the garth")?;
+    if garth.tex.sides != "skip" {
+        bail!(
+            "the garth: expected `skip` sides, found `{}`",
+            garth.tex.sides
+        );
+    }
+    garth.tex.sides = "meadow".into();
+    said.push(
+        "the garth's sides wear meadow: they stand 2 units over the walks, where `skip` showed \
+         nothing"
+            .into(),
+    );
+    Ok(())
 }
 
 /// The smithy's mends.
@@ -628,6 +696,7 @@ pub fn read(mut table: Table) -> Result<Reading> {
         ));
     }
     match (table.study.as_str(), table.name.as_str()) {
+        ("W10", "cloister") => mend_cloister(&mut table, &mut said),
         ("W10", "smithy") => mend_smithy(&mut table, &mut said),
         _ => Ok(()),
     }
@@ -838,7 +907,7 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 1] = ["smithy"];
+    const PIECES: [&str; 2] = ["smithy", "cloister"];
 
     fn table(name: &str) -> Table {
         let path = std::path::Path::new(LAND).join(format!("{name}.csv"));
@@ -930,6 +999,17 @@ mod tests {
     #[test]
     fn each_table_s_first_line_is_the_piece_s_place_and_bounds() {
         // W10 5.2's table, to the unit: the land's coder cuts the hole by the same line.
+        let t = table("cloister");
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            (
+                [96000, 115712, 9440],
+                [-1024, -1024, -128],
+                [1024, 1024, 448],
+                64
+            )
+        );
+        assert_eq!((t.brushes.len(), t.things.len()), (53, 3));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
@@ -944,7 +1024,7 @@ mod tests {
         for name in PIECES {
             let t = read(table(name)).unwrap().table;
             let floor = &t.brushes[0];
-            assert_eq!(floor.name, "floor");
+            assert!(floor.name.starts_with("floor"), "{name}: {}", floor.name);
             let (lo, hi) = floor.shape.bounds();
             for k in 0..2 {
                 assert_eq!(
@@ -1022,7 +1102,7 @@ mod tests {
     /// A body walked by gm-core's mover along `route` (the piece's own x and y), on flat land
     /// level with the piece's floor and holed under its bounds, the piece placed as the land
     /// places it (WORLD.md 2.2), at 64 and 20 ticks a second; every tick it is in nothing,
-    /// on the ground, never under the floor nor over `rise`, and it reaches each point of the
+    /// never a quarter second in the air, never under the floor nor over `rise`, and it reaches each point of the
     /// route in the time its distance takes at 250 units a second and a second more. Says the
     /// time each rate took and the slowest half second.
     fn walk(name: &str, route: &[[f32; 2]], rise: f32) -> String {
@@ -1075,7 +1155,7 @@ mod tests {
             for _ in 0..(0.5 / dt) as usize {
                 player_move(&world, &MoveVars::QUAKE, &mut st, &MoveInput::default(), dt);
             }
-            let (mut time, mut trail) = (0.0f32, Vec::new());
+            let (mut time, mut air, mut trail) = (0.0f32, 0.0f32, Vec::new());
             for (leg, to) in route.iter().enumerate().skip(1) {
                 let limit = time + to.distance(route[leg - 1]) / 250.0 + 1.0;
                 while (st.origin - *to).truncate().length() > 16.0 {
@@ -1095,10 +1175,9 @@ mod tests {
                         Contents::Empty,
                         "{name} at {hz} Hz, leg {leg}: in something at {at}"
                     );
-                    assert!(
-                        st.on_ground,
-                        "{name} at {hz} Hz, leg {leg}: off the ground at {at}"
-                    );
+                    // Off a step down it is in the air a tick or two, and no longer.
+                    air = if st.on_ground { 0.0 } else { air + dt };
+                    assert!(air < 0.25, "{name} at {hz} Hz, leg {leg}: falling at {at}");
                     assert!(
                         (23.95..=24.05 + rise).contains(&at.z),
                         "{name} at {hz} Hz, leg {leg}: {} over the floor at {at}",
@@ -1138,5 +1217,27 @@ mod tests {
             [400.0, 140.0],
         ];
         println!("{}", walk("smithy", &smithy, 0.0));
+        // The cloister: in from the outer court by the slype, round the four walks, through
+        // the west arcade onto the garth (2 units up), round it past the well, and out.
+        let cloister = [
+            [-1150.0, 0.0],
+            [-800.0, 0.0],
+            [-580.0, 0.0],
+            [-580.0, 580.0],
+            [580.0, 580.0],
+            [580.0, -580.0],
+            [-580.0, -580.0],
+            [-580.0, 64.0],
+            [-400.0, 64.0],
+            [-300.0, 300.0],
+            [300.0, 300.0],
+            [300.0, -300.0],
+            [-300.0, -300.0],
+            [-400.0, 64.0],
+            [-580.0, 64.0],
+            [-800.0, 0.0],
+            [-1150.0, 0.0],
+        ];
+        println!("{}", walk("cloister", &cloister, 2.0));
     }
 }

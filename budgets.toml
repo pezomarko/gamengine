@@ -220,7 +220,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate", "smithy"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet; so are the valley's pieces, WORLD.md 2.2, until the switch-over: smithy 41,884 bytes)
+maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate", "smithy", "cloister"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet; so are the valley's pieces, WORLD.md 2.2, until the switch-over: smithy 41,884 bytes, cloister 436,916 bytes)
 # The world's textures.
 max_textures = 64                     # names in the pack; from 48 on 2026-12-24 by the architect (CONTENT.md 15.6): 34, 47 with the land's thirteen. The index's format holds as many (gm_model::worldpack::MAX_TILES, a test ties the two).
 max_zone_textures = 32                # one map's array; the pack's build
