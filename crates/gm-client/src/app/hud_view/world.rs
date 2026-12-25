@@ -6,7 +6,7 @@ pub(crate) const SIGN_UNITS: f32 = 640.0;
 /// The name over the practice ground's racks reads from across the ground (30 m), and stands
 /// this high over them, in units.
 const RACK_UNITS: f32 = 960.0;
-const RACK_HIGH: f32 = 128.0;
+const RACK_HIGH: f32 = 112.0;
 
 /// Hurt: the frame's edge goes red for a moment (LOOK.md 13): three thin bands, the
 /// widest a twenty-fifth of the frame's height, each fainter.

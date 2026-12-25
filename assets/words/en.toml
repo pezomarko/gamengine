@@ -2344,7 +2344,6 @@ done_line = "{ability} is on your bar. The Arena is open."
 [practice]
 mark = "Practice"                                                  # by the own name while something of the rack is in hand
 rack_line = "Take one and try it on the dummies, with every move it has. What you try stays here."
-one_hand = "One hand"
 take = "Take it"
 put_back = "Put it back"
 asking = "Asking..."
@@ -2353,6 +2352,7 @@ own_too = "You hold your own. With the rack's you can try every move it has."
 holding = "From the rack: {item}. Put it back, or walk away and it goes back by itself."
 nothing_out = "You hold nothing from the rack."
 other_style = "Change control style"
+hands_full = "Your weapon needs both hands. Take a one-handed one first."
 # Said once each (toasts): it is taken; it is put back; the practice ended by itself (he walked
 # out of the ground; he died or travels; the new control style does not hold it).
 took = "You hold the rack's {item}, with every move it has. What you try stays here."

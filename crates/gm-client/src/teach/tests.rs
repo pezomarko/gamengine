@@ -234,6 +234,14 @@ const TRIGGERS: &[Trigger] = &[
     ("harm", |f| f.harm = Some("Bleeding".to_string()), |_| {}),
     ("squad", |f| f.squad = 3, |_| {}),
     (
+        "rack",
+        |f| {
+            f.struck = true;
+            f.rack = Some(200.0);
+        },
+        |p| p.lessons.racked(),
+    ),
+    (
         "journey_map",
         |f| {
             f.map = true;

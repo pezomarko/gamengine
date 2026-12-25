@@ -193,13 +193,16 @@ fn every_thing_is_whole_at_every_size() {
                 let (_, canvas) = stand.frame(UiInput::default());
                 tidy(&canvas, &stand.state, NEED);
                 assert_contrast(&canvas, "rack", 4.5, &[]);
-                // The detail ends above the buttons: nothing it says runs into them.
+                // What is said of it ends above the buttons, and above them is nothing of it.
                 let take = stand.state.find_id("rack.take").expect("the button").rect;
-                for (_, y, text) in &canvas.texts {
-                    let line = canvas_line(&stand, touch);
-                    let in_foot = *y >= take.y - 1.0;
+                let line = 8.0 * crate::ui::scale_for(size, NEED, 0);
+                let buttons = [w(W::PracticeTake), w(W::PracticePutBack)];
+                let told = |(x, _, text): &&(f32, f32, String)| {
+                    *x >= take.x - 60.0 && !buttons.contains(&text.as_str())
+                };
+                for (_, y, text) in canvas.texts.iter().filter(told) {
                     assert!(
-                        in_foot || *y + line <= take.y + 1.0,
+                        *y + line <= take.y + 1.0,
                         "{size:?} {body} {}: {text:?} at {y} runs into the foot at {}",
                         stand.picked(),
                         take.y
@@ -208,12 +211,6 @@ fn every_thing_is_whole_at_every_size() {
             }
         }
     }
-}
-
-/// About the height of a line of small print in this frame, in pixels.
-fn canvas_line(stand: &Stand<'_>, touch: bool) -> f32 {
-    let scale = crate::ui::scale_for(stand.size, NEED, 0);
-    if touch { 10.0 * scale } else { 8.0 * scale }
 }
 
 /// The arrows go from thing to thing, Enter takes the picked one; the same by the pointer:

@@ -31,6 +31,8 @@ const GAP: f32 = 4.0;
 /// is larger and whose frame is wider, more.
 const TOLD: f32 = 218.0;
 const TOLD_TOUCH: f32 = 288.0;
+/// What the panel's frame keeps free round its words (`Ui::inset`), in dots.
+const PAD: f32 = 6.0;
 /// The buttons' height.
 const BUTTON: f32 = 24.0;
 /// An ask the zone never answers is given up after this.
@@ -48,6 +50,9 @@ pub struct Rack {
     asked: Option<Instant>,
     /// Why the last ask was not done, in the zone's words.
     refusal: String,
+    /// How high the picked thing's panel is, for the wordiest of them all, and the scale and
+    /// hands it was measured for: the window is one size whatever is picked.
+    told_high: Option<(f32, bool, f32)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -126,7 +131,7 @@ impl View<'_> {
     fn why_not(&self, thing: &RackThing) -> Option<String> {
         Some(match thing.no? {
             RackNo::Style => no_use(&crate::words::item_name(&thing.template), self.hands.style),
-            RackNo::BothHands => w(W::SaidPracticeTwoHandsText).to_string(),
+            RackNo::BothHands => w(W::PracticeHandsFull).to_string(),
         })
     }
 
@@ -151,11 +156,12 @@ struct Sizes {
     /// A thing's place on the shelf: its slot, and its name under it.
     cell: (f32, f32),
     shelf: (f32, f32),
-    told: f32,
+    /// The picked one's panel.
+    told: (f32, f32),
 }
 
 impl Sizes {
-    fn of<C: Canvas>(ui: &Ui<'_, C>, things: &[RackThing]) -> Sizes {
+    fn of<C: Canvas>(ui: &Ui<'_, C>, things: &[RackThing], told_high: f32) -> Sizes {
         let s = ui.scale;
         let name = |t: &RackThing| ui.measure(Style::Small, &crate::words::item_name(&t.template));
         let wide = things.iter().map(name).fold(LEAST * s, f32::max).ceil();
@@ -165,9 +171,15 @@ impl Sizes {
         Sizes {
             cell: (wide, high),
             shelf: (across(COLS as f32, wide), across(rows, high)),
-            told: if ui.touch { TOLD_TOUCH } else { TOLD } * s,
+            told: (told_wide(ui), told_high),
         }
     }
+}
+
+/// How wide the picked one's panel is, in pixels.
+fn told_wide<C: Canvas>(ui: &Ui<'_, C>) -> f32 {
+    let wide = if ui.touch { TOLD_TOUCH } else { TOLD };
+    wide * ui.scale
 }
 
 impl Rack {
@@ -183,6 +195,7 @@ impl Rack {
             chosen: false,
             asked: None,
             refusal: String::new(),
+            told_high: None,
         }
     }
 
@@ -196,13 +209,34 @@ impl Rack {
         self.refusal = why;
     }
 
+    /// The height of the picked one's panel, whichever is picked.
+    fn told_high<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, v: &View<'_>) -> f32 {
+        if let Some((scale, touch, high)) = self.told_high
+            && (scale, touch) == (ui.scale, ui.touch)
+        {
+            return high;
+        }
+        let mut high = 0.0f32;
+        let pads = 2.0 * PAD * ui.scale;
+        for thing in &self.things {
+            let wide = told_wide(ui) - pads;
+            let told = ui.dry_run(|ui| {
+                detail(ui, endless(wide), v, thing);
+            });
+            high = high.max(told.1.ceil() + pads);
+        }
+        self.told_high = Some((ui.scale, ui.touch, high));
+        high
+    }
+
     /// One frame. `ui` was begun for `self.name()`.
     pub fn frame<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, v: &View<'_>) -> RackAction {
         if (self.asked).is_some_and(|at| v.now.duration_since(at) > PATIENCE) {
             self.refused(w(W::SaidNoAnswerText).to_string());
         }
-        let sizes = Sizes::of(ui, &self.things);
-        let wide = sizes.shelf.0 + 12.0 * ui.scale + sizes.told;
+        let told_high = self.told_high(ui, v);
+        let sizes = Sizes::of(ui, &self.things, told_high);
+        let wide = sizes.shelf.0 + 12.0 * ui.scale + sizes.told.0;
         let size = ui.dry_run(|ui| {
             self.body(ui, endless(wide), v, &sizes);
         });
@@ -245,13 +279,14 @@ impl Rack {
             lead.y,
             w(W::PracticeRackLine),
         );
-        let mut row = col.take(sizes.shelf.1);
-        let told = row.cut_right(sizes.told);
+        let mut row = col.take(sizes.shelf.1.max(sizes.told.1));
+        let told = row.cut_right(sizes.told.0);
         let twice = self.shelf(ui, row, v, sizes);
         let Some(thing) = self.things.get(self.picked).cloned() else {
             return RackAction::None;
         };
-        let mut action = match detail(ui, told, v, &thing) {
+        let panel = ui.inset(told);
+        let mut action = match detail(ui, panel, v, &thing) {
             true => RackAction::Build,
             false => RackAction::None,
         };
@@ -432,8 +467,7 @@ fn hung<C: Canvas>(
 /// way was pressed.
 fn detail<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View<'_>, thing: &RackThing) -> bool {
     let s = ui.scale;
-    let inner = ui.inset(r);
-    let mut col = Column::new(inner, 0.0);
+    let mut col = Column::new(r, 0.0);
     let (head, small) = (ui.line_of(Style::Head), ui.line_of(Style::Small));
     let side = 32.0 * s;
     let top = col.take(side.max(head + small) + 3.0 * s);
@@ -450,30 +484,22 @@ fn detail<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View<'_>, thing: &RackThin
     let hands = w(match (thing.left, thing.both) {
         (true, _) => W::SlotOff,
         (false, true) => W::SlotBoth,
-        (false, false) => W::PracticeOneHand,
+        (false, false) => W::SlotWeapon,
     });
     ui.text(Style::Small, Ink::Gold, x, top.y + head, hands);
-    if let Some(why) = v.why_not(thing) {
+    let said = |ui: &mut Ui<'_, C>, col: &mut Column, style, ink, text: &str, under: f32| {
         let rest = col.rest();
-        let used = ui.words(
-            Style::Text,
-            Ink::Bone,
-            Rect::new(rest.x, rest.y, rest.w, 0.0),
-            &why,
-        );
-        col.take(used + 5.0 * s);
+        let used = ui.words(style, ink, Rect::new(rest.x, rest.y, rest.w, 0.0), text);
+        col.take(used + under * s);
+    };
+    if let Some(line) = find("item", &thing.template, "line") {
+        said(ui, &mut col, Style::Small, Ink::Dim, line, 3.0);
+    }
+    if let Some(why) = v.why_not(thing) {
+        said(ui, &mut col, Style::Text, Ink::Bone, &why, 5.0);
         if thing.no == Some(RackNo::Style) {
             return style_button(ui, col.take(BUTTON * s), v);
         }
-    } else if let Some(line) = find("item", &thing.template, "line") {
-        let rest = col.rest();
-        let used = ui.words(
-            Style::Small,
-            Ink::Dim,
-            Rect::new(rest.x, rest.y, rest.w, 0.0),
-            line,
-        );
-        col.take(used + 3.0 * s);
     }
     for (kind, index) in v.moves(thing) {
         brought(ui, &mut col, v, kind, index);
