@@ -320,6 +320,7 @@ player runs a validated `Build` (MATRIX.md 9) compiled against the zone's conten
 
 Animation states carried in snapshots (`sim::anim`): idle, run, air, windup, swing, recover,
 dash, dead, guard, parry, cast, stagger. Derived on the server, never simulated on the client.
+(Later ones: command, down, reload, use, sit, and since 2026-12-25 rise and kneel, PROTOCOL.md 56.)
 
 The vocabulary became non-recursive in v0.3: `Trigger` (projectile hits), `[ApplyStatus]`
 (area effects) and `Riposte` (parries) replaced `[Verb]`. Nothing content could express before

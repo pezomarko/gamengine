@@ -111,11 +111,6 @@ pub struct Player {
     /// Server tick at which it last dealt or took damage; `None`: never. The zone reads
     /// it (what a body wears does not change in a fight, ITEMS.md 5); the sim does not.
     pub fought_at: Option<Tick>,
-    /// Server tick at which it last gave or took a BLOW: as `fought_at`, but for the pulses
-    /// of a status, which are none (START.md 5, "Doors": a venom that pulses once a second
-    /// for ten minutes keeps nobody from a chest, and no party from a scene). The sim does
-    /// not read it.
-    pub struck_at: Option<Tick>,
     /// Server tick of the blow that found it at full health, the first of those it has not
     /// healed from (START.md 5): what `ZoneEvent::Killed` counts `hurt_for` from. The sim
     /// does not read it otherwise.
@@ -123,6 +118,18 @@ pub struct Player {
     /// In transit to another zone (HUB.md 3.3): the body stays, visible and hittable, but no
     /// frames run.
     pub ghost: bool,
+    /// Held by a scene (docs/SCENES.md 4.3), in the stance the scene gives it: its frames
+    /// are consumed and never run, its yaw is the zone's and not its frames', nothing
+    /// hurts it or lays a bane on it, and a mind's frame for it is dropped. Its frame
+    /// clock runs on. Minds do not see it (`gm-ai`'s view).
+    pub staged: Option<u8>,
+    /// Flips each time the zone puts the body somewhere else ([`Zone::put_at`]): a client
+    /// does not glide a body between two records whose bits differ.
+    pub placed: bool,
+    /// Server tick at which it last dealt or took a blow that was no status's pulse;
+    /// `None`: never. What a scene's `calm` and a fixture's `E` ask (a bane that ticks is
+    /// no fight: one poisoned mate would shut every chest to his party).
+    pub struck_at: Option<Tick>,
     pub driver: Driver,
     /// What it wears, as the damage pipeline reads it (ITEMS.md 3): nothing, until the zone
     /// is told otherwise. It stays through a respawn and a change of build.
@@ -239,8 +246,8 @@ impl Player {
             .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
     }
 
-    /// Whether it gave or took a blow within the last `ticks` ticks; a status's pulse is
-    /// none.
+    /// Whether it dealt or took a blow that was no status's pulse within the last `ticks`
+    /// ticks.
     pub fn struck_within(&self, now: Tick, ticks: Tick) -> bool {
         self.struck_at
             .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
@@ -462,6 +469,12 @@ pub enum ZoneEvent {
         hurt_for: Tick,
     },
     Respawned(EntityId),
+    /// A blow or a bane would have landed on a body a scene holds (docs/SCENES.md 4.6):
+    /// nothing was done to it. A status's pulse is not told.
+    Spared {
+        target: EntityId,
+        attacker: EntityId,
+    },
     ProjectileSpawned {
         id: EntityId,
         owner: EntityId,
@@ -693,9 +706,11 @@ impl Zone {
             worn: Worn::NONE,
             last_hit_tick: 0,
             fought_at: None,
-            struck_at: None,
             hurt_since: self.tick,
             ghost: false,
+            staged: None,
+            placed: false,
+            struck_at: None,
             driver,
             gear: Gear::NONE,
             harm: 1.0,
@@ -870,6 +885,7 @@ impl Zone {
     pub fn drive(&mut self, id: EntityId, input: Input) {
         if let Some(p) = self.players.get_mut(&id)
             && p.driver == Driver::Mind
+            && p.staged.is_none()
         {
             p.next = Some(input);
         }
@@ -940,6 +956,72 @@ impl Zone {
             }
         }
         near
+    }
+
+    /// A scene holds the body, in `stance` (docs/SCENES.md 4.3). Whatever it was in the
+    /// middle of ends, companions and creatures too: a move, a blow on its way, a guard,
+    /// a dash; one that sat or crouched stands; one in the air is stood on the ground
+    /// under it. What a cast or a blow cost stays spent.
+    pub fn stage(&mut self, world: &dyn CollisionWorld, id: EntityId, stance: u8) {
+        self.swings.retain(|s| s.attacker != id);
+        let dt = self.rate.dt();
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        p.staged = Some(stance);
+        p.next = None;
+        p.mover.let_go();
+        p.mover.seat = crate::sim::Seat::Up;
+        crate::sim::crouch_step(world, &mut p.mover, false, false, dt);
+        let mv = &mut p.mover.mv;
+        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
+        if !down.start_solid && down.fraction < 1.0 {
+            mv.origin = down.end;
+        }
+        mv.velocity = Vec3::ZERO;
+    }
+
+    /// The stance a held body shows from now on; nothing for one that is not held.
+    pub fn pose(&mut self, id: EntityId, stance: u8) {
+        if let Some(p) = self.players.get_mut(&id)
+            && p.staged.is_some()
+        {
+            p.staged = Some(stance);
+        }
+    }
+
+    /// The scene lets the body go, where it stands and as it faces.
+    pub fn unstage(&mut self, id: EntityId) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.staged = None;
+        }
+    }
+
+    /// A body put exactly there, standing, facing `yaw` with a level view, and marked as
+    /// put (docs/SCENES.md 4.4). The caller has found the place free.
+    pub fn put_at(&mut self, id: EntityId, origin: Vec3, yaw: f32) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.mover.mv.origin = origin;
+            p.mover.mv.velocity = Vec3::ZERO;
+            if p.mover.crouched {
+                p.mover.mv.hull = Hull::Player;
+                p.mover.crouched = false;
+            }
+            p.mover.dash = None;
+            p.mover.yaw = yaw;
+            p.mover.pitch = 0.0;
+            p.placed = !p.placed;
+        }
+    }
+
+    /// A held body turned where it stands.
+    pub fn turn(&mut self, id: EntityId, yaw: f32) {
+        if let Some(p) = self.players.get_mut(&id)
+            && p.staged.is_some()
+        {
+            p.mover.yaw = yaw;
+            p.mover.pitch = 0.0;
+        }
     }
 
     /// Mark a player as a ghost (or back); a ghost's frames are consumed but never run.
@@ -1191,14 +1273,21 @@ impl Zone {
                 // A mind's body runs exactly one frame per tick, in its own frame clock, and
                 // its swings are not rewound: it has no latency to compensate.
                 allowed = 0;
-                if let Some(input) = p.next.take() {
+                // (A body a scene holds has its clock go on with a frame that is not run,
+                // as a client's does: its cooldowns and boons run out through the scene.)
+                let held = p.staged.is_some();
+                let frame = match held {
+                    true => Some(Input::default()),
+                    false => p.next.take(),
+                };
+                if let Some(input) = frame {
                     let t = p.last_input_tick.wrapping_add(1);
                     p.last_input_tick = t;
                     p.executed_frames += 1;
                     p.view_tick = now;
                     p.view_claimed = now;
                     executed = 1;
-                    if p.alive {
+                    if p.alive && !held {
                         let sheet = &p.sheet;
                         let composite = EntityWorld {
                             world,
@@ -1240,7 +1329,11 @@ impl Zone {
                 executed += 1;
                 p.last_input_tick = t;
                 p.executed_frames += 1;
-                if p.alive && !p.ghost {
+                if p.staged.is_some() {
+                    // Held by a scene: the frame is consumed, and its yaw is not taken
+                    // (a ghost's is: the zone turned this body).
+                    p.mover.buttons_prev = input.buttons;
+                } else if p.alive && !p.ghost {
                     let sheet = &p.sheet;
                     let composite = EntityWorld {
                         world,
@@ -2243,6 +2336,21 @@ impl Zone {
         if self.apart(source, target) || self.refused(source, target) {
             return;
         }
+        // A body a scene holds takes no bane: not a root, a chill, a taunt or a launch
+        // laid by an area that does no damage. It is told, as a blow is.
+        let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+        if bane
+            && self
+                .players
+                .get(&target)
+                .is_some_and(|t| t.staged.is_some())
+        {
+            self.events.push(ZoneEvent::Spared {
+                target,
+                attacker: source,
+            });
+            return;
+        }
         // The worn things (GEAR.md 6): the source's weapon gems lengthen its element's
         // status, the target's armour catalysts and gems shorten it; a status of no
         // element, or of a fixed duration, is moved by neither.
@@ -2395,6 +2503,18 @@ impl Zone {
         let striker = self.players.get(&attacker);
         let spared = striker.is_some_and(|a| a.sparring.is_some());
         let attacker_origin = self.players.get(&attacker).map(|a| a.mover.mv.origin);
+        // Nothing lands on a body a scene holds. A blow that would have is told (the scene
+        // ends on it); a status's pulse is not: it does no harm while its body is held.
+        if self
+            .players
+            .get(&target)
+            .is_some_and(|t| t.alive && t.staged.is_some())
+        {
+            if kind != HitKind::Dot && packet.amount != 0 {
+                self.events.push(ZoneEvent::Spared { target, attacker });
+            }
+            return false;
+        }
         let Some(t) = self.players.get_mut(&target) else {
             return false;
         };
@@ -2876,8 +2996,10 @@ fn compute_anim(p: &Player) -> u8 {
     if p.mover.statuses.staggered() {
         return anim::STAGGER;
     }
-    if p.mover.seated() {
-        return anim::SIT;
+    match p.mover.seat {
+        super::Seat::Down(_) => return anim::SIT,
+        super::Seat::Rising(_) => return anim::RISE,
+        super::Seat::Up => {}
     }
     if p.mover.reloading(p.last_input_tick) {
         return anim::RELOAD;

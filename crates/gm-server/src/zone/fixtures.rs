@@ -46,6 +46,9 @@ struct HeldDrop {
     shares: Vec<Share>,
 }
 
+/// What the hub is told of a kill: its reference, the parts and the coin by character.
+type Granted = (i64, Vec<(CharacterId, String)>, Vec<(CharacterId, i64)>);
+
 /// The zone's fixtures.
 #[derive(Default)]
 pub(super) struct Fixed {
@@ -70,6 +73,16 @@ pub(super) fn walled<'a>(
     fixed.all.world(world.collision())
 }
 
+/// A fixture's state as the wire says it.
+fn wire(now: &gm_core::fixture::Now) -> control::FixtureNow {
+    control::FixtureNow {
+        state: now.state,
+        since: now.since,
+        over: now.over,
+        ease: now.ease,
+    }
+}
+
 impl Fixed {
     /// The fixtures the map places, of the pack's kinds. A chest whose encounter has no
     /// creature in this zone has no guards: it begins `ready`.
@@ -86,7 +99,9 @@ impl Fixed {
     fn unguarded(&mut self, world: &ZoneWorld, tick: Tick) {
         let guarded = |fight: &str| {
             let posts = world.creature_posts.iter();
-            posts.map(|p| encounter_base(&p.encounter)).any(|e| e == fight)
+            posts
+                .map(|p| encounter_base(&p.encounter))
+                .any(|e| e == fight)
         };
         for i in 0..self.all.len() {
             let fight = &self.all.placed()[i].encounter;
@@ -100,7 +115,9 @@ impl Fixed {
     fn chest_of(&self, encounter: &str) -> Option<usize> {
         let base = encounter_base(encounter);
         let placed = self.all.placed().iter();
-        let mut chests = placed.enumerate().filter(|(i, _)| self.all.is(*i) == Some(FixtureIs::Chest));
+        let mut chests = placed
+            .enumerate()
+            .filter(|(i, _)| self.all.is(*i) == Some(FixtureIs::Chest));
         chests.find(|(_, p)| p.encounter == base).map(|(i, _)| i)
     }
 
@@ -126,7 +143,9 @@ impl Run {
             return;
         }
         let now = Instant::now();
-        self.fixed.out.retain(|_, since| now.duration_since(*since) < DROP_WAIT);
+        self.fixed
+            .out
+            .retain(|_, since| now.duration_since(*since) < DROP_WAIT);
         let answered = !self.fixed.reports_out();
         let due = |since: &Instant| answered || now.duration_since(*since) >= DROP_WAIT;
         let (go, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut self.fixed.leaving)
@@ -150,12 +169,47 @@ impl Run {
         true
     }
 
+    /// Everybody is told a fixture's state as it is now.
+    fn tell_fixture(&self, fixture: usize) {
+        let Some(now) = self.fixed.all.now().get(fixture) else {
+            return;
+        };
+        let news = FromZone::Fixture {
+            index: fixture as u8,
+            now: wire(now),
+        };
+        for s in self.sessions.values() {
+            s.send_control(news.clone());
+        }
+    }
+
+    /// One body is told every fixture's state (an arrival's, before it moves; everybody's
+    /// when the dungeon is made new), and an arrival in a raid under way what was won.
+    pub(super) fn tell_fixtures(&self, id: EntityId) {
+        let Some(s) = self
+            .sessions
+            .get(&id)
+            .filter(|_| !self.fixed.all.is_empty())
+        else {
+            return;
+        };
+        let all = self.fixed.all.now().iter().map(wire).collect();
+        s.send_control(FromZone::Fixtures(all));
+        if let Some(line) = self.raid_under_way() {
+            zone_line(s, line);
+        }
+    }
+
     /// The dungeon made new (D3 calls it, after `Director::renew`): every fixture in its
     /// first state at once, a chest without guards `ready`, nothing held, and whoever is
     /// here told.
+    #[expect(dead_code, reason = "the raid's making new calls it: zone/raid.rs, D3")]
     pub(super) fn renew_fixtures(&mut self) {
         let tick = self.zone.tick;
-        self.settle_chests();
+        let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
+        for chest in chests {
+            self.settle_chest(chest, None);
+        }
         self.fixed.all.renew(tick);
         self.fixed.unguarded(&self.world, tick);
         self.fixed.waits.clear();
@@ -235,7 +289,9 @@ impl Run {
     fn door_waits(&mut self, id: EntityId, door: usize) -> Result<(), String> {
         let tick = self.zone.tick;
         let pressed = self.fixed.waits.remove(&id);
-        if pressed.is_some_and(|(at, until)| at == door && gm_core::sim::tick_delta(until, tick) >= 0) {
+        if pressed
+            .is_some_and(|(at, until)| at == door && gm_core::sim::tick_delta(until, tick) >= 0)
+        {
             return Ok(());
         }
         let Some(party) = self.zone.player(id).map(|p| p.party) else {
@@ -270,10 +326,17 @@ impl Run {
         let Some(is) = self.fixed.all.is(fixture) else {
             return;
         };
-        let kind = self.pack.fixtures.get(self.fixed.all.placed()[fixture].kind);
+        let kind = self
+            .pack
+            .fixtures
+            .get(self.fixed.all.placed()[fixture].kind);
         let into = kind.and_then(|k| k.states.get(is.open() as usize));
         let motion = into.map_or(Motion::NONE, |s| Motion {
-            ticks: self.zone.rate.ms_to_ticks((s.secs * 1000.0) as u32).min(u16::MAX as Tick) as u16,
+            ticks: self
+                .zone
+                .rate
+                .ms_to_ticks((s.secs * 1000.0) as u32)
+                .min(u16::MAX as Tick) as u16,
             ease: s.ease,
         });
         if self.fixture_set(fixture, is.open(), motion) && is == FixtureIs::Chest {
@@ -295,7 +358,10 @@ impl Run {
         };
         let share = |g: gm_ai::director::LootGrant| Share {
             character: self.hub_slots.get(&g.human).map(|slot| slot.character),
-            name: self.sessions.get(&g.human).map_or_else(String::new, |s| s.name.clone()),
+            name: self
+                .sessions
+                .get(&g.human)
+                .map_or_else(String::new, |s| s.name.clone()),
             body: g.human,
             items: g.items,
             coin: g.coin,
@@ -305,7 +371,12 @@ impl Run {
             reference,
             shares: grants.into_iter().map(share).collect(),
         };
-        info!(encounter, chest, shares = drop.shares.len(), "a chest holds the drop");
+        info!(
+            encounter,
+            chest,
+            shares = drop.shares.len(),
+            "a chest holds the drop"
+        );
         self.fixed.held.insert(chest, drop);
         Ok(())
     }
@@ -314,9 +385,15 @@ impl Run {
     /// the hub is told the kill. `early`: the name of who is leaving before it was opened;
     /// the others are told why their shares come now.
     fn settle_chest(&mut self, chest: usize, early: Option<&str>) {
-        let Some(drop) = self.fixed.held.remove(&chest) else {
-            return;
-        };
+        if let Some((reference, items, coins)) = self.give(chest, early) {
+            self.report_kill(reference, items, coins);
+        }
+    }
+
+    /// The telling of [`Run::settle_chest`], and what the hub is to be told: the kill's
+    /// reference, the parts and the coin by character.
+    fn give(&mut self, chest: usize, early: Option<&str>) -> Option<Granted> {
+        let drop = self.fixed.held.remove(&chest)?;
         let room = self.fixed.all.placed()[chest].room.clone();
         let mut items: Vec<(CharacterId, String)> = Vec::new();
         let mut coins: Vec<(CharacterId, i64)> = Vec::new();
@@ -343,7 +420,26 @@ impl Run {
                 }
             }
         }
-        self.report_kill(drop.reference, items, coins);
+        Some((drop.reference, items, coins))
+    }
+
+    /// The zone stops: what its chests still hold is reported and the hub's answer waited
+    /// for here, before anybody is saved (`Run::finish`).
+    pub(super) async fn settle_at_the_end(&mut self) {
+        let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
+        for chest in chests {
+            let (Some((reference, items, coins)), Some(link)) =
+                (self.give(chest, None), self.cfg.hub.clone())
+            else {
+                continue;
+            };
+            if let Err(e) = link.grant_kill(reference, items, coins).await {
+                warn!(
+                    reference,
+                    "the drop of a kill is lost as the zone stops: {e}"
+                );
+            }
+        }
     }
 
     /// One report a kill, repeated until the hub answers; the hub pays a reference once
@@ -379,6 +475,7 @@ impl Run {
 
     /// Every chest gives what it holds, now (the raid closes; the zone stops; the dungeon
     /// is made new). `true`: a report is still out; D3's sweep asks again until it is not.
+    #[expect(dead_code, reason = "the raid's closing calls it: zone/raid.rs, D3")]
     pub(super) fn settle_chests(&mut self) -> bool {
         let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
         for chest in chests {
@@ -394,7 +491,10 @@ impl Run {
         let Some(character) = self.hub_slots.get(&id).map(|slot| slot.character) else {
             return false;
         };
-        let name = self.sessions.get(&id).map_or_else(String::new, |s| s.name.clone());
+        let name = self
+            .sessions
+            .get(&id)
+            .map_or_else(String::new, |s| s.name.clone());
         for chest in self.fixed.owing(character) {
             self.settle_chest(chest, Some(&name));
         }
@@ -407,13 +507,19 @@ impl Run {
         if self.fixed.leaving.iter().any(|(who, ..)| *who == id) {
             return true;
         }
-        let Some(character) = self.hub_slots.get(&id).map(|slot| slot.character) else {
+        let slot = self
+            .hub_slots
+            .get(&id)
+            .filter(|slot| slot.ghost_since.is_none());
+        let Some(character) = slot.map(|slot| slot.character) else {
             return false;
         };
         if self.fixed.owing(character).is_empty() || !self.settle_for(id) {
             return false;
         }
-        self.fixed.leaving.push((id, to_zone.to_string(), Instant::now()));
+        self.fixed
+            .leaving
+            .push((id, to_zone.to_string(), Instant::now()));
         true
     }
 
@@ -440,7 +546,9 @@ impl Run {
         let guarded = |i: &usize| {
             let fight = &all.placed()[*i].encounter;
             let posts = self.world.creature_posts.iter();
-            posts.map(|p| encounter_base(&p.encounter)).any(|e| e == fight)
+            posts
+                .map(|p| encounter_base(&p.encounter))
+                .any(|e| e == fight)
         };
         let rooms: Vec<&str> = (0..all.len())
             .filter(won)

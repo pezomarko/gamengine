@@ -220,7 +220,7 @@ impl Creature {
             // holds its eye), with a margin so two equals do not swap every decision.
             let reach = self.fighter.plan.reach().max(64.0);
             let dist_of = |id: EntityId| s.body(id).map_or(f32::MAX, |b| s.dist(b));
-            let seated = |id: EntityId| s.body(id).is_some_and(|b| b.anim == anim::SIT);
+            let seated = |id: EntityId| s.body(id).is_some_and(|b| anim::sits(b.anim));
             // Who has left its room is let go while somebody it fights is still in there.
             let room = &self.room;
             let here = |id: EntityId| s.body(id).is_some_and(|b| in_its_room(room, b));

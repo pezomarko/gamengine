@@ -4981,6 +4981,7 @@ fn a_seated_body_rests_after_three_seconds() {
     run(&mut zone, &world, &idle, 2 * 64);
     let p = zone.player(a).unwrap();
     assert!(p.mover.seated());
+    assert_eq!(p.anim, anim::SIT);
     assert_eq!((p.mover.focus, p.health), (0.0, 10), "no rest before 3 s");
     let st = p.mover.stamina;
     let d = p.sheet.derived;
@@ -5010,6 +5011,10 @@ fn a_move_stands_a_sitter_up_over_half_a_second() {
         zone.player(a).unwrap().mover.seat,
         Seat::Rising(_)
     ));
+    // Everybody sees it get up, for as long as that takes (v50): seated by the rules still.
+    let shown = zone.player(a).unwrap().anim;
+    assert_eq!(shown, anim::RISE);
+    assert!(anim::sits(shown));
     run(
         &mut zone,
         &world,
@@ -5376,4 +5381,226 @@ fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
             first_pulse as f32 / hz as f32
         );
     }
+}
+
+/// A body a scene holds (docs/SCENES.md 4.3): its frames are consumed and not run (it does
+/// not walk, its yaw is the zone's), its frame clock runs, a blow lands for nothing and is
+/// told; let go, it walks and is hurt as before.
+#[test]
+fn a_body_a_scene_holds_stands_unhurt_and_its_clock_runs() {
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(48.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    zone.stage(&world, b, anim::KNEEL);
+    let before = zone.player(b).unwrap().clone();
+    let swing = [
+        (a, input(0.0, 0.0, buttons::PRIMARY)),
+        (b, input(90.0, 1.0, buttons::PRIMARY)),
+    ];
+    run(&mut zone, &world, &swing, 20);
+    let held = zone.player(b).unwrap();
+    assert_eq!(
+        held.mover.mv.origin, before.mover.mv.origin,
+        "it did not walk"
+    );
+    assert_eq!(held.mover.yaw, before.mover.yaw, "its yaw is the zone's");
+    assert_eq!(held.health, before.health, "nothing hurt it");
+    assert!(
+        held.last_input_tick >= before.last_input_tick + 15,
+        "its clock ran"
+    );
+    assert_eq!(held.staged, Some(anim::KNEEL));
+    assert_eq!(hits(&zone, HitKind::Melee), 0, "and it struck nobody");
+    let spared = |zone: &Zone| {
+        let told = |e: &&ZoneEvent| matches!(e, ZoneEvent::Spared { target, attacker } if *target == b && *attacker == a);
+        zone.events.iter().filter(told).count()
+    };
+    assert_eq!(spared(&zone), 1, "the blow that would have landed is told");
+    assert!(
+        !held.struck_within(zone.tick, 1000),
+        "and was no blow to it"
+    );
+    // The stance it shows is the scene's to change; a body nobody holds has none.
+    zone.pose(b, anim::IDLE);
+    zone.pose(a, anim::KNEEL);
+    assert_eq!(zone.player(b).unwrap().staged, Some(anim::IDLE));
+    assert_eq!(zone.player(a).unwrap().staged, None);
+    zone.unstage(b);
+    zone.events.clear();
+    let walk = [(a, input(0.0, 0.0, 0)), (b, input(90.0, 1.0, 0))];
+    run(&mut zone, &world, &walk, 2);
+    let strike = [
+        (a, input(0.0, 0.0, buttons::PRIMARY)),
+        (b, input(90.0, 1.0, 0)),
+    ];
+    run(&mut zone, &world, &strike, 6);
+    let free = zone.player(b).unwrap();
+    assert!(
+        (free.mover.mv.origin - before.mover.mv.origin).length() > 8.0,
+        "it walks again"
+    );
+    assert_eq!(free.mover.yaw, 90.0);
+    assert_eq!(spared(&zone), 0);
+}
+
+/// Being held ends whatever the body was in the middle of: a blow on its way does not
+/// land in the scene or after it, one that sat stands. And a put is exact and is marked.
+#[test]
+fn a_hold_ends_what_the_body_was_at_and_a_put_is_marked() {
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(48.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    // He begins a swing at the other, and is held three ticks into it.
+    let begun = [
+        (a, input(0.0, 0.0, buttons::PRIMARY)),
+        (b, input(180.0, 0.0, 0)),
+    ];
+    run(&mut zone, &world, &begun, 4);
+    assert!(
+        zone.player(a).unwrap().mover.script.is_some(),
+        "a swing is under way"
+    );
+    zone.stage(&world, a, anim::IDLE);
+    assert!(zone.player(a).unwrap().mover.script.is_none());
+    let still = [(a, input(0.0, 0.0, 0)), (b, input(180.0, 0.0, 0))];
+    run(&mut zone, &world, &still, 30);
+    zone.unstage(a);
+    run(&mut zone, &world, &still, 30);
+    assert_eq!(hits(&zone, HitKind::Melee), 0, "the blow never lands");
+    assert_eq!(zone.player(b).unwrap().health, 90);
+    // One who sat is stood up, and does not sit down again when he is let go.
+    let sit = [
+        (a, input(0.0, 0.0, 0)),
+        (b, input(180.0, 0.0, buttons::SIT)),
+    ];
+    run(&mut zone, &world, &sit[..], 3);
+    run(&mut zone, &world, &still, 3);
+    assert_ne!(
+        zone.player(b).unwrap().mover.seat,
+        crate::sim::Seat::Up,
+        "he sits"
+    );
+    zone.stage(&world, b, anim::IDLE);
+    assert_eq!(zone.player(b).unwrap().mover.seat, crate::sim::Seat::Up);
+    zone.unstage(b);
+    run(&mut zone, &world, &still, 3);
+    assert_eq!(zone.player(b).unwrap().mover.seat, crate::sim::Seat::Up);
+    // A put: exactly there, facing so, a level view, and the bit flips each time.
+    let to = Vec3::new(300.0, 100.0, REST_Z);
+    zone.put_at(b, to, 45.0);
+    let p = zone.player(b).unwrap();
+    assert_eq!(
+        (p.mover.mv.origin, p.mover.yaw, p.mover.pitch, p.placed),
+        (to, 45.0, 0.0, true)
+    );
+    zone.put_at(b, to, 45.0);
+    assert!(!zone.player(b).unwrap().placed);
+    // A turn is for a held body alone.
+    zone.turn(b, 10.0);
+    assert_eq!(zone.player(b).unwrap().mover.yaw, 45.0);
+    zone.stage(&world, b, anim::IDLE);
+    zone.turn(b, 10.0);
+    assert_eq!(zone.player(b).unwrap().mover.yaw, 10.0);
+}
+
+/// A status's pulse is no blow (docs/SCENES.md 4.1): it is a fight for the gear's lock
+/// and none for a scene's calm; on a held body it does no harm and is not told. A bane is
+/// not laid on a held body, and that is told; a boon is laid.
+#[test]
+fn a_pulse_is_no_blow_and_a_held_body_takes_no_bane() {
+    let pack = test_content::pack(RATE);
+    let shade = pack.build("shade").unwrap().clone();
+    let (world, mut zone, ids) = arena_with(vec![
+        (
+            bolt_build(&pack, "firebolt"),
+            Vec3::new(0.0, 0.0, REST_Z),
+            0.0,
+        ),
+        (shade, Vec3::new(200.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    let idle = [(a, input(0.0, 0.0, 0)), (b, input(180.0, 0.0, 0))];
+    let shoot = [
+        (a, input(0.0, 0.0, buttons::PRIMARY)),
+        (b, input(180.0, 0.0, 0)),
+    ];
+    tick(&mut zone, &world, &shoot, 0);
+    run(&mut zone, &world, &idle, 30);
+    assert!(zone.player(b).unwrap().mover.statuses.has(Status::Burn));
+    let struck = zone
+        .player(b)
+        .unwrap()
+        .struck_at
+        .expect("the bolt was a blow");
+    // A second and a half of burning: pulses, each a fight and none of them a blow.
+    run(&mut zone, &world, &idle, 96);
+    assert!(hits(&zone, HitKind::Dot) >= 1);
+    let (pa, pb) = (zone.player(a).unwrap(), zone.player(b).unwrap());
+    assert_eq!(pb.struck_at, Some(struck));
+    assert!(pb.fought_at.unwrap() > struck && pa.fought_at.unwrap() > struck);
+    assert!(pb.fought_within(zone.tick, 64) && !pb.struck_within(zone.tick, 64));
+    assert!(!pa.struck_within(zone.tick, 64));
+    // Held, the burn goes on running out and does him no harm; nothing is told.
+    zone.player_mut(b).unwrap().mover.statuses.clear();
+    let burn = |status, duration| crate::vocab::ApplyStatus {
+        status,
+        duration,
+        magnitude: 2.0,
+        max_stacks: 1,
+        stacking: crate::vocab::StackRule::Refresh,
+        target: crate::vocab::StatusTarget::Hit,
+        dispellable: true,
+    };
+    zone.apply_status(b, a, &burn(Status::Burn, 640));
+    assert!(zone.player(b).unwrap().mover.statuses.has(Status::Burn));
+    zone.stage(&world, b, anim::IDLE);
+    zone.events.clear();
+    let health = zone.player(b).unwrap().health;
+    run(&mut zone, &world, &idle, 200);
+    assert_eq!(zone.player(b).unwrap().health, health);
+    let spared = |zone: &Zone| {
+        zone.events
+            .iter()
+            .filter(|e| matches!(e, ZoneEvent::Spared { .. }))
+            .count()
+    };
+    assert_eq!(spared(&zone), 0);
+    // A chill is not laid on him, and is told; haste is laid.
+    zone.apply_status(b, a, &burn(Status::Chill, 640));
+    assert!(!zone.player(b).unwrap().mover.statuses.has(Status::Chill));
+    assert_eq!(spared(&zone), 1);
+    zone.apply_status(b, b, &burn(Status::Haste, 640));
+    assert!(zone.player(b).unwrap().mover.statuses.has(Status::Haste));
+    assert_eq!(spared(&zone), 1);
+}
+
+/// A mind's body that is held: no frame is taken for it, and its clock runs all the same.
+#[test]
+fn a_held_mind_s_clock_runs_and_it_is_not_driven() {
+    let (world, mut zone, ids) = arena_builds(&[("blade", Vec3::new(48.0, 0.0, REST_Z), 180.0)]);
+    let target = ids[0];
+    let mind = add_mind(&mut zone, "blade", Vec3::new(0.0, 0.0, REST_Z), 0.0);
+    zone.drive(mind, input(0.0, 1.0, 0));
+    zone.stage(&world, mind, anim::IDLE);
+    let at = zone.player(mind).unwrap().mover.mv.origin;
+    for _ in 0..20 {
+        zone.drive(mind, input(0.0, 1.0, buttons::PRIMARY));
+        tick(&mut zone, &world, &[(target, input(180.0, 0.0, 0))], 0);
+    }
+    let p = zone.player(mind).unwrap();
+    assert_eq!(p.last_input_tick, 20, "a frame's worth of clock a tick");
+    assert_eq!(p.mover.mv.origin, at);
+    assert_eq!(hits(&zone, HitKind::Melee), 0);
+    zone.unstage(mind);
+    zone.drive(mind, input(0.0, 1.0, 0));
+    zone.step(&world);
+    assert_ne!(
+        zone.player(mind).unwrap().mover.mv.origin,
+        at,
+        "it is driven again"
+    );
 }

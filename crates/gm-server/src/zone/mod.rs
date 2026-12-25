@@ -4,6 +4,7 @@ mod arrivals;
 mod build;
 mod conduct;
 mod events;
+mod fixtures;
 mod gear;
 #[cfg(test)]
 mod look_tests;
@@ -15,6 +16,7 @@ mod practice;
 mod press;
 mod rite;
 mod run;
+mod scenes;
 mod shrine;
 mod smithy;
 mod snapshot;

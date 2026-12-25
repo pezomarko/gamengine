@@ -118,7 +118,7 @@ pub(super) enum Goal {
 }
 
 /// The stances by their names (VOCABULARY.md 14; `recovery` is `recover`).
-const STANCES: [(&str, u8); 18] = {
+const STANCES: [(&str, u8); 20] = {
     use gm_core::sim::anim::*;
     [
         ("idle", IDLE),
@@ -139,6 +139,8 @@ const STANCES: [(&str, u8); 18] = {
         ("reload", RELOAD),
         ("use", USE),
         ("sit", SIT),
+        ("rise", RISE),
+        ("kneel", KNEEL),
     ]
 };
 
@@ -190,7 +192,7 @@ fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
             let stance = STANCES
                 .iter()
                 .find(|s| s.0 == w[1])
-                .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit)")?;
+                .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit rise kneel)")?;
             Ok(Cmd::WaitStance(who(&w[0]), stance.1, patience(2)?))
         }
         ("status", 2 | 3) => {

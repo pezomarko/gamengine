@@ -12,6 +12,7 @@
 # reach     from its origin to the feet of whoever presses `E`, along the ground (72).
 # calm_s    how long after the last blow he gave or took `E` is answered, where the press
 #           starts no scene (2; a scene's own `calm` says it where one does).
+# key_model a door: the model of its key (a scene shows it; the HUD's chip is baked from it).
 # body      the model that never moves; `solid`: boxes of the fixture's own frame
 #           (`[mins, maxs]`; +X a door's way on, a chest's front) that are solid in every state.
 # parts     each a rigid model: `at` where its origin stands in the fixture's frame when it
@@ -32,6 +33,7 @@
 key = "door_dungeon"
 is = "door"
 opening = [192, 160]
+key_model = "key_brass"
 parts = [
   { model = "door_dungeon_leaf", at = [4, -92, 0], hinge = "z" },
   { model = "door_dungeon_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
@@ -44,6 +46,7 @@ press.shut = "door"
 key = "door_boss"
 is = "door"
 opening = [192, 160]
+key_model = "key_skull"
 parts = [
   { model = "door_warden_leaf", at = [4, -92, 0], hinge = "z" },
   { model = "door_warden_leaf", at = [4, 92, 0], yaw = 180, hinge = "z" },
@@ -58,6 +61,7 @@ press.shut = "door"
 key = "door_boss_wide"
 is = "door"
 opening = [256, 160]
+key_model = "key_skull"
 body = "door_dungeon_posts"
 solid = [[[-8, -128, 0], [8, -96, 160]], [[-8, 96, 0], [8, 128, 160]]]
 parts = [

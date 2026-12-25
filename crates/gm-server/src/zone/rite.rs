@@ -366,8 +366,11 @@ mod tests {
             at: Vec3::ZERO,
             matchup: None,
         };
-        run.director
-            .post_step(&mut run.zone, run.world.collision(), &[hit]);
+        run.director.post_step(
+            &mut run.zone,
+            &fixtures::walled(&run.world, &run.fixed),
+            &[hit],
+        );
         assert!(run.director.engaged(id));
         wrong(&run, W::SaidBuildFightGoesOnText);
     }

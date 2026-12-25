@@ -43,6 +43,8 @@ struct KindRow {
     #[serde(default)]
     body: String,
     #[serde(default)]
+    key_model: String,
+    #[serde(default)]
     solid: Vec<[[f32; 3]; 2]>,
     #[serde(default)]
     parts: Vec<PartRow>,
@@ -121,6 +123,16 @@ fn axis(word: &str) -> Option<Axis> {
     }
 }
 
+fn ease(word: &str) -> Option<Ease> {
+    match word {
+        "linear" => Some(Ease::Linear),
+        "smooth" => Some(Ease::Smooth),
+        "out" => Some(Ease::Out),
+        "back" => Some(Ease::Back),
+        _ => None,
+    }
+}
+
 fn part(kind: &str, row: &PartRow) -> Result<FixturePart, ContentError> {
     let moves = match (row.hinge.as_deref(), row.slide.as_deref()) {
         (Some(a), None) => axis(a).map(PartMove::Hinge),
@@ -173,7 +185,7 @@ fn kind(row: &KindRow) -> Result<FixtureKind, ContentError> {
     for name in is.states() {
         let none = StateRow::default();
         let said = row.state.get(*name).unwrap_or(&none);
-        let ease = said.ease.as_deref().map_or(Some(Ease::Linear), Ease::parse);
+        let ease = said.ease.as_deref().map_or(Some(Ease::Linear), ease);
         let turn = match said.turn.len() {
             0 => vec![0.0; parts.len()],
             _ => said.turn.clone(),
@@ -199,6 +211,7 @@ fn kind(row: &KindRow) -> Result<FixtureKind, ContentError> {
         reach: row.reach,
         calm_s: row.calm_s,
         body: row.body.clone(),
+        key_model: row.key_model.clone(),
         solid: row.solid.clone(),
         parts,
         states,

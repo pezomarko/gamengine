@@ -1,5 +1,7 @@
 //! Bodies that come and go: a join, a leave, a claim by another zone, the hub's kicks.
 
+use gm_core::trace::CollisionWorld as _;
+
 use super::*;
 
 /// A client's `Join` as the network delivered it (`ClientEvent::Join`).
@@ -176,7 +178,8 @@ impl Run {
         let resume = hub.and_then(|h| h.origin).filter(|(origin, _)| {
             !self.cfg.arrive_at_entry
                 && origin.is_finite()
-                && self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
+                && fixtures::walled(&self.world, &self.fixed).point_contents(Hull::Player, *origin)
+                    == Contents::Empty
         });
         // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
@@ -189,9 +192,11 @@ impl Run {
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
-                let at = self
-                    .zone
-                    .spot_near(self.world.collision(), s.origin, Hull::Player);
+                let at = self.zone.spot_near(
+                    &fixtures::walled(&self.world, &self.fixed),
+                    s.origin,
+                    Hull::Player,
+                );
                 Some((at, s.yaw))
             });
         // On land, the place the zone was told to put arrivals at, or its first spawn
@@ -199,9 +204,11 @@ impl Run {
         let land = || {
             let n = self.report.joins as usize;
             let s = self.world.land_arrival(&self.cfg.arrive_at, n)?;
-            let at = self
-                .zone
-                .spot_near(self.world.collision(), s.origin, Hull::Player);
+            let at = self.zone.spot_near(
+                &fixtures::walled(&self.world, &self.fixed),
+                s.origin,
+                Hull::Player,
+            );
             Some((at, s.yaw))
         };
         let id = match resume.or(first).or_else(land) {
@@ -211,7 +218,11 @@ impl Run {
             }
             None => self
                 .zone
-                .add_player(self.world.collision(), build.clone(), team)
+                .add_player(
+                    &fixtures::walled(&self.world, &self.fixed),
+                    build.clone(),
+                    team,
+                )
                 .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
@@ -272,6 +283,7 @@ impl Run {
         self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
         // The rooms its journey has not opened are shut to it from its first step.
         self.keep_order(id);
+        self.tell_fixtures(id);
         // Its build, when the claim's is not the hub's any more (MATRIX.md 25.2): one
         // this zone was given for the character while it had no body here, or the one
         // the reading's number says the hub has by now.
@@ -328,10 +340,12 @@ impl Run {
                 recruit: false,
                 hire: Some(h.hire),
             };
-            if let Some(c) =
-                self.director
-                    .add_companion(&mut self.zone, self.world.collision(), id, spec)
-            {
+            if let Some(c) = self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            ) {
                 self.hire_expiry.insert(c, h.expires_at);
                 if let Some(m) = h.model.filter(|m| {
                     m.frame == crate::session::frame_index(h.build.frame)
@@ -351,8 +365,12 @@ impl Run {
                 recruit: true,
                 hire: None,
             };
-            self.director
-                .add_companion(&mut self.zone, self.world.collision(), id, spec);
+            self.director.add_companion(
+                &mut self.zone,
+                &fixtures::walled(&self.world, &self.fixed),
+                id,
+                spec,
+            );
         }
     }
 
@@ -557,6 +575,8 @@ impl Run {
             // The body is still here: it leaves at the claim or the timeout.
             return;
         }
+        // What a chest still holds for him goes to the hub before his leaving does.
+        self.settle_for(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
             && let Some(state) = character_state(&self.zone, link, id, &slot)

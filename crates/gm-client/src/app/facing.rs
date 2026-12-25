@@ -72,6 +72,8 @@ pub(crate) struct Facing {
     /// Drawn running last frame, and for how long the zone has said otherwise.
     ran: bool,
     settling: f32,
+    /// The way it looked as it sat down: a body on the ground does not turn with its eye.
+    sat: Option<f32>,
 }
 
 /// The short way round from `from` to `to`, in degrees.
@@ -101,6 +103,7 @@ impl Facing {
             at_ease: FACES_ON_SECS,
             ran: false,
             settling: 0.0,
+            sat: None,
         }
     }
 
@@ -134,6 +137,10 @@ impl Facing {
     /// second and stands in `anim`: the yaw to draw it with.
     pub(crate) fn turn(&mut self, look: f32, travel: Vec3, anim: u8, free: bool, dt: f32) -> f32 {
         let dt = dt.max(0.0);
+        // Who sits stays turned the way he sat down, whatever he looks at: the camera goes
+        // round him (LOOK.md 13.15), and his heel and his hand stay where they are.
+        self.sat = anim::sits(anim).then(|| self.sat.unwrap_or(look));
+        let look = self.sat.unwrap_or(look);
         let running = matches!(anim, anim::RUN | anim::AIR);
         if running || anim == anim::IDLE {
             self.at_ease += dt;
@@ -255,6 +262,34 @@ mod tests {
 
     fn near(a: f32, b: f32, within: f32) -> bool {
         between(a, b).abs() <= within
+    }
+
+    #[test]
+    fn who_sits_stays_as_he_sat_down_and_turns_to_his_look_once_he_is_up() {
+        let mut f = Facing::placed(80.0);
+        // It is turned to the look it sat down with, though that turn was not done,
+        assert!(near(
+            go(&mut f, 90.0, Vec3::ZERO, anim::SIT, false, 0.3),
+            90.0,
+            0.1
+        ));
+        // and to no other while it sits or gets up;
+        assert!(near(
+            go(&mut f, 250.0, Vec3::ZERO, anim::SIT, false, 2.0),
+            90.0,
+            0.1
+        ));
+        assert!(near(
+            go(&mut f, 250.0, Vec3::ZERO, anim::RISE, false, 0.5),
+            90.0,
+            0.1
+        ));
+        // up again, to where its player looks by now.
+        assert!(near(
+            go(&mut f, 250.0, Vec3::ZERO, anim::IDLE, false, 0.6),
+            250.0,
+            0.5
+        ));
     }
 
     #[test]

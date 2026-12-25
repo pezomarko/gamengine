@@ -58,6 +58,8 @@ pub(super) struct Run {
     pub(super) fell: std::collections::BTreeSet<EntityId>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
+    /// The map's doors and chests, and what its chests hold (START.md 5, "Doors").
+    pub(super) fixed: fixtures::Fixed,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
     pub(super) tuning: Tuning,
     pub(super) pack: Arc<ContentPack>,
@@ -130,7 +132,8 @@ impl Run {
         load_stalls(&cfg, &world, &event_tx);
         let (tuning, pack) = tuned_content(&cfg, rate);
         let mut zone = Zone::new(rate, cfg.seed, world.spawns.clone(), (*pack).clone());
-        let mut director = minds(&cfg, &world, &mut zone);
+        let fixed = fixtures::Fixed::of(&world, &pack, zone.tick);
+        let mut director = minds(&cfg, &world, &fixed, &mut zone);
         let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
         let recorder = recorder_of(&cfg, &world, rate);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
@@ -165,6 +168,7 @@ impl Run {
             early_presses: BTreeMap::new(),
             fell: Default::default(),
             order,
+            fixed,
             tuning,
             pack,
             zone,
@@ -209,6 +213,7 @@ impl Run {
         );
         self.phases.fill(&mut self.report);
         self.report.minds = self.director.minds();
+        self.settle_at_the_end().await;
         self.save_everyone().await;
         self.last_replays().await;
         self.tell_everyone().await;
@@ -378,7 +383,12 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
 }
 
 /// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads.
-fn minds(cfg: &ZoneConfig, world: &ZoneWorld, zone: &mut Zone) -> Director {
+fn minds(
+    cfg: &ZoneConfig,
+    world: &ZoneWorld,
+    fixed: &fixtures::Fixed,
+    zone: &mut Zone,
+) -> Director {
     let seeds: Vec<glam::Vec3> = world.spawns.iter().map(|s| s.origin).collect();
     let posts: Vec<CreatureSpawn> = if cfg.wild {
         world
@@ -396,9 +406,17 @@ fn minds(cfg: &ZoneConfig, world: &ZoneWorld, zone: &mut Zone) -> Director {
     };
     let minded = cfg.squads || !posts.is_empty();
     let nav_started = std::time::Instant::now();
+    // The minds' ways are planned with every door open (a way through a shut door ends at
+    // its wall; none is planned round it) and with what is solid of a fixture whatever its
+    // state: a chest, the posts of a wide door.
+    let open = fixed.all.solids_open();
+    let ways = gm_core::fixture::FixtureWorld {
+        base: world.collision(),
+        solids: &open,
+    };
     let mut director = Director::new(
         zone,
-        world.collision(),
+        &ways,
         &world.name,
         if minded { &seeds } else { &[] },
         &posts,

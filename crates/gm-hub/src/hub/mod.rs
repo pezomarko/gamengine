@@ -1973,9 +1973,11 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             {
                 return Err(HubError::Invalid("coin drops are tiny".into()));
             }
-            // A zone speaks only for characters playing in it. One who left between the
-            // kill and this report forfeits: its coin is not made, its components lie on
-            // the ground where the boss died.
+            // A zone speaks for characters that play in it, are on their way out of it, or
+            // were in it last (`in_or_last_in`, as for a pass): a drop that a chest held
+            // (START.md 5, "Doors") is reported when it is opened, or as one it owes leaves,
+            // and the one who has just left is paid. Anybody else's share forfeits: its
+            // coin is not made, its components lie on the ground where the boss died.
             let mut here: Vec<(CharacterId, bool)> = Vec::new();
             for character in components
                 .iter()
@@ -1983,7 +1985,7 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 .chain(coin.iter().map(|(c, _)| *c))
             {
                 if !here.iter().any(|(c, _)| *c == character) {
-                    let playing = hub.db.zone_of(character).await?.as_ref() == Some(zone);
+                    let playing = hub.db.in_or_last_in(character, zone).await?;
                     here.push((character, playing));
                 }
             }

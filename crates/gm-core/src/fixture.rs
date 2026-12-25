@@ -84,52 +84,9 @@ impl FixtureIs {
     }
 }
 
-/// How a part gets from one place to the next (the scenes' `state` beat names one too).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
-pub enum Ease {
-    #[default]
-    Linear,
-    /// Slow out of the old place and slow into the new.
-    Smooth,
-    /// Fast at first, slow into the new place.
-    Out,
-    /// A little past the new place and back.
-    Back,
-}
-
-impl Ease {
-    pub const ALL: [Ease; 4] = [Ease::Linear, Ease::Smooth, Ease::Out, Ease::Back];
-
-    pub fn from_u8(n: u8) -> Ease {
-        Ease::ALL.get(n as usize).copied().unwrap_or_default()
-    }
-
-    pub fn parse(word: &str) -> Option<Ease> {
-        match word {
-            "linear" => Some(Ease::Linear),
-            "smooth" => Some(Ease::Smooth),
-            "out" => Some(Ease::Out),
-            "back" => Some(Ease::Back),
-            _ => None,
-        }
-    }
-
-    /// How far along a part is when `t` (0 to 1) of its time has passed. 0 at 0 and 1 at 1
-    /// for every one; `Back` is over 1 on its way.
-    pub fn at(self, t: f32) -> f32 {
-        let t = t.clamp(0.0, 1.0);
-        match self {
-            Ease::Linear => t,
-            Ease::Smooth => t * t * (3.0 - 2.0 * t),
-            Ease::Out => 1.0 - (1.0 - t) * (1.0 - t),
-            Ease::Back => {
-                let (c, u) = (1.70158, t - 1.0);
-                1.0 + (c + 1.0) * u * u * u + c * u * u
-            }
-        }
-    }
-}
+/// How a part gets from one place to the next: the scenes' own (their `state` beat names
+/// one), a number on the wire.
+pub use crate::scene::Ease;
 
 /// An axis of a part's own space.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -196,6 +153,9 @@ pub struct FixtureKind {
     pub calm_s: f32,
     /// The model that never moves (a chest's box, a door's posts); empty: none.
     pub body: String,
+    /// A door: the model of its key (`key_brass`), which a scene shows and the HUD's chip
+    /// is baked from; empty: none.
+    pub key_model: String,
     /// Boxes of its own frame that are solid in every state, `[mins, maxs]`.
     pub solid: Vec<[[f32; 3]; 2]>,
     pub parts: Vec<FixturePart>,
@@ -508,6 +468,13 @@ impl Fixtures {
         before != self.solids
     }
 
+    /// What is solid at `tick`, whatever tick was stepped last: a prediction that runs
+    /// ahead of the newest snapshot, or back to a frame it replays, asks this for each of
+    /// its frames (a door is a wall while `tick < since + over`, none from then on).
+    pub fn solids_at(&self, tick: Tick) -> Vec<Aabb> {
+        self.solid_at(Some(tick))
+    }
+
     /// What is solid now.
     pub fn solids(&self) -> &[Aabb] {
         &self.solids
@@ -815,11 +782,10 @@ mod tests {
         assert_eq!(seen.part(&kinds[0], 1, 0, 550, 0.0), 45.0);
         assert_eq!(seen.solids().len(), 2);
         assert!(seen.step(600) && seen.solids().len() == 1);
-        for ease in Ease::ALL {
-            assert!(
-                ease.at(0.0).abs() < 1e-5 && (ease.at(1.0) - 1.0).abs() < 1e-5,
-                "{ease:?}"
-            );
+        for ease in [Ease::Linear, Ease::Smooth, Ease::Out, Ease::Back] {
+            let (from, to) = (ease.at(0.0), ease.at(1.0));
+            assert!(from.abs() < 1e-5 && (to - 1.0).abs() < 1e-5, "{ease:?}");
+            assert_eq!(Ease::from_u8(ease as u8), ease);
         }
         assert!(Ease::Back.at(0.8) > 1.0);
     }
