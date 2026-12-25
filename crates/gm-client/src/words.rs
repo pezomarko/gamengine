@@ -5,9 +5,7 @@
 use gm_core::vocab::Mode;
 use gm_words::{W, find, say, w};
 
-use winit::event::MouseButton;
-
-use crate::keys::{self, Action, Input, Platform};
+use crate::keys::{self, Action, Platform};
 
 /// What the page is told when it has no words for this build (an old page beside a new
 /// program, a blob of another table). The one sentence that cannot come from the table;
@@ -64,10 +62,14 @@ pub fn style_line(style: Mode, touch: bool) -> &'static str {
 }
 
 /// The cap of a `{k.NAME}` token for a control style on a platform: an action's own
-/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking. In
-/// a sentence a mouse button is said in words ("Left click"): `LMB` is for a cell of the
-/// bar, beside its picture.
+/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking. It is
+/// the cap the bar draws, letter for letter: a key has one name (WORDS.md 2.14), and a
+/// sentence that says `Left click` of the cell that says `LMB` names two. Nothing under
+/// fingers, who have none (`caps` says it in words).
 pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
+    if platform == Platform::Touch {
+        return None;
+    }
     if token == "move" {
         let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
         return Some(four.map(|a| keys::cap(a, style, platform)).join(" "));
@@ -76,12 +78,23 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         .iter()
         .find(|(alias, _)| *alias == token)
         .map_or(token, |(_, name)| *name);
-    let cap = match keys::first(Action::named(name)?, style, platform)? {
-        Input::Mouse(MouseButton::Left) => w(W::KeycapLeftClick),
-        Input::Mouse(MouseButton::Right) => w(W::KeycapRightClick),
-        input => keys::cap_of(input),
-    };
-    Some(cap.to_string())
+    let input = keys::first(Action::named(name)?, style, platform)?;
+    Some(keys::cap_of(input).to_string())
+}
+
+/// The way there under fingers, for a sentence that names a key: a server's own (it does not
+/// know the hands that read it) or one that has no form for fingers. The control's own word
+/// where it is on the glass, else the menu, which has all the rest.
+fn finger(token: &str) -> &'static str {
+    match token {
+        "jump" => w(W::UiHudTouchJump),
+        "sit" => w(W::UiHudTouchSit),
+        "use" => w(W::UiHudTouchUse),
+        "menu" => w(W::UiHudTouchMenu),
+        "journey" => w(W::JourneyTitle),
+        "people" => w(W::UiFingersToPeople),
+        _ => w(W::UiFingersToOther),
+    }
 }
 
 /// `text` with every `{k.NAME}` key cap filled for this style and platform (WORDS.md
@@ -98,6 +111,9 @@ pub fn caps(text: &str, style: Mode, platform: Platform) -> String {
         };
         match cap(&rest[open + 3..open + close], style, platform) {
             Some(cap) => out.push_str(&cap),
+            None if platform == Platform::Touch => {
+                out.push_str(finger(&rest[open + 3..open + close]))
+            }
             None => out.push_str(&rest[open..=open + close]),
         }
         rest = &rest[open + close + 1..];
@@ -211,7 +227,7 @@ mod tests {
         );
         assert_eq!(
             native("{k.attack} to attack.", Mode::Action),
-            "Left click to attack."
+            "LMB to attack."
         );
         assert_eq!(native("{k.attack} to attack.", Mode::Rpg), "1 to attack.");
         assert_eq!(
@@ -230,6 +246,27 @@ mod tests {
             native("{k.nothing} and {k.guard", Mode::Action),
             "{k.nothing} and {k.guard"
         );
+    }
+
+    /// Under fingers no sentence of the table is left with a key in it, nor with the name of
+    /// a control nobody has seen named (PLAY-C, C-26).
+    #[test]
+    fn under_fingers_a_sentence_names_no_key() {
+        let invited = gm_words::say(W::SaidPartyInvitedText, &[("who", "Mirela".into())]);
+        for style in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            assert_eq!(
+                caps(&invited, style, Platform::Touch),
+                "Mirela invites you to a party. Menu, then People, to answer."
+            );
+            for i in 0..gm_words::COUNT {
+                let text = gm_words::words().at(i);
+                let said = caps(text, style, Platform::Touch);
+                assert!(!said.contains("{k."), "{said}");
+                let pieces = crate::notice::pieces(text, style, Platform::Touch);
+                let capped = |p: &crate::notice::Piece| matches!(p, crate::notice::Piece::Cap(_));
+                assert!(!pieces.iter().any(capped), "{text}");
+            }
+        }
     }
 
     #[test]

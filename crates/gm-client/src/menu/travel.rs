@@ -121,6 +121,18 @@ impl Travel {
         }
     }
 
+    /// What a place is to this character: once the journey is done, what is there for whoever
+    /// has walked it ("Your journey runs through it" is no reason to go down again).
+    fn about(&self, zone: &ZoneSummary) -> &'static str {
+        let walked = |passed: &Vec<String>| passed.iter().any(|t| t == gm_net::control::RITE);
+        self.passed
+            .as_ref()
+            .filter(|passed| walked(passed))
+            .and_then(|_| find("place", &zone.id, "line_bound"))
+            .or_else(|| find("place", &zone.id, "line"))
+            .unwrap_or_default()
+    }
+
     fn shut(&self, zone: &ZoneSummary, place: Place<'_>) -> Option<Shut> {
         // Locked for this character unless the hub said it passed one of the trials.
         let open = zone.requires.is_empty()
@@ -267,7 +279,7 @@ impl Travel {
             let zone = &self.zones[i];
             let shut = self.shut(zone, place);
             let is_next = next.as_deref() == Some(zone.id.as_str());
-            let says = row(ui, at, zone, shut.as_ref(), is_next);
+            let says = row(ui, at, zone, self.about(zone), shut.as_ref(), is_next);
             // A row by its zone (`travel.row.town`), whatever its place in the list
             // (`Ui::rows` numbers its own): its name and what the row says of it. A shut
             // row is pressed like any other; that it is shut is in what it says.
@@ -310,7 +322,7 @@ impl Travel {
                 crate::words::place(&zone.id).0,
             );
             y += ui.line_of(Style::Head);
-            let line = find("place", &zone.id, "line").unwrap_or_default();
+            let line = self.about(zone);
             y = para(ui, Style::Text, Ink::Bone, (inner.x, y, inner.w), line) + 3.0 * s;
         }
         if let Some((words, ink)) = self.status(shut.as_ref()) {
@@ -405,6 +417,7 @@ fn row<C: Canvas>(
     ui: &mut Ui<'_, C>,
     at: Rect,
     zone: &ZoneSummary,
+    about: &str,
     shut: Option<&Shut>,
     next: bool,
 ) -> String {
@@ -457,8 +470,7 @@ fn row<C: Canvas>(
             when.clone()
         }
         _ => {
-            let line = find("place", &zone.id, "line").unwrap_or_default();
-            para(ui, Style::Small, Ink::Dim, room, line);
+            para(ui, Style::Small, Ink::Dim, room, about);
             note.0
         }
     }

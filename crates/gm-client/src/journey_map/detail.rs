@@ -41,15 +41,20 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         State::Done => (w(W::JourneyStateDone).to_string(), Ink::Good),
         State::Now => (w(W::JourneyStateCurrent).to_string(), Ink::Gold),
         // What opens it, said where the eye is and not only by the grey button.
-        State::Later => (walk.opens_after(), Ink::Dim),
+        State::Later => (walk.opens_after(i), Ink::Dim),
     };
     let part = walk.part_rule(stage);
     let opens = walk.opens(stage);
     let gives = Fact {
         label: w(W::UiMapGives),
         words: walk.gives(stage),
+        // What it does; of a skill nobody can name yet (the signature, before the Rite),
+        // what such a skill is and where it comes from.
         small: opens
-            .and_then(|(_, _, def)| find("ability", &def?.key, "line"))
+            .and_then(|(cell, _, def)| match def {
+                Some(def) => find("ability", &def.key, "line"),
+                None => find("cell", cell, "source"),
+            })
             .map(str::to_string)
             .into_iter()
             .collect(),

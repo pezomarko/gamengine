@@ -269,7 +269,7 @@ pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: boo
 /// one, or nothing.
 fn advised(advice: Advice, effect: &str, style: keys::Style, platform: Platform) -> Option<String> {
     let touch = platform == Platform::Touch;
-    let guards = !keys::cap(Action::Guard, style, platform).is_empty();
+    let guards = keys::first(Action::Guard, style, platform).is_some();
     Some(match advice {
         Advice::UseKit if touch => w(W::AdviceNeverHealedTouch).to_string(),
         Advice::UseKit => w(W::AdviceNeverHealed).to_string(),

@@ -651,7 +651,7 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("Yours with 8 blows struck, 5 taken, 2 heals, or a tenth of the fight."),
+            .shows("You earn it with 8 blows struck, 5 taken, 2 heals, or a tenth of it."),
         "{}",
         bench.st.dump()
     );
@@ -667,12 +667,12 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("Yours with 2 blows struck, 5 taken, 2 heals, or a tenth of the fight.")
+            .shows("You earn it with 2 blows struck, 5 taken, 2 heals, or a tenth of it.")
     );
-    assert!(bench.st.shows("#sheet.way says \"Opens after the Yard.\""));
+    assert!(bench.st.shows("#sheet.way says \"Opens after the Gate.\""));
     bench.click("sheet.stage.0");
     bench.look();
-    assert!(!bench.st.shows("Yours with"));
+    assert!(!bench.st.shows("You earn it with"));
     assert!(bench.st.shows("#sheet.way off"));
     // The map is a button away.
     assert_eq!(

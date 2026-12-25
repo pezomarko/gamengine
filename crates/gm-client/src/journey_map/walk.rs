@@ -133,13 +133,15 @@ impl<'a> Walk<'a> {
         match self.state(stage) {
             State::Now => None,
             State::Done => find("stage", &def.key, "done").map(str::to_string),
-            State::Later => Some(self.opens_after()),
+            State::Later => Some(self.opens_after(stage)),
         }
     }
 
-    /// When a later stage opens, as a sentence: after the one the character stands at.
-    pub fn opens_after(&self) -> String {
-        let first = self.now().map_or("", |i| stage_name(&self.stages()[i]));
+    /// When a later stage opens, as a sentence: after the one before it. (It said the one
+    /// the character stands at until 2026-12-25, and the Rite "opens after Arrival" is not so.)
+    pub fn opens_after(&self, stage: usize) -> String {
+        let before = stage.checked_sub(1).and_then(|i| self.stages().get(i));
+        let first = before.map_or("", |s| stage_name(s));
         let first = gm_words::in_sentence(first);
         say(W::UiTravelLockStage, &[("stage", first.as_str().into())])
     }

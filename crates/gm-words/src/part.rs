@@ -296,13 +296,13 @@ mod tests {
         }
         assert_eq!(
             rule(100, [0; 3], false),
-            "It is yours when a tenth of the fight is yours: strike, guard or heal in it."
+            "You earn this stage with a tenth of the fight: strike, guard or heal."
         );
         assert_eq!(
             rule(50, [25, 12, 6], false),
-            "Yours with 25 blows struck, 12 taken, 6 heals, or 5% of the fight."
+            "You earn it with 25 blows struck, 12 taken, 6 heals, or 5% of it."
         );
-        assert!(rule(25, [0; 3], false).contains("when 3% of the fight"));
-        assert!(rule(100, [6, 6, 3], true).starts_with("Yours, once washed: 6 blows struck"));
+        assert!(rule(25, [0; 3], false).contains("with 3% of the fight"));
+        assert!(rule(100, [6, 6, 3], true).starts_with("Once washed"));
     }
 }
