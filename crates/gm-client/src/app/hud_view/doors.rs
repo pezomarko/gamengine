@@ -1,6 +1,6 @@
 use super::*;
 use gm_core::fixture::{FixtureIs, Fixtures, chest, door};
-use gm_words::fixture as said;
+use gm_words::{W, fixture as said, num, say};
 use std::time::Duration;
 
 /// What stands between the own body and its stage, or its way on (START.md 5, "Doors"): the
@@ -120,19 +120,19 @@ pub(super) fn closes_in(at: Instant) -> String {
     say(W::UiHudClosesIn, &[("time", time.as_str().into())])
 }
 
-impl App {
+impl Online {
     /// Before the HUD's facts are read: which keys the raid holds.
     pub(in crate::app) fn hud_keys(&mut self) {
-        let Some(o) = self.online.as_mut() else {
-            return;
-        };
+        let o = self;
         let Some(c) = &o.client else { return };
         let (all, tick) = (c.fixtures(), c.zone_tick());
         let held = (0..all.len()).filter(|&i| crate::fixtures::to_unlock(all, i, tick));
         let held: Vec<usize> = held.collect();
         o.hud.keys.step(&held, Instant::now());
     }
+}
 
+impl App {
     /// `FromZone::Closing`: the place closes in so many milliseconds, or no clock runs.
     pub(in crate::app) fn on_closing(&mut self, ms: Option<u32>) {
         if let Some(o) = self.online.as_mut() {

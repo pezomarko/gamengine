@@ -1287,7 +1287,7 @@ impl App {
         self.own_launches(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
-        self.draw_doors(&seen);
+        self.draw_doors(seen.at, seen.camera);
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
         let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
@@ -1818,6 +1818,9 @@ impl App {
             FromZone::Killed { victim, killer } => self.on_killed(victim, killer),
             FromZone::ReportResult(result) => self.on_report_result(result),
             FromZone::ChatFrom { from, text } => self.on_chat_from(from, text),
+            FromZone::Fixtures(all) => self.on_fixtures(all),
+            FromZone::Fixture { index, now } => self.on_fixture(index, now),
+            FromZone::Closing(ms) => self.on_closing(ms),
             // (Not printed: the words for every message of the zone's would be
             // carried by every browser for this one line.)
             _ => log::debug!("a message of the zone's this client has no use for"),

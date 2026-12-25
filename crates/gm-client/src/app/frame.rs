@@ -897,7 +897,9 @@ impl App {
         // (Under the journey's map, a card across the frame, its plates and the names over
         // the bodies would only stick out at the edges.)
         let mapped = self.screens.journey.is_some();
-        self.hud_keys();
+        if let Some(o) = &mut self.online {
+            o.hud_keys();
+        }
         let facts = match &self.online {
             Some(o) if !mapped => HudFacts::read(
                 o,

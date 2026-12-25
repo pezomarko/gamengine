@@ -6,7 +6,7 @@
 use super::*;
 use crate::fixtures::{self, Point};
 use crate::notice::Prompt;
-use gm_core::fixture::{FixtureIs, FixtureKind, Fixtures, Now, chest, door};
+use gm_core::fixture::{FixtureIs, Fixtures, Now, chest, door};
 use gm_net::control::FixtureNow;
 use gm_words::fixture as said;
 
@@ -125,8 +125,9 @@ impl App {
         }
     }
 
-    /// Their models where the zone has them at the tick the frame shows, and their lights.
-    pub(super) fn draw_doors(&mut self, seen: &Seen) {
+    /// Their models where the zone has them at the tick the frame shows (`at`), and their
+    /// lights.
+    pub(super) fn draw_doors(&mut self, at: f64, camera: Vec3) {
         let Some(o) = self.online.as_ref() else {
             return;
         };
@@ -134,7 +135,7 @@ impl App {
             return;
         };
         let (all, time) = (c.fixtures(), self.clock.started.elapsed().as_secs_f32());
-        let (tick, sub) = (seen.t, (seen.at - f64::from(seen.t)) as f32);
+        let (tick, sub) = (at.floor() as u32, at.fract() as f32);
         for (i, p) in all.placed().iter().enumerate() {
             let Some(kind) = pack.fixtures.get(p.kind) else {
                 continue;
@@ -148,10 +149,10 @@ impl App {
             let ink = fixtures::ink(pack, all, i);
             match (all.is(i), all.state(i)) {
                 (Some(FixtureIs::Chest), Some(chest::READY)) => {
-                    fixtures::beckon(fx, p, ink, (time, seen.camera));
+                    fixtures::beckon(fx, p, ink, (time, camera));
                 }
                 (Some(FixtureIs::Door), _) if fixtures::to_unlock(all, i, tick) => {
-                    fixtures::answer(fx, p, ink, (time, seen.camera));
+                    fixtures::answer(fx, p, ink, (time, camera));
                 }
                 _ => {}
             }
@@ -198,7 +199,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gm_core::fixture::{Motion, Placed};
+    use gm_core::fixture::{FixtureKind, Motion, Placed};
 
     /// A chest and the door its key is for, 100 apart, the party at -X of the door.
     fn pair() -> Fixtures {
