@@ -1313,3 +1313,99 @@ blocks = true
 boxes = [
   { solid = "clip", mins = [-5, -35, 0], maxs = [5, 35, 75] },
 ]
+
+[haystack]
+source = ["fp:T_Trim_Props_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "the farms' haystacks (W10 5.5), in place of the box and pyramid solids, and strewn on fields by the land's rule (dressing): 3.8 m across, 4 m to the pole's top; any yaw"
+triangles = 114
+texture = 128
+bytes = 11436
+etc_bytes = 11219
+cutout = false
+mins = [-63, -59, 0]
+maxs = [61, 59, 130]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-52, -52, 0], maxs = [52, 52, 96] },
+  { solid = "shadow_only", mins = [-26, -26, 96], maxs = [26, 26, 116] },
+]
+
+[trough]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farmyard's water trough, 2 m long along the model's Y; its top 18 units (walked over: no collider)"
+triangles = 84
+texture = 128
+bytes = 8549
+etc_bytes = 7987
+cutout = false
+mins = [-12, -32, 0]
+maxs = [12, 32, 18]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-11, -31, 0], maxs = [11, 31, 17] },
+]
+
+[beehives]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Props_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a farm's bees: three skeps on a plank, 1.9 m along the model's Y, the entrances to +X; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 282
+texture = 128
+bytes = 16543
+etc_bytes = 16660
+cutout = false
+mins = [-9, -31, 0]
+maxs = [9, 31, 30]
+blocks = false
+boxes = []
+
+[vine_row]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "four metres of a vineyard's row on the terraces (strewn by the land's rule along a terrace, rows 2.5 m apart): the row along the model's Y, stakes at -62, 0 and 62; opaque and one-sided in flat colours on a 64 atlas, as the blocked-out trees; stops nobody (a terrace stays passable)"
+triangles = 200
+texture = 64
+bytes = 6361
+etc_bytes = 6238
+cutout = false
+mins = [-12, -64, 0]
+maxs = [13, 64, 56]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-10, -62, 16], maxs = [10, 62, 54] },
+]
+
+[gate_leaf]
+source = ["fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a gate's leaf, 2 m wide along the model's Y and 4.5 m high, its iron bands on +X: the monastery's gate (W10 5.9: one a leaf, open against the towers' inner faces), two side by side a leaf of a watch post's gate (at 0.89: 4 m high); in place of the leaves' solids"
+triangles = 144
+texture = 256
+bytes = 28052
+etc_bytes = 23628
+cutout = false
+mins = [-4, -32, 0]
+maxs = [3, 32, 144]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-3, -32, 0], maxs = [3, 32, 144] },
+]
+
+[well_ring]
+source = ["fp:T_Trim_Cloth_BaseColor", "mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a well's kerb (the Green's, the court's, W10 5.3 and 5.9), in place of the eight-sided kerb solid: 1.75 m across, 0.9 m high, between the posts of `well_roof` at the same origin and yaw (outer radius 28 at the flats)"
+triangles = 220
+texture = 128
+bytes = 12566
+etc_bytes = 12543
+cutout = false
+mins = [-31, -31, 0]
+maxs = [31, 31, 29]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-27, -27, 0], maxs = [27, 27, 29] },
+]

@@ -599,8 +599,22 @@ def valley_growth(model):
 # are, made of the kits' own sheets as the town's things are. More rectangles of the sheets:
 # the village kit's coursed stone (five courses) and its rough stone, its round tiles.
 ASHLAR = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.6, 1.0, 0.98), (3.75, 1.5))
+ROUGH = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.0, 1.0, 0.29), (3.0, 0.9))
 TILES = ('mv:T_RoundTiles_BaseColor.png', (0.0, 0.0, 1.0, 1.0), (1.5, 1.5))
 LOG = dict(tint=(0.597, 0.656, 0.718), hsv=(0.5, 0.72, 1.0))
+HAY = (1.0, 0.86, 0.62)
+
+
+def beam(a, b, w, sheet, d=None, **kw):
+    """A square beam `w` across (or `w` by `d`) from the point a to the point b."""
+    d = w if d is None else d
+    v = [b[i] - a[i] for i in range(3)]
+    length = math.sqrt(sum(c * c for c in v))
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, v[2] / length))))
+    yaw = math.degrees(math.atan2(v[1], v[0]))
+    return box((-w / 2, -d / 2, 0.0), (w / 2, d / 2, length), sheet, turn=(0, tilt, yaw), move=tuple(a), **kw)
+
+
 def rod(a, b, r, sheet, n=6, **kw):
     """A round pole of radius r from the point a to the point b."""
     v = [b[i] - a[i] for i in range(3)]
@@ -608,6 +622,13 @@ def rod(a, b, r, sheet, n=6, **kw):
     tilt = math.degrees(math.acos(max(-1.0, min(1.0, v[2] / length))))
     yaw = math.degrees(math.atan2(v[1], v[0]))
     return cylinder(r, 0.0, length, sheet, n=n, turn=(0, tilt, yaw), move=tuple(a), **kw)
+
+
+def oval(a, b, z, n=8, at=(0.0, 0.0), turn=0.0, out=None):
+    """n corners of an ellipse a by b (half-axes along X and Y) at the height z."""
+    out = out or [1.0] * n
+    return [(at[0] + a * k * math.cos(math.radians(turn + 360.0 * i / n)),
+             at[1] + b * k * math.sin(math.radians(turn + 360.0 * i / n)), z) for i, k in enumerate(out)]
 
 
 def log_seat():
@@ -714,6 +735,102 @@ def sluice():
     return parts
 
 
+def haystack():
+    """A haystack 3.8 m across and 3.6 m high: a stack swelling from its foot, its top
+    drawn in to a point round a pole, a few wisps uneven (the corners pulled in and out so
+    that turned copies differ)."""
+    rings = [ring(1.72, 0.0, 10, out=[1.0, 0.95, 1.0, 0.97, 1.02, 0.96, 1.0, 0.98, 0.95, 1.0]),
+             ring(1.9, 0.75, 10, turn=18, out=[1.0, 0.97, 1.03, 0.96, 1.0, 1.02, 0.97, 1.0, 0.98, 1.01]),
+             ring(1.86, 1.7, 10, out=[0.98, 1.0, 0.96, 1.02, 1.0, 0.97, 1.03, 0.98, 1.0, 0.97]),
+             ring(1.45, 2.5, 10, turn=18, out=[1.0, 0.95, 1.0, 1.04, 0.97, 1.0, 0.96, 1.02, 1.0, 0.98]),
+             ring(0.85, 3.1, 10, out=[1.0, 1.05, 0.95, 1.0, 1.02, 0.96, 1.0, 1.03, 0.97, 1.0])]
+    return [hull(rings, STRAW, apex=(0.05, -0.04, 3.55), tint=HAY),
+            cylinder(0.05, 3.3, 4.05, BARK, n=5, r1=0.03)]
+
+
+def trough():
+    """A farmyard's water trough of planks, 2 m long, 0.6 m wide and 0.55 m high, the water
+    in it a hand under its rim."""
+    p = []
+    p.append(box((-1.0, -0.3, 0.06), (1.0, -0.24, 0.55), PLANK))
+    p.append(box((-1.0, 0.24, 0.06), (1.0, 0.3, 0.55), PLANK))
+    p.append(box((-1.0, -0.24, 0.06), (-0.93, 0.24, 0.55), PLANK))
+    p.append(box((0.93, -0.24, 0.06), (1.0, 0.24, 0.55), PLANK))
+    p.append(box((-0.93, -0.24, 0.06), (0.93, 0.24, 0.44), WHITE, tint=flat(46, 62, 66)))
+    for x in (-0.75, 0.75):
+        p.append(box((x - 0.07, -0.36, 0.0), (x + 0.07, 0.36, 0.08), WOOD_DARK))
+    return p
+
+
+def beehives():
+    """Three straw skeps on a plank on two stones: the farm's bees."""
+    p = [box((-0.95, -0.24, 0.36), (0.95, 0.24, 0.42), PLANK)]
+    for x in (-0.7, 0.7):
+        p.append(box((x - 0.14, -0.2, 0.0), (x + 0.14, 0.2, 0.36), ROUGH))
+    for i, x in enumerate((-0.6, 0.0, 0.6)):
+        rings = [ring(0.25, 0.42, 9, turn=10 * i), ring(0.26, 0.58, 9, turn=10 * i + 20), ring(0.21, 0.76, 9, turn=10 * i),
+                 ring(0.12, 0.88, 9, turn=10 * i + 20)]
+        rings = [[(px + x, py, pz) for px, py, pz in r] for r in rings]
+        p.append(hull(rings, STRAW, apex=(x, 0.0, 0.93), tint=HAY))
+        p.append(box((x - 0.05, -0.255, 0.42), (x + 0.05, -0.2, 0.48), WHITE, tint=flat(26, 20, 14)))
+    return p
+
+
+VINE_LEAF, VINE_STAKE, GRAPES = flat(62, 90, 38), flat(88, 70, 52), flat(66, 44, 74)
+
+
+def vine_row():
+    """Four metres of a vineyard's row on a terrace: three stakes and a wire, the vines'
+    leaves over it as two uneven masses from 0.5 to 1.7 m, bunches under them. Opaque and
+    one-sided in flat colours on a 64 atlas, as the blocked-out trees are: a terrace holds
+    hundreds (the rule places them), so they cost what a bush's crown would."""
+    p = [cylinder(0.045, 0.0, 1.75, WHITE, n=5, at=(x, 0.0), tint=VINE_STAKE) for x in (-1.95, 0.0, 1.95)]
+    for k, x in enumerate((-0.98, 0.98)):
+        o = [1.0, 0.9, 1.05, 0.92, 1.0, 0.95, 1.04, 0.9] if k else [0.94, 1.0, 0.9, 1.04, 0.92, 1.0, 0.95, 1.02]
+        rings = [oval(0.8, 0.16, 0.5, at=(x, 0.0), out=o), oval(0.98, 0.34, 0.95, at=(x, 0.02), turn=22.5, out=o[::-1]),
+                 oval(0.95, 0.3, 1.42, at=(x, -0.02), out=o), oval(0.6, 0.14, 1.72, at=(x, 0.0), turn=22.5)]
+        p.append(hull(rings, WHITE, tint=VINE_LEAF))
+        for g in (-0.45, 0.4):
+            # A bunch hangs point down: a cone turned over (a turn keeps its faces outward).
+            p.append(hull([ring(0.08, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.2), turn=(180, 0, 0),
+                          move=(x + g, -0.3 + 0.04 * k, 0.72), tint=GRAPES))
+    return p
+
+
+def gate_leaf():
+    """One leaf of a gate, 2 m wide and 4.5 m high: six planks on edge, three iron bands
+    across its face (the model's +X), two ledges and a brace behind; it stands where the
+    land's leaf stands, open or shut (W10 5.9: the monastery's gate; two side by side close
+    a watch post's gate)."""
+    p = []
+    for i in range(6):
+        x0 = -1.0 + i / 3.0
+        p.append(box((x0, -0.06, 0.0), (x0 + 1 / 3.0, 0.06, 4.5), WOOD_DARK, tint=(0.82, 0.8, 0.78)))
+    for z in (0.55, 2.2, 3.85):
+        p.append(box((-1.0, -0.085, z), (1.0, -0.06, z + 0.13), IRON, tint=IRON_DARK))
+    for z in (0.7, 3.65):
+        p.append(box((-0.95, 0.06, z), (0.95, 0.12, z + 0.2), PLANK))
+    p.append(beam((-0.85, 0.09, 0.85), (0.85, 0.09, 3.7), 0.16, PLANK, d=0.06))
+    return p
+
+
+def well_ring():
+    """A well's kerb, eight-sided, 1.75 m across and 0.9 m high, of coursed stone under a
+    coping, the water dark in it: it stands between the posts of `well_roof` (outer radius
+    28 units)."""
+    def course(r0, r1, z0, z1, sheet):
+        out = []
+        for k in range(8):
+            a0, a1 = math.radians(45.0 * k), math.radians(45.0 * (k + 1))
+            pts = [(r0 * math.cos(a0), r0 * math.sin(a0)), (r1 * math.cos(a0), r1 * math.sin(a0)),
+                   (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))]
+            out.append(prism(pts, z0, z1, sheet))
+        return out
+    k = 1.0 / math.cos(math.pi / 8)   # corner radius over the side's distance
+    return (course(0.6 * k, 0.86 * k, 0.0, 0.78, ASHLAR) + course(0.57 * k, 0.89 * k, 0.78, 0.9, STONE)
+            + [cylinder(0.62 * k, 0.3, 0.32, WHITE, n=8, tint=flat(24, 34, 38))])
+
+
 def valley_things(model):
     """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
     near = dict(fill='near')
@@ -728,6 +845,15 @@ def valley_things(model):
     # The mill.
     model('mill_wheel', mill_wheel(), foot=(0.0, 0.0), **near)
     model('sluice', sluice(), foot=(0.0, 0.0), texture=128, **near)
+    # The farm.
+    model('haystack', haystack(), foot=(0.0, 0.0), texture=128, **near)
+    model('trough', trough(), foot=(0.0, 0.0), texture=128, **near)
+    model('beehives', beehives(), foot=(0.0, 0.0), texture=128, **near)
+    model('vine_row', vine_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
+          island_margin=0.16)
+    # The monastery's outside.
+    model('gate_leaf', gate_leaf(), foot=(0.0, 0.0), **near)
+    model('well_ring', well_ring(), foot=(0.0, 0.0), texture=128, **near)
 
 
 def sources_of(m):
