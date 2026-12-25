@@ -370,7 +370,8 @@ const GOAL_ARROW: f32 = 16.0;
 /// The plate while the objective is not in the frame: on the edge of the side it is on, a
 /// little over the middle, where the prompt's and the bar's rows stay clear; beside a
 /// finger's buttons, under a long squad's plate or a toast, and over none of them. `None`
-/// where a window leaves it no place (half of a word looked out from under a trade's).
+/// where the windows leave it no place at that edge (half of a word looked out from under a
+/// trade's).
 fn goal_at_edge<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
@@ -389,7 +390,9 @@ fn goal_at_edge<C: ui::Canvas>(
         MARGIN * s
     };
     let plate = Rect::new(x.round(), (fh * 0.43).round(), w.round(), 32.0 * s);
-    let plate = slid(plate, still, 4.0 * s, fw + fh, (fw, fh))?;
+    // (Two of a finger's buttons side by side are as far as it goes from its edge.)
+    let clear = slid(plate, still, 4.0 * s, fw + fh, (fw, fh));
+    let plate = clear.filter(|at| (at.x - plate.x).abs() <= 130.0 * s)?;
     Some(Way::Edge { plate, to_right })
 }
 
