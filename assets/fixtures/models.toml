@@ -1,0 +1,136 @@
+# The fixtures' models (docs/CONTENT.md 14.8): what opens. A door, a chest and a key are made
+# of rigid models, one a table here, named by its key: a body (what never moves), a part (what
+# turns or slides about its own origin), or a thing that stands alone (a key).
+#
+# source     what it is made from: `paint:NAME`, a picture of scripts/art/fixtures/pictures.toml;
+#            `shape:NAME`, a shape of the same; `tile:NAME`, a tile of assets/textures
+# licence    as in assets/content/LICENSES.md
+# of, at     a part of a body: which, and where the part's origin sits in the body's space, shut
+# hinge      the axis of the part's own space it turns about, "y" (a lid) or "z" (a leaf).
+#            Opening is clockwise seen from the axis's positive end, looking back at the origin
+# slide      in its place, for a part that slides: the axis, towards its positive end
+# swing      the degrees it can turn before it meets its own body: a limit, not the scene's choice
+# points     places on it that a scene aims at: `at`, and the way `out` of the surface there
+#
+# Space: units, 32 to a metre, +X the front, +Y the left, +Z up; every part shut. The models are
+# made by scripts/art/fixtures.py. The columns from `triangles` to `maxs` are measured: `gm-tools
+# fixtures build` writes them, `gm-tools fixtures check` compares them. What a fixture DOES (its
+# states, how far and how fast, what is solid) is not here but in the content's tables.
+
+# The rooms' chest. Thrown back 105 degrees the lid reaches 15 units behind the box: keep a
+# wall that far off.
+[chest_plain]
+source = ["paint:chest"]
+licence = "CC-BY-SA-4.0"
+points = { keyhole = { at = [12.6, 0, 12.1], out = [1, 0, 0] }, inside = { at = [0, 0, 1.6], out = [0, 0, 1] } }
+triangles = 556
+texture = 256
+bytes = 19878
+etc_bytes = 17462
+mins = [-13, -20, 0]
+maxs = [13, 20, 17]
+
+[chest_plain_lid]
+of = "chest_plain"
+at = [-11.4, 0, 16]
+hinge = "y"
+swing = 180
+source = ["paint:chest"]
+licence = "CC-BY-SA-4.0"
+triangles = 550
+texture = 256
+bytes = 20553
+etc_bytes = 17588
+mins = [0, -20, 0]
+maxs = [25, 20, 12]
+
+# The Warden's: the same chest in black boards, blood red iron and gold.
+[chest_warden]
+source = ["paint:chest_warden"]
+licence = "CC-BY-SA-4.0"
+points = { keyhole = { at = [12.6, 0, 12.1], out = [1, 0, 0] }, inside = { at = [0, 0, 1.6], out = [0, 0, 1] } }
+triangles = 556
+texture = 256
+bytes = 18882
+etc_bytes = 16020
+mins = [-13, -20, 0]
+maxs = [13, 20, 17]
+
+[chest_warden_lid]
+of = "chest_warden"
+at = [-11.4, 0, 16]
+hinge = "y"
+swing = 180
+source = ["paint:chest_warden"]
+licence = "CC-BY-SA-4.0"
+triangles = 550
+texture = 256
+bytes = 19631
+etc_bytes = 16341
+mins = [0, -20, 0]
+maxs = [25, 20, 12]
+
+# A leaf, 96 wide over its round hanging post, 160 high, 8 thick, the same on both faces: turned
+# half round it is the pair's other leaf. Two shut a mouth of 192 with their posts' axes 92 from
+# its middle. It turns either way; in a passage no wider than the mouth its wall stops it at 90.
+[door_dungeon_leaf]
+hinge = "z"
+swing = 180
+source = ["paint:leaf_oak"]
+licence = "CC-BY-SA-4.0"
+points = { keyhole = { at = [-3.7, 83, 42], out = [-1, 0, 0] } }
+triangles = 730
+texture = 256
+bytes = 21662
+etc_bytes = 14875
+mins = [-4, -4, 0]
+maxs = [4, 92, 160]
+
+# The same leaf in the Warden's colours, for the way to him and the way behind him.
+[door_warden_leaf]
+hinge = "z"
+swing = 180
+source = ["paint:leaf_warden"]
+licence = "CC-BY-SA-4.0"
+points = { keyhole = { at = [-3.7, 83, 42], out = [-1, 0, 0] } }
+triangles = 730
+texture = 256
+bytes = 22628
+etc_bytes = 17855
+mins = [-4, -4, 0]
+maxs = [4, 92, 160]
+
+# The broad stair's mouth is 256 wide: two posts, 32 each, stand in it and leave the leaves 192.
+[door_dungeon_posts]
+source = ["tile:altar_stone", "tile:dng_trim"]
+licence = "CC0-1.0"
+triangles = 64
+texture = 256
+bytes = 17234
+etc_bytes = 16029
+mins = [-9, -128, 0]
+maxs = [9, 128, 160]
+
+# A key: the middle of its ring at the origin, its shaft along +X, its teeth down.
+[key_brass]
+source = ["paint:key_brass"]
+licence = "CC-BY-SA-4.0"
+points = { tip = { at = [12.2, 0, 0], out = [1, 0, 0] } }
+triangles = 262
+texture = 128
+bytes = 5763
+etc_bytes = 5130
+mins = [-4, -2, -4]
+maxs = [13, 2, 4]
+
+# The Warden's: a horned skull of bone on a blood red shaft.
+[key_skull]
+source = ["shape:key_skull", "paint:key_skull"]
+licence = "CC-BY-SA-4.0"
+points = { tip = { at = [12.9, 0, 0], out = [1, 0, 0] } }
+triangles = 300
+texture = 128
+bytes = 16227
+etc_bytes = 16367
+mins = [-4, -3, -5]
+maxs = [13, 2, 5]
