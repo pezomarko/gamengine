@@ -182,7 +182,9 @@ fn until_then(world: &dyn CollisionWorld, k: &Seat) -> Vec3 {
     let (_, right) = yaw_vectors(k.yaw);
     let (from, to) = match k.follow {
         Follow::Shoulder => (k.head, k.head + back * BACK + right * SIDE + Vec3::Z * RISE),
-        Follow::Orbit(d) => (k.centre, k.centre + back * d + Vec3::Z * 90.0 * (d / 240.0)),
+        Follow::Orbit(Orbit { dist: d, .. }) => {
+            (k.centre, k.centre + back * d + Vec3::Z * 90.0 * (d / 240.0))
+        }
     };
     let tr = world.trace(Hull::Point, from, to);
     if tr.fraction < 1.0 {
@@ -216,6 +218,10 @@ fn views(
                 );
                 was.look(&depths(&d, &k, until_then(&s.world, &k)), 1.0, 0.0);
                 let shot = Rig::still(&s.world, &k);
+                let k = Seat {
+                    pitch: shot.pitch,
+                    ..k
+                };
                 is.look(&depths(&d, &k, shot.eye), shot.body, DISSOLVE);
             }
         }
@@ -233,7 +239,7 @@ fn the_own_body_is_never_cut_open_and_never_fills_the_frame() {
         |s: &Scene| ["a wall behind", "a corner", "58 high", "a corner, 58 high"].contains(&s.name);
     let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).filter(narrow).collect();
     assert_eq!(scenes.len(), 4);
-    let follows = [Follow::Shoulder, Follow::Orbit(240.0)];
+    let follows = [Follow::Shoulder, orbit(240.0)];
     for (s, all) in scenes
         .iter()
         .zip(each(&scenes, |s| follows.map(|f| views(s, f, &bodies, 8))))
@@ -282,7 +288,7 @@ fn the_bodies_stand_inside_the_box_the_eye_keeps_out_of() {
 #[ignore = "minutes of drawing, by hand"]
 fn the_share_of_the_frame() {
     let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).collect();
-    for follow in [Follow::Shoulder, Follow::Orbit(240.0)] {
+    for follow in [Follow::Shoulder, orbit(240.0)] {
         for (s, (mut was, mut is)) in scenes
             .iter()
             .zip(each(&scenes, |s| views(s, follow, &BODIES, 24)))

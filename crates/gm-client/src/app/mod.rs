@@ -183,6 +183,14 @@ struct View {
     /// The third person's eye (MODES.md 14), and how much of the own body it shows.
     rig: crate::camera::Rig,
     own_drawn: f32,
+    /// How far down that eye looks, degrees: the look's pitch, or steeper (the RPG style
+    /// before a wall).
+    pitch: f32,
+    /// Another control style was taken: the look's pitch goes to that style's own, unless
+    /// the player turns it himself.
+    tilt_to: Option<f32>,
+    /// The other bodies that stand before the own one, and how much of each is drawn.
+    thinned: HashMap<u32, f32>,
     /// The scope's zoom this frame (1 without one): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,
