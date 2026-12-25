@@ -1469,7 +1469,8 @@ playtest's B-47). Now:
   1080 at the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
   itself with its feathers, standing the way it flew for twenty seconds. In every style; the client's alone, from
   the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
-  wire says that it is gone and not what it met.
+  wire says that it is gone and not what it met. (On a wall it is weaker than in the ground: the
+  wall cuts the dust in half, and the arrow lies under the sight's own marks until one looks away.)
 - **The sight says what is out of reach.** With a body under it that the shot would not get to
   (its flight is over before, or it has dropped under the body's feet: `falls_short`), the sight
   opens: no dot, the arms' ends alone, dim. The crossbow's bolt at a man's feet 24 metres off is
@@ -1494,7 +1495,8 @@ the kills it took, the mean of the seven, and its kills in all:
 | crossbow | 30% (116) | 27% (97) | 29% (141) |
 | wand | 67% (475) | 50% (260) | 63% (396) |
 
-(The brain that aims there faces the middle of its enemy from its own eyes, with no lead: the same
+(The spread from seed to seed was not measured: the bow's three points and the crossbow's one may
+be chance. The brain that aims there faces the middle of its enemy from its own eyes, with no lead: the same
 code as in every style.) A line without thickness cost them a third of their kills, so the shot
 is thin only near the eye. What the musket still loses is, by the geometry (it was not measured
 apart), its scatter without the scope: the cone of 3.4 opens from the eye, as the sight shows it,
