@@ -764,6 +764,9 @@ const OWN_SLACK: f32 = 0.05;
 const BAND_SLACK: f32 = 0.1;
 /// One of the zone's bolts that is gone met what stood within this long of its way on.
 const GONE_SECS: f32 = 0.15;
+/// The most bolts that are gone and not yet asked about (a frame asks them all, `fly`; a
+/// bench that never asks keeps no more).
+const GONE_MAX: usize = 64;
 /// A number floats this long, and fades over the last part of it.
 const NUMBER_SECS: f32 = 1.1;
 const NUMBER_FADE: f32 = 0.35;
@@ -1960,6 +1963,10 @@ impl Effects {
         // (A bolt of the zone's that this frame did not have is gone: `fly` asks what it met.)
         let gone = self.bolts.values().filter(|b| b.frame != frame);
         self.gone.extend(gone.copied());
+        if self.gone.len() > GONE_MAX {
+            let over = self.gone.len() - GONE_MAX;
+            self.gone.drain(..over);
+        }
         self.bolts.retain(|_, b| b.frame == frame);
     }
 
