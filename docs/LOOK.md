@@ -1986,6 +1986,17 @@ at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog chan
 in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
 horizon): the band between them is that notch.
 
+**A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
+Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
+light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
+is the land's at its distance (the density a map's fog needs for the same share there, so
+that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
+paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
+by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+the land is, in instances of 20 bytes, and in bands by distance: the model, then its
+crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
+they cost: WORLD.md 8).
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what

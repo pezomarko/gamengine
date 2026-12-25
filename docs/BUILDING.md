@@ -1481,8 +1481,14 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws
 the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU) and `--land-cell
 PIXELS` takes a coarser step of the ground once a cell covers fewer pixels than that (8):
-what each costs is measured by difference. A bench's last lines say what was opened and
-what the last frame drew (`bench: land tiles_held=... tiles_drawn=... triangles=...`), and
+what each costs is measured by difference. `--land-trees MODEL,CROWN[,HEIGHTS]` sets how
+far a tree is drawn as its model and how far as its crown, in units, and how many of its
+own heights the model is drawn to at the most (4800,76800,7 on a GPU; 768,3072 on an
+adapter that is a CPU); `--no-scenery` draws no tree, as it draws no prop. A bench's last
+lines say what was opened and what the last frame drew (`bench: land tiles_held=...
+water_triangles=... tiles_drawn=... pieces=... trees_held=... trees_drawn=MODELS+CROWNS
+trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,Y,Z
+on_ground=1`: a headless body falls from its start until it stands), and
 `--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
 land is read once, about the start, as far as it is drawn: a body that walks further than
 that from where it started comes to the end of what is held.
