@@ -6,6 +6,11 @@
 //! taken on `main` 673404b5, before the effects became content, and a row that names no
 //! recipe is drawn to them.
 //!
+//! The two slash cases were taken again (2026-12-25, the first review's F5, FEEL.md 3.2):
+//! a slash is a frame old as it is made, so that the frame it is made in draws its blade.
+//! Their numbers are of the same old code with that one change (its slash pushed at the
+//! frame's `dt` and not at 0); the thirteen other cases did not move with it.
+//!
 //! Two parts. The stage is how a case asks the effects for a frame; it follows the effects'
 //! own interface (since the recipes: the committed bundle's, a bolt's ink by its damage's
 //! kind, an area's ability). The cases and their numbers do not move.
@@ -659,12 +664,14 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
     ]
 }
 
-/// The pin: each case's count of vertices and the hash of their bits, on `main` 673404b5.
+/// The pin: each case's count of vertices and the hash of their bits, on `main` 673404b5
+/// (the two slash cases: on that code with a slash made a frame old; they were 27,756 and
+/// 109,836 vertices).
 const PINNED: [(&str, usize, u64); 15] = [
     ("wedge", 8_676, 12_969_046_026_002_117_147),
     ("wedge, every shape", 43_200, 17_450_904_270_472_653_133),
-    ("slash", 27_756, 11_733_255_105_700_576_965),
-    ("slash, every shape", 109_836, 16_568_901_488_993_524_599),
+    ("slash", 27_072, 12_714_091_893_818_602_954),
+    ("slash, every shape", 105_720, 9_880_946_402_556_271_828),
     ("bolt of another", 1_344, 5_831_222_274_634_741_776),
     ("bolt of one's own", 2_106, 3_314_930_502_960_954_304),
     ("bolt from the hand", 2_550, 13_510_546_262_455_352_500),

@@ -1346,7 +1346,8 @@ fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the 
 `--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
 (its round of stances by the clock, its shadows), and what an online frame draws through
 `fx.rs` is pinned by a test to its vertices' bits before the bench came
-(`the_online_frame_draws_what_it_drew`).
+(`the_online_frame_draws_what_it_drew`; taken again 2026-12-24 when a slash came to be made
+a frame old, so that the strike's frame draws its blade: FEEL.md 3.2 and 9).
 
 **The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
 the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the
@@ -1833,7 +1834,10 @@ every kind of damage and size, from the hand, bent by the zone's word, ended on 
 of every size of rim with their bursts; the spark; the light; the rings, the marks, the
 shadows, a room's edge, the numbers) the vertices over its life at even and uneven frame
 times, 854,502 in all, hashed by their bits on `main` 673404b5; the stage it asks through
-follows the effects' interface and its fifteen cases did not move. The bench's own pin of an
+follows the effects' interface and its fifteen cases did not move. (2026-12-25: the two slash
+cases were taken again on that same code with its slash made a frame old, FEEL.md 3.2 and 9:
+27,072 and 105,720 vertices for 27,756 and 109,836, 849,702 in all; the thirteen others did
+not move with it, and the interpreter draws to the new numbers.) The bench's own pin of an
 online frame (13.6, `the_online_frame_draws_what_it_drew`) holds too. `gm_model::fx`'s test
 evaluates every expression of 13.2 as the code had it and as a term, and compares the bits.
 `a_row_that_names_a_recipe_is_drawn_by_it` (test content: a Sword and a Firebolt with recipes

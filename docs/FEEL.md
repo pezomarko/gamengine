@@ -77,7 +77,9 @@ A picture and a sound belong together when they are made from the same moment. T
    frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
    struck between two frames: the frame that draws its recovery makes its slash, as its
    clip passes the strike and its sound starts there (a wind-up straight to a recovery is
-   a swing, as SOUND.md 3 hears it).
+   a swing, as SOUND.md 3 hears it). Made is drawn (2026-12-24): that frame shows the blade,
+   not only its bookkeeping. A slash is a frame old as it is made, so its first frame draws
+   the blade leaving.
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
    sound of its own; the strike's sound is at the strike. A blow whose script stops
    running before its strike (the zone's stagger, a refusal, a death) never struck: it is
@@ -777,6 +779,20 @@ that is not marked "by design, because".
   CONTENT.md 2; one literal of a test in `crates/gm-client/src/sound/sets.rs` (a `Shot`'s
   ink is what it is drawn by, not a colour); `scripts/check-look.sh` (review RA1, B1: a
   failed bench run fails the gate).
+- 2026-12-25. The slash a frame old, in the recipes' interpreter (package AP9, its first
+  commit; the first review's F5; rule 2). The interpreter kept what the pin held: a strike's
+  moment made at age 0, whose sweep is its age over its sweep's time, so that the frame it
+  was made in drew the floor's wedge and no blade (0 vertices at chest height in that frame
+  and 72 in the next, at 30 frames a second). A strike is now a frame old as it is made
+  (`Effects::moment`): 72, 36 and 18 vertices of the blade in its first frame at 30, 60 and
+  144 frames a second (`a_slash_is_drawn_in_the_frame_it_is_made_in`), and it goes a frame
+  sooner. The other moments (a spark, a burst) are made at age 0 as before: they draw in
+  their first frame. The pin's two slash cases were taken again on the code of before the
+  recipes with that one change (its slash pushed at the frame's `dt`): 27,072 and 105,720
+  vertices (27,756 and 109,836); its thirteen other cases did not move, and the interpreter
+  draws to all fifteen. The online frame's pin is 229,182 vertices (229,620), the numbers the
+  sound's package measured on the old code with the same change. The drawn pose's part of
+  that finding (the fade out of a wind-up) is the sound's package's.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

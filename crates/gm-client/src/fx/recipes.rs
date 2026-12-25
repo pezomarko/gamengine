@@ -864,8 +864,8 @@ pub(crate) mod tests {
             frames += 1;
         }
         assert_eq!(
-            frames, 31,
-            "0.5 s at 64 frames a second, after the strike's own"
+            frames, 30,
+            "0.5 s at 64 frames a second, a frame old in the strike's own"
         );
         // The Hammer names none: its wind-up is the melee arc's wedge on the floor.
         let wedge = frame(

@@ -1009,7 +1009,9 @@ impl Effects {
             place,
             row,
             ctx,
-            age: 0.0,
+            // A strike is a frame old as it is made: its first frame shows the blade
+            // leaving (FEEL.md 3.2: made is drawn).
+            age: if beat == Beat::Strike { self.dt } else { 0.0 },
             lasts: self.book.lasts(look, &row),
             owner: owner.filter(|_| self.book.posed(look)),
             points: None,
@@ -2483,6 +2485,28 @@ mod tests {
         assert_eq!(fx.moments[0].len(), 1);
     }
 
+    /// FEEL.md 3.2 (the first review's F5): the slash is made on the first frame whose tick
+    /// has reached the strike, the frame its sound starts in, and that frame draws its
+    /// blade. A slash is swept by its age, so one made at age 0 drew only the floor's wedge
+    /// in its first frame and the blade a frame on: it is a frame old as it is made.
+    #[test]
+    fn a_slash_is_drawn_in_the_frame_it_is_made_in() {
+        let at_chest = |verts: &[FxVertex]| verts.iter().filter(|v| v.pos[2] > 20.0).count();
+        for (dt, blade) in [(1.0 / 30.0, 72), (1.0 / 60.0, 36), (1.0 / 144.0, 18)] {
+            let mut fx = Effects::shipped();
+            frame(&mut fx, &body(anim::WINDUP, None), dt);
+            let made = fx.slashed;
+            let first = frame(&mut fx, &body(anim::SWING, None), dt);
+            assert_eq!(fx.slashed, made + 1, "made in the swing's first frame");
+            assert_eq!(at_chest(&first), blade, "the blade, at {:.0} fps", 1.0 / dt);
+            let second = frame(&mut fx, &body(anim::SWING, None), dt);
+            assert!(
+                at_chest(&second) > at_chest(&first),
+                "and more of it a frame on"
+            );
+        }
+    }
+
     /// FEEL.md 3.5: a blow's word lights the body it took health from, whether or not its
     /// health is known, with one spark where it landed; the fall of a known health shows
     /// nothing of its own, the own body's neither; a blow all blocked lights nothing.
@@ -3068,10 +3092,12 @@ mod tests {
     /// What an online frame draws through this file is what it drew before the offline
     /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
-    /// the online frame draws changes these numbers and says so in LOOK.md 13.
+    /// the online frame draws changes these numbers and says so in LOOK.md 13. (A slash is
+    /// a frame old as it is made, FEEL.md 3.2: it was 229,620 vertices. These are the
+    /// numbers the old code gave with that change, as the sound's package measured them.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (229_620, 16_761_189_932_606_962_025));
+        assert_eq!(online_fight(), (229_182, 12_316_256_625_481_565_802));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the
