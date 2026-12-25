@@ -60,6 +60,8 @@ struct Frame {
 const AMBLE_SECS: f32 = 0.12;
 /// And looks where it goes to so many degrees: a way that wanders by less turns nobody.
 const LOOKS_ALONG_DEG: f32 = 4.0;
+/// While it goes at this part of its speed at least (a walk to a place is at 0.3 or more).
+const LOOKS_FROM: f32 = 0.25;
 /// Standing (`stand`), it turns so fast at most, and takes this long over a turn.
 const STAND_TURN_DEG_S: f32 = 240.0;
 const STAND_TURN_SECS: f32 = 0.2;
@@ -597,8 +599,9 @@ impl Fighter {
                 self.gait + (wish - self.gait) * (1.0 - (-s.dt() / AMBLE_SECS).exp())
             }
         };
-        // (On its way round there is a moment without a way to look.)
-        if self.gait.length() > 0.1 {
+        // (On its way round there is a moment without a way to look; and one that hardly creeps
+        // to its place keeps looking where it looked.)
+        if self.gait.length() > LOOKS_FROM {
             let way = self.gait.y.atan2(self.gait.x).to_degrees();
             let off = angle_diff(way, self.yaw);
             let most = TURN_RATE_DEG_S * s.dt();
