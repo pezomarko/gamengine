@@ -4984,3 +4984,126 @@ fn a_commander_walks_through_its_own_companion_and_a_stranger_does_not() {
     assert!(walk(false, false, false) < -31.0, "a stranger");
     assert!(walk(false, false, true) < -31.0, "two of one squad");
 }
+
+/// Review RA3 (K10): when the zone tells the blows of a Fireball. Its bolt meets a body,
+/// its area is made there (`Trigger::Area`, `spawn_area`, delay 0) and pulses in the same
+/// step (`pulse_areas`): the bolt's own hit, the area's first tick on the wire and the
+/// area's blows on every body it harms are all one tick. A body at the sphere's edge takes
+/// nothing from it (linear falloff, rounded down), is told no blow, and burns all the same.
+/// The Burn it lays pulses on the zone's clock, once a second, whenever the area landed:
+/// that pulse is the first word told of a body at the edge. (AP6a's report took those
+/// pulses for the area's blows: "an area's blows come about 0.35 s after the area's first
+/// sample"; the client's `caught_by` plays nothing for a word within two ticks of a
+/// bursting bolt's area, and `caught` for one within 0.4 s.)
+#[test]
+fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let pack = test_content::pack(rate);
+        let caster = Build {
+            actives: vec![pack.find("fireball").expect("fireball")],
+            ..phase2_build(&pack)
+        };
+        let dummy = phase2_build(&pack);
+        let world = BoxWorld::floor();
+        // The bolt's body, one 32 units from it, one 72 units from it (as the town's
+        // dummies stand: 60 to 100 apart).
+        let spots = [
+            (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+            (Vec3::new(300.0, 0.0, REST_Z), 180.0),
+            (Vec3::new(320.0, 25.0, REST_Z), 180.0),
+            (Vec3::new(340.0, -60.0, REST_Z), 180.0),
+        ];
+        let spawns = spots
+            .iter()
+            .map(|&(origin, yaw)| Spawn {
+                origin,
+                yaw,
+                team: 0,
+            })
+            .collect();
+        let mut zone = Zone::new(rate, 7, spawns, pack);
+        let me = zone.add_player_at(caster, 1, spots[0].0, spots[0].1);
+        let others: Vec<EntityId> = spots[1..]
+            .iter()
+            .map(|&(o, y)| zone.add_player_at(dummy.clone(), 2, o, y))
+            .collect();
+        let hz = rate.hz() as usize;
+        run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 4);
+        let mut seen = 0;
+        let (mut landed, mut area_at) = (None, None);
+        let mut blows: Vec<(Tick, EntityId, i32, HitKind)> = Vec::new();
+        for k in 0..2 * hz {
+            let inp = if k == 0 {
+                active(0.0, 0.0, 1)
+            } else {
+                input(0.0, 0.0, 0)
+            };
+            tick(&mut zone, &world, &[(me, inp)], 0);
+            for e in &zone.events[seen..] {
+                match e {
+                    ZoneEvent::Hit {
+                        target,
+                        amount,
+                        kind,
+                        ..
+                    } => {
+                        if *kind == HitKind::Projectile {
+                            landed.get_or_insert(zone.tick);
+                        }
+                        blows.push((zone.tick, *target, *amount, *kind));
+                    }
+                    ZoneEvent::AreaSpawned { .. } => area_at = Some(zone.tick),
+                    _ => {}
+                }
+            }
+            seen = zone.events.len();
+        }
+        let (landed, area_at) = (landed.expect("the bolt hit"), area_at.expect("an area"));
+        println!(
+            "{} Hz: the bolt's hit on tick {landed}, its area made on tick {area_at}; every \
+             blow told (ticks after the area's, on whom, amount, kind):",
+            rate.hz()
+        );
+        for (t, on, amount, kind) in &blows {
+            println!(
+                "  {:+} on {on}: {amount} {kind:?}",
+                *t as i64 - area_at as i64
+            );
+        }
+        assert_eq!(
+            landed, area_at,
+            "the area is made on the tick its bolt lands"
+        );
+        let of = |kind: HitKind| -> Vec<(i64, EntityId)> {
+            blows
+                .iter()
+                .filter(|b| b.3 == kind)
+                .map(|b| (b.0 as i64 - area_at as i64, b.1))
+                .collect()
+        };
+        assert_eq!(
+            of(HitKind::Area),
+            [(0, others[0]), (0, others[1])],
+            "the area's blows are told on the tick it is made; the body at its edge none"
+        );
+        let burning: Vec<EntityId> = of(HitKind::Dot).iter().map(|b| b.1).collect();
+        assert!(
+            others.iter().all(|o| burning.contains(o)),
+            "all three burn, the one at the edge too"
+        );
+        let first_pulse = of(HitKind::Dot)[0].0;
+        assert!(
+            of(HitKind::Dot)
+                .iter()
+                .all(|b| (b.0 - first_pulse) % hz as i64 == 0),
+            "a pulse a second from the zone's own clock"
+        );
+        // (On which tick of its second the pulse falls is the zone's clock's, not the
+        // area's: here the landing happened to be a quarter of a second before it.)
+        println!(
+            "{} Hz: the first pulse {first_pulse} ticks ({:.2} s) after the area",
+            rate.hz(),
+            first_pulse as f32 / hz as f32
+        );
+    }
+}

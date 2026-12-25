@@ -924,12 +924,14 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
   `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
   fight to begin), never for a screen. `shot` itself waits for models still loading.
-- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `hold 1 0` then
-  `shots 30 fb` keeps the press's frame and the 29 after it, none between; a `shot` comes
+- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `press 1 0` then
+  `shots 30 fb` keeps the press's frame and the 29 after it, none between (not `hold 1 0`:
+  a hold ends only once a tick has read its key, so the burst after it begins a frame
+  after the one that drew the ability's first tick; report T3 1.1); a `shot` comes
   at most every third frame (each line rests two, and a shot waits for its file). Read
   a beat's time off `fb.frames.tsv`, never off the picture's number: the frame rate
   follows the load.
-- Wait on the game, not on the clock: `wait stance "Sparring Partner" windup` before a
+- Wait on the game, not on the clock: `wait stance "Sparring Master" windup` before a
   Parry, `wait status front burn` before the Burning's picture, `wait bolt` before a
   bolt's flight. `dump` says every body drawn with its stance and statuses.
 - Thirty Parries are `repeat 30` ... `end` with `shots 8 parry-{i}` inside (CLIENT.md 9.1),
@@ -941,9 +943,11 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
 - Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
   drawn is clicked. `key Escape` closes whatever is up.
-- The HUD's own lines (the objective, a name over a head, the bars) are drawn, not
-  *seen*: `expect` finds the screens' widgets, the chat's lines and what the game says in
-  its lanes (CLIENT.md 4.7: `#notice.prompt`, `#notice.toast.0`, `#notice.banner`).
+- The HUD's own lines (the objective, the bars) are drawn, not *seen*: `expect` finds the
+  screens' widgets, the chat's lines and what the game says in its lanes (CLIENT.md 4.7:
+  `#notice.prompt`, `#notice.toast.0`, `#notice.banner`). A name over a head is seen:
+  `expect "Sparring Master"` finds the body's plate, and `dump` folds a plate drawn behind a
+  window into that window's rows (report T3, 1.3).
   `expect #game.zone says "Town"` is how a script knows which zone it stands in (the zone
   is on the record once the body is in it; until 2026-12-24 the corner's words, `Town ·
   Esc`, which a frame of 1280×720 no longer draws).
@@ -1586,6 +1590,21 @@ test of gm-ai's that reads a built land:
 cargo run --release -p gm-tools -- land nav target/land/pair
 cargo run --release -p gm-tools -- land nav target/land/pair --ways 0 --tiles=4,10,-3,-6
 GM_LAND=target/land/pair cargo test --release -p gm-ai --test land -- --ignored
+```
+
+A zone runs on a land in place of a map (WORLD.md 5), and bots stand on it, walk its ways and
+wander it:
+
+```sh
+cargo build --release -p gm-server -p gm-bot
+# arrivals at the West Pass's spawns (a zone of the land or a gm_area, by its key)
+target/release/gm-server --land target/land/pair --wild --arrive-at west_pass \
+  --listen 127.0.0.1:4433 --cert-out zone-cert.der --max-players 208
+# a way is a file of `x y` lines in units; a walker takes the one nearest where it arrives (the
+# designer's walk from the West Pass to the Great Square: scripts/check-land-swarm.sh writes it),
+# and four walkers set out two seconds apart
+target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zone-cert.der \
+  --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
 ```
 
 ## Music (2026-12-24)

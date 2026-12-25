@@ -16,6 +16,8 @@ gm-ai = { workspace = true }
 gm-bsp = { workspace = true }
 gm-core = { workspace = true }
 gm-hub-proto = { workspace = true }
+# A bot that stands on land (docs/WORLD.md 5): its collider and its ground.
+gm-land = { workspace = true }
 gm-net = { workspace = true, features = ["web"] }
 gm-replay = { workspace = true }
 gm-words = { workspace = true }

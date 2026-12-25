@@ -578,8 +578,8 @@ new body but a man with a knife. What it asks for is a server that remembers.
 | What | For | Stands in until then |
 |---|---|---|
 | A flyer that lands | `vulture` | the body's own mannequin |
-| 1 looks on built rigs | `stripper` | the built bodies named in the rows |
-| 1 faces | the people | the six townspeople that are built |
+| 1 look on a built rig | `stripper` | the built bodies named in the rows |
+| 1 face | the people | the six townspeople that are built |
 | Props | the crown; a cushion; a standard and a broken pole; the king's ring; a gravestone with the Knot on it and no crown; three cut twigs; a bridge of boats half built | none |
 | The map | a road straight to a river, with a camp on the far bank; a wooded slope whose trees leave gaps as wide as the road; a deer path down the north face; a grave | nothing |
 

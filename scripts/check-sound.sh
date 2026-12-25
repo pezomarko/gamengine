@@ -126,7 +126,7 @@ pids+=("$!")
 sleep 2
 if ! timeout $((SECS + 60)) "${client[@]}" --connect 127.0.0.1:$port --cert "$tmp/cert.der" --map assets/maps/built/arena.bsp \
      --name sound --build frostweaver --team 1 --script fight --third-person --seconds "$SECS" \
-     --sound-dump "$tmp/fight.wav" > "$tmp/fight.log" 2>&1; then
+     --sound-dump "$tmp/fight.wav" --sound-trace "$tmp/fight.tsv" > "$tmp/fight.log" 2>&1; then
   tail -10 "$tmp/fight.log"; echo "FAIL: the fight did not run"; status=1
 fi
 fight="$(/usr/bin/grep -a '^sound:' "$tmp/fight.log" | tail -1 || true)"
@@ -134,12 +134,18 @@ echo "fight: $fight"
 if [[ -z "$fight" || ! -s "$tmp/fight.wav" ]]; then
   echo "FAIL: the fight left no sound report or no WAV"; status=1
 else
-  check_min "$(f "$fight" swings)" 1 "swings heard in the fight"
-  check_min "$(( $(f "$fight" staggers) + $(f "$fight" hits) + $(f "$fight" hurts) ))" 1 "blows heard landing in the fight (staggers + hits + hurts)"
-  check_min "$(f "$fight" launches)" 1 "launches heard in the fight (the own bolts at least)"
+  # By beat, not by patch: a row's set chooses the patch (SOUND.md 2.1; review RA1, M3).
+  check_min "$(f "$fight" b_strike)" 1 "strikes heard in the fight"
+  check_min "$(( $(f "$fight" staggers) + $(f "$fight" b_hit) + $(f "$fight" b_caught) + $(f "$fight" hurts) ))" 1 "blows heard landing in the fight (staggers + hits + caught + hurts)"
+  check_min "$(f "$fight" b_release)" 1 "bolts and areas heard let go in the fight"
   check_max "$(f "$fight" dropped)" 0 "cues dropped in the fight"
   check_max "$(f "$fight" block_us_mean)" "$(budget sound max_block_us)" "microseconds per 512-frame block in the fight"
   check_max "$(below "$tmp/fight.wav" 0 "$SECS")" "$(budget sound max_steps_db)" "dB under full scale of the loudest window of the fight"
+  # The trace rendered again is the dump, to the bit (CLIENT.md 9.1, FEEL.md 8; review RA1, R4).
+  traced="$(GM_TRACE_CHECK="$tmp/fight.wav,$tmp/fight.tsv" cargo test -q -p gm-client --locked -- \
+    --ignored the_trace_renders_its_dump_again 2>&1 | /usr/bin/grep -a '^trace check:' | tail -1 || true)"
+  if [[ "$traced" =~ \ 0\ differ$ ]]; then echo "OK: $traced"
+  else echo "FAIL: the fight's trace does not render its dump again: '${traced:-no check ran}'"; status=1; fi
 fi
 
 # 2c. What the phase added to the native binary: Phase 13's acceptance measurement (128,560
@@ -196,7 +202,7 @@ run() { # build name, query flag
   [[ "$(f "$done_line" context)" == running ]] && echo "OK: $build: the audio context runs after the click" \
     || { echo "FAIL: $build: the audio context is '$(f "$done_line" context)' after the click"; status=1; }
   check_min "$(f "$done_line" started)" 1 "$build: cues the browser started"
-  check_min "$(f "$done_line" swings)" 1 "$build: swings heard"
+  check_min "$(f "$done_line" b_strike)" 1 "$build: strikes heard"
   check_max "$(f "$done_line" stolen)" "$(( $(f "$done_line" started) / 2 + 1 ))" "$build: cues that had to steal a chain (of $(f "$done_line" started) started)"
   if [[ -n "$native_hash" && "$(f "$done_line" patches)" == "$native_hash" ]]; then
     echo "OK: $build: the patches render to the same bytes as the native build's ($native_hash)"

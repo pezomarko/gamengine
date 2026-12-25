@@ -1337,7 +1337,7 @@ one's own, BUILDING.md "A stage per slot"):
 shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
 shots 40 11-firebolt          40 frames presented in a row, the first the one in which the line before
                               took effect: DIR/11-firebolt-01.png to -40.png, DIR/11-firebolt.frames.tsv
-wait stance "Sparring Partner" windup   until that body (`front`, `me`, or the nearest of that name) is
+wait stance "Sparring Master" windup    until that body (`front`, `me`, or the nearest of that name) is
                               drawn in that stance (VOCABULARY.md 14's names; `recovery` is `recover`)
 wait status front burn 5      until it has that status (MATRIX.md 8's names); given up on after 5 s
 wait bolt                     until an own bolt is drawn in the air (each gives up after 30 s by default)
@@ -1387,8 +1387,9 @@ average 54, forty files of four hashes.
 
 **`shots N NAME`** (2026-12-24, the reel of FEEL.md 8) keeps N frames in a row (1 to 120),
 one after the other with none between, as the window presented them: the first is the
-frame in which the line before it took effect (it is not rested before, so `hold 1 0` or a
-`look` and the burst after it show their first frame), and it waits for no model (a
+frame in which the line before it took effect (it is not rested before, so `press 1 0` or
+a `look` and the burst after it show their first frame; not `hold 1 0`, which ends only once
+a tick has read its key, a frame after the frame that drew it), and it waits for no model (a
 column says how many were still loading). Each frame is copied out of the surface as a
 `shot`'s is and left on the GPU until the last; nothing is read back or written while the
 burst lasts, so its frames come at the pace they would have come at. A frame of
@@ -1401,7 +1402,8 @@ beside them: for each picture its frame number (the frames presented before it, 
 number the sound's trace gives too), when it began (seconds since the client started),
 the render tick the other bodies were drawn at (with its part of a tick, to three places:
 where between two samples the frame was drawn; a whole tick only from 2026-12-24's merge of
-the shown tick until the first review's R3), the own body's predicted tick, where its
+the shown tick until the first review's R3, held as a double since 2026-12-25), the own
+body's predicted tick, where its
 sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
 still loading. The script's next line runs once every file is whole. A burst has no
 `.seen.tsv`.
@@ -1415,15 +1417,20 @@ without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stanc
 `own-area`, `own-strike`, `own-bolt-end`, `own-stagger`, `own-death`, `own-landing`,
 `own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown,
 `screen`, and `quiet`: every voice stopped, a zone entered or left, so that a voice sent
-before it and not yet rendered never sounds), `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
+before it and not yet rendered never sounds; its `sample` and `wav_s` are where it falls),
+`stop`: a voice a beat of its own stopped (SOUND.md 2.1), faded from that sample over 8 ms,
+`patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
 they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
-(the entity), and where (`x y z`, `-` at the listener). With a dump the place is exact: the
+(the entity), where (`x y z`, `-` at the listener), and `voice` (its name, which a `stop`
+line gives: `-` for a voice no beat stops; since 2026-12-24). With a dump the place is exact: the
 dump takes the queue at the start of the next block it renders, so the voice's first
 sample is the one the trace names (a test renders a dump and finds every traced patch
 there, to the sample, the sample before it silent). On a run's own files, `GM_TRACE_CHECK=FILE.wav,FILE.tsv
-cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again` renders the
-traced voices again through the mixer and compares the dump to the bit, a voice under
-another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
+cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again --nocapture` renders
+the traced voices again through the mixer and compares the dump to the bit, a voice under
+another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ),
+and prints `trace check: N voices, N quiet, N samples, N differ`; without the variable it
+fails (until 2026-12-24 it passed, having compared nothing: report T3, 1.2). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
 
 **Not under `--headless`** (2026-12-25, the first review's R6): a headless run draws its
@@ -1454,7 +1461,10 @@ let go only once a step of the game has read it (a tick of the zone's prediction
 of the offline walk), or 30 s past its time when nothing reads the keys: a hold of no time
 was missed by a button read as held at 20 ticks a second. `press` and `release` run in the
 frame the line before them ended, and the line after them in theirs; a press's key goes up
-on time whatever the lines wait for (a burst, a picture).
+on time whatever the lines wait for (a burst, a picture). After a `shot` or a `shots` no
+line runs in its frame: it waits for the files, as every line does (since 2026-12-24,
+review RA1's R1: a `press` after a burst put its key down in the burst's first frame, and
+a second burst replaced the first unreported).
 
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the

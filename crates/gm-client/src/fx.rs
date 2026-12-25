@@ -685,6 +685,9 @@ pub enum Coming {
 #[derive(Default)]
 pub struct Told {
     words: Vec<Word>,
+    /// Words of another's blow on the own body, shown as they came (F2), kept for their
+    /// striker's hold, which waits for its drawn strike (`strikers`, FEEL.md 3.6).
+    strikers: Vec<Word>,
 }
 
 /// The most words kept: many times a render delay's worth of a crowded arena's blows.
@@ -713,6 +716,27 @@ impl Told {
     /// Nothing told is shown any more (a zone left).
     pub fn clear(&mut self) {
         self.words.clear();
+        self.strikers.clear();
+    }
+
+    /// The words of another's blow on the own body shown already (`due`) whose striker is now
+    /// drawn at its strike, by the rule another's blow waits by: whose striker's pose a word
+    /// holds there (`held_by`; the own body's hold was made as the word came).
+    pub fn strikers(&mut self, t: u32, hold: u32, coming: impl Fn(u32) -> Coming) -> Vec<Word> {
+        let mut due = Vec::new();
+        self.strikers.retain(|w| {
+            let waits = match coming(w.by) {
+                Coming::Strike => true,
+                Coming::WindUp => t < w.stamp.saturating_add(hold),
+                Coming::Nothing => false,
+            };
+            let now = t >= w.stamp && !waits;
+            if now {
+                due.push(*w);
+            }
+            !now
+        });
+        due
     }
 
     /// The words due at `t`, the whole tick the render tick has reached (as a whole number:
@@ -725,7 +749,8 @@ impl Told {
     /// sample comes up to that much after the swing's tick, in a wire without loss). The
     /// own hand's blow (`me`'s) is due as it comes,
     /// the own swing being drawn in the present (FEEL.md 9), save one whose own bolt is
-    /// drawn still `inbound` to where it landed.
+    /// drawn still `inbound` to where it landed; so is a blow on the own body, whose
+    /// stagger, health and knock-back come with the snapshot (FEEL.md 3.5, review RA1 F2).
     pub fn due(
         &mut self,
         t: u32,
@@ -738,6 +763,12 @@ impl Told {
         self.words.retain(|w| {
             let now = match w.said {
                 Said::Hit { at, .. } if w.by == me => !inbound(at),
+                Said::Hit { on, .. } if on == me => {
+                    if self.strikers.len() < TOLD_MAX {
+                        self.strikers.push(*w);
+                    }
+                    true
+                }
                 _ => {
                     let waits = match coming(w.by) {
                         Coming::Strike => true,
@@ -998,7 +1029,8 @@ impl Effects {
                     yaw: f.yaw,
                     swing,
                     side: f.side,
-                    age: 0.0,
+                    // A frame old as it is made: its first frame shows the blade leaving.
+                    age: dt,
                 });
                 #[cfg(test)]
                 {
@@ -2671,10 +2703,11 @@ mod tests {
     /// What an online frame draws through this file is what it drew before the offline
     /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
-    /// the online frame draws changes these numbers and says so in LOOK.md 13.
+    /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
+    /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (229_620, 16_761_189_932_606_962_025));
+        assert_eq!(online_fight(), (229_182, 12_316_256_625_481_565_802));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the

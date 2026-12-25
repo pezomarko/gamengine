@@ -1,10 +1,10 @@
 # Index (story content 5, v0)
 
 The counts, what has to be newly made, the smallest slice that plays, where the content
-departs from the chapters, and the questions left for the director. It indexes the fifteen
+departs from the chapters, and the questions left for the director. It indexes the seventeen
 files beside it: BESTIARY.md, BOSSES.md, PEOPLE.md and QUESTS.md, the second round's two,
-GRAPH.md and SLICE-QUEENS-VALE.md, and the third round's nine build sheets: one for each
-other land, and one more for Gvozd.
+GRAPH.md and SLICE-QUEENS-VALE.md, and the third round's eleven build sheets: one for each
+other land, and three more for Gvozd, the year and the rest of the Vale.
 
 Status (2026-12-25): v0, the content lead's, brought up to date after the third round
 (section 13). Nothing is built beyond the seven creatures, the Warden and the townspeople's
@@ -16,7 +16,7 @@ land, end to end. Sections 5 to 9 are for the director. Section 10 is the echo n
 Section 11 is what the second round changed. Section 12 is what is still unfinished.
 Section 13 is what the third round made: a build sheet for every land.
 
-## 1. The sixteen files
+## 1. The eighteen files
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
@@ -26,22 +26,24 @@ Section 13 is what the third round made: a build sheet for every land.
 | QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
-| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 77 rows | 15,300 | 358, by key |
-| SLICE-SALTMARSH.md | The Saltmarsh, whole, as rows to type | 59 rows | 12,100 | 289, by key |
+| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 77 rows | 15,200 | 358, by key |
+| SLICE-SALTMARSH.md | The Saltmarsh, whole, as rows to type | 59 rows | 12,200 | 289, by key |
 | SLICE-MIRINE.md | Mirine, whole, as rows to type | 56 rows | 12,200 | 257, by key |
 | SLICE-PERUNS-BROW.md | Perun's Brow, whole, as rows to type | 79 rows | 15,300 | 362, by key |
 | SLICE-UNSWORN-SHORE.md | The Unsworn Shore, whole, as rows to type | 58 rows | 12,600 | 276, by key |
-| SLICE-PONOR.md | The Ponor, whole, as rows to type | 67 rows | 14,600 | 326, by key |
+| SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,700 | 330, by key |
 | SLICE-FIVE-CHURCHES.md | The Five Churches, whole, as rows to type | 48 rows | 10,900 | 250, by key |
 | SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
 | SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,800 | 86, by key |
+| SLICE-THE-YEAR.md | The year, whole, as rows to type | 8 rows | 4,400 | 54, by key |
+| SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,000 | 170, by key |
 | INDEX.md | this | | | none |
 
 Every game string of the first four (1,418 of them) is in straight double quotes and has
 been checked against the words table's rules: printable ASCII, no exclamation mark, none of
 the banned words, 90 characters at most, objectives 64 at most. The longest is 90. Since
 the second round they are also held to the lint's eight shapes, by a port of the repo's own
-lint code. The ten sheets' 2,855 are checked under their keys, with each key's own limit
+lint code. The twelve sheets' 3,083 are checked under their keys, with each key's own limit
 (each sheet's section 12). Most of them are the same strings again, as rows. A sheet's
 entries are its creature, ability, people and quest rows; its places are among its strings.
 
@@ -197,7 +199,7 @@ yet. `rise_again` is not an ability: it is a field of the creature's row. The Se
 flour is `murk`, which section 4 had left out.
 
 **What writing all of them found** (each sheet's section 6, and section 13 here). The
-ten sheets hold 68 ability rows, and all but `raise_dead` load today. `dragon_breath` is six
+twelve sheets hold 72 ability rows, and all but `raise_dead` load today. `dragon_breath` is six
 rows, one for each element, since an elemental blow needs its element on the body.
 
 ### Rules the fights and quests lean on
@@ -229,7 +231,7 @@ the second round's.
 | One thing carried by two | PM-B21 |
 | A bond between two characters for a year | YR-4 |
 | A name chosen out of a book for a grave that has none | PM-B27 |
-| What the lands' rows cannot say | 113 things on ten sheets, each in its section 10; section 13 lists them |
+| What the lands' rows cannot say | 129 things on twelve sheets, each in its section 10; section 13 lists them |
 
 ### Materials
 
@@ -278,7 +280,7 @@ The places most entries need, which should be built first in each land: the Blac
 Arena (16), the Causeway (15), the High Street (14), the Sunken Court (13).
 
 Since the third round every place a quest, a person or a post stands at is a words row on
-its land's sheet: 162 rows, and the built places keep their keys (SLICE-POMER.md 3).
+its land's sheet: 187 rows, and the built places keep their keys (SLICE-POMER.md 3).
 
 ## 4. The smallest set that makes one land playable: Queen's Vale
 
@@ -515,7 +517,7 @@ The third round's, from writing the sheets:
     right, or may a boss hold more?
 28. The six great dragons are one rig in four bodies and one table, with the land's own
     catalyst. Is one table for six right?
-29. 48 rows on the sheets have no entry in BESTIARY.md. Most are second bodies of one
+29. 52 rows on the sheets have no entry in BESTIARY.md. Most are second bodies of one
     creature (a claw, a tail, a foot), a named one of a kind, or a person's body for one
     fight. Should each have an entry, or is the sheet's row enough?
 30. The Ring of the Horde has nine banks, and the Causeway must have thirty-six stones for
@@ -717,15 +719,10 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
 - **The engine's own tools were not run.** The rows and strings were checked by a port of
   the loader's rules and of the lint, since no tool is built in this tree and nothing under
   `assets/` was to be changed. `gm-tools words check` on a copy would be the real test.
-- **The words table.** Ten lands' strings are rows now, on the sheets: 2,855 of them. None
-  is in `assets/words/en.toml`.
-- **What has no sheet.** 16 of the 225 quests: the year (six feasts); the rest of Queen's
-  Vale (ten quests, of which four are bodies' steps).
-- **Five creatures have no row.** `plague_maiden`, `trnovita`, `evil_eye`, `ala`,
-  `bat_swarm`. Each is posted by BESTIARY.md and by no sheet: Trnovita is met to talk to on
-  the Vale's sheet, and her fight is not there.
-- **Five people have no row.** Krsevan, Budimir, Vojislav, Silvan, Zrna.
-- **113 things rows cannot say** (the sheets' section 10; section 13 has the list). Until
+- **The words table.** Twelve lands' strings are rows now, on the sheets: 3,083 of them.
+  None is in `assets/words/en.toml`.
+- **Every quest is on a sheet.** All 225, each once.
+- **129 things rows cannot say** (the sheets' section 10; section 13 has the list). Until
   the first three exist there is nobody to ask and nothing to prove. Many of the rest are
   one field on a row.
 - **Thirty-five ends.** Each leaves something in the world (GRAPH.md 17). Some of them
@@ -738,12 +735,13 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
 ## 13. The third round (2026-12-25)
 
 Eight build sheets, one for each land after the Vale, in the director's order and in the
-Vale sheet's format. Then one more, which the order did not ask for and the unfinished list
-did: Gvozd. One generator wrote them from one registry: a row is written once, on the first
-sheet that needs it, and every later sheet names it by its key. Each sheet has the land's
-walk, its places, where each body stands, the creature rows, each boss blow by blow, the new
-abilities, the people, the quests with their graph, the materials, what rows cannot say, the
-new looks, how it was checked and what it changed elsewhere.
+Vale sheet's format. Then three more, which the order did not ask for and the unfinished
+list did: Gvozd, the year and the rest of the Vale. One generator wrote them from one
+registry: a row is written once, on the first sheet that needs it, and every later sheet
+names it by its key. Each sheet has the land's walk, its places, where each body stands, the
+creature rows, each boss blow by blow, the new abilities, the people, the quests with their
+graph, the materials, what rows cannot say, the new looks, how it was checked and what it
+changed elsewhere.
 
 ### The sheets
 
@@ -755,18 +753,20 @@ new looks, how it was checked and what it changed elsewhere.
 | SLICE-MIRINE.md | 14 | 29 | 23 | 6 | 9 | 9 | 15 | 14 | 257 | 134 at 36 |
 | SLICE-PERUNS-BROW.md | 16 | 51 | 37 | 8 | 7 | 12 | 23 | 8 | 362 | 157 at 44 |
 | SLICE-UNSWORN-SHORE.md | 19 | 27 | 18 | 6 | 11 | 9 | 20 | 11 | 276 | 70 at 25 |
-| SLICE-PONOR.md | 21 | 35 | 28 | 11 | 8 | 11 | 20 | 7 | 326 | 202 at 37 |
+| SLICE-PONOR.md | 21 | 36 | 29 | 11 | 8 | 11 | 20 | 7 | 330 | 203 at 37 |
 | SLICE-FIVE-CHURCHES.md | 19 | 18 | 15 | 7 | 4 | 9 | 20 | 9 | 250 | 77 at 11 |
 | SLICE-POMER.md | 20 | 11 | 2 | 2 | 3 | 28 | 40 | 8 | 383 | 24 at 12 |
 | SLICE-GVOZD.md | 7 | 8 | 2 | 1 | 0 | 1 | 13 | 6 | 86 | 51 at 4 |
-| **All** | **162** | | **196** | **53** | **68** | **120** | **209** | **113** | **2,855** | **998 at 252** |
+| SLICE-THE-YEAR.md | 7 | 7 | 1 | 0 | 0 | 1 | 6 | 9 | 54 | 28 at 6 |
+| SLICE-QUEENS-VALE-REST.md | 18 | 26 | 7 | 2 | 4 | 8 | 10 | 7 | 170 | 51 at 22 |
+| **All** | **187** | | **205** | **55** | **72** | **129** | **225** | **129** | **3,083** | **1078 at 280** |
 
 A kind posted on two sheets counts on both, and its row is on the first. The Vale's line is
-the second round's sheet, which is its smallest set. Of BESTIARY.md's 166 creatures, 161 are
+the second round's sheet, which is its smallest set. Of BESTIARY.md's 166 creatures, 166 are
 on a sheet: as a row, as a built row, or under other keys (the three tuduns by name, the
 drake by element, a vila as Ildina, the Dead Host and the Ninety-nine as posts of other
-kinds). 48 rows more have no entry there. Of PEOPLE.md's 128, 123 have a row or are built.
-Of the 225 quests, 209 are on a sheet. Of the 55 fights, 53.
+kinds). 52 rows more have no entry there. Of PEOPLE.md's 128, 128 have a row or are built.
+Of the 225 quests, 225 are on a sheet. Of the 55 fights, 55.
 
 ### What the round changed in the other files
 
@@ -805,7 +805,7 @@ Of the 225 quests, 209 are on a sheet. Of the 55 fights, 53.
 
 ### The rules, by the sheet that first needs each
 
-113 things a row cannot say, each with the smallest form that would do and what the land is
+129 things a row cannot say, each with the smallest form that would do and what the land is
 without it, in its sheet's section 10. A later sheet that needs one says where.
 
 - **SLICE-QUEENS-VALE.md** (18). The quest table; A deed on the books; People who talk; A
@@ -838,6 +838,11 @@ without it, in its sheet's section 10. A later sheet that needs one says where.
   set right; A day of the year; A promise; A face for a build; What the wall shows.
 - **SLICE-GVOZD.md** (6). Once on a server; A dream that replays; A charge; A quest nobody
   gives; A neighbour covered; The line read.
+- **SLICE-THE-YEAR.md** (9). A mask; One not to be spoken to; A thread that takes knots; The
+  thing nobody gave; A weight that grows; A fight without an edge; Hand in hand; A truth set
+  for the year; One that is fed.
+- **SLICE-QUEENS-VALE-REST.md** (7). A furrow; A sickness that passes; A knock; A trail
+  read; Asked again; Rows that are counted; Help at the half.
 
 ### The ability rows, by sheet
 
@@ -852,10 +857,11 @@ without it, in its sheet's section 10. A later sheet that needs one says where.
   `toss`, `flaying_hook`, `tribute`.
 - **SLICE-UNSWORN-SHORE.md** (11). `siren_song`, `three_knots`, `twin_blades`, `hood`,
   `brand`, `furnace`, `hot_coin`, `golden_hand`, `anchor`, `breath_air`, `downdraft`.
-- **SLICE-PONOR.md** (8). `spines`, `three_rows`, `breath_water`, `ice_fall`, `hot_chain`,
-  `burning_seal`, `ill_look`, `crown_cold`.
+- **SLICE-PONOR.md** (8). `ill_look`, `spines`, `three_rows`, `breath_water`, `ice_fall`,
+  `hot_chain`, `burning_seal`, `crown_cold`.
 - **SLICE-FIVE-CHURCHES.md** (4). `rake`, `binding_word`, `foreign_sword`, `the_name`.
 - **SLICE-POMER.md** (3). `carry`, `table_sweep`, `lamp_light`.
+- **SLICE-QUEENS-VALE-REST.md** (4). `fever`, `breath_grass`, `thorn_fall`, `the_mouth`.
 
 `core/giantbone` is a row on the Vale's sheet and `gem/pearl` on the Saltmarsh's. No other
 material is new.
@@ -870,5 +876,6 @@ material is new.
 `vihor_claw`, `vihor_tail`, `drake_water`, `studen_claw`, `studen_tail`, `ice_dam`,
 `chained`, `witness_face`, `host_captain`, `bone_wing`, `keltuzar`, `shadow_fire`,
 `shadow_water`, `shadow_grass`, `shadow_electric`, `shadow_ground`, `shadow_air`,
-`amik_bout`, `stripper`.
+`amik_bout`, `stripper`, `thorn_dragon`, `thorn_dragon_claw`, `thorn_dragon_tail`,
+`ala_cloud`.
 
