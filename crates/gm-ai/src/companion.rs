@@ -121,6 +121,8 @@ const LEAD_SECS: f32 = 0.5;
 const STOOD_SECS: f32 = 0.5;
 /// A follower on the march falls out when it is this far off its place with something between.
 const FALLS_OUT: f32 = 128.0;
+/// One that is called back to him comes to so far past him.
+const PAST_HIM: f32 = 72.0;
 /// How much faster than its commander a follower goes for each unit it is behind, a second.
 const CATCH_UP: f32 = 3.0;
 /// One ahead of its place goes at this part of his speed until he is up with it, and one to
@@ -598,13 +600,22 @@ impl Companion {
         self.doing = Doing::Heal(id);
     }
 
+    #[cfg(test)]
+    pub(crate) fn fighter_minds(&mut self, him: EntityId) {
+        self.fighter.courtesy.to = Some(him);
+    }
+
     /// One frame of coming straight back to its commander, whatever it was at.
     pub fn come_back(&mut self, s: &Senses<'_>, c: &Body) -> Input {
         if self.order != Order::Follow {
             self.set_order(Order::Follow, s.pos(), s.tick);
         }
         (self.target, self.place, self.doing) = (None, None, Doing::Follow);
-        self.fighter.go(s, c.pos, 40.0).0
+        // To a spot just past him, round him: it stops on his side of a line he may not cross,
+        // however near it he stands, and neither in him nor short of him.
+        let past = (c.pos - s.pos()).truncate().normalize_or_zero().extend(0.0) * PAST_HIM;
+        let goal = s.nav.floor_near(c.pos + past).unwrap_or(c.pos);
+        self.fighter.go(s, goal, 16.0).0
     }
 
     /// One frame.

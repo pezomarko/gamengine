@@ -26,6 +26,7 @@ const STEPS_OUT: f32 = 0.7;
 /// Whom it minds, and what it is doing about him.
 #[derive(Default)]
 pub struct Courtesy {
+    /// (Whoever's goal he is stops before him by itself, at more than `ROOM`, or goes past.)
     pub to: Option<EntityId>,
     /// The side it goes round him on (1: to its right), until it is past.
     side: Option<f32>,
@@ -112,6 +113,7 @@ impl Courtesy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::companion::Companion;
     use crate::fighter::Fighter;
     use crate::kit::KitPlan;
     use crate::nav::NavGrid;
@@ -185,6 +187,31 @@ mod tests {
         let start = Vec3::new(-10.0, 4.0, 24.0);
         let off = beside_him(start, stands, 1.0, |f, s| f.go(s, goal, 12.0).0);
         assert!(nearest(&off[24..]) > 32.0, "{}", nearest(&off[24..]));
+    }
+
+    /// Called back from beyond a line he may not cross, it ends on his side of it, though he
+    /// stands right at it and it is a step from him: round him, and not in him.
+    #[test]
+    fn a_companion_that_is_called_back_ends_behind_him() {
+        // (From a stand right by him it brushes him.)
+        for (from, room) in [(300.0, 32.0), (90.0, 24.0), (50.0, 24.0)] {
+            let start = Vec3::new(from, 10.0, 24.0);
+            let mind = std::cell::RefCell::new(None);
+            // (He is at the line: what is over it is before him.)
+            let off = beside_him(start, Input::default(), 4.0, |fighter, s| {
+                let mut mind = mind.borrow_mut();
+                let mind = mind.get_or_insert_with(|| Companion::new(1, s.sheet, 0.0));
+                let him = s.bodies.iter().find(|b| b.id != s.id).unwrap();
+                if s.pos().x - him.pos.x > -20.0 {
+                    mind.fighter_minds(him.id);
+                    return mind.come_back(s, him);
+                }
+                fighter.idle(s, None)
+            });
+            let end = *off.last().unwrap();
+            assert!(end.x < -20.0, "from {from} it ended at {end}");
+            assert!(nearest(&off) > room, "from {from}: {}", nearest(&off));
+        }
     }
 
     #[test]

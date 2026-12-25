@@ -1644,11 +1644,11 @@ and a lucky one. In the open the own body has hardly any on every build; at a to
 a shoulder it had 1.8, then 0.5, and has 0.1 now.)
 
 The squad's walk is a hard one: about the dungeon's first room, half a second this way and half a
-second that, with a stop. It was measured again on another machine, 701756d9 beside the new way of
-following, by the zone's own records from the player's first step to his last: three companions
-turned back 58 times a walk (six walks, 38 to 73), and 37 with it (three walks, 20 to 50). A third
-better, not cured: what is left is mostly somebody stepping out of the player's way and looking
-his way again. At his corners and beside him on a way that goes somewhere there is next to none.
+second that, with a stop. It was measured again on a second quiet machine, 701756d9 beside the new
+way of following, four walks each at 37 and 36 frames a second: by the zone's own records, from the
+player's first step to his last, his three companions turned back 256 times and 126; drawn, 35.0
+and 24.2 a minute. Half of it is gone, not all: what is left is mostly somebody stepping out of the
+player's way and looking his way again.
 
 **Which of them are honest** (`walks.py --why`). A twitch is somebody's own when the look the zone
 told turned back too (a duelist's eyes on a foe who dodges), or when the body turned to its aim for
