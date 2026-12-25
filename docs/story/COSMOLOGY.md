@@ -8,6 +8,8 @@ what is scholars' reconstruction and what is ours is sorted in the research doss
 
 Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). Nothing in the game changes with it.
+Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each change is a
+dated line or a Rejected entry.
 
 **Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24). God, the Creator, made
 everything that is: men and the Giants, every people of HOSTS.md, and the seven powers of
@@ -29,6 +31,10 @@ The world is an oak.
 The land of the game is built like the Tree and can be read like it: the bare summit of
 Perun's Brow is the Crown, the Ponor where the river falls into the earth is the way to the
 Roots, and Pomer stands on the Trunk, in the middle.
+
+(2026-12-25: the content finds the first age under all three. The summit of the Brow is a
+Giant's forehead, the lowest course under Pomer is a hall built for one, and the Ponor is
+where the mud drained. LAND.md, What the Mudflood left.)
 
 ## 2. The powers
 
@@ -53,6 +59,9 @@ of a power and given, which is why the words table calls spells things and not d
 lives by that fight: one strikes, one steals, rain falls. Veles is the creditor of every
 broken oath, not a devil. Morana kills and is killed. Nothing in this table is an enemy
 host; the hosts of STORY.md 8 are peoples, and each of them stands in some power's favour.
+(2026-12-25: all but one. The content keeps a host that is no people, the Buried: what the
+Mudflood kept, and what has lived in the Giants' bone since. It stands in nobody's favour.
+HOSTS.md, The Buried.)
 
 **The Cross.** Since the baptism the people have a second faith, with a bell, a book and
 saints who took the old seats: Elijah thunders, Blaise keeps the herds, George rides in
