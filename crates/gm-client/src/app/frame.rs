@@ -1,21 +1,14 @@
 use super::*;
 
-/// The view model to draw this frame (LOOK.md 6.4), decided by the online frame and
-/// pushed once the avatars' frame has begun.
+/// The first person's frame (LOOK.md 6.4, FEEL.md 6), decided by the online frame and
+/// pushed once the avatars' frame has begun: the eye and its view model's motion, and the
+/// prop the view model is (none with the hand empty or the scope up).
 #[derive(Clone, Copy)]
 pub(super) struct ViewModel {
-    pub(super) slot: usize,
+    pub(super) slot: Option<usize>,
     /// The template's `fit_view` for the prop (LOOK.md 6.4), identity without one.
     pub(super) fit: Mat4,
-    pub(super) eye: Vec3,
-    pub(super) yaw: f32,
-    pub(super) pitch: f32,
-    pub(super) stride: f32,
-    pub(super) kick: f32,
-    /// −1 drawn back in a windup, +1 across at the end of a cut, 0 at rest.
-    pub(super) swing: f32,
-    /// How far along the reload in hand is, 0 when none (MODES.md 3.2).
-    pub(super) reload: f32,
+    pub(super) eye: crate::avatars::Eye,
     pub(super) light: [f32; 3],
 }
 
@@ -431,23 +424,26 @@ impl App {
             0.0
         };
         self.view.model = self.offline.prop.map(|slot| ViewModel {
-            slot,
+            slot: Some(slot),
             fit: self
                 .opts
                 .prop
                 .as_deref()
                 .map_or(Mat4::IDENTITY, |k| view_fit_of(&self.content, k)),
-            eye,
-            yaw: self.sim.yaw,
-            pitch: self.sim.pitch,
-            stride: if self.sim.curr.on_ground {
-                self.view.stride
-            } else {
-                0.0
+            eye: crate::avatars::Eye {
+                at: eye,
+                yaw: self.sim.yaw,
+                pitch: self.sim.pitch,
+                motion: crate::avatars::ViewMotion {
+                    stride: if self.sim.curr.on_ground {
+                        self.view.stride
+                    } else {
+                        0.0
+                    },
+                    reload,
+                    ..Default::default()
+                },
             },
-            kick: 0.0,
-            swing: 0.0,
-            reload,
             light: match &self.land {
                 Some(land) => land.body_light(),
                 None => crate::avatars::light_at(&self.bsp, eye),
@@ -691,9 +687,7 @@ impl App {
             a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
         }
         if let Some(v) = self.view.model.take() {
-            a.avatars.view_model(
-                v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
-            );
+            a.avatars.view_model(v.slot, v.fit, v.eye, v.light);
         }
         for body in &self.scene.bodies {
             a.avatars.push(
