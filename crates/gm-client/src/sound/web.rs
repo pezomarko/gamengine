@@ -259,7 +259,9 @@ impl Audio {
             Command::Master(m) => {
                 self.master = m;
                 if let Some(g) = &self.graph {
-                    move_param(&g.master.gain(), g.context.current_time(), m, 0.0);
+                    // (Ramped as natively: a step clicks. Review T5.)
+                    let secs = super::mixer::MASTER_SECS as f64;
+                    move_param(&g.master.gain(), g.context.current_time(), m, secs);
                 }
                 true
             }
