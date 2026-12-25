@@ -126,3 +126,4 @@ height = 0.95
 kind = "scenery"
 beside = "barrel"
 motif = "a ship's cannon: a fat short black iron barrel with raised rings on a low red wooden carriage with four small thick wheels."
+grade = "holds"

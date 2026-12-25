@@ -103,11 +103,13 @@ kind = "prop"
 grip = 0.25
 pose = "standing upright, its burning end at the top"
 motif = "a hand torch: a thick wooden stick, its top wrapped in dark cloth and burning with one big simple teardrop-shaped orange and yellow flame."
+grade = "holds"
 
 [[piece]]
 key = "campfire"
 height = 0.55
 motif = "a campfire: a ring of round grey stones, thick brown logs leaning together in the middle, a big simple orange and yellow flame."
+grade = "holds"
 
 [[piece]]
 key = "fire_pit"

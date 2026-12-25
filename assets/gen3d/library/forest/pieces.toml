@@ -107,6 +107,7 @@ grade = "holds"
 key = "mushroom_red"
 height = 0.60
 motif = "one big red mushroom with large white dots on its wide domed cap, a thick white stem, two tiny ones beside it."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_brown"

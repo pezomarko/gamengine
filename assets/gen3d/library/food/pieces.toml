@@ -108,6 +108,7 @@ note = "the berries are angular"
 key = "pumpkin"
 height = 0.36
 motif = "a big round orange pumpkin with deep ribs, a thick curled green stem and one green leaf."
+grade = "holds"
 
 [[piece]]
 key = "watermelon"

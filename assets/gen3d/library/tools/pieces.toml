@@ -116,6 +116,7 @@ grade = "holds"
 key = "drum"
 height = 0.45
 motif = "a war drum: a wide round wooden drum painted red with a white hide top laced with thick rope, two drumsticks lying on it."
+grade = "holds"
 
 [[piece]]
 key = "horn_war"

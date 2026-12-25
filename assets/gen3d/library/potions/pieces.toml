@@ -101,11 +101,13 @@ note = "reads as a cake"
 key = "salve_jar"
 height = 0.14
 motif = "a small squat white clay salve jar with a wooden lid lying against it, full of green ointment, a leaf painted on its side."
+grade = "holds"
 
 [[piece]]
 key = "herb_bundle"
 height = 0.30
 motif = "a thick bundle of dried green and purple herbs tied with string, lying on its side."
+grade = "holds"
 
 [[piece]]
 key = "mortar"

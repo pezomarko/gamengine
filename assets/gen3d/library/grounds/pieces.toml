@@ -102,11 +102,14 @@ note = "reads as a parcel"
 key = "hay_stack"
 height = 1.6
 motif = "a tall round golden yellow haystack with a pitchfork stuck in its side."
+grade = "weak"
+note = "a yellow block with a fork in it"
 
 [[piece]]
 key = "scarecrow"
 height = 1.9
 motif = "a scarecrow: a thick wooden post with a stuffed body in a ragged brown coat, a round sackcloth head with button eyes, a big floppy hat, arms spread wide."
+grade = "holds"
 
 [[piece]]
 key = "water_trough"

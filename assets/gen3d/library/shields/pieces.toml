@@ -106,11 +106,14 @@ note = "a head on a board more than a shield"
 key = "shield_turtle"
 height = 0.85
 motif = "a shield made of a big green and brown turtle shell with thick six-sided plates and a rope-bound rim."
+grade = "weak"
+note = "a turtle more than a shield"
 
 [[piece]]
 key = "shield_sun"
 height = 0.95
 motif = "a paladin's round shield: polished white and gold metal, a big golden sun with thick rays in the middle, a thick golden rim."
+grade = "holds"
 
 [[piece]]
 key = "shield_ice"

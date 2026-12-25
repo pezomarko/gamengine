@@ -103,8 +103,8 @@ grade = "holds"
 [[piece]]
 key = "ring_ruby"
 height = 0.12
-pose = "standing upright, seen from the front"
-motif = "one thick golden finger ring with a very big round red gem on top."
+pose = "standing upright on its band like a wheel, seen flat from the front so that one looks through the round hole"
+motif = "a jeweller's golden wedding-style ring for a finger: a thick round golden hoop with an open round hole in the middle, a very big faceted red ruby set on the top of the hoop."
 
 [[piece]]
 key = "ring_sapphire"

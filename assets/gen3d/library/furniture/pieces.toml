@@ -109,6 +109,7 @@ key = "cupboard"
 back = "side"
 height = 1.7
 motif = "a heavy oak cupboard with two closed doors with iron hinges and round knobs, a carved top edge, thick short feet."
+grade = "holds"
 
 [[piece]]
 key = "dresser"

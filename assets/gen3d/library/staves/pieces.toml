@@ -111,6 +111,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short frost wand: a thick white wooden stick with silver rings, a big faceted light blue ice crystal at the tip, a blue leather handle."
+grade = "holds"
 
 [[piece]]
 key = "wand_thunder"
@@ -119,6 +120,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short storm wand: a thick dark blue stick with golden rings, a big golden lightning bolt at the tip, a purple handle."
+grade = "holds"
 
 [[piece]]
 key = "wand_umbra"

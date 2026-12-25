@@ -109,6 +109,7 @@ grade = "holds"
 key = "stone_chest"
 height = 0.60
 motif = "an ancient stone chest, a small sarcophagus of grey carved stone with a heavy sloped lid, a carved sun disc on the front, chipped corners and a little green moss."
+grade = "holds"
 
 [[piece]]
 key = "jewel_box"

@@ -108,3 +108,4 @@ key = "flag_pole"
 back = ""
 height = 1.6
 motif = "a small marker flag: a thick short wooden pole in a heap of stones with a red three-cornered flag."
+grade = "holds"

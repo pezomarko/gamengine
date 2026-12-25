@@ -108,6 +108,7 @@ grade = "holds"
 key = "sack_coin"
 height = 0.35
 motif = "a fat leather money sack fallen open, gold coins pouring out of its mouth in a heap in front: brown leather, a red cord."
+grade = "holds"
 
 [[piece]]
 key = "basket_round"

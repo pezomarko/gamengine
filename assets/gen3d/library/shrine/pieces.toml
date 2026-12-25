@@ -100,11 +100,13 @@ grade = "holds"
 key = "gravestone_cross"
 height = 1.2
 motif = "a thick grey stone cross with a ring round its middle standing on a small heap of stones, moss."
+grade = "holds"
 
 [[piece]]
 key = "sarcophagus"
 height = 0.95
 motif = "a heavy closed stone sarcophagus with a carved lying knight on its lid, grey stone, carved arches along its side."
+grade = "holds"
 
 [[piece]]
 key = "coffin_wood"

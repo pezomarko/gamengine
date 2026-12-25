@@ -100,11 +100,13 @@ grade = "holds"
 key = "stone_zephyr"
 height = 0.20
 motif = "a fist-sized smooth pale teal stone carved with one big white spiral like a curl of wind."
+grade = "holds"
 
 [[piece]]
 key = "gem_quartz"
 height = 0.16
 motif = "three thick pointed clear white quartz crystals growing from a small grey rock."
+grade = "holds"
 
 [[piece]]
 key = "gem_garnet"
