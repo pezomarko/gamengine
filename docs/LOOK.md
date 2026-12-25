@@ -389,10 +389,10 @@ that holds:
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
 | a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
 | `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
-| `Spent`: somebody is wounded and there is no MP for it, in a fight (v46) | "out of MP, cannot heal" |
-| `Rests`: the same with no fight on (v46) | "sits to get MP back" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v47) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v47) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
-| `Holds(id)`: the same once that fight is on, whoever struck first (v46) | "holds the line for you" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v47) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |

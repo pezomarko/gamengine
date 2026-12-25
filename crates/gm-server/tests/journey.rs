@@ -534,7 +534,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     assert!(first.passed && first.first, "{first:?}");
     assert_eq!(first.reward.coin, 1);
     assert_eq!((first.own_part, first.last_blow), (1000, true));
-    assert!(first.helpers.is_empty() && first.failure.is_none());
+    assert!(first.side.len() == 1 && first.failure.is_none());
     // The master rests, beaten, and says so (START.md 5, 2026-12-24: he was up again after
     // five seconds and struck the winner while he read).
     assert_eq!(

@@ -747,7 +747,7 @@ arriving (somebody was struck in his first).
   stage's key in this map, then `to:<the stage's zone>`, then the first creature of the stage's
   encounter. "South of the square" is never the only help (UX-10, CA-21).
 - **Events are facts, not sentences**: `Unlocked` (stage, cell, ability), `TrialResult` (time, own
-  share, last blow, helpers, reward, the reason of a failure), `Death` (killer, how, one piece of
+  share, last blow, who did what, reward, the reason of a failure), `Death` (killer, how, one piece of
   advice), `Moment` (parry, guard break, stagger), `Practice`, `Rite`, `Bound`. An unlock that
   brings this weapon nothing says so. Which key a cell is on is the client's.
 - **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can

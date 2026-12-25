@@ -169,8 +169,9 @@ cargo run --release -p gm-client -- --map assets/maps/built/arena.bsp --connect 
 
 Controls online: mouse look, `WASD`, `Space` jump, **left click** primary, **right click**
 secondary, **Ctrl** guard (hold to block, press to parry, whichever the build has), **1–4** the
-actives (**Shift** is also active 1), **F1–F4** ask the zone
-for preset 1–4 (applied at your next respawn), `Esc` releases the cursor, `Q` quits. The
+actives (**Shift** is also active 1), **F1** the page of all the keys; in the arena alone **F5**
+and **F2–F4** ask the zone
+for preset 1 and 2–4 (applied at your next respawn), `Esc` releases the cursor, `Q` quits. The
 camera is the character's mode's (MODES.md 2): a gun build looks from its eyes, the others
 from behind the shoulder, where the shots go where the crosshair points (VOCABULARY.md 9).
 In the action mode **Space** dodges while the kit's dash is ready and the primary pressed

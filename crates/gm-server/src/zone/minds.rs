@@ -35,7 +35,7 @@ impl Run {
                     name,
                     verdict,
                     standing,
-                    helpers,
+                    side,
                     secs,
                 } => self.directed_trial(
                     human,
@@ -47,7 +47,7 @@ impl Run {
                         name,
                         verdict,
                         standing,
-                        helpers,
+                        side,
                         secs,
                         encounter,
                     },
@@ -365,7 +365,7 @@ impl Run {
             name,
             verdict,
             standing,
-            helpers,
+            side,
             secs,
             encounter,
         } = judged;
@@ -395,14 +395,13 @@ impl Run {
             false => self.director.returns_for(&self.zone, human, &encounter),
         };
         let pm = |v: u32| v.min(1000) as u16;
-        let helpers = helpers
+        let side = side
             .iter()
-            .take(control::MAX_HELPERS)
-            .map(|h| control::Helper {
-                name: self.name_of(h.id),
-                companion: !h.human,
-                damage: pm(h.damage),
-                healing: pm(h.healing),
+            .take(control::MAX_SIDE)
+            .map(|of| control::OfSide {
+                name: self.name_of(of.id),
+                companion: !of.human,
+                did: of.did.into(),
             })
             .collect();
         let (need, acts) = trial.map(|t| t.asks(standing.humans)).unwrap_or_default();
@@ -419,7 +418,7 @@ impl Run {
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             own_side: standing.wounded.min(u16::MAX as u32) as u16,
-            helpers,
+            side,
             reward: Default::default(),
             failure: match (practised, verdict) {
                 (Some(_), _) => Some(control::TrialFailure::Practised),
@@ -627,7 +626,7 @@ pub(super) struct Judged {
     pub name: String,
     pub verdict: Result<(), gm_core::trial::Failure>,
     pub standing: gm_core::trial::Standing,
-    pub helpers: Vec<gm_core::encounter::Helper>,
+    pub side: Vec<gm_core::encounter::OfSide>,
     pub secs: u32,
     /// The encounter, by its post's own name (`yard#2`).
     pub encounter: String,

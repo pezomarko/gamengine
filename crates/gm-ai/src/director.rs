@@ -131,8 +131,8 @@ pub enum DirectorEvent {
         verdict: Result<(), Failure>,
         /// What the ledger said of the candidate.
         standing: Standing,
-        /// Who of its party fought beside it, by damage (`Ledger::helpers`).
-        helpers: Vec<gm_core::encounter::Helper>,
+        /// Itself and who of its party fought beside it (`Ledger::side`).
+        side: Vec<gm_core::encounter::OfSide>,
         secs: u32,
     },
     /// A human was found in a room that is shut to it and was put back outside (START.md 5,
@@ -247,7 +247,7 @@ struct Owed {
     /// The trial, an index into the pack's.
     trial: usize,
     standing: Standing,
-    helpers: Vec<gm_core::encounter::Helper>,
+    side: Vec<gm_core::encounter::OfSide>,
     secs: u32,
     /// Since when the venom is off it.
     clean: Option<Tick>,
@@ -866,7 +866,7 @@ impl Director {
                     name: trial.name.clone(),
                     verdict: judge(trial, &standing),
                     standing,
-                    helpers: o.helpers,
+                    side: o.side,
                     secs: o.secs,
                 });
             }
@@ -2104,14 +2104,14 @@ impl Director {
                 let his = self.passed.get(&human);
                 let learned = his.is_some_and(|p| p.contains(&trial.key));
                 standing.venom = !learned && carries_venom(zone, human);
-                let (verdict, helpers) = (judge(trial, &standing), ledger.helpers(human));
+                let (verdict, side) = (judge(trial, &standing), ledger.side(human));
                 // All but the wash: its verdict waits for that (START.md 5).
                 if owes_the_wash(trial, &standing) && !spoiled {
                     owed.push(Owed {
                         human,
                         trial: index,
                         standing,
-                        helpers,
+                        side,
                         secs,
                         clean: None,
                     });
@@ -2133,7 +2133,7 @@ impl Director {
                     name: trial.name.clone(),
                     verdict,
                     standing,
-                    helpers,
+                    side,
                     secs,
                 });
             }
