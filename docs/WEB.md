@@ -554,10 +554,12 @@ first frame after the person's gesture has made the sound's context (5 of SOUND.
 the map, its tiles' first frames and the content are in; never while "No music" is ticked.
 The music is silent until they have come, and then the place's piece begins at its first
 tick. They become the browser's own audio buffers (the bank's 975,189 samples as `f32`,
-3,900,756 bytes, beside the 1,950,828 fetched, which are let go); the transport's brotli is
-what packs them. A site that does not have them plays without music and says so once in
-the log (`music: none`). **Not yet staged by `scripts/build-web.sh`** (2026-12-25: a file
-the music's package was not given): its two lines are proposed in the package's report.
+3,900,756 bytes). The 1,950,828 bytes fetched are let go; the bank's 16-bit samples
+(1,950,378 bytes) stay in the wasm's memory beside the buffers today, because the ledger
+that takes voices keeps the whole bank: letting them go once the buffers are made is this
+track's next package. The transport's brotli is what packs them. `scripts/build-web.sh`
+copies them to the site; a site that does not have them plays without music and says so
+once in the log (`music: none`).
 
 ## 5. The page
 

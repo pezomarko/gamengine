@@ -72,6 +72,11 @@ if ls "$ROOT"/assets/built/content/armour/*.gmm >/dev/null 2>&1; then
   mkdir -p "$OUT/assets/built/content/armour"
   cp "$ROOT"/assets/built/content/armour/*.gmm "$OUT/assets/built/content/armour/"
 fi
+# The music (WEB.md 4.2, MUSIC.md 15): the bank and the pieces' streams, fetched once behind
+# a first session's files. A site without them plays without music.
+mkdir -p "$OUT/assets/music" "$OUT/assets/built/music"
+cp "$ROOT/assets/music/music.gmb" "$OUT/assets/music/"
+cp "$ROOT"/assets/built/music/*.gms "$OUT/assets/built/music/"
 if [[ -n "$CONFIG" ]]; then
   cp "$CONFIG" "$OUT/config.json"
 elif [[ ! -f "$OUT/config.json" ]]; then
