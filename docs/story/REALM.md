@@ -5,7 +5,8 @@ and who the eight bodies and the hired companions are among them. The facts are 
 dossier's (`research/02-realm.md`); where a line is the story's own, it says so.
 
 Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
-instruction (STORY.md 1).
+instruction (STORY.md 1). Brought in step with the content
+(`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 
 ## 1. The kingdom in the king's last years
 
@@ -16,8 +17,8 @@ kings for a hundred and seventy years. The north already obeys a foreign one, wh
 came in through Zvonimir's marriage and his bargain (COSMOLOGY.md 6). What Petar Svačić
 holds is Pomer, the lands round it, and the word of those who swore to him.
 
-There is no royal mint and never was. People pay in the eastern emperor's gold, in whatever
-silver the traders bring, and in marten skins when the tax is due. That is the game's coin
+There is no royal mint and never was. People pay in the eastern emperor's gold and in
+whatever silver the traders bring. That is the game's coin
 as it stands (ECONOMY.md 2): silver for everything, and a gold piece a small fortune with a
 foreign emperor's face on it.
 
@@ -84,6 +85,13 @@ the names of the rest, which leaves the story free without contradicting anyone.
 Each has a hall in Pomer. A guild of players (PLAN.md 5.7) is a sworn band under one
 kindred's roof or beside it: the kindreds are the kingdom's houses, not sides to fight for.
 
+Five kindreds have one of the Five Hands among their kin (the content's, 2026-12-25:
+`content/BOSSES.md`). Each man sold alone, for his own price, and his kindred did not swear
+with him: Stanimir of the Lasničići, the Seal; Drživoj of the Polečići, the Ford; Sudislav
+of the Kukari, the Pen; Pribigoj of the Kačići, the Purse; Vitomisl of the Lapčani, the
+Witness. When a Hand's proof is brought to the chamberlain, somebody chooses whether that
+kindred's head is told before the hall is (`content/QUESTS.md`, PM-C5).
+
 ## 5. Two liturgies
 
 The bishops and the Benedictines pray in Latin. The Glagolites pray in the people's tongue,
@@ -119,6 +127,9 @@ Tavern hires out sworn fighters for a day; the Undercroft lends them (COMPANIONS
 The seven companions are its trades: Ironclad, Blade and Shade from the host and the
 harbour, Mender and Shaman from the two liturgies and the old faith, Frostweaver from
 whoever taught the Sorceress, Musketeer with a weapon bought from the Stonefolk.
+(2026-12-25: the content names them. Godeslav, Mila and Janja are the lent three. Višeslav
+the Blade, Jakov the Shade, Miroslav the Musketeer and Dobra the Shaman are for hire.
+`content/PEOPLE.md`.)
 
 ## 8. Standing
 
@@ -148,3 +159,5 @@ who bore the same name a hundred years before her.
   another that bore the shame of the killing. It was the legend's reading. Josip rejected
   it on 2026-12-24: Zvonimir was the traitor, the people killed him and say so, and the
   shame is on the men who swore with him (COSMOLOGY.md 6).
+- **A tax paid in marten skins.** Section 1 had it. By the dossier it is of the
+  thirteenth century, long after this king. Taken out on 2026-12-25; no quest used it.

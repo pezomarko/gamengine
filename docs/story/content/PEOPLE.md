@@ -7,7 +7,9 @@ offices and the kindreds; `../CAMPAIGN.md` has the named friends; this file give
 name, a want and a voice.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built but the townspeople's stalls,
-which have trades and no names yet. Written to the director's rulings of that day.
+which have trades and no names yet. Written to the director's rulings of that day. Second
+round (2026-12-25): four companions for hire are named, and nine people have a line more
+for the quests added since; INDEX.md 11 has the list.
 
 ## How to read an entry
 
