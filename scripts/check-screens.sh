@@ -284,7 +284,10 @@ EOF
     for _ in $(seq 1 "$ROUNDS"); do
       printf 'click #roster.play\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.leave\nwait screen characters\n'
     done
-    printf 'say rounds end\nexpect "Last seen in the Arena."\nsleep 1\nquit\n'
+    # (Long enough for its memory and threads to be read before it is gone: each read looks
+    # for it among all the machine's processes, which on a loaded one took more than the
+    # second this was.)
+    printf 'say rounds end\nexpect "Last seen in the Arena."\nsleep 3\nquit\n'
   } > "$tmp/cold.ui"
   crier Crier 90 "$tmp/crier.log"
   local t0 pid t_town t_r0 t_r1
