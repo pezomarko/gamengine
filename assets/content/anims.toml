@@ -801,6 +801,27 @@ point = { on = "along", at = 0.00 }
 
 # ---- the end of the Soldier's kit ----
 
+# ---- The Elder's kit (2026-12-25): the wand and the book, keyed on her own skeleton ----
+# Her casts, her guard with the book and her carried idle (ELDER-KIT.md 1, 1.3; MODELS.md 9.1). Keyed on
+# her own skeleton (the bundle's elder.gmm) with the wand and the book as built, and looked at on her body
+# in the client. The library's mannequin holds nothing in its left hand: its free arm swung her book behind
+# her hip in every cast, and at ease the book's corner stood in her thigh. So her left arm is keyed in
+# every clip, the book held where each cast shows it (lowered for the Wand, Thorn Flick and Briar Patch,
+# raised to the chest for Mend, together with the wand and then flung out for Purify, before the face for
+# Healing Spring, stood up before her for the Block); where a clip begins or ends on her carried idle, its
+# arms are that idle's.
+
+# At ease with the wand and the book: the idle, its upper arms turned in as everybody's are
+# (`idle`), but less, and the wrists turned, so that the book's lower corner clears her left
+# thigh and the wand's tip her right (in `idle` both stood in them).
+[[clip]]
+key = "idle_focus"
+source = "ual1:Idle_Loop"
+loop = true
+turn = { upper_arm_l = "rz(0.8) ry(-5.4) rx(-3)", hand_l = "rx(1)", upper_arm_r = "rz(7) ry(-7.6) rx(3)", hand_r = "rz(1.9) ry(5) rx(-1.4)" }
+
+# ---- the end of the Elder's kit ----
+
 # The shield arm's guard, standing.
 [[clip]]
 key = "shield_up"
@@ -1309,6 +1330,16 @@ clip = "wave_cut"
 [[play]]
 state = "down"
 clip = "fall"
+
+# ---- the Elder's own rows (2026-12-25) ----
+# The Elder's own rows (ELDER-KIT.md 1): at ease with the wand, her abilities' own casts, the guard with
+# the book. (The stride keeps its own arms: in the walk, the jog and the sprint neither prop meets her.)
+
+[[play]]
+state = "idle"
+hold = "wand"
+clip = "idle_focus"
+
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]

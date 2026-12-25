@@ -591,6 +591,7 @@ mod tests {
                 "get_up",
                 "shot_kick",
                 "reload_musket",
+                "idle_focus",
                 "shield_up",
                 "bash",
                 "throw",
@@ -625,6 +626,7 @@ mod tests {
         assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
         assert_eq!(idle(hold::EMPTY, None), "idle");
         assert_eq!(idle(sword, None), "idle_blade");
+        assert_eq!(idle(set.hold_of("wand"), None), "idle_focus");
         let blow = |look| {
             set.play(anim::WINDUP, hammer, None, look, None)
                 .map(|p| p.clip)
