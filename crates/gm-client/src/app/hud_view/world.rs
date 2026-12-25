@@ -420,7 +420,7 @@ fn sign_words(key: &str) -> Option<&'static str> {
 /// keeper who stands at it. Returns how many of `tags` are the bodies' own (the first
 /// ones): the frame's tags are cut back to that once they are drawn.
 pub(crate) fn mark_tags(
-    bsp: &Bsp,
+    world: &dyn CollisionWorld,
     marks: &HudMarks,
     online: Option<&Online>,
     camera: Vec3,
@@ -433,7 +433,7 @@ pub(crate) fn mark_tags(
         if dist >= reach {
             return None;
         }
-        let free = bsp.trace(Hull::Point, camera, at).fraction * dist;
+        let free = world.trace(Hull::Point, camera, at).fraction * dist;
         (free >= dist - 40.0).then_some(dist)
     };
     let stalls = online.map_or(&[][..], |o| &o.stalls);

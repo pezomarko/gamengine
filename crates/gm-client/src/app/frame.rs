@@ -883,7 +883,7 @@ impl App {
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
         let bodies = mark_tags(
-            &self.bsp,
+            solid!(self),
             &self.hud_kept.marks,
             self.online.as_ref(),
             camera,
