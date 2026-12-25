@@ -153,6 +153,15 @@ impl Input {
         }
         if let Some(r) = rpg {
             self.just_pressed.clear();
+            // What a fight's blow held up (MODES.md 5.3): an item's key is used after it,
+            // and the guard comes up after it.
+            let use_slot = if use_slot > 0 { use_slot } else { r.use_slot };
+            if use_slot > 0 {
+                b |= buttons::USE;
+            }
+            if r.guard_waits {
+                b &= !buttons::GUARD;
+            }
             return SimInput {
                 buttons: b | r.buttons,
                 yaw,
@@ -351,12 +360,12 @@ impl App {
             return;
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
-        self.rpg.press_on(&self.bsp, from, dir, on);
+        self.rpg.press_on(&self.bsp, from, dir, on.as_ref());
     }
 
     /// The body a press at a pixel is on: the one under it, or under a finger the enemy
     /// it landed beside (`Rpg::near`).
-    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<u32> {
+    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<crate::rpg::Body> {
         self.rpg_under(at).or_else(|| {
             let (vp, size) = self.view.last_vp.filter(|_| finger)?;
             let glass = (vp, size, self.ui_scale());
@@ -365,7 +374,7 @@ impl App {
     }
 
     /// The body under a pixel in the RPG mode, by the last frame's view.
-    pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<u32> {
+    pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<crate::rpg::Body> {
         let (vp, size) = self.view.last_vp?;
         let (from, dir) = crate::rpg::Rpg::ray(vp, size, cursor)?;
         crate::rpg::Rpg::pick(&self.bsp, from, dir, &self.rpg_bodies())
@@ -379,7 +388,14 @@ impl App {
         };
         let quick = at.elapsed().as_secs_f32() < DOUBLE_CLICK_SECS;
         let turned = (self.sim.yaw - yaw).abs() > 1.0 || (self.sim.pitch - pitch).abs() > 1.0;
-        if quick && !turned && self.rpg.hover(self.rpg_under(cursor)) == crate::rpg::Hover::Attack {
+        if quick && !turned {
+            self.second_at(self.rpg_under(cursor));
+        }
+    }
+
+    /// The second move at the target, when that is the body pressed (MODES.md 5.5).
+    fn second_at(&mut self, on: Option<crate::rpg::Body>) {
+        if self.rpg.cast.is_none() && on.is_some_and(|b| self.rpg.target == Some(b.id)) {
             self.rpg.ask(crate::rpg::Act::Secondary);
         }
     }
@@ -420,17 +436,45 @@ impl App {
             Style::Fps,
             self.input.platform(),
         );
-        if self.input.mouse.insert(button) && scope && self.gun_scope() > 1 {
+        if !self.input.mouse.insert(button) {
+            return;
+        }
+        if scope && self.gun_scope() > 1 {
             self.input.scoped = !self.input.scoped;
+        }
+        self.locked_press(keys::Input::Mouse(button));
+    }
+
+    /// A press of a cell that is not earned yet says where it is, over the bar, once a
+    /// press. Whether it was one.
+    fn locked_press(&mut self, input: keys::Input) -> bool {
+        let (style, platform) = (self.style(), self.input.platform());
+        let actions: Vec<_> = keys::actions(input, style, platform).collect();
+        let Some(o) = &self.online else { return false };
+        let said = shown_cells(o)
+            .iter()
+            .find(|c| c.locked() && actions.contains(&c.action))
+            .map(HotbarCell::why_locked);
+        let pressed = said.is_some();
+        if let Some(said) = said {
+            log::info!("pressed: {said}");
+            self.screens.notices.answer_press(said);
+        }
+        pressed
+    }
+
+    /// A key newly down in the game. (That of a locked cell is answered and is no press: in
+    /// the Classic style it would wait for a click, and that click do nothing either.)
+    fn key_down(&mut self, code: KeyCode) {
+        if self.input.keys.insert(code) && !self.locked_press(keys::Input::Key(code)) {
+            self.input.just_pressed.insert(code);
         }
     }
 
     /// A key held by a finger (a control, a cell of the hotbar).
     pub(super) fn hold_key(&mut self, code: KeyCode, down: bool) {
         if down {
-            if self.input.keys.insert(code) {
-                self.input.just_pressed.insert(code);
-            }
+            self.key_down(code);
         } else {
             self.input.keys.remove(&code);
         }
@@ -475,16 +519,22 @@ impl App {
     /// it does, a cell of the hotbar what the cell does.
     pub(super) fn touch_button(&mut self, button: TouchButton, down: bool) {
         let style = self.style();
-        if let TouchButton::Hot(i) = button {
-            let action = self
-                .online
-                .as_ref()
-                .and_then(|o| shown_cells(o).get(i as usize).cloned())
-                // A cell not earned yet does nothing under a finger.
-                .filter(|c| !c.locked())
-                .map(|c| c.action);
-            if let Some(action) = action {
-                self.hold_action(action, down);
+        // A cell not earned yet does nothing under a finger but say where it is.
+        let cell = self.online.as_ref().and_then(|o| match button {
+            TouchButton::Hot(i) => shown_cells(o).get(i as usize).cloned(),
+            TouchButton::Secondary => {
+                let mut cells = shown_cells(o).into_iter();
+                cells.find(|c| c.locked() && c.opened_by == gm_core::build::opens::SECOND)
+            }
+            _ => None,
+        });
+        if let Some(cell) = cell.as_ref().filter(|c| c.locked()) {
+            if down {
+                self.screens.notices.answer_press(cell.why_locked());
+            }
+        } else if let TouchButton::Hot(_) = button {
+            if let Some(cell) = cell {
+                self.hold_action(cell.action, down);
             }
         } else if button == TouchButton::Secondary && style == Style::Rpg {
             // At the target, and never a cast that waits for its click, as the key is.
@@ -604,12 +654,11 @@ impl App {
                 }
                 TouchEvent::Tap(..) => {}
                 TouchEvent::LongPress(Zone::World, at) if !up => {
-                    if self.rpg.hover(self.rpg_on(at, true)) == crate::rpg::Hover::Attack {
-                        self.rpg.ask(crate::rpg::Act::Secondary);
-                    }
+                    self.second_at(self.rpg_on(at, true));
                 }
                 TouchEvent::LongPress(..) => {}
                 TouchEvent::Drag(dx, dy) => {
+                    self.camera_dragged(dx / dpr, dy / dpr);
                     let gain = touch::LOOK_GAIN / dpr;
                     self.input.mouse_dx += dx * gain;
                     self.input.mouse_dy += dy * gain;
@@ -617,6 +666,7 @@ impl App {
                 }
                 TouchEvent::Pinch(ratio) => {
                     if self.rpg_mode() && ratio > 0.0 {
+                        self.screens.lessons.looked();
                         self.rpg.dist = (self.rpg.dist / ratio)
                             .clamp(crate::rpg::DIST_MIN, crate::rpg::DIST_MAX);
                     }
@@ -634,7 +684,7 @@ impl App {
             if self.on_tracker(self.pointer.cursor) {
                 return self.set_cursor(CursorIcon::Pointer);
             }
-            match self.rpg.hover(self.rpg_under(self.pointer.cursor)) {
+            match self.rpg.hover(self.rpg_under(self.pointer.cursor).as_ref()) {
                 crate::rpg::Hover::Cast => CursorIcon::Cell,
                 crate::rpg::Hover::Attack => CursorIcon::Crosshair,
                 crate::rpg::Hover::Body => CursorIcon::Pointer,
@@ -670,6 +720,9 @@ impl App {
             .map(|b| (b.id, (b.origin - me).length()))
             .collect();
         self.rpg.cycle(&candidates);
+        if !candidates.is_empty() {
+            self.screens.lessons.chose();
+        }
     }
 
     /// The scope of the firearm in hand (MODES.md 3.2): its zoom, 0 without one.
@@ -732,7 +785,9 @@ impl App {
                 if self.screen_up() {
                     self.screens.ui_input.wheel += turn;
                 } else if self.rpg_mode() {
-                    // The orbit camera's distance (MODES.md 5.5).
+                    // The orbit camera's distance (MODES.md 5.5). (Turned is turned, though
+                    // a wall holds the camera where it is.)
+                    self.screens.lessons.looked();
                     self.rpg.dist = (self.rpg.dist - turn * 20.0)
                         .clamp(crate::rpg::DIST_MIN, crate::rpg::DIST_MAX);
                 }
@@ -897,9 +952,7 @@ impl App {
     /// once; the viewport's key switches it outside a zone only (the fitting room, a
     /// replay): in one the character's mode is the camera (MODES.md 2).
     fn game_key_press(&mut self, event: &winit::event::KeyEvent, code: KeyCode) {
-        if self.input.keys.insert(code) {
-            self.input.just_pressed.insert(code);
-        }
+        self.key_down(code);
         if event.repeat {
             return;
         }
@@ -929,6 +982,14 @@ impl App {
         {
             self.input.mouse_dx += delta.0 as f32;
             self.input.mouse_dy += delta.1 as f32;
+            self.camera_dragged(delta.0 as f32, delta.1 as f32);
+        }
+    }
+
+    /// The Classic camera was dragged by hand, whether or not there was room for it to turn.
+    fn camera_dragged(&mut self, dx: f32, dy: f32) {
+        if self.rpg_mode() {
+            self.screens.lessons.dragged(dx.hypot(dy));
         }
     }
 }
