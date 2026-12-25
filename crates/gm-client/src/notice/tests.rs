@@ -449,6 +449,41 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
     }
 }
 
+/// PLAY-C C-31: a visitor stood in a dark room without a word of what it was.
+#[test]
+fn an_offline_walk_says_what_it_is_and_names_the_way_back() {
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (mut state, input) = (UiState::default(), UiInput::default());
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "game", PANEL_HIGH);
+        ui.touch = touch;
+        let at = HudLayout::of(size, ui.scale, touch);
+        let hands = if touch {
+            Platform::Touch
+        } else {
+            Platform::Native
+        };
+        let frame = Frame {
+            playing: false,
+            platform: hands,
+            ..open(0.0)
+        };
+        super::walk(&mut ui, &at, &frame);
+        ui.end();
+        tidy_in(&canvas, &state, PANEL_HIGH, true);
+        let said = state.find_id("notice.teach").expect("the sentence");
+        assert!(said.text.starts_with("You are offline"), "{}", said.text);
+        let key = if touch { "menu" } else { "Esc" };
+        assert!(said.text.ends_with(key), "{}", said.text);
+        let r = said.rect;
+        assert!(r.x >= 0.0 && r.x + r.w <= size.0, "{size:?}: {r:?}");
+    }
+}
+
 /// The rooms themselves, not only what this test's sample says in them: a longer line of the
 /// zone ran in under the unlock's banner at 1440p.
 #[test]

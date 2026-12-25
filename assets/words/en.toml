@@ -2563,6 +2563,7 @@ keys = "Controls"
 fullscreen = "Fullscreen"
 leave_fullscreen = "Leave fullscreen"
 to_characters = "Change character"
+to_title = "Back to the title"       # out of the offline walk
 quit = "Quit game"
 gm = "Game master"
 live = "The world goes on while this is open."
@@ -2800,6 +2801,7 @@ no_answer = "The sign could not be read. Close it and try again."
 # ---------- the screen of a client with no game server named (menu/title.rs) ----------
 [ui.offline]
 title = "No game server"
+walk = "You are offline: nothing here is the game. To go back: {k.menu}"   # stands while the walk lasts (notice/draw.rs)
 
 # ---------- settings (menu.rs:333-373; ui.rs:1681 prints sliders as {value:.2}) ----------
 [ui.settings]

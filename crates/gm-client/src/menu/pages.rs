@@ -10,6 +10,7 @@ enum Does {
     Keys,
     Fullscreen,
     Leave,
+    Title,
     Quit,
 }
 
@@ -91,6 +92,10 @@ fn entries(offers: Offers) -> Vec<Entry> {
             None,
             Does::Leave,
         )));
+    }
+    if offers.title {
+        let words = W::UiMenuToTitle;
+        last.push(Some((id!("menu.title"), words, None, Does::Title)));
     }
     if offers.quit {
         last.push(Some((id!("menu.quit"), W::UiMenuQuit, None, Does::Quit)));
@@ -280,6 +285,7 @@ impl GameMenu {
             }
             Some(Does::Fullscreen) => MenuAction::PageFullscreen,
             Some(Does::Leave) => MenuAction::Leave,
+            Some(Does::Title) => MenuAction::PageTitle,
             Some(Does::Quit) => MenuAction::Quit,
             None => MenuAction::None,
         }
@@ -511,6 +517,7 @@ mod tests {
                         gm: false,
                         travel: true,
                         leave: true,
+                        title: false,
                         fullscreen: true,
                         page_fullscreen: None,
                         quit: true,
