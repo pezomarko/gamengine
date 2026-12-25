@@ -26,7 +26,7 @@ pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
 
 /// A tag laid out: its plate, and what it is of.
 pub(super) struct Placed<'t> {
-    tag: &'t Tag,
+    pub(super) tag: &'t Tag,
     words: String,
     pub(super) plate: Rect,
     /// A sign's arm: the skin's chevron of the way it points.
