@@ -8,6 +8,7 @@ use gm_core::movement::yaw_vectors;
 use gm_core::rng::Rng;
 use gm_core::sim::{Input, anim, buttons, tick_delta};
 use gm_core::tick::Tick;
+use gm_core::trial::Round;
 use gm_core::vocab::{EntityId, Status};
 
 use crate::kit::{GuardPlan, KitPlan, Use};
@@ -983,6 +984,43 @@ impl Fighter {
             }
         }
         self.finish(s, f)
+    }
+
+    /// One frame with the Yard's teacher (START.md 5), whose round asks for `asks`: a person's
+    /// stand-in does as it is told. It strikes him as anybody; told to turn a blow it stands
+    /// before him, strikes no more (no guard comes up in a swing) and guards, or steps back out
+    /// of his reach with nothing to guard with; told to use its skill it uses it.
+    pub fn learn(&mut self, s: &Senses<'_>, e: &Engage<'_>, asks: Round) -> Input {
+        if asks == Round::Strike {
+            return self.fight(s, e);
+        }
+        let before_him = Engage {
+            tether: None,
+            flank: false,
+            range: 0.0,
+            ..*e
+        };
+        let mut input = self.fight(s, &before_him);
+        input.buttons &= !(buttons::PRIMARY | buttons::SECONDARY);
+        input.ability = 0;
+        match asks {
+            Round::Turn if matches!(self.plan.guard, GuardPlan::None) => {
+                let shown = matches!(e.target.anim, anim::WINDUP | anim::SWING);
+                if shown && s.dist(e.target) < THREAT_REACH + 40.0 {
+                    (input.forward, input.side) = (-1.0, 0.0);
+                }
+            }
+            Round::Skill => {
+                let free = s.me.script.is_none() && s.me.guard == gm_core::sim::GuardState::None;
+                // (Pressed again now and then: one that is cooling, or is not paid for yet.)
+                if free && s.tick % s.ticks(250) == 0 {
+                    input.buttons &= !buttons::GUARD;
+                    input.ability = 1;
+                }
+            }
+            _ => {}
+        }
+        input
     }
 
     /// Whether the status a self-buff in `slot` gives is already on the mind.

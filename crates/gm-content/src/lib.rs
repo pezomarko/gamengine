@@ -771,6 +771,9 @@ pub(crate) struct CreatureToml {
     wears: WearsToml,
     #[serde(default = "one")]
     might: f32,
+    /// The share of a body's health its blows always leave (a teacher's); 0: they kill.
+    #[serde(default)]
+    spares: f32,
 }
 
 /// What an npc wears for its look (ITEMS.md 6.6), a template a body place.
@@ -814,6 +817,18 @@ struct TrialToml {
     /// beat them (START.md 5, the Yard); 0: the creature's own `respawn_s`.
     #[serde(default)]
     rest_s: u16,
+    /// Every post of this creature on the map is this trial's, whatever its encounter is
+    /// called (START.md 5, the Yard).
+    #[serde(default)]
+    creature: String,
+    /// The creature is a teacher: his rounds (`strike`, `turn`, `skill`), how many blows the
+    /// first asks for, and how long he stays on his knee between two.
+    #[serde(default)]
+    rounds: Vec<String>,
+    #[serde(default)]
+    blows: u8,
+    #[serde(default)]
+    knee_s: u16,
     #[serde(default)]
     time_limit_s: u32,
     max_party_deaths: Option<u8>,
@@ -1493,6 +1508,7 @@ fn compile_creature(c: &CreatureToml, pack: &ContentPack) -> Result<CreatureDef,
             c.wears.legs.clone(),
         ],
         might: c.might,
+        spares: c.spares,
         loot: c.loot.as_ref().map(|l| Loot {
             components: l.components,
             standard: l.standard.clone(),
@@ -1502,8 +1518,16 @@ fn compile_creature(c: &CreatureToml, pack: &ContentPack) -> Result<CreatureDef,
     })
 }
 
-fn compile_trial(t: &TrialToml) -> TrialDef {
-    TrialDef {
+fn compile_trial(t: &TrialToml) -> Result<TrialDef, ContentError> {
+    let round = |name: &String| {
+        gm_core::trial::Round::from_name(name).ok_or_else(|| {
+            ContentError::Invalid(format!(
+                "trial {}: no round {name:?} (strike, turn, skill)",
+                t.key
+            ))
+        })
+    };
+    Ok(TrialDef {
         key: t.key.clone(),
         name: t.name.clone(),
         map: t.map.clone(),
@@ -1520,7 +1544,11 @@ fn compile_trial(t: &TrialToml) -> TrialDef {
         own: t.own,
         wash: t.wash,
         rest_s: t.rest_s,
-    }
+        creature: t.creature.clone(),
+        rounds: t.rounds.iter().map(round).collect::<Result<_, _>>()?,
+        blows: t.blows,
+        knee_s: t.knee_s,
+    })
 }
 
 /// A line a player reads (START.md 2: no screen needs a wiki, and every glyph is one the
@@ -1627,7 +1655,11 @@ pub fn load_all(
         let def = compile_creature(c, &pack)?;
         pack.creatures.push(def);
     }
-    pack.trials = tf.trial.iter().map(compile_trial).collect();
+    pack.trials = tf
+        .trial
+        .iter()
+        .map(compile_trial)
+        .collect::<Result<_, _>>()?;
     for s in &jf.stage {
         pack.stages.push(compile_stage(s)?);
     }

@@ -44,6 +44,44 @@ pub struct TrialDef {
     /// seconds, and he does not strike first at who beat him. 0: his creature's own
     /// `respawn_s`, and no such courtesy.
     pub rest_s: u16,
+    /// Of whom the trial is, by the creature's key (START.md 5, the Yard): every post of
+    /// that creature on `map` is this trial's fight, whatever the map calls its encounter.
+    /// Empty: the encounter's name says it alone.
+    pub creature: String,
+    /// The creature is a teacher: he fights one pupil at a time, in these rounds, each of
+    /// which asks for one thing; after each he goes down on a knee, and after the last he
+    /// yields, which clears the encounter. He strikes nobody first, and fights nobody who
+    /// has the stage before this one to pass. Empty: an ordinary fight.
+    pub rounds: Vec<Round>,
+    /// How many blows a teacher's round of striking asks for: landed on him, or his own
+    /// turned, whichever the body is made for. By their number and not by his health: of
+    /// eight bodies one deals six times what another does (START.md 5).
+    pub blows: u8,
+    /// Seconds a teacher stays on his knee between two rounds.
+    pub knee_s: u16,
+}
+
+/// The one thing a teacher's round asks for ([`TrialDef::rounds`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Round {
+    /// Land so many blows on him ([`TrialDef::blows`]).
+    Strike,
+    /// Turn one of his shown blows: block it, parry it, or be out of its shape.
+    Turn,
+    /// Use the body's own skill, on whatever it is for.
+    Skill,
+}
+
+impl Round {
+    pub fn from_name(name: &str) -> Option<Round> {
+        match name {
+            "strike" => Some(Round::Strike),
+            "turn" => Some(Round::Turn),
+            "skill" => Some(Round::Skill),
+            _ => None,
+        }
+    }
 }
 
 /// What a trial sees of one candidate (`gm_core::encounter::Ledger::standing`).
@@ -268,6 +306,10 @@ mod tests {
             own: 0,
             wash: false,
             rest_s: 0,
+            creature: String::new(),
+            rounds: Vec::new(),
+            blows: 0,
+            knee_s: 0,
         }
     }
 

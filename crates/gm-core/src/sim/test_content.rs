@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Lens, TrialDef};
+use crate::trial::{Lens, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Interrupt,
@@ -3665,7 +3665,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 active: r.ms_to_ticks(80),
                                 recovery: r.ms_to_ticks(500),
                             },
-                            damage: packet(1, Blunt, 100.0, 20),
+                            damage: packet(6, Blunt, 100.0, 20),
                             max_targets: 1,
                             cleave_falloff: 1.0,
                             parryable: true,
@@ -3936,6 +3936,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "warden".into(),
@@ -3977,6 +3978,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 2.0,
+            spares: 0.0,
         },
         // The town (2026-10-06): the dummy.
         CreatureDef {
@@ -4006,6 +4008,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "smith".into(),
@@ -4034,6 +4037,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: "smith".into(),
             wears: ["cuirass".into(), String::new(), "trousers".into()],
             might: 1.0,
+            spares: 0.0,
         },
         // The ladder's first step (SKILLS.md 5): the sparring master of the yard.
         CreatureDef {
@@ -4050,10 +4054,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 guard: None,
                 actives: vec![],
             },
-            health: 30,
-            stagger_threshold: 0,
-            sight: 220.0,
-            leash: 320.0,
+            health: 100,
+            stagger_threshold: 400,
+            sight: 0.0,
+            leash: 1200.0,
             boss: false,
             scale: 1.0,
             respawn_s: 5,
@@ -4063,6 +4067,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.3,
         },
         // The dungeon's steps (SKILLS.md 5).
         CreatureDef {
@@ -4092,6 +4097,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "cutthroat".into(),
@@ -4120,6 +4126,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "venomer".into(),
@@ -4148,6 +4155,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
     ];
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
@@ -4162,6 +4170,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
         own: 0,
         wash: false,
         rest_s: 0,
+        creature: String::new(),
+        rounds: Vec::new(),
+        blows: 0,
+        knee_s: 0,
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
     // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
@@ -4184,6 +4196,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
         // The Antechamber's lesson is the cleanse; the sparring master rests, beaten.
         wash: key == "antechamber",
         rest_s: if key == "yard" { 30 } else { 0 },
+        // The Yard's is a teacher, whatever his post is called, in three rounds.
+        creature: if key == "yard" { "yard_master" } else { "" }.into(),
+        rounds: match key {
+            "yard" => vec![Round::Strike, Round::Turn, Round::Skill],
+            _ => Vec::new(),
+        },
+        blows: if key == "yard" { 5 } else { 0 },
+        knee_s: if key == "yard" { 3 } else { 0 },
     };
     pack.trials = vec![
         trial(

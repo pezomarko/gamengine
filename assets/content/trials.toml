@@ -72,7 +72,13 @@ own = 10
 # the wash as well: something harmful washed or cleansed off the candidate while the fight is
 # on, or a wash at the shrine once it is won; being poisoned there and washing it off is a
 # part by itself. `rest_s` (the Yard): beaten, the sparring master stays down this many
-# seconds in place of his `respawn_s`, and does not strike first at who beat him.
+# seconds in place of his `respawn_s`.
+# `creature`, `rounds`, `blows`, `knee_s` (2026-12-25, the Yard: START.md 5, "The Sparring
+# Master teaches"): the trial is every post of that creature on the map, whatever the map calls
+# its encounter; he fights one pupil at a time in these rounds, each of which asks for one thing
+# (`strike`: `blows` blows landed on him, or his own turned; `turn`: block, parry or leave one
+# of his shown blows; `skill`: use the body's own skill), goes down on a knee for `knee_s`
+# seconds between two, and yields after the last.
 # A role trial asks for its lens instead and has none. An
 # encounter posted more than once (`yard#2`, `yard#3`: three masters, so that newcomers do
 # not queue) counts for the trial of the name before the `#`.
@@ -81,8 +87,12 @@ key = "yard"
 name = "The sparring master"
 map = "town"
 encounter = "yard"
+creature = "yard_master"
 own = 10
 rest_s = 30
+rounds = ["strike", "turn", "skill"]
+knee_s = 3
+blows = 5
 
 [[trial]]
 key = "gate"

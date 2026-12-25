@@ -1717,7 +1717,8 @@ exclude_actor = true
 
 # ---------- the ladder (SKILLS.md 5) ----------
 
-# The sparring master's swing: slow, telegraphed, parryable, a point.
+# The sparring master's swing: slow, telegraphed, parryable; it is felt, and it never kills
+# (creatures.toml `spares`).
 [[ability]]
 key = "drill"
 name = "Drill"
@@ -1729,7 +1730,7 @@ move_scale = 0.5
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 76, arc = 90, half_height = 40, windup_ms = 700, active_ms = 80, recovery_ms = 500, damage = { amount = 1, type = "blunt", knockback = 100, stagger = 20 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 30 }
+melee_arc = { reach = 76, arc = 90, half_height = 40, windup_ms = 700, active_ms = 80, recovery_ms = 500, damage = { amount = 6, type = "blunt", knockback = 100, stagger = 20 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 30 }
 
 # The venomer's thorn: a bleed three deep, which the shrine at the stair's foot washes off.
 [[ability]]

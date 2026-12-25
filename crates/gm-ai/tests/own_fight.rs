@@ -1,14 +1,14 @@
 //! The fight is the player's (START.md 5, COMPANIONS.md 9.2; the owner's review of
 //! 2026-12-24): a lent squad lets its commander open the fight of a stage he has not passed;
-//! the Antechamber's lesson is the wash; a sparring master who is beaten rests, and does not
-//! strike first at who beat him. On open ground, with the content's creatures and trials.
+//! the Antechamber's lesson is the wash. On open ground, with the content's creatures and
+//! trials. (The Yard's master: `yard.rs`.)
 
 mod common;
 
 use common::content;
 use glam::Vec3;
 use gm_ai::Doing;
-use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
+use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent};
 use gm_core::build::Sheet;
 use gm_core::collide::BoxWorld;
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent, buttons};
@@ -329,73 +329,4 @@ fn a_debt_ends_with_the_pass_or_the_leaving() {
     s.fell(s.me);
     assert!(!s.owes());
     assert_eq!(s.verdicts(), [("antechamber", Ok(()))]);
-}
-
-/// The Yard (the owner's review build: beaten, the master stood again after five seconds
-/// and struck the winner while he read).
-#[test]
-fn a_beaten_master_rests_and_does_not_strike_first_at_who_beat_him() {
-    let mut s = Scene::new("town", "yard_master", "yard#2", &["arrival"], false);
-    s.put(s.me, POST - Vec3::X * 120.0);
-    s.event(hit(s.me, s.foe, 29));
-    s.fell(s.me);
-    assert_eq!(s.verdicts(), [("yard", Ok(()))]);
-    assert_eq!(s.director.returns_in(&s.zone, "yard#2"), Some(30));
-    s.run(29_000, 0);
-    let up = |s: &Scene| s.zone.player(s.foe).is_some_and(|p| p.alive);
-    assert!(!up(&s), "he rests");
-    s.told.clear();
-    s.run(2_000, 0);
-    assert!(up(&s), "and is up again");
-    let rested =
-        |e: &DirectorEvent| matches!(e, DirectorEvent::Rested { tell, .. } if tell.contains(&s.me));
-    assert!(s.told.iter().any(rested), "{:?}", s.told);
-    // The winner stands in his face for twenty seconds.
-    s.put(s.me, POST - Vec3::X * 60.0);
-    s.hits.clear();
-    s.run(20_000, 0);
-    assert!(s.hits.is_empty(), "he struck first: {:?}", s.hits);
-    // Struck, he fights as ever.
-    s.event(hit(s.me, s.foe, 1));
-    s.run(5_000, 0);
-    assert!(s.struck(s.foe, s.me));
-    // Somebody who has not beaten him he goes for at sight, as before.
-    let mut s = Scene::new("town", "yard_master", "yard#2", &["arrival"], false);
-    s.put(s.me, POST - Vec3::X * 60.0);
-    s.run(5_000, 0);
-    assert!(s.struck(s.foe, s.me));
-}
-
-/// One who did not pass has not beaten him: up again after his creature's own time.
-#[test]
-fn a_master_felled_for_somebody_else_is_back_soon() {
-    let mut s = Scene::new("town", "yard_master", "yard", &["arrival"], true);
-    s.event(hit(s.mate, s.foe, 29));
-    s.fell(s.mate);
-    assert!(matches!(
-        s.verdicts()[..],
-        [("yard", Err(Failure::OwnShare { have: 0, .. }))]
-    ));
-    assert_eq!(s.director.returns_in(&s.zone, "yard"), Some(5));
-    let cleared = |e: &DirectorEvent| {
-        matches!(
-            e,
-            DirectorEvent::Encounter {
-                state: EncounterState::Cleared { .. },
-                ..
-            }
-        )
-    };
-    assert!(s.told.iter().any(cleared));
-    // Nor has one whose fight proves nothing, because somebody practised in it (3.3): the
-    // master is back at once for the next try, and goes for him at sight.
-    let mut s = Scene::new("town", "yard_master", "yard", &["arrival"], false);
-    s.director.spoil("yard");
-    s.event(hit(s.me, s.foe, 29));
-    s.fell(s.me);
-    assert_eq!(s.director.returns_in(&s.zone, "yard"), Some(5));
-    s.run(6_000, 0);
-    s.put(s.me, POST - Vec3::X * 60.0);
-    s.run(5_000, 0);
-    assert!(s.struck(s.foe, s.me));
 }

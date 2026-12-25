@@ -8,6 +8,7 @@
 
 pub mod aim;
 mod mover;
+mod spar;
 pub mod test_content;
 mod zone;
 
@@ -21,6 +22,7 @@ pub use mover::{
     duck_curve, item_refusal, kit_use_ticks, melee_hit_point, move_share, sees, step_mover,
     view_dir, yaw_toward,
 };
+pub use spar::Sparring;
 pub use zone::{
     Area, DOT_INTERVAL_TICKS, Driver, HEAD_BAND, History, HitKind, INSTANT_AREA_ECHO_MS,
     MAX_CLAIMED_VIEW_LAG, MAX_ENTITY_ID, Player, Projectile, Shot, Spawn, Swing, Zone, ZoneEvent,
