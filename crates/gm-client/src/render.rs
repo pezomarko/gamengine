@@ -13,6 +13,104 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const FOV_Y_DEG: f32 = 75.0;
 pub(crate) const NEAR: f32 = 4.0;
 const FAR: f32 = 8192.0;
+
+/// Which way the depth runs and where the far plane stands: the world's own (WORLD.md 8,
+/// LOOK.md 14.8). A map is what it was: near at 0, far at 1, 8,192 units off. Land is
+/// drawn with the range reversed, near at 1 and far at 0, where a 32-bit float keeps two
+/// faces a hand apart at 5 km, and with a far plane of its own (`land::FAR` on a GPU).
+/// Every pipeline that writes or tests the depth of a frame asks this, and so do the
+/// clears and the projection: one renderer, one way. A browser build holds maps only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Depth {
+    #[default]
+    Map,
+    #[cfg(not(target_arch = "wasm32"))]
+    Land,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static LAND_FAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+impl Depth {
+    /// The depth of the world this client draws: land's once `--land` opened one.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn of_world() -> Depth {
+        if LAND_FAR.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            Depth::Map
+        } else {
+            Depth::Land
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub const fn of_world() -> Depth {
+        Depth::Map
+    }
+
+    /// The world is land from here on, drawn as far as `far` units: said before the
+    /// renderer is made, as `--air` is.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn land(far: f32) {
+        LAND_FAR.store(
+            far.max(NEAR * 2.0).to_bits(),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+
+    /// What passes the test in front of what is there.
+    pub const fn nearer(self) -> wgpu::CompareFunction {
+        match self {
+            Depth::Map => wgpu::CompareFunction::Less,
+            #[cfg(not(target_arch = "wasm32"))]
+            Depth::Land => wgpu::CompareFunction::Greater,
+        }
+    }
+
+    /// The same, and what lies at the very depth that is there (the effects on a floor).
+    pub const fn nearer_or_same(self) -> wgpu::CompareFunction {
+        match self {
+            Depth::Map => wgpu::CompareFunction::LessEqual,
+            #[cfg(not(target_arch = "wasm32"))]
+            Depth::Land => wgpu::CompareFunction::GreaterEqual,
+        }
+    }
+
+    /// The depth of a frame nothing is drawn on yet: the far plane's.
+    pub const fn clear(self) -> f32 {
+        match self {
+            Depth::Map => 1.0,
+            #[cfg(not(target_arch = "wasm32"))]
+            Depth::Land => 0.0,
+        }
+    }
+
+    /// How far the world is drawn, units.
+    pub fn far(self) -> f32 {
+        match self {
+            Depth::Map => FAR,
+            #[cfg(not(target_arch = "wasm32"))]
+            Depth::Land => f32::from_bits(LAND_FAR.load(std::sync::atomic::Ordering::Relaxed)),
+        }
+    }
+
+    /// The projection of a view `fov` radians high: a right-handed one into wgpu's clip
+    /// space, the depth 0 to 1 from near to far, or from far to near on land.
+    fn projection(self, fov: f32, aspect: f32) -> Mat4 {
+        match self {
+            Depth::Map => glam::camera::rh::proj::directx::perspective(fov, aspect, NEAR, FAR),
+            // The same matrix with its two planes changed over: the near one comes out at 1.
+            #[cfg(not(target_arch = "wasm32"))]
+            Depth::Land => reversed(fov, aspect, self.far()),
+        }
+    }
+}
+
+/// A projection whose depth runs from 1 at the near plane to 0 at `far`: the usual matrix
+/// with its two planes changed over.
+#[cfg(not(target_arch = "wasm32"))]
+fn reversed(fov: f32, aspect: f32, far: f32) -> Mat4 {
+    glam::camera::rh::proj::directx::perspective(fov, aspect, far, NEAR)
+}
 /// The world's textures' anisotropy on a GPU.
 const ANISOTROPY: u16 = 8;
 
@@ -450,7 +548,7 @@ pub fn view_proj_zoomed(eye: Vec3, yaw_deg: f32, pitch_deg: f32, aspect: f32, zo
     let (sp, cp) = pitch_deg.to_radians().sin_cos();
     let forward = Vec3::new(cp * cy, cp * sy, -sp);
     let fov = (FOV_Y_DEG / zoom.max(1.0)).to_radians();
-    let proj = glam::camera::rh::proj::directx::perspective(fov, aspect, NEAR, FAR);
+    let proj = Depth::of_world().projection(fov, aspect);
     proj * glam::camera::rh::view::look_to_mat4(eye, forward, Vec3::Z)
 }
 
@@ -596,6 +694,19 @@ struct WorldGpu {
     faces_drawn: usize,
 }
 
+/// A piece of a land on the GPU (WORLD.md 2.2 and 8): a small map drawn as a map is, by
+/// the map's own pipeline, in its own coordinates, under its own baked light, with a
+/// block of its own that places it on the land.
+#[cfg(not(target_arch = "wasm32"))]
+struct PieceGpu {
+    world: WorldGpu,
+    globals_buf: wgpu::Buffer,
+    globals_bg: wgpu::BindGroup,
+    place: crate::land::PiecePlace,
+    /// Whether this frame draws it.
+    seen: bool,
+}
+
 pub struct Renderer {
     pipeline: wgpu::RenderPipeline,
     entity_pipeline: wgpu::RenderPipeline,
@@ -631,6 +742,9 @@ pub struct Renderer {
     /// Text and bars over the frame; filled by the caller before `render`.
     pub hud: Hud,
     pub lightmap_scale: f32,
+    /// Which way the depth of this renderer's frames runs (WORLD.md 8): what its
+    /// pipelines were made for, and what its passes are cleared to.
+    depth: Depth,
     /// The air of the map being drawn (LOOK.md 14), set with the map.
     pub air: Air,
     /// The map's own air, and its rooms that have fog of their own (LOOK.md 14.7): what
@@ -642,6 +756,13 @@ pub struct Renderer {
     pub faces_drawn: usize,
     /// Draw calls of the last frame: the world, the boxes, one per character, the HUD.
     pub draw_calls: usize,
+    /// The land this renderer draws in place of a map's faces (WORLD.md 8), when the
+    /// world is one.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land: Option<crate::land::Drawn>,
+    /// The land's pieces, each a map of its own at its offset.
+    #[cfg(not(target_arch = "wasm32"))]
+    pieces: Vec<PieceGpu>,
 }
 
 fn make_depth(device: &wgpu::Device, size: (u32, u32)) -> wgpu::TextureView {
@@ -1161,6 +1282,8 @@ impl Renderer {
         size: (u32, u32),
     ) -> Renderer {
         let device = &gpu.device;
+        // Which way the depth of this renderer's frames runs: the world's (WORLD.md 8).
+        let depth = Depth::of_world();
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("world"),
             source: wgpu::ShaderSource::Wgsl(
@@ -1317,7 +1440,7 @@ impl Renderer {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
+                depth_compare: Some(depth.nearer()),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -1371,7 +1494,7 @@ impl Renderer {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
+                depth_compare: Some(depth.nearer()),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -1411,7 +1534,7 @@ impl Renderer {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                depth_compare: Some(depth.nearer_or_same()),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -1466,6 +1589,7 @@ impl Renderer {
         );
         crate::marks::mark("world_gpu");
         Renderer {
+            depth,
             air,
             map_air: air,
             rooms,
@@ -1499,6 +1623,10 @@ impl Renderer {
             hud,
             lightmap_scale: 2.0,
             draw_calls: 0,
+            #[cfg(not(target_arch = "wasm32"))]
+            land: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pieces: Vec::new(),
         }
     }
 
@@ -1536,6 +1664,88 @@ impl Renderer {
         }
     }
 
+    /// Draw `land` in place of a map's faces from here on: its meshes go on the GPU. The
+    /// renderer was made for a land's depth (`Depth::land`, said before it was made).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_land(
+        &mut self,
+        gpu: &Gpu,
+        color_format: wgpu::TextureFormat,
+        land: &mut crate::land::Land,
+        palette: &crate::world::Palette,
+        cell_pixels: Option<f32>,
+    ) {
+        let Some(mesh) = land.mesh.take() else { return };
+        let mut drawn =
+            crate::land::Drawn::new(gpu, color_format, mesh, land.airs.clone(), self.depth.far());
+        if let Some(pixels) = cell_pixels {
+            drawn.cell_pixels = pixels.max(0.5);
+        }
+        self.land = Some(drawn);
+        // The pieces: each its map's mesh and lightmap, and a block that says where it
+        // stands (the map's pipeline reads the block every pass shares).
+        let globals_layout = self.pipeline.get_bind_group_layout(0);
+        self.pieces = land
+            .piece_meshes(palette)
+            .into_iter()
+            .map(|(place, mesh)| {
+                let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("piece globals"),
+                    size: std::mem::size_of::<Globals>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("piece globals"),
+                    layout: &globals_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: globals_buf.as_entire_binding(),
+                    }],
+                });
+                PieceGpu {
+                    world: world_gpu(
+                        gpu,
+                        &self.textures_layout,
+                        &self.diffuse_sampler,
+                        &self.lightmap_sampler,
+                        &mesh,
+                    ),
+                    globals_buf,
+                    globals_bg,
+                    place,
+                    seen: false,
+                }
+            })
+            .collect();
+    }
+
+    /// What this frame draws of the land's pieces: each whose bounds are in view, with
+    /// its block (the view of its own coordinates, the land's fog at its distance).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_pieces(&mut self, gpu: &Gpu, view_proj: Mat4) {
+        let Some(land) = &mut self.land else { return };
+        for piece in &mut self.pieces {
+            piece.seen = false;
+            let Some((own, density)) = land.piece_view(view_proj, &piece.place, &self.air) else {
+                continue;
+            };
+            piece.seen = piece.world.index_count > 0;
+            let air = Air {
+                fog_density: density,
+                ..self.air
+            };
+            let globals = Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            gpu.queue
+                .write_buffer(&piece.globals_buf, 0, bytemuck::bytes_of(&globals));
+            if piece.seen {
+                land.seen.pieces += 1;
+                land.seen.triangles += piece.world.index_count / 3;
+                land.seen.draws += 1;
+            }
+        }
+    }
+
     pub fn set_world(&mut self, gpu: &Gpu, world: &WorldMesh) {
         self.air = Air::of(&world.air);
         self.map_air = self.air;
@@ -1555,6 +1765,13 @@ impl Renderer {
     /// second, so that a doorway is walked through and not switched at. `dt` of infinity
     /// is there at once (a still picture).
     pub fn air_at(&mut self, eye: Vec3, dt: f32) {
+        // On land the air is the eye's zone's, blended across a zone's line (WORLD.md 2.4).
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &self.land {
+            self.air = land.air_at(eye);
+            self.map_air = self.air;
+            return;
+        }
         let (density, color) = fog_at_eye(&self.map_air, &self.rooms, eye);
         let k = 1.0 - (-dt.max(0.0) / ROOM_AIR_SECONDS).exp();
         self.air.fog_density += (density - self.air.fog_density) * k;
@@ -1698,12 +1915,22 @@ impl Renderer {
         self.characters
             .prepare_with_dolls(gpu, characters, doll.map_or(&[][..], |d| d.2));
         self.hud.prepare(gpu);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &mut self.land {
+            land.prepare(gpu, view_proj, &self.air, self.depth_size.1);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.prepare_pieces(gpu, view_proj);
         self.draw_calls = (self.world.index_count > 0) as usize
             + self.scenery.drawn.draws
             + (self.fx_drawn > 0) as usize
             + !self.entity_vertices.is_empty() as usize
             + self.characters.drawn
             + !self.hud.is_empty() as usize;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &self.land {
+            self.draw_calls += land.seen.draws as usize;
+        }
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1724,7 +1951,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(self.depth.clear()),
                         store: wgpu::StoreOp::Discard,
                     }),
                     stencil_ops: None,
@@ -1741,6 +1968,22 @@ impl Renderer {
                 pass.set_index_buffer(self.world.index_buf.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..self.world.index_count, 0, 0..1);
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(land) = &self.land {
+                land.draw(&mut pass);
+                // The pieces, as a map is drawn: each by its own block and textures.
+                for piece in self.pieces.iter().filter(|p| p.seen) {
+                    pass.set_pipeline(&self.pipeline);
+                    pass.set_bind_group(0, &piece.globals_bg, &[]);
+                    pass.set_bind_group(1, &piece.world.textures_bg, &[]);
+                    pass.set_vertex_buffer(0, piece.world.vertex_buf.slice(..));
+                    pass.set_index_buffer(
+                        piece.world.index_buf.slice(..),
+                        wgpu::IndexFormat::Uint32,
+                    );
+                    pass.draw_indexed(0..piece.world.index_count, 0, 0..1);
+                }
+            }
             self.scenery.draw(&mut pass, &self.globals_bg);
             self.characters.draw(&mut pass, &self.globals_bg);
             if !self.entity_vertices.is_empty() {
@@ -1748,6 +1991,11 @@ impl Renderer {
                 pass.set_bind_group(0, &self.globals_bg, &[]);
                 pass.set_vertex_buffer(0, self.entity_buf.slice(..));
                 pass.draw(0..self.entity_vertices.len() as u32, 0..1);
+            }
+            // The land's sky, behind everything solid and before what is seen through.
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(land) = &self.land {
+                land.draw_sky(&mut pass);
             }
             if self.fx_drawn > 0 {
                 pass.set_pipeline(&self.fx_pipeline);
@@ -1778,7 +2026,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(self.depth.clear()),
                         store: wgpu::StoreOp::Discard,
                     }),
                     stencil_ops: None,
@@ -1821,7 +2069,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(self.depth.clear()),
                         store: wgpu::StoreOp::Discard,
                     }),
                     stencil_ops: None,
@@ -1865,6 +2113,58 @@ mod tests {
         // A projection with no eye (the paperdoll's may be flat) gives the origin, not NaN.
         let flat = glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 9.0);
         assert_eq!(eye_of(flat), Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_maps_depth_is_what_it_was_and_lands_runs_the_other_way() {
+        let map = Depth::Map;
+        assert_eq!(
+            (map.nearer(), map.nearer_or_same(), map.clear(), map.far()),
+            (
+                wgpu::CompareFunction::Less,
+                wgpu::CompareFunction::LessEqual,
+                1.0,
+                8192.0
+            )
+        );
+        let land = Depth::Land;
+        assert_eq!(
+            (land.nearer(), land.nearer_or_same(), land.clear()),
+            (
+                wgpu::CompareFunction::Greater,
+                wgpu::CompareFunction::GreaterEqual,
+                0.0
+            )
+        );
+        // The map's projection is the one it always had.
+        let fov = FOV_Y_DEG.to_radians();
+        assert_eq!(
+            map.projection(fov, 16.0 / 9.0),
+            glam::camera::rh::proj::directx::perspective(fov, 16.0 / 9.0, 4.0, 8192.0)
+        );
+        // Land's: 1 at the near plane, 0 at the far one, and two faces a unit apart 4 km
+        // off are still two depths (a map's range holds them 250 units apart there).
+        let far = 160_000.0;
+        let p = reversed(fov, 16.0 / 9.0, far);
+        let depth = |d: f32| {
+            let c = p * glam::Vec4::new(0.0, 0.0, -d, 1.0);
+            c.z / c.w
+        };
+        assert!((depth(NEAR) - 1.0).abs() < 1e-6 && depth(far).abs() < 1e-9);
+        for d in [3_200.0f32, 32_000.0, 128_000.0, 159_000.0] {
+            assert!(
+                depth(d) > depth(d + 1.0),
+                "{d}: {} {}",
+                depth(d),
+                depth(d + 1.0)
+            );
+            assert!(depth(d) > 0.0 && depth(d) < 1.0);
+        }
+        // The eye is found in a land's matrix as it is in a map's.
+        let eye = Vec3::new(-2208.0, 82880.0, 3904.0);
+        let (sy, cy) = 271.5f32.to_radians().sin_cos();
+        let vp = p * glam::camera::rh::view::look_to_mat4(eye, Vec3::new(cy, sy, 0.0), Vec3::Z);
+        assert!((eye_of(vp) - eye).length() < 4.0, "{}", eye_of(vp));
     }
 
     #[test]

@@ -75,20 +75,20 @@ pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
 pub(crate) fn read_tracks(
     scene: &mut Scene,
     tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-    render_tick: f32,
+    render_tick: u32,
     hits_world: &dyn Fn(Vec3, Vec3) -> bool,
 ) -> [u32; 3] {
     use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
     use gm_net::snapshot::{SpawnInfo, flags};
     let mut saw = [0; 3];
     for (&id, track) in tracks {
-        if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
+        if track.removed_at.is_some_and(|at| render_tick >= at) {
             // (Idempotent: an entity already let go of is not known.)
             scene.removed(id, hits_world);
             continue;
         }
         for &(tick, ref e) in &track.samples {
-            if tick as f32 > render_tick {
+            if tick > render_tick {
                 break;
             }
             let (kind, owner, harmful, shot, def, radius) = match e.spawn {
@@ -368,7 +368,7 @@ impl Sound {
     pub fn feed(
         &mut self,
         tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-        render_tick: f32,
+        render_tick: u32,
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
         let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);

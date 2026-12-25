@@ -79,7 +79,7 @@ the count. Names fit the table's 16.
 | `hot_chain` | Hot Chain | A thrown chain: pulls one target to the thrower and leaves Burning. |
 | `night_weight` | Night Weight | Sits on one target: Knocked Down and drained until another strikes the sitter. |
 | `fever` | Fever | A sickness that lingers and passes to who stands close: Weakened, slowly hurt, until purified. |
-| `murk` | Murk | A cloud of ink or mud: those inside see no farther than arm's reach. |
+| `murk` | Murk | A cloud of ink, mud or flour: those inside see no farther than arm's reach. |
 | `sea_fire` | Sea Fire | Fire that burns on water: a pool of Burning that spreads over wet ground. |
 | `unsaying` | Unsaying | A held chant: takes one learned ability from a target for a while. Can be interrupted. |
 | `trample` | Trample | A run down a marked lane: knocks down all in it. |
@@ -382,7 +382,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Kam
 `kam` · *kam* · the Horde, rank IV · caster · electric · 350
-- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a great storm, three on the summit of the Brow, turning the lightning on the Old Oak.
+- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a storm of their own drumming, three on the summit of the Brow, turning the lightning on the Old Oak.
 - **Fights.** `spark`, `thunderbolt`, `mend`, `haste`.
 - **Answer.** He heals his own: break the mending or kill him first. When he sits and sings he has left his body, and the body cannot step aside.
 - **Line.** "The host's spirit-man. Heals his own and calls thunder on you."
@@ -482,7 +482,7 @@ ground, a light, a stake of hawthorn, a furrow.
 `restless` · *nemirnik* · Nav, rank II · striker · ground · 140
 - **Post.** The graveyards on the Vale road, by night; thickest in the Twelve Days. Each walks home and stands at its own door. On the Street of Tombs at Mirine, one gets up when its stone is moved.
 - **Fights.** `fists`, `overhead`, `rise_again` (unless Burning when it falls).
-- **Answer.** It fights only what stands between it and its door. Burn it as it falls.
+- **Answer.** It fights only what stands between it and its door. Burn it as it falls. On the night the dead are fed it is not burnt: fed at its own table, it goes back by itself (QUESTS.md, YR-6).
 - **Line.** "A dead neighbour walking home. It hits whoever stands in its way."
 - **Tip.** "Burn it as it falls or it stands again. Fire is the whole answer."
 - **Lore.** Buried properly, by people who loved them, and up again anyway. That is the curse at its plainest. The households of Mlini know each one by its walk, and do not open. It does not knock. The one who knocks is something else.
@@ -1470,7 +1470,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 
 ### Rime
 `rime_elemental` · *inje* · the Elements, rank II · caster · water · 130
-- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow.
+- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow. On the day the White Lady is drowned they walk beside the straw woman to the river (QUESTS.md, YR-2).
 - **Fights.** `water_blow`, `ice_shard`, `chill_wave`.
 - **Answer.** Count its breaths: the third freezes you. Step out before it, and bring fire.
 - **Line.** "Frost in the shape of something walking. Three of its breaths and you are ice."

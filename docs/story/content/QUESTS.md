@@ -2,11 +2,13 @@
 
 What there is to do, in chains, by land: each land's stone, each Hand's hunt, each land's
 own troubles, what the elder peoples decide, and what the Mudflood left. Then act III at
-the Five Churches and act IV to Gvozd. `../CAMPAIGN.md` is the frame; BESTIARY.md, BOSSES.md
+the Five Churches, act IV to Gvozd, and the year's six feasts. `../CAMPAIGN.md` is the frame; BESTIARY.md, BOSSES.md
 and PEOPLE.md have the creatures, the fights and the people these quests name.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built. The game has no quest table
-yet; the fields below are what one would need.
+yet; the fields below are what one would need. Second round (2026-12-25): seven quests for
+what had none, the eight bodies' lines taken to four steps, the year's feasts as a ring, and
+the knots that GRAPH.md found, untied. GRAPH.md is the whole of it as tables.
 
 ## How to read an entry
 
@@ -31,6 +33,11 @@ yet; the fields below are what one would need.
 - **Choices are kept.** Where a quest asks for a choice, both ways finish it, and the books
   say which. People later speak to the character accordingly. None is marked as the right
   one.
+- **Needs.** Where a step needs another, its Steps say so in their first sentences: After,
+  With, Needs. GRAPH.md lists every one, with what each step opens.
+- **Stones and lands.** The last step of a stone's line also opens whatever lands the
+  character's count of stones now opens (`../LAND.md` 1), whichever stone it was. Its Next
+  names the usual ones; GRAPH.md 2 has the rule.
 - **Strings.** Everything in straight double quotes has passed the words table's rules.
 
 ## 1. Pomer
@@ -58,19 +65,19 @@ yet; the fields below are what one would need.
 ### PM-C4 · Seven at a door
 *hear* · Milogost the cupbearer, the king's hall · objective "Learn who went in with the traitor in 1089"
 - **Steps.** Hear the cupbearer out: seven men went in at a church door, and he can describe six. Put each description to the chamberlain Tjesimir. He knows, and gives one name: Stanimir of the Lasnicici, who kept the kingdom's seal.
-- **Teaches.** Who the Five Hands are, and that two more went in: the Voice and the Warden. **Proves.** The hunt for the Seal (QV-H1). **Reward.** The next step. **Next.** PM-C5.
+- **Teaches.** Who the Five Hands are, and that two more went in: the Voice and the Warden. **Proves.** The hunt for the Seal (QV-H1). **Reward.** The next step. **Next.** QV-H1, PM-C5.
 - **Said.** "Seven went in. I was outside with the wine. I can tell you six of them." · "One name. Do something sensible with it and you may have another."
 
 ### PM-C5 · One name at a time
 *choose* · Tjesimir the chamberlain, the king's chamber · objective "Bring a proof to the chamberlain and hear the next name"
-- **Steps.** Five times: bring what was won from a Hand. He names the next, and the kindred it shames. Each time, decide whether that kindred's head is told before the hall is. The Lasnicici's child, the Polecici's zupan, the bailiff of the Kukari, the Kacici's head, the Lapcani's.
-- **Teaches.** That a traitor has brothers. **Proves.** Five hunts, in any order after the first. What each head was told is on the books. **Reward.** The next name. **Next.** SM-H1, MI-H1, US-H1, PO-H1.
+- **Steps.** Five times: bring what was won from a Hand. Each proof buys the next name on his list, and the kindred it shames: the Seal's buys the Ford, then the Pen, the Purse, the Witness. The fifth buys no name. He sends its bearer to the Tugomirici, who keep the Watch. Each time, decide whether that kindred's head is told before the hall is. The Lasnicici's child, the Polecici's zupan, the bailiff of the Kukari, the Kacici's head, the Lapcani's.
+- **Teaches.** That a traitor has brothers. **Proves.** Five hunts, in his order. The Ford's and the Pen's can be begun from their own lands before he names them (SM-S1, QV-S5). The Purse's and the Witness's wait for the name. What each head was told is on the books. **Reward.** The next name. **Next.** SM-H1, MI-H1, US-H1, PO-H1, FC-W1.
 - **Said.** "I will give you one. Come back when you have done something sensible with it." · "That is five. Go to the Watch. I have nothing left under the pillow."
 
 ### PM-C6 · The door-keeper's tally
 *choose* · Gostimir the door-keeper, the hall door · objective "Decide what becomes of the door-keeper's tally"
 - **Steps.** He has notched every visit a kindred head paid to the foreign king's envoy. He will not decide alone. Show it to the king, give it to the ban, or burn it.
-- **Teaches.** That a true thing can be told too early. **Proves.** A choice. At Gvozd the king's line is drawn up by it: who is trusted with a flank. **Reward.** None. **Next.** None.
+- **Teaches.** That a true thing can be told too early. **Proves.** A choice. At Gvozd the king's line is drawn up by it: who is trusted with a flank. **Reward.** None. **Next.** GV-R2.
 - **Said.** "Three callers after dark. Two were ours. I cut a notch each time. Now what?" · "Good. It is off my door. I will sleep, or I will not."
 
 ### PM-C7 · Two pages
@@ -124,7 +131,7 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 ### PM-L1 · The first letter
 *read* · Drziha the Writer, the Bell Tower · objective "Learn the people's letters at the first stone"
 - **Steps.** Read the first stone's line with him, letter by letter. Then find the same line where it is cut twice more in Pomer: on the well-head and on the altar step.
-- **Teaches.** The people's letters. He gives one more letter for each proof. **Proves.** A reader of the people's letters: a Kept's page can be read, and the Widows' Book. **Reward.** The letters. **Next.** PM-L2.
+- **Teaches.** The people's letters. He gives one more letter for each proof. **Proves.** A reader of the people's letters: a Kept's page can be read, and the Widows' Book. **Reward.** The letters. **Next.** PM-L2, PM-L6.
 - **Said.** "Az. That is the first, and it means I. Say it as if you meant to keep it." · "You read slowly. Good. It was cut slowly."
 
 ### PM-L2 · The branded priest
@@ -229,7 +236,27 @@ Six lines are here. The other kindreds' lines are in their lands (the table at t
 
 ### The eight bodies
 
-Each body has its own short line. The first step is in Pomer. The second opens with a land.
+Each body has its own line of four steps, and each step is for that body alone. The first
+two of each were written in the first round. The third and fourth (PM-B17 to PM-B32) were
+added in the second, and keep their own numbers so that nothing written earlier has to
+change. The table gives each line in order. A step opens when its land does.
+
+| Body | First | Second | Third | Fourth |
+|---|---|---|---|---|
+| Soldier | PM-B1, the wall of Pomer | PM-B2, the Queen's Vale | PM-B17, the Saltmarsh | PM-B18, Gvozd |
+| Veteran | PM-B3, the hall | PM-B4, Mirine | PM-B19, the Ponor and the hall | PM-B20, the Five Churches |
+| Brute | PM-B5, the Undercroft | PM-B6, the Quarry Hills | PM-B21, the Unsworn Shore | PM-B22, after Gvozd |
+| Huntress | PM-B7, the Queen's Vale | PM-B8, the Vale and the ridge | PM-B23, Perun's Brow | PM-B24, Gvozd |
+| Sorceress | PM-B9, Pomer | PM-B10, Pomer and the Vale | PM-B25, the Ponor | PM-B26, the Five Churches |
+| Elder | PM-B11, the Saltmarsh | PM-B27, the Ponor | PM-B12, the Five Churches | PM-B28, before Gvozd |
+| Whelp | PM-B13, the wall of Pomer | PM-B14, the King's Road | PM-B29, Perun's Brow | PM-B30, Gvozd |
+| Thief | PM-B15, Pomer | PM-B16, the Unsworn Shore | PM-B31, the Unsworn Shore | PM-B32, Gvozd |
+
+What each line is about, in a sentence. The Soldier: who stands next to whom. The Veteran:
+owning 1089, with his face bare. The Brute: strength from work, and what the old builders'
+work was. The Huntress: one answer, kept. The Sorceress: a name not given, until its owner
+gives it. The Elder: a book made whole and handed on. The Whelp: a spear nobody is to cut
+down. The Thief: the day something is done for nothing.
 
 ### PM-B1 · Soldier: the dusk watch
 *hold* · Hranimir the satnik, the wall · objective "Stand the dusk watch on the wall"
@@ -240,8 +267,20 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B2 · Soldier: the man on your left
 *find, choose* · Hranimir the satnik, the Yard · objective "Find the man who should stand on your left"
 - **Steps.** In the line each man covers the next. Yours has gone to the Robbers' Wood. Find him at Ratimir's fire. Bring him back to the line, or leave him and stand uncovered.
-- **Teaches.** A line is who stands next to whom. **Proves.** A choice, seen at the muster. **Reward.** None. **Next.** GV-R2.
+- **Teaches.** A line is who stands next to whom. **Proves.** A choice, seen at the muster. **Reward.** None. **Next.** PM-B17, GV-R2.
 - **Said.** "There is a gap on your left. It has a name. Go and ask it why." · "He is back. He will not thank you until the day he has to."
+
+### PM-B17 · Soldier: a file of ten
+*hold* · Hranimir the satnik, the Yard · objective "Hold the Stake Road with nine men of the levy"
+- **Steps.** In the Saltmarsh. The zupan's levy keeps the Stake Road for the salt carts, and nine of them have never stood in a line. Stand as the tenth, at the right end. Dog-heads come up the road at low water with slavers behind them, to take people, not to kill them. They all go for whoever bleeds. Your shield covers the man on your left, and his covers the next: when he bleeds, he is the one they want. Step out to strike and the line opens there. Hold until the carts are through.
+- **Teaches.** The shield wall, with others: a raised shield takes the blow meant for the man on its left. A line keeps its own. **Proves.** Has led a file. Nine men of the Saltmarsh stand where this character stands at the muster (GV-R2). **Reward.** None. Nine men who know the name. **Next.** PM-B18.
+- **Said.** "Nine of the levy, and none of them has stood. You are the tenth. Make it a line." · "Nine went out and nine came back. You did not step out once. I asked."
+
+### PM-B18 · Soldier: the third charge
+*hold* · Hranimir the satnik, the slope at Gvozd · objective "Keep your shield over the man on your left to the end"
+- **Steps.** At Gvozd (GV-R4). The man on the left is the one brought back from the Wood, if he was (PM-B2). If he was left there, a boy of the levy stands in the gap with a borrowed shield. Three charges come up the lanes. In each, one blow that would end him is marked: take it on the shield. The king falls at the third, as he does. The line is not asked to save the king. It is asked to come down as a line.
+- **Teaches.** What a line is for when the day is lost: the next man. **Proves.** The man on the left came down the mountain alive. He is in the Yard afterwards, on the left. **Reward.** The king's bread, the last loaf of it, broken in two. **Next.** GV-R5.
+- **Said.** "I cannot hold the mountain. Nor can you. Hold the man beside you. That can be done." · "He is alive, and he is cursing. That is your doing. Sit down by him."
 
 ### PM-B3 · Veteran: before he is asked
 *choose* · Ivan the notary, the hall · objective "Tell the notary what you did at the Five Churches"
@@ -252,20 +291,44 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B4 · Veteran: a face he knows
 *find* · Godeslav the Ironclad, the Dungeon's door · objective "Name the man behind the gilded mask in Mirine"
 - **Steps.** A gilded captain on Mirine's High Street walks like a man the Veteran served beside. Watch him from the arches. Say his name to him before the fight.
-- **Teaches.** The Faithless were neighbours. A name said to one makes him falter for a breath. **Proves.** One of the Faithless named. **Reward.** None. **Next.** None.
+- **Teaches.** The Faithless were neighbours. A name said to one makes him falter for a breath. **Proves.** One of the Faithless named. **Reward.** None. **Next.** PM-B19.
 - **Said.** "I know that walk. So will you. Do not ask me to say the name first." · "He stopped when you said it. A breath. That was the man."
+
+### PM-B19 · Veteran: one who was there
+*hear, choose* · Ivan the notary, the hall · objective "Witness to the notary what you saw of the crown"
+- **Steps.** After the Witness is put down (PO-H4). He asked for one thing to be said of him, and anybody can repeat it. Only one who was on the field can say whether it was so. The Veteran was ten paces off: the crown fell in the mud by the stone, and Vitomisl picked it up, wiped it on his sleeve and ran. Witness it to the notary. Say only what was seen. Add the reason the man gives for it. Or refuse to witness for a traitor's man.
+- **Teaches.** A witness says what he saw, and says it of an enemy too. The account holds what the traitor's men did, and what they say for themselves. **Proves.** A choice, written down: the last page of the account of 1089. The head of the Lapcani reads it, whichever it is. **Reward.** None. **Next.** PM-B20.
+- **Said.** "He says he saved it from the mud. You were ten paces off. What did you see?" · "Written as you gave it. Seen, not heard. That is worth a page to me."
+
+### PM-B20 · Veteran: the same ground
+*hold* · Tugomir, the Watch · objective "Stand at dusk on the mark where you stood in 1089"
+- **Steps.** At the Five Churches, when the five doors are open (FC-D5). From the notary's account the Watch has pegged the Mound: one peg for each man who stood at the assembly. A strip of black cloth on a peg means a hood since. Find your own. Stand on it at dusk, facing the stone, a bowshot off. He begins the curse, and he knows you: he says what you did (PM-B3). Hold the guard through one wave, alone, and say the fifth line back to him.
+- **Teaches.** The stone's lesson before the stone: a word said under a guard. The people own the killing, each in his own measure. **Proves.** Has stood on his own mark. At Tuga's stone this character may speak first of the twelve (FC-R3). **Reward.** None. **Next.** FC-R3.
+- **Said.** "One peg for each man who stood there. A black rag means a hood since. Find yours." · "He named what you did, and you answered him. I heard it from here. It carried."
 
 ### PM-B5 · Brute: strong from work
 *carry* · Kremen the dwarf, the lowest stair · objective "Carry a fallen block up from the low course"
 - **Steps.** The gang needs a block brought up that two dwarves cannot shift. Carry it up the stair. Put it down once, at the turn, and look at it: the tool marks are a hand apart.
-- **Teaches.** Carrying slows and cannot guard. **Proves.** The dwarves' good opinion. Opens the Footing's line early. **Reward.** Standing: the Stonefolk. **Next.** PM-F1.
+- **Teaches.** Carrying slows and cannot guard. **Proves.** The dwarves' good opinion. Opens the Footing's line early. **Reward.** Standing: the Stonefolk. **Next.** PM-B6, PM-F1.
 - **Said.** "You. The big one. That block. Up the stair. We will watch." · "Hm. Wide chisel, that. Wider than ours. Put it over there."
 
 ### PM-B6 · Brute: tall family
 *fight* · Stanislav, the highland farm above the quarry · objective "Wrestle a son of the tall family to three falls"
 - **Steps.** In the Quarry Hills. The tall family call a strong highlander cousin, and test it. Wrestle the fourth son, with fists and a brace, to three falls. Lose well and they like it better.
-- **Teaches.** Bracing against a heavier body. **Proves.** Kin at the tall family's hearth. **Reward.** Standing: kin, one farm. **Next.** QH-T7.
+- **Teaches.** Bracing against a heavier body. **Proves.** Kin at the tall family's hearth. **Reward.** Standing: kin, one farm. **Next.** PM-B21, QH-T7.
 - **Said.** "My grandfather was a head taller than your door. Let us see what yours was." · "Down twice, up three times. You are one of ours, or near enough."
+
+### PM-B21 · Brute: the other end
+*carry* · the Reef-keeper, the Giant's Causeway · objective "Lift the other end of the Reef-keeper's stone"
+- **Steps.** On the Unsworn Shore. One stone of the Causeway is out that even he cannot set alone: it wants four hands, and his kin are far away. Take the low end. He lifts when you lift. Match his step, which is three of yours, or be dragged. Sea serpents come to look, and neither carrier can guard: the squad keeps them off. Set it on his word.
+- **Teaches.** Two carry what one cannot, if they keep step. Whoever carries does not guard: somebody else must. **Proves.** A div calls this character cousin, as the tall family did. The Causeway's toll is paid for good (US-F1). **Reward.** None. He laughs at the size of you, kindly. **Next.** PM-B22.
+- **Said.** "This one wants four hands. I have two. You have small ones. They will do." · "Set. You kept step, cousin. Men mostly stop when the water is at the chin."
+
+### PM-B22 · Brute: the king's stone
+*carry* · Kosmat the master cutter, Klesari · objective "Carry the king's gravestone up the mountain"
+- **Steps.** After Gvozd (GV-R6). The cutters of Klesari have cut a stone for the grave, with the Knot on it and no crown. The dwarves cart it to the foot of the mountain and go no further: he was not their king. No cart goes up that slope. Carry it, with whoever will take a corner. Put it down once, at the turn, and look at it: the tool marks are a finger apart. Set it at the head of the grave.
+- **Teaches.** What the first lesson was for. A narrow chisel, and it is the people's own. **Proves.** The stone at the King's Grave is the one this character carried (GV-R7). The cutters know who took it up. **Reward.** None. **Next.** GV-R7.
+- **Said.** "We cut it. The Knot, and no crown. He would have laughed at a crown. It is heavy." · "At the head, and level? Good. I will come up in the spring and look. Not before."
 
 ### PM-B7 · Huntress: whose are you
 *choose* · the Vila of the Spring, the Vale · objective "Answer the Vila of the Spring"
@@ -276,8 +339,20 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B8 · Huntress: over the ice
 *find* · the Wolf Shepherd, the edge of the Robbers' Wood · objective "Track the wolves the Shepherd did not count"
 - **Steps.** Follow the tracks of four wolves he does not know, without killing one. They lead up to the wolf pens of the Ridge Camp. They are his own, stolen as cubs.
-- **Teaches.** Tracking by sign. **Proves.** The Shepherd's leave, earlier than others get it. **Reward.** His leave. **Next.** QV-T3.
+- **Teaches.** Tracking by sign. **Proves.** The Shepherd's leave, earlier than others get it. **Reward.** His leave. **Next.** PM-B23, QV-T3.
 - **Said.** "Four came over the ice that are not on my list. Do not kill one. Follow." · "Mine. Taken as cubs. Somebody on that ridge owes me four wolves."
+
+### PM-B23 · Huntress: the white hind
+*find, promise* · the Vila of the Brow, the Grove · objective "Follow the white hind from dawn to dusk and loose nothing"
+- **Steps.** On Perun's Brow. The lady has looked at the Huntress too, and asks what the Spring asked (PM-B7). Give the same answer. A white hind stands at the Grove's edge. Follow her from dawn to dusk, by slot and broken fern, and loose nothing: not at her, and not at anything she leads you past. A boar. A lynx. A pale archer's back. At dusk she stops where the wood is hurt, and what is there is the server's doing: a cutters' fire, a saw-pit of the Horde, or a root gone grey.
+- **Teaches.** Tracking by sign, a whole day. A bow carried and not used. **Proves.** The deer paths: the Court's ways across the Brow are open to this character, and to whoever follows her. **Reward.** The paths. **Next.** PM-B24.
+- **Said.** "The Spring told me what you answered. Say it again. Then follow, and loose nothing." · "You had the shot four times. I counted. Walk where the deer walk, from now on."
+
+### PM-B24 · Huntress: the way down
+*find, choose* · a vila of the mountain, the wood at Gvozd · objective "Find the way down that horses cannot follow"
+- **Steps.** The night before the battle (GV-R3). Gvozd is a wood, and it has a lady of its own, who has never met the people. She asks the one question. The Spring's water has told her what was said (PM-B7). If the answer is the same, she shows a deer path down the north face, too steep and too close-grown for a horse. Mark each turn with three cut twigs. In the rout it is there.
+- **Teaches.** An answer kept through three askings is a kind of oath, and the wood keeps its side of it. **Proves.** The deer path. Whoever carries something off the mountain by it is not ridden down (GV-R5). A changed answer finds no path, and the Spring is closed. **Reward.** None. **Next.** GV-R4.
+- **Said.** "You smell of the Spring and of the Brow. They let you pass. One question, then." · "The same, three times. I do not know your people. I know you. Go down by the hinds' way."
 
 ### PM-B9 · Sorceress: whom she does not name
 *promise* · Vidomira, the room over the Market · objective "Keep your teacher's name from the bishop's men"
@@ -288,20 +363,44 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B10 · Sorceress: the margin
 *find* · Vidomira, the room over the Market · objective "Find the name in the margin of the prayer book"
 - **Steps.** Her class left one behind, and she tripped him at the door. She wrote his name in a prayer book and sold the book for bread. Trace it: the supplier, a monk of the Vale, the abbot's shelf.
-- **Teaches.** How a Kept is made, from one who did it. **Proves.** Galdot's name, in hand. **Reward.** The prayer book. **Next.** FC-N2.
+- **Teaches.** How a Kept is made, from one who did it. **Proves.** Galdot's name, in hand. **Reward.** The prayer book. **Next.** PM-B25, FC-N2.
 - **Said.** "I was not the slowest at the door. I made sure of it. His name is in a book." · "You found it. I cannot take it to him. You can."
+
+### PM-B25 · Sorceress: the man who watches
+*choose* · Archdeacon Gaudencije, the bishop's church · objective "Bring the archdeacon's clerk back from the Ponor"
+- **Steps.** The archdeacon set a clerk to follow the Sorceress and write down what she does. He followed her to the Ponor and has not come back. A line of white stones leads to him along the ledges of the Mouth: the blind folk marked the safe way and left him where he was. The frost dragon's breath came up, and he is ice to the waist, with the tablet still in his hand. Free him with what she has, in front of him. Or go for the Hermit's fire, an hour away, and he may lose the legs. He will write what he saw.
+- **Teaches.** What she can do, done where it will be written down. **Proves.** A choice. Freed, the clerk's tablet says a woman of the host prayed and the ice went: the watch on her is lifted. Carried, he keeps both legs or one, and goes on writing. **Reward.** None. **Next.** PM-B26.
+- **Said.** "My clerk followed you south and has not come back. You see why it is you I ask." · "He writes that you prayed and the ice went. He writes a poor hand. I shall believe it."
+
+### PM-B26 · Sorceress: the door
+*escort* · Vidomira, the room over the Market · objective "Bring your teacher to the man she left at the door"
+- **Steps.** At the Five Churches, before his name is read (FC-N2). Vidomira means to say to Galdot what she did, and cannot walk the fog alone: she follows the nearer bell. Keep her within reach, by the count (FC-W2). On the Mound she says it. He answers as he answers: that is not the Sorceress's to mend. Then she gives her own name to the Watch, aloud.
+- **Teaches.** Guarding one who follows the false signal. A name that was kept can be given back to its owner. **Proves.** The teacher is named, by herself: the promise is ended, and was kept (PM-B9). Galdot has heard it before he rests. **Reward.** The order of the master's twelve lessons, as she remembers them (FC-R5). **Next.** FC-N2.
+- **Said.** "I tripped him at that door. I want to say it to him, not to a priest. Take me north." · "He said he knew. All this time he knew. I am Vidomira. Write it down, watchman."
 
 ### PM-B11 · Elder: the cut leaf
 *find* · Rusa the herb-woman, Solila · objective "Find who cut the fourth leaf from the old book"
 - **Steps.** The Elder's book has remedies for the one who knocks, the one who walks and the one who cries. A fourth leaf was cut with a razor. Ask Rusa, whose copy lacks the same leaf. The School buys them.
-- **Teaches.** The old remedies, each of which is a creature's answer. **Proves.** Knows what is missing: the remedy for the one who is kept. **Reward.** Rusa's three remedies, said by heart. **Next.** PM-B12.
+- **Teaches.** The old remedies, each of which is a creature's answer. **Proves.** Knows what is missing: the remedy for the one who is kept. **Reward.** Rusa's three remedies, said by heart. **Next.** PM-B27.
 - **Said.** "Hawthorn, fire, a name. There was a fourth. Mine is cut out too. Look at the stub." · "A razor. Somebody paid for that. Nobody pays for what does not work."
+
+### PM-B27 · Elder: nobody named it
+*find, choose* · Dragomir the miller, the highest mill of Slapovi · objective "Give a name to the one who cries under the lowest mill"
+- **Steps.** In the Ponor. Something cries under the lowest wheel at dusk, and has since the miller's father's day. Do not follow the cry: stand by the mill lamp, let it come, and see how small it is. The remedy is a name said over the grave. At the Baths of Mirine the name was there to be found (MI-T4). Here there is none. By day, find the grave: a child's, outside the churchyard wall, with no mark. Nobody named it. Ask the oldest woman in Slapovi what its mother meant to call it. She does not know. Choose a name out of the book, and say it there.
+- **Teaches.** The screamer's answer, which is the third remedy. Some names have to be given, because nobody is left to ask. **Proves.** The mill is quiet for good, for this character. The name is kept, and Slapovi calls the place by it. **Reward.** None. **Next.** PM-B12.
+- **Said.** "It has cried under the lowest wheel since my father's day. Have you a book, mother?" · "Quiet. I had forgotten what the falls sound like by themselves. What did you call it?"
 
 ### PM-B12 · Elder: the fourth remedy
 *read* · Galdot, the Assembly Mound · objective "Write the fourth remedy back into the book"
 - **Steps.** At the Five Churches. Galdot tells how a Kept is ended. Write it into the book in the people's letters, as he says it, with his corrections.
-- **Teaches.** A page for the one who is kept. **Proves.** The Elder's book is whole. Any Elder who has it can show a party where a Kept's page is. **Reward.** The leaf. **Next.** FC-N2.
+- **Teaches.** A page for the one who is kept. **Proves.** The Elder's book is whole. Any Elder who has it can show a party where a Kept's page is. **Reward.** The leaf. **Next.** PM-B28, FC-N2.
 - **Said.** "You want it written. I am the one to ask. Sit. Spell it as I say it." · "That is right. That is what would end me. Keep it dry."
+
+### PM-B28 · Elder: the copy
+*choose* · Drziha the Writer, the Bell Tower · objective "Leave the book to be copied before the ride north"
+- **Steps.** Before the muster (GV-R2). The book is whole, and its owner is old. The Writer will copy the psalms and the herbs fair in the people's letters, to be read in any church, and leave out the older things. The abbess will have every leaf copied into the book of the realm's women, and lock it up. A girl at the harbour stair, who has her letters from the Elder, will keep the book itself and use it, and lose a leaf. Choose one. Then ride.
+- **Teaches.** What is kept is what somebody copied. **Proves.** A choice, kept for good. After Gvozd the book is in Pomer where it was left: read aloud, locked up, or in use. **Reward.** None. **Next.** GV-R2.
+- **Said.** "You mean to ride north with the only copy in your sleeve. Mother. Think. Leave it here." · "It will be read after us. That is the whole of what a book is for."
 
 ### PM-B13 · Whelp: taller than he is
 *carry* · Hranimir the satnik, the Yard · objective "Carry the satnik's word along the wall, post to post"
@@ -312,8 +411,20 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B14 · Whelp: the king's horse
 *find* · Dragobor the master of horse, the stables · objective "Bring back the horse that bolted through the north gate"
 - **Steps.** A grey bolts into the fog on the King's Road. Follow the hoof marks. A foreign knight with a cross sewn on has caught it and holds it for the boy. He asks the way to anywhere.
-- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a cross-bearer. **Reward.** A foreign coin. **Next.** FC-W3.
+- **Teaches.** The fog on the road, and who is lost in it. **Proves.** Has met a cross-bearer. **Reward.** A foreign coin. **Next.** PM-B29, FC-W3.
 - **Said.** "The grey is through the gate. Go after her. Do not go past the second stone." · "And who gave you that coin? Keep it. Tell the ban what you saw."
+
+### PM-B29 · Whelp: word for word
+*carry* · Hranimir the satnik, the Yard · objective "Carry the satnik's word to the zupan of the Brow"
+- **Steps.** On Perun's Brow. A spoken word for Desimir, and nobody to send but the boy. The road under the Brow is the Horde's at dusk. Go round by the cutters' path, unseen, and fight nothing a boy cannot. Say it to the zupan word for word. The word is about the one who carries it: keep this boy a week and teach him the spear. The zupan's men show him how a long spear is set in the ground against a rider. On the seventh day a wolf rider comes down the road, and he sets it.
+- **Teaches.** A set spear stops a charge. Going round is not running away. **Proves.** Has stood a rider off. The zupan's men know him. **Reward.** The zupan's old spearhead, on the same long shaft. **Next.** PM-B30.
+- **Said.** "A word for the zupan of the Brow. Word for word, boy. Do not ask what it means." · "So he taught you to set it, and nobody cut it down. Good. Go and eat."
+
+### PM-B30 · Whelp: the standard
+*hold* · King Petar, the slope at Gvozd · objective "Keep the king's standard up through the third charge"
+- **Steps.** At Gvozd (GV-R4). The standard-bearer goes down in the second charge, and the pole breaks at the hand. The boy's spear is the one shaft on the slope long enough. Tie the standard to it and set it, as he was taught (PM-B29). While it stands the line knows where the king is. Hold it through the third charge. When the king falls it is still up, and somebody may carry it off (GV-R5).
+- **Teaches.** What the long spear was for. **Proves.** The standard stood to the end. Whoever carried it down, it came down on his spear. **Reward.** None. **Next.** GV-R5.
+- **Said.** "Boy. That spear. Tie it on and hold it up. Do not look at me. Look at the line." · "It was up when he fell. I saw it. They never did cut that spear down."
 
 ### PM-B15 · Thief: if it pays
 *choose* · Gostimir the door-keeper, the hall door · objective "Take the letter from the foreign envoy's table"
@@ -324,14 +435,26 @@ Each body has its own short line. The first step is in Pomer. The second opens w
 ### PM-B16 · Thief: guest-right
 *promise* · Jaga the tavern-wife, Vala · objective "Take nothing in Vala for three nights"
 - **Steps.** On the Unsworn Shore. In Jaga's house nobody draws and nobody steals. For three nights a purse is left on the table, then a ring, then a key. Leave each.
-- **Teaches.** The one law the corsairs keep. **Proves.** A guest of Vala. The prince hears of it. **Reward.** Standing: the corsairs of Vala. **Next.** US-T1.
+- **Teaches.** The one law the corsairs keep. **Proves.** A guest of Vala. The prince hears of it. **Reward.** Standing: the corsairs of Vala. **Next.** PM-B31, US-T1.
 - **Said.** "I know what you are. So does the table. Three nights." · "Three nights and my key is where I left it. Sit down. You eat free."
+
+### PM-B31 · Thief: half a stick
+*find, choose* · Miloslav the Kacic, the quay of Vala · objective "Lift the Purse's tally sticks from the counting hall"
+- **Steps.** On the Unsworn Shore. The Purse pays the hooded on the Shore against split tally sticks: each man holds half, and the hall holds the other. The Thief cannot read, and can count notches. Go in by the drain of the Brass Caves while the hall is at its counting. Everybody there is an enemy: go unseen. Lift the bundle from under the table. Sell it to Miloslav, who wants to know which of his kin are owed. Give it to the ban. Or burn it.
+- **Teaches.** Going unseen where everybody is an enemy. A tally is a book for those who have no letters. **Proves.** A choice. With the sticks gone nobody on the Shore can prove what he is owed, and the Purse's hirelings there are fewer for a season. **Reward.** 2 silver, 1 silver, or none. **Next.** PM-B32.
+- **Said.** "A Kacic counted that gold, and others of us took it. I would pay to know which." · "Notches. Good. I can read notches. So can you, it seems. Here."
+
+### PM-B32 · Thief: for nothing
+*find, choose* · Trpislav the shield-bearer, the slope at Gvozd · objective "Bring the king's ring to the council of the twelve"
+- **Steps.** In the rout (GV-R5). Strippers work the slope before the dead are cold, and the Thief knows the trade: rings first, then boots. The king's ring is his seal, and whoever holds it can seal a thing in his name. Reach him before they do, unseen, or take it back from the one who did. It is small, and is carried besides the one thing. On the road a foreign sergeant offers 2 silver for it, and means it. Sell it. Or carry it to the council and put it on the table, where nobody pays.
+- **Teaches.** Some things are worth more than they fetch. **Proves.** A choice, kept for good. Brought in, the king's seal is with the twelve, and one who swore for pay is believed without it. Sold, it is on a stranger's charter. **Reward.** None, or 2 silver. **Next.** GV-R6.
+- **Said.** "His ring. They will come for the ring. I cannot leave him. You know how it is done." · "On the table, and nobody paid you. I shall remember who brought it. So will they."
 
 ### The Undercroft's lowest course (the Mudflood in Pomer)
 
 ### PM-F1 · What has fallen
 *find* · Kremen the dwarf, the lowest stair · objective "Go down to the low course with the footing gang"
-- **Steps.** Go down past the Warden's Chamber with the gang. The lowest course was here before the city. Measure one thing: a single step of its stair. It is higher than a man.
+- **Steps.** For one the Stonefolk count a guest (PM-B5, QH-S3). Go down past the Warden's Chamber with the gang. The lowest course was here before the city. Measure one thing: a single step of its stair. It is higher than a man.
 - **Teaches.** The Undercroft stands on somebody else's house. **Proves.** Has seen the Footing's stair. **Reward.** None. **Next.** PM-F2.
 - **Said.** "We take only what has fallen. Come and see what it fell from." · "Higher than you are. Do not say what you are thinking. We all thought it."
 
@@ -470,7 +593,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 ### QV-F1 · Where told not to
 *learn* · Mislav, the long hill by the mill · objective "See what the boy has dug out of the long hill"
 - **Steps.** He has dug where the children are told not to, and found a hand of red clay. At dusk it stands up, a whole man of mud, and walks uphill toward the lights of Mlini. It closes over every wound. Lead it with a lamp to Dobrila's oven.
-- **Teaches.** A mud-man is dried or frozen, then broken. It follows a light. **Proves.** Has seen what the red earth holds. **Reward.** None. **Next.** QV-F2.
+- **Teaches.** A mud-man is dried or frozen, then broken. It follows a light. **Proves.** Has seen what the red earth holds. **Reward.** None. **Next.** QV-F2, QV-F3.
 - **Said.** "I was told not to dig there. Nobody said why. So I dug." · "It is only clay. It had fingers. It is only clay."
 
 ### QV-F2 · A rib is a beam
@@ -481,7 +604,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 
 ### QV-F3 · Fill it in
 *hold* · Abbot Dobrovit, the long hill by the mill · objective "Guard the boy while he fills in the hole"
-- **Steps.** The abbot rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
+- **Steps.** After the man of mud has walked (QV-F1). The abbot rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
 - **Teaches.** The louse's answer. That the people's rule about the hill had a reason nobody had to give. **Proves.** The hole is shut. **Reward.** None. **Next.** QV-F4.
 - **Said.** "He opened it. He shuts it. You see that he lives to finish." · "Done. He will dig somewhere else next year. Boys do."
 
@@ -512,7 +635,7 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 ### QH-S3 · A mark beside the knot
 *bargain* · Kremen the dwarf, the lowest stair in Pomer · objective "Have the makers' mark cut on the first stone"
 - **Steps.** The first notch: each stone was to carry its makers' mark, and none does. Ask the king's leave. Drziha cuts it beside the knot, in strokes and notches, with Kremen at his shoulder correcting the depth.
-- **Teaches.** The dwarves' mark, read as a sign from now on. **Proves.** The first part of the price. **Reward.** Standing: the Stonefolk. **Next.** QH-S4.
+- **Teaches.** The dwarves' mark, read as a sign from now on. **Proves.** The first part of the price. **Reward.** Standing: the Stonefolk. **Next.** QH-S4, PM-F1.
 - **Said.** "Five strokes and two notches. Not deep. It is a name, not a boast." · "There. Forty years of my king's temper, and it took a morning."
 
 ### QH-S4 · A place at table
@@ -530,7 +653,7 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 ### QH-S6 · The stone comes home
 *escort* · Tvrdan, the Dwarf Door · objective "Bring Klukas's stone back to the Lying Columns"
 - **Steps.** He gives it back on an ox-cart. Walk it down the cart road to the Lying Columns. The ridge's slingers stone the ox, as they do. Stand between. Set the stone. It speaks when the cart is unhitched.
-- **Teaches.** Shielding something that cannot shield itself. **Proves.** Klukas's stone speaks, for everyone. For this character, a stone. **Reward.** Standing: the Stonefolk. **Next.** QH-J1.
+- **Teaches.** Shielding something that cannot shield itself. **Proves.** Klukas's stone speaks, for everyone. For this character, a stone. **Reward.** Standing: the Stonefolk. **Next.** QH-J1, QH-J2.
 - **Said.** "The price is paid. Take your stone. Mind the ox." · "It is where it stood. And it has our name on it now, which it should always have had."
 
 ### What the Stonefolk decide
@@ -544,13 +667,13 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 ### QH-J2 · Dargan's hearing
 *escort, choose* · Dargan, the Powder Hall · objective "Decide whether Dargan goes before his king"
 - **Steps.** After the Outcasts (BOSSES.md). Dargan yields when he is the last. An outcast who comes back of his own will is heard: that is the dwarves' law. Walk him to the Door, or let him go into the hills.
-- **Teaches.** The Stonefolk judge their own, and are watched doing it. **Proves.** A choice the dwarves remember. **Reward.** Standing: the Stonefolk, if he was brought. **Next.** None.
+- **Teaches.** The Stonefolk judge their own, and are watched doing it. **Proves.** A choice the dwarves remember. **Reward.** Standing: the Stonefolk, if he was brought. One who is kin already has Tvrdan's thanks, which are rarer. **Next.** None.
 - **Said.** "I sold powder to anybody. I know what I am. Take me in or turn your back." · "He came back on his own feet? Then I must hear him. Curse you for it."
 
 ### QH-J3 · To three falls
 *fight* · Tvrdan, the hall behind the Door · objective "Stand a bout of three falls with the Mountain King"
-- **Steps.** After the hearing (QH-S1). Whoever thinks the price too high may say so in the dwarves' way: alone, with no squad and no mender (Tvrdan's bout, BOSSES.md). He names each blow before he makes it. Parry the hammer when he names it. Brace when he lowers his head. Three falls end it, yours or his. He does not strike one who is down.
-- **Teaches.** The guard against a blow that is named, with nobody else to lean on. **Proves.** A fair hearing. Win or lose, the dwarves count it as respect, and Tvrdan speaks to this character by name. **Reward.** A drink, if he went down three times. Nothing off the price. **Next.** None.
+- **Steps.** After the hearing (QH-S1). Whoever thinks the price too high may say so in the dwarves' way: alone, with no squad and no mender (Tvrdan's bout, BOSSES.md). He names each blow before he makes it. Parry the hammer when he names it. Brace when he lowers his head. Three falls end it, yours or his. He does not strike one who is down. Over the drink he names the three he put out of his hall.
+- **Teaches.** The guard against a blow that is named, with nobody else to lean on. **Proves.** A fair hearing. Win or lose, the dwarves count it as respect, and Tvrdan speaks to this character by name. **Reward.** A drink, if he went down three times. Nothing off the price. **Next.** QH-J2.
 - **Said.** "Too high, you say. Say it with your feet, then. I will name each blow." · "Nothing off the price. It was never coin. Sit down and drink with me."
 
 ### The hills' troubles
@@ -650,7 +773,7 @@ Open to whoever has walked one stone's line. Lobel's stone, the Ford, and the Su
 ### SM-S4 · The lowest tide
 *hold* · Ljudogoj of the Polecici, Solila · objective "Raise Lobel's stone at the lowest tide"
 - **Steps.** The islet shows at the year's lowest tide, or on any low water once the sea-gate is shut (SM-H2). Salt-workers bring a windlass. Hold the hydra's seven heads off the rope while they turn it (the Marsh Hydra, BOSSES.md). When the stone stands, it stops.
-- **Teaches.** A fight that is won by finishing a job. **Proves.** Lobel's stone speaks, for everyone. For this character, a stone. **Reward.** Salt for life: a measure a month. **Next.** PB-S1, US-H1, PO-S1.
+- **Teaches.** A fight that is won by finishing a job. **Proves.** Lobel's stone speaks, for everyone. For this character, a stone. **Reward.** Salt for life: a measure a month. **Next.** PB-S1, US-T1, PO-S1.
 - **Said.** "My fathers are buried on that islet under the water. Bring rope. Bring everybody." · "It stands. It is wet, and it is speaking. Salt and ships, we were. We may be again."
 
 ### The Ford
@@ -845,20 +968,20 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 
 ### PB-S2 · An acorn
 *hold* · Svetoslav the old priest, the foot of the Thunder Stair · objective "Climb to the Old Oak in the storm and take an acorn"
-- **Steps.** In a great storm three kams of the Horde turn the lightning on the summit's oak (the Old Oak, BOSSES.md). Nobody strikes the tree. Put down the kams. Lower your weapon when your hair stands. An acorn falls for whoever is left standing.
+- **Steps.** The kams of the Ring drum up a storm of their own, on the Thunderer's day and whenever they dare, and three of them turn its lightning on the summit's oak (the Old Oak, BOSSES.md). Nobody strikes the tree. Put down the kams. Lower your weapon when your hair stands. An acorn falls for whoever is left standing.
 - **Teaches.** The bolt goes to raised iron. **Proves.** An acorn of the Old Oak. **Reward.** The acorn. **Next.** PB-S3.
 - **Said.** "They mean to burn it with its own fire. Go up. Do not touch it. It minds." · "It gave you one? Then it thinks well of you. It does not, of most."
 
 ### PB-S3 · Three promises
 *promise* · the Vila of the Brow, the Grove · objective "Keep three promises to the Vila of the Brow"
 - **Steps.** Promise her three things (the Vila's test, BOSSES.md). Do not look back in the Grove. Draw no iron while the acorn is planted above Drvar. Give her whatever is given to you on the mountain: it will be two silver, and it is real.
-- **Teaches.** A promise is kept when keeping it costs. **Proves.** Kosenc's stone speaks, for everyone. For this character, a stone and the Court's leave. **Reward.** None. It costs two silver. **Next.** PB-S4.
+- **Teaches.** A promise is kept when keeping it costs. **Proves.** Kosenc's stone speaks, for everyone. For this character, a stone and the Court's leave. **Reward.** None. It costs two silver. **Next.** PB-S4, PB-J1, PB-J2, PB-T6.
 - **Said.** "Three promises. Small ones. You will think they do not matter. That is the test." · "You did not look back, you drew nothing, and you paid. The stone has heard."
 
 ### PB-S4 · Said exactly
 *read* · Svetoslav the old priest, Kosenc's stone on the Stair · objective "Say the old words of the oath at Kosenc's stone"
 - **Steps.** On the Thunderer's day he pours milk at the stone and says the oath's oldest form. Say it after him, three lines, each exactly. A wrong word and he begins again, without complaint.
-- **Teaches.** The oath's three parts: above, below, between. **Proves.** Has sworn in the old form. The old faith counts the character as one who knows. **Reward.** Standing: the old faith. **Next.** PB-J1.
+- **Teaches.** The oath's three parts: above, below, between. **Proves.** Has sworn in the old form. The old faith counts the character as one who knows. **Reward.** Standing: the old faith. **Next.** None.
 - **Said.** "Above, the one who strikes the liar. Below, the one who takes him. Now you." · "Exactly so. The bishop would not like it. He would understand it."
 
 ### What the Green Court decides
@@ -871,7 +994,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 
 ### PB-J2 · The ones below
 *escort, choose* · Alerija the tracker, the trees above Drvar · objective "Go down to the Roots and bring the dark lady up"
-- **Steps.** With the Court's leave and an acorn. The pale archers below were the Court's own once, and their lady went under in anger (Ildina, BOSSES.md). Fight her among the lamps. Or show her the acorn and walk her up, slowly, to see the sky.
+- **Steps.** With the Court's leave (PB-S3) and a second acorn: the first is in the ground above Drvar, and the Oak gives another each time the kams are put down (PB-S2). The pale archers below were the Court's own once, and their lady went under in anger (Ildina, BOSSES.md). Fight her among the lamps. Or show her the acorn and walk her up, slowly, to see the sky.
 - **Teaches.** The pale archer aims at the light. The Court judges itself too. **Proves.** Peace for Drvar's nights, either way. **Reward.** Standing: the Green Court, if she came up. **Next.** PB-F2.
 - **Said.** "They were ours, the ones below. I shoot at them. I do not enjoy it." · "She wept at the stars. I had forgotten she could. So had she."
 
@@ -891,7 +1014,7 @@ Open to two stones. Kosenc's stone, the Green Court's judgement, the Ring, and t
 
 ### PB-K3 · Three standards
 *fight* · Desimir of the Gusici, his hall in Pomer · objective "Bring a tudun's horse-tail standard to Pomer"
-- **Steps.** Three governors hold the nine banks: Goras, Kilgar and Kraghak (the Tuduns, BOSSES.md). Silence the drums of one's banks and put him down. For one who has the Shepherd's leave, the old man's own wolves hold Kilgar's pack off. Hang the standard in the hall.
+- **Steps.** With the outer gate open (PB-K5). Three governors hold the nine banks: Goras, Kilgar and Kraghak (the Tuduns, BOSSES.md). Silence the drums of one's banks and put him down. For one who has the Shepherd's leave, the old man's own wolves hold Kilgar's pack off. Hang the standard in the hall.
 - **Teaches.** Drums first. **Proves.** Up to three standards, counted on the wall for the whole server. **Reward.** By their table. **Next.** PB-K4.
 - **Said.** "My fathers kept that pass against them. Bring me one tail. One will do." · "One tail. Hang it low. Let the envoy walk under it."
 
@@ -1053,7 +1176,7 @@ Open to two stones. No stone. The Purse, and the reef that is a spine.
 
 ### US-T8 · The fourth ship
 *bargain, fight* · Ljutovid the corsair prince, the hall in the cleft · objective "Bring the prince's fourth ship home past the reef's end"
-- **Steps.** After the Wreckers' Lights (US-T1). Three of his ships went down off the Causeway's end, and he means to sail a fourth (the Kraken, BOSSES.md). Ask the Reef-keeper what he saw, if his toll is paid (US-F1): eight arms, four that hold and four that reach. Buy the one thing that burns on water from the Greek merchant at Mirine, who should not sell it. His price is a pearl of the reef and a closed mouth. Then sail. One party works the siphon and says when. Cut the holding arms first. The menders stand on the reef, which does not sink.
+- **Steps.** After the Wreckers' Lights (US-T1). Three of his ships went down off the Causeway's end, and he means to sail a fourth (the Kraken, BOSSES.md). Ask the Reef-keeper what he saw, if his toll is paid (US-F1): eight arms, four that hold and four that reach. Buy the one thing that burns on water from the Greek merchant at Mirine, who should not sell it. His price is a pearl of the reef (US-F2) and a closed mouth. Then sail. One party works the siphon and says when. Cut the holding arms first. The menders stand on the reef, which does not sink.
 - **Teaches.** A fight for a thing that must not sink. Sea fire burns the ship as well. **Proves.** The prince's fourth ship, afloat. He pays, for once, and does it before his hall. **Reward.** By its table, and 2 silver from the prince. **Next.** None.
 - **Said.** "Three ships. I will not lose a fourth, and I will not order my own to die for it." · "Afloat. I pay what I owe. Tell them in Pomer that you saw me do it."
 
@@ -1257,21 +1380,21 @@ the stone.
 ### FC-D5 · The Witness's church
 *promise* · Tugomir, the Watch · objective "Stand under the watcher's look and strike nothing"
 - **Steps.** With the crown's cross. Twelve stone seats, and one shade who watches. Any blow struck here lands on the striker. Stand under his look for a hundred breaths. Then he lowers his eyes.
-- **Teaches.** The fifth line. **Proves.** Five of five: the people's oath, whole. The field by night. **Reward.** The line. **Next.** FC-N1.
+- **Teaches.** The fifth line. **Proves.** Five of five: the people's oath, whole. The field by night. **Reward.** The line. **Next.** FC-N1, FC-N3.
 - **Said.** "This one is the hardest for soldiers. Take your hand off the hilt before you go in." · "We were there. We killed him. We say so with our faces bare."
 
 ### The field, by night
 
 ### FC-N1 · Called home
 *read, fight* · Dobroslava of the Jamometici, their hall in Pomer · objective "Call the captains of the Dead Host home by name"
-- **Steps.** With the Widows' Book (PM-K2). By night the traitor's retinue musters round the Mound (the Dead Host, BOSSES.md). Hold a captain still while a reader says his name and what his widow wrote. He lies down for a week. With all twelve down or home at once, the fires go out.
+- **Steps.** By night the traitor's retinue musters round the Mound (the Dead Host, BOSSES.md). With the Widows' Book (PM-K2), hold a captain still while a reader says his name and what his widow wrote: he lies down for a week. Without the book there is only the sword, and a captain cut down stands again before dawn. With all twelve down or home at once, the fires go out.
 - **Teaches.** Two endings for one enemy: the sword's, until dawn, and the word's, for a week. **Proves.** A quiet field, and the way to the School. **Reward.** By the last captain's table. **Next.** FC-R1.
 - **Said.** "Tell him the boy has his hands. Tell him to lie down." · "He heard it? In my words? Then he is not on that field tonight. That is enough."
 
 ### FC-N2 · The margin
 *read, choose* · Galdot, the Assembly Mound · objective "Read the Kept man's name to him"
-- **Steps.** He wants to be ended. His name is in the margin of a prayer book (PM-B10), or in the master's book (FC-R5). Before it is read he tells what he knows: where the examiner keeps his own page, and what each ending costs the School. Read it. Or keep him talking another week.
-- **Teaches.** The Kept are people the School kept. **Proves.** Galdot rests. He does not stand again. **Reward.** What he tells. **Next.** FC-R1.
+- **Steps.** He wants to be ended. He asks at the first meeting (FC-W2), and tells what he knows then: where the examiner keeps his own page, and what each ending costs the School. His name is in the margin of a prayer book (PM-B10), which its finder may hand to anybody, or in the master's book (FC-R5). He will not be read to while an Elder still wants the fourth remedy of him (PM-B12), or before a Sorceress has brought her teacher (PM-B26). Then read it. Or keep him talking another week.
+- **Teaches.** The Kept are people the School kept. **Proves.** Galdot rests. He does not stand again. **Reward.** What he tells. **Next.** FC-R1 and FC-R5, from the asking.
 - **Said.** "I do not want to stand again. Find my name. It is in a book of prayers, in a margin." · "Yes. That was it. I had not heard it in so long. Say it once more. Slowly."
 
 ### FC-N3 · The knuckles
@@ -1297,7 +1420,7 @@ the stone.
 ### FC-R2 · The lesson
 *fight* · Tugomir, the Watch · objective "Break the Voice's lesson before the Knot is unsaid"
 - **Steps.** Nemir is at his lectern, saying the people's oath backwards (Nemir, BOSSES.md). What he unsays from one, another says back: the twelve need abilities in common. At the end the School keeps one. He points. That one fights their own shade alone.
-- **Teaches.** What one has, another must have too. **Proves.** The School is broken for the night. **Reward.** By his table. **Next.** FC-R3.
+- **Teaches.** What one has, another must have too. **Proves.** The School is broken for the night. **Reward.** By his table. **Next.** FC-R3, FC-R5.
 - **Said.** "He spoke it to the foreign lords in their tongue. He is still speaking. Stop his mouth." · "All twelve came out. All twelve. Count again. I want to hear it twice."
 
 ### FC-R3 · The people's oath
@@ -1314,8 +1437,8 @@ the stone.
 
 ### FC-R5 · The master's chair
 *fight* · Galdot, the Assembly Mound · objective "Take the book of names from the master's chair"
-- **Steps.** Beyond the lesson-room. Nothing sits in the chair: twelve lamps throw twelve shadows round it (the Thirteenth, BOSSES.md). He shows each blow once, with its answer, before he uses it. Remember twelve lessons. Take the book. Whoever holds it casts no shadow until it is put down.
-- **Teaches.** A fight that is a memory. **Proves.** The book: every name the School scraped out. Each Kept can be ended by his page for a season. **Reward.** By his table. **Next.** FC-N2.
+- **Steps.** Beyond the lesson-room. Nothing sits in the chair: twelve lamps throw twelve shadows round it (the Thirteenth, BOSSES.md). He shows each blow once, with its answer, before he uses it. Remember twelve lessons. Take the book. Whoever holds it casts no shadow until it is put down. If Galdot rests already, Tugomir asks for the book in his place.
+- **Teaches.** A fight that is a memory. **Proves.** The book: every name the School scraped out. Each Kept can be ended by his page for a season. **Reward.** By his table. **Next.** FC-N2, to be read.
 - **Said.** "He was a boy the others left. Twelve times. I have some fellow feeling. End him anyway." · "You have the book. Mine is in it. Find it. Do not show me the others."
 
 ## 10. Act IV: to Gvozd
@@ -1346,7 +1469,7 @@ The King's Road opens on the calendar. Nothing here changes how it ends.
 
 ### GV-R2 · The muster
 *choose* · Ban Branigoj, the Watch · objective "Take your place in the king's line"
-- **Steps.** Everyone sworn may ride. Walk the line: the stones that speak have sent their lands' men, and what the server did is standing there to be seen. The dwarves' guns. The Vila's archers. Nine tall sons. Three crews from Vala. The gaps. Choose where to stand: with your own band, by a short kindred, or on the king's flank.
+- **Steps.** Everyone sworn may ride: on that day the Watch and the road are open to all, whatever they have proved. Walk the line: the stones that speak have sent their lands' men, and what the server did is standing there to be seen. The dwarves' guns. The Vila's archers. Nine tall sons. Three crews from Vala. The gaps. Choose where to stand: with your own band, by a short kindred, or on the king's flank.
 - **Teaches.** The whole of act II, read in one line of men. **Proves.** A place in the line. **Reward.** None. **Next.** GV-R3.
 - **Said.** "Eleven kindreds said yes. You asked me once how many would come. Count them." · "Stand there, then. Know the man on your left. It will matter."
 
@@ -1380,7 +1503,59 @@ The King's Road opens on the calendar. Nothing here changes how it ends.
 - **Teaches.** The battle happens once on a server, and can be seen again. **Proves.** For one who came late: was there, in the dream. **Reward.** None. **Next.** None.
 - **Said.** "I had the shield and I was on the wrong side of him. Lie down there. You will see." · "You saw it. Then it is still the same. I keep hoping it will be different."
 
-## 11. Tables
+## 11. The year
+
+The world keeps the people's six feasts (`../CAMPAIGN.md` 7), and each is something to do.
+This chain is the doing. It is a ring: it begins with the masked singers on the game's first
+night, and its last step hands back the mask for the next turn of the year. A feast is open
+for its own days, every year, before Gvozd and after it. A character who arrives between
+feasts begins with the next one.
+
+Three things run through it. **The thread.** The well-woman gives a red thread with no knot
+in it, and ties one knot for each feast kept. **The thing nobody gave.** A feast kept as it
+should be leaves one small thing behind that no person set there, and it makes the next
+feast lighter. Nobody in the world says who leaves it. **The other quests.** Several quests
+fall on a feast day and are named at their step. They are not part of the ring.
+
+Each feast is kept in Pomer or the Queen's Vale, which every sworn character can reach.
+
+### YR-1 · Seven masks
+*carry, promise* · Vida the well-woman, the well in the Square · objective "Go round the doors of Pomer with the masked singers"
+- **Steps.** The turn of the year: the game's first night, and the same night every year after. The smith strikes the cold anvil three times, and the singers set out from the well. Seven masks: a bear, a horse, an eagle, a straw woman, a spinner, a smith, and one with empty hands who carries the sack. The seventh has a fever. Put on that mask and take the sack. Sing at five doors, the Smithy, the Tavern, the Market, the hall and the side chapel, and take what is given. Count the masks at each door. At the third there are eight, and the eighth sings a verse nobody taught the others. Do not speak to it, and do not lift its mask. One who holds the mask from the night of the dead leads the round, and a newcomer has the sack.
+- **Teaches.** The town's doors, and who is behind each. In the Twelve Days the living go masked so that they cannot be told from what else is about. Singers come in a company and sing first: nobody opens to a lone knock (QV-T7). **Proves.** Went round with the singers. Kept, the eighth is gone at the well, and in the sack is a twist of straw that nobody gave. **Reward.** A share of the sack, and the red thread. **Next.** YR-2.
+- **Said.** "Seven go out and seven come back. If you count eight, sing louder and look at your feet." · "Seven. Good. What is in the sack that nobody gave? Keep it. It is for the spring."
+
+### YR-2 · The straw woman
+*carry, promise* · Janja the Frostweaver, the Dungeon's door · objective "Carry the straw woman to the river and do not look back"
+- **Steps.** The drowning of the White Lady, on the day winter ends. The women of the Market make a woman of straw in a white shift, and everybody ties to her one thing the winter should take: a rag from a sickbed, the tally of a bad debt. Carry her on a pole out of the south gate to the river, with the children behind, shouting. She grows heavier on the way. Frost gathers on her, and rimes come out of the ditches to walk beside her. Whoever carries cannot strike: the others keep them off, with the children's torches. Throw her in. With the twist of straw in her she sinks at once. Without it she floats, and is poled under. Then walk back to the gate and do not look round, whatever calls.
+- **Teaches.** Carrying while others guard. The rime's answer: step out before its third breath, and bring fire. **Proves.** The winter is carried out, for this year. Kept, there is a twig in bud at the gate that nobody set there. On the same day the mills at the falls stand still (PO-T1). **Reward.** A knot in the thread. **Next.** YR-3.
+- **Said.** "My grandmother drowned one every spring. Carry her straight. Do not look round after." · "Under, and you did not turn. She will be back in her season. That is what straw is for."
+
+### YR-3 · The green boy
+*escort, promise* · the Wolf Shepherd, the edge of the Robbers' Wood · objective "Walk the green boy round the bounds of Mlini"
+- **Steps.** The Green Rider's day. A boy of Mlini is sewn into green branches, with the twig from the gate at his brow if there is one, and led round the village's bounds from mark to mark. The flocks go out behind him for the first time in the year. The Shepherd's wolves come to the edge of the wood and walk beside the round with their mouths shut. They stay shut while no iron is drawn and the boy does not stop. Men of the Wood think it a good day for sheep: turn them with fists, a kick, a staff, a shout. At the last mark the Shepherd reads his list aloud: what each wolf may take this year, and from whom (QV-T3, PM-B8).
+- **Teaches.** A fight without an edge. The wolves have a law, and it is read aloud once a year. **Proves.** The bounds are walked, and Mlini's flocks are not on the list this year. Kept, the boy gives the first sprig of his coat to go dry. **Reward.** A knot in the thread. **Next.** YR-4.
+- **Said.** "Today their mouths are shut. Keep your iron in its sheath and they stay shut. Walk." · "Round, and no blade out. I have read the list. Mlini is not on it this year."
+
+### YR-4 · Over the fire
+*promise, learn* · Dobra the Shaman, the Tavern's hearth corner · objective "Jump the midsummer fire and watch the dance from outside"
+- **Steps.** The fires of midsummer. One is lit on the hill above the Spring, with the green boy's dry sprig if there is one: it catches at the first spark. Jump the fire hand in hand with another. Those who clear it together are sworn brother and sister for a year, and the fire takes a harm off each. Then go down to the Spring. The vilas dance in a ring on the water meadow, and on this night alone they may be watched (PB-S3 can be begun). Stand outside the ring of darker grass. Do not step in, whoever calls from inside it. At first light the ring is empty, and at the fire's edge one coal is cold already.
+- **Teaches.** The fairy ring's answer: its edge is drawn on the grass. A fire jumped washes off what a shrine washes off. **Proves.** Watched the dance and came away. A sworn brother or sister for the year: the Tavern pours the two one cup. Kept, the cold coal. **Reward.** A knot in the thread. **Next.** YR-5.
+- **Said.** "Jump it with somebody you would keep. Then go down and look. Stay off the dark grass." · "You saw them, and you are here. Most who see them are found at dawn, still dancing."
+
+### YR-5 · An oath-helper
+*hear, choose* · Ban Branigoj, the law-bench in the Square · objective "Walk the boundary, then swear for a neighbour or refuse"
+- **Steps.** The Thunderer's day, in the heat. No field is worked, and the law-bench sits in the open, where the sky can hear it. Two neighbours of the Vale dispute a boundary stone: one says it has moved a furrow's width since his father's day. Each wants oath-helpers, who swear on a raised weapon that they believe him. Walk the boundary first. The stone's old bed is under the turf, on one side or the other, and it is not the same side every year. Swear for the one who is right, or refuse them both. A dry storm stands over the Square. The bolt goes to raised iron, and nearest to a lie. The midsummer coal in a sleeve turns it aside. On the same day the old priest pours milk at Kosenc's stone (PB-S4).
+- **Teaches.** The oath-helper's place: a word on a raised weapon, under something that answers. It is the stone's rite in small (FC-R3). Look before you swear. **Proves.** Stood as an oath-helper, or refused. Sworn truly, an ear of the new corn lies on the bench where the hand was, struck and not burnt. **Reward.** A knot in the thread. **Next.** YR-6.
+- **Said.** "Each wants twelve to swear he is honest. Walk the boundary before you lift anything." · "The stone's bed was on his side? Then that is the judgement. The sky did not object."
+
+### YR-6 · A place at table
+*carry, hold* · Abbess Marusa, the nuns' house · objective "Carry bread to the graves and walk one of the dead home"
+- **Steps.** The night the dead are fed. Every house sets a place for its dead, and bread and wine go out to the graves on the Vale road before dark. Carry the nuns' basket: a loaf for each name in the abbess's book with nobody left to bake for it, made with the new corn if there is an ear. Tonight alone a restless one is not burnt. It walks home and the door is opened. Stand aside, let it stand at its own table while a candle lasts, and walk it back. Dog-heads with spades are down among the graves, after the offerings and worse: keep them off until cock-crow. No bread is set for those under the red earth, and nobody says why. On the same night the Greeks feed theirs (MI-T2, MI-T6), and a name read on the field counts double (FC-N1).
+- **Teaches.** The restless's other answer, good for one night: fed, it goes back by itself. A feast is kept for those who have nobody. **Proves.** The graves on the Vale road lie still until the turn of the year. Kept, there is a mask in the empty place at the nuns' table in the morning: the one with empty hands. **Reward.** The last knot. The thread, six times knotted, is a named thing against the ill look. **Next.** YR-1.
+- **Said.** "A loaf for each name with nobody left to bake for it. More every year. Carry them." · "All fed, and all gone home. Something was left at our table for you. I did not see who."
+
+## 12. Tables
 
 ### Where each kindred's line is
 
@@ -1406,18 +1581,18 @@ The old list counts the Karinjani and the Lapcani as one line, which makes twelv
 
 | Feast | What falls on it |
 |---|---|
-| The drowning of the White Lady, when winter ends | PO-T1 is kept on it: the cold day at Slapovi |
-| The Green Rider's day, when the wolves' mouths are shut | QV-T3 and PM-B8 end on it: the Shepherd reads his list |
-| The fires of midsummer, when the vilas dance | PB-S3 can be begun only then or by a guest-word (QV-T4) |
-| The Thunderer's day, in the heat | PB-S2, PB-S4 |
-| The night the dead are fed | MI-T2, MI-T6; FC-N1 counts double |
-| The turn of the year, when masked singers go from door to door | The game's first night. Kresovit strikes the cold anvil. One singer at each door is not a person: QV-T7 begins with it |
+| The turn of the year, when masked singers go from door to door | YR-1. The game's first night. Kresovit strikes the cold anvil. In Mlini somebody opens to a lone knock, taking it for the singers: QV-T7 begins with it |
+| The drowning of the White Lady, when winter ends | YR-2. PO-T1 is kept on it: the cold day at Slapovi |
+| The Green Rider's day, when the wolves' mouths are shut | YR-3. The Shepherd reads his list, and what QV-T3 and PM-B8 found is on it. Neither waits for the day |
+| The fires of midsummer, when the vilas dance | YR-4. On this night anybody may come to the Grove's edge. On other days PB-S3 wants the law-speaker's word (PB-S1) or a guest-word (QV-T4) |
+| The Thunderer's day, in the heat | YR-5. PB-S4 is kept on it and on no other day. The kams climb to the Oak (PB-S2), as they do in any storm of their own |
+| The night the dead are fed | YR-6. MI-T2, MI-T6; FC-N1 counts double |
 
 ### The count
 
 | Where | Chains | Quests |
 |---|---|---|
-| Pomer | court 7, kindreds 6, liturgies 7, envoys and strangers 6, Arena 4, bodies 16, the Footing 5 | 51 |
+| Pomer | court 7, kindreds 6, liturgies 7, envoys and strangers 6, Arena 4, bodies 32, the Footing 5 | 67 |
 | Queen's Vale | stone 5, Hand 4, troubles 7, the Sleeper 4 | 20 |
 | Quarry Hills | stone 6, judgement 3, troubles 8, the rib 3 | 20 |
 | The Saltmarsh | stone 4, Hand 4, troubles 6, the Sunken Court 3 | 17 |
@@ -1427,4 +1602,5 @@ The old list counts the Karinjani and the Lapcani as one line, which makes twelv
 | The Ponor | stone 5, Hand 4, troubles 5, the swallow-hole 3 | 17 |
 | The Five Churches | the Watch 3, doors 5, night 4, School and stone 5 | 17 |
 | Gvozd | crown 2, road and mountain 7 | 9 |
-| **All** | | **203** |
+| The year | six feasts, a ring | 6 |
+| **All** | | **225** |

@@ -781,7 +781,7 @@ until the end instead of once, begin out of reach, take off what the machine kep
 (`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
-client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
+client to two numbers: the cap (`[client] max_binary_bytes`, 14 MiB since 2026-12-25) and one MiB over
 `ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every
 pull request since it was last written adds up against that MiB, and the one that crosses it
 fails even if it added little. (On 2026-12-23 the baseline was 9,956,048 and main 10,390,792:
@@ -1459,16 +1459,68 @@ cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```sh
 # the land as a plan, from its files alone, at 2 m a pixel over W5's window
 cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
-# W5's own checks on what was written: seams, no way out, places reached, grades, counts
+# W5's own checks on what was written, and what gm-core's mover can do on it: seams, holes
+# under a piece, no way out for a body that walks, crouches, drops off a ledge, or runs, jumps
+# and crouches at a barrier (shots at every side, 64 and 20 ticks a second), spawns a body
+# stands at, grades, counts; about 5 s on 8 threads
 cargo run --release -p gm-tools -- land check target/land/pair
 # the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
 cargo run --release -p gm-tools -- land build pair --check
 cargo run --release -p gm-tools -- land build pair --pin
 ```
 
+**Seeing it, and walking it (2026-12-24, WORLD.md 8).** The native client draws a land's
+directory in place of a map, offline:
+
+```sh
+# one command: the pair built into target/land/pair if it is not there, the client started
+# on it at the fork of the roads in the third person, muted (--sound lets it sound)
+scripts/dev/land.sh
+scripts/dev/land.sh --at 0,5760,792,270 -- --size 1920x1080      # the Great Square, looking south
+# what the script runs, and a picture without a window (HANDOVER.md 1.7): W5's sixteen views
+# are drafts/world/test-pair/views.csv (the start's z is the eye less 22)
+target/release/gm-client --offline --land target/land/pair --start -2208,82880,3882,271.5 --third-person
+target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
+    --land target/land/pair --start -2208,82880,3882,271.5 --screenshot fork.ppm
+```
+
+`--land DIR` takes the place of `--map` and means `--offline`; `--start` is the body's
+origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws
+the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU) and `--land-cell
+PIXELS` takes a coarser step of the ground once a cell covers fewer pixels than that (8):
+what each costs is measured by difference. `--land-trees MODEL,CROWN[,HEIGHTS]` sets how
+far a tree is drawn as its model and how far as its crown, in units, and how many of its
+own heights the model is drawn to at the most (4800,76800,7 on a GPU; 768,3072 on an
+adapter that is a CPU); `--no-scenery` draws no tree, as it draws no prop. A bench's last
+lines say what was opened and what the last frame drew (`bench: land tiles_held=...
+water_triangles=... tiles_drawn=... pieces=... trees_held=... trees_drawn=MODELS+CROWNS
+trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,Y,Z
+on_ground=1`: a headless body falls from its start until it stands), and
+`--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
+land is read once, about the start, as far as it is drawn: a body that walks further than
+that from where it started comes to the end of what is held.
+
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
-pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
+pair with a planted fault of each kind, the tester's TW2 among them: an opened wall joint, a
+holed road, a moved piece, spawns in solids), the barriers' and the grilles' rules, W5's walk
+and its pin (WORLD.md 15). In a test's build the whole check takes about 40 s.
+
+The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
+`land nav` shows what it costs and proves it on a land's directory: what a tile costs in a
+street, a wood, open ground and at the gate's piece; the coarse graph of every tile the zones
+touch; the designer's walk from the West Pass to the Bell Tower found as a long way and walked
+by a mind with gm-core's movement at 64 and at 20 ticks a second, and how far it left the
+roads; and ways between random places of the City and of Quarry Hills that the land's check
+reaches, each found and walked to its end. A creature leashed in the land's densest wood is a
+test of gm-ai's that reads a built land:
+
+```sh
+# about four minutes on the pair, most of it the coarse graph (every tile flooded once)
+cargo run --release -p gm-tools -- land nav target/land/pair
+cargo run --release -p gm-tools -- land nav target/land/pair --ways 0 --tiles=4,10,-3,-6
+GM_LAND=target/land/pair cargo test --release -p gm-ai --test land -- --ignored
+```
 
 ## Music (2026-12-24)
 

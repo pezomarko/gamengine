@@ -668,10 +668,26 @@ pub enum Said {
     Parried,
 }
 
+/// What a frame knows of a blow to come from a word's striker (`Told::due`, FEEL.md 3.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coming {
+    /// Nothing: it is not in the frame, or neither winds up nor is about to strike.
+    Nothing,
+    /// It winds up, drawn so or in a sample the render tick has not reached, and the
+    /// wind-up's end has not come.
+    WindUp,
+    /// A strike of its is still to be drawn: a sample the render tick has not reached
+    /// turns it to the swing, or ends its wind-up.
+    Strike,
+}
+
 /// The words told and not shown yet, in the order they came.
 #[derive(Default)]
 pub struct Told {
     words: Vec<Word>,
+    /// Words of another's blow on the own body, shown as they came (F2), kept for their
+    /// striker's hold, which waits for its drawn strike (`strikers`, FEEL.md 3.6).
+    strikers: Vec<Word>,
 }
 
 /// The most words kept: many times a render delay's worth of a crowded arena's blows.
@@ -700,34 +716,66 @@ impl Told {
     /// Nothing told is shown any more (a zone left).
     pub fn clear(&mut self) {
         self.words.clear();
+        self.strikers.clear();
     }
 
-    /// The words due at render tick `t`, taken out in the order they came (FEEL.md 3.5):
+    /// The words of another's blow on the own body shown already (`due`) whose striker is now
+    /// drawn at its strike, by the rule another's blow waits by: whose striker's pose a word
+    /// holds there (`held_by`; the own body's hold was made as the word came).
+    pub fn strikers(&mut self, t: u32, hold: u32, coming: impl Fn(u32) -> Coming) -> Vec<Word> {
+        let mut due = Vec::new();
+        self.strikers.retain(|w| {
+            let waits = match coming(w.by) {
+                Coming::Strike => true,
+                Coming::WindUp => t < w.stamp.saturating_add(hold),
+                Coming::Nothing => false,
+            };
+            let now = t >= w.stamp && !waits;
+            if now {
+                due.push(*w);
+            }
+            !now
+        });
+        due
+    }
+
+    /// The words due at `t`, the whole tick the render tick has reached (as a whole number:
+    /// a single holds every tick only to 2^24), in the order they came (FEEL.md 3.5):
     /// a word is due when the render tick has reached its stamp, and a blow of another's
-    /// hand no sooner than its striker's drawn strike: while `stance` (the drawn stance
-    /// of a body in the frame, by its id) has its striker winding up, it waits, at most
-    /// `hold` ticks past its stamp (a far band's interval: the strike's sample comes up to
-    /// that much after the swing's tick). The own hand's blow (`me`'s) is due as it comes,
+    /// hand no sooner than its striker's drawn strike. `coming` says what the frame knows
+    /// of a blow to come from a body, by its id: while a strike of the striker's is still
+    /// to be drawn, the word waits for it; while the striker winds up and the end has not
+    /// come, at most `hold` ticks past its stamp (a far band's interval: the strike's
+    /// sample comes up to that much after the swing's tick, in a wire without loss). The
+    /// own hand's blow (`me`'s) is due as it comes,
     /// the own swing being drawn in the present (FEEL.md 9), save one whose own bolt is
     /// drawn still `inbound` to where it landed; so is a blow on the own body, whose
     /// stagger, health and knock-back come with the snapshot (FEEL.md 3.5, review RA1 F2).
     pub fn due(
         &mut self,
-        t: f32,
+        t: u32,
         me: u32,
         hold: u32,
-        stance: impl Fn(u32) -> Option<u8>,
+        coming: impl Fn(u32) -> Coming,
         inbound: impl Fn(Vec3) -> bool,
     ) -> Vec<Word> {
         let mut due = Vec::new();
         self.words.retain(|w| {
             let now = match w.said {
                 Said::Hit { at, .. } if w.by == me => !inbound(at),
-                Said::Hit { on, .. } if on == me => true,
+                Said::Hit { on, .. } if on == me => {
+                    if self.strikers.len() < TOLD_MAX {
+                        self.strikers.push(*w);
+                    }
+                    true
+                }
                 _ => {
-                    let winding = stance(w.by) == Some(anim::WINDUP)
-                        && t < w.stamp.saturating_add(hold) as f32;
-                    t >= w.stamp as f32 && !winding
+                    let waits = match coming(w.by) {
+                        Coming::Strike => true,
+                        Coming::WindUp => t < w.stamp.saturating_add(hold),
+                        Coming::Nothing => false,
+                    };
+                    t >= w.stamp && !waits
                 }
             };
             if now {
@@ -2133,9 +2181,10 @@ mod tests {
     }
 
     /// FEEL.md 3.5: when the zone's words are due. Another's blow: when the render tick has
-    /// reached its stamp, and not while its striker is drawn winding up, for at most a band
-    /// interval past the stamp; the own hand's as it comes, unless the own bolt is drawn on
-    /// its way there; a healing and a parry at their stamps.
+    /// reached its stamp, and not while its striker winds up, for at most a band interval
+    /// past the stamp, nor while a strike of its is still to be drawn; the own hand's as it
+    /// comes, unless the own bolt is drawn on its way there; a healing and a parry at their
+    /// stamps.
     #[test]
     fn the_words_are_due_on_the_drawn_blow() {
         let me = 1;
@@ -2152,9 +2201,11 @@ mod tests {
             },
         };
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
-            let stance =
-                |id: u32| (id == 4).then_some(if winding { anim::WINDUP } else { anim::SWING });
-            told.due(t, me, 6, stance, |_| inbound).len()
+            let coming = |id: u32| match (id == 4, winding) {
+                (true, true) => Coming::WindUp,
+                _ => Coming::Nothing,
+            };
+            told.due(t.floor() as u32, me, 6, coming, |_| inbound).len()
         };
         let mut told = Told::default();
         told.push(hit(100, 4));
@@ -2180,6 +2231,11 @@ mod tests {
             1,
             "the strike is drawn"
         );
+        // A strike of its striker's still to be drawn holds the word past the count.
+        told.push(hit(100, 4));
+        let strikes = |_| Coming::Strike;
+        assert_eq!(told.due(120, me, 6, strikes, |_| false).len(), 0);
+        assert_eq!(due(&mut told, 121.0, false, false), 1, "drawn now");
         // A striker not in the frame (or the world) holds nothing.
         told.push(hit(100, 3));
         assert_eq!(due(&mut told, 100.0, true, false), 1);
@@ -2203,7 +2259,7 @@ mod tests {
             said: Said::Parried,
         });
         assert_eq!(due(&mut told, 99.0, false, false), 0);
-        let both = told.due(101.0, me, 6, |_| None, |_| false);
+        let both = told.due(101, me, 6, |_| Coming::Nothing, |_| false);
         assert!(matches!(
             both[..],
             [
@@ -2222,7 +2278,7 @@ mod tests {
         told.push(hit(111, 4));
         told.killed(5);
         let killed: Vec<bool> = told
-            .due(120.0, me, 6, |_| None, |_| false)
+            .due(120, me, 6, |_| Coming::Nothing, |_| false)
             .iter()
             .map(|w| matches!(w.said, Said::Hit { killed: true, .. }))
             .collect();
@@ -2468,7 +2524,7 @@ mod tests {
             }
             fx.begin(1.0 / 60.0);
             fx.fly(&world, &[]);
-            for w in told.due(0.0, 1, 6, |_| None, |at| fx.inbound(at)) {
+            for w in told.due(0, 1, 6, |_| Coming::Nothing, |at| fx.inbound(at)) {
                 if let Said::Hit { at, amount, .. } = w.said {
                     fx.hit(at, 5, amount, 0, None);
                 }

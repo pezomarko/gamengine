@@ -209,7 +209,8 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
         let now = frame as f32 * frame_dt;
         sound.frame_begins(frame, now as f64);
         let tick = (now * HZ) as u32 + 10;
-        let t = now * HZ - DELAY;
+        // (The whole render tick, as `fight.rs` has it since RAF1's F1.)
+        let t = (now * HZ - DELAY).floor() as u32;
         // The own drawn Firebolt ends on the dummy.
         if frame == 430 {
             sound.landed((Vec3::new(480.0, 0.0, 32.0), 700));
@@ -220,7 +221,7 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
         // render tick has reached the stamp (`Told::due`; review RA3: they were stamped with
         // the frame's number, seven ticks after the cone's area).
         for (stamp, said) in [(112, &mut cone_said), (175, &mut seal_said)] {
-            if !*said && t >= stamp as f32 {
+            if !*said && t >= stamp {
                 *said = true;
                 for (who, x, y) in CAUGHT {
                     let at = Vec3::new(x, y, 32.0);

@@ -61,6 +61,78 @@ impl<'a> Surface<'a> {
         (lo, hi)
     }
 
+    /// The highest ground a body can walk within `reach` metres of the segment from `a` to
+    /// `b` (metres), on the side `side` points to and along it (`side` none: either side): the
+    /// highest corner of every walkable triangle (a floor, its normal's z 0.7 or more) whose
+    /// middle lies there, in units.
+    pub fn walkable_high(
+        &self,
+        a: [f64; 2],
+        b: [f64; 2],
+        side: Option<[f64; 2]>,
+        reach: f64,
+    ) -> Option<f64> {
+        let s = self.sheet;
+        let bb = [
+            a[0].min(b[0]) - reach,
+            a[0].max(b[0]) + reach,
+            a[1].min(b[1]) - reach,
+            a[1].max(b[1]) + reach,
+        ];
+        let (i0, i1) = (
+            ((bb[0] - s.x0) / s.step).floor().max(0.0) as usize,
+            ((bb[1] - s.x0) / s.step).ceil().max(0.0) as usize,
+        );
+        let (j0, j1) = (
+            ((bb[2] - s.y0) / s.step).floor().max(0.0) as usize,
+            ((bb[3] - s.y0) / s.step).ceil().max(0.0) as usize,
+        );
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+        // A triangle's rise per unit across the 4 m between two nodes, from quarter units.
+        let per = 4.0 * s.step * 32.0;
+        let mut best: Option<f64> = None;
+        for j in j0..j1.min(s.h - 1) {
+            for i in i0..i1.min(s.w - 1) {
+                let n = s.idx(i, j);
+                let h = |k: usize| f64::from(self.q[k]);
+                let (h00, h10, h01, h11) = (h(n), h(n + 1), h(n + s.w), h(n + s.w + 1));
+                for upper in [false, true] {
+                    let (gx, gy, (u, v), top) = if upper {
+                        (
+                            (h11 - h01) / per,
+                            (h01 - h00) / per,
+                            (1.0 / 3.0, 2.0 / 3.0),
+                            h00.max(h11).max(h01),
+                        )
+                    } else {
+                        (
+                            (h10 - h00) / per,
+                            (h11 - h10) / per,
+                            (2.0 / 3.0, 1.0 / 3.0),
+                            h00.max(h11).max(h10),
+                        )
+                    };
+                    if 1.0 / (1.0 + gx * gx + gy * gy).sqrt() < 0.7 {
+                        continue;
+                    }
+                    let m = [s.x(i) + u * s.step, s.y(j) + v * s.step];
+                    let q = [m[0] - a[0], m[1] - a[1]];
+                    if side.is_some_and(|n| q[0] * n[0] + q[1] * n[1] < -0.5) {
+                        continue;
+                    }
+                    let t = ((q[0] * d[0] + q[1] * d[1]) / l2).clamp(0.0, 1.0);
+                    if (q[0] - d[0] * t).hypot(q[1] - d[1] * t) > reach {
+                        continue;
+                    }
+                    let top = top / 4.0;
+                    best = Some(best.map_or(top, |b: f64| b.max(top)));
+                }
+            }
+        }
+        best
+    }
+
     /// How steep the cell under `(x, y)` is, in degrees: the steeper of its two triangles.
     pub fn steep(&self, x: f64, y: f64) -> f64 {
         let (_, _, [h00, h10, h01, h11]) = self.corners(x, y);

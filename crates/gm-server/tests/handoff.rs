@@ -551,7 +551,102 @@ async fn login_zone_handoff_logout_round_trip() {
         hub.close(0, b"bye");
     }
 
+    claimed_elsewhere_is_read(hub_addr, &hub_cert).await;
+
     hub_task.abort();
     zone_a.abort();
     zone_b.abort();
+}
+
+/// A character that another zone claims is gone from where it stood, and a client that is
+/// still connected there has read why before its connection is closed. (The game's own client
+/// hangs up as it takes the ticket; this one uses it and stays.)
+async fn claimed_elsewhere_is_read(hub_addr: std::net::SocketAddr, hub_cert: &[u8]) {
+    use gm_hub::protocol::{BuildChoice, HubRequest, HubResponse};
+    use gm_net::control::{self, FromClient, FromZone};
+    use gm_net::transport::{SERVER_NAME, client_config};
+
+    // In the zone at `addr` by a ticket's token: the connection, and what the zone says.
+    async fn stand(
+        addr: std::net::SocketAddr,
+        cert_der: Vec<u8>,
+        token: Vec<u8>,
+    ) -> (quinn::Endpoint, quinn::SendStream, control::Reader) {
+        let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+        endpoint.set_default_client_config(client_config(&[cert_der.into()]).unwrap());
+        let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let hello = FromClient::Hello {
+            version: gm_net::PROTOCOL_VERSION as u16,
+            name: String::new(),
+            token,
+            build: None,
+            team: 0,
+        };
+        control::send(&mut send, &hello).await.unwrap();
+        let mut recv = control::Reader::new(recv);
+        let first: Option<FromZone> = recv.recv().await.unwrap();
+        assert!(matches!(first, Some(FromZone::Welcome { .. })), "{first:?}");
+        (endpoint, send, recv)
+    }
+
+    let hub = gm_hub::HubClient::connect_with_cert(hub_addr, hub_cert.to_vec())
+        .await
+        .unwrap();
+    let register = HubRequest::Register {
+        email: "stays@example.com".into(),
+        password: "a long password".into(),
+    };
+    let Ok(HubResponse::Session { session, .. }) = hub.request(&register).await else {
+        panic!("no account");
+    };
+    bots::mark("stays@example.com", "a long password").await;
+    let create = HubRequest::CreateCharacter {
+        session,
+        name: "Stays".into(),
+        build: BuildChoice::Preset("blade".into()),
+    };
+    let Ok(HubResponse::Character(c)) = hub.request(&create).await else {
+        panic!("no character");
+    };
+    let enter = HubRequest::Enter {
+        session,
+        character: c.id,
+        zone: "arena-a".into(),
+    };
+    let Ok(HubResponse::Ticket(ticket)) = hub.request(&enter).await else {
+        panic!("no ticket");
+    };
+    let token = bitcode::encode(&ticket.token);
+    let (_old, mut send, mut recv) = stand(ticket.addr, ticket.cert_der.clone(), token).await;
+    control::send(&mut send, &FromClient::Travel("arena-b".into()))
+        .await
+        .unwrap();
+    // The way to the other zone, taken with the old connection still up.
+    let mut there = None;
+    let why = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            match recv.recv().await {
+                Ok(Some(FromZone::TravelTicket {
+                    addr,
+                    cert_der,
+                    token,
+                    ..
+                })) => there = Some(stand(addr.parse().unwrap(), cert_der, token).await),
+                Ok(Some(FromZone::Kick(why))) => return Ok(why),
+                Ok(Some(_)) => {}
+                Ok(None) => return Err("the stream ended".to_string()),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    })
+    .await
+    .expect("the old zone lets go");
+    assert!(there.is_some(), "it entered the other zone");
+    assert_eq!(
+        why.as_deref(),
+        Ok(gm_words::w(gm_words::W::SaidKickedElsewhereText))
+    );
+    hub.ok(&HubRequest::Logout { session }).await.unwrap();
+    hub.close();
 }

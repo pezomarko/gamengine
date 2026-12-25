@@ -9,7 +9,7 @@ use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{ArchetypeFrame, EntityId, Status};
 
-use crate::nav::NavGrid;
+use crate::nav::Nav;
 
 /// Another body, as seen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,7 +124,8 @@ pub struct Senses<'a> {
     pub bodies: &'a [Body],
     pub areas: &'a [AreaSight],
     pub world: &'a dyn CollisionWorld,
-    pub nav: &'a NavGrid,
+    /// The map's grid or the land's tiles (`gm_nav::Nav`).
+    pub nav: &'a dyn Nav,
     /// Public knowledge: the zone's content (a creature's kit is no secret).
     pub pack: &'a ContentPack,
 }

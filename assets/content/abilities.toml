@@ -274,7 +274,7 @@ stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
 [[ability.step]]
-melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 8, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 30 }
+melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 8, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60 }
 
 # The staff's second move of Ground (BODIES.md 3.6, 2026-10-19): a spell bought with
 # points until then; now what a caster weapon does, coloured by the body's element.
@@ -663,7 +663,7 @@ interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
 # The overhead that ends the chain: slow, heavy, and it puts the body on the ground.
-melee_arc = { reach = 80, arc = 70, half_height = 44, windup_ms = 260, active_ms = 70, recovery_ms = 450, damage = { amount = 8, type = "slash", knockback = 220, stagger = 40 }, max_targets = 2, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 40, assist = 30 }
+melee_arc = { reach = 80, arc = 70, half_height = 44, windup_ms = 260, active_ms = 70, recovery_ms = 450, damage = { amount = 8, type = "slash", knockback = 220, stagger = 40 }, max_targets = 2, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60, assist = 30 }
 [[ability.step]]
 at_ms = 260
 apply_status = { status = "knockdown", duration_ms = 1500, magnitude = 1, target = "hit" }
