@@ -56,3 +56,127 @@ hit = { patch = "hit", vary = 0.08 }
 key = "verb/guard"
 parried = { patch = "parry" }
 hit = { patch = "hit", vary = 0.08 }
+
+# ---------- The Sorceress's kit (2026-12-24, AP6a): her designer's sets (the team's
+# SORCERESS-KIT.md 0.8 and 1.1 to 1.9), carried line by line (AP5) and named by her rows.
+# The Parry, the staff's blow and the Kick are shared rows: every body's parry, staff blow
+# and kick sound so. Her statuses' sets are heard by their bits, whoever laid them.
+
+# ---- Firebolt (SORCERESS-KIT.md 1.1) ----
+[[set]]
+key = "firebolt"
+# the CAST's first tick (own: the press, P6); stopped at the release, or cut with its snuff.
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.70, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release tick: the own predicted Fire; another's bolt's first sample, at its owner.
+release = { patch = "fire_release", pitch = 1.15, gain = 0.80, at = "spawn" }
+# the drawn impact on a body: it is the hit's sound, so the set has no `hit` (the word adds none).
+impact_body = { patch = "fire_impact", pitch = 1.10, gain = 0.85, at = "impact" }
+impact = { patch = "fire_impact", pitch = 1.25, gain = 0.55, at = "impact" }
+
+# ---- Flame Burst (1.2) ----
+[[set]]
+key = "flame_burst"
+# its loudest moment (290 ms into the patch) falls on the release, which cuts its last 32 ms.
+cast = { patch = "fire_charge", pitch = 1.45, gain = 0.65, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release tick (another's: the area's tick); the cone's rush under it.
+release = { patch = "fire_release", pitch = 0.90, gain = 1.00, at = "feet", layer = { patch = "dash", pitch = 0.80, gain = 0.45 } }
+# each hit's word, shown at its tick; the nearest three.
+caught = { patch = "fire_impact", pitch = 1.20, vary = 0.05, gain = 0.60, at = "hit", most = 3 }
+
+# ---- Parry (1.3) ----
+[[set]]
+key = "parry"
+# the press (another's: the PARRY stance's first sample).
+open = { patch = "blunt_swing", pitch = 1.60, gain = 0.30, at = "feet" }
+# own: the zone's Moment::Parried at its tick; another's: the window closing within 0.25 s.
+# The riposte's swish under the clang (today's swing until the slash family exists).
+parried = { patch = "parry", pitch = 1.00, gain = 1.00, at = "contact", layer = { patch = "swing", pitch = 1.20, gain = 0.60 } }
+# the riposte lands: the zone's word of its hit (today's hit until the slash family's).
+hit = { patch = "hit", pitch = 1.00, gain = 0.80, at = "hit" }
+# the window closing on nothing (its last tick).
+whiff = { patch = "blunt_swing", pitch = 0.80, gain = 0.25, at = "feet" }
+
+# A status's `ends` keeps two a frame, the nearest (review RA3, S3): an area lays its status on
+# up to eight bodies on one tick, and they end on one tick, which took the frame's eight cues.
+
+# ---- Quickening (1.4) ----
+[[set]]
+key = "haste"
+# the gesture: S (own: the press; another's: the one-tick CAST if sampled; the fallback to
+# Quickened's bit appearing is a rule, not a line: above). The upward rush under the chime.
+cast = { patch = "boon_land", pitch = 1.20, gain = 0.80, at = "feet", layer = { patch = "dash", pitch = 1.35, gain = 0.35 } }
+
+[[set]]
+key = "status/haste"
+# Quickened ends: the bit cleared.
+ends = { patch = "boon_end", pitch = 1.20, gain = 0.50, at = "body", most = 2 }
+
+# ---- Fireball (1.5) ----
+[[set]]
+key = "fireball"
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.90, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release, with a crackle over it.
+release = { patch = "fire_release", pitch = 0.75, gain = 1.00, at = "spawn", layer = { patch = "fire_impact", pitch = 1.60, gain = 0.30 } }
+# the roar in flight, from where it was let go (a voice does not follow its source today),
+# stopped at the burst or run out (0.62 s).
+travel = { patch = "fire_charge", pitch = 0.55, gain = 0.45, at = "spawn", stop = ["impact", "impact_body"] }
+# the burst (own: the drawn bolt's end; another's: the area's tick), with today's low thump
+# under it; on a body the same burst (the area lands where the bolt met it).
+impact = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
+impact_body = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
+# each hit's word; the nearest three.
+caught = { patch = "fire_impact", pitch = 1.25, vary = 0.05, gain = 0.50, at = "hit", most = 3 }
+
+# ---- Seal of Silence (1.6) ----
+[[set]]
+key = "seal_of_silence"
+# today's cast tone, pitched to the cast (0.300 s over the cast's seconds), kept low.
+cast = { patch = "cast", pitch = "charge", gain = 0.35, at = "head", stop = ["release", "cut"] }
+cut = { patch = "silence_land", pitch = 1.60, gain = 0.25, at = "head" }
+# her "strike": the release tick (another's: the area's tick), where she aimed. A spell's
+# landing is its `release`; `strike` is a blow's swing.
+release = { patch = "silence_land", pitch = 1.00, gain = 1.00, at = "aim" }
+# each hit's word (its 5 blunt); the nearest three.
+caught = { patch = "blunt_hit", pitch = 0.80, gain = 0.50, at = "hit", most = 3 }
+
+[[set]]
+key = "status/silence"
+# Silenced ends: the bit cleared; the voice back.
+ends = { patch = "boon_land", pitch = 1.50, gain = 0.45, at = "body", most = 2 }
+# a cast the own body presses while Silenced and the prediction refuses: its fizzle.
+refused = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "listener" }
+
+# ---- Ember Flick (1.7) ----
+[[set]]
+key = "fire_blow"
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.35, at = "palm_r", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.40, at = "palm_r" }
+release = { patch = "fire_release", pitch = 1.50, gain = 0.45, at = "palm_r" }
+impact_body = { patch = "fire_impact", pitch = 1.60, gain = 0.45, at = "impact" }
+impact = { patch = "fire_impact", pitch = 1.75, gain = 0.30, at = "impact" }
+
+# ---- The staff's plain blow (1.8) ----
+[[set]]
+key = "staff"
+# the strike tick (own: the predicted active_from; another's: the swing sample).
+strike = { patch = "blunt_swing", pitch = 1.15, gain = 0.70, at = "feet" }
+# the zone's word of the hit, on the drawn strike, where the wire carries the body's health.
+hit = { patch = "blunt_hit", pitch = 1.10, gain = 0.90, at = "hit" }
+
+# ---- Burning (1.9) ----
+[[set]]
+key = "status/burn"
+# Burning lands: nothing of its own (the impact that brings it is heard): no `mark` line.
+# A pulse: a word of a hit on a Burning body stamped on a pulse tick; every Burning body
+# pulses on the same zone tick, so at most two in a frame, the nearest.
+pulse = { patch = "fire_impact", pitch = 1.70, gain = 0.25, at = "hit", most = 2 }
+ends = { patch = "fire_out", pitch = 1.20, gain = 0.40, at = "body", most = 2 }
+
+# ---- The Kick (First Person's key 2) ----
+[[set]]
+key = "kick"
+strike = { patch = "blunt_swing", pitch = 0.95, gain = 0.60, at = "listener" }
+hit = { patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "hit" }
