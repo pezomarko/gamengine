@@ -176,7 +176,7 @@ impl Run {
         let resume = hub.and_then(|h| h.origin).filter(|(origin, _)| {
             !self.cfg.arrive_at_entry
                 && origin.is_finite()
-                && self.world.bsp.point_contents(Hull::Player, *origin) == Contents::Empty
+                && self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
         });
         // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
@@ -189,17 +189,29 @@ impl Run {
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
-                let at = self.zone.spot_near(&self.world.bsp, s.origin, Hull::Player);
+                let at = self
+                    .zone
+                    .spot_near(self.world.collision(), s.origin, Hull::Player);
                 Some((at, s.yaw))
             });
-        let id = match resume.or(first) {
+        // On land, the place the zone was told to put arrivals at, or its first spawn
+        // (WORLD.md 5); on a map nothing, and a free spawn of the team below.
+        let land = || {
+            let n = self.report.joins as usize;
+            let s = self.world.land_arrival(&self.cfg.arrive_at, n)?;
+            let at = self
+                .zone
+                .spot_near(self.world.collision(), s.origin, Hull::Player);
+            Some((at, s.yaw))
+        };
+        let id = match resume.or(first).or_else(land) {
             Some((origin, yaw)) => {
                 build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
                 self.zone.add_player_at(build.clone(), team, origin, yaw)
             }
             None => self
                 .zone
-                .add_player(&self.world.bsp, build.clone(), team)
+                .add_player(self.world.collision(), build.clone(), team)
                 .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
@@ -316,9 +328,9 @@ impl Run {
                 recruit: false,
                 hire: Some(h.hire),
             };
-            if let Some(c) = self
-                .director
-                .add_companion(&mut self.zone, &self.world.bsp, id, spec)
+            if let Some(c) =
+                self.director
+                    .add_companion(&mut self.zone, self.world.collision(), id, spec)
             {
                 self.hire_expiry.insert(c, h.expires_at);
                 if let Some(m) = h.model.filter(|m| {
@@ -340,7 +352,7 @@ impl Run {
                 hire: None,
             };
             self.director
-                .add_companion(&mut self.zone, &self.world.bsp, id, spec);
+                .add_companion(&mut self.zone, self.world.collision(), id, spec);
         }
     }
 

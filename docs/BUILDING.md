@@ -1558,6 +1558,21 @@ cargo run --release -p gm-tools -- land nav target/land/pair --ways 0 --tiles=4,
 GM_LAND=target/land/pair cargo test --release -p gm-ai --test land -- --ignored
 ```
 
+A zone runs on a land in place of a map (WORLD.md 5), and bots stand on it, walk its ways and
+wander it:
+
+```sh
+cargo build --release -p gm-server -p gm-bot
+# arrivals at the West Pass's spawns (a zone of the land or a gm_area, by its key)
+target/release/gm-server --land target/land/pair --wild --arrive-at west_pass \
+  --listen 127.0.0.1:4433 --cert-out zone-cert.der --max-players 208
+# a way is a file of `x y` lines in units; a walker takes the one nearest where it arrives (the
+# designer's walk from the West Pass to the Great Square: scripts/check-land-swarm.sh writes it),
+# and four walkers set out two seconds apart
+target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zone-cert.der \
+  --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
+```
+
 ## Music (2026-12-24)
 
 The music's contract is `docs/MUSIC.md`; its sources are the scores in
