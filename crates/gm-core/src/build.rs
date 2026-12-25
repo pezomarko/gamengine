@@ -1562,9 +1562,9 @@ mod tests {
     use super::*;
     use crate::sim::test_content;
 
-    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes and are as thin as the line of
-    /// the sight; what a bolt is otherwise, its speed and its drop with it, is the pack's, and
-    /// in the other two styles all of it.
+    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes; what a bolt is otherwise,
+    /// its speed, its drop and its thickness, is the pack's, and in the other two styles all of
+    /// it.
     #[test]
     fn an_fps_kit_s_bolts_go_along_the_sight() {
         let pack = test_content::pack(TickRate::COMBAT);
@@ -1574,7 +1574,7 @@ mod tests {
             other => panic!("a bow shoots: {other:?}"),
         };
         let row = bolt(&pack.abilities[bow as usize].ability);
-        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }) && row.radius > 0.0);
+        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }));
         for mode in Mode::ALL {
             let mut build = pack.build("musketeer").expect("musketeer").clone();
             (build.mode, build.primary) = (mode, bow);
@@ -1583,7 +1583,6 @@ mod tests {
             if mode == Mode::Fps {
                 let along = crate::vocab::Projectile {
                     spawn: crate::vocab::Origin::SelfEyes,
-                    radius: 0.0,
                     ..row.clone()
                 };
                 assert_eq!(shot, along);

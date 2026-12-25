@@ -83,9 +83,9 @@ fn sight_reach(
 }
 
 /// How the own shot of the kit's `ability` (its `step`, the bolt `p`) is drawn in the First
-/// Person style, tested along `dir` from the eye (MODES.md 3.3): out of the weapon, as thick
-/// as the pack's row has it (the kit's is a line, `Projectile::along_the_sight`), to the
-/// point under the sight.
+/// Person style, tested along `dir` from the eye (MODES.md 15): out of the weapon, where the
+/// pack's row has it (the kit's leaves the eyes, `Projectile::along_the_sight`), to the point
+/// under the sight.
 pub(super) fn from_hand(
     pack: Option<&ContentPack>,
     c: &ClientState,
@@ -115,7 +115,6 @@ pub(super) fn from_hand(
     crate::fx::FromHand {
         aside: from_the_weapon(offset, (c.mover.yaw, c.mover.pitch), reach),
         meets: reach / p.speed.max(1.0),
-        radius: row.radius,
         powder: ability.firearm.is_some(),
     }
 }

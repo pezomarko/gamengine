@@ -435,8 +435,8 @@ struct Struck {
 
 /// How long the dust of it rises, how long an arrow stands, and how long its going takes; the
 /// most kept, the oldest forgotten first.
-const DUST_SECS: f32 = 0.35;
-const STUCK_SECS: f32 = 12.0;
+const DUST_SECS: f32 = 0.45;
+const STUCK_SECS: f32 = 20.0;
 const STUCK_FADE: f32 = 1.5;
 const STRUCK_MAX: usize = 48;
 /// How much of an arrow stands out of what it struck, in units.
@@ -469,8 +469,6 @@ pub struct FromHand {
     pub aside: Vec3,
     /// How long it flies to the point under the sight, in seconds: on the line from there.
     pub meets: f32,
-    /// How thick it is drawn (the shot's own `radius` is what is tested).
-    pub radius: f32,
     /// The weapon burns powder: its shot leaves the barrel in a flash. Nothing else does.
     pub powder: bool,
 }
@@ -596,7 +594,11 @@ impl Tracer {
             .iter()
             .filter(|(id, _)| !self.through.contains(id))
             .filter_map(|(id, cap)| {
-                sweep_sphere_capsule(was, next, self.shot.radius, cap).map(|f| (f, *id))
+                let mut radius = self.shot.radius;
+                if self.hand.is_some() {
+                    radius = gm_core::sim::aim::sight_radius(radius, self.shot.from, cap);
+                }
+                sweep_sphere_capsule(was, next, radius, cap).map(|f| (f, *id))
             })
             .filter(|(f, _)| *f <= wall)
             .collect();
@@ -1313,7 +1315,7 @@ impl Effects {
             let at = t.pos + aside;
             let flown = (at - shot.from - hand.aside).length();
             let before = mesh.verts.len();
-            bolt(mesh, at, vel + closing, hand.radius, shot.ink, eye, flown);
+            bolt(mesh, at, vel + closing, shot.radius, shot.ink, eye, flown);
             let near = (at - eye).length() / BOLT_NEAR;
             if !hand.powder && near < 1.0 {
                 for v in &mut mesh.verts[before..] {
@@ -1443,30 +1445,30 @@ fn bolt(mesh: &mut FxMesh, pos: Vec3, vel: Vec3, radius: f32, ink: Rgba, eye: Ve
 }
 
 /// What an own bolt left where it met the world: a breath of dust, never smaller on the screen
-/// than eight pixels at 1080 so that a miss is seen at thirty metres, and an arrow's shaft with
-/// its feathers, never thinner than a pixel.
+/// than thirty pixels across at 1080 so that a miss is seen at thirty metres; and an arrow's
+/// shaft with its feathers across its end, which is all of it that its shooter sees.
 fn struck(mesh: &mut FxMesh, s: &Struck, eye: Vec3) {
     let far = (s.at - eye).length();
     if s.age < DUST_SECS {
         let t = s.age / DUST_SECS;
-        let r = (5.0 + 9.0 * t).max(far * 0.012);
-        mesh.glint(
-            s.at - s.way * 2.0,
-            r,
-            eye,
-            [0.86, 0.80, 0.68, 0.85 * (1.0 - t)],
-        );
+        let r = (8.0 + 14.0 * t).max(far * 0.022);
+        let ink = [0.86, 0.80, 0.68, 0.85 * (1.0 - t)];
+        mesh.glint(s.at - s.way * 6.0, r, eye, ink);
     }
     if !s.arrow {
         return;
     }
     let left = ((STUCK_SECS - s.age) / STUCK_FADE).clamp(0.0, 1.0);
-    let thin = 0.4_f32.max(far * 0.0008);
     let wood = [0.30, 0.20, 0.11, left];
     let feather = [0.82, 0.80, 0.74, left];
     let tail = s.at - s.way * STUCK_LONG;
-    mesh.streak(tail, s.at, thin, eye, wood, wood);
-    mesh.streak(tail, tail + s.way * 5.0, thin * 2.6, eye, feather, feather);
+    mesh.streak(tail, s.at, 0.4_f32.max(far * 0.0008), eye, wood, wood);
+    let across = s.way.cross(Vec3::Z).normalize_or(Vec3::Y);
+    let wide = 2.2_f32.max(far * 0.0045);
+    for vane in [across + s.way.cross(across), across - s.way.cross(across)] {
+        let vane = vane * (wide * std::f32::consts::FRAC_1_SQRT_2);
+        mesh.streak(tail - vane, tail + vane, wide * 0.25, eye, feather, feather);
+    }
 }
 
 /// Whose a body is, as the ring round its feet says by its shape as well as its colour
@@ -2722,15 +2724,14 @@ mod tests {
         let shot = Shot {
             from: eye,
             vel: Vec3::new(1600.0, 0.0, 0.0),
-            radius: 0.0,
+            radius: 2.0,
             life: 3.0,
             pierce: 0,
             ..slash()
         };
         let hand = FromHand {
             aside: Vec3::new(16.0, -4.0, -2.0),
-            meets: 480.0 / 1600.0,
-            radius: 2.0,
+            meets: 478.0 / 1600.0,
             powder,
         };
         let man = Capsule::upright(Vec3::new(494.0, 0.0, 0.0), 14.0, 80.0);
@@ -2762,7 +2763,7 @@ mod tests {
     #[test]
     fn a_first_person_shot_is_drawn_from_the_weapon_to_the_point_under_the_sight() {
         let frames = first_person(false);
-        let (hand, end) = (Vec3::new(16.0, -4.0, 44.0), Vec3::new(480.0, 0.0, 46.0));
+        let (hand, end) = (Vec3::new(16.0, -4.0, 44.0), Vec3::new(478.0, 0.0, 46.0));
         assert!((frames[0].0 - hand).length() < 0.01, "{}", frames[0].0);
         let last = frames.last().unwrap().0;
         assert!((last - end).length() < 0.5, "it ends at {last}");
@@ -2837,7 +2838,7 @@ mod tests {
             (later, lasts as f32 / 60.0)
         };
         let (shaft, secs) = seen(true, 1200.0, &[]);
-        assert_eq!(shaft, 4, "the shaft and its feathers");
+        assert_eq!(shaft, 6, "the shaft and its two feathers");
         assert!((secs - 0.25 - STUCK_SECS).abs() < 0.1, "{secs}");
         let (_, secs) = seen(false, 1200.0, &[]);
         assert!((secs - 0.25 - DUST_SECS).abs() < 0.1, "{secs}");

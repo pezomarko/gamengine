@@ -1304,20 +1304,23 @@ right button, which the style's card names, did nothing.
 
 ### 15.1 The shot
 
-- **An FPS kit's bolts are lines from the eye.** `Kit::from_build` turns every projectile of
-  the kit with `Projectile::along_the_sight`: its `spawn` is the eyes and its `radius` 0. Its
-  speed, its drop, its spread and its cone stay the content's. It is done in the kit because
-  everybody reads the kit: the zone that flies the bolt, the client's prediction, a mind's and
-  a bot's aim, and the replay's statistics (by the shot's own origin). Nothing is new on the
-  wire, and the zone believes nothing it did not believe: it has the eye and the look of the
-  tick as it always had.
+- **An FPS kit's bolts are let go from the eye.** `Kit::from_build` turns every projectile of the
+  kit with `Projectile::along_the_sight`: its `spawn` is the eyes. Its speed, its drop, its spread
+  and its cone stay the content's. It is done in the kit because everybody reads the kit: the
+  zone that flies the bolt, the client's prediction, a mind's and a bot's aim, and the replay's
+  statistics (by the shot's own origin). Nothing is new on the wire, and the zone believes
+  nothing it did not believe: it has the eye and the look of the tick as it always had.
+- **Near the eye the shot is as thin as the sight** (`sim::aim::sight_radius`): nearer than ten
+  metres its thickness is less by as much as the body is nearer, 0.3 u for an arrow beside a
+  dummy a metre and a half off, and never covers more than four pixels of the shooter's picture
+  at 1080. From ten metres on it is what it was: 15.6 says why.
 - **Why it was hit** (measured on the zone, a level sight, the near body's middle 48 u ahead):
   the bolt began 16 ahead, 4 right and 2 below the eye and came back to the line only at the far
   man, so at the dummy it was still 3.7 u to the right; it was 2 u thick to a side; and the
   dummy's hull was a colossus's, 18 u to a side, where its picture ends at 12.9 (its arms) and
   6.5 (its sack). A body on the right took the shot with its middle up to 23 u off the line of
-  sight, one on the left up to 18. Now it is the hull's own edge on both sides, and the dummy's
-  hull is a caster's (`creatures.toml`: 13 u), as wide as its arms.
+  sight, one on the left up to 18. Now it is the hull's own edge on both sides (within 0.3 u), and the
+  dummy's hull is a caster's (`creatures.toml`: 13 u), as wide as its arms.
 - **The point it came back to was the present's.** `eye_ray_point` looked for a body where it
   stands now, while the bolt is flown through the world the shooter saw (PROTOCOL.md 7.4): a
   body that had stepped into the line since then moved the point to itself, and the shot past
@@ -1369,9 +1372,9 @@ section 8).
 Two bolts at the Shield-bearer 24 metres off, "and a bolt that misses says nothing" (the
 playtest's B-47). Now:
 
-- **Where an own bolt meets the world it is seen to**: a breath of dust, eight pixels at 1080 at
-  the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
-  itself, standing the way it flew for twelve seconds. In every style; the client's alone, from
+- **Where an own bolt meets the world it is seen to**: a breath of dust, thirty pixels across at
+  1080 at the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
+  itself with its feathers, standing the way it flew for twenty seconds. In every style; the client's alone, from
   the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
   wire says that it is gone and not what it met.
 - **The sight says what is out of reach.** With a body under it that the shot would not get to
@@ -1389,6 +1392,6 @@ ARENA_TABLE
 to be left out is a number nobody can see); the muzzle's offset closing within the first metres
 (it still leaves beside the line, and a body at arm's length still takes it); the shot without
 drop, so that the dot is right at every distance, or let go as much higher (PLAN.md 4.2 decided
-that what flies drops: the marks say by how much, and the choice is the owner's); the bolt as
-thick as in the other styles, from the eye (a body 2 u beside the line would still take it);
-slimmer hulls for everybody (they are the balance's).
+that what flies drops: the marks say by how much, and the choice is the owner's); a shot with no
+thickness at all (built first: the arena's First Person shooters lost a third of their kills,
+15.6); slimmer hulls for everybody (they are the balance's).

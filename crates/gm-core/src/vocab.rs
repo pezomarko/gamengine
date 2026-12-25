@@ -455,12 +455,11 @@ pub struct Projectile {
 }
 
 impl Projectile {
-    /// The bolt as the First Person style lets it go (MODES.md 3.3): from the eye, and as thin
-    /// as the line of the sight, so that what the sight is on is what it meets. Its speed,
-    /// its drop and its spread stay its own.
+    /// The bolt as the First Person style lets it go (MODES.md 15.1): from the eye, so that
+    /// what the sight is on is what it meets (and near the eye as thin as the sight:
+    /// [`crate::sim::aim::sight_radius`]). All the rest of it stays its own.
     pub fn along_the_sight(&mut self) {
         self.spawn = Origin::SelfEyes;
-        self.radius = 0.0;
     }
 }
 

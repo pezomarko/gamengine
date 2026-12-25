@@ -412,7 +412,7 @@ fn open_hands() {
 #[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn first_person_shooters() {
     let (worn, own) = (gear(), own_gear());
-    let shooters: Vec<(&str, &str, Worn)> = ["musket", "bow", "crossbow", "staff", "wand"]
+    let shooters: Vec<(&str, &str, Worn)> = ["musket", "bow", "crossbow", "wand"]
         .into_iter()
         .map(|w| (w, "musketeer", worn("musketeer", w, "", "cuirass")))
         .collect();

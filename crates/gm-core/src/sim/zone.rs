@@ -14,6 +14,7 @@ use crate::matrix::{
 };
 use crate::movement::{MoveVars, yaw_vectors};
 use crate::rng::Rng;
+use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
     step_mover,
@@ -274,6 +275,9 @@ pub struct Projectile {
     pub hit: Vec<EntityId>,
     /// The multiplier in the head band (MODES.md 3.5): a firearm's, 1 for anything else.
     pub headshot: f32,
+    /// The eye a First Person shot left (MODES.md 15.1): near it the bolt is thinner
+    /// ([`crate::sim::aim::sight_radius`]). `None` for one that left the weapon.
+    pub sight: Option<Vec3>,
 }
 
 /// How long an instant area (one pulse, no duration) stays on the wire after its pulse,
@@ -1553,6 +1557,7 @@ impl Zone {
                 bounces_left: def.bounce.count,
                 hit: Vec::new(),
                 headshot: shot.headshot,
+                sight: matches!(def.spawn, Origin::SelfEyes).then_some(origin),
                 def: def.clone(),
             };
             self.events.push(ZoneEvent::ProjectileSpawned {
@@ -1635,7 +1640,11 @@ impl Zone {
                 Some((origin, crouched)) => target.capsule_then(origin, crouched),
                 None => target.capsule(),
             };
-            if let Some(t) = sweep_sphere_capsule(start, end, proj.def.radius, &cap)
+            let radius = match proj.sight {
+                Some(eye) => sight_radius(proj.def.radius, eye, &cap),
+                None => proj.def.radius,
+            };
+            if let Some(t) = sweep_sphere_capsule(start, end, radius, &cap)
                 && t <= world_hit.fraction
                 && best.is_none_or(|(bt, _)| t < bt)
             {

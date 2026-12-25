@@ -105,7 +105,7 @@ including the shooter's allies. A hit applies `damage` and then runs `on_hit` wi
 `on_hit` at the impact point with no entity; `bounce` reflects off the world instead while
 bounces remain; expiry runs `on_expire` at the last position. The shooter's own capsule is
 ignored for the first 2 ticks after spawn. In a First Person kit every
-projectile is let go from the eyes with a `radius` of 0, whatever its row says (MODES.md 15). The client spawns a predicted copy and reconciles it
+projectile is let go from the eyes, whatever its row says, and is thinner near them (MODES.md 15). The client spawns a predicted copy and reconciles it
 by id.
 
 ### 5.3 AreaEffect

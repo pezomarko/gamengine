@@ -3056,16 +3056,22 @@ fn whom_it_hits(
 fn a_shot_past_a_near_body_hits_the_one_under_the_sight() {
     // What a playtester met (2026-12-25): a dummy a metre and a half off, beside the line
     // of his sight, took eight arrows of eight aimed at a man ten metres behind it. The
-    // colossus's hull is 18 to a side: the line passes it by 1.8, and by a tenth.
+    // colossus's hull is 18 to a side: the line passes it by 1.8, and by 0.8 (the bolt is 0.3
+    // thick there, and may stray by 0.25).
     use crate::vocab::Mode;
     for weapon in ["bow", "crossbow", "musket"] {
-        for beside in [19.8, 18.4] {
+        for beside in [19.8, 18.8] {
             let (world, mut zone, ids) =
                 shooters(weapon, Mode::Fps, &[(48.0, beside), (474.0, 0.0)]);
             let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 8);
             assert_eq!(hit, vec![ids[2]; 8], "{weapon}, {beside} beside the line");
         }
     }
+    // Far off a shot is as thick as it was: a musket's ball, 2 units, takes a man whose hull
+    // the line passes by 1.2.
+    let (world, mut zone, ids) = shooters("musket", Mode::Fps, &[(474.0, 19.2)]);
+    let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 8);
+    assert_eq!(hit, vec![ids[1]; 8]);
 }
 
 #[test]
