@@ -254,7 +254,10 @@ max_software_frame_ms_720p = 40       # the software GPU, no bodies; on land to 
 max_first_blow_s = 60       # from the arrival to the first blow (START.md 2, goal 3)
 max_yard_s = 300            # from the arrival to the Yard's pass: the first unlock (goal 3)
 town_limit_s = 300          # the most a try may take in the town
-dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try takes 216-308 s
-                            # (median) and 88-100 of 100 are done by then; one that is not has
-                            # wiped, and a fresh dungeon serves it better than more time
-dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 9 of 100
+dungeon_limit_s = 900       # and in the dungeon: one that loses no try is done in 216-308 s (median, by
+                            # body), a try lost at the Warden costs a minute and a half and more
+dungeon_tries = 2           # visits a body may make (what it passed stays passed)
+bystander_limit_s = 240     # who does nothing waits this long at most for its squad to win the Gate
+max_goes = 2                # verdicts and visits a stage may take: one that takes more fails, with its number
+                            # (offline, 400 seeds a body, no orders: one visit is not enough for 8
+                            # Soldiers, 4 Huntresses and no Elder)
