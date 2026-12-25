@@ -25,6 +25,10 @@ pub(crate) struct HudState {
     /// The own hand has landed a blow in this zone: the journey's first stage is done
     /// by that (START.md 5), whether or not the zone has said so yet.
     pub struck: bool,
+    /// The steps after the journey the character has been shown (`after.rs`), by their keys.
+    pub shown: Vec<String>,
+    /// What the smith would make of what is carried, while the step to him is on.
+    pub smith: super::smith::Smith,
     /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
     /// order").
     pub order: OrderState,

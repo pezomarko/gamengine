@@ -192,6 +192,7 @@ pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
     pub shrines: Vec<Vec3>,
+    pub forges: Vec<Vec3>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
 }
@@ -202,6 +203,7 @@ impl HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
+            forges: bsp.points("gm_forge"),
             areas: bsp.areas(),
         }
     }
@@ -390,7 +392,18 @@ impl HudFacts {
             .hovered
             .and_then(|i| cells.get(i).map(|cell| (i, cell_tip(o, c, pack, cell))));
         let stage = stage_now(o, pack);
-        let goal = stage.and_then(|(_, s)| goal_of(o, c, s, seen.marks));
+        // The journey is walked: the way goes on by the steps after it.
+        let on = match stage {
+            Some(_) => None,
+            None => after::now(o, pack),
+        };
+        let goal = match (stage, on) {
+            (Some((_, s)), _) => goal_of(o, c, s, seen.marks),
+            (None, Some(after::On::To(row))) => {
+                after::goal(row, &o.zone_name, c.mover.mv.origin, seen.marks)
+            }
+            _ => None,
+        };
         let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
@@ -405,7 +418,10 @@ impl HudFacts {
             fresh: o.hud.fresh_cells(),
             tip,
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
-            tracker: tracker_facts(o, pack, stage, goal.as_ref()),
+            tracker: match on {
+                Some(on) => after::tracker(o, pack, on, goal.as_ref()),
+                None => tracker_facts(o, pack, stage, goal.as_ref()),
+            },
             goal,
             sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
             gun,

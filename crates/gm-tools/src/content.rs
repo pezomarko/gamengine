@@ -469,6 +469,7 @@ pub const PIECES: &[&str] = &[
     "toast",
     "tag",
     "tag_ally",
+    "tag_foe",
     "chip_good",
     "chip_bad",
     "row_on",
