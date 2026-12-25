@@ -132,3 +132,116 @@ fn no_sweep_ends_in_the_ground_and_none_stops_before_the_ground() {
     );
     assert!(hits > 4000, "{hits}");
 }
+
+/// The same rough land without its holes.
+fn unbroken() -> Ground {
+    rolling(
+        &[[0, 0], [1, 0], [0, 1], [1, 1]],
+        8192,
+        128,
+        Hills {
+            seed: 77,
+            period: 4096,
+            octaves: 4,
+            relief: 3000,
+            middle: 3500,
+        },
+    )
+}
+
+/// The ground's height under a point, in f64, by the oracle's triangles.
+fn height(g: &Ground, x: f32, y: f32) -> Option<f64> {
+    highest_under(g, x.into(), y.into(), x.into(), y.into())
+}
+
+#[test]
+fn the_oracle_s_depth_sees_a_point_far_under_the_ground() {
+    // Review RW1, F8: a point's footprint, shrunk as a box's is, was inside out, so its
+    // depth was minus infinity wherever it was and `sunk` could not fail for the point hull.
+    let g = unbroken();
+    let h = height(&g, 4000.0, 4000.0).unwrap() as f32;
+    let under = Vec3::new(4000.0, 4000.0, h - 500.0);
+    // 500 units under the ground: the oracle used by tests/property.rs (`sunk`) should say so.
+    let d = depth(&g, Hull::Point, under, TOUCH);
+    assert!(
+        d > TOUCH,
+        "depth() of a point 500 units under the ground is {d}: property.rs's `sunk` is always \
+         false for Hull::Point"
+    );
+}
+
+#[test]
+fn no_point_sweep_ends_under_unbroken_ground_or_names_an_upright_plane() {
+    point_sweeps(20_000);
+}
+
+#[test]
+#[ignore = "the review's count, 400,000 sweeps: half a minute in a debug build"]
+fn point_sweeps_over_unbroken_ground_at_the_review_s_count() {
+    point_sweeps(400_000);
+}
+
+/// `count` sweeps of a point over rough land without holes, mostly shallow as a bolt flies,
+/// judged by the height under the point alone.
+fn point_sweeps(count: u32) {
+    let g = unbroken();
+    let mut rng = Rng::new(2026);
+    let (mut sweeps, mut hits, mut upright, mut under, mut early) = (0u32, 0u32, 0u32, 0u32, 0u32);
+    let mut worst_under = 0.0f64;
+    let mut first_upright = None;
+    for n in 0..count {
+        // Well inside the four tiles, so no side of the land is near.
+        let (x, y) = (
+            rng.range_f32(600.0, 15_700.0),
+            rng.range_f32(600.0, 15_700.0),
+        );
+        let Some(top) = height(&g, x, y) else {
+            continue;
+        };
+        let start = Vec3::new(x, y, top as f32 + rng.range_f32(0.05, 60.0));
+        let reach = [6.0, 60.0, 300.0][(n % 3) as usize];
+        // Mostly shallow: a bolt flying along the ground.
+        let to = start
+            + Vec3::new(
+                rng.range_f32(-reach, reach),
+                rng.range_f32(-reach, reach),
+                rng.range_f32(-reach * 0.3, reach * 0.05),
+            );
+        let t = g.trace(Hull::Point, start, to);
+        sweeps += 1;
+        assert!(!t.start_solid, "{start} {to}: {t:?}");
+        let h_end = height(&g, t.end.x, t.end.y).unwrap();
+        let below = h_end - f64::from(t.end.z);
+        if below > TOUCH {
+            under += 1;
+            worst_under = worst_under.max(below);
+        }
+        if t.hit() {
+            hits += 1;
+            if t.plane_normal.z == 0.0 {
+                upright += 1;
+                first_upright.get_or_insert((start, to, t));
+            }
+        } else {
+            // Not stopped: then no point of the sweep is under the ground.
+            for k in 1..=64 {
+                let p = start + (to - start) * (k as f32 / 64.0);
+                let h = height(&g, p.x, p.y).unwrap();
+                if h - f64::from(p.z) > 0.05 {
+                    early += 1;
+                    break;
+                }
+            }
+        }
+    }
+    println!(
+        "{sweeps} point sweeps, {hits} stopped; {upright} named an upright plane; {under} ended \
+         under the ground (worst {worst_under:.5}); {early} passed through it unstopped"
+    );
+    if let Some((start, to, t)) = first_upright {
+        println!("first upright: {start} -> {to}: {t:?}");
+    }
+    assert_eq!(under, 0, "ends under the ground");
+    assert_eq!(early, 0, "sweeps through the ground");
+    assert_eq!(upright, 0, "upright planes named on unbroken ground");
+}
