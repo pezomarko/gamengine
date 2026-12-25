@@ -546,7 +546,9 @@ impl Companion {
     /// him, and each follower was sent past its way and back.
     fn squad_faces(&mut self, s: &Senses<'_>, c: &Body) -> f32 {
         let (seen, was) = self.faces.unwrap_or((s.tick, c.yaw));
-        let off = (c.yaw - was + 180.0).rem_euclid(360.0) - 180.0;
+        // (Who sits and looks about him turns nobody out of his place.)
+        let turned = if anim::sits(c.anim) { was } else { c.yaw };
+        let off = (turned - was + 180.0).rem_euclid(360.0) - 180.0;
         let stands = c.vel.truncate().length() < 10.0;
         let (secs, rate) = if stands { STILL_TURN } else { MARCH_TURN };
         let now = if tick_delta(s.tick, seen) as f32 * s.dt() > 0.5 {
@@ -618,8 +620,9 @@ impl Companion {
             let speed = c.vel.truncate().length() + (far - arrive) * CATCH_UP;
             let pace = (speed / own).clamp(LEAST_PACE, 1.0);
             self.fighter.amble(s, goal, arrive * 0.5, pace)
-        } else if anim::sits(c.anim) {
-            // The commander rests, and its squad with it (SKILLS.md 2).
+        } else if c.anim == anim::SIT {
+            // The commander rests, and its squad with it (SKILLS.md 2); as he gets up again
+            // nobody sits down any more.
             self.fighter.sit(s)
         } else {
             let turned = (commander.yaw - self.looks + 180.0).rem_euclid(360.0) - 180.0;
@@ -1333,6 +1336,28 @@ mod tests {
             zone.player(me).unwrap().mover.seated(),
             "it sat with its commander"
         );
+        // He looks all round him where he sits: it sits on, in its place.
+        for t in 97..=600 {
+            let look = Input {
+                yaw: (t - 96) as f32,
+                ..Input::default()
+            };
+            zone.queue_input(leader, t, look, 0);
+            let view = ZoneView::of(&zone, &|_| None);
+            let s = view.senses(&zone, me, &world, &nav).unwrap();
+            let commander = s.body(leader).copied();
+            let squad = Squad {
+                commander: commander.as_ref(),
+                foes: &[],
+                held: &[],
+                on_him: &[],
+                taken: &[],
+            };
+            let input = mind.think(&s, &squad);
+            zone.queue_input(me, t, input, 0);
+            zone.step(&world);
+            assert_eq!(zone.player(me).unwrap().anim, anim::SIT, "tick {t}");
+        }
     }
 
     /// A body that cannot sit at the first press (it still falls) presses again: held, the

@@ -33,7 +33,9 @@ Core:
   `REST_MS` (3000). Standing regenerates ST only. Damage does not restart the rest.
 - HP is the zone's: `Player.rest_hp` gathers `rest_health·dt` while resting and adds whole
   points. No `Healed` event, so no healing threat.
-- `anim::SIT` (16) while seated: snapshots carry it, no new flag.
+- `anim::SIT` (16) while seated: snapshots carry it, no new flag. Since 2026-12-25 `anim::RISE`
+  (17) for the `STAND_MS` it gets up in; `anim::sits` is what a rule asks (both are seated). How
+  it looks: LOOK.md 13.15.
 
 Net: PROTOCOL 33. AI: `Body.seated`; a seated body's threat gets no proximity weight.
 Client: Insert and Z hold SIT; a touch button; a seated pose; the C sheet shows the
