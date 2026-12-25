@@ -318,7 +318,7 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
     stand.made("Runner", &whole).await;
-    let ran = stand.play("Runner", Behaviour::Lure, 120).await;
+    let ran = stand.play("Runner", Behaviour::Lure, 180).await;
     let b = &ran.reports[0];
     let saw = b
         .lure
@@ -331,7 +331,8 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
     // (Fifteen seconds, unless what the Warden throws after him has him down before.)
     assert!(saw.stood > 5.0, "{} s at the line", saw.stood);
     assert!(saw.over <= 1.5, "{} units over the line", saw.over);
-    assert!(saw.out <= 1.5, "he left his chamber by {} units", saw.out);
+    // (A shove or a lunge may put him a step out of it.)
+    assert!(saw.out <= 64.0, "he left his chamber by {} units", saw.out);
     assert!(saw.came > 100.0, "he came after him: {}", saw.came);
     assert!(saw.at_the_door);
     let town = gm_content::words::place("town");

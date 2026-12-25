@@ -25,6 +25,10 @@ const FIGHTS_S: u32 = 2;
 /// It stands at the line for this long.
 const STANDS_S: u32 = 15;
 
+/// A body this near and before it is in its way, and it turns this far off, in degrees.
+const IN_THE_WAY: f32 = 110.0;
+const ROUND: f32 = 65.0;
+
 /// What it saw.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LureReport {
@@ -155,11 +159,24 @@ impl Lure {
         let steer = self
             .navigator
             .steer(raid.nav(), world, me, goal, 12.0, tick, hz);
+        // Whoever comes after it stands in its way back, in a doorway as like as not: round
+        // him, on the side he is not, and on the other when that is a wall.
+        let way = (steer.toward - me) * Vec3::new(1.0, 1.0, 0.0);
+        let way = way.normalize_or_zero();
+        let before = |off: &Vec3| off.length() < IN_THE_WAY && off.dot(way) > 0.5 * off.length();
+        let offs = others.iter().filter(|e| e.alive() && e.id != client.my_id);
+        let offs = offs.map(|e| (e.pos - me) * Vec3::new(1.0, 1.0, 0.0));
+        let nearest = offs
+            .filter(before)
+            .min_by(|a, b| a.length().total_cmp(&b.length()));
+        let round = nearest.map_or(0.0, |off| {
+            let left = way.x * off.y - way.y * off.x > 0.0;
+            let stuck = self.navigator.sidestep(tick) != 0.0;
+            if left != stuck { -ROUND } else { ROUND }
+        });
         Some(Input {
-            yaw: heading(steer.toward - me),
+            yaw: heading(way) + round,
             forward: 1.0,
-            // (Whoever comes after it stands in its way back, in a doorway as like as not.)
-            side: self.navigator.sidestep(tick),
             ..Input::default()
         })
     }

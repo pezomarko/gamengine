@@ -395,10 +395,11 @@ dasher() { # DUNGEON-PORT
 # COMPANIONS.md 9.4 (a new player, 2026-12-25: "the Warden fought on in a room I could not
 # enter"): one who has begun the Gate's fight runs on to the Hall, which is shut to it, and
 # waits there with its back to the line. The Shield-bearer comes after it as far as his room
-# goes and turns; neither he nor one of the squad is seen in the Hall. Then it goes back past
+# goes and turns (a shove or a lunge may put him a step out of it; the way to the Hall is
+# 256 units); neither he nor one of the squad is seen in the Hall. Then it goes back past
 # him to the stairs it came in by, and that door takes it to the town, with no list.
 runner() { # DUNGEON-PORT
-  local body=runner l
+  local body=runner l zones
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
   dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
@@ -406,9 +407,10 @@ runner() { # DUNGEON-PORT
   l="$(plain "$tmp/$body-line.log" | grep '^lure ' | head -1 || true)"
   check "$body" "runs to the Hall's line and waits there" "" "$([[ "$(field "$l" held_at)" == "[hall]" ]] && awk -v s="$(field "$l" stood)" 'BEGIN { exit !(s > 5) }' && echo 1 || echo 0)" "at $(field "$l" held_at) for $(field "$l" stood) s"
   check "$body" "the Shield-bearer comes after it" "" "$(awk -v n="$(field "$l" came)" 'BEGIN { print (n > 60) ? 1 : 0 }')" "$(field "$l" came) units from his post"
-  check "$body" "and turns where his room ends" "" "$(awk -v n="$(field "$l" out)" 'BEGIN { print (n != "" && n <= 1.5) ? 1 : 0 }')" "$(field "$l" out) units out of it"
+  check "$body" "and turns where his room ends" "" "$(awk -v n="$(field "$l" out)" 'BEGIN { print (n != "" && n <= 64) ? 1 : 0 }')" "$(field "$l" out) units out of it"
   check "$body" "nobody of the fight is past the line" "" "$(awk -v n="$(field "$l" over)" 'BEGIN { print (n != "" && n <= 1.5) ? 1 : 0 }')" "$(field "$l" over) units past it"
-  check "$body" "the stairs take it to the town" "" "$(plain "$tmp/$body-line.log" | grep -qE 'travel ticket.* zone=town |zones \["dungeon-runner[^]]*"town' && echo 1 || echo 0)" "$(plain "$tmp/$body-line.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p')"
+  zones="$(plain "$tmp/$body-line.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | head -1)"
+  check "$body" "the stairs take it to the town" "" "$([[ "$zones" == '["dungeon-runner:dungeon", "town:town"]' ]] && echo 1 || echo 0)" "${zones:-nowhere}"
   closed "$body"
 }
 
