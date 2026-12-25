@@ -236,11 +236,11 @@ mod tests {
         let of = |family: &str| rows.iter().find(|r| r.family == family).unwrap().keys.len();
         assert_eq!(
             (of("ability"), of("item"), of("material"), of("body")),
-            (97, 37, 19, 8)
+            (99, 37, 19, 8)
         );
         assert_eq!(
             (of("status"), of("style"), of("element"), of("attribute")),
-            (20, 3, 6, 5)
+            (21, 3, 6, 5)
         );
         for family in &rows {
             for (key, field) in family
