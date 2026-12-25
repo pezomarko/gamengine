@@ -258,13 +258,18 @@ impl Run {
         let (all, placed) = (&self.fixed.all, &self.fixed.all.placed()[fixture]);
         match (is, all.state(fixture).unwrap_or(0)) {
             (FixtureIs::Chest, chest::GUARDED) => return Err(said::guarded().into()),
-            (FixtureIs::Chest, chest::OPEN) => return Err(said::empty().into()),
+            (FixtureIs::Chest, chest::OPEN) => {
+                let door = placed.opens.filter(|d| all.state(*d) == Some(door::SHUT));
+                let door = door.map(|d| all.placed()[d].key.as_str());
+                return Err(said::empty(door));
+            }
             (FixtureIs::Chest, _) if self.director.owes(id, &placed.encounter) => {
                 return Err(said::wash().into());
             }
             (FixtureIs::Door, door::OPEN) => return Err(String::new()),
             (FixtureIs::Door, _) if !all.key_held(fixture, tick) => {
-                return Err(said::locked(&placed.room));
+                let chest = all.opened_by(fixture).map(|c| all.placed()[c].key.as_str());
+                return Err(said::locked(chest));
             }
             _ => {}
         }
@@ -394,7 +399,7 @@ impl Run {
     /// reference, the parts and the coin by character.
     fn give(&mut self, chest: usize, early: Option<&str>) -> Option<Granted> {
         let drop = self.fixed.held.remove(&chest)?;
-        let room = self.fixed.all.placed()[chest].room.clone();
+        let key = self.fixed.all.placed()[chest].key.clone();
         let mut items: Vec<(CharacterId, String)> = Vec::new();
         let mut coins: Vec<(CharacterId, i64)> = Vec::new();
         for share in &drop.shares {
@@ -405,7 +410,7 @@ impl Run {
             };
             if let Some(s) = body.and_then(|b| self.sessions.get(&b)) {
                 if let Some(name) = early.filter(|n| *n != share.name) {
-                    zone_line(s, said::shared_early(name, &room));
+                    zone_line(s, said::shared_early(name, &key));
                 }
                 s.send_control(FromZone::Loot {
                     encounter: encounter_base(&drop.encounter).to_string(),
