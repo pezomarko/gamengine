@@ -148,11 +148,13 @@ key = "rack_weapon"
 back = "side"
 height = 1.4
 motif = "a solid wooden weapon rack with a closed back board holding three swords and two axes hung on it side by side."
+grade = "holds"
 
 [[piece]]
 key = "rack_armour"
 height = 1.7
 motif = "an armour stand: a thick wooden post on a cross foot wearing a grey steel breastplate, a steel helmet with a red plume and shoulder plates."
+grade = "holds"
 
 [[piece]]
 key = "barrel_seat"

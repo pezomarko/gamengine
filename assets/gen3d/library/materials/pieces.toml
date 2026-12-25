@@ -142,8 +142,10 @@ grade = "holds"
 key = "coal_heap"
 height = 0.35
 motif = "a heap of big angular black coal lumps."
+grade = "holds"
 
 [[piece]]
 key = "hide_roll"
 height = 0.25
 motif = "a thick roll of brown leather hide tied with two straps, the loose end showing its pale rough side."
+grade = "holds"

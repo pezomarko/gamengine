@@ -146,11 +146,14 @@ grade = "holds"
 key = "cannon_ball_pile"
 height = 0.40
 motif = "a neat pyramid of big black iron cannon balls on a square wooden frame."
+grade = "weak"
+note = "the balls are angular"
 
 [[piece]]
 key = "dog_house"
 height = 0.95
 motif = "a small wooden dog house with a red shingled roof, a round dark door, a white bone lying in front."
+grade = "holds"
 
 [[piece]]
 key = "chicken_coop"

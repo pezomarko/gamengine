@@ -40,6 +40,7 @@ UNITS = 32.0                    # a metre
 W, H = 1920, 1080
 LENS = (H / 2) / math.tan(math.radians(75 / 2))     # pixels a unit at a distance of one
 TILE = 288
+STRIP, SMALL = 4 * TILE + 12, 192          # a piece's four looks side by side, and its concept
 
 
 def env(name):
@@ -187,8 +188,7 @@ def sheet(out, keys, wide=2):
 
 def page(out):
     out = Path(out)
-    (out / "looks").mkdir(parents=True, exist_ok=True)
-    (out / "concepts").mkdir(exist_ok=True)
+    (out / "sheets").mkdir(parents=True, exist_ok=True)
     facts = json.loads((STORE / "facts.json").read_text())
     # What the pieces cost at an earlier finish, where it was kept: shown beside what they cost now.
     kept = STORE / "before.json"
@@ -198,17 +198,23 @@ def page(out):
     parts, menu = [], []
     for name, family, pieces in library.families():
         cards, mine = [], {"holds": 0, "weak": 0, "failed": 0, "": 0}
-        for row in pieces:
+        # Eight pieces a sheet, by their place in the table (one that is still to come leaves a
+        # gap): sixty files to publish and not nine hundred, and a new piece changes one.
+        n = {at: len(pieces[at:at + 8]) for at in range(0, len(pieces), 8)}
+        sheets = {at: Image.new("RGB", (STRIP + SMALL, TILE * n[at]), (24, 24, 28)) for at in n}
+        for place, row in enumerate(pieces):
             k = row["key"]
             if not (STORE / "looks" / f"{k}.jpg").exists() or k not in facts:
                 continue
             grade = row.get("grade", "")
             mine[grade] += 1
-            shutil.copyfile(STORE / "looks" / f"{k}.jpg", out / "looks" / f"{k}.jpg")
+            at, i = place // 8 * 8, place % 8
+            sheets[at].paste(Image.open(STORE / "looks" / f"{k}.jpg"), (0, i * TILE))
             pic = Image.open(STORE / "cut" / f"{k}.png").convert("RGBA")
             bed = Image.new("RGBA", pic.size, (104, 104, 110, 255))
             bed.alpha_composite(pic)
-            bed.convert("RGB").resize((192, 192), Image.LANCZOS).save(out / "concepts" / f"{k}.jpg", quality=84)
+            sheets[at].paste(bed.convert("RGB").resize((SMALL, SMALL), Image.LANCZOS), (STRIP, i * TILE))
+            sheet_ = f'<img loading="lazy" src="sheets/{name}-{at // 8 + 1}.jpg" style="--i:{i};--n:{n[at]}" alt="">'
             f = facts[k]
             size = " x ".join(f"{(b - a) / UNITS:.2f}" for a, b in zip(f["mins"], f["maxs"]))
             prop = row.get("kind", family.get("kind")) == "prop"
@@ -222,13 +228,15 @@ def page(out):
                 spent[name_] = [a + b for a, b in zip(spent[name_], (1, x["triangles"], x["bytes"]))]
             cards.append(
                 f'<article class="{grade or "none"}"><header><h3>{html.escape(k.replace("_", " "))}</h3>'
-                f'<b>{grade or "not graded"}</b></header><img loading="lazy" src="looks/{k}.jpg" alt="">'
+                f'<b>{grade or "not graded"}</b></header><div class="look">{sheet_}</div>'
                 f'<p class="under"><span>front, {f.get("metres", 2)} m</span><span>back, {f.get("metres", 2)} m</span><span>{"in a hand, 2 m" if prop else "beside the kit, 3 m"}</span>'
-                f'<span>10 m</span></p><footer><img loading="lazy" src="concepts/{k}.jpg" alt=""><p>{f["triangles"]} triangles, '
+                f'<span>10 m</span></p><footer><div class="concept">{sheet_}</div><p>{f["triangles"]} triangles, '
                 f'{f["bytes"] / 1000:.1f} KB{before}<br>{size} m{"<br>repaint of " + row["of"].replace("_", " ") if "of" in row else ""}'
                 f'{"<br><i>" + html.escape(note) + "</i>" if note else ""}</p></footer></article>')
         if not cards:
             continue
+        for at, made in sheets.items():
+            made.save(out / "sheets" / f"{name}-{at // 8 + 1}.jpg", quality=86)
         for g in count:
             count[g] += mine[g]
         told = ", ".join(f"{n} {g or 'not graded'}" for g, n in mine.items() if n)
@@ -236,12 +244,13 @@ def page(out):
         parts.append(f'<section id="{name}"><h2>{html.escape(family["title"])}</h2><p class="told">{told}</p><div class="grid">{"".join(cards)}</div></section>')
     total = sum(count.values())
     told = ", ".join(f"{n} {w}" for w, n in (("hold", count["holds"]), ("weak", count["weak"]), ("failed", count["failed"]), ("not graded yet", count[""])) if n)
+    left = sum(len(pieces) for _, _, pieces in library.families()) - total
     n, tris, size = spent["all"]
     cost = f"All {n} together: {tris:,} triangles, {size / 1e6:.1f} MB as the game loads them; {size / n / 1000:.0f} KB and {tris / n:.0f} triangles a piece."
     if spent["was"][0]:
         (n, a, b), (_, c, d) = spent["was"], spent["now"]
         cost += f" {n} of them were cut again by their size: {a:,} triangles and {b / 1e6:.1f} MB before, {c:,} and {d / 1e6:.1f} MB now."
-    (out / "index.html").write_text(PAGE.format(menu="".join(menu), parts="".join(parts), total=total, told=told, cost=cost))
+    (out / "index.html").write_text(PAGE.format(menu="".join(menu), parts="".join(parts), total=total, told=told, cost=cost, queued=f"; {left} more are still being made" if left else ""))
     print(f"looks: {total} pieces on {out / 'index.html'} ({told})")
 
 
@@ -283,7 +292,9 @@ def file():
 
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generated pieces</title><style>
+<title>Generated pieces</title>
+<meta name="claude:search" content="A catalogue of generated 3D pieces for a fantasy role-playing game: weapons, chests, furniture, food, forest things, by family. Each card shows a piece from four views of the game's renderer, the painting it was made from, its grade (holds, weak or failed), its triangles and its size. Dark page, buttons to jump to a family or show one grade, a click enlarges a row. Also: model gallery, asset library, contact sheet.">
+<style>
 :root {{ color-scheme: dark; --ink: #e8e2d4; --dim: #a39c8c; --ground: #17171b; --card: #222228; --line: #34343c; --holds: #7fc27a; --weak: #e0b252; --failed: #dc6a5a; }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }}
@@ -304,15 +315,17 @@ article header {{ display: flex; justify-content: space-between; align-items: ba
 h3 {{ font-size: 15px; margin: 0; text-transform: capitalize; }}
 header b {{ font-size: 13px; font-weight: 600; color: var(--dim); }}
 .holds header b {{ color: var(--holds); }} .weak header b {{ color: var(--weak); }} .failed header b {{ color: var(--failed); }}
-article > img {{ display: block; width: 100%; height: auto; cursor: zoom-in; }}
+.look {{ position: relative; overflow: hidden; aspect-ratio: 1164 / 288; cursor: zoom-in; }}
+.look img {{ position: absolute; left: 0; top: calc(-100% * var(--i)); width: calc(100% * 1356 / 1164); height: calc(100% * var(--n)); }}
 .under {{ display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; font-size: 12px; color: var(--dim); text-align: center; padding: 3px 0; }}
 footer {{ display: flex; gap: 12px; padding: 6px 12px 10px; align-items: center; }}
-footer img {{ width: 64px; height: 64px; border-radius: 4px; }}
+.concept {{ position: relative; overflow: hidden; flex: none; width: 64px; height: 64px; border-radius: 4px; }}
+.concept img {{ position: absolute; left: -388px; top: calc(-96px * var(--i)); width: 452px; height: calc(96px * var(--n)); }}
 footer p {{ margin: 0; font-size: 13px; color: var(--dim); }}
 footer s {{ opacity: .7; }}
 body.only-holds article:not(.holds), body.only-weak article:not(.weak), body.only-failed article:not(.failed) {{ display: none; }}
 dialog {{ border: 0; padding: 0; background: none; max-width: 100vw; overflow: auto; }}
-dialog img {{ display: block; width: max(96vw, 1164px); max-width: none; height: auto; }}
+dialog .look {{ width: max(96vw, 1164px); cursor: zoom-out; }}
 dialog::backdrop {{ background: rgba(0, 0, 0, .8); }}
 /* A phone: the families in one row that is pushed sideways, not in thirteen that fill the screen. */
 @media (max-width: 1000px) {{
@@ -324,17 +337,18 @@ dialog::backdrop {{ background: rgba(0, 0, 0, .8); }}
 }}
 </style></head><body>
 <div class="top"><h1>Generated pieces for the game</h1>
-<p>{total} pieces: {told}. Every picture is the game's own renderer; none of this is in the game yet.</p>
+<p>{total} pieces: {told}{queued}. Every picture is the game's own renderer; none of this is in the game yet.</p>
 <p>{cost}</p>
 <p>In each row: the piece from its front and from behind at two metres (small things at one), then beside one of the kit's own pieces (a weapon: in a hand), then at ten metres. The small square is the painted picture it was made from. A click enlarges a row.</p></div>
 <nav>{menu}<button data-only="holds">Only what holds</button><button data-only="weak">Only weak</button><button data-only="failed">Only failed</button></nav>
 {parts}
-<dialog><img alt=""></dialog>
+<dialog></dialog>
 <script>
 const box = document.querySelector('dialog');
 document.addEventListener('click', e => {{
   if (e.target.closest('dialog')) return box.close();
-  if (e.target.matches('article > img')) {{ box.firstElementChild.src = e.target.src; box.showModal(); }}
+  const look = e.target.closest('.look');
+  if (look) {{ box.replaceChildren(look.cloneNode(true)); box.showModal(); }}
   const b = e.target.closest('button[data-only]');
   if (b) {{ const c = 'only-' + b.dataset.only, on = document.body.className === c;
     document.body.className = on ? '' : c;

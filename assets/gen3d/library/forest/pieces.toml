@@ -149,6 +149,7 @@ grade = "holds"
 key = "flower_giant"
 height = 0.90
 motif = "one big fairy-tale flower: five thick wide violet petals round a yellow middle, on a thick green stem with two very large leaves."
+grade = "holds"
 
 [[piece]]
 key = "fern_clump"

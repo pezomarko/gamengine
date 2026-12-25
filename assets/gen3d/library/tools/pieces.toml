@@ -160,3 +160,5 @@ note = "a nest with a fish on it, not a net"
 key = "bear_trap"
 height = 0.28
 motif = "a heavy iron bear trap lying open: two half-round jaws with big triangular teeth, a round plate in the middle, a short thick chain."
+grade = "weak"
+note = "one jaw of the two"

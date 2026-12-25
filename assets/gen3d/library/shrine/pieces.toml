@@ -143,11 +143,13 @@ grade = "holds"
 key = "pillar_broken"
 height = 1.6
 motif = "a broken round marble column standing on a square foot, its top jagged, two broken pieces lying beside it, ivy leaves."
+grade = "holds"
 
 [[piece]]
 key = "offering_bowl"
 height = 0.55
 motif = "an offering bowl of golden bronze on a carved stone block, full of fruit, coins and white flowers."
+grade = "holds"
 
 [[piece]]
 key = "gong"

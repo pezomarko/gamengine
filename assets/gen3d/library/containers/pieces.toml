@@ -151,11 +151,13 @@ grade = "holds"
 key = "amphora"
 height = 0.95
 motif = "a tall two-handled terracotta amphora with a wide belly and a flat foot, a painted black band with simple white waves round the belly."
+grade = "holds"
 
 [[piece]]
 key = "amphora_blue"
 of = "amphora"
 change = "glazed deep blue all over with a white and gold band round the belly"
+grade = "holds"
 
 [[piece]]
 key = "amphora_broken"

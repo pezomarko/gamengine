@@ -150,8 +150,10 @@ grade = "holds"
 key = "dragon_egg"
 height = 0.45
 motif = "a big dragon egg covered with large overlapping dark red scales, standing in a nest of thick brown twigs."
+grade = "holds"
 
 [[piece]]
 key = "idol_gold"
 height = 0.40
 motif = "a small golden idol: a squat smiling seated figure with big ears and closed eyes, hands on its round belly, on a square foot."
+grade = "holds"

@@ -150,11 +150,13 @@ grade = "holds"
 key = "mug_ale"
 height = 0.18
 motif = "a big wooden tankard with iron hoops and a chunky handle, white beer foam overflowing its rim."
+grade = "holds"
 
 [[piece]]
 key = "mug_pewter"
 height = 0.18
 motif = "a grey pewter tankard with a hinged lid, a chunky handle and a raised band round it."
+grade = "holds"
 
 [[piece]]
 key = "goblet_gold"
