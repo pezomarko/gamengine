@@ -31,7 +31,7 @@ arrives between feasts begins with the next.
 
 | Feast | Quest | Kept at | By the calendar on the wall |
 |---|---|---|---|
-| The turn of the year | YR-1 | five doors of Pomer, from the well | a night of the Twelve Days |
+| The turn of the year | YR-1 | the well, then five doors: Smithy, Tavern, Market, hall, side chapel | a night of the Twelve Days |
 | The day winter ends | YR-2 | the Market to the river, by the south gate | a day in March |
 | The Green Rider's day | YR-3 | the bounds of Mlini | 23 April |
 | Midsummer | YR-4 | the hill above the Spring, and the water meadow | 24 June |
@@ -71,9 +71,12 @@ feast lighter. And several quests on other sheets fall on a feast day (section 8
 
 ## 3. Places
 
-Seven places, none built. The well, the Market, the Smithy, the Tavern, the south gate, the
-law-bench, the side chapel, the nuns' house, the king's hall and Mlini are built or on
-earlier sheets.
+Seven places, none built. The rest of what the feasts use is built or on an earlier sheet.
+The well, the Market, the Smithy, the Tavern and the Dungeon's door are in the tree (`well`,
+`market`, `smithy`, `tavern`, `threshold`), and so is the south gate, as `gateway`. The
+law-bench, the side chapel and the nuns' house are SLICE-POMER.md's (`law_bench`,
+`side_chapel`, `nuns_house`). Mlini and the king's hall are SLICE-QUEENS-VALE.md's (`mlini`,
+`kings_hall`). The Spring is SLICE-QUEENS-VALE-REST.md's (`the_spring`).
 
 ```toml
 [place.river_bank]
@@ -452,8 +455,8 @@ blow. It asks for a calendar, and for a world that leaves something behind.
 
 | What | For | Stands in until then |
 |---|---|---|
-| 1 looks on built rigs | `vila` | the built bodies named in the rows |
-| 1 faces | the people | the six townspeople that are built |
+| 1 look on a built rig | `vila` | the built bodies named in the rows |
+| 1 face | the people | the six townspeople that are built |
 | Seven masks, and an eighth | the singers of YR-1: a bear, a horse, an eagle, a straw woman, a spinner, a smith, one with empty hands | the built townspeople, bare-faced |
 | A coat of green branches | the green boy (YR-3) | a built townsperson at a child's size |
 | A flock | the sheep of Mlini (YR-3) | none |

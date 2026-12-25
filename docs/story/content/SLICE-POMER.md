@@ -1308,7 +1308,7 @@ an opening in another land is named with its land.
 Twenty-seven more quests have a Pomer number and are done elsewhere: PM-C3, PM-C4, PM-C7 and
 PM-L1 on SLICE-QUEENS-VALE.md, and twenty-three of the bodies' steps in the land each is
 walked in (GRAPH.md 3). Of those, the five walked at Gvozd are on SLICE-GVOZD.md, and the
-four walked in the Vale are on no sheet yet. The nine steps here are a Soldier's first, a
+four walked in the Vale on SLICE-QUEENS-VALE-REST.md. The nine steps here are a Soldier's first, a
 Veteran's first and third, a Brute's first, a Sorceress's first, an Elder's fourth, a
 Whelp's first and second and a Thief's first.
 
@@ -2030,4 +2030,4 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
 Under the Footing are the empire's cisterns, and under those the Deep, which nobody in Pomer
 speaks of: nothing is posted there. The year's six feasts are kept in Pomer and the Vale, and
-are on no sheet in this round's list.
+are on SLICE-THE-YEAR.md.
