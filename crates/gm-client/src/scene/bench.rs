@@ -1,0 +1,572 @@
+//! The bench (docs/SCENES.md 8.1): any row of the scene table played offline, in any map,
+//! with stand-ins for its cast, as a film. The clock is stepped, never read: the same
+//! frames on every machine and on every run. The cast is seated by the functions of
+//! `gm_core::scene` the zone's runner uses and drawn by the player a watcher's client
+//! runs; what the bench is not is the zone (who is held, what a scene gives, how it ends
+//! under danger: the runner's tests and the live film).
+//!
+//! `gm-client --offline --headless --map M --scene KEY --scene-pack FILE --film DIR ...`,
+//! through `scripts/dev/scene.sh`.
+
+use std::path::{Path, PathBuf};
+
+use glam::Vec3;
+use gm_bsp::Bsp;
+use gm_core::scene::{BeatKind, Frame, Part, SceneDef, Seat, Start, seating};
+use gm_core::sim::anim;
+use gm_core::trace::{CollisionWorld, Hull};
+
+use super::{Playing, draw};
+use crate::avatars::{Avatars, Body};
+use crate::render::{EntityDraw, Gpu, Renderer, view_proj_zoomed};
+use crate::ui::{Ui, UiInput, UiState};
+use crate::{Error, Options};
+
+/// What the bench was asked for (`--scene KEY` and what goes with it).
+#[derive(Clone, Debug)]
+pub struct Ask {
+    /// The row's key.
+    pub key: String,
+    /// The rows, as `gm-tools scene-pack` wrote them.
+    pub pack: PathBuf,
+    /// The anchor: `X,Y,Z,YAW` (a place on the floor and its front), `altar` (the map's
+    /// first altar: its stone, fronting where one stands at it), `area:KEY[:YAW]` (the
+    /// middle of a room of the map). Without it: the altar for a row about a post.
+    pub at: Option<String>,
+    /// The players in the cast, and the companions of each.
+    pub cast: u32,
+    pub squads: u32,
+    /// A named set of the row's marks.
+    pub set: String,
+    /// The watcher's own camera, where a shot leaves him to it: first person, or behind
+    /// his body.
+    pub first_person: bool,
+    /// He leaves the watching so many seconds after the call.
+    pub leave: Option<f32>,
+    /// What the starter hands the scene: its words, its model, the opener's element.
+    pub words: Vec<String>,
+    pub thing: String,
+    pub ink: u8,
+    /// Where the anchor's model has its named points (`keyhole`, `inside`), in the
+    /// anchor's frame: what a fixture of the map will say itself.
+    pub points: Vec<(String, [f32; 3])>,
+    /// Where the frames go, how far apart the sheet's are in seconds, and how many a
+    /// second the film has (0: no film).
+    pub film: PathBuf,
+    pub step: f32,
+    pub fps: u32,
+}
+
+impl Default for Ask {
+    fn default() -> Ask {
+        Ask {
+            key: String::new(),
+            pack: PathBuf::new(),
+            at: None,
+            cast: 1,
+            squads: 0,
+            set: String::new(),
+            first_person: false,
+            leave: None,
+            words: Vec::new(),
+            thing: String::new(),
+            ink: 255,
+            points: Vec::new(),
+            film: PathBuf::from("film"),
+            step: 0.25,
+            fps: 30,
+        }
+    }
+}
+
+impl Ask {
+    /// One of the bench's flags, with its value.
+    pub fn flag(&mut self, flag: &str, v: &str) -> Result<(), String> {
+        let number = |v: &str| v.parse::<f32>().map_err(|e| format!("{flag} {v}: {e}"));
+        let whole = |v: &str| v.parse::<u32>().map_err(|e| format!("{flag} {v}: {e}"));
+        match flag {
+            "--scene" => self.key = v.to_string(),
+            "--scene-pack" => self.pack = PathBuf::from(v),
+            "--scene-at" => self.at = Some(v.to_string()),
+            "--scene-cast" => self.cast = whole(v)?,
+            "--scene-squads" => self.squads = whole(v)?,
+            "--scene-set" => self.set = v.to_string(),
+            "--scene-style" => self.first_person = v == "fp",
+            "--scene-leave" => self.leave = Some(number(v)?),
+            "--scene-words" => self.words = v.split('|').map(str::to_string).collect(),
+            "--scene-thing" => self.thing = v.to_string(),
+            "--scene-ink" => self.ink = whole(v)? as u8,
+            "--scene-points" => {
+                for point in v.split(';').filter(|p| !p.is_empty()) {
+                    let (name, at) = point.split_once('=').unwrap_or((point, ""));
+                    let n: Vec<f32> = at
+                        .split(',')
+                        .filter_map(|c| c.trim().parse().ok())
+                        .collect();
+                    let [x, y, z] = n[..] else {
+                        return Err(format!("{flag} {point}: NAME=X,Y,Z"));
+                    };
+                    self.points.push((name.to_string(), [x, y, z]));
+                }
+            }
+            "--film" => self.film = PathBuf::from(v),
+            "--film-step" => self.step = number(v)?,
+            "--film-fps" => self.fps = whole(v)?,
+            other => return Err(format!("unknown argument {other}")),
+        }
+        Ok(())
+    }
+}
+
+/// What the headless run has made by the time a film begins.
+pub(crate) struct Set<'a> {
+    pub gpu: &'a Gpu,
+    pub bsp: &'a Bsp,
+    pub renderer: &'a mut Renderer,
+    pub avatars: &'a mut Avatars,
+    pub content: &'a mut crate::content::Content,
+    pub target: &'a wgpu::Texture,
+    pub view: &'a wgpu::TextureView,
+    pub size: (u32, u32),
+}
+
+/// A stand-in of the cast: where it stood before the scene, and its seat in it.
+struct Member {
+    seat: Seat,
+    stood: (Vec3, f32),
+    /// It stands on its mark (or within a step of it); else it stays where it stood.
+    staged: bool,
+}
+
+/// The film of a row: the frames of the sheet (`fNNNN.png`, `step` apart, from the call
+/// to half a second past the end), then the film's (`film/NNNNN.png`), and the line a
+/// gate reads.
+pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
+    let ask = opts.scene.as_ref().expect("a scene to film");
+    let bytes = std::fs::read(&ask.pack)
+        .map_err(|e| format!("--scene-pack {}: {e}", ask.pack.display()))?;
+    let rows: Vec<SceneDef> =
+        bitcode::decode(&bytes).map_err(|e| format!("{}: {e}", ask.pack.display()))?;
+    let Some(index) = rows.iter().position(|r| r.key == ask.key) else {
+        let keys: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+        return Err(format!("--scene {}: the pack has {}", ask.key, keys.join(", ")).into());
+    };
+    let row = &rows[index];
+    let frame = anchor(set.bsp, row, ask.at.as_deref())?;
+    let (members, moved) = cast_of(set.bsp, row, &frame, ask);
+    let staged = members.iter().filter(|m| m.staged).count();
+    let start = Start {
+        id: 1,
+        row: index as u16,
+        set: row.set(&ask.set).0,
+        frame,
+        cast: members.iter().map(|m| m.seat).collect(),
+        words: ask.words.clone(),
+        thing: ask.thing.clone(),
+        ink: ask.ink,
+        ..Start::default()
+    };
+    let flames: Vec<Vec3> = set.bsp.flames().iter().map(|f| f.origin).collect();
+    let mut reel = Reel {
+        playing: Playing::new(row, start, &|name| point_of(&ask.points, name), &flames),
+        members,
+        ask,
+        set,
+        ui: UiState::default(),
+        cues: 0,
+        frames: 0,
+    };
+    // The interface's atlas at the frame's scale, as the windowed client's HUD has it:
+    // the name is set in the title's face.
+    let scale = crate::ui::scale_for((reel.set.size.0 as f32, reel.set.size.1 as f32), 340.0, 0);
+    reel.set.content.want_atlas(scale as u8);
+    if let Some(atlas) = reel.set.content.take_atlas() {
+        reel.set.renderer.hud.set_atlas(reel.set.gpu, atlas);
+    }
+    std::fs::create_dir_all(&ask.film)?;
+    let (from, to) = (-row.lead, row.lasts + 0.5);
+    let steps = ((to - from) / ask.step.max(0.01)).floor() as usize;
+    // (What a sheet is labelled by, and where the scene's own dark makes a frame black.)
+    let mut times = String::new();
+    for n in 0..=steps {
+        let t = from + n as f32 * ask.step;
+        let name = format!("f{n:04}.png");
+        reel.frame(t, &ask.film.join(&name), true)?;
+        let dark = if reel.watching(t) { row.dark(t) } else { 0.0 };
+        times.push_str(&format!("{name}\t{t:.3}\t{dark:.2}\n"));
+    }
+    std::fs::write(ask.film.join("times.tsv"), times)?;
+    if ask.fps > 0 {
+        let dir = ask.film.join("film");
+        std::fs::create_dir_all(&dir)?;
+        let frames = ((to - from) * ask.fps as f32).floor() as usize;
+        for n in 0..=frames {
+            let t = from + n as f32 / ask.fps as f32;
+            reel.frame(t, &dir.join(format!("{n:05}.png")), false)?;
+        }
+    }
+    let squads = reel.members.len() - ask.cast.min(5) as usize;
+    let shots = row.beats.iter().enumerate().filter_map(|(n, b)| {
+        let BeatKind::Shot(_) = b.kind else {
+            return None;
+        };
+        Some(match reel.playing.stand_of(n) {
+            Some(Some(stand)) => format!("shot {n} stand {stand}"),
+            _ => format!("shot {n} own eyes"),
+        })
+    });
+    let shots: Vec<String> = shots.collect();
+    let (ended, at) = match ask.leave {
+        Some(left) if left - row.lead < row.lasts => ("AllLeft", (left - row.lead).max(0.0)),
+        _ => ("Done", row.lasts),
+    };
+    println!(
+        "scene: {} cast {}+{}: staged {} of {} ({} moved off a mark), {}, cues {}, ended {} at {:.2}, {} frames",
+        row.key,
+        ask.cast.min(5),
+        squads,
+        staged,
+        reel.members.len(),
+        moved,
+        if shots.is_empty() {
+            "no shot".into()
+        } else {
+            shots.join(", ")
+        },
+        reel.cues,
+        ended,
+        at,
+        reel.frames,
+    );
+    Ok(())
+}
+
+/// A named point of the anchor's model, as the bench was told it.
+fn point_of(points: &[(String, [f32; 3])], name: &str) -> Option<[f32; 3]> {
+    points.iter().find(|(n, _)| n == name).map(|(_, p)| *p)
+}
+
+/// The film as it is made.
+struct Reel<'a> {
+    playing: Playing,
+    members: Vec<Member>,
+    ask: &'a Ask,
+    set: Set<'a>,
+    ui: UiState,
+    cues: usize,
+    frames: usize,
+}
+
+impl Reel<'_> {
+    /// The watcher has left by `t`, or the scene is over.
+    fn watching(&self, t: f32) -> bool {
+        let row = &self.playing.row;
+        let left = self.ask.leave.is_some_and(|l| t + row.lead >= l);
+        !left && t < row.lasts
+    }
+
+    /// Where a member is, how it faces and its stance `t` seconds in: where it stood
+    /// through the lead, then as the scene has it; standing where the scene left it after.
+    fn posed(&self, member: &Member, t: f32) -> (u8, Vec3, f32) {
+        if t < 0.0 || !member.staged {
+            return (anim::IDLE, member.stood.0, member.stood.1);
+        }
+        let row = &self.playing.row;
+        // (When the last watcher has left, the zone ends the scene and everybody stands.)
+        let over = self.ask.leave.is_some_and(|l| t + row.lead >= l);
+        match self.playing.posed(member.seat.id, t) {
+            Some((stance, at, yaw)) if !over => (stance, at, yaw),
+            Some((_, at, yaw)) => (anim::IDLE, at, yaw),
+            None => (anim::IDLE, member.stood.0, member.stood.1),
+        }
+    }
+
+    /// One frame of the film, written to `path`. `counted`: its cues count for the line.
+    fn frame(&mut self, t: f32, path: &Path, counted: bool) -> Result<(), Error> {
+        let (w, h) = self.set.size;
+        let watching = self.watching(t);
+        self.playing.choose(t, self.set.bsp, &[]);
+        let picture = self.playing.picture(t);
+        if counted {
+            self.cues += self.playing.cues(t).len();
+        }
+        let poses: Vec<(u8, Vec3, f32)> = self.members.iter().map(|m| self.posed(m, t)).collect();
+        // The eye: the scene's, or the watcher's own (the opener's stand-in).
+        let (_, own_at, own_yaw) = poses[0];
+        let scene_eye = picture.view.filter(|_| watching);
+        let own_eye = own_at + Vec3::Z * Hull::Player.eye_height();
+        let (camera, yaw, pitch, zoom) = match scene_eye {
+            Some(view) => (view.eye, view.yaw, view.pitch, view.zoom),
+            None if self.ask.first_person => (own_eye, own_yaw, 0.0, 1.0),
+            None => {
+                let lens = crate::render::near_half(w as f32 / h as f32);
+                let seat = crate::app::seat_of_eye(own_eye, own_yaw, 8.0, lens);
+                (
+                    crate::camera::Rig::still(self.set.bsp, &seat).eye,
+                    own_yaw,
+                    8.0,
+                    1.0,
+                )
+            }
+        };
+        // Until every model a stand-in wears is on the GPU, the frame is drawn again.
+        let waited = std::time::Instant::now();
+        loop {
+            self.draw(
+                t,
+                (camera, yaw, pitch, zoom),
+                &poses,
+                scene_eye.is_none(),
+                &picture,
+            );
+            let loading = self
+                .set
+                .avatars
+                .cache
+                .as_ref()
+                .is_some_and(|c| c.pending() > 0);
+            if !loading || waited.elapsed().as_secs() > 60 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        crate::shot::grab(self.set.gpu, self.set.target).write(self.set.gpu, path)?;
+        self.frames += 1;
+        Ok(())
+    }
+
+    fn draw(
+        &mut self,
+        t: f32,
+        (camera, yaw, pitch, zoom): (Vec3, f32, f32, f32),
+        poses: &[(u8, Vec3, f32)],
+        own_eyes: bool,
+        picture: &super::Picture,
+    ) {
+        let (w, h) = self.set.size;
+        let watching = self.watching(t);
+        let (gpu, bsp) = (self.set.gpu, self.set.bsp);
+        let renderer = &mut *self.set.renderer;
+        let avatars = &mut *self.set.avatars;
+        let leaf = bsp.leaf_for_point(camera);
+        if leaf == 0 {
+            renderer.set_visible_faces(gpu, None);
+        } else {
+            renderer.set_visible_faces(gpu, Some(&bsp.visible_faces(leaf)));
+        }
+        let mut boxes: Vec<EntityDraw> = Vec::new();
+        avatars.begin_frame();
+        for (n, (stance, at, facing)) in poses.iter().enumerate() {
+            // From his own eyes in the first person, the watcher's body is not drawn.
+            if n == 0 && own_eyes && self.ask.first_person {
+                continue;
+            }
+            let body = stand_in(self.members[n].seat.id, n, (*stance, *at, *facing), camera);
+            // (A stepped clock: every frame is a thirtieth of a second after the last.)
+            avatars.push(&body, 1.0 / 30.0, bsp, &renderer.characters, &mut boxes);
+        }
+        crate::fx::blobs(bsp, &avatars.shadows, camera, &mut renderer.fx);
+        if watching {
+            self.playing.light(&mut renderer.fx, t, camera);
+            for thing in &picture.things {
+                // (The fixtures' drawing is not in this build: a point of light.)
+                let at = Vec3::from(thing.at.translation);
+                let fx = &mut renderer.fx;
+                fx.glint(at, 6.0 * thing.size, camera, [1.0, 0.92, 0.62, 0.95]);
+                fx.glint(at, 14.0 * thing.size, camera, [1.0, 0.82, 0.4, 0.35]);
+            }
+        }
+        renderer.air_at(camera, f32::INFINITY);
+        let vp = view_proj_zoomed(camera, yaw, pitch, w as f32 / h as f32, zoom);
+        renderer.hud.begin((w, h));
+        if watching {
+            let input = UiInput::default();
+            let mut ui = Ui::begin_at(&mut renderer.hud, &mut self.ui, &input, "scene", 340.0, 0);
+            draw::draw(&mut ui, picture.bars, picture.dark, &picture.words);
+            let row = &self.playing.row;
+            if t + row.lead >= row.leave_from {
+                let keys = (crate::keys::Style::default(), crate::keys::Platform::Native);
+                let words = (gm_words::w(gm_words::W::SceneSkipKey), "");
+                draw::hint(&mut ui, words, keys);
+            }
+            ui.end();
+        }
+        renderer.render(gpu, self.set.view, vp, &boxes, &avatars.draws);
+        avatars.end_frame(gpu, &mut renderer.characters);
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+}
+
+/// A stand-in's body: the four frames in turn, each in an element's colour.
+fn stand_in(id: u32, n: usize, (stance, at, yaw): (u8, Vec3, f32), camera: Vec3) -> Body {
+    Body {
+        key: id,
+        origin: at,
+        yaw,
+        pitch: 0.0,
+        anim: stance,
+        crouched: false,
+        frame: (n % 4) as u8,
+        aspects: 1 << (n % 6),
+        body: None,
+        named: None,
+        status: 0,
+        model: None,
+        distance: (at - camera).length(),
+        lit: 0.0,
+        prop: None,
+        off: None,
+        worn: [None; gm_net::control::BODY_PLACES],
+        hide: 0,
+        patches: [None; gm_net::control::BODY_PLACES],
+        sheathed: false,
+    }
+}
+
+/// The floor under `at` within a step's height, as the hull's origin standing on it.
+fn on_floor(world: &dyn CollisionWorld, at: Vec3) -> Option<Vec3> {
+    let up = -Hull::Player.mins().z;
+    let from = at + Vec3::Z * (up + 24.0);
+    let tr = world.trace(Hull::Player, from, at + Vec3::Z * (up - 24.0));
+    (!tr.start_solid && tr.fraction < 1.0)
+        .then(|| from.lerp(at + Vec3::Z * (up - 24.0), tr.fraction))
+}
+
+/// A free place for a body at `at` (a point on the floor) or within a step of it, apart
+/// from `taken`; and whether it had to move.
+fn free_near(world: &dyn CollisionWorld, at: Vec3, taken: &[Vec3]) -> Option<(Vec3, bool)> {
+    let apart = |p: &Vec3| taken.iter().all(|t| (*t - *p).truncate().length() >= 30.0);
+    if let Some(p) = on_floor(world, at).filter(apart) {
+        return Some((p, false));
+    }
+    for far in [24.0, gm_core::scene::STEP] {
+        for turn in 0..8 {
+            let (ahead, _) = gm_core::movement::yaw_vectors(turn as f32 * 45.0);
+            if let Some(p) = on_floor(world, at + ahead * far).filter(apart) {
+                return Some((p, true));
+            }
+        }
+    }
+    None
+}
+
+/// The cast as the zone would seat it, and how many were moved off their marks: so many
+/// players, each with so many companions, by `gm_core::scene::seating`.
+fn cast_of(bsp: &Bsp, row: &SceneDef, frame: &Frame, ask: &Ask) -> (Vec<Member>, usize) {
+    let players = ask.cast.clamp(1, gm_core::scene::MAX_PLAYERS as u32);
+    let squads = ask.squads.min(gm_core::scene::SQUAD as u32);
+    let ids: Vec<(u32, Vec<u32>)> = (0..players)
+        .map(|p| (1 + p, (0..squads).map(|k| 100 + p * 10 + k).collect()))
+        .collect();
+    let (_, set) = row.set(&ask.set);
+    let mut members: Vec<Member> = Vec::new();
+    let mut taken: Vec<Vec3> = Vec::new();
+    let mut moved = 0;
+    for (n, (id, part, seat)) in seating(set, &ids).into_iter().enumerate() {
+        // Where he stood when the scene was called: further out than his place in it and
+        // a little aside, as a party stands about a thing it has come to.
+        let mark = seat.and_then(|(mark, slot)| row.seat(set, frame, mark, slot));
+        let from = mark.map_or(frame.at([120.0, 0.0, 0.0]), |(at, _)| at);
+        let (aside, _) = gm_core::movement::yaw_vectors(n as f32 * 137.5);
+        let loose = frame.origin() + (from - frame.origin()) * 1.7 + aside * 22.0;
+        let stood = free_near(bsp, loose, &[]).map_or(loose, |(p, _)| p);
+        let stood = (stood, gm_core::sim::yaw_toward(stood, frame.origin()));
+        let placed = seat.and_then(|(mark, slot)| {
+            let (at, yaw) = row.seat(set, frame, mark, slot)?;
+            let (at, off) = free_near(bsp, at, &taken)?;
+            Some((mark, slot, at, yaw, off))
+        });
+        let seat = match placed {
+            Some((mark, slot, at, yaw, off)) => {
+                moved += usize::from(off);
+                taken.push(at);
+                Seat {
+                    id,
+                    part,
+                    mark,
+                    slot,
+                    at: at.into(),
+                    yaw,
+                }
+            }
+            // No mark, or no free place at it: he stays where he is, in the scene.
+            None => Seat {
+                id,
+                part,
+                mark: 0,
+                slot: 0,
+                at: stood.0.into(),
+                yaw: stood.1,
+            },
+        };
+        members.push(Member {
+            seat,
+            stood,
+            staged: placed.is_some(),
+        });
+    }
+    debug_assert!(members.first().is_some_and(|m| m.seat.part == Part::Opener));
+    (members, moved)
+}
+
+/// The anchor's frame, from what `--scene-at` says.
+fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<Frame, Error> {
+    let post = row.about == gm_core::scene::About::Post;
+    let floor = |p: Vec3| on_floor(bsp, p).map_or(p, |o| o + Vec3::Z * Hull::Player.mins().z);
+    match at {
+        None if !post => Err("--scene-at X,Y,Z,YAW | altar | area:KEY[:YAW] is needed".into()),
+        None | Some("altar") => {
+            // An altar's stone is the `altar*` prop nearest the map's point of it (where
+            // one stands to use it), and its front is the side of that point.
+            let point = bsp.points("gm_altar").first().copied();
+            let point = point.ok_or("the map has no gm_altar")?;
+            let far = |p: &Vec3| (*p - point).truncate().length();
+            let stones = bsp
+                .props()
+                .into_iter()
+                .filter(|p| p.model.starts_with("altar"));
+            let stone = stones
+                .map(|p| p.origin)
+                .filter(|p| far(p) <= 96.0)
+                .min_by(|a, b| far(a).total_cmp(&far(b)))
+                .ok_or("no altar's stone stands at the map's gm_altar")?;
+            let ground = floor(Vec3::new(point.x, point.y, point.z - 8.0));
+            Ok(Frame::of_post(stone, ground))
+        }
+        Some(text) if text.starts_with("area:") => {
+            let mut parts = text[5..].split(':');
+            let key = parts.next().unwrap_or_default();
+            let yaw: f32 = parts.next().and_then(|y| y.parse().ok()).unwrap_or(0.0);
+            let areas = bsp.areas();
+            let area = areas.iter().find(|a| a.key == key);
+            let area = area.ok_or_else(|| {
+                let keys: Vec<&str> = areas.iter().map(|a| a.key.as_str()).collect();
+                format!("--scene-at {text}: the map's areas are {}", keys.join(", "))
+            })?;
+            let middle = (area.min + area.max) * 0.5;
+            // Down from the middle of the room's box to its floor.
+            let tr = bsp.trace(
+                Hull::Point,
+                middle,
+                Vec3::new(middle.x, middle.y, area.min.z - 64.0),
+            );
+            let ground = middle.lerp(
+                Vec3::new(middle.x, middle.y, area.min.z - 64.0),
+                tr.fraction,
+            );
+            Ok(Frame::new(ground, yaw, 1.0))
+        }
+        Some(text) => {
+            let n: Vec<f32> = text
+                .split(',')
+                .filter_map(|v| v.trim().parse().ok())
+                .collect();
+            let [x, y, z, yaw] = n[..] else {
+                return Err(
+                    format!("--scene-at {text}: X,Y,Z,YAW, altar or area:KEY[:YAW]").into(),
+                );
+            };
+            Ok(Frame::new(floor(Vec3::new(x, y, z)), yaw, 1.0))
+        }
+    }
+}

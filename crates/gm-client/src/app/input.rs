@@ -355,6 +355,9 @@ impl App {
         if self.screens.moments.acting() {
             return;
         }
+        if self.screens.moments.watching() {
+            return self.scene_press(self.pointer.cursor);
+        }
         if self.on_tracker(self.pointer.cursor) {
             self.open_journey_map(None);
             return;

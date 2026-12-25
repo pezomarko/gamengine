@@ -1287,6 +1287,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
         let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
+        let own = self.scene_view(own, &seen.others);
         Some(self.act_view(own))
     }
 
@@ -1431,7 +1432,8 @@ impl App {
     /// The camera is the character's mode's (MODES.md 2).
     fn viewport_of_mode(&mut self) {
         if let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) {
-            self.view.viewport = if c.sheet.kit.mode.third_person() || self.act_seen() {
+            let seen = self.act_seen() || self.scene_seen();
+            self.view.viewport = if c.sheet.kit.mode.third_person() || seen {
                 Viewport::Third
             } else {
                 Viewport::First
@@ -1817,6 +1819,9 @@ impl App {
             FromZone::ChatFrom { from, text } => self.on_chat_from(from, text),
             // (Not printed: the words for every message of the zone's would be
             // carried by every browser for this one line.)
+            // A scene the zone plays with the own body in its cast (docs/SCENES.md 6).
+            FromZone::Scene(start) => self.scene_begins(start),
+            FromZone::SceneEnd { id, why } => self.scene_over(id, why),
             _ => log::debug!("a message of the zone's this client has no use for"),
         }
     }
@@ -2620,6 +2625,7 @@ impl App {
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let act = self.act_holds();
+        let staged = self.scene_holds();
         let bsp = &self.bsp;
         // The other bodies, for the RPG mode's orders.
         let o = self.online.as_ref()?;
@@ -2653,7 +2659,7 @@ impl App {
         // without one they wait for a click. (Not while the rite is played: a press then is
         // no order for after it.)
         if rpg {
-            if act.is_none() {
+            if act.is_none() && staged.is_none() {
                 Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
             }
             // Whoever gets up again does not go back at them by himself.
@@ -2735,6 +2741,11 @@ impl App {
                 },
                 None => input,
             };
+            // A scene holds the body: its frames are neutral, and look as its mark does.
+            let input = staged.map_or(input, |yaw| SimInput {
+                yaw,
+                ..SimInput::default()
+            });
             // A press of an item key that begins no use is said why (MODES.md 11.3):
             // what the predicted body knows (an empty cell, the air, the hands, a
             // stagger), else the health, which the zone refuses the same tick.
@@ -2969,6 +2980,9 @@ impl App {
             .shown
             .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
         crate::trace::frame(frame_dt, t);
+        self.scene_now(t);
+        let o = self.online.as_mut().expect("predicted");
+        let c = o.client.as_mut().expect("predicted");
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.tags.clear();
@@ -3033,7 +3047,7 @@ impl App {
                 self.view.rig.forget();
                 eye
             }
-            Viewport::Third => match self.act_eye() {
+            Viewport::Third => match self.act_eye().or_else(|| self.scene_eye()) {
                 Some(eye) => eye,
                 None => self.outside(&seat, frame_dt),
             },
@@ -3971,6 +3985,7 @@ impl App {
         self.fires(seen.camera);
         self.waters(seen.camera);
         self.act_light(seen.camera);
+        self.scene_light(seen.camera);
         if predicted.rpg {
             let waits = self.rpg.waits_for_a_click(frame_dt);
             if let Some(goal) = self.rpg.walk {

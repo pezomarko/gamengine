@@ -7,6 +7,7 @@
 mod act;
 mod altar;
 mod own_death;
+mod scene;
 mod squad;
 
 use super::*;
@@ -62,6 +63,8 @@ pub(super) struct Moments {
     late: bool,
     /// The rite itself, while it is played.
     act: Option<act::Act>,
+    /// A scene the zone plays to this client (docs/SCENES.md 6).
+    scene: Option<scene::Watched>,
     /// The own death whose body is not up yet.
     fallen: Option<Fallen>,
     /// The encounters the own body is in, and when the last one ended: one that is on holds
@@ -97,7 +100,12 @@ impl App {
 
     /// A card has the slot and is drawn: it has the pointer and the keys.
     pub(super) fn card_up(&self) -> bool {
-        self.screens.notices.card_up().is_some() && !self.screens.chat.open && self.in_zone()
+        // (A card that was up when a scene began waits under it, and comes after.)
+        let watching = self.screens.moments.watching();
+        self.screens.notices.card_up().is_some()
+            && !self.screens.chat.open
+            && self.in_zone()
+            && !watching
     }
 
     /// The name of the card that is up, as a screen's.
@@ -110,6 +118,7 @@ impl App {
     pub(super) fn clear_moments(&mut self) {
         // (Taken from the altar in the middle of the rite: its banner is told where he comes to.)
         self.act_ends();
+        self.scene_ends();
         for card in self.screens.cards.all() {
             self.screens.notices.answer(card);
         }
@@ -270,7 +279,11 @@ impl App {
     fn around(&self) -> Now {
         let m = &self.screens.moments;
         let client = self.online.as_ref().and_then(|o| o.client.as_ref());
-        if !m.fights.is_empty() || m.acting() || !client.is_some_and(|c| c.own_alive) {
+        if !m.fights.is_empty()
+            || m.acting()
+            || m.watching()
+            || !client.is_some_and(|c| c.own_alive)
+        {
             Now::Busy
         } else if self.seconds() - m.struck > CALM_SECS {
             Now::Calm
