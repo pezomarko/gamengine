@@ -1970,7 +1970,7 @@ outside the repository) that the land's generator reads: a row a thing placed by
 land's places, **each in place of the solids or props that stood for it** (the wheel's, the
 crane's, the tents', the haystacks', the beacons' plain volumes, the shrines' pillars and
 roofs and their bowls, the wells' kerbs, the gates' leaves, the cut blocks, the hollow's
-boulders, the fires' benches): 67 rows; and rules for the strewn things beside the trees'
+boulders, the fires' benches): 71 rows; and rules for the strewn things beside the trees'
 (the trees' draw and keep): rocks on the slopes, in the woods and the meadows, ground cover
 in the meadows, the woods, on the banks and the verges, haystacks on the crop terraces, and
 the vineyards' rows parallel to every third terrace's walls: 29,006 things, 25,286 of them
