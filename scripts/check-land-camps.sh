@@ -112,12 +112,15 @@ mean="$(field tick_us_mean)"; p50="$(field tick_us_p50)"; p99="$(field tick_us_p
 tx="$(field tx_bps)"; minds_us="$(field minds_us)"; held="$(field tiles_held)"; mb="$(field tiles_mb)"
 built="$(field tiles_built)"; unheld="$(field tiles_unheld)"; renew="$(field tiles_renew_ms)"
 searches="$(field searches)"; gave_up="$(field gave_up)"
-hits="$(field hits)"; kills="$(field kills)"; oversize="$(clean "$OUT/server.log" | grep -c 'oversize' || true)"
+hits="$(field hits)"; kills="$(field kills)"
+# The most records the datagram's cap carried stale or left out, a client a second, in any window
+# (WORLD.md 13, F5: a fight's bolts are sent whatever the count).
+cap_drops="$(clean "$OUT/server.log" | grep -o 'cap_drops_s=[0-9.]*' | cut -d= -f2 | sort -n | tail -1)"
 echo "== the bots"
 clean "$OUT/bots.log" | grep -E "^bots=|bytes/s per bot|own_kills|^  " | head -24
-printf 'land-camps case=%s bots=%s secs=%s tick_us mean=%s p50=%s p99=%s minds_us=%s tx_bps=%s hits=%s kills=%s tiles_held=%s tiles_mb=%s tiles_built=%s tiles_unheld=%s renew_ms=%s searches=%s gave_up=%s rss_mb=%.1f oversize_lines=%s load=%s..%s\n' \
+printf 'land-camps case=%s bots=%s secs=%s tick_us mean=%s p50=%s p99=%s minds_us=%s tx_bps=%s hits=%s kills=%s tiles_held=%s tiles_mb=%s tiles_built=%s tiles_unheld=%s renew_ms=%s searches=%s gave_up=%s rss_mb=%.1f cap_drops_s_most=%s load=%s..%s\n' \
   "$CASE" "$BOTS" "$SECS" "$mean" "$p50" "$p99" "$minds_us" "$tx" "$hits" "$kills" "$held" "$mb" "$built" "$unheld" "$renew" "$searches" "$gave_up" \
-  "$(awk -v r="$rss" 'BEGIN{print r/1048576}')" "$oversize" "$load_before" "$load_after"
+  "$(awk -v r="$rss" 'BEGIN{print r/1048576}')" "${cap_drops:-0}" "$load_before" "$load_after"
 status=0
 check() { # value max label: a missing value fails
   local v="${1%.*}" m="$2" l="$3"
