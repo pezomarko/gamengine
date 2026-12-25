@@ -113,7 +113,7 @@ impl WebMusic {
             match got {
                 Some(Ok(set)) => {
                     self.asking = false;
-                    self.graph = Graph::new(context.clone(), master, keep(set), &mut self.orders)
+                    self.graph = Graph::new(context.clone(), master, set, &mut self.orders)
                 }
                 Some(Err(e)) => {
                     self.asking = false;
@@ -176,10 +176,12 @@ impl WebMusic {
 }
 
 impl Graph {
+    /// The bank's notes become the browser's buffers, and then its samples are let go (WEB.md
+    /// 4.2): the ledger reads only what was measured of each note.
     fn new(
         context: AudioContext,
         master: &GainNode,
-        set: &'static Set,
+        mut set: Set,
         orders: &mut Vec<Order>,
     ) -> Option<Graph> {
         let mut buffers = Vec::with_capacity(set.bank.notes.len());
@@ -198,6 +200,8 @@ impl Graph {
             b.copy_to_channel(&scratch, 0).ok()?;
             buffers.push(b);
         }
+        set.bank.let_go_samples();
+        let set = keep(set);
         let mut buses = Vec::with_capacity(BUSES);
         for _ in 0..BUSES {
             let g = context.create_gain().ok()?;

@@ -560,10 +560,12 @@ visit's front screens are silent. They are fetched under the build's stamp (5), 
 that fails is asked again after 2, 4, 8, 16 and 32 s (a file the site does not have, a 404,
 is not). The music is silent until they have come, and then the place's piece begins at its
 first tick. They become the browser's own audio buffers (the bank's 975,189 samples as `f32`,
-3,900,756 bytes). The 1,950,828 bytes fetched are let go; the bank's 16-bit samples
-(1,950,378 bytes) stay in the wasm's memory beside the buffers today, because the ledger
-that takes voices keeps the whole bank: letting them go once the buffers are made is this
-track's next package. The transport's brotli is what packs them. `scripts/build-web.sh`
+3,900,756 bytes). The 1,950,828 bytes fetched are let go, and so, once the buffers are made,
+are the bank's 16-bit samples (1,950,378 bytes; since 2026-12-25, package M3: until then they
+stayed in the wasm's memory beside the buffers): the ledger that takes voices reads only
+what was measured of each note when the bank was read (its rate, length, loop and levels:
+MUSIC.md 6.3), and `Bank::let_go_samples` keeps that. The transport's brotli is what packs
+them. `scripts/build-web.sh`
 copies them to the site; a site that does not have them plays without music and says so
 once in the log (`music: none`).
 
