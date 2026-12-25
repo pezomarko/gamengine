@@ -182,7 +182,7 @@ twenty-seven. Seven can be written today in the engine's own verbs: `bite`, `cla
 chain, so three rows), `grasp`, `murk`, `unsaying`, `howl` and `horn_call`. The last two
 lack the call itself, which wants a verb. `raise_dead` wants a verb and cannot be written
 yet. `rise_again` is not an ability: it is a field of the creature's row. The Seal's
-flour is `murk`, which BOSSES.md had left without a row.
+flour is `murk`, which section 4 had left out.
 
 ### Rules the fights and quests lean on
 
@@ -249,8 +249,8 @@ into rooms. The count is of entries in the four files that name the place.
 | The Eye, the Tarn | Perun's Brow | the two sockets under the Brow; the Ring stands in one | 4 |
 | The Roots | Perun's Brow | under the Old Oak, where the seam is | 6 |
 | The white house | The Unsworn Shore | the Binder's, above the Brass Caves | 4 |
-| The Stack | The Unsworn Shore | the rock Vihor nests on; the tithe is left on its ledge | 9 |
-| The upper town | The Unsworn Shore | Vala's old hall, with the prince's father under its threshold | 3 |
+| The Stack | The Unsworn Shore | LAND.md's landmark, made the wind dragon's nest; the tithe is left on its ledge | 9 |
+| The upper town | The Unsworn Shore | the prince's hall in Vala, with his father under the threshold stone | 3 |
 | The Statue Garden | The Ponor | above the Maze | 7 |
 | The Chain Hall | The Ponor | on the Pit's stair | 3 |
 | The Sump | The Ponor | where the mud drained | 6 |
@@ -265,8 +265,8 @@ Arena (16), the Causeway (15), the High Street (14), the Sunken Court (13).
 
 SLICE-QUEENS-VALE.md is this section as rows to type: creature rows, ability rows, words,
 posts and a proposed quest row, each checked against the loader's rules and the words
-lint. This is the list. Writing the sheet changed it in six places, and each is marked
-**new**.
+lint. This is the list. Writing the sheet changed it in seven places, each marked **new**,
+and took the rules from six to eighteen.
 
 It can be played by one sworn character with a lent squad, from the Warden to a speaking
 stone, and it shows every kind of thing the game has: a custom to restore, a traitor to
@@ -674,7 +674,7 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
   there is nobody to ask and nothing to prove.
 - **Thirty-five ends.** Each leaves something in the world (GRAPH.md 17). Some of them
   could lead on, and nobody has asked which should.
-- **The dossier** still has the legend's good Zvonimir in its chapters 01 and 07, and
-  STORY.md was not mine to touch. Neither carries the words the chapters changed.
+- **STORY.md and the dossier** were not mine to touch. STORY.md 8 has no row for the
+  Buried. The dossier still has the legend's good Zvonimir in its chapters 01 and 07.
 - **The next book.** Jelena, the terms of the twelve, and the crown going north are set
   down as ends and not begun.
