@@ -1039,7 +1039,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
   you struck them."), that the last blow was one's own, or that the venom was washed off
-  where the stage asks for that. **"Who did what"** unfolds one table, the player's row first,
+  where the stage asks for that. Where the share alone would not have done, the acts that did
+  (`TrialResult::acts`): "You healed 9 times. That makes it yours."; and where nothing did, how
+  much he has and how much is enough. These lines stay over the table. **"Who did what"** unfolds one table, the player's row first,
   always, on a band of its own, at nothing as well: what each did in points of health (damage,
   guarding, healing, and helping where anybody helped: `TrialResult::side`), which are all of
   his work, and his part of the whole, a column that adds up to 100% and says of the player
