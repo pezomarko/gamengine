@@ -116,6 +116,7 @@ key = "dresser"
 back = "side"
 height = 1.0
 motif = "a chest of drawers: brown wood, three wide drawers with round brass knobs, thick short feet, a white cloth and a candle on top."
+grade = "holds"
 
 [[piece]]
 key = "bed_simple"

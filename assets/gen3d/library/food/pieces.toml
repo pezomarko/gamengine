@@ -114,6 +114,7 @@ grade = "holds"
 key = "watermelon"
 height = 0.30
 motif = "a big striped dark and light green watermelon with one large wedge cut out showing the red inside and black seeds."
+grade = "holds"
 
 [[piece]]
 key = "cabbage"

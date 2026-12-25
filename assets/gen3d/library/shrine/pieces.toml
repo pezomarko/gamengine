@@ -112,6 +112,8 @@ grade = "holds"
 key = "coffin_wood"
 height = 0.45
 motif = "a closed six-sided brown wooden coffin lying flat with iron corners and a black iron cross on its lid."
+grade = "weak"
+note = "a square box with a cross, not a coffin"
 
 [[piece]]
 key = "rune_stone"

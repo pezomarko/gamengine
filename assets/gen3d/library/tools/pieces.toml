@@ -122,11 +122,14 @@ grade = "holds"
 key = "horn_war"
 height = 0.35
 motif = "a war horn: a thick curved ivory ox horn with golden bands and a brown leather strap, lying on its side."
+grade = "holds"
 
 [[piece]]
 key = "hourglass"
 height = 0.30
 motif = "a big hourglass: two round glass bulbs with yellow sand between two round golden plates joined by three thick posts."
+grade = "weak"
+note = "the gold has run over its glass"
 
 [[piece]]
 key = "compass"

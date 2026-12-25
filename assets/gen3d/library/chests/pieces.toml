@@ -115,8 +115,10 @@ grade = "holds"
 key = "jewel_box"
 height = 0.22
 motif = "a small open jewellery box: polished red wood with gold corners, purple velvet inside, a string of big white pearls and two rings with large gems lying in it."
+grade = "holds"
 
 [[piece]]
 key = "crystal_chest"
 height = 0.62
 motif = "a magic chest: a closed barrel-lidded chest of dark violet wood with silver bands, and chunky glowing pale blue crystals growing out of its corners and the top of the lid."
+grade = "holds"

@@ -114,6 +114,7 @@ grade = "holds"
 key = "basket_round"
 height = 0.35
 motif = "an empty round wicker basket with a thick braided rim and two stout loop handles: golden brown woven willow."
+grade = "holds"
 
 [[piece]]
 key = "basket_lidded"

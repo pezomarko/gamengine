@@ -112,6 +112,7 @@ grade = "holds"
 key = "gem_garnet"
 height = 0.14
 motif = "one big round cut dark red garnet with large flat facets set on a small dark rock."
+grade = "holds"
 
 [[piece]]
 key = "gem_opal"

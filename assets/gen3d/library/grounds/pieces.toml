@@ -115,6 +115,7 @@ grade = "holds"
 key = "water_trough"
 height = 0.60
 motif = "a horse trough made of one thick hollowed log full of blue water on two stone blocks."
+grade = "holds"
 
 [[piece]]
 key = "market_stand"

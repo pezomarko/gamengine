@@ -113,6 +113,7 @@ grade = "holds"
 key = "mushroom_brown"
 height = 0.45
 motif = "a group of three big brown mushrooms with wide round caps and very thick white stems growing from a patch of moss."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_blue"

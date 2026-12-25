@@ -109,11 +109,13 @@ key = "great_sword"
 height = 1.55
 grip = 0.16
 motif = "a huge two-handed great sword: a very long and very wide thick steel slab of a blade with a bevelled edge and a square notch above the guard, a wide iron crossguard, a long brown leather grip, a big square pommel."
+grade = "holds"
 
 [[piece]]
 key = "great_sword_black"
 of = "great_sword"
 change = "the blade of black iron with a dark red edge, the guard and pommel of black iron with spikes painted red, the grip wrapped in black leather"
+grade = "holds"
 
 [[piece]]
 key = "bone_saw_sword"

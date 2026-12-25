@@ -105,6 +105,7 @@ key = "ring_ruby"
 height = 0.12
 pose = "standing upright on its band like a wheel, seen flat from the front so that one looks through the round hole"
 motif = "a jeweller's golden wedding-style ring for a finger: a thick round golden hoop with an open round hole in the middle, a very big faceted red ruby set on the top of the hoop."
+grade = "holds"
 
 [[piece]]
 key = "ring_sapphire"
@@ -116,6 +117,8 @@ key = "amulet"
 height = 0.20
 pose = "lying flat, seen from above"
 motif = "a round golden amulet with a big green gem in its middle on a thick coiled golden chain."
+grade = "weak"
+note = "the loop of its chain is filled in"
 
 [[piece]]
 key = "chalice"

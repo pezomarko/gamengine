@@ -129,6 +129,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short dark wand: a thick twisted black stick, a small horned skull with glowing purple eyes at the tip, a black leather handle with a silver ring."
+grade = "holds"
 
 [[piece]]
 key = "wand_star"
