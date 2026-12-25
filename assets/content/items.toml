@@ -176,7 +176,7 @@ strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "crossbow"
 fit = { turn = [100, 0, 90], scale = 0.7 }   # along the arm, its prod level: rolled a quarter about its bore (2026-12-24: it lay on edge, the prod upright)
-fit_view = { turn = [0, -100, 0] }
+fit_view = { move = [-0.08, -0.05, 0.0], turn = [0, -100, 90] }   # and rolled back level in the view (since 2026-12-25)
 
 [[template]]
 id = "musket"
