@@ -1369,12 +1369,19 @@ impl Music {
         self.send(Order::Sting(kind));
     }
 
-    /// A zone left (MUSIC.md 7.7): the player fades everything (the mixer's `Quiet`); what
-    /// the frame knew of the zone is forgotten.
+    /// A zone left (MUSIC.md 7.7): the player fades everything; what the frame knew of the
+    /// zone is forgotten.
     pub fn quiet(&mut self) {
+        // (A browser has no mixer to carry the `Quiet`, so the player is told here, in both
+        // builds; natively the mixer's own `Quiet` says it once more, to no effect. Review
+        // RA4's M2.)
+        self.send(Order::Quiet);
         self.zone = Place::default();
         self.zone_name.clear();
         self.told = None;
+        // (The front screens, if they stand, say their piece again at the next frame: after
+        // a join that failed too. RA4's S2.)
+        self.title = false;
         self.rooms.clear();
         self.holy = false;
         self.danger = false;

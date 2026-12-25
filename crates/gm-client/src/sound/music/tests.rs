@@ -685,3 +685,121 @@ fn ra4_b_a_sting_cut_short_gives_the_piece_back() {
         "the duck is not let go: {died} {left} {boxed}"
     );
 }
+
+/// The frame's side of the music and a mixer that is given the music's orders and nothing
+/// else: what `music_web.rs` gives its conductor in a browser (`Music::send` there is
+/// `WebMusic::apply`; the mixer's `Command::Quiet`, which natively carries `Order::Quiet`
+/// to the player, goes to `web::Audio::apply`, whose `Quiet` arm (web.rs 261 to 278) knows
+/// nothing of the music).
+fn frame_side() -> (Music, Mixer, Queue) {
+    let q = Queue::default();
+    let mut music = Music::new(q.clone());
+    music.start(
+        std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets")),
+        70,
+        false,
+    );
+    let m = Mixer::new(std::sync::Arc::new(hold_all(&render_all())), 22_050);
+    (music, m, q)
+}
+
+fn play(m: &mut Mixer, q: &Queue, secs: f64) {
+    let mut out = vec![0.0f32; 2 * 512];
+    for _ in 0..(secs * 22_050.0 / 512.0) as usize {
+        m.render(q, &mut out);
+    }
+}
+
+fn round_voices(m: &mut Mixer) -> usize {
+    std::iter::from_fn(|| m.music.conductor.log.take())
+        .filter(|(_, s)| matches!(s, Said::Voice { bus, .. } if bus % 3 == 2 && *bus != STING))
+        .count()
+}
+
+/// RA4-C. MUSIC.md 7.7, 8.2, 9, 11 in a browser: a zone left tells the browser's conductor
+/// nothing (`Order::Quiet` is made in one place, the native mixer's `Command::Quiet` arm), while
+/// the frame's side forgets what it had told (`Music::quiet`: `danger = false`, `alive =
+/// None`). Left in a fight: the conductor stays engaged, the frame never says "cleared", and
+/// the round plays over the next zone's piece with no fight, for ever. Left while dead: the
+/// conductor stays dead and nothing plays until the next death and rising.
+#[test]
+fn ra4_c_in_a_browser_a_zone_left_in_a_fight_keeps_the_round_and_a_death_keeps_the_silence() {
+    let eye = glam::Vec3::ZERO;
+    // In the town, in a fight; then to the dungeon through a gate (`take_travel`, then the
+    // welcome: `Sound::quiet`, `Music::zone`).
+    let (mut music, mut m, q) = frame_side();
+    music.zone("town", None);
+    music.frame(eye, false, true);
+    play(&mut m, &q, 5.0);
+    music.frame(eye, true, true);
+    play(&mut m, &q, 10.0);
+    music.quiet(); // (and a `Command::Quiet` the browser's music never sees)
+    music.zone("dungeon", None);
+    for _ in 0..600 {
+        music.frame(eye, false, true);
+        play(&mut m, &q, 0.1);
+    }
+    let _ = round_voices(&mut m);
+    for _ in 0..600 {
+        music.frame(eye, false, true);
+        play(&mut m, &q, 0.1);
+    }
+    let round = round_voices(&mut m);
+    let engaged = m.music.conductor.engaged;
+
+    // In the town, dead; back to the characters before the body stands (`leave_zone`), and
+    // into the town again.
+    let (mut music, mut m, q) = frame_side();
+    music.title(true);
+    music.title(false);
+    music.zone("town", None);
+    music.frame(eye, false, true);
+    play(&mut m, &q, 5.0);
+    music.frame(eye, false, false);
+    play(&mut m, &q, 1.0);
+    music.quiet();
+    music.title(true);
+    play(&mut m, &q, 10.0);
+    let title_plays = m.music.conductor.current.is_some();
+    music.zone("town", None);
+    music.title(false);
+    for _ in 0..600 {
+        music.frame(eye, false, true);
+        play(&mut m, &q, 0.1);
+    }
+    let dead = m.music.conductor.dead;
+    let plays = m.music.conductor.current.is_some();
+    println!(
+        "RA4-C: two minutes after the fight's zone was left: the conductor engaged = {engaged}, {round} voices of the round in the second minute; after a zone left while dead: the title plays = {title_plays}, a minute into the town again the conductor dead = {dead}, a piece plays = {plays}"
+    );
+    assert!(
+        !engaged && round == 0,
+        "the round never leaves: {round} of its voices"
+    );
+    assert!(title_plays && !dead && plays, "the music stays silent");
+}
+
+/// RA4-F. MUSIC.md 11: "the front screens are up: the piece `title`". A join that fails
+/// (the zone does not answer, its connection ends before the body stands in it, its map is
+/// not this client's) goes back to the characters through `leave_zone`, whose
+/// `Sound::quiet` fades the music and forgets what was told; the screens were up all the
+/// while, so `Music::title(true)` sees no change and tells nothing: the front screens stay
+/// silent until a zone has been entered and left.
+#[test]
+fn ra4_f_the_title_plays_again_after_a_join_that_failed() {
+    let (mut music, mut m, q) = frame_side();
+    music.title(true);
+    play(&mut m, &q, 10.0);
+    assert!(m.music.conductor.current.is_some(), "the title plays");
+    // `leave_zone` after a join that never got its welcome: `Sound::quiet` natively.
+    music.quiet();
+    q.send(Command::Quiet);
+    for _ in 0..100 {
+        music.title(true); // every frame, `scene_frame`
+        play(&mut m, &q, 0.1);
+    }
+    assert!(
+        m.music.conductor.current.is_some(),
+        "the front screens are silent after a join that failed"
+    );
+}
