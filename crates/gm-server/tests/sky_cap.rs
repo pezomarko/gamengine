@@ -281,3 +281,106 @@ async fn a_client_in_a_crowd_on_land_whose_acks_stop_for_a_second_is_sent_the_cr
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_party_member_who_comes_into_sight_across_a_melee_is_sent() {
+    let dir = scratch("sky-cap-party");
+    small_land(&dir);
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let (link, _endpoints, _ours) = a_link().await;
+    let (control, _rx) = tokio::sync::mpsc::channel(8);
+    // A melee round the client: 130 bodies 40 units apart, 24 of them within touch, every
+    // one stepping, turning, nodding and changing its stance every tick (ten bytes a record).
+    // They gather six a tick, so the client's baseline holds them. Its one party member
+    // walks into the far radius at tick 150, 2,000 units east, and goes north 5 units a
+    // tick: the open sky chooses it before the nearest (WORLD.md 6).
+    let rate = TickRate::COMBAT;
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("content");
+    let build = pack.build("blade").expect("the blade").clone();
+    let mut zone = Zone::new(rate, 1, world.spawns.clone(), pack);
+    let at = world.spawns[0].origin;
+    let away = Vec3::new(300.0, 300.0, 40.0);
+    for _ in 0..200 {
+        let gone = zone.add_player_at(build.clone(), 0, at, 0.0);
+        zone.remove_player(gone);
+    }
+    let me = zone.add_player_at(build.clone(), 0, at, 0.0);
+    let friend = zone.add_player_at(build.clone(), 0, away, 0.0);
+    zone.set_party(me, 7);
+    zone.set_party(friend, 7);
+    let mut home = Vec::new();
+    'grid: for ring in 1..40i32 {
+        for i in -ring..=ring {
+            for j in -ring..=ring {
+                if i.abs().max(j.abs()) == ring {
+                    if home.len() == 130 {
+                        break 'grid;
+                    }
+                    home.push(at + Vec3::new(i as f32 * 40.0, j as f32 * 40.0, 0.0));
+                }
+            }
+        }
+    }
+    let crowd: Vec<EntityId> = home
+        .iter()
+        .map(|_| zone.add_player_at(build.clone(), 0, away, 0.0))
+        .collect();
+    let mut session = Session::new(me, "one of two".into(), link.clone(), control.clone());
+    let mut table = TickTable::default();
+    let pvs = PvsCache::default();
+    let sky = OpenSky::default();
+    let mut client: Vec<Snapshot> = Vec::new();
+    let (mut first_known, mut known_ticks, mut worst, mut over) = (None, 0u32, 0.0f32, 0u32);
+    let mut last_drops = 0;
+    for tick in 1..=600u32 {
+        let odd = if tick % 2 == 0 { 1.0 } else { -1.0 };
+        for (k, id) in crowd.iter().enumerate() {
+            if k < tick as usize * 6 {
+                let p = zone.player_mut(*id).unwrap();
+                p.mover.mv.origin = home[k] + Vec3::new(odd, -odd, 0.0);
+                p.mover.yaw = (p.mover.yaw + 3.0).rem_euclid(360.0);
+                p.mover.pitch = 5.0 * odd;
+                p.anim = if tick % 2 == 0 { 0 } else { 1 };
+            }
+        }
+        let truth = at + Vec3::new(2000.0, 5.0 * (tick as f32 - 150.0), 0.0);
+        if tick >= 150 {
+            zone.player_mut(friend).unwrap().mover.mv.origin = truth;
+        }
+        table.rebuild(&zone, &world, &|_| BodyKind::Human);
+        let bytes = session
+            .build_snapshot(&zone, &world, &table, &pvs, tick, (&sky, &[]))
+            .expect("a snapshot");
+        assert!(bytes.len() <= gm_net::MAX_DATAGRAM_PAYLOAD);
+        over += u32::from(session.oversize_drops > last_drops);
+        last_drops = session.oversize_drops;
+        let snap = Snapshot::decode(&bytes, |t| client.iter().find(|s| s.server_tick == t))
+            .expect("the client reads it");
+        if tick >= 150 {
+            match snap.find(friend) {
+                Some(e) => {
+                    first_known.get_or_insert(tick);
+                    known_ticks += 1;
+                    let told = Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+                    worst = worst.max((told - truth).length());
+                }
+                None => worst = f32::INFINITY,
+            }
+        }
+        client.push(snap);
+        session.on_ack(tick);
+    }
+    println!(
+        "the party member, in sight from tick 150 to 600: first known to the client at tick \
+         {first_known:?}, known in {known_ticks} of 451 snapshots, at worst {worst:.0} units \
+         from where it is (30 is a far band's six ticks); the cap dropped records in {over} of \
+         600 snapshots, {} in all",
+        session.oversize_drops
+    );
+    assert!(
+        first_known.is_some_and(|t| t <= 160) && worst <= 120.0,
+        "its one party member, chosen first by the open sky, was first known at {first_known:?} \
+         and at worst {worst:.0} units from where it was"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

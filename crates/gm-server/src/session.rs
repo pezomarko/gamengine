@@ -192,6 +192,10 @@ pub struct Session {
     /// The open sky's room for its choice, kept between ticks.
     sky_pick: Vec<(u8, f32, EntityId, usize)>,
     sky_sent: Vec<bool>,
+    /// On land, of the bodies sent: those the datagram's cap drops last (the sky's first
+    /// class, its party, its target and whoever it fought, and those it always sends), one
+    /// flag an entry of the table.
+    sky_last: Vec<bool>,
 }
 
 /// What a client was sent, summed over a report's window.
@@ -299,6 +303,7 @@ impl Session {
             interest: Interest::default(),
             sky_pick: Vec::new(),
             sky_sent: Vec::new(),
+            sky_last: Vec::new(),
         }
     }
 
@@ -468,6 +473,14 @@ impl Session {
                 &mut self.sky_pick,
                 &mut self.sky_sent,
             ) as u64;
+            // The cap undoes the choice from its end (review RW2, F4): the count's nearest go
+            // first, and those the sky put before them last.
+            self.sky_last.clone_from(&self.sky_sent);
+            for &(nearest, _, _, i) in &self.sky_pick {
+                if nearest == 1 {
+                    self.sky_last[i] = false;
+                }
+            }
         }
         let last = self.history.back();
         let my_leaf = world.map().map_or(0, |bsp| bsp.leaf_for_point(eye));
@@ -510,8 +523,9 @@ impl Session {
         } else {
             table.entries.len()
         });
-        // (id, distance) of droppable (other player) records for the size budget.
-        let mut droppable: Vec<(EntityId, f32)> = Vec::new();
+        // (id, distance, dropped last) of droppable (other player) records for the size
+        // budget.
+        let mut droppable: Vec<(EntityId, f32, bool)> = Vec::new();
 
         {
             let base = base_idx.map(|i| &self.history[i]);
@@ -573,7 +587,7 @@ impl Session {
                         }
                         _ => e.state,
                     };
-                    droppable.push((e.id, dist));
+                    droppable.push((e.id, dist, land && self.sky_last[i]));
                     snap.entities.push(rec);
                 } else {
                     snap.entities.push(e.state);
@@ -588,7 +602,9 @@ impl Session {
             snap.encode(base)
         };
         let others: Vec<EntityId> = droppable.iter().map(|d| d.0).collect();
-        droppable.sort_by(|a, b| b.1.total_cmp(&a.1));
+        // The farthest first; on land the count's nearest before the sky's first class and
+        // those it always sends (on a map every record is of one class: by distance alone).
+        droppable.sort_by(|a, b| a.2.cmp(&b.2).then(b.1.total_cmp(&a.1)));
         let mut drop_iter = droppable.into_iter();
         while bytes.len() > MAX_DATAGRAM_PAYLOAD {
             // Drop enough of the farthest records at once to fit, then re-encode once; loop
@@ -603,7 +619,7 @@ impl Session {
             let mut dropped_any = false;
             let base = base_idx.map(|i| &self.history[i]);
             while freed <= excess {
-                let Some((id, _)) = drop_iter.next() else {
+                let Some((id, _, _)) = drop_iter.next() else {
                     break;
                 };
                 let idx = snap

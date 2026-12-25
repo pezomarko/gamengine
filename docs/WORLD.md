@@ -690,8 +690,10 @@ is sent: its own body; its companions and every body within 128 units of its eye
 whoever it struck or was struck by within the fight lock (the zone's ten seconds of
 `gear_after_fight`) first, then the nearest, ties by entity id, so the same crowd is always the
 same choice. `K` = 96 and `R_far` = 6,144 units unless the zone is told otherwise
-(`gm-server --sky-k N --sky-far UNITS`). The distance bands and the datagram's 1,100 bytes, which
-drop the farthest first, are as before. Squad sight is a map's (the companions' PVS rows); on
+(`gm-server --sky-k N --sky-far UNITS`). The distance bands are as before. The datagram's 1,100
+bytes drop the farthest first, as before, but on land in the choice's order from its end
+(2026-12-25, review RW2 F4): the bodies of the count go first, farthest first, and the party, the
+target, the bodies fought, the companions and those within touch last. Squad sight is a map's (the companions' PVS rows); on
 land the companions are sent anyway. On a map the PVS rule is the same code, to the bit. A
 zone's report says, a window at a time, how many other bodies a snapshot carried, how many a
 client was sent that it was not sent the tick before (a second), and how many the count cut;
@@ -963,7 +965,12 @@ that every zone's inputs share.
   "others" after the cap and reports the cap's drops (`cap_drops_s`). On a map a client is
   sent more when its snapshot is over 1,100 bytes. **`K` stays 96, for another reason**: at
   192 with the cure the zone sent 44 to 48 KB a second a player and held 780 MB (the review's
-  run): `K` is bounded by the bytes and the memory, not by the datagram.
+  run): `K` is bounded by the bytes and the memory, not by the datagram. **F4, the cap's
+  order**: it dropped the farthest first whoever they were, so the party member, the target
+  and the body fought that the sky had chosen before the nearest were the first to go (the
+  review's test: a party member in sight across a melee for 451 snapshots, known in none).
+  Cured: on land the cap drops the count's bodies first and the sky's first class, the
+  companions and those within touch last (6); the same test, known in 451 of 451.
 
 ## 14. The land on disk
 

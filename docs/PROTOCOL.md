@@ -30,7 +30,10 @@ Section 10 records the independent design review this version went through and w
   first-sight record of a client with no baseline of about a hundred bodies, tick after tick,
   and on land such a client was sent nobody). Since then a client whose snapshot is over
   1,100 bytes is sent more than before, on a map too; the zone's report says the drops a client
-  a second (`cap_drops_s`).
+  a second (`cap_drops_s`). On land the cap undoes the open sky's choice from its end
+  (WORLD.md 6): the bodies of its count go first, farthest first, and its party, its target,
+  whoever it fought, its companions and whoever is within touch last (review RW2 F4: by
+  distance alone, a party member chosen across a melee was the first to go).
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
