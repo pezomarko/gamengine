@@ -595,6 +595,7 @@ pub struct Reading {
 /// tile, and what it is.
 fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
     match name {
+        "church" => Some(("stone_wall", "the walls' stone")),
         "cloister" => Some(("plaster_warm", "the ranges' plaster")),
         "smithy" => Some(("wood_dark", "the shed's timber")),
         _ => None,
@@ -614,11 +615,185 @@ fn set_span(t: &mut Table, row: &str, was: [f64; 2], now: [f64; 2]) -> Result<()
     Ok(())
 }
 
+/// Set a box's coordinate `k` of corner `end` (0 the least, 1 the greatest) from `was` to `now`.
+fn set_box(t: &mut Table, row: &str, end: usize, k: usize, was: f64, now: f64) -> Result<()> {
+    let b = t.brush_mut(row)?;
+    let Shape::Box { mins, maxs } = &mut b.shape else {
+        bail!("`{row}` is not a box");
+    };
+    let v = if end == 0 { &mut mins[k] } else { &mut maxs[k] };
+    if *v != was {
+        bail!("`{row}`: expected {was} there, found {v}");
+    }
+    *v = now;
+    Ok(())
+}
+
+/// Set a prism's polygon from `was` to `now`.
+fn set_polygon(t: &mut Table, row: &str, was: &[[f64; 2]], now: &[[f64; 2]]) -> Result<()> {
+    let b = t.brush_mut(row)?;
+    let Shape::Prism { points, .. } = &mut b.shape else {
+        bail!("`{row}` is not a prism");
+    };
+    if points[..] != *was {
+        bail!("`{row}`: expected the polygon {was:?}, found {points:?}");
+    }
+    *points = now.to_vec();
+    Ok(())
+}
+
+/// Whether the prism `row` has every one of `corners` among its corners.
+fn has_corners(t: &Table, row: &str, corners: &[[f64; 2]]) -> Result<()> {
+    let b = t
+        .brushes
+        .iter()
+        .find(|b| b.name == row)
+        .ok_or_else(|| anyhow!("the table has no row `{row}`"))?;
+    let Shape::Prism { points, .. } = &b.shape else {
+        bail!("`{row}` is not a prism");
+    };
+    for c in corners {
+        if !points.contains(c) {
+            bail!("`{row}` has no corner {c:?}");
+        }
+    }
+    Ok(())
+}
+
 fn thing_mut<'a>(t: &'a mut Table, what: &str, at: [f64; 3]) -> Result<&'a mut Thing> {
     t.things
         .iter_mut()
         .find(|e| e.what == what && e.at == at)
         .ok_or_else(|| anyhow!("the table has no `{what}` at {at:?}"))
+}
+
+/// The church's mends (W10 5.2's table, as the generator found it on 2026-12-25).
+fn mend_church(t: &mut Table, said: &mut Vec<String>) -> Result<()> {
+    // The nave's roof ended at the crossing's west piers (x 1,408), its end standing up to 177
+    // units out of the transept roof's west slope (15 units over its eaves there); the
+    // choir's ended at x 1,792, standing up to 145 units out of its east slope. Both run on
+    // to the transept's ridge, where the three roofs meet as a crossing's do.
+    set_span(t, "nave roof", [-16.0, 1408.0], [-16.0, 1600.0])?;
+    set_span(t, "choir roof", [1792.0, 2432.0], [1600.0, 2432.0])?;
+    said.push(
+        "the nave's and the choir's roofs run on to the transept's ridge (x 1600): their ends \
+         stood out of the transept roof's slopes"
+            .into(),
+    );
+    // Over each aisle's mouth into its transept, from the aisle roof's underside to the
+    // transept's eaves, the table has no wall: an opening 128 units wide and up to 220 high
+    // from the transept to the sky over the aisle roof. The wall follows the aisle roof's
+    // underside (the line through two of its corners) and runs into the crossing pier and
+    // the transept's west wall.
+    for (side, s) in [("north", 1.0), ("south", -1.0)] {
+        has_corners(
+            t,
+            &format!("aisle roof {side}"),
+            &[[360.0 * s, 192.0], [192.0 * s, 256.0]],
+        )?;
+        t.brushes.push(Brush {
+            name: format!("{side} transept, west wall over the aisle"),
+            shape: Shape::Prism {
+                plane: [1, 2],
+                along: 0,
+                points: vec![
+                    [192.0 * s, 256.0],
+                    [360.0 * s, 192.0],
+                    [360.0 * s, 416.0],
+                    [192.0 * s, 416.0],
+                ],
+                span: [1408.0, 1440.0],
+            },
+            tex: Tex::all("stone_wall"),
+        });
+    }
+    said.push(
+        "a wall over each aisle's mouth into its transept, from the aisle roof's underside to \
+         the eaves (x 1408..1440): the transepts were open to the sky there"
+            .into(),
+    );
+    // The aisles' walls stopped at 192, under the lean-to roofs, whose undersides pass 3 to
+    // 15 units over them: a slit of light along each aisle's 44 m. They go up into the roof
+    // (its underside is at 195 to 207 over them, its top at 211 to 223). The aisles' gables
+    // at the west front stood 0 to 3 units under the roofs alike: their tops go into them too.
+    for (side, s) in [("north", 1.0), ("south", -1.0)] {
+        set_box(
+            t,
+            &format!("aisle wall {side}, over the windows"),
+            1,
+            2,
+            192.0,
+            208.0,
+        )?;
+        set_polygon(
+            t,
+            &format!("aisle gable {side} (the west end under the lean-to)"),
+            &[[192.0 * s, 192.0], [352.0 * s, 192.0], [192.0 * s, 256.0]],
+            &[
+                [192.0 * s, 192.0],
+                [352.0 * s, 192.0],
+                [352.0 * s, 208.0],
+                [192.0 * s, 272.0],
+            ],
+        )?;
+    }
+    said.push(
+        "the aisles' walls and west gables go up into their lean-to roofs (to 208 over the \
+         walls): a slit of light ran under each roof"
+            .into(),
+    );
+    // The dais "runs into the apse wall", but as a box its two east corners stood 61 units
+    // outside the apse's outer face: its east end is the polygon of the apse walls' inner
+    // corners.
+    let apse = [
+        [2517.721, -206.949],
+        [2590.392, -158.392],
+        [2638.949, -85.721],
+        [2656.0, 0.0],
+        [2638.949, 85.721],
+        [2590.392, 158.392],
+        [2517.721, 206.949],
+    ];
+    for (k, row) in ["apse wall 1", "apse wall 3", "apse wall 5", "apse wall 7"]
+        .iter()
+        .enumerate()
+    {
+        has_corners(t, row, &[apse[2 * k]])?;
+    }
+    let b = t.brush_mut("dais")?;
+    let was = Shape::Box {
+        mins: [2240.0, -224.0, 0.0],
+        maxs: [2656.0, 224.0, 24.0],
+    };
+    if b.shape != was {
+        bail!("`dais`: expected {was:?}, found {:?}", b.shape);
+    }
+    let mut points = vec![[2240.0, -224.0], [2432.0, -224.0]];
+    points.extend(apse);
+    points.extend([[2432.0, 224.0], [2240.0, 224.0]]);
+    b.shape = Shape::Prism {
+        plane: [0, 1],
+        along: 2,
+        points,
+        span: [0.0, 24.0],
+    };
+    said.push(
+        "the dais's east end follows the apse walls' inner corners: as a box its corners stood \
+         61 units outside the apse"
+            .into(),
+    );
+    // The cloth hangs down the model's +X face (the scenery table's row): turned 180 it hangs
+    // to the nave, as the Dungeon's hangs to whoever comes in.
+    let cloth = thing_mut(t, "altar_cloth", [2544.0, 0.0, 56.0])?;
+    if cloth.angle != 0.0 {
+        bail!(
+            "the altar cloth: expected the angle 0, found {}",
+            cloth.angle
+        );
+    }
+    cloth.angle = 180.0;
+    said.push("the altar cloth hangs to the nave (angle 180): at 0 it hung to the apse".into());
+    Ok(())
 }
 
 /// The cloister's mends.
@@ -696,6 +871,7 @@ pub fn read(mut table: Table) -> Result<Reading> {
         ));
     }
     match (table.study.as_str(), table.name.as_str()) {
+        ("W10", "church") => mend_church(&mut table, &mut said),
         ("W10", "cloister") => mend_cloister(&mut table, &mut said),
         ("W10", "smithy") => mend_smithy(&mut table, &mut said),
         _ => Ok(()),
@@ -907,7 +1083,7 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 2] = ["smithy", "cloister"];
+    const PIECES: [&str; 3] = ["smithy", "cloister", "church"];
 
     fn table(name: &str) -> Table {
         let path = std::path::Path::new(LAND).join(format!("{name}.csv"));
@@ -1010,6 +1186,17 @@ mod tests {
             )
         );
         assert_eq!((t.brushes.len(), t.things.len()), (53, 3));
+        let t = table("church");
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            (
+                [102912, 115008, 9408],
+                [-128, -704, -128],
+                [2816, 704, 704],
+                64
+            )
+        );
+        assert_eq!((t.brushes.len(), t.things.len()), (140, 22));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
@@ -1082,6 +1269,30 @@ mod tests {
     }
 
     #[test]
+    fn the_church_holds_its_altar_its_candles_and_its_benches() {
+        let text = generate(&table("church")).unwrap();
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 4);
+        assert_eq!(text.matches("\"size\" \"0.5\"").count(), 4);
+        assert_eq!(
+            text.matches("\"light\" \"80\"\n\"_color\" \"255 200 140\"")
+                .count(),
+            4
+        );
+        assert_eq!(text.matches("\"model\" \"bench\"").count(), 12);
+        for want in [
+            "\"origin\" \"2544 0 56\"\n\"model\" \"altar_cloth\"\n\"angle\" \"180\"",
+            " altar_stone 0 0 0 1 1",
+            "\"classname\" \"gm_spawn\"\n\"origin\" \"256 0 24\"",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // Nothing of the journey moves with the pieces: the places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
     fn the_smithy_holds_its_hearth_its_forge_fire_and_its_tools() {
         let text = generate(&table("smithy")).unwrap();
         for want in [
@@ -1102,9 +1313,9 @@ mod tests {
     /// A body walked by gm-core's mover along `route` (the piece's own x and y), on flat land
     /// level with the piece's floor and holed under its bounds, the piece placed as the land
     /// places it (WORLD.md 2.2), at 64 and 20 ticks a second; every tick it is in nothing,
-    /// never a quarter second in the air, never under the floor nor over `rise`, and it reaches each point of the
-    /// route in the time its distance takes at 250 units a second and a second more. Says the
-    /// time each rate took and the slowest half second.
+    /// never half a second in the air, never under the floor nor over `rise`, and it reaches
+    /// each point of the route in the time its distance takes at 250 units a second and a
+    /// second more. Says the time each rate took and the slowest half second.
     fn walk(name: &str, route: &[[f32; 2]], rise: f32) -> String {
         use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
         use gm_core::trace::{CollisionWorld, Contents, Hull};
@@ -1175,9 +1386,10 @@ mod tests {
                         Contents::Empty,
                         "{name} at {hz} Hz, leg {leg}: in something at {at}"
                     );
-                    // Off a step down it is in the air a tick or two, and no longer.
+                    // Off a step down it is in the air a few ticks (off the dais's 24 units at
+                    // the run, 0.25 s), and no longer.
                     air = if st.on_ground { 0.0 } else { air + dt };
-                    assert!(air < 0.25, "{name} at {hz} Hz, leg {leg}: falling at {at}");
+                    assert!(air < 0.5, "{name} at {hz} Hz, leg {leg}: falling at {at}");
                     assert!(
                         (23.95..=24.05 + rise).contains(&at.z),
                         "{name} at {hz} Hz, leg {leg}: {} over the floor at {at}",
@@ -1239,5 +1451,176 @@ mod tests {
             [-1150.0, 0.0],
         ];
         println!("{}", walk("cloister", &cloister, 2.0));
+        // The church: in at the west door, up the nave and through the crossing and the
+        // choir, up the dais's three steps to the altar's foot (the Rite's goal is at x
+        // 2,464), back to the crossing, out at the north door; in at it again and out at the
+        // west door.
+        let church = [
+            [-250.0, 0.0],
+            [100.0, 0.0],
+            [2100.0, 0.0],
+            [2460.0, 0.0],
+            [2100.0, 0.0],
+            [1600.0, 0.0],
+            [1600.0, 400.0],
+            [1600.0, 800.0],
+            [1600.0, 400.0],
+            [1600.0, 0.0],
+            [100.0, 0.0],
+            [-250.0, 0.0],
+        ];
+        println!("{}", walk("church", &church, 24.0));
+    }
+
+    /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
+    /// `outside` to any of `rooms` (in 8 unit cells over the bounds, from the floor up):
+    /// the path the flood took to the first room it reached, if any.
+    fn leak(
+        t: &Table,
+        plugs: &[[f64; 6]],
+        outside: [f64; 3],
+        rooms: &[[f64; 3]],
+    ) -> Option<Vec<[f64; 3]>> {
+        const CELL: f64 = 8.0;
+        let lo = [t.mins[0], t.mins[1], 0].map(f64::from);
+        let n = [0, 1, 2].map(|k| ((f64::from(t.maxs[k]) - lo[k]) / CELL) as usize);
+        let at = |i: usize, k: usize| lo[k] + (i as f64 + 0.5) * CELL;
+        let index = |c: [usize; 3]| (c[2] * n[1] + c[1]) * n[0] + c[0];
+        let cell = |p: [f64; 3]| [0, 1, 2].map(|k| ((p[k] - lo[k]) / CELL) as usize);
+        let mut solid = vec![false; n[0] * n[1] * n[2]];
+        let mut fill = |a: [f64; 3], b: [f64; 3], inside: &dyn Fn([f64; 3]) -> bool| {
+            // The cells whose middles lie within a..b along k (none, for a brush under the floor).
+            let r = |k: usize| {
+                let from = ((a[k] - lo[k]) / CELL - 0.5).ceil().max(0.0) as isize;
+                let to = (((b[k] - lo[k]) / CELL - 0.5).floor() as isize).min(n[k] as isize - 1);
+                (from..=to).map(|v| v as usize)
+            };
+            for z in r(2) {
+                for y in r(1) {
+                    for x in r(0) {
+                        let p = [at(x, 0), at(y, 1), at(z, 2)];
+                        if inside(p) {
+                            solid[index([x, y, z])] = true;
+                        }
+                    }
+                }
+            }
+        };
+        for b in &t.brushes {
+            let (faces, _) = b.shape.faces().unwrap();
+            let planes: Vec<([f64; 3], f64)> = faces
+                .iter()
+                .map(|[p, q, r]| {
+                    let m = cross(sub(*q, *p), sub(*r, *p));
+                    let len = dot(m, m).sqrt();
+                    let u = m.map(|v| v / len);
+                    (u, dot(u, *p))
+                })
+                .collect();
+            let (a, c) = b.shape.bounds();
+            fill(a, c, &|p| {
+                planes.iter().all(|(u, d)| dot(*u, p) <= *d + 1e-6)
+            });
+        }
+        for p in plugs {
+            fill([p[0], p[2], p[4]], [p[1], p[3], p[5]], &|_| true);
+        }
+        let start = cell(outside);
+        assert!(!solid[index(start)], "the outside point is in a brush");
+        let mut from = vec![usize::MAX; solid.len()];
+        from[index(start)] = index(start);
+        let mut queue = std::collections::VecDeque::from([start]);
+        let goals: Vec<usize> = rooms.iter().map(|r| index(cell(*r))).collect();
+        while let Some(c) = queue.pop_front() {
+            if goals.contains(&index(c)) {
+                let mut path = Vec::new();
+                let mut i = index(c);
+                while from[i] != i {
+                    let (x, y, z) = (i % n[0], (i / n[0]) % n[1], i / (n[0] * n[1]));
+                    path.push([at(x, 0), at(y, 1), at(z, 2)]);
+                    i = from[i];
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for (k, step) in [(0, -1isize), (0, 1), (1, -1), (1, 1), (2, -1), (2, 1)] {
+                let v = c[k] as isize + step;
+                if v < 0 || v >= n[k] as isize {
+                    continue;
+                }
+                let mut d = c;
+                d[k] = v as usize;
+                if !solid[index(d)] && from[index(d)] == usize::MAX {
+                    from[index(d)] = index(c);
+                    queue.push_back(d);
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn the_church_is_closed_but_for_its_doors_and_windows() {
+        // Its two doors and its windows filled, the space round it does not reach any of its
+        // rooms: the nave, both aisles and transepts, the crossing, the choir, the apse.
+        let mut plugs = vec![
+            [0.0, 32.0, -64.0, 64.0, 0.0, 192.0],
+            [1552.0, 1648.0, 544.0, 576.0, 0.0, 128.0],
+            [1536.0, 1664.0, -576.0, -544.0, 192.0, 352.0],
+        ];
+        for s in [1.0, -1.0] {
+            let wall = |x: [f64; 2], y: [f64; 2], z: [f64; 2]| {
+                let y = [y[0] * s, y[1] * s];
+                [x[0], x[1], y[0].min(y[1]), y[0].max(y[1]), z[0], z[1]]
+            };
+            plugs.push(wall([0.0, 1408.0], [160.0, 192.0], [288.0, 384.0]));
+            plugs.push(wall([0.0, 1408.0], [320.0, 352.0], [80.0, 160.0]));
+            plugs.push(wall([1792.0, 2432.0], [224.0, 256.0], [192.0, 352.0]));
+        }
+        let rooms = [
+            [700.0, 0.0, 200.0],
+            [700.0, 256.0, 100.0],
+            [700.0, -256.0, 100.0],
+            [1600.0, 400.0, 200.0],
+            [1600.0, -400.0, 200.0],
+            [1600.0, 0.0, 300.0],
+            [2100.0, 0.0, 300.0],
+            [2560.0, 0.0, 300.0],
+        ];
+        let t = read(table("church")).unwrap().table;
+        let path = leak(&t, &plugs, [-100.0, -650.0, 300.0], &rooms);
+        assert!(
+            path.is_none(),
+            "a way in: {:?}",
+            path.map(|p| p.iter().step_by(8).copied().collect::<Vec<_>>())
+        );
+        // Each of the two mends that close it is needed: without the walls over the aisles'
+        // mouths the flood comes in there, and with the aisles' gables as the table had them
+        // it comes in under the lean-to roofs (between the gable's top and the roof).
+        let mut open = t.clone();
+        open.brushes
+            .retain(|b| !b.name.ends_with("west wall over the aisle"));
+        let path = leak(&open, &plugs, [-100.0, -650.0, 300.0], &rooms).expect("a way in");
+        assert!(path.iter().any(|p| (1408.0..1440.0).contains(&p[0])));
+        let mut open = t.clone();
+        for (side, s) in [("north", 1.0), ("south", -1.0)] {
+            set_polygon(
+                &mut open,
+                &format!("aisle gable {side} (the west end under the lean-to)"),
+                &[
+                    [192.0 * s, 192.0],
+                    [352.0 * s, 192.0],
+                    [352.0 * s, 208.0],
+                    [192.0 * s, 272.0],
+                ],
+                &[[192.0 * s, 192.0], [352.0 * s, 192.0], [192.0 * s, 256.0]],
+            )
+            .unwrap();
+        }
+        let path = leak(&open, &plugs, [-100.0, -650.0, 300.0], &rooms).expect("a way in");
+        assert!(
+            path.iter()
+                .any(|p| (0.0..32.0).contains(&p[0]) && p[2] > 192.0)
+        );
     }
 }

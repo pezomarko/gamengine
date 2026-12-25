@@ -590,6 +590,7 @@ mod tests {
             "vocab",
             "smithy",
             "cloister",
+            "church",
         ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);
