@@ -23,8 +23,16 @@ shot 49-dungeon-door
 step through it
 key E
 expect #game.zone says "Dungeon"
+
+# Who is lent here, once a character (CLIENT.md 4.10): after the place's name, a card.
+step the squad's card
+wait screen squad
+expect #squad.go on
+pointer 4 4
+wait frames 3
+shot 49-squad-card
+key Enter
 wait screen game
-sleep 2
 
 step back to the stairs
 # (It arrives a few steps in, with its back to them.)
