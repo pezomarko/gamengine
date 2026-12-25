@@ -613,7 +613,7 @@ that is not marked "by design, because".
      900 at 20 Hz). Before 1: every case wrong (the own body 42 of 42, another body's 546 of
      546, the hit's cases 546 of 1,092 on a known body and on a stranger, 1,092 of 1,092 on
      the own body); before 2: the 144 frames a second third (14 of 42, 182 of 546, 364 of each
-     1,092); now none (`/home/jrakic/.cache/gamengine/logs/AP6a/F5-*.summary.txt`).
+     1,092); now none (the package's log).
   Rejected: no fade into a swing (a swing entered from a run or a dash, its wind-up's samples
   lost, would jump a body's pose in one frame); a fade that starts a frame on (a frame's worth
   of an ease that starts flat is still 19 % at 144); the sound a frame later (the tick is the
