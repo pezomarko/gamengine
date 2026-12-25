@@ -628,6 +628,12 @@ impl Avatars {
         characters: &Characters,
         defs: &[(bool, Vec3)],
     ) -> Option<Vec<Vec3>> {
+        // (In the first person the own body's points lie on its view model, FEEL.md 6.)
+        if key == OWN
+            && let Some(points) = self.eye_points(defs)
+        {
+            return Some(points);
+        }
         let (frame, slot, pose, world, sheathed) = self.tracks.get(&key)?.posed?;
         let info = characters.info(slot).filter(|_| frame == self.frame)?;
         let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
