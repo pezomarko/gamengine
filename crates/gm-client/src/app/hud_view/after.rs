@@ -55,8 +55,20 @@ pub(super) fn now<'p>(o: &Online, pack: &'p ContentPack) -> Option<On<'p>> {
     Some(on(&pack.after, &journey.passed, &o.hud.shown, &o.zone_name))
 }
 
-/// The step's place in this map: the goal of its own key, else the way to its zone.
+/// The step's place in this map: the goal of its own key, else the way to its zone. The smith's
+/// is the forge that stands by him: he sells and moves Essences, and the forging is done there.
 pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Option<GoalFacts> {
+    if row.key == "smith" && row.zone == here {
+        let far = |at: &Vec3| (*at - me).length();
+        let near = marks.forges.iter().copied();
+        if let Some(at) = near.min_by(|a, b| far(a).total_cmp(&far(b))) {
+            return Some(GoalFacts {
+                at,
+                name: find("place", "forge", "name")?.to_string(),
+                dist: far(&at),
+            });
+        }
+    }
     let way = format!("to:{}", row.zone);
     let own = marks.goals.iter().find(|g| g.key == row.key);
     let there = marks
@@ -126,8 +138,8 @@ pub(super) fn tracker(
 }
 
 impl App {
-    /// What of the way on the character has been shown by now: the smith is by opening his
-    /// window, a place by standing in it. The first time it stands in one that has more to
+    /// What of the way on the character has been shown by now: the smith's is by opening his
+    /// forge, a place by standing in it. The first time it stands in one that has more to
     /// say than its name (the Arena: who fights whom, that there is no round and no prize, how
     /// one leaves), that is told in a banner.
     pub(in crate::app) fn way_on(&mut self) {
@@ -138,7 +150,7 @@ impl App {
             return;
         };
         let (who, taught) = (self.opts.name.as_str(), &mut self.settings.taught);
-        let smith = self.screens.smithy.is_some() || self.screens.forge.is_some();
+        let forge = self.screens.forge.is_some();
         for row in &pack.after {
             if o.hud.shown.contains(&row.key) || word(&row.key, "step").is_none() {
                 continue;
@@ -146,7 +158,7 @@ impl App {
             let mark = mark(&row.key);
             let stands = row.key == o.zone_name && row.zone == o.zone_name;
             if !taught.had(who, &mark) {
-                if !(stands || (row.key == "smith" && smith)) {
+                if !(stands || (row.key == "smith" && forge)) {
                     continue;
                 }
                 taught.learn(who, &mark);
@@ -159,7 +171,7 @@ impl App {
                         next: word(&row.key, "leave").unwrap_or_default().to_string(),
                         ..crate::notice::Banner::default()
                     };
-                    self.screens.notices.unlock(&mark, banner);
+                    self.screens.notices.arrive_told(&o.zone_name, banner);
                 }
             }
             o.hud.shown.push(row.key.clone());
@@ -230,6 +242,13 @@ mod tests {
             assert_eq!((goal.name.as_str(), goal.dist), (name, 320.0));
             assert_eq!(goal_none(row), None, "a map without one shows none");
         }
+        // Where the map has a forge the smith's step leads to that: he sells, it forges.
+        let marks = HudMarks {
+            forges: vec![Vec3::new(900.0, 0.0, 0.0), Vec3::new(0.0, 400.0, 0.0)],
+            ..marks
+        };
+        let forge = goal(&rows[0], "town", Vec3::ZERO, &marks).expect("a forge");
+        assert_eq!((forge.name.as_str(), forge.dist), ("Forge", 400.0));
         assert!(
             ["here", "first", "rules", "leave"]
                 .iter()

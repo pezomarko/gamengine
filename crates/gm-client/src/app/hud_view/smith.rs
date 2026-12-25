@@ -352,6 +352,6 @@ mod tests {
         }
         // Nothing to make one of: what he is there for.
         let (line, lacks) = said(&Offer::default(), boss, Some(20));
-        assert!(line.is_some_and(|l| l.contains("forges")) && lacks.is_none());
+        assert!(line.is_some_and(|l| l.contains("parts you find")) && lacks.is_none());
     }
 }

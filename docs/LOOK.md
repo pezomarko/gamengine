@@ -1716,16 +1716,17 @@ there was: no clip, no effect recipe and no sound is new.
 |---|---|
 | 0 to 0.22 | out of the dark: the card is gone, the eye has changed its place behind it, two bars come in (a tenth of the frame each) |
 | 0.1 | he turns to the altar and kneels: the sitting down of SKILLS.md 2; a squad kneels with him |
-| 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 sparks go over from it to his hands |
-| 1.1 | the Signature by its name in the title's face, 60 px, alone on the lower third; a flash in his hands and a ring on the floor; the chime |
+| 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 points of light, each on a thread in that colour, go over from it to his hands |
+| 1.1 | the Signature by its name in the title's face, half as large again as a card's headline (90 px), alone, three quarters down; a flash in his hands and a disc on the floor; the chime |
 | 2.5 | he gets up |
 | 2.78 to 3 | into the dark, and back to the own eye with the HUD, the banner and the cell lit |
 
 **The eye** is the first of eight places round the two that sees the man's head and the altar's top
-past every wall with nobody of the squad before them: 58 degrees off straight behind him, 158
+past every wall with nobody of the squad before them: 58 degrees off straight behind him, 136
 units out and 62 over the floor, drawn in to three quarters of that, the lens closing from 1.15 to
 1.3. Where a place is too narrow for all eight the act is seen from his own eyes. First Person is
-seen from outside for it: one sees the man one has bound. **The altar** is the prop nearest to
+seen from outside for it: one sees the man one has bound. No ring lies at anybody's feet: the
+rings are the HUD's. **The altar** is the prop nearest to
 `gm_altar` whose model's name begins with `altar`; its fires are the `gm_flame`s within five
 metres, and where the map has none (the dungeon's altar) the two candles on the cloth.
 

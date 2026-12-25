@@ -187,6 +187,7 @@ pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
     pub shrines: Vec<Vec3>,
+    pub forges: Vec<Vec3>,
 }
 
 impl HudMarks {
@@ -195,6 +196,7 @@ impl HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
+            forges: bsp.points("gm_forge"),
         }
     }
 }

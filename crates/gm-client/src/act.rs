@@ -20,6 +20,8 @@ use crate::ui::{Canvas, Ink, LAYER_PLATES, Rect, Style, Ui};
 pub(crate) const LASTS: f32 = 3.0;
 /// The Signature is named from here on: the light has risen by then.
 const NAMED: f32 = 1.1;
+/// The name is this much larger than a card's headline.
+const LARGE: f32 = 1.5;
 /// The dark the act comes out of and goes into: the eye's place changes behind it.
 const VEIL: f32 = 0.22;
 /// He goes down on his knees within the first of these, and gets up from the second on, so
@@ -307,8 +309,9 @@ pub(crate) fn draw<C: Canvas>(ui: &mut Ui<'_, C>, t: f32, name: &str) {
     // The name stands on the world: a shade behind it that has no edge, so that it is read
     // over the altar's light as over a dark wall.
     let come = ease((t - NAMED) / 0.3);
-    let (wide, line) = (ui.measure(Style::Display, name), ui.line_of(Style::Display));
-    let (x, y) = (((w - wide) * 0.5).round(), (h * 0.75).round());
+    let wide = ui.measure(Style::Display, name) * LARGE;
+    let line = ui.line_of(Style::Display) * LARGE;
+    let (x, y) = (((w - wide) * 0.5).round(), (h * 0.73).round());
     let shade = Rect::new(x - 40.0 * s, y - 10.0 * s, wide + 80.0 * s, line + 16.0 * s);
     let steps = 12;
     for k in 0..steps {
@@ -322,7 +325,7 @@ pub(crate) fn draw<C: Canvas>(ui: &mut Ui<'_, C>, t: f32, name: &str) {
         );
     }
     let ink = if come < 0.5 { Ink::Bone } else { Ink::Gold };
-    ui.text(Style::Display, ink, x, y, name);
+    ui.text_by(LARGE, (Style::Display, ink), (x, y), name);
 }
 
 #[cfg(test)]

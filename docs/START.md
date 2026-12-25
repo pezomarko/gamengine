@@ -399,14 +399,14 @@ After it the map points at what the world offers next: the smith, the arena, hir
 
 **The way goes on by one step at a time (2026-12-25, RITE-2; B-38).** The tracker's paper said
 "The Arena is open. The smith and the Tavern have more now." and pointed nowhere. Now it goes on
-as it did for the stages, one thing with its mark in the world and its metres: the smith, and once
-his window was opened the Arena, and once one stood in it that the rest is one's own and on the
+as it did for the stages, one thing with its mark in the world and its metres: the smith's forge,
+and once it was opened the Arena, and once one stood in it that the rest is one's own and on the
 map. No eighth stage: the rows are `[[after]]` of `journey.toml`, in their order, those that have
 a sentence for the tracker (`stage.after.<key>_step`); nothing is passed or paid. What a character
-has been shown is kept by its client, beside the lessons it had. Under the step to the smith
-stands **what he would make of the parts one carries and what he asks for it**, which the client
-asks of the hub (the forge's own question): "A new Sword of your Iron and Ash costs 5 silver. You
-have 5 silver." Where the purse does not reach, in red, what is lacking and who leaves coin. The
+has been shown is kept by its client, beside the lessons it had. Under the step to the forge
+stands **what can be made of the parts one carries and what it costs**, which the client
+asks of the hub (the forge's own question): "A new Sword of your Iron and Ash costs 5 silver
+there. You have 5 silver." Where the purse does not reach, in red, what is lacking and who leaves coin. The
 numbers behind it, for the owner's prices (section 14): a first journey leaves 5 silver; the
 Warden's three parts cost 10 to forge, his iron and ash without the basalt 5; the Signature stays
 in the old weapon until the Essence is moved, 20; what pays again is the Warden alone, 2 a kill.
