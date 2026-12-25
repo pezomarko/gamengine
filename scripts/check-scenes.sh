@@ -14,8 +14,8 @@
 # eyes on an open floor), it ended `Done`; with `--leave 1.0` it ended `AllLeft`, and the
 # frame after he left has neither bars nor the scene's eye.
 # Where a row is filmed: one about a post at the map's altar (town and dungeon); one about a
-# fixture at the map's first fixture of a kind that names it, when the maps have fixtures,
-# and until then in the middle of a room (`area:KEY`), which is a stand-in and says so.
+# fixture at the map's fixtures whose keys begin with the row's (`chest` at `chest_gate`,
+# `chest_hall`, `chest_antechamber`; `chest_warden` at its own).
 # Also, when this build's gm-tools has it: `gm-tools scenes check --maps assets/maps/built`
 # (the marks against the real walls: the core's).
 #
@@ -70,12 +70,25 @@ packed="$("$BIN/gm-tools" scene-pack --content "$content" --out "$tmp/rows.pack"
 keys="$(echo "$packed" | sed -n 's/^scene-pack: [0-9]* rows (\(.*\)), [0-9]* bytes.*/\1/p' | tr -d ',')"
 [[ -n "$keys" ]] || { echo "FAIL: the scene table has no rows ($packed)"; exit 1; }
 about() { awk -v key="\"$1\"" '$1=="key" && $3==key {f=1} f && $1=="about" {gsub(/"/,"",$3); print $3; exit}' "$content/scenes.toml"; }
-fixtures_in() { python3 - "$1" <<'EOF'
+
+# The map's fixtures a row is filmed at: the one of the row's own key (`chest_warden`), else
+# every one whose key begins with the row's (`chest` at `chest_gate`, `chest_hall`, ...) and
+# is no row's own. (Which kind of fixture starts which scene is the fixtures' table's; until
+# the client reads that, the keys' names say it.)
+fixtures_for() { # ROW MAP
+  python3 - "$1" "assets/maps/built/$2.bsp" $keys <<'EOF'
 import re, sys
-data = open(sys.argv[1], "rb").read()
+row, bsp, rows = sys.argv[1], sys.argv[2], sys.argv[3:]
+base = row[:-6] if row.endswith("_again") else row
+data = open(bsp, "rb").read()
 start = data.rfind(b"{", 0, data.find(b"worldspawn"))
 text = data[start:data.find(b"\0", start)].decode("latin1")
-print(sum(1 for e in re.findall(r"\{([^{}]*)\}", text) if '"gm_fixture"' in e))
+keys = []
+for e in re.findall(r"\{([^{}]*)\}", text):
+    kv = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', e))
+    if kv.get("classname") == "gm_fixture" and kv.get("key"): keys.append(kv["key"])
+own = [k for k in keys if k == base]
+print(" ".join(own or [k for k in keys if k.startswith(base + "_") and k not in rows]))
 EOF
 }
 
@@ -85,37 +98,45 @@ film() { # LABEL WANT_END -- scene.sh arguments
   out="$(bench "$@" --out "$tmp/films" 2>&1)"; local rc=$?
   line="$(echo "$out" | /usr/bin/grep -a '^scene: ' | tail -1)"
   if [[ $rc -ne 0 || -z "$line" ]]; then echo "$out" | tail -6; fail "$label: no film"; return; fi
-  local staged of
+  local staged of players
   staged="$(echo "$line" | sed -n 's/.*: staged \([0-9]*\) of \([0-9]*\) .*/\1/p')"
   of="$(echo "$line" | sed -n 's/.*: staged \([0-9]*\) of \([0-9]*\) .*/\2/p')"
-  [[ -n "$staged" && "$staged" == "$of" ]] || { fail "$label: $staged of $of bodies stand on a place ($line)"; return; }
+  players="$(echo "$line" | sed -n 's/.*(players \([0-9]*\) of \([0-9]*\)).*/\1 \2/p')"
+  # Every player has a mark. A companion without a place keeps its own (the zone's rule):
+  # how many did is said, and is the marks' business with this room's walls.
+  [[ -n "$players" && "${players% *}" == "${players#* }" ]] || { fail "$label: a player has no mark ($line)"; return; }
+  [[ "$staged" == "$of" ]] || echo "NOTE: $label: $((of - staged)) of $of keep their own places (no mark of this set can be stood on for them here)"
   [[ "$line" != *"own eyes"* ]] || { fail "$label: a shot found no stand ($line)"; return; }
   [[ "$line" == *"ended $want at "* ]] || { fail "$label: did not end $want ($line)"; return; }
   ok "$label: ${line#scene: }"
 }
 
+words="The Hall's key|2 silver"
 for key in $keys; do
   [[ -z "$ONLY" || " $ONLY " == *" $key "* ]] || continue
+  anchors=()
   case "$(about "$key")" in
     post) anchors=("town altar" "dungeon altar") ;;
     fixture)
-      if [[ "$(fixtures_in assets/maps/built/dungeon.bsp)" -gt 0 ]]; then
-        echo "NOTE: $key: the dungeon has fixtures; the bench does not anchor at one yet: filmed in the middle of two rooms"
-      fi
-      anchors=("dungeon area:hall:90" "dungeon area:warden:90" "town area:square:90") ;;
+      for map in dungeon town; do
+        for fixture in $(fixtures_for "$key" "$map"); do anchors+=("$map fixture:$fixture"); done
+      done
+      [[ ${#anchors[@]} -gt 0 ]] || { fail "$key: no map has a fixture for it"; continue; }
+      # A row played from the second time on is the first's picture, shorter: one anchor.
+      [[ "$key" != *_again ]] || anchors=("${anchors[0]}") ;;
     *) echo "NOTE: $key is about a $(about "$key"): not filmed by this gate"; continue ;;
   esac
   for anchor in "${anchors[@]}"; do
     read -r map at <<<"$anchor"
     for cast in 1 2 5; do
       for squads in 0 3; do
-        film "$key in the $map at $at, $cast with $squads each" Done -- "$key" --map "$map" --at "$at" --cast "$cast" --squads "$squads"
+        film "$key in the $map at $at, $cast with $squads each" Done -- "$key" --map "$map" --at "$at" --cast "$cast" --squads "$squads" --words "$words"
       done
     done
   done
   # He leaves after a second: the scene ends for want of a watcher, and his picture is his own.
   read -r map at <<<"${anchors[0]}"
-  film "$key in the $map, the watcher leaves" AllLeft -- "$key" --map "$map" --at "$at" --cast 1 --leave 1.0
+  film "$key in the $map, the watcher leaves" AllLeft -- "$key" --map "$map" --at "$at" --cast 1 --leave 1.0 --words "$words"
   dir="$tmp/films/$key-$map-c1s0-leave"
   if [[ -s "$dir/times.tsv" ]]; then
     python3 - "$dir" <<'EOF' && ok "$key: the frame after he left has no bars, and the frame before has them" || fail "$key: the bars did not go when he left"
@@ -129,7 +150,7 @@ def bars(name):
     bot = im.crop((0, int(h * 0.92), w, h)).resize((1, 1)).getpixel((0, 0))
     return top < 4 and bot < 4
 # He leaves a second after the call, a quarter of a second before the staging: the frames
-# from 0.75 s on are his own; the last before it is in the scene (the dark is lifting).
+# from 0.75 s on are his own; the last before it is in the scene (the dark has lifted).
 before = [n for n, t, dark in rows if 0.3 <= float(t) < 0.74]
 after = [n for n, t, dark in rows if float(t) >= 0.76]
 sys.exit(0 if before and after and all(bars(n) for n in before) and not any(bars(n) for n in after) else 1)

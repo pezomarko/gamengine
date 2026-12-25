@@ -444,9 +444,9 @@ fn a_sentence_is_filled_with_the_starter_s_words_or_is_them() {
     // A word nobody handed the scene, and a key the table does not have, say nothing.
     assert_eq!(sentence("{2}", &words), "");
     assert_eq!(sentence("scene.nowhere.name", &words), "");
-    // One the table has is the table's.
-    let said = gm_words::w(gm_words::W::SaidNotNowText);
-    assert_eq!(sentence("said.not_now.text", &words), said);
+    // One of a family of the table (WORDS.md: what content names by key) is the table's.
+    let fire = gm_words::find("element", "fire", "name").expect("the element's name");
+    assert_eq!(sentence("element.fire.name", &words), fire);
 }
 
 #[test]

@@ -250,13 +250,17 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
         _ => ("Done", row.lasts),
     };
     let set_name = &row.set_at(marks).name;
+    let on_mark = |m: &&Member| m.seat.part != Part::Companion && m.seat.mark != NO_MARK;
+    let players_staged = reel.members.iter().filter(on_mark).count();
     println!(
-        "scene: {} cast {}+{}: staged {} of {} on the {} marks, {}, cues {}, ended {} at {:.2}, {} frames",
+        "scene: {} cast {}+{}: staged {} of {} (players {} of {}) on the {} marks, {}, cues {}, ended {} at {:.2}, {} frames",
         row.key,
         ask.cast.min(5),
         squads,
         staged,
         reel.members.len(),
+        players_staged,
+        ask.cast.min(5),
         if set_name.is_empty() {
             "row's"
         } else {

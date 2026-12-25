@@ -94,9 +94,10 @@ pub(crate) struct Playing {
 
 /// The sentence of a `words` beat, with what the starter handed the scene in `{0}`, `{1}`,
 /// `{2}`: the beat's own words where they begin with a place to fill (`{0}`: the name is
-/// the sentence), else the words table's by their key (`scene.rite.name` is the family
-/// `scene`, the key `rite`, the field `name`). A key the table does not have, and a place
-/// nobody filled, say nothing.
+/// the sentence), else the words table's by their key, for a key of one of the table's
+/// families (`gm_words::find`: `stage.yard.name` is the family `stage`, the key `yard`,
+/// the field `name`). A key the table does not have, and a place nobody filled, say
+/// nothing.
 pub(crate) fn sentence(key: &str, words: &[String]) -> String {
     let template = if key.starts_with('{') {
         key
