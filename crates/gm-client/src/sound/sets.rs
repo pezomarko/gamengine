@@ -123,6 +123,9 @@ pub struct Book {
     kit: Vec<u16>,
     /// The own kit's guard (its parry's slot).
     guard: Option<u8>,
+    /// The pack's one parry, by its id (`parry`): found once, not at every body's sample
+    /// (review RA3, N2: two thirds of what a frame of sixteen casters cost the scene).
+    parry: Option<u16>,
     /// The set of each status (`status/<name>`), by `Status::ALL`'s order.
     statuses: [Option<u16>; STATUSES],
 }
@@ -238,6 +241,11 @@ impl Book {
                     }
                 })
                 .collect();
+            let mut parries = book.pack.iter().enumerate().filter(|(_, k)| k.parry);
+            book.parry = match (parries.next(), parries.next()) {
+                (Some((i, _)), None) => Some(i as u16 + 1),
+                _ => None,
+            };
         }
         book
     }
@@ -285,11 +293,7 @@ impl Book {
     /// The ability another body's `PARRY` stance is of: the pack's one parry (no `acting`
     /// goes with the stance, and only a parry's guard is drawn so), else nobody known.
     pub fn parry(&self) -> Of {
-        let mut parries = self.pack.iter().enumerate().filter(|(_, k)| k.parry);
-        match (parries.next(), parries.next()) {
-            (Some((i, _)), None) => Of::Pack(i as u16 + 1),
-            _ => Of::Unknown,
-        }
+        self.parry.map_or(Of::Unknown, Of::Pack)
     }
 
     /// The ticks after a parry opens within which its riposte's blow lands (review RA3, N1):
