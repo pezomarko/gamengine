@@ -324,6 +324,28 @@ pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Bod
         .collect()
 }
 
+/// Whose side the bodies are on and which stand in a room that is shut: what the fight that
+/// goes on by itself must know of them (MODES.md 5.7).
+pub(super) fn rpg_sides_of(o: &Online) -> crate::rpg::Sides {
+    let mut sides = crate::rpg::Sides::default();
+    let Some(c) = &o.client else {
+        return sides;
+    };
+    let rooms = &o.hud.order.shut;
+    for e in c.others_at(c.render_tick(0.0)) {
+        let SpawnInfo::Player { team, .. } = e.spawn else {
+            continue;
+        };
+        if side_of(o, e.id, team) != BodySide::Foe {
+            sides.others.push(e.id);
+        }
+        if rooms.iter().any(|room| room.edge.contains(e.pos)) {
+            sides.shut.push(e.id);
+        }
+    }
+    sides
+}
+
 /// The active slot (1-based) that is a dash with an untouchable window (MODES.md 4.4),
 /// while it is ready: what Space plays in the action mode.
 pub(crate) fn dodge_slot(
@@ -352,7 +374,8 @@ mod tests {
         assert_eq!(first_look(Mode::Fps, 90.0, -40.0), (90.0, 0.0));
         assert_eq!(first_look(Mode::Fps, 360.0, 0.0), (0.0, 0.0));
         // The orbit starts tilted, and keeps the tilt a player gave it.
-        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
+        let start = crate::rpg::PITCH_START;
+        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, start));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
     }
 

@@ -24,6 +24,8 @@ pub(crate) struct HudFacts {
     pub gun: Option<GunFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
+    /// A cast waits for its click.
+    pub waits: Option<WaitFacts>,
 }
 
 impl Default for HudFacts {
@@ -43,6 +45,7 @@ impl Default for HudFacts {
             goal: None,
             gun: None,
             commanding: false,
+            waits: None,
         }
     }
 }
@@ -258,6 +261,9 @@ pub(crate) struct FrameSeen<'a> {
     pub fingers: bool,
     /// The cell under a free pointer, as the last frame laid the bar out.
     pub hovered: Option<usize>,
+    /// The Classic style's cast that waits for a click, and the pointer.
+    pub waits: Option<crate::rpg::Act>,
+    pub pointer: (f32, f32),
 }
 
 /// A companion as the scene found it this frame.
@@ -405,6 +411,10 @@ impl HudFacts {
             goal,
             gun: gun_facts(c, seen.scoped),
             commanding: c.mover.commanding(c.tick),
+            waits: seen.waits.and_then(|act| {
+                let pointer = (!seen.fingers).then_some(seen.pointer);
+                WaitFacts::of(c, &cells, act, pointer)
+            }),
             cells,
         }
     }
