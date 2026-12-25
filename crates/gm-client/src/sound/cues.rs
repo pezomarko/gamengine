@@ -583,6 +583,9 @@ pub struct Scene {
     slots: HashMap<(u32, u32), Of>,
     /// The bodies' samples not read as carried records (`Seen::carried_back`), all told.
     pub carried: u32,
+    /// The cues the frame's cap cut (`take_within`), all told, and the last frame's.
+    pub capped: u32,
+    pub cut: Vec<Heard>,
     /// The predicted tick the own parry last opened: a hit of the own hand within its
     /// riposte is the riposte's (review RA3, N1).
     own_parry_at: Option<u32>,
@@ -687,6 +690,8 @@ impl Scene {
             made: HashMap::new(),
             slots: HashMap::new(),
             carried: 0,
+            capped: 0,
+            cut: Vec::new(),
             own_parry_at: None,
             heard: Vec::new(),
             kept: Vec::new(),
@@ -2058,10 +2063,19 @@ impl Scene {
         }
     }
 
-    /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
-    /// sort would cost the browser build kilobytes for eight picks). A set's line that says
-    /// how many of it at most (`most`) keeps that many of it, the nearest, with their layers.
+    /// The frame's cues, a whole frame's worth (`take_within`).
+    #[cfg(test)]
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
+        self.take_within(listener, CUES_PER_FRAME)
+    }
+
+    /// The frame's cues, no more than `room` (`CUES_PER_FRAME` less the screen's sounds that
+    /// started this frame: review T5, a screen's click made a ninth): the nearest, by
+    /// selection (a sort would cost the browser build kilobytes for eight picks). A set's
+    /// line that says how many of it at most (`most`) keeps that many of it, the nearest, with
+    /// their layers. The ones the cap cut are kept for the trace (`cut`) and counted
+    /// (`capped`).
+    pub fn take_within(&mut self, listener: Vec3, room: usize) -> Vec<Heard> {
         self.let_go_words();
         // Another body's casts left before they could be let go (`body_sample`): cut, unless a
         // bolt or an area of theirs, of that ability, came since the cast began.
@@ -2143,7 +2157,7 @@ impl Scene {
             }
         }
         let (mut n, mut cues) = (0, 0);
-        while cues < CUES_PER_FRAME && n < units.len() {
+        while cues < room && n < units.len() {
             let mut nearest = n;
             for i in n + 1..units.len() {
                 if d(&units[i].0) < d(&units[nearest].0) {
@@ -2154,14 +2168,23 @@ impl Scene {
             cues += 1 + units[n].1.is_some() as usize;
             n += 1;
         }
-        units.truncate(n);
+        // What the cap cuts (review T5: counted nowhere): the farther units, and a layer the
+        // last place left no room for.
+        self.cut.clear();
+        for (line, layer) in units.drain(n..) {
+            self.cut.push(line);
+            self.cut.extend(layer);
+        }
         let mut taken = Vec::with_capacity(CUES_PER_FRAME);
         for (line, layer) in units {
             taken.push(line);
-            if let Some(layer) = layer.filter(|_| taken.len() < CUES_PER_FRAME) {
-                taken.push(layer);
+            match layer {
+                Some(layer) if taken.len() < room => taken.push(layer),
+                Some(layer) => self.cut.push(layer),
+                None => {}
             }
         }
+        self.capped += self.cut.len() as u32;
         // The voices asked for that start are kept for their stops; a stop of one that does
         // not start stops nothing.
         let starts = |v: u32| taken.iter().any(|h| h.voice == v);

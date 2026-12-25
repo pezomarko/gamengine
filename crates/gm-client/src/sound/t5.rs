@@ -365,3 +365,65 @@ fn t5_area_an_area_is_heard_on_the_frame_its_ring_is_drawn() {
     assert_eq!(drawn, Some(120), "drawn as it comes");
     assert_eq!(heard, drawn, "heard on the frame it is drawn");
 }
+
+/// T5's CAP (the architect's answer 6): the cues the cap of eight cuts are counted in the
+/// trace and the report, and a screen's click takes a place in the frame's eight, not a
+/// ninth. Ten bodies die in one frame while a screen's button is clicked: the click and the
+/// seven nearest deaths start, three deaths are cut, each a `cut` line of the trace.
+#[test]
+fn t5_cap_the_cut_is_counted_and_a_click_is_no_ninth() {
+    use std::collections::{BTreeMap, VecDeque};
+
+    use gm_net::client::Track;
+
+    use super::{Listener, Sound};
+
+    let dir = std::env::temp_dir().join(format!("gm-t5-cap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (wav, trace) = (dir.join("cap.wav"), dir.join("cap.tsv"));
+    let mut sound = Sound::new(70, true, Some(wav));
+    sound.trace_into(&trace).unwrap();
+    sound.set_rate(TickRate::COMBAT.dt());
+    let mut tracks: BTreeMap<u32, Track> = BTreeMap::new();
+    for i in 0..10u32 {
+        let at = Vec3::new(100.0 + 30.0 * i as f32, 0.0, 24.0);
+        let mut samples = VecDeque::new();
+        samples.push_back((1, record(10 + i, at, anim::IDLE)));
+        samples.push_back((2, record(10 + i, at, anim::DEAD)));
+        tracks.insert(
+            10 + i,
+            Track {
+                samples,
+                seen: 2,
+                removed_at: None,
+            },
+        );
+    }
+    let listener = Listener {
+        pos: Vec3::new(0.0, 0.0, 46.0),
+        yaw: 0.0,
+    };
+    let world = |_: Vec3, _: Vec3| false;
+    sound.frame_begins(0, 0.0);
+    sound.feed(&tracks, (1, 1), &world);
+    sound.end_frame(1.0 / 60.0, listener);
+    sound.frame_begins(1, 1.0 / 60.0);
+    sound.play(Cue::Click);
+    sound.feed(&tracks, (2, 2), &world);
+    sound.end_frame(1.0 / 60.0, listener);
+    let report = sound.report();
+    sound.finish().unwrap();
+    let text = std::fs::read_to_string(&trace).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let rules: Vec<&str> = text
+        .lines()
+        .skip(1)
+        .map(|l| l.split('\t').nth(4).unwrap())
+        .collect();
+    let count = |r: &str| rules.iter().filter(|x| **x == r).count();
+    println!("CAP: {rules:?}; {report}");
+    assert_eq!(count("screen"), 1, "the click");
+    assert_eq!(count("stance"), 7, "the seven nearest deaths");
+    assert_eq!(count("cut"), 3, "three cut, each in the trace");
+    assert!(report.contains(" capped=3"), "{report}");
+}

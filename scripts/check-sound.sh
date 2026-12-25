@@ -140,6 +140,8 @@ else
   # (Not `b_release`: a dash's `release` is one too. Review RA3's edge of M3.)
   check_min "$(f "$fight" let_go)" 1 "bolts and areas heard let go in the fight"
   check_max "$(f "$fight" dropped)" 0 "cues dropped in the fight"
+  # Counted, not bounded (SOUND.md 3; review T5): what the frame's cap of 8 cut.
+  check_min "$(f "$fight" capped)" 0 "cues the frame's cap of 8 cut in the fight (counted)"
   check_max "$(f "$fight" block_us_mean)" "$(budget sound max_block_us)" "microseconds per 512-frame block in the fight"
   check_max "$(below "$tmp/fight.wav" 0 "$SECS")" "$(budget sound max_steps_db)" "dB under full scale of the loudest window of the fight"
   # The trace rendered again is the dump, to the bit (CLIENT.md 9.1, FEEL.md 8; review RA1, R4).

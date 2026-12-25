@@ -243,6 +243,9 @@ pub struct Sound {
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
+    /// The screen's sounds started since the last frame's end (`play`): the frame's cap
+    /// holds them too.
+    screen_started: usize,
     volume: u8,
     muted: bool,
     air: [Option<Cue>; 2],
@@ -307,6 +310,7 @@ impl Sound {
             let_go: 0,
             dropped: 0,
             started: 0,
+            screen_started: 0,
             volume,
             muted,
             air: [None, None],
@@ -505,7 +509,15 @@ impl Sound {
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {
         self.scene.advance(frame_dt);
-        let heard = self.scene.take(listener.pos);
+        // The cap of a frame holds the screen's sounds that started in it too (review T5: a
+        // click made a ninth).
+        let room = cues::CUES_PER_FRAME.saturating_sub(self.screen_started);
+        self.screen_started = 0;
+        let heard = self.scene.take_within(listener.pos, room);
+        #[cfg(not(target_arch = "wasm32"))]
+        for h in std::mem::take(&mut self.scene.cut) {
+            self.traced_cut(&h);
+        }
         for h in heard {
             self.start(listener, h);
         }
@@ -537,6 +549,7 @@ impl Sound {
 
     /// A cue at the listener (a click, a line arriving, a chime).
     pub fn play(&mut self, cue: Cue) {
+        self.screen_started += 1;
         let here = Listener {
             pos: Vec3::ZERO,
             yaw: 0.0,
@@ -667,8 +680,8 @@ impl Sound {
         #[cfg(not(target_arch = "wasm32"))]
         line.push_str(&format!(" let_go={}", self.let_go));
         line.push_str(&format!(
-            " saw_bodies={} saw_bolts={} saw_areas={} carried={}",
-            self.saw[0], self.saw[1], self.saw[2], self.scene.carried
+            " saw_bodies={} saw_bolts={} saw_areas={} carried={} capped={}",
+            self.saw[0], self.saw[1], self.saw[2], self.scene.carried, self.scene.capped
         ));
         if let Some((mean, max)) = self.block_us() {
             line.push_str(&format!(" block_us_mean={mean:.1} block_us_max={max}"));
@@ -758,6 +771,38 @@ impl Sound {
             self.frame.1,
             heard.rule.name(),
             heard.cue.patch().name,
+            heard.rule.whose(),
+            heard.key,
+        );
+    }
+
+    /// A cue the frame's cap cut, in the trace (review T5: counted nowhere): `cut`, its
+    /// patch and pitch, whose it was and where, no gains (it was not started).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_cut(&mut self, heard: &Heard) {
+        use std::io::Write;
+        let Some(out) = &mut self.trace else { return };
+        let (sample, wav) = match &self.out {
+            Out::Dump(d) => {
+                let s = d.meter.frames.load(Ordering::Relaxed);
+                (
+                    s.to_string(),
+                    format!("{:.6}", s as f64 / synth::RATE as f64),
+                )
+            }
+            _ => ("-".to_string(), "-".to_string()),
+        };
+        let at = heard.at.map_or_else(
+            || "-\t-\t-".to_string(),
+            |p| format!("{:.1}\t{:.1}\t{:.1}", p.x, p.y, p.z),
+        );
+        let _ = writeln!(
+            out,
+            "{}\t{:.4}\t{sample}\t{wav}\tcut\t{}\t{}\t-\t-\t{}\t{}\t{at}\t-",
+            self.frame.0,
+            self.frame.1,
+            heard.cue.patch().name,
+            heard.pitch,
             heard.rule.whose(),
             heard.key,
         );
@@ -1062,6 +1107,8 @@ mod tests {
             }
             let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
             match f[4] {
+                // (A cue the cap cut was not started.)
+                "cut" => continue,
                 "quiet" => {
                     q.send(Command::Quiet);
                     continue;
@@ -1169,6 +1216,10 @@ mod tests {
             if sample > at {
                 m.render(&q, &mut out[2 * at..2 * sample]);
                 at = sample;
+            }
+            // (A cue the cap cut was not started.)
+            if f[4] == "cut" {
+                continue;
             }
             if f[4] == "quiet" {
                 q.send(Command::Quiet);

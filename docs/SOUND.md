@@ -448,7 +448,11 @@ up to a band's interval apart from its strike.
   bodies landing at once is a few thuds, not twenty); a set's line with `most` first keeps
   that many of it, the nearest, and a layer is a cue of its own, beside its line, chosen
   with its line and never heard without it (a line that takes the eighth place keeps it
-  without its layer; since 2026-12-24, review RA1's M1).
+  without its layer; since 2026-12-24, review RA1's M1). A screen's sound started in the
+  frame takes one of the eight (it made a ninth); what the cap cuts is counted, the report's
+  `capped=` and a `cut` line of the trace each (since 2026-12-25, review T5: the cap was
+  reached in 89 frames of the tester's fight, 79 of them over 100 ms long, and counted
+  nowhere).
 - **The air**: a loop per map, started at the zone's welcome and faded over a second at a
   change: `wind` outdoors (the arena, the test room), `murmur` and `wind` together in the
   town, `drone` in the dungeon. Which, the map says by its name until a map says it
