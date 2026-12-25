@@ -59,7 +59,7 @@ from it; the zone reads it from the same build for the rules of sections 3 and 5
 | Root | Counter-Strike 1.6 | MapleStory 2, Blade & Soul | Ether Saga, Tales of Pirates |
 | Camera (at a wall: 14) | first person, the view model (LOOK.md 6.4) | over the shoulder, as today (110 u back) | orbit, far and high (240 u back, 90 up); right drag turns it, wheel zooms |
 | The body faces | the view | where it goes; the camera at a swing | where it goes, or its target |
-| Aim | the eye ray, through the cone of 3.4 | the camera ray re-aimed from the eyes (today's), plus the magnet of 4.2 | the zone's, at the target (5.3) |
+| Aim | the eye ray, through the cone of 3.4; tested from the eye (15) | the camera ray re-aimed from the eyes (today's), plus the magnet of 4.2 | the zone's, at the target (5.3) |
 | Movement | WASD, crouch, jump; walk is quiet | WASD, crouch, dodge | WASD about the camera, or a click on the ground; crouch |
 | Attack | hold or tap the mouse; reload | combos and cancels on the hotbar | a target, then actions that wait for range |
 | HUD | crosshair that opens, ammo, health | hotbar with cooldowns, combo counter | target frame, hotbar, the ground marker |
@@ -121,10 +121,12 @@ pulls the mouse against the pattern lands the spray; the pattern is in the conte
 can be learned from the file as it was learned from the game. A recoil is not spread: it
 is deterministic and shared, and it is what makes the gun a skill.
 
-The bolt leaves the muzzle (the projectile's `spawn`, beside and below the eye) **toward
-the point the eye ray meets** (the world or a body, within 16,384 u; `Zone::eye_ray_point`),
-not parallel to the look: what is under the crosshair is what is hit, at any distance.
-A bolt aimed at a target (5.3) is led to it from the muzzle as before.
+**The bolt flies from the eye, along the look** (since 2026-12-25, section 15): what is
+under the sight, with nothing between the eye and it, is what is hit, however near something
+stands beside the line. It is seen to leave the weapon. (From 2026-10-07 until then it left
+the muzzle, the projectile's `spawn`, for the point the eye's ray meets, `Zone::eye_ray_point`:
+right at that point and beside the line all the way to it. The other two styles' shots are
+let go so still.) A bolt aimed at a target (5.3) is led to it from the weapon as before.
 
 ### 3.4 The cone
 
@@ -197,7 +199,8 @@ turns a gunman into a bladesman mid-fight (1, 8).
 
 The own body's snapshot carries `magazine: u8, reserve: u16, reloading: bool` (the stranger
 sees the stance only). The HUD: bottom right the magazine over the reserve, in the ammo
-glyph's colour when below a magazine; bottom left health and stamina; the crosshair of 3.4;
+glyph's colour when below a magazine; bottom left health and stamina; the crosshair of 3.4
+(since 2026-12-25 every weapon's that shoots: 15.3);
 no hotbar, the three weapons as a strip that lights the one in hand; the hit marker and
 the numbers of LOOK.md 13.8 as now. Sound: a shot is loud (the reach of the thunderclap),
 the reload and the empty click audible at 400 u.
@@ -1290,3 +1293,77 @@ lose, and 5's clicks need the body); widening every line of the old camera (it s
 the body); a wider hull of the map's for the sweep (32 u across: it stops 16 u from every
 wall, and invisible walls for bodies stop it too); easing the eye's place in the world (the
 picture swims behind the mouse; the boom and the post are eased, in the view's own frame).
+
+## 15. First Person: what the sight shows is what is hit (2026-12-25)
+
+A playtester who had never seen the game stood a metre and a half from a training dummy, his
+sight on the Sparring Master ten metres behind it and 85 pixels clear of the dummy's arm. Eight
+arrows, eight hits on the dummy. "In First Person this is the whole game." Each arrow was a
+white flash a third of the frame wide, his bow had a dot two pixels wide for a sight, and its
+right button, which the style's card names, did nothing.
+
+### 15.1 The shot
+
+- **An FPS kit's bolts are lines from the eye.** `Kit::from_build` turns every projectile of
+  the kit with `Projectile::along_the_sight`: its `spawn` is the eyes and its `radius` 0. Its
+  speed, its drop, its spread and its cone stay the content's. It is done in the kit because
+  everybody reads the kit: the zone that flies the bolt, the client's prediction, a mind's and
+  a bot's aim, and the replay's statistics (by the shot's own origin). Nothing is new on the
+  wire, and the zone believes nothing it did not believe: it has the eye and the look of the
+  tick as it always had.
+- **Why it was hit** (measured, a level sight, the near body's hull 48 u off): the bolt began
+  16 ahead, 4 right and 2 below the eye and came back to the line only at the far man, so at
+  the dummy it was still 3.7 u to the right; it is 2 u thick to a side; and the dummy's hull
+  was a colossus's, 18 u to a side, where its picture ends at 12.9 (its arms) and 6.5 (its
+  sack). Together the line of sight had to pass BESIDE_RIGHT u from the dummy's middle on the right side
+  and BESIDE_LEFT u on the left. Now it is the hull's own edge on both sides, and the dummy's hull is a
+  caster's (`creatures.toml`: 13 u), as wide as its arms.
+- **The point it came back to was the present's.** `eye_ray_point` looked for a body where it
+  stands now, while the bolt is flown through the world the shooter saw (PROTOCOL.md 7.4): a
+  body that had stepped into the line since then moved the point to itself, and the shot past
+  it went wide of the far target. A line from the eye asks for no point.
+- **The owner's word on it.** On 2026-10-07 (10.2) he always saw the scoped mark up and right
+  of the crosshair, and asked for the root's: the bolt then flew parallel to the look from the
+  muzzle. The root tests a shot from the eye. The mark is under the crosshair as before, and
+  now also when something stands near.
+- **What stays**: a shot takes its time (PLAN.md 4.2: no hitscan) and drops. Under a level
+  sight a bow's arrow is 6 u low at ten metres, 26 at twenty and 58 at thirty, in every style.
+- **The other two styles are as they were.** An Action shot goes where the middle of the
+  picture is, seen from the camera, and leaves the weapon, so a body near either line may take
+  it; a Classic one is led to its target by the zone and takes whom it meets.
+
+### 15.2 What is seen
+
+The own bolt is drawn from the weapon in the view (the content's `spawn`, turned with the look)
+in one straight line at one pace to the point under the sight, and on the tested line from there
+(`fx::FromHand`). **Only powder flashes**: the "muzzle flash" of every shot was the bolt's own
+head, a halo 12 u to a side, drawn 16 u before the eye. A weapon with a `firearm` keeps it (the
+musket's cloud, as it was). Any other's bolt is drawn smaller the nearer it is to the eye, under
+320 u: at 1920 by 1080 an arrow's halo is 27 pixels to a side where it was 530.
+
+### 15.3 The sight
+
+A dot of bone on a dark edge, four arms as far from it as the shot may stray (the firearm's cone,
+3.4; a bow's `spread`), 5 dots long, the whole under a sixteenth of the frame's height; for the
+knife the dot alone. Under it, for what drops, two short marks: where the shot is at twenty
+metres and at thirty. (`hud_view/sight.rs`; until now the four arms were a firearm's alone.)
+
+### 15.4 The right button
+
+With a firearm that has a scope: the scope, as before. With what shoots and is no firearm (a bow,
+a crossbow, a staff, a wand): **a closer look while it is held**, the frame half as near again in
+0.12 s and the mouse as much slower. It is the picture's alone: the shot is the same shot, and
+nothing of it is on the wire. With a pistol or the knife: nothing, as the root (no iron sights,
+section 8).
+
+### 15.5 The numbers
+
+ARENA_TABLE
+
+**Rejected.** The bolt from the muzzle with near bodies left out of its way (what is near enough
+to be left out is a number nobody can see); the muzzle's offset closing within the first metres
+(it still leaves beside the line, and a body at arm's length still takes it); the shot without
+drop, so that the dot is right at every distance, or let go as much higher (PLAN.md 4.2 decided
+that what flies drops: the marks say by how much, and the choice is the owner's); the bolt as
+thick as in the other styles, from the eye (a body 2 u beside the line would still take it);
+slimmer hulls for everybody (they are the balance's).

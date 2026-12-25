@@ -35,6 +35,9 @@ mod tracker;
 use tracker::*;
 mod fingers;
 use fingers::*;
+mod sight;
+pub(crate) use sight::SightFacts;
+use sight::hud_sight;
 
 /// What the HUD asks of its canvas beside what the toolkit's has: a disc or a part of
 /// one (a finger's stick and its round buttons), and one layer for everything. A canvas
@@ -87,7 +90,7 @@ pub(crate) struct HudView<'a> {
     pub chosen: u8,
     /// The combo counter (MODES.md 4.6): hits in the chain, and seconds since the last.
     pub combo: (u32, f32),
-    /// The scope's zoom this frame (1 without).
+    /// The frame's zoom: a scope's, or a closer look's (1 without).
     pub zoom: f32,
     /// A finger's controls (MODES.md 5.6): the buttons and which are held, and the
     /// stick's centre and knob while one holds it.
@@ -206,6 +209,9 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
+    if let Some(sight) = &facts.sight {
+        hud_sight(ui, sight, view.zoom);
+    }
     hud_touch(ui, &view.touch, facts);
     if let Some(gun) = &facts.gun {
         hud_gun(ui, gun, view.zoom, &layout);

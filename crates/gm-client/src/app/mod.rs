@@ -88,6 +88,7 @@ mod backdrop;
 mod doll;
 mod faces;
 mod facing;
+mod first_person;
 mod frame;
 mod hud_view;
 mod input;
@@ -183,7 +184,7 @@ struct View {
     /// The third person's eye (MODES.md 14), and how much of the own body it shows.
     rig: crate::camera::Rig,
     own_drawn: f32,
-    /// The scope's zoom this frame (1 without one): the field of view is divided by it
+    /// The zoom of a scope or a closer look (1 without): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,
     bench_yaw0: f32,

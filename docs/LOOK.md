@@ -541,7 +541,7 @@ paper opens the journey's map under a finger, and under the Classic style's free
 
 ### 3.6 Kept, and not the HUD's
 
-The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and magazine
+The hurt edge, the aim's dot, the combo's count, the First Person sight (MODES.md 15.3), the gun's scope and magazine
 (13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
@@ -1516,7 +1516,9 @@ offset all along. Now the streak is never longer than the bolt has flown since i
 first seen (`Effects::bolts`, by the entity's id; the own tracer from where it was let
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
-`resolve_origin`), not from a point in front of the eye.
+`resolve_origin`), not from a point in front of the eye. (In First Person the zone lets it go
+from the eye since 2026-12-25, and it is drawn from the weapon to the point under the sight:
+MODES.md 15.2.)
 
 **The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
 zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the

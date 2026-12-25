@@ -367,35 +367,7 @@ fn round_robin() {
 #[test]
 #[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn open_hands() {
-    let bsp = Arc::new(Bsp::load(Path::new(MAP)).expect("arena built"));
-    let pack = gm_content::load_dir(Path::new(CONTENT), RATE).expect("content");
-    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
-    let seeds: u64 = std::env::var("ARENA_SEEDS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(1);
-    let secs: u32 = std::env::var("ARENA_SECS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(60);
-    let worn = |preset: &str, right: &str, left: &str, chest: &str| -> Worn {
-        let six = [right, left, chest, "", "", ""].map(str::to_string);
-        gm_content::worn::worn_of(&looks, &pack, pack.build(preset).unwrap(), &six)
-    };
-    // Each preset in its own gear: its weapon, its shield where it has one, the chest piece
-    // of its class.
-    let own: Vec<(&str, Worn)> = vec![
-        ("blade", worn("blade", "sword", "", "mail_shirt")),
-        (
-            "ironclad",
-            worn("ironclad", "greatsword", "shield", "plate"),
-        ),
-        ("frostweaver", worn("frostweaver", "staff", "", "robe")),
-        ("shade", worn("shade", "dagger", "", "cuirass")),
-        ("mender", worn("mender", "staff", "", "robe")),
-        ("musketeer", worn("musketeer", "musket", "", "cuirass")),
-        ("shaman", worn("shaman", "hammer", "", "cuirass")),
-    ];
+    let (worn, own) = (gear(), own_gear());
     let odd: Vec<(&str, &str, Worn)> = vec![
         (
             "blade with a warhammer",
@@ -429,19 +401,77 @@ fn open_hands() {
         ),
         ("blade in cloth", "blade", worn("blade", "sword", "", "")),
     ];
+    share_table("the odd case", &odd, &own);
+}
+
+/// A First Person body with each kind of weapon that shoots (GEAR.md 5.1), against each
+/// preset in its own gear: what a change to how a shot is tested in that style does to
+/// whoever fights in it (MODES.md 3.3). The brain faces the enemy's middle from its own
+/// eyes, with no lead; run on demand as `open_hands` is.
+#[test]
+#[ignore = "a measurement that prints a table and judges nothing: run by hand"]
+fn first_person_shooters() {
+    let (worn, own) = (gear(), own_gear());
+    let shooters: Vec<(&str, &str, Worn)> = ["musket", "bow", "crossbow", "staff", "wand"]
+        .into_iter()
+        .map(|w| (w, "musketeer", worn("musketeer", w, "", "cuirass")))
+        .collect();
+    share_table("a First Person soldier with it", &shooters, &own);
+}
+
+/// What a preset wears, as the hub would read it: its right hand, its left, its chest.
+fn gear() -> impl Fn(&str, &str, &str, &str) -> Worn {
+    let pack = gm_content::load_dir(Path::new(CONTENT), RATE).expect("content");
+    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
+    move |preset, right, left, chest| {
+        let six = [right, left, chest, "", "", ""].map(str::to_string);
+        gm_content::worn::worn_of(&looks, &pack, pack.build(preset).unwrap(), &six)
+    }
+}
+
+/// Each preset in its own gear: its weapon, its shield where it has one, the chest piece of
+/// its class.
+fn own_gear() -> Vec<(&'static str, Worn)> {
+    let worn = gear();
+    vec![
+        ("blade", worn("blade", "sword", "", "mail_shirt")),
+        (
+            "ironclad",
+            worn("ironclad", "greatsword", "shield", "plate"),
+        ),
+        ("frostweaver", worn("frostweaver", "staff", "", "robe")),
+        ("shade", worn("shade", "dagger", "", "cuirass")),
+        ("mender", worn("mender", "staff", "", "robe")),
+        ("musketeer", worn("musketeer", "musket", "", "cuirass")),
+        ("shaman", worn("shaman", "hammer", "", "cuirass")),
+    ]
+}
+
+/// The share of kills each of `cases` took against each of `own`, `ARENA_SEEDS` seeds of
+/// `ARENA_SECS` s (1 × 60 without them), both sides.
+fn share_table(what: &str, cases: &[(&str, &str, Worn)], own: &[(&str, Worn)]) {
+    let bsp = Arc::new(Bsp::load(Path::new(MAP)).expect("arena built"));
+    let seeds: u64 = std::env::var("ARENA_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
+    let secs: u32 = std::env::var("ARENA_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(60);
     println!(
-        "\nshare of kills (the odd case against each preset in its own gear), {seeds} seed(s) x {secs} s, both sides:"
+        "\nshare of kills ({what} against each preset in its own gear), {seeds} seed(s) x {secs} s, both sides:"
     );
     print!("| case |");
-    for (name, _) in &own {
+    for (name, _) in own {
         print!(" {name} |");
     }
     println!(" mean |");
     println!("|---|{}---|", "---|".repeat(own.len()));
-    for (label, preset, w) in &odd {
+    for (label, preset, w) in cases {
         print!("| {label} |");
         let mut sum = 0.0;
-        for (name, theirs) in &own {
+        for (name, theirs) in own {
             let (mut for_, mut against) = (0u32, 0u32);
             for seed in 1..=seeds {
                 let o = play_worn(&bsp, (preset, w), (name, theirs), seed, secs);

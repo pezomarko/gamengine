@@ -22,6 +22,8 @@ pub(crate) struct HudFacts {
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
     pub gun: Option<GunFacts>,
+    /// The First Person style's sight.
+    pub sight: Option<SightFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
 }
@@ -42,6 +44,7 @@ impl Default for HudFacts {
             tracker: None,
             goal: None,
             gun: None,
+            sight: None,
             commanding: false,
         }
     }
@@ -172,9 +175,8 @@ pub(crate) struct GoalFacts {
 /// The firearm in hand (MODES.md 3.8).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct GunFacts {
-    /// The cone's angle in degrees, and the degrees the frame is high.
+    /// The cone's angle in degrees.
     pub cone: f32,
-    pub fov: f32,
     pub magazine: u8,
     pub reserve: u16,
     pub low: bool,
@@ -362,6 +364,7 @@ impl HudFacts {
             .and_then(|i| cells.get(i).map(|cell| (i, cell_tip(o, c, pack, cell))));
         let stage = stage_now(o, pack);
         let goal = stage.and_then(|(_, s)| goal_of(o, c, s, seen.marks));
+        let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
             platform: if seen.fingers {
@@ -377,7 +380,8 @@ impl HudFacts {
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: tracker_facts(o, pack, stage, goal.as_ref()),
             goal,
-            gun: gun_facts(c, seen.scoped),
+            sight: SightFacts::of(c, gun.as_ref()),
+            gun,
             commanding: c.mover.commanding(c.tick),
             cells,
         }
@@ -707,7 +711,6 @@ fn gun_facts(c: &ClientState, scoped: bool) -> Option<GunFacts> {
     );
     Some(GunFacts {
         cone,
-        fov: crate::render::fov_y_deg(),
         magazine: g.magazine,
         reserve: g.reserve,
         low: (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0,

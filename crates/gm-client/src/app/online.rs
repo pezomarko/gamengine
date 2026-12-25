@@ -1,4 +1,5 @@
 use super::facing::Facing;
+use super::first_person::{from_hand, looked_closer};
 use super::*;
 use crate::net::Ended;
 use crate::notice::Tone;
@@ -2770,7 +2771,7 @@ impl App {
     /// (the crouch's drop eased, the recoil's punch decaying), the camera of the
     /// viewport, and the other entities at the interpolation time (PROTOCOL.md 7.3).
     fn seen(&mut self, frame_dt: f32, predicted: &Predicted) -> Seen {
-        let scope = self.gun_scope();
+        let (scope, closer) = (self.gun_scope(), self.looks_closer());
         let lens = self.lens();
         let viewport = self.view.viewport;
         let o = self.online.as_mut().expect("predicted");
@@ -2819,7 +2820,7 @@ impl App {
         self.view.zoom = if self.input.scoped {
             scope.max(1) as f32
         } else {
-            1.0
+            looked_closer(self.view.zoom, closer, frame_dt)
         };
         let seat = Seat {
             centre,
@@ -3557,6 +3558,7 @@ impl App {
                 ability,
                 step,
                 target,
+                turn,
                 ..
             } = action
                 && let Some(ab) = c.sheet.kit.abilities.get(*ability as usize)
@@ -3600,8 +3602,11 @@ impl App {
                         (point - from).normalize_or_zero()
                     })
                     .filter(|d| d.length_squared() > 0.5);
-                let dir = led.unwrap_or_else(|| gm_core::sim::view_dir(c.mover.yaw, c.mover.pitch));
-                self.scene.effects.launch(crate::fx::Shot {
+                // (Turned by the spray so far, as the zone turns it: MODES.md 3.3.)
+                let dir = led.unwrap_or_else(|| {
+                    gm_core::sim::view_dir(c.mover.yaw + turn.0, c.mover.pitch - turn.1)
+                });
+                let shot = crate::fx::Shot {
                     tick: *tick,
                     from,
                     vel: dir * p.speed,
@@ -3610,7 +3615,15 @@ impl App {
                     life: p.lifetime as f32 * predicted.dt,
                     pierce: p.pierce,
                     ink: damage_ink(&p.damage),
-                });
+                };
+                if c.sheet.kit.mode != gm_core::vocab::Mode::Fps {
+                    self.scene.effects.launch(shot);
+                    continue;
+                }
+                // The First Person style's flies from the eye (3.3) and is seen from the weapon.
+                let at = (*ability, *step);
+                let hand = from_hand(o.pack.as_ref(), c, at, p, (bsp, eye, dir), o.team);
+                self.scene.effects.launch_from_hand(shot, hand);
             }
         }
     }

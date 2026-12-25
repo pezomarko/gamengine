@@ -2921,61 +2921,239 @@ fn the_pattern_kicks_each_shot_of_a_spray_and_the_cone_opens_on_the_move() {
     );
 }
 
+/// Where the last bolt let go left from, and the way it flew.
+fn last_bolt(zone: &Zone) -> (Vec3, Vec3) {
+    let origin = zone
+        .events
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            ZoneEvent::ProjectileSpawned { origin, .. } => Some(*origin),
+            _ => None,
+        })
+        .expect("a bolt");
+    let bolt = zone.projectiles().last().expect("a bolt in the air");
+    (origin, bolt.vel.normalize())
+}
+
 #[test]
-fn the_bolt_leaves_the_muzzle_for_the_point_under_the_crosshair() {
-    // The director (2026-10-07): under the scope the mark was always up and right of the
-    // crosshair. The musket's muzzle is 20 ahead, 4 right and 2 below the eye; its first
-    // shot, scoped and still (a cone of 0.05°), flies from there (right is -Y at yaw 0)
-    // to the point the eye
-    // ray meets, the other body's capsule 2,000 u ahead, not parallel to the look.
+fn a_first_person_shot_flies_from_the_eye_along_the_look() {
+    // The owner (2026-10-07): under the scope the mark was always up and right of the
+    // crosshair, for the bolt flew parallel to the look from a muzzle beside the eye. From
+    // then until 2026-12-25 it left the muzzle for the point the eye's ray meets; now it
+    // leaves the eye (MODES.md 3.3), so the mark is under the crosshair at any distance.
+    // The musket's first shot, scoped and still, has a cone of 0.05 degrees.
     let (world, mut zone, a, b) = gun_duel(0.0, 2000.0);
     let still = held(0.0, 0.0, buttons::SCOPE, 0);
-    run(
-        &mut zone,
-        &world,
-        &[(a, still), (b, input(180.0, 0.0, 0))],
-        4,
+    let there = (b, input(180.0, 0.0, 0));
+    run(&mut zone, &world, &[(a, still), there], 4);
+    let eye = zone.player(a).unwrap().mover.eye();
+    let shot = held(0.0, 0.0, buttons::SCOPE | buttons::PRIMARY, 0);
+    tick(&mut zone, &world, &[(a, shot), there], 0);
+    run(&mut zone, &world, &[(a, still), there], 1);
+    let (origin, dir) = last_bolt(&zone);
+    assert!(
+        (origin - eye).length() < 0.01,
+        "from {origin:?}, the eye at {eye:?}"
     );
+    let off = dir.angle_between(Vec3::X).to_degrees();
+    assert!(off < 0.07, "{off} degrees off the look");
+}
+
+#[test]
+fn an_action_shot_leaves_the_weapon_for_the_point_the_eye_looks_at() {
+    // The other two styles are as they were (MODES.md 3.3, 4.1): the bow's arrow leaves 16
+    // ahead, 4 right and 2 below the eye and flies to the point the eye's ray meets.
+    let (world, mut zone, ids) = shooters("bow", crate::vocab::Mode::Action, &[(2000.0, 0.0)]);
+    let (a, still) = (ids[0], input(0.0, 0.0, 0));
+    run(&mut zone, &world, &[(a, still)], 4);
     let eye = zone.player(a).unwrap().mover.eye();
     tick(
         &mut zone,
         &world,
-        &[
-            (a, held(0.0, 0.0, buttons::SCOPE | buttons::PRIMARY, 0)),
-            (b, input(180.0, 0.0, 0)),
-        ],
+        &[(a, input(0.0, 0.0, buttons::PRIMARY))],
         0,
     );
-    run(
-        &mut zone,
-        &world,
-        &[(a, still), (b, input(180.0, 0.0, 0))],
-        1,
+    let mut ticks = 0;
+    while zone.projectiles().is_empty() {
+        ticks += 1;
+        assert!(ticks < 64, "no arrow");
+        run(&mut zone, &world, &[(a, still)], 1);
+    }
+    let (origin, dir) = last_bolt(&zone);
+    assert!(
+        (origin - (eye + Vec3::new(16.0, -4.0, -2.0))).length() < 0.01,
+        "from {origin:?}, the eye at {eye:?}"
     );
-    let (origin, dir) = match zone.events.iter().rev().find_map(|e| match e {
-        ZoneEvent::ProjectileSpawned { origin, .. } => Some(*origin),
-        _ => None,
-    }) {
-        Some(o) => (
-            o,
-            zone.projectiles().last().expect("a bolt").vel.normalize(),
-        ),
-        None => panic!("no bolt"),
+    // (The arrow's spread is 0.3 degrees; the way to the point is 0.12 to the left.)
+    assert!(dir.y > -0.0053 && dir.y < 0.0074, "{dir:?}");
+}
+
+/// A body of the style `mode` with the weapon `weapon` at the origin, looking along x, and a
+/// colossus standing still at each of `bodies` (ahead, to the right), everybody on a team of
+/// their own.
+fn shooters(
+    weapon: &str,
+    mode: crate::vocab::Mode,
+    bodies: &[(f32, f32)],
+) -> (BoxWorld, Zone, Vec<EntityId>) {
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let of = match mode {
+        crate::vocab::Mode::Fps => "musketeer",
+        _ => "blade",
     };
-    assert!(
-        (origin - (eye + Vec3::new(20.0, -4.0, -2.0))).length() < 0.01,
-        "the muzzle: {origin:?} for the eye {eye:?}"
-    );
-    // Where the bolt crosses the other body's plane: at the eye's height and on its line.
-    let bx = zone.player(b).unwrap().mover.mv.origin.x - 16.0;
-    let t = (bx - origin.x) / dir.x;
-    let at = origin + dir * t;
-    assert!(
-        (at.y - eye.y).abs() < 2.5 && (at.z - eye.z).abs() < 2.5,
-        "the bolt crosses the target at {at:?}, the eye ray at ({}, {})",
-        eye.y,
-        eye.z
-    );
+    let build = Build {
+        mode,
+        primary: zone.content.find(weapon).expect(weapon),
+        ..zone.content.build(of).expect(of).clone()
+    };
+    build.validate(&zone.content).expect("the build is one");
+    let mut ids = vec![zone.add_player_at(build, 1, Vec3::new(0.0, 0.0, REST_Z), 0.0)];
+    zone.set_stacks(ids[0], &[("ball".to_string(), 24, None)], &[]);
+    let still = zone.content.build("ironclad").expect("ironclad").clone();
+    for (i, &(ahead, right)) in bodies.iter().enumerate() {
+        let at = Vec3::new(ahead, -right, REST_Z);
+        ids.push(zone.add_player_at(still.clone(), 2 + i as u8, at, 180.0));
+    }
+    (world, zone, ids)
+}
+
+/// `shots` presses of the primary by the first body, looking along x at `pitch` (the scope
+/// up for a gun that has one): whom each hit.
+fn whom_it_hits(
+    world: &BoxWorld,
+    zone: &mut Zone,
+    shooter: EntityId,
+    pitch: f32,
+    shots: usize,
+) -> Vec<EntityId> {
+    let look = |b: u16| Input {
+        pitch,
+        ..input(0.0, 0.0, b | buttons::SCOPE)
+    };
+    run(zone, world, &[(shooter, look(0))], 4);
+    let mut hit = Vec::new();
+    for _ in 0..shots {
+        zone.events.clear();
+        tick(zone, world, &[(shooter, look(buttons::PRIMARY))], 0);
+        // (Long enough for the slowest to load again.)
+        run(zone, world, &[(shooter, look(0))], 320);
+        hit.extend(zone.events.iter().filter_map(|e| match e {
+            ZoneEvent::Hit { target, .. } => Some(*target),
+            _ => None,
+        }));
+        // Nobody is worn down or pushed off their spot between two shots.
+        let others: Vec<EntityId> = zone.players().map(|p| p.id).collect();
+        for id in others.into_iter().filter(|id| *id != shooter) {
+            zone.make_whole(id);
+        }
+    }
+    hit
+}
+
+#[test]
+fn a_shot_past_a_near_body_hits_the_one_under_the_sight() {
+    // What a playtester met (2026-12-25): a dummy a metre and a half off, beside the line
+    // of his sight, took eight arrows of eight aimed at a man ten metres behind it. The
+    // colossus's hull is 18 to a side: the line passes it by 1.8, and by a tenth.
+    use crate::vocab::Mode;
+    for weapon in ["bow", "crossbow", "musket"] {
+        for beside in [19.8, 18.4] {
+            let (world, mut zone, ids) =
+                shooters(weapon, Mode::Fps, &[(48.0, beside), (474.0, 0.0)]);
+            let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 8);
+            assert_eq!(hit, vec![ids[2]; 8], "{weapon}, {beside} beside the line");
+        }
+    }
+}
+
+#[test]
+fn a_shot_whose_sight_is_blocked_hits_what_blocks_it() {
+    use crate::vocab::Mode;
+    for weapon in ["bow", "crossbow", "musket"] {
+        // The line enters the near one's hull by a unit, from either side: the weapon at
+        // the right hand reaches round nobody.
+        for beside in [17.0, -17.0] {
+            let (world, mut zone, ids) =
+                shooters(weapon, Mode::Fps, &[(48.0, beside), (474.0, 0.0)]);
+            let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 8);
+            assert_eq!(hit, vec![ids[1]; 8], "{weapon}, {beside} beside the line");
+        }
+        // A wall whose edge the line meets stops it; one that ends short of it does not.
+        for (edge, through) in [(0.5, false), (-0.5, true)] {
+            let (mut world, mut zone, ids) = shooters(weapon, Mode::Fps, &[(474.0, 0.0)]);
+            world.push(Vec3::new(40.0, -200.0, 0.0), Vec3::new(48.0, edge, 200.0));
+            let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 8);
+            assert_eq!(hit.len(), if through { 8 } else { 0 }, "{weapon}: {hit:?}");
+        }
+    }
+}
+
+#[test]
+fn a_first_person_shot_meets_the_world_its_shooter_saw() {
+    // PROTOCOL.md 7.4: the shooter's picture is `BEHIND` ticks old. One body crosses close
+    // before the shooter, another stands far behind, under the sight. What counts is where
+    // the crossing one was in that picture: beside the line there, the shot goes past,
+    // though it stands in the line by now; in the line there, it takes the shot, though
+    // it has left the line since.
+    const BEHIND: u32 = 8;
+    for (weapon, in_the_line_then) in [
+        ("musket", false),
+        ("musket", true),
+        ("bow", false),
+        ("bow", true),
+    ] {
+        let fps = crate::vocab::Mode::Fps;
+        let (world, mut zone, ids) = shooters(weapon, fps, &[(48.0, 250.0), (474.0, 0.0)]);
+        let (a, near) = (ids[0], ids[1]);
+        zone.set_half_rtt_ticks(a, 4);
+        // It walks across from the right to the left, and keeps on.
+        let look = |b: u16| (a, input(0.0, 0.0, b | buttons::SCOPE));
+        let walk = (near, input(90.0, 1.0, 0));
+        let beside = |zone: &Zone, at: Tick| -zone.history().origin_at(at, near).unwrap().y;
+        // The shot leaves the bow 10 ticks after the press, the musket at once (and a frame
+        // waits a tick or two in the queue).
+        let release = if weapon == "bow" { 12.0 } else { 2.0 };
+        let mut ticks = 0;
+        loop {
+            tick(&mut zone, &world, &[look(0), walk], 0);
+            ticks += 1;
+            assert!(ticks < 400, "it never crossed");
+            if ticks < 20 {
+                continue;
+            }
+            // Where it will stand when the shot goes, and where its shooter will see it.
+            let now = beside(&zone, zone.tick);
+            let pace = now - beside(&zone, zone.tick - 1);
+            let stands = now + pace * release;
+            let seen = stands - pace * BEHIND as f32;
+            if in_the_line_then && seen < 8.0 {
+                assert!(stands < -20.0, "it has left the line: {stands}");
+                break;
+            }
+            if !in_the_line_then && stands < 8.0 {
+                assert!(seen > 35.0, "it was well beside the line: {seen}");
+                break;
+            }
+        }
+        zone.events.clear();
+        for i in 0..64 {
+            let press = if i == 0 { buttons::PRIMARY } else { 0 };
+            let view = zone.tick.wrapping_add(1).wrapping_sub(BEHIND);
+            tick(&mut zone, &world, &[look(press), walk], view);
+        }
+        let hit: Vec<EntityId> = zone
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                ZoneEvent::Hit { target, .. } => Some(*target),
+                _ => None,
+            })
+            .collect();
+        let whom = if in_the_line_then { near } else { ids[2] };
+        assert_eq!(hit, vec![whom], "{weapon}, in the line then: {in_the_line_then}");
+    }
 }
 
 #[test]
@@ -5107,3 +5285,49 @@ fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
         );
     }
 }
+
+// FP1-TEMPORARY-BEGIN
+#[test]
+fn fp1_table() {
+    use crate::vocab::Mode;
+    for (mode, weapon) in [
+        (Mode::Fps, "bow"),
+        (Mode::Fps, "musket"),
+        (Mode::Fps, "staff_x"),
+        (Mode::Action, "bow"),
+        (Mode::Action, "crossbow"),
+    ] {
+        if weapon == "staff_x" {
+            continue;
+        }
+        for ahead in [48.0f32, 96.0, 320.0] {
+            let mut row = String::new();
+            for b in 14..=26 {
+                for side in [1.0f32, -1.0] {
+                    let beside = b as f32 * side;
+                    let (world, mut zone, ids) =
+                        shooters(weapon, mode, &[(ahead, beside), (474.0, 0.0)]);
+                    let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 2);
+                    let near = hit.iter().filter(|h| **h == ids[1]).count();
+                    row += &format!("{near}{}", if side > 0.0 { "/" } else { " " });
+                }
+            }
+            println!("FP1 {mode:?} {weapon:8} near {ahead:5}: right/left at 14..26: {row}");
+        }
+    }
+    // The drop: where an arrow under a level sight is at each distance.
+    for far in [160.0f32, 320.0, 474.0, 640.0, 960.0] {
+        for (mode, weapon) in [(Mode::Fps, "bow"), (Mode::Action, "bow"), (Mode::Fps, "crossbow")] {
+            let (world, mut zone, ids) = shooters(weapon, mode, &[(far, 0.0)]);
+            let eye = zone.player(ids[0]).unwrap().mover.eye();
+            zone.events.clear();
+            let _ = whom_it_hits(&world, &mut zone, ids[0], 0.0, 1);
+            let at = zone.events.iter().find_map(|e| match e {
+                ZoneEvent::Hit { at, .. } => Some(*at),
+                _ => None,
+            });
+            println!("FP1 drop {mode:?} {weapon} at {far}: {:?}", at.map(|a| a - eye));
+        }
+    }
+}
+// FP1-TEMPORARY-END

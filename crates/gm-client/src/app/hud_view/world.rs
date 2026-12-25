@@ -310,10 +310,9 @@ pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32)) {
     }
 }
 
-/// The gun style (MODES.md 3.8): the crosshair opens with the cone, four lines whose gap
-/// is the cone's angle on the screen; the scope's mask and its lines; the magazine over
-/// the reserve bottom right, in red below half a magazine, and the word while the hands
-/// reload.
+/// The gun style (MODES.md 3.8): the scope's mask and its lines; the magazine over the
+/// reserve bottom right, in red below half a magazine, and the word while the hands reload.
+/// (Its sight is every weapon's: `hud_sight`.)
 pub(super) fn hud_gun<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     g: &GunFacts,
@@ -322,20 +321,7 @@ pub(super) fn hud_gun<C: HudCanvas>(
 ) {
     let s = ui.scale;
     let (fw, h) = ui.size();
-    let per_deg = h / (g.fov / zoom.max(1.0));
-    let gap = (g.cone * per_deg).max(4.0 * s);
-    let len = 6.0 * s;
     let (cx, cy) = (fw * 0.5, h * 0.5);
-    for (dx, dy, lw, lh) in [
-        (-gap - len, -s * 0.5, len, s),
-        (gap, -s * 0.5, len, s),
-        (-s * 0.5, -gap - len, s, len),
-        (-s * 0.5, gap, s, len),
-    ] {
-        ui.canvas
-            .rect(cx + dx - 1.0, cy + dy - 1.0, lw + 2.0, lh + 2.0, ui::PLATE);
-        ui.canvas.rect(cx + dx, cy + dy, lw, lh, ui::TEXT);
-    }
     if zoom > 1.0 {
         let r = h * 0.42;
         let mask = [0.0, 0.0, 0.0, 0.92];

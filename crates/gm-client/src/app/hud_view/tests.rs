@@ -128,6 +128,7 @@ fn fight() -> HudFacts {
         }),
         goal: None,
         gun: None,
+        sight: None,
         commanding: false,
     }
 }

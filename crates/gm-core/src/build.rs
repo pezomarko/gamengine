@@ -1390,6 +1390,16 @@ impl Kit {
         {
             kit.knife = Some(kit.push(def.ability.clone(), def.aspect.is_some()));
         }
+        // What the sight shows is what is hit (MODES.md 3.3): whoever reads the kit, the
+        // zone, the client's prediction, a mind, a bot, reads the bolt as it is tested.
+        // FP1-TEMPORARY: the old way under FP1_OLD, for the numbers before and after.
+        if build.mode == Mode::Fps && std::env::var_os("FP1_OLD").is_none() {
+            for step in kit.abilities.iter_mut().flat_map(|a| &mut a.steps) {
+                if let crate::vocab::Verb::Projectile(bolt) = &mut step.verb {
+                    bolt.along_the_sight();
+                }
+            }
+        }
         kit
     }
 
