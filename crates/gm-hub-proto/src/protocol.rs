@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use bitcode::{Decode, Encode};
 use gm_core::build::Build;
 use gm_core::matrix::Gear;
-pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm};
+pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm, RiteOther};
 
 pub type AccountId = i64;
 pub type CharacterId = i64;
@@ -621,7 +621,7 @@ pub enum HubRequest {
     /// Whoever plays this character of the session's account now, in another window or on
     /// another device, is sent away: its zone is told to drop it (`HubNotice::Kick`), saves
     /// it and lets it go, as at a `Logout`; an `Enter` is let in as soon as it has (`Busy`
-    /// until then). Answered `Ok`, also when nobody played it. v33.
+    /// until then). Answered `Ok`, also when nobody played it. v34.
     PlayHere {
         session: SessionId,
         character: CharacterId,
@@ -1245,7 +1245,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v32.
+    /// since v32, what the weapons it does not carry would wake (`others`) since v33.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1507,7 +1507,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 33;
+pub const HUB_VERSION: u8 = 34;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

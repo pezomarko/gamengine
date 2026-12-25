@@ -202,6 +202,7 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
     let r = p.plate;
     let piece = match p.tag.side {
         TagSide::Body(BodySide::Friend) => "tag_ally",
+        TagSide::Body(BodySide::Foe) => "tag_foe",
         _ => "tag",
     };
     if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {

@@ -119,7 +119,7 @@ enum HubRequest {
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
     Enter { session: SessionId, character: CharacterId, zone: ZoneId },   // "" = where it was, else the start zone (3.8)
     Logout { session: SessionId },
-    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v33)
+    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v34)
     // zones (authenticated by the zone secret in ZoneHello, once per connection)
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
@@ -234,7 +234,7 @@ contracts whose instance it is.
 to drop the player (`HubNotice::Kick`): nobody is left playing for an account that has logged
 out everywhere. Logging out of one client leaves the account's other client alone (3.8).
 
-**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 33,
+**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 34,
 `PLAYER_VERSION` 19). A character is in one zone at a time and an `Enter` of one that is played is
 `Busy`; the client could only guess why, and said "still leaving its last place" of somebody who
 stood in the Yard in another tab. `PlayHere` is asked by the account's own session (`NotFound`
@@ -579,7 +579,9 @@ it does not know goes on to the next: one stream, one notice.
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
       character's own inventory that are offered in no open trade, whose model has a
-      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `others`, since
+      `HUB_VERSION` 33 (2026-12-25): each form that is not in `forms` with the first weapon of
+      the content that has it and which that style can hold (`others_of`); `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound

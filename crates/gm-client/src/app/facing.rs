@@ -1,7 +1,7 @@
 //! Where a body is drawn facing, and whether it is drawn on its feet, on its way or in the
 //! air (LOOK.md 13.9).
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use gm_core::sim::anim;
 
 /// A body turns toward its way of travel this fast when it is drawn.
@@ -193,13 +193,21 @@ const OFF_COURSE_DEG: f32 = 20.0;
 /// swung the body round just as it was over), nor is the moment a runner's old way takes to
 /// die down after a key was pressed.
 const OFF_COURSE_SECS: f32 = 0.4;
+/// A slide is believed bit by bit, the whole of it after so long, and let go of as calmly:
+/// believed at once, the body was swung 20 to 30 degrees along the wall and back where the
+/// slide ended half a second later, at every second touch (2026-12-25).
+const SLIDES_SECS: f32 = 0.8;
+const SLID_SECS: f32 = 0.4;
 
 /// The way the own body goes, for its drawing. Everybody else's is read from where they were;
 /// of the own one the client knows where it is steered, at once and whatever it runs into:
 /// drawn by its velocity alone it was swung to the wall and back at every touch.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Course {
+    /// For how long it has been off its course.
     off: f32,
+    /// How much of its slide it is drawn by, 0 to 1.
+    slid: f32,
 }
 
 impl Course {
@@ -208,19 +216,23 @@ impl Course {
     pub(crate) fn travel(&mut self, wish: Vec3, velocity: Vec3, dt: f32) -> Vec3 {
         let (steered, goes) = (wish.truncate(), velocity.truncate());
         if steered.length() < 0.01 || goes.length() <= STILL {
-            self.off = 0.0;
+            *self = Course::default();
             return velocity;
         }
-        let off = steered.angle_to(goes).to_degrees().abs();
-        self.off = if off > OFF_COURSE_DEG {
+        let off = steered.angle_to(goes);
+        self.off = if off.to_degrees().abs() > OFF_COURSE_DEG {
             self.off + dt
         } else {
             0.0
         };
-        if self.off > OFF_COURSE_SECS {
-            return velocity;
-        }
-        (steered.normalize() * goes.length()).extend(velocity.z)
+        let step = if self.off > OFF_COURSE_SECS {
+            dt / SLIDES_SECS
+        } else {
+            -dt / SLID_SECS
+        };
+        self.slid = (self.slid + step).clamp(0.0, 1.0);
+        let way = Vec2::from_angle(off * self.slid).rotate(steered.normalize());
+        (way * goes.length()).extend(velocity.z)
     }
 }
 
@@ -365,9 +377,18 @@ mod tests {
             assert_eq!(go(ahead, knocked, 0.3), Vec3::X * 200.0);
             assert_eq!(go(ahead, on, 0.1), on);
         }
-        // Along a wall it goes the wall's way, and its own again once it is past it.
-        assert_eq!(go(ahead, knocked, 0.6), knocked);
-        assert_eq!(go(ahead, on, 0.02), on);
+        // A slide that ends as it begins to be believed has hardly turned it.
+        let way = |v: Vec3| v.y.atan2(v.x).to_degrees();
+        for _ in 0..4 {
+            let turned = way(go(ahead, knocked, 0.55));
+            assert!((5.0..25.0).contains(&turned), "{turned}");
+            assert_eq!(go(ahead, on, 0.4), on);
+        }
+        // Along a wall it comes to go the wall's way, and its own again once it is past it.
+        let half = way(go(ahead, knocked, 0.8));
+        assert!((35.0..55.0).contains(&half), "{half}");
+        assert!((way(go(ahead, knocked, 0.5)) - 90.0).abs() < 0.1);
+        assert_eq!(go(ahead, on, 0.5), on);
         // A side-step is one from the frame the key is down, not when the run has died down.
         assert_eq!(go(Vec3::Y, on, 0.01), Vec3::Y * 300.0);
         // Let go of, it runs out the way it went; a fall keeps its fall.

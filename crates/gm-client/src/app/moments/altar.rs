@@ -143,12 +143,23 @@ impl App {
             self.screens.notices.answer(card);
             self.screens.cards.forget(card);
         }
+        // The game holds still for it: the Signature by its name, or that he is bound. What
+        // there is to read of it comes after.
+        let signature = form.and_then(|i| {
+            let def = self
+                .online
+                .as_ref()?
+                .pack
+                .as_ref()?
+                .abilities
+                .get(i as usize)?;
+            Some(crate::words::ability_name(&def.key, &def.ability.name))
+        });
+        self.act_begins(signature.as_deref().unwrap_or(w(W::RiteDoneTitle)));
         if form.is_none() {
             self.screens.moments.bound = None;
             let title = w(W::RiteDoneTitle);
-            self.screens
-                .notices
-                .unlock("rite", Banner::news(title, w(W::RiteDoneWithout)));
+            self.after_the_act(Banner::news(title, w(W::RiteDoneWithout)), None);
             return;
         }
         let weapon = self.screens.moments.bound.take().map(|(_, weapon)| weapon);
@@ -187,6 +198,6 @@ impl App {
         }
         let next = if late { "" } else { w(W::RiteDoneArena) };
         let banner = facts.banner(done, next.to_string());
-        self.screens.notices.unlock("rite", banner);
+        self.after_the_act(banner, Some(cell));
     }
 }
