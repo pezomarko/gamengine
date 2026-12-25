@@ -162,7 +162,7 @@ the = "the Sump"
 line = "Where the mud of this country drained. Men of mud stand on its slope."
 
 [place.lapcani_hall]
-name = "Hall of the Lapcani"
+name = "Lapcani Hall"
 the = "the hall of the Lapcani"
 line = "A hall in Pomer with its shutters closed. Its kindred is living something down."
 
@@ -826,7 +826,8 @@ respawn_s = 600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `studen_claw`, `studen_tail`, `ice_dam`, `chained`, `witness_face`.
 
 ```toml
 [creature.hell_hound]
@@ -1421,7 +1422,7 @@ townspeople that are built.
 | Karn | `karn` | Maze's Outer Door | 12. The Ponor |
 | The Serpent King | `serpent_king` | Hermit's Path | 12. The Ponor |
 | Vida | `vida` | Well | 3. Pomer: the two clergies |
-| Budislav | `budislav` | Hall of the Lapcani | 2. Pomer: the twelve kindreds |
+| Budislav | `budislav` | Lapcani Hall | 2. Pomer: the twelve kindreds |
 | Gaudencije | `gaudencije` | Bishop's Church | 3. Pomer: the two clergies |
 | King Petar | `king` | King's Hall | 1. Pomer: the king and the court |
 

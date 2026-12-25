@@ -521,7 +521,9 @@ coin = 5
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's.
+The lines and tips are BESTIARY.md's. Nine are written here, since the row has no entry there
+or is one body of several: `host_captain`, `bone_wing`, `keltuzar`, `shadow_fire`,
+`shadow_water`, `shadow_grass`, `shadow_electric`, `shadow_ground`, `shadow_air`.
 
 ```toml
 [creature.guard_rider]
@@ -1547,4 +1549,4 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 Nothing. The four content files and the graph stand as they were.
 
 The King's Road north is the closed way: it opens on the calendar, and what is on it is
-Gvozd's. Gvozd has no sheet in this round's list.
+Gvozd's, on SLICE-GVOZD.md.
