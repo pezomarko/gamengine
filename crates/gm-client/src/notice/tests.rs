@@ -477,7 +477,8 @@ fn an_offline_walk_says_what_it_is_and_names_the_way_back() {
         tidy_in(&canvas, &state, PANEL_HIGH, true);
         let said = state.find_id("notice.teach").expect("the sentence");
         assert!(said.text.starts_with("You are offline"), "{}", said.text);
-        let key = if touch { "menu" } else { "Esc" };
+        // (Under fingers no key: the word on the button.)
+        let key = if touch { "Menu" } else { "Esc" };
         assert!(said.text.ends_with(key), "{}", said.text);
         let r = said.rect;
         assert!(r.x >= 0.0 && r.x + r.w <= size.0, "{size:?}: {r:?}");
