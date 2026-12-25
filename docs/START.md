@@ -987,8 +987,10 @@ Nothing below is built, and nothing waits for it.
 - **The paid tiers** of the packs in use: bodies $19.99, outfits $20, animations $9.99, all CC0.
   They bring a teenager's and an ordinary build, more outfits, and strafes. Recommended: yes. The
   work does not wait for them.
-- **Mirroring the source archives** (about 470 MB, CC0) as release assets, so that a rebuild does
-  not depend on a shop's download page. Recommended: yes.
+- **The three MegaKits in the art's mirror** (415 MB, CC0; the scenery and the tiles are made of
+  them). The other archives, 470 MB, are mirrored since 2026-12-25 by the owner's word
+  (CONTENT.md 7.2); these came into use after he was asked. They still download from their pages.
+  Recommended: yes.
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).

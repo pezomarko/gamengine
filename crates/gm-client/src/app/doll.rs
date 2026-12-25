@@ -1,6 +1,6 @@
 //! The bodies drawn into a screen (LOOK.md 5): the selector's (CLIENT.md 4.2) and the
-//! equipment window's. Where the camera stands, how the body is turned to it, and the
-//! slow turn that a drag ends.
+//! equipment window's. Where the camera stands, how the body is turned to it, and what it
+//! does until it is dragged: before the game it sways, in the equipment window it turns.
 
 use std::hash::{Hash, Hasher};
 
@@ -28,6 +28,13 @@ const DOLL_ZOOM: f32 = 2.5;
 const DOLL_DISTANCE: f32 = 150.0;
 const DOLL_EYE: f32 = 31.0;
 
+/// Before the game the body sways between these two yaws, from the first, once to and fro in
+/// this many seconds: from the three quarters past the full front to a little beyond it.
+/// Whoever reads what it is made of looks at its face for as long as that takes, and never
+/// at its back.
+const SWAY: (f32, f32) = (DOLL_YAW, -20.0);
+const SWAY_S: f32 = 14.0;
+
 /// A rectangle narrower than this many units at that distance is looked at from further
 /// back: the widest body with its arms at its sides, whichever way it is turned.
 const DOLL_WIDTH: f32 = 52.0;
@@ -39,9 +46,9 @@ pub(super) struct Doll {
     pub(super) draws: Vec<CharacterDraw>,
 }
 
-/// How the doll is turned from one frame to the next: slowly round by itself, from the
-/// front, until the first drag; then it stays where it is left, until another body is
-/// shown or the screen is opened again.
+/// How the doll is turned from one frame to the next: slowly round by itself, or to and
+/// fro, from the front, until the first drag; then it stays where it is left, until
+/// another body is shown or the screen is opened again.
 #[derive(Default)]
 pub(super) struct DollSpin {
     /// What is shown, `None` while no screen shows a body.
@@ -59,8 +66,9 @@ impl DollSpin {
         self.of = None;
     }
 
-    /// The body's yaw this frame, in degrees; `turn` is the drags' sum in turns.
-    fn yaw(&mut self, of: u64, turn: f32, dt: f32) -> f32 {
+    /// The body's yaw this frame, in degrees; `turn` is the drags' sum in turns. By itself
+    /// it goes to and fro between the two yaws of `sway`, from the first; round without.
+    fn yaw(&mut self, of: u64, turn: f32, dt: f32, sway: Option<(f32, f32)>) -> f32 {
         if self.of != Some(of) {
             *self = DollSpin {
                 of: Some(of),
@@ -74,14 +82,19 @@ impl DollSpin {
         if !self.dragged {
             self.time += dt;
         }
-        // The speed rises evenly over the ease: the distance is its square, then a line.
         let t = self.time;
-        let turned = if t < DOLL_EASE_S {
-            t * t / (2.0 * DOLL_EASE_S)
+        let by_itself = if let Some((from, to)) = sway {
+            from + (to - from) * (0.5 - 0.5 * (t / SWAY_S * std::f32::consts::TAU).cos())
         } else {
-            t - DOLL_EASE_S * 0.5
-        } / DOLL_TURN_S;
-        (DOLL_YAW + (turn - self.from - turned) * 360.0).rem_euclid(360.0)
+            // The speed rises evenly over the ease: the distance is its square, then a line.
+            let turned = if t < DOLL_EASE_S {
+                t * t / (2.0 * DOLL_EASE_S)
+            } else {
+                t - DOLL_EASE_S * 0.5
+            } / DOLL_TURN_S;
+            DOLL_YAW - turned * 360.0
+        };
+        (by_itself + (turn - self.from) * 360.0).rem_euclid(360.0)
     }
 }
 
@@ -115,25 +128,22 @@ impl App {
     /// The paperdoll (LOOK.md 5): the own body as the equip panel shows it, idle, facing
     /// its camera and turning until it is dragged, with what it holds, drawn into the
     /// panel's rectangle; on the selector (CLIENT.md 4.2) the character or the body
-    /// shown. Nothing without a panel this frame.
+    /// shown, swaying. Nothing without a panel this frame.
     pub(super) fn doll_frame(&mut self, frame_dt: f32) -> Option<Doll> {
         let Some((rect, turn)) = self.screens.ui.paperdolls.first().map(|d| (d.rect, d.turn))
         else {
             self.doll.closed();
             return None;
         };
-        let front = self
-            .screens
-            .front
-            .as_ref()
-            .filter(|_| self.screens.front_up);
-        let yaw = self
-            .doll
-            .yaw(front.map_or(0, shown_key), turn, frame_dt.max(0.0));
+        let stage = self.screens.front_up;
+        let front = self.screens.front.as_ref().filter(|_| stage);
+        let of = front.map_or(0, shown_key);
+        let sway = stage.then_some(SWAY);
+        let yaw = self.doll.yaw(of, turn, frame_dt.max(0.0), sway);
         let shown = rect.w > 1.0 && rect.h > 1.0;
         let draws = if !shown {
             Vec::new()
-        } else if self.screens.front_up {
+        } else if stage {
             self.doll_on_selector(frame_dt, yaw)
         } else {
             self.doll_of_own(frame_dt, yaw)
@@ -161,6 +171,10 @@ impl App {
             self.screens.front.as_ref().and_then(|f| f.pack()),
             build.body,
         );
+        // Nobody for the moment in which only another's model is here (a browser fetches them).
+        if model.is_none() && self.content.look_to_come(key, frame) {
+            return Vec::new();
+        }
         let (overlay, hide, patches) =
             template_overlay(&mut self.content, Some(a), worn, key, frame);
         let body = Body {
@@ -250,21 +264,48 @@ mod tests {
         (clip.x / clip.w, clip.y / clip.w, clip.w)
     }
 
+    /// How much of the body's forward points at its camera, which stands on `+X`.
+    fn faces(yaw: f32) -> f32 {
+        yaw.to_radians().cos()
+    }
+
     #[test]
     fn at_rest_the_body_faces_its_camera_with_the_weapon_arm_forward() {
-        let yaw = DollSpin::default().yaw(1, 0.0, 0.0);
-        let (sin, cos) = yaw.to_radians().sin_cos();
-        // The camera stands on +X: how much of the body's forward points at it.
-        let to_camera = Vec3::new(cos, sin, 0.0).dot(Vec3::X);
-        assert!(to_camera > 0.8, "{to_camera}");
-        assert!(
-            to_camera < 0.95,
-            "three quarters, not a passport: {to_camera}"
-        );
-        let right = seen(Vec3::new(0.0, -20.0, 30.0), yaw, 1.0);
-        let left = seen(Vec3::new(0.0, 20.0, 30.0), yaw, 1.0);
-        assert!(right.0 < 0.0 && left.0 > 0.0, "{right:?} {left:?}");
-        assert!(right.2 < left.2, "the weapon arm is the nearer one");
+        for sway in [None, Some(SWAY)] {
+            let yaw = DollSpin::default().yaw(1, 0.0, 0.0, sway);
+            let to_camera = faces(yaw);
+            assert!(to_camera > 0.8, "{to_camera}");
+            assert!(
+                to_camera < 0.95,
+                "three quarters, not a passport: {to_camera}"
+            );
+            let right = seen(Vec3::new(0.0, -20.0, 30.0), yaw, 1.0);
+            let left = seen(Vec3::new(0.0, 20.0, 30.0), yaw, 1.0);
+            assert!(right.0 < 0.0 && left.0 > 0.0, "{right:?} {left:?}");
+            assert!(right.2 < left.2, "the weapon arm is the nearer one");
+        }
+    }
+
+    /// PLAY-A A-37: whoever took his time over the texts looked at a cloak.
+    #[test]
+    fn before_the_game_it_sways_and_never_turns_its_back_until_a_drag() {
+        let mut spin = DollSpin::default();
+        let mut last = spin.yaw(1, 0.0, 0.0, Some(SWAY));
+        assert_eq!(last, SWAY.0);
+        let (mut least, mut most) = (f32::MAX, f32::MIN);
+        for _ in 0..60 * 60 {
+            let yaw = spin.yaw(1, 0.0, 1.0 / 60.0, Some(SWAY));
+            assert!(faces(yaw) > 0.85, "{yaw}");
+            let step = (yaw - last + 180.0).rem_euclid(360.0) - 180.0;
+            assert!(step.abs() < 0.25, "no jump: {last} to {yaw}");
+            let turned = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+            (least, most, last) = (least.min(turned), most.max(turned), yaw);
+        }
+        assert!((least - SWAY.1).abs() < 0.1 && (most - SWAY.0).abs() < 0.1);
+        // A drag of half a turn shows the back, and there it stays.
+        let back = spin.yaw(1, 0.5, 0.1, Some(SWAY));
+        assert!((back - (last + 180.0).rem_euclid(360.0)).abs() < 0.5);
+        assert_eq!(spin.yaw(1, 0.5, 9.0, Some(SWAY)), back);
     }
 
     #[test]
@@ -289,25 +330,25 @@ mod tests {
     #[test]
     fn it_turns_once_in_twenty_seconds_until_a_drag_and_begins_again_for_another() {
         let mut spin = DollSpin::default();
-        let first = spin.yaw(1, 0.0, 0.0);
+        let first = spin.yaw(1, 0.0, 0.0, None);
         assert_eq!(first, DOLL_YAW);
         // Eased in: half a second lost to the first one.
         for _ in 0..205 {
-            spin.yaw(1, 0.0, 0.1);
+            spin.yaw(1, 0.0, 0.1, None);
         }
-        let round = spin.yaw(1, 0.0, 0.0);
+        let round = spin.yaw(1, 0.0, 0.0, None);
         assert!((round - DOLL_YAW).abs() < 0.5, "{round}");
         // A drag of an eighth takes over at once, and the body stays there.
-        let held = spin.yaw(1, 0.125, 0.1);
+        let held = spin.yaw(1, 0.125, 0.1, None);
         assert!((held - round - 45.0).abs() < 0.5, "{held}");
-        assert_eq!(spin.yaw(1, 0.125, 5.0), held);
+        assert_eq!(spin.yaw(1, 0.125, 5.0, None), held);
         // Another body: the front again, turning.
-        assert_eq!(spin.yaw(2, 0.125, 0.0), DOLL_YAW);
-        let on = spin.yaw(2, 0.125, 2.0);
+        assert_eq!(spin.yaw(2, 0.125, 0.0, None), DOLL_YAW);
+        let on = spin.yaw(2, 0.125, 2.0, None);
         assert!((on - (DOLL_YAW - 27.0)).abs() < 0.5, "by the front: {on}");
         // The screen closed and opened again.
-        spin.yaw(2, 0.3, 0.1);
+        spin.yaw(2, 0.3, 0.1, None);
         spin.closed();
-        assert_eq!(spin.yaw(2, 0.3, 0.0), DOLL_YAW);
+        assert_eq!(spin.yaw(2, 0.3, 0.0, None), DOLL_YAW);
     }
 }
