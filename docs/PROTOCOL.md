@@ -23,17 +23,17 @@ Section 10 records the independent design review this version went through and w
   **1,100 bytes** (`MAX_DATAGRAM_PAYLOAD`), well under the 1,200-byte initial QUIC MTU minus
   framing, so nothing depends on MTU discovery or on VPN/PPPoE paths. A snapshot that would not
   fit drops the farthest entities' updates for that tick (they are still tracked and catch up on
-  the next tick); the server counts the event. A dropped record frees what it cost: one the
-  client has is carried forward stale (a changed record's delta, about 6 bytes), one it has
-  never had is left out (written whole, 16 to 19 bytes), and as many go as the excess takes
-  (2026-12-25, review RW2 F1: reckoned at 6 bytes whatever it freed, the cap dropped every
-  first-sight record of a client with no baseline of about a hundred bodies, tick after tick,
-  and on land such a client was sent nobody). Since then a client whose snapshot is over
-  1,100 bytes is sent more than before, on a map too; the zone's report says the drops a client
-  a second (`cap_drops_s`). On land the cap undoes the open sky's choice from its end
-  (WORLD.md 6): the bodies of its count go first, farthest first, and its party, its target,
-  whoever it fought, its companions and whoever is within touch last (review RW2 F4: by
-  distance alone, a party member chosen across a melee was the first to go).
+  the next tick); the server counts the event. A record the client has is carried forward
+  stale, one it never had is left out. On a map the cap drops `excess / 6 + 1` records an
+  encode, whatever each frees, by distance alone, as it always did. On land (2026-12-25, review
+  RW2: WORLD.md 6) a dropped record frees what it cost, a changed record's delta of about 6
+  bytes carried and a record written whole of 16 to 19 left out (F1: reckoned at 6 whatever it
+  freed, the cap dropped every first-sight record of a client with no baseline of some 80
+  bodies or more, tick after tick, and on land such a client was sent nobody), and the cap
+  undoes the open sky's choice from its end: the bodies of its count go first, farthest first,
+  and its party, its target, whoever it fought, its companions and whoever is within touch last
+  (F4). The same fault stands on a map (WORLD.md 13, open). The zone's report says the drops a
+  client a second (`cap_drops_s`).
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.

@@ -597,59 +597,18 @@ impl Session {
         }
 
         let base_tick = baseline_tick;
-        let mut bytes = {
+        let bytes = {
             let base = base_idx.map(|i| &self.history[i]);
             snap.encode(base)
         };
         let others: Vec<EntityId> = droppable.iter().map(|d| d.0).collect();
-        // The farthest first; on land the count's nearest before the sky's first class and
-        // those it always sends (on a map every record is of one class: by distance alone).
-        droppable.sort_by(|a, b| a.2.cmp(&b.2).then(b.1.total_cmp(&a.1)));
-        let mut drop_iter = droppable.into_iter();
-        while bytes.len() > MAX_DATAGRAM_PAYLOAD {
-            // Drop enough of the farthest records at once to fit, then re-encode once; loop
-            // only if the estimate was short. What a record frees is what it cost: about 6
-            // bytes carried forward (a changed record's delta), at least 16 left out (one the
-            // client never had is written whole). Reckoned at 6 for both, the cap dropped 16
-            // records for every 6 bytes over, and from about a hundred bodies the client had
-            // never been sent it dropped all of them, tick after tick: a client arriving in a
-            // crowd on land, or one unheard for a second, was sent nobody (review RW2, F1).
-            let excess = bytes.len() - MAX_DATAGRAM_PAYLOAD;
-            let mut freed = 0usize;
-            let mut dropped_any = false;
+        let (bytes, drops) = {
             let base = base_idx.map(|i| &self.history[i]);
-            while freed <= excess {
-                let Some((id, _, _)) = drop_iter.next() else {
-                    break;
-                };
-                // (`normalize` left them ascending by id: a search, not a walk, for every
-                // record dropped; a crowded map's cap drops hundreds a snapshot.)
-                let idx = snap
-                    .entities
-                    .binary_search_by_key(&id, |e| e.id)
-                    .expect("droppable entity is listed");
-                match base.and_then(|b| b.find(id)) {
-                    // Carry the stale record forward: costs nothing on the wire.
-                    Some(rec) => {
-                        snap.entities[idx] = *rec;
-                        freed += 6;
-                    }
-                    // Never seen: leave it out entirely; it is first-sight again next tick.
-                    None => {
-                        snap.entities.remove(idx);
-                        freed += 16;
-                    }
-                }
-                self.oversize_drops += 1;
-                self.interest.dropped += 1;
-                dropped_any = true;
-            }
-            if !dropped_any {
-                break;
-            }
-            debug_assert_eq!(snap.baseline_tick, base_tick);
-            bytes = snap.encode(base);
-        }
+            fit_the_cap(&mut snap, base, bytes, droppable, land)
+        };
+        debug_assert_eq!(snap.baseline_tick, base_tick);
+        self.oversize_drops += drops;
+        self.interest.dropped += drops;
 
         // Who it carries, counted after the cap (a body left out was not sent; one carried
         // forward stale is the client's still), by one merged walk: the others, this
@@ -679,6 +638,69 @@ impl Session {
         self.snapshot_bytes += bytes.len() as u64;
         Some(bytes)
     }
+}
+
+/// The datagram's cap (PROTOCOL.md 1): records of `droppable` (another body's id, its distance,
+/// whether the land's sky puts it last) go from `snap`, the farthest first, until the snapshot
+/// fits in `MAX_DATAGRAM_PAYLOAD`: one the client has (in `base`) is carried forward stale, one
+/// it never had is left out; `bytes` is the snapshot as encoded so far. On land a dropped record
+/// frees what it cost, 6 bytes carried and 16 left out (review RW2, F1), and the sky's order
+/// holds (F4). On a map the cap is main's, byte for byte: `excess / 6 + 1` records an encode,
+/// whatever they free, by distance alone; there a client with no baseline of some 80 bodies or
+/// more is sent none of them, the fault F1 cured on land (WORLD.md 13, an open point). Returns
+/// the bytes and how many records went.
+pub fn fit_the_cap(
+    snap: &mut Snapshot,
+    base: Option<&Snapshot>,
+    mut bytes: Vec<u8>,
+    mut droppable: Vec<(EntityId, f32, bool)>,
+    land: bool,
+) -> (Vec<u8>, u64) {
+    // The farthest first; on land the count's nearest before the sky's first class and those
+    // it always sends (on a map every record is of one class: by distance alone).
+    droppable.sort_by(|a, b| a.2.cmp(&b.2).then(b.1.total_cmp(&a.1)));
+    let mut drops = 0u64;
+    let mut drop_iter = droppable.into_iter();
+    while bytes.len() > MAX_DATAGRAM_PAYLOAD {
+        // Drop enough of the farthest records at once to fit, then re-encode once; loop only
+        // if the estimate was short.
+        let excess = bytes.len() - MAX_DATAGRAM_PAYLOAD;
+        let (mut freed, mut dropped) = (0usize, 0usize);
+        let enough = |freed: usize, dropped: usize| match land {
+            true => freed > excess,
+            false => dropped > excess / 6,
+        };
+        while !enough(freed, dropped) {
+            let Some((id, _, _)) = drop_iter.next() else {
+                break;
+            };
+            // (`normalize` left them ascending by id: a search, not a walk, for every record
+            // dropped; a crowded map's cap drops hundreds a snapshot.)
+            let idx = snap
+                .entities
+                .binary_search_by_key(&id, |e| e.id)
+                .expect("droppable entity is listed");
+            match base.and_then(|b| b.find(id)) {
+                // Carry the stale record forward: costs nothing on the wire.
+                Some(rec) => {
+                    snap.entities[idx] = *rec;
+                    freed += 6;
+                }
+                // Never seen: leave it out entirely; it is first-sight again next tick.
+                None => {
+                    snap.entities.remove(idx);
+                    freed += 16;
+                }
+            }
+            dropped += 1;
+        }
+        if dropped == 0 {
+            break;
+        }
+        drops += dropped as u64;
+        bytes = snap.encode(base);
+    }
+    (bytes, drops)
 }
 
 /// In the command stance with the button held: what grants squad sight and lets orders
@@ -843,6 +865,145 @@ pub fn projectile_state(pr: &Projectile) -> EntityState {
 
 #[cfg(test)]
 mod tests {
+
+    /// The cap of main as it stood before the zone on land (9f4b85e5, session.rs 590 to 625),
+    /// line for line: the reference a map's cap is held to.
+    fn mains_cap(
+        snap: &mut Snapshot,
+        base: Option<&Snapshot>,
+        mut bytes: Vec<u8>,
+        mut droppable: Vec<(EntityId, f32)>,
+    ) -> (Vec<u8>, u64) {
+        let mut oversize_drops = 0;
+        droppable.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut drop_iter = droppable.into_iter();
+        while bytes.len() > MAX_DATAGRAM_PAYLOAD {
+            let excess = bytes.len() - MAX_DATAGRAM_PAYLOAD;
+            let mut to_drop = excess / 6 + 1;
+            let mut dropped_any = false;
+            while to_drop > 0 {
+                let Some((id, _)) = drop_iter.next() else {
+                    break;
+                };
+                let idx = snap
+                    .entities
+                    .iter()
+                    .position(|e| e.id == id)
+                    .expect("droppable entity is listed");
+                match base.and_then(|b| b.find(id)) {
+                    Some(rec) => snap.entities[idx] = *rec,
+                    None => {
+                        snap.entities.remove(idx);
+                    }
+                }
+                oversize_drops += 1;
+                to_drop -= 1;
+                dropped_any = true;
+            }
+            if !dropped_any {
+                break;
+            }
+            bytes = snap.encode(base);
+        }
+        (bytes, oversize_drops)
+    }
+
+    /// A body's record at `(x, y)`, facing `yaw` (tenths of a degree).
+    fn record(id: u32, x: f32, y: f32, yaw: u16) -> EntityState {
+        EntityState {
+            id,
+            spawn: SpawnInfo::Player {
+                frame: 1,
+                team: 1,
+                aspects: 0,
+            },
+            pos: quant::quantize_pos3([x, y, 40.0]),
+            yaw,
+            pitch: 0,
+            vel: None,
+            anim: 0,
+            acting: 0,
+            health: None,
+            flags: flags::ALIVE,
+            status: 0,
+        }
+    }
+
+    /// A client at the origin (id 1) and a crowd of `n` from id `from`, on rings round it 3,000
+    /// units and farther out (so that a record is 17 bytes or more), the first `known` of them
+    /// in the baseline at tick 1 where each stood a step away and faced elsewhere: the snapshot
+    /// of tick 2 as encoded, its baseline, and what the cap may drop.
+    fn a_crowd(
+        n: u32,
+        from: u32,
+        known: u32,
+    ) -> (Snapshot, Snapshot, Vec<u8>, Vec<(EntityId, f32)>) {
+        let at = |k: u32| {
+            let a = k as f32 * 0.37;
+            let r = 3000.0 + 40.0 * k as f32;
+            (r * a.cos(), r * a.sin(), r)
+        };
+        let mut base = Snapshot::new(1);
+        base.entities.push(record(1, 0.0, 0.0, 0));
+        for k in 0..known {
+            let (x, y, _) = at(k);
+            base.entities.push(record(from + k, x + 8.0, y, 900));
+        }
+        base.normalize(None);
+        let mut snap = Snapshot::new(2);
+        snap.baseline_tick = 1;
+        snap.entities.push(record(1, 0.0, 0.0, 0));
+        let mut droppable = Vec::new();
+        for k in 0..n {
+            let (x, y, r) = at(k);
+            snap.entities.push(record(from + k, x, y, 1800));
+            droppable.push((from + k, r));
+        }
+        snap.normalize(Some(&base));
+        let bytes = snap.encode(Some(&base));
+        (snap, base, bytes, droppable)
+    }
+
+    #[test]
+    fn on_a_map_the_cap_drops_as_main_s_did_byte_for_byte() {
+        // (crowd, its first id, how many of it the client has): nobody known (the fault F1),
+        // everybody known and changed, half and half; ids of one byte and of two.
+        for (n, from, known) in [(120, 300, 0), (150, 300, 150), (120, 20, 60), (90, 2, 0)] {
+            let (snap, base, bytes, droppable) = a_crowd(n, from, known);
+            assert!(
+                bytes.len() > MAX_DATAGRAM_PAYLOAD,
+                "the crowd is over the cap"
+            );
+            let mains = {
+                let mut snap = snap.clone();
+                let out = mains_cap(&mut snap, Some(&base), bytes.clone(), droppable.clone());
+                (out, snap.entities)
+            };
+            let ours = {
+                let mut snap = snap.clone();
+                let on_map = droppable.iter().map(|&(id, d)| (id, d, false)).collect();
+                let out = fit_the_cap(&mut snap, Some(&base), bytes.clone(), on_map, false);
+                (out, snap.entities)
+            };
+            assert_eq!(ours, mains, "crowd {n} from {from}, {known} known");
+        }
+    }
+
+    #[test]
+    fn on_land_the_cap_sends_what_fits_of_a_crowd_the_client_never_had() {
+        // 120 bodies the client never had: main's arithmetic (a map's) leaves out every one,
+        // the land's sends the nearest that fit.
+        let (snap, base, bytes, droppable) = a_crowd(120, 300, 0);
+        let kept = |land: bool| {
+            let mut snap = snap.clone();
+            let d = droppable.iter().map(|&(id, d)| (id, d, false)).collect();
+            let (out, _) = fit_the_cap(&mut snap, Some(&base), bytes.clone(), d, land);
+            assert!(out.len() <= MAX_DATAGRAM_PAYLOAD);
+            snap.entities.len() - 1
+        };
+        assert_eq!(kept(false), 0, "on a map, as on main: nobody");
+        assert!(kept(true) >= 50, "on land: {} of 120", kept(true));
+    }
     use super::*;
 
     #[test]
