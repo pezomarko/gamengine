@@ -76,6 +76,10 @@ const OWN_END_REACH: f32 = 160.0;
 /// The own body's words wait for a bursting shot's area this long after it was let go at
 /// most (a Fireball flies up to 3 s).
 const OWN_BURST_SECS: f32 = 4.0;
+/// An own area cast is waited for as the zone's copy this long at most (it comes a round
+/// trip and a render delay after the cast): one the zone never made is forgotten then, and
+/// silences no later copy the prediction did not cast (review RA3, N5).
+const OWN_AREA_SECS: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -472,7 +476,7 @@ pub struct Scene {
     /// The own cast under way (its kit's slot) and whether it was let go; the own areas cast
     /// whose copies from the zone are not heard again (a row that names a set: SOUND.md 3).
     own_cast: Option<(u8, bool)>,
-    own_areas: Vec<u8>,
+    own_areas: Vec<(f32, u8)>,
     /// The frame clock (`own`'s `now`).
     now: f32,
     /// The own body's statuses, as its prediction had them last frame.
@@ -1011,7 +1015,7 @@ impl Scene {
             return true;
         }
         let Of::Kit(slot) = of else { return false };
-        match self.own_areas.iter().position(|&a| a == slot) {
+        match self.own_areas.iter().position(|&(_, a)| a == slot) {
             Some(i) => {
                 self.own_areas.remove(i);
                 true
@@ -1321,6 +1325,7 @@ impl Scene {
         self.own_id = Some(o.id);
         self.now = now;
         self.own_bursts.retain(|&(t, _)| now - t < OWN_BURST_SECS);
+        self.own_areas.retain(|&(t, _)| now - t < OWN_AREA_SECS);
         let Some(mut own) = self.own else {
             let anim = anims.last().map_or(anim::IDLE, |&(_, a)| a);
             self.own = Some(OwnSeen {
@@ -1387,7 +1392,7 @@ impl Scene {
                         if self.own_areas.len() == SHOTS_KEPT {
                             self.own_areas.remove(0);
                         }
-                        self.own_areas.push(ability);
+                        self.own_areas.push((now, ability));
                     }
                     let maker = Maker::Verb(AREA);
                     let of = Of::Kit(ability);

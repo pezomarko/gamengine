@@ -766,6 +766,48 @@ fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
     );
 }
 
+/// N5 (AP6b): a predicted own area the zone never made was kept (`own_areas`) and silenced a
+/// later copy of that slot's area the prediction did not cast. A copy is waited for as long
+/// as one can come (`OWN_AREA_SECS`): within it the copy is silent (heard as it was cast),
+/// after it a copy is heard as it comes.
+#[test]
+fn ra3_n5_a_stale_own_area_silences_no_later_copy() {
+    let (mut s, sheet) = scene(TickRate::COMBAT);
+    let o = Vec3::ZERO;
+    let flame = slot(&sheet, "flame_burst");
+    let cast = |s: &mut Scene, now: f32, tick: u32| {
+        let a = Action::Area {
+            ability: flame,
+            step: 0,
+            target: 0,
+        };
+        s.own(now, me(), &[], &[(tick, a)]);
+        s.take(o)
+    };
+    let copy = |s: &mut Scene, id: u32, tick: u32| {
+        s.sample(Sample {
+            def: flame as u32,
+            ..area(id, tick, 1, Vec3::new(300.0, 0.0, 0.0))
+        });
+        s.take(o)
+            .iter()
+            .filter(|h| h.rule == Rule::AreaMade)
+            .count()
+    };
+    s.own(0.0, me(), &[], &[]);
+    // Cast, and its copy half a second on: heard once, as it was cast.
+    assert!(!cast(&mut s, 0.2, 113).is_empty());
+    s.own(0.7, me(), &[], &[]);
+    assert_eq!(copy(&mut s, 70, 145), 0, "the copy of the area cast");
+    // Cast, and the zone never makes it; five seconds on a copy the prediction did not cast.
+    cast(&mut s, 1.0, 165);
+    s.own(6.0, me(), &[], &[]);
+    assert!(
+        copy(&mut s, 71, 485) > 0,
+        "a copy nothing waited for is heard"
+    );
+}
+
 /// K5. `status/burn`'s `ends` (`fire_out` at 1.2, gain 0.4) has no `most`. A Fireball sets
 /// up to eight bodies alight on one tick (`max_targets = 8`), a Flame Burst six; their Burns
 /// end on one tick, eight seconds on: eight `fire_out` start in one frame, the frame's whole
