@@ -323,7 +323,8 @@ fn told_step(
     for w in due {
         // (The own body's part of a word about a blow on it is made as it comes, F2.)
         let mine = about_own(&w, OWN_ID);
-        let held = held_by(&w, OWN_ID, others, pack, None, rate);
+        let ended = ended_blow(c, w.by, t, hold, pack);
+        let held = held_by(&w, OWN_ID, others, pack, None, ended, rate);
         holds.extend(
             held.into_iter()
                 .filter(|(key, _)| *key != OWN || !mine)
@@ -2205,7 +2206,7 @@ fn a_word_holds_its_striker_and_the_body_struck() {
         };
         let swinging = [drawn(7, anim::SWING)];
         let held = |w: &Word, others: &[RenderEntity], own: Option<&gm_core::vocab::Ability>| {
-            held_by(w, OWN_ID, others, Some(&pack), own, rate)
+            held_by(w, OWN_ID, others, Some(&pack), own, None, rate)
         };
         assert_eq!(
             held(&hit(7, TARGET_ID, 0), &swinging, None),
@@ -2227,12 +2228,34 @@ fn a_word_holds_its_striker_and_the_body_struck() {
             vec![(TARGET_ID, span)],
             "a swing no frame drew: the body struck is held, the striker's recovery is not"
         );
-        for stance in [anim::WINDUP, anim::CAST, anim::IDLE] {
+        // RA2's W1 (AP14): a word shown while its striker is drawn winding up its blow (rule 5
+        // gave way, or a bolt's landing then) holds the body struck by that blow; the striker
+        // is not held in its wind-up.
+        assert_eq!(
+            held(&hit(7, TARGET_ID, 0), &[drawn(7, anim::WINDUP)], None),
+            vec![(TARGET_ID, span)],
+            "a striker drawn winding up its blow: the body struck is held, the striker is not"
+        );
+        for stance in [anim::CAST, anim::IDLE] {
             assert!(
                 held(&hit(7, TARGET_ID, 0), &[drawn(7, stance)], None).is_empty(),
                 "a striker drawn {stance} (a bolt's, a pulse's) holds nothing"
             );
         }
+        // And one drawn idle whose track ended a wind-up undrawn, or holds its blow ahead
+        // (`ended_blow`): the body struck by that blow.
+        assert_eq!(
+            held_by(
+                &hit(7, TARGET_ID, 0),
+                OWN_ID,
+                &[drawn(7, anim::IDLE)],
+                Some(&pack),
+                None,
+                Some(sword),
+                rate
+            ),
+            vec![(TARGET_ID, span)]
+        );
         assert!(
             held(&hit(7, TARGET_ID, 0), &[], None).is_empty(),
             "out of sight"
@@ -2309,6 +2332,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
             &others,
             Some(&pack),
             None,
+            None,
             (Vec3::ZERO, 0.0),
             rate,
         )
@@ -2357,8 +2381,15 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
         None,
         "a death blow"
     );
+    // RA2's W1 (AP14): a word shown while its striker winds up its blow makes the body
+    // struck flinch by that blow, as a word about the own body does (`newest_blow`).
     assert_eq!(
         felt(&hit(0, false), "overhead", anim::WINDUP, 180.0),
+        Some((TARGET_ID, true)),
+        "shown in the wind-up"
+    );
+    assert_eq!(
+        felt(&hit(0, false), "overhead", anim::CAST, 180.0),
         None,
         "a bolt's"
     );
@@ -2980,11 +3011,12 @@ fn ra2_pulse_scene(
                     continue;
                 }
                 count.words += 1;
-                let held = held_by(&w, OWN_ID, &others, Some(&pack), None, rate);
+                let ended = ended_blow(&c, w.by, t, hold, Some(&pack));
+                let held = held_by(&w, OWN_ID, &others, Some(&pack), None, ended, rate);
                 count.held_struck += held.iter().any(|(k, _)| *k == struck) as usize;
                 count.held_striker += held.iter().any(|(k, _)| *k == striker) as usize;
                 let me_at = (c.mover.mv.origin, c.mover.yaw);
-                let felt = flinch_of(&w, OWN_ID, &others, Some(&pack), None, me_at, rate);
+                let felt = flinch_of(&w, OWN_ID, &others, Some(&pack), None, ended, me_at, rate);
                 count.flinched += felt.is_some() as usize;
                 count.flinched_hard += felt.is_some_and(|(_, hard)| hard) as usize;
             }
@@ -3391,6 +3423,9 @@ struct Weathered {
     /// the flinch is made by the same test of the striker's blow, `blow_of`).
     held_struck: u32,
     held_striker: u32,
+    /// AP14 (W1's rest): on the frame the hit was shown, the striker's track held no sample of
+    /// its blow (a wind-up, a swing or a recovery), behind the render tick or ahead of it.
+    unknown: bool,
 }
 
 fn weather_case(o: &Other, w: &Weather) -> Weathered {
@@ -3529,6 +3564,13 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
             found.held_striker += u32::from(key == id);
             found.held_struck += u32::from(key == TARGET_ID);
         }
+        if effects.sparked > 0 && found.spark.is_none() {
+            let blow = |a: u8| matches!(a, anim::WINDUP | anim::SWING | anim::RECOVER);
+            found.unknown = !c
+                .tracks()
+                .get(&id)
+                .is_some_and(|tr| tr.samples.iter().any(|(_, e)| blow(e.anim)));
+        }
         for e in &others {
             let acted = (e.acting as usize)
                 .checked_sub(1)
@@ -3644,8 +3686,9 @@ fn the_strike_is_one_moment_in_worse_weather() {
 /// hit shown before its striker's drawn strike is wrong too, else it is only counted.
 fn weather_wrong(w: &Weather, never_early: bool) -> usize {
     let (mut counted, mut wrong) = (0, Vec::new());
-    // Hits shown with nobody held (RA2's W1), and of them those whose blow no frame drew.
-    let (mut unheld, mut undrawn) = (0u32, 0u32);
+    // Hits shown with nobody held (RA2's W1), and of them those whose blow no frame drew and
+    // those whose striker's track held no sample of the blow as the hit was shown.
+    let (mut unheld, mut undrawn, mut unknown) = (0u32, 0u32, 0u32);
     // What went wrong, by kind.
     let mut kinds: std::collections::BTreeMap<&str, u32> = Default::default();
     // The hit before the drawn strike: by rate and band, how many of how many, and by
@@ -3726,8 +3769,15 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
                                 if never_early && f.struck.is_some() {
                                     why.push("the hit shown and the body struck not held");
                                 }
+                                // AP14: in every weather, the body struck is held whenever the
+                                // striker's track holds a sample of the blow as the hit is
+                                // shown (`struck_by`, `ended_blow`).
+                                if !f.unknown {
+                                    why.push("the body struck not held, its blow in the track");
+                                }
                                 unheld += 1;
                                 undrawn += u32::from(f.struck.is_none());
+                                unknown += u32::from(f.unknown);
                             }
                             for k in &why {
                                 *kinds.entry(k).or_default() += 1;
@@ -3747,7 +3797,8 @@ fn weather_wrong(w: &Weather, never_early: bool) -> usize {
     }
     println!(
         "weather \"{}\": {counted} cases, {} wrong; {unheld} hits shown with the body struck \
-         not held, {undrawn} of them with no frame of the blow drawn",
+         not held, {undrawn} of them with no frame of the blow drawn, {unknown} with no sample of \
+         it in the striker's track",
         w.name,
         wrong.len()
     );

@@ -417,6 +417,68 @@ pub(super) fn blow_of<'a>(
     blow_arc(ability).map(|_| (ability, e.anim == anim::SWING))
 }
 
+/// The blow a word of a hit is of, for the body struck alone (FEEL.md 3.6; RA2's W1, the
+/// reviewer's cure): its striker's as `blow_of` finds it; or, where the word is shown while
+/// its striker is still drawn winding up (the word's wait ran out before the strike was
+/// drawn: rule 5 gives way, FEEL.md 3.5), the blow it winds up, as a word about the own body
+/// takes it (`newest_blow`); or `ended`, a blow whose wind-up its striker's track ended with
+/// no swing drawn (`ended_blow`). The striker itself is never held in its wind-up: a hold
+/// eats drawn motion, and the wind-up's is the warning.
+pub(super) fn struck_by<'a>(
+    by: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&'a ContentPack>,
+    ended: Option<&'a gm_core::vocab::Ability>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    use gm_core::sim::anim;
+    if let Some((blow, _)) = blow_of(by, others, pack) {
+        return Some(blow);
+    }
+    let Some(e) = others.iter().find(|e| e.id == by) else {
+        return ended;
+    };
+    if e.anim != anim::WINDUP {
+        return ended;
+    }
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| ability)
+}
+
+/// A blow the striker `by` is in by its track where the frame draws it in none (FEEL.md 3.6;
+/// RA2's W1): behind, a wind-up or a swing whose end the render tick `t` reached within
+/// `within` ticks (a far band's interval) with no swing drawn, its swing and recovery lost on
+/// the way (a word that waited for that end is shown on the frame it is drawn); else, ahead,
+/// the first sample the render tick has not reached that winds up, swings or recovers a blow
+/// (its samples late or its wind-up lost: the blow is in hand and not drawn yet). That
+/// blow; `None` otherwise, and for a striker drawn in a blow (`struck_by` reads that).
+pub(super) fn ended_blow<'a>(
+    c: &ClientState,
+    by: u32,
+    t: u32,
+    within: u32,
+    pack: Option<&'a ContentPack>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    use gm_core::sim::anim;
+    let samples = &c.tracks().get(&by)?.samples;
+    let reached = samples.partition_point(|(tick, _)| *tick <= t);
+    let blow = |a: u8| matches!(a, anim::WINDUP | anim::SWING | anim::RECOVER);
+    let (at, now) = samples.get(reached.checked_sub(1)?)?;
+    if blow(now.anim) {
+        return None;
+    }
+    let lately = gm_core::sim::tick_delta(t, *at) <= within as i32;
+    let behind = reached
+        .checked_sub(2)
+        .and_then(|i| samples.get(i))
+        .filter(|(_, e)| lately && matches!(e.anim, anim::WINDUP | anim::SWING));
+    let ahead = || samples.iter().skip(reached).find(|(_, e)| blow(e.anim));
+    let (_, e) = behind.or_else(ahead)?;
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| ability)
+}
+
 /// Whether a word is the zone's about a blow on the own body (the architect's F2 of
 /// 2026-12-24): a hit of another's hand on it, or its parry of another's blow. It is felt as
 /// it comes (`own_struck_of`), not on the striker's drawn strike: the own stagger, the bar
@@ -562,12 +624,14 @@ pub(super) fn own_struck_of(
 /// blow's word alone: a bolt's, an area's and a pulse's make none (their striker is drawn in
 /// no blow). `own`: the own blow a word of the own hand is of; `me_at`: where the own body is
 /// drawn and the way it faces.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn flinch_of(
     w: &crate::fx::Word,
     me: u32,
     others: &[gm_net::client::RenderEntity],
     pack: Option<&ContentPack>,
     own: Option<&gm_core::vocab::Ability>,
+    ended: Option<&gm_core::vocab::Ability>,
     me_at: (Vec3, f32),
     rate: TickRate,
 ) -> Option<(u32, bool)> {
@@ -587,7 +651,7 @@ pub(super) fn flinch_of(
     let blow = if w.by == me {
         own?
     } else {
-        blow_of(w.by, others, pack)?.0
+        struck_by(w.by, others, pack, ended)?
     };
     let weight = weight_of(blow, rate.dt());
     let at = |id: u32| {
@@ -623,6 +687,7 @@ pub(super) fn held_by(
     others: &[gm_net::client::RenderEntity],
     pack: Option<&ContentPack>,
     own: Option<&gm_core::vocab::Ability>,
+    ended: Option<&gm_core::vocab::Ability>,
     rate: TickRate,
 ) -> Vec<(u32, f32)> {
     let dt = rate.dt();
@@ -639,10 +704,13 @@ pub(super) fn held_by(
             absorbed,
             ..
         } => {
+            // (The body struck is held by the blow its striker winds up when the word is shown
+            // before the strike is drawn, `struck_by`; the striker only in its swing.)
             let (blow, swinging) = if w.by == me {
                 (own, false)
             } else {
-                blow_of(w.by, others, pack).map_or((None, false), |(b, s)| (Some(b), s))
+                let swinging = blow_of(w.by, others, pack).is_some_and(|(_, s)| s);
+                (struck_by(w.by, others, pack, ended), swinging)
             };
             let Some(span) = blow.and_then(|b| hit_stop_of(b, dt)) else {
                 return held;
@@ -2953,7 +3021,18 @@ impl App {
             // Whose poses it holds (FEEL.md 3.6), in the picture alone.
             // (The own body's part of a word about a blow on it was made as it came.)
             let mine = about_own(&w, me);
-            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
+            // A blow of another's whose wind-up its track ended undrawn (RA2's W1).
+            let ended = ended_blow(c, w.by, seen.t, hold, o.pack.as_ref());
+            let held = held_by(
+                &w,
+                me,
+                &seen.others,
+                o.pack.as_ref(),
+                own_blow,
+                ended,
+                o.rate,
+            );
+            for (key, secs) in held {
                 if key == OWN && mine {
                     continue;
                 }
@@ -2999,6 +3078,7 @@ impl App {
                 &seen.others,
                 o.pack.as_ref(),
                 own_blow,
+                ended,
                 me_at,
                 o.rate,
             )
