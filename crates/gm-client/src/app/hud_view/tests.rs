@@ -1351,6 +1351,8 @@ fn the_tracker_steps_back_while_a_window_is_over_it() {
             let mut canvas = Recorder::with_bundle(size.0, size.1);
             let mut state = ui::UiState::default();
             let view = HudView {
+                picked: None,
+                stand: Vec3::ZERO,
                 tags: &[],
                 pops: &[],
                 first_person: false,
