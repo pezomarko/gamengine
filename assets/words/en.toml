@@ -3176,6 +3176,7 @@ view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
 # the numbers' tags, the squad's rows and a seller's tag.
 stage_of = "Stage {n} of {max}"
+raids_key = "the raid's"      # under the name of a key the raid holds (START.md 5, "Doors")
 earns = "Earns"
 here = "Here"
 goal = "{place} · {dist}"

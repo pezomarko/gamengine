@@ -135,12 +135,25 @@ pub(crate) struct TrackerFacts {
     pub task: String,
     /// What stands in the way of it here and now, a line each (`OrderState::notes`).
     pub notes: Vec<String>,
+    /// The keys the raid holds and has not used (START.md 5, "Doors").
+    pub keys: Vec<KeyFacts>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
     pub earns: Option<(Option<String>, &'static str, String)>,
     /// Where to: the place's name, and how far in the engine's units (`None`: here).
     pub place: Option<(String, Option<f32>)>,
+}
+
+/// A key the raid holds: a chip in the tracker, lit as it lands and faint as it goes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct KeyFacts {
+    /// Its picture in the atlas, and its name.
+    pub icon: String,
+    pub name: String,
+    /// How new it is, 1 to 0 over half a second; and how much of it is there still.
+    pub fresh: f32,
+    pub there: f32,
 }
 
 /// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
@@ -797,6 +810,7 @@ fn tracker_facts(
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
         notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
+        keys: Vec::new(),
         share: match which {
             Some(line) => Some(ShareFacts { line, bar: None }),
             None => part.filter(|part| !part.over).map(ShareFacts::of),

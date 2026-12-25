@@ -214,6 +214,7 @@ fn lives_are_the_lanes_own_and_run_only_while_the_lane_is_drawn() {
         action: Action::Use,
         name: "Smith".into(),
         does: "Talk".into(),
+        why_not: None,
     };
     n.prompt(Some(smith.clone()));
     n.tick(3600.0, all);
@@ -511,6 +512,7 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
         action: Action::Use,
         name: String::new(),
         does: say(W::UseStall, &[("name", "Keeper".into())]),
+        why_not: None,
     }));
     let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
     let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), false);
@@ -523,6 +525,22 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
     let at = HudLayout::of((1920.0, 1080.0), 2.0, false);
     assert_eq!(at.first_person().prompt.0, 960.0);
     assert!(at.prompt.0 > 960.0);
+    // Where the key would be refused the reason is under it, on the same plate.
+    n.prompt(Some(Prompt {
+        action: Action::Use,
+        name: String::new(),
+        does: "Open the chest".into(),
+        why_not: Some("Its guards still stand.".into()),
+    }));
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.2), false);
+    let refused = state.find_id("notice.prompt").expect("the prompt");
+    assert_eq!(refused.text, "Open the chest");
+    let why = state.find_id("notice.prompt.why").expect("the reason");
+    assert_eq!(why.text, "Its guards still stand.");
+    assert!(state.shows("E"));
+    assert!(why.rect.y >= refused.rect.y && refused.rect.h > prompt.rect.h);
+    let foot = |r: &crate::ui::Rect| r.y + r.h;
+    assert!((foot(&why.rect) - foot(&refused.rect)).abs() <= 4.0);
 }
 
 #[test]

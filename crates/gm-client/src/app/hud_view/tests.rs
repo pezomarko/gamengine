@@ -121,6 +121,7 @@ fn fight() -> HudFacts {
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
+            keys: Vec::new(),
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]),
                 bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
@@ -164,6 +165,7 @@ fn arrival() -> HudFacts {
         count: Some((2, 7)),
         task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
+        keys: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Sparring Master".to_string(), Some(1024.0))),

@@ -91,6 +91,7 @@ impl App {
             action: keys::Action::Sit,
             name: String::new(),
             does: w(W::UseCampfire).to_string(),
+            why_not: None,
         })
     }
 
@@ -101,6 +102,7 @@ impl App {
             action: keys::Action::Use,
             name: name.to_string(),
             does,
+            why_not: None,
         };
         if self.in_reach(self.shrines.iter().copied()) {
             let name = crate::words::place("shrine").0;
@@ -156,6 +158,7 @@ impl App {
             action: keys::Action::Use,
             name: String::new(),
             does: w(does).to_string(),
+            why_not: None,
         }
     }
 

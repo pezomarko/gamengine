@@ -130,6 +130,8 @@ pub(crate) struct Prompt {
     pub action: Action,
     pub name: String,
     pub does: String,
+    /// Why the key would do nothing now: the prompt is dim, and this is said under it.
+    pub why_not: Option<String>,
 }
 
 /// A banner (mockup 07). Only `name` is needed; every other part is drawn when it is set.
