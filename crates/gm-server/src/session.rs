@@ -201,6 +201,8 @@ pub struct Interest {
     pub others: u64,
     pub new: u64,
     pub cut: u64,
+    /// Records the datagram's cap carried forward stale or left out.
+    pub dropped: u64,
 }
 
 /// A client that sends no input for this long is kicked (WEB.md 3.3): a QUIC connection
@@ -554,8 +556,6 @@ impl Session {
                     continue;
                 }
                 if e.is_player {
-                    self.interest.others += 1;
-                    self.interest.new += u64::from(last.is_none_or(|l| l.find(e.id).is_none()));
                     let scheduled =
                         base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, dist);
                     let rec = match base_rec {
@@ -587,16 +587,22 @@ impl Session {
             let base = base_idx.map(|i| &self.history[i]);
             snap.encode(base)
         };
+        let others: Vec<EntityId> = droppable.iter().map(|d| d.0).collect();
         droppable.sort_by(|a, b| b.1.total_cmp(&a.1));
         let mut drop_iter = droppable.into_iter();
         while bytes.len() > MAX_DATAGRAM_PAYLOAD {
-            // Drop enough of the farthest records at once (about 6 bytes each) to fit, then
-            // re-encode once; loop only if the estimate was short.
+            // Drop enough of the farthest records at once to fit, then re-encode once; loop
+            // only if the estimate was short. What a record frees is what it cost: about 6
+            // bytes carried forward (a changed record's delta), at least 16 left out (one the
+            // client never had is written whole). Reckoned at 6 for both, the cap dropped 16
+            // records for every 6 bytes over, and from about a hundred bodies the client had
+            // never been sent it dropped all of them, tick after tick: a client arriving in a
+            // crowd on land, or one unheard for a second, was sent nobody (review RW2, F1).
             let excess = bytes.len() - MAX_DATAGRAM_PAYLOAD;
-            let mut to_drop = excess / 6 + 1;
+            let mut freed = 0usize;
             let mut dropped_any = false;
             let base = base_idx.map(|i| &self.history[i]);
-            while to_drop > 0 {
+            while freed <= excess {
                 let Some((id, _)) = drop_iter.next() else {
                     break;
                 };
@@ -607,14 +613,18 @@ impl Session {
                     .expect("droppable entity is listed");
                 match base.and_then(|b| b.find(id)) {
                     // Carry the stale record forward: costs nothing on the wire.
-                    Some(rec) => snap.entities[idx] = *rec,
+                    Some(rec) => {
+                        snap.entities[idx] = *rec;
+                        freed += 6;
+                    }
                     // Never seen: leave it out entirely; it is first-sight again next tick.
                     None => {
                         snap.entities.remove(idx);
+                        freed += 16;
                     }
                 }
                 self.oversize_drops += 1;
-                to_drop -= 1;
+                self.interest.dropped += 1;
                 dropped_any = true;
             }
             if !dropped_any {
@@ -624,6 +634,14 @@ impl Session {
             bytes = snap.encode(base);
         }
 
+        // Who it carries, counted after the cap (a body left out was not sent; one carried
+        // forward stale is the client's still).
+        for id in others {
+            if snap.find(id).is_some() {
+                self.interest.others += 1;
+                self.interest.new += u64::from(last.is_none_or(|l| l.find(id).is_none()));
+            }
+        }
         self.interest.snapshots += 1;
         self.history.push_back(snap);
         while self.history.len() > HISTORY {

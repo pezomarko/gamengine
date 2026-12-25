@@ -798,8 +798,11 @@ because the 1,100-byte datagram throws the farthest out (34,000 to 36,000 bodies
 again a client); 2.1 GB. The open sky's count is what keeps land cheaper than a map: snapshots
 cost the sent, not the zone. Turned at 600 (one run each, load 17 to 32): `K` 48 in the square,
 21.0 KB/s and 313 MB; `K` 192, 194 others but 7.3 KB/s, because the datagram's cap then throws
-out 11,500 bodies a second a client and 124 corrections a bot a minute go unexplained: **`K`
-is bounded by the datagram, not by the tick**. `R_far` 3,072 on the roads, 60 others and 21.6 KB/s;
+out 11,500 bodies a second a client and 124 corrections a bot a minute go unexplained. (Read here
+until 2026-12-25 as "`K` is bounded by the datagram, not by the tick": withdrawn, it was the
+cap's fault F1 of review RW2, whose clients were blind; with the cap cured, at `K` 192 the zone
+sent 44 to 48 KB a second a player and held 780 MB: `K` is bounded by the bytes and the memory.)
+`R_far` 3,072 on the roads, 60 others and 21.6 KB/s;
 12,288, 78 others and 20.6 KB/s. What a wall would save (`--sky-probe`, 200 bodies): in the Great
 Square 4.0% of the bodies sent are behind something (the Bell Tower), on the roads none; a body
 in the City's lanes was not measured. The corrections are the bots' crowd, all but a few
@@ -942,13 +945,25 @@ that every zone's inputs share.
      3.2 ms) and memory (495 MB); the bytes give first (30.3 to 32.0 KB/s at 600). Proposed: the
      country in one process stands; cut the densest place's bytes before a seam (the full band
      by rank, the nearest 32, not by distance; or `K` 64 in the full band).
-  2. **`K` and `R_far`**: keep 96 and 6,144; `K` is bounded by the 1,100-byte datagram (at 192
-     the cap churns and corrections go unexplained), `R_far` costs little either way on roads.
+  2. **`K` and `R_far`**: keep 96 and 6,144; `R_far` costs little either way on roads. (The
+     reason given for `K`, that it is bounded by the 1,100-byte datagram, was the cap's fault F1
+     of review RW2 read as a law, and is withdrawn: below.)
   3. **The wire**: no change needed. A bot cannot ask for its arrival place (`Hello` has no
      field); the zone's `--arrive-at` serves the measurement, and a player's place is the hub's
      record (the next package).
   4. **The visibility table**: in the square 4% of the sent are behind something, on the roads
      none: build it on a measurement of the City's lanes, which this package did not make.
+- 2026-12-25, review RW2 of package WS1, and its cures (team World, coder seat; the architect's
+  answers of 02:06). **F1, the datagram's cap**: a dropped record was reckoned to free 6 bytes,
+  what a changed one does; one the client never had is written whole (16 to 19 bytes) and is
+  left out, so from about a hundred first-sight bodies every one of them was dropped, tick after
+  tick: a client that arrived in a crowd on land, or was unheard for a second, was sent nobody
+  (the review's 130 bots at the West Pass saw nobody in 50 s; its test: none of 96 after 192
+  snapshots). Cured: a drop frees what the record cost (PROTOCOL.md 1); the zone counts
+  "others" after the cap and reports the cap's drops (`cap_drops_s`). On a map a client is
+  sent more when its snapshot is over 1,100 bytes. **`K` stays 96, for another reason**: at
+  192 with the cure the zone sent 44 to 48 KB a second a player and held 780 MB (the review's
+  run): `K` is bounded by the bytes and the memory, not by the datagram.
 
 ## 14. The land on disk
 

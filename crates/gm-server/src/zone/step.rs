@@ -491,6 +491,7 @@ impl Run {
             others = format_args!("{:.1}", self.report.others_mean),
             others_new_s = format_args!("{:.1}", self.report.others_new_per_s),
             sky_cut = format_args!("{:.1}", self.report.sky_cut_mean),
+            cap_drops_s = format_args!("{:.1}", self.report.cap_drops_per_s),
             sky_hidden = format_args!("{:.3}", self.report.sky_hidden_share),
             sky_probed = self.report.sky_probed,
             "zone report"
