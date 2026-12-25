@@ -2238,6 +2238,25 @@ impl Director {
         });
     }
 
+    /// The whole map made new (START.md 5, "Doors": a dungeon when it is empty, for the
+    /// next raiders): every encounter back on its posts and whole, whatever its phase,
+    /// and nothing left of what was fought: no ledger, no wash owed, nobody a sparring
+    /// partner remembers, no return on its way. Whoever is still there is told that his
+    /// fight is over, as at any reset. The zone calls it; nothing in here does.
+    pub fn renew(&mut self, zone: &mut Zone, world: &dyn CollisionWorld) {
+        let (now, hz) = (zone.tick, zone.rate.hz());
+        for enc in 0..self.encounters.len() {
+            self.reset(zone, world, enc, now, hz);
+            let e = &mut self.encounters[enc];
+            e.respawn_at = None;
+            e.call = None;
+            e.lent = None;
+            e.owed.clear();
+            e.beaten_by.clear();
+            (e.last_damage, e.last_there, e.cleared_at) = (now, now, now);
+        }
+    }
+
     /// Companions that are due stand up beside their commander.
     fn raise_companions(&mut self, zone: &mut Zone, world: &dyn CollisionWorld, now: Tick) {
         let mut due: Vec<(EntityId, EntityId)> = Vec::new();

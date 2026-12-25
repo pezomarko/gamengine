@@ -6,6 +6,7 @@
 //! - [`tick`]: tick rates and tick arithmetic (64 Hz combat, 20 Hz towns).
 //! - [`trace`]: the collision-world trait and the trace result every mover consumes.
 //! - [`collide`]: box sweeps and the composite world (BSP plus other movers).
+//! - [`fixture`]: doors and chests: their kinds, their states and the one wall everybody asks.
 //! - [`geom`]: capsules, segments and swept spheres for hit detection.
 //! - [`movement`]: Quake-style player movement (friction, acceleration, step-up, sliding).
 //! - [`vocab`]: the entity vocabulary, the data mirror of `docs/VOCABULARY.md`.
@@ -24,6 +25,7 @@
 pub mod build;
 pub mod collide;
 pub mod encounter;
+pub mod fixture;
 pub mod geom;
 pub mod loot;
 pub mod matrix;

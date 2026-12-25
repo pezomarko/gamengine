@@ -4,6 +4,7 @@
 //! compiled pack over the wire.
 #![forbid(unsafe_code)]
 
+pub mod fixtures;
 pub mod item_words;
 pub mod items;
 pub mod looks;
@@ -1800,7 +1801,7 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
             }),
         }
     };
-    let pack = load_all(
+    let mut pack = load_all(
         &read("abilities.toml", false)?,
         &read("builds.toml", false)?,
         &read("creatures.toml", true)?,
@@ -1809,6 +1810,8 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
         &read("journey.toml", true)?,
         rate,
     )?;
+    pack.fixtures = fixtures::load_fixtures(&read("fixtures.toml", true)?)?;
+    pack.raids = fixtures::load_raids(&read("raid.toml", true)?)?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
         check_start(&pack, &items)?;

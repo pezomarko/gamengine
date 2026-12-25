@@ -498,6 +498,12 @@ pub struct ContentPack {
     /// burned (SKILLS.md 4; `journey.toml`, `[essence] fee`). The client shows it and the
     /// hub asks for it: both read this row.
     pub essence_fee: u32,
+    /// The kinds of fixtures a map may place (START.md 5, "Doors"; `fixtures.toml`): what a
+    /// door or a chest is, how it looks in each state and what of it is solid. The zone and
+    /// the client read one table.
+    pub fixtures: Vec<crate::fixture::FixtureKind>,
+    /// A raid's numbers, a row a map (`raid.toml`).
+    pub raids: Vec<crate::fixture::RaidDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

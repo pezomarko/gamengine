@@ -1,0 +1,452 @@
+//! Doors and chests (START.md 5, "Doors"), the zone's side: the state of every fixture of
+//! its map, who may press `E` at one and what he is told when he may not, what a chest
+//! holds of its room's kill until it is opened, and the one wall everybody is traced
+//! against ([`walled`]).
+//!
+//! - **The raid's.** A door, a chest and a key belong to nobody: they are the zone's state
+//!   until the dungeon is made new. "The raid holds the key of a door" is "the chest whose
+//!   key is for it is open, and the door is shut" (`Fixtures::key_held`). Anybody in the room
+//!   may press; nobody who leaves can strand anybody.
+//! - **A chest is its room's.** It is `guarded` until the encounter it names is cleared
+//!   (`DirectorEvent::Encounter`), then `ready`. A fight that is reset was never cleared.
+//! - **What a chest holds** is the drop of its room's kill, worked out at the kill as it
+//!   always was, by character: it goes to the hub when the chest is opened, or before
+//!   anybody it owes leaves, whichever is first, and its answer is waited for before a
+//!   leaving the zone itself causes. Nobody loses a drop to a scene, a mate or a clock.
+//! - **No scene is needed.** A press whose kind names no scene the pack has is done at
+//!   once: the state with its kind's own motion, then the giving.
+
+use gm_core::fixture::{FixtureIs, FixtureWorld, Fixtures, Motion, chest, door};
+use gm_core::tick::Tick;
+use gm_core::trace::CollisionWorld;
+use gm_words::fixture as said;
+
+use super::*;
+use crate::world::ZoneWorld;
+
+/// A second press at a door that waits for a mate goes on without him for this long.
+const DOOR_WAIT_MS: u32 = 10_000;
+/// A leaving that waits for a drop's report waits this long at most.
+pub(super) const DROP_WAIT: Duration = Duration::from_secs(8);
+
+/// One share of a held drop: whose it is (the character, taken at the kill: a body may be
+/// gone when the chest is opened), by what name, and what.
+struct Share {
+    character: Option<CharacterId>,
+    body: EntityId,
+    name: String,
+    items: Vec<String>,
+    coin: u32,
+}
+
+/// What a chest holds of its room's kill.
+struct HeldDrop {
+    encounter: String,
+    reference: i64,
+    shares: Vec<Share>,
+}
+
+/// The zone's fixtures.
+#[derive(Default)]
+pub(super) struct Fixed {
+    pub(super) all: Fixtures,
+    /// By the chest's number.
+    held: BTreeMap<usize, HeldDrop>,
+    /// The kills whose report the hub has not answered, and since when.
+    out: BTreeMap<i64, Instant>,
+    /// Who was told at which door that a mate is not there, and until which tick his next
+    /// press goes on without them.
+    waits: HashMap<EntityId, (usize, Tick)>,
+    /// Travels that wait for a drop's report: who, where to, and since when.
+    leaving: Vec<(EntityId, String, Instant)>,
+}
+
+/// The map's world with what is solid of its fixtures now: what every body, bolt, blow,
+/// sight line and mind of this zone is traced against.
+pub(super) fn walled<'a>(
+    world: &'a ZoneWorld,
+    fixed: &'a Fixed,
+) -> FixtureWorld<'a, dyn CollisionWorld + 'a> {
+    fixed.all.world(world.collision())
+}
+
+impl Fixed {
+    /// The fixtures the map places, of the pack's kinds. A chest whose encounter has no
+    /// creature in this zone has no guards: it begins `ready`.
+    pub(super) fn of(world: &ZoneWorld, pack: &ContentPack, tick: Tick) -> Fixed {
+        let placed = gm_bsp::fixtures::placed(&world.fixtures, &pack.fixtures);
+        let mut fixed = Fixed {
+            all: Fixtures::new(placed, &pack.fixtures),
+            ..Fixed::default()
+        };
+        fixed.unguarded(world, tick);
+        fixed
+    }
+
+    fn unguarded(&mut self, world: &ZoneWorld, tick: Tick) {
+        let guarded = |fight: &str| {
+            let posts = world.creature_posts.iter();
+            posts.map(|p| encounter_base(&p.encounter)).any(|e| e == fight)
+        };
+        for i in 0..self.all.len() {
+            let fight = &self.all.placed()[i].encounter;
+            if self.all.is(i) == Some(FixtureIs::Chest) && !guarded(fight) {
+                self.all.set(i, chest::READY, Motion::NONE, tick);
+            }
+        }
+    }
+
+    /// The chest an encounter guards.
+    fn chest_of(&self, encounter: &str) -> Option<usize> {
+        let base = encounter_base(encounter);
+        let placed = self.all.placed().iter();
+        let mut chests = placed.enumerate().filter(|(i, _)| self.all.is(*i) == Some(FixtureIs::Chest));
+        chests.find(|(_, p)| p.encounter == base).map(|(i, _)| i)
+    }
+
+    /// The chests that hold something for a character.
+    fn owing(&self, character: CharacterId) -> Vec<usize> {
+        let his = |d: &HeldDrop| d.shares.iter().any(|s| s.character == Some(character));
+        let held = self.held.iter().filter(|(_, d)| his(d));
+        held.map(|(chest, _)| *chest).collect()
+    }
+
+    /// Whether a report of a kill is still out.
+    pub(super) fn reports_out(&self) -> bool {
+        !self.out.is_empty()
+    }
+}
+
+impl Run {
+    /// Once a tick: a door whose motion is over stops being a wall; travels that waited
+    /// for a drop's report go on when it is answered, or after `DROP_WAIT`.
+    pub(super) fn step_fixtures(&mut self) {
+        self.fixed.all.step(self.zone.tick);
+        if self.fixed.leaving.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        self.fixed.out.retain(|_, since| now.duration_since(*since) < DROP_WAIT);
+        let answered = !self.fixed.reports_out();
+        let due = |since: &Instant| answered || now.duration_since(*since) >= DROP_WAIT;
+        let (go, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut self.fixed.leaving)
+            .into_iter()
+            .partition(|(_, _, since)| due(since));
+        self.fixed.leaving = wait;
+        for (id, to_zone, _) in go {
+            self.on_travel(id, to_zone);
+        }
+    }
+
+    /// A fixture goes to `state` by `motion`, and everybody is told. `false`: it was there
+    /// already, or there is no such fixture or state.
+    pub(super) fn fixture_set(&mut self, fixture: usize, state: u8, motion: Motion) -> bool {
+        if !self.fixed.all.set(fixture, state, motion, self.zone.tick) {
+            return false;
+        }
+        let key = &self.fixed.all.placed()[fixture].key;
+        info!(fixture = %key, state, ticks = motion.ticks, "a fixture changed its state");
+        self.tell_fixture(fixture);
+        true
+    }
+
+    /// The dungeon made new (D3 calls it, after `Director::renew`): every fixture in its
+    /// first state at once, a chest without guards `ready`, nothing held, and whoever is
+    /// here told.
+    pub(super) fn renew_fixtures(&mut self) {
+        let tick = self.zone.tick;
+        self.settle_chests();
+        self.fixed.all.renew(tick);
+        self.fixed.unguarded(&self.world, tick);
+        self.fixed.waits.clear();
+        let ids: Vec<EntityId> = self.sessions.keys().copied().collect();
+        for id in ids {
+            self.tell_fixtures(id);
+        }
+    }
+
+    /// `DirectorEvent::Encounter { state: Cleared }`: the chest its creatures guarded is
+    /// `ready`.
+    pub(super) fn chest_ready(&mut self, encounter: &str) {
+        if let Some(chest) = self.fixed.chest_of(encounter)
+            && self.fixed.all.state(chest) == Some(chest::GUARDED)
+        {
+            self.fixture_set(chest, chest::READY, Motion::NONE);
+        }
+    }
+
+    /// `ClientEvent::Use`: `E` at a fixture.
+    pub(super) fn on_use(&mut self, id: EntityId, fixture: u8) {
+        let fixture = fixture as usize;
+        match self.may_use(id, fixture) {
+            Ok(()) => self.open_fixture(fixture),
+            Err(why) => {
+                if let (Some(s), false) = (self.sessions.get(&id), why.is_empty()) {
+                    zone_line(s, why);
+                }
+            }
+        }
+    }
+
+    /// Whether `E` at a fixture is taken, and what he is told when it is not (nothing, for
+    /// a press that no client offers: out of reach, or at an open door). The order of the
+    /// refusals: what the fixture itself says; the wash; the fight; a mate who is not at
+    /// the door.
+    fn may_use(&mut self, id: EntityId, fixture: usize) -> Result<(), String> {
+        let tick = self.zone.tick;
+        let (Some(p), Some(is)) = (self.zone.player(id), self.fixed.all.is(fixture)) else {
+            return Err(String::new());
+        };
+        let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        if !p.alive || p.ghost || !self.fixed.all.in_reach(fixture, feet) {
+            return Err(String::new());
+        }
+        let (all, placed) = (&self.fixed.all, &self.fixed.all.placed()[fixture]);
+        match (is, all.state(fixture).unwrap_or(0)) {
+            (FixtureIs::Chest, chest::GUARDED) => return Err(said::guarded().into()),
+            (FixtureIs::Chest, chest::OPEN) => return Err(said::empty().into()),
+            (FixtureIs::Chest, _) if self.director.owes(id, &placed.encounter) => {
+                return Err(said::wash().into());
+            }
+            (FixtureIs::Door, door::OPEN) => return Err(String::new()),
+            (FixtureIs::Door, _) if !all.key_held(fixture, tick) => {
+                return Err(said::locked(&placed.room));
+            }
+            _ => {}
+        }
+        let kind = self.pack.fixtures.get(placed.kind);
+        let calm = kind.map_or(2.0, |k| k.calm_s);
+        let calm = self.zone.rate.ms_to_ticks((calm * 1000.0) as u32);
+        if p.struck_within(tick, calm) {
+            return Err(w(W::SaidNotInFightText).into());
+        }
+        if self.director.engaged(id) {
+            return Err(w(W::SaidBuildFightGoesOnText).into());
+        }
+        if is == FixtureIs::Door {
+            self.door_waits(id, fixture)?;
+        }
+        Ok(())
+    }
+
+    /// A door waits once for a mate who is not at it (START.md 5, "Doors": who is behind
+    /// his party): somebody of the presser's party is alive in this zone and not in the
+    /// door's room. He is named, and a second press within `DOOR_WAIT_MS` goes on.
+    fn door_waits(&mut self, id: EntityId, door: usize) -> Result<(), String> {
+        let tick = self.zone.tick;
+        let pressed = self.fixed.waits.remove(&id);
+        if pressed.is_some_and(|(at, until)| at == door && gm_core::sim::tick_delta(until, tick) >= 0) {
+            return Ok(());
+        }
+        let Some(party) = self.zone.player(id).map(|p| p.party) else {
+            return Ok(());
+        };
+        let room = &self.fixed.all.placed()[door].room;
+        let inside = |at: Vec3| {
+            let boxes = self.world.areas.iter().filter(|a| &a.key == room);
+            room.is_empty() || boxes.clone().any(|a| a.contains(at))
+        };
+        let away = self.sessions.iter().find(|(mate, _)| {
+            let body = self.zone.player(**mate);
+            **mate != id
+                && body.is_some_and(|p| {
+                    p.party == party && p.alive && !p.ghost && !inside(p.mover.mv.origin)
+                })
+        });
+        let Some((_, mate)) = away else {
+            return Ok(());
+        };
+        let until = tick.wrapping_add(self.zone.rate.ms_to_ticks(DOOR_WAIT_MS));
+        let why = said::wait(&mate.name);
+        self.fixed.waits.insert(id, (door, until));
+        Err(why)
+    }
+
+    /// What `E` does at a fixture, once it is taken: the fixture opens by its kind's own
+    /// motion, and a chest gives what it holds. (Where the kind's press names a scene of
+    /// the pack, the scenes' runner is asked here instead, sets the state at its beat and
+    /// calls the giving: docs/SCENES.md 7.)
+    fn open_fixture(&mut self, fixture: usize) {
+        let Some(is) = self.fixed.all.is(fixture) else {
+            return;
+        };
+        let kind = self.pack.fixtures.get(self.fixed.all.placed()[fixture].kind);
+        let into = kind.and_then(|k| k.states.get(is.open() as usize));
+        let motion = into.map_or(Motion::NONE, |s| Motion {
+            ticks: self.zone.rate.ms_to_ticks((s.secs * 1000.0) as u32).min(u16::MAX as Tick) as u16,
+            ease: s.ease,
+        });
+        if self.fixture_set(fixture, is.open(), motion) && is == FixtureIs::Chest {
+            self.settle_chest(fixture, None);
+        }
+    }
+
+    /// `DirectorEvent::Loot` of an encounter a chest guards: the chest holds it. `Err`
+    /// gives the grants back: no chest guards that encounter, or it is open already.
+    pub(super) fn hold_loot(
+        &mut self,
+        encounter: &str,
+        reference: i64,
+        grants: Vec<gm_ai::director::LootGrant>,
+    ) -> Result<(), Vec<gm_ai::director::LootGrant>> {
+        let chest = self.fixed.chest_of(encounter);
+        let Some(chest) = chest.filter(|c| self.fixed.all.state(*c) != Some(chest::OPEN)) else {
+            return Err(grants);
+        };
+        let share = |g: gm_ai::director::LootGrant| Share {
+            character: self.hub_slots.get(&g.human).map(|slot| slot.character),
+            name: self.sessions.get(&g.human).map_or_else(String::new, |s| s.name.clone()),
+            body: g.human,
+            items: g.items,
+            coin: g.coin,
+        };
+        let drop = HeldDrop {
+            encounter: encounter.to_string(),
+            reference,
+            shares: grants.into_iter().map(share).collect(),
+        };
+        info!(encounter, chest, shares = drop.shares.len(), "a chest holds the drop");
+        self.fixed.held.insert(chest, drop);
+        Ok(())
+    }
+
+    /// What a chest holds goes out: everybody it owes who is here is told his share, and
+    /// the hub is told the kill. `early`: the name of who is leaving before it was opened;
+    /// the others are told why their shares come now.
+    fn settle_chest(&mut self, chest: usize, early: Option<&str>) {
+        let Some(drop) = self.fixed.held.remove(&chest) else {
+            return;
+        };
+        let room = self.fixed.all.placed()[chest].room.clone();
+        let mut items: Vec<(CharacterId, String)> = Vec::new();
+        let mut coins: Vec<(CharacterId, i64)> = Vec::new();
+        for share in &drop.shares {
+            self.report.loot_items += share.items.len() as u64;
+            let body = match share.character {
+                Some(character) => self.body_of(character),
+                None => Some(share.body),
+            };
+            if let Some(s) = body.and_then(|b| self.sessions.get(&b)) {
+                if let Some(name) = early.filter(|n| *n != share.name) {
+                    zone_line(s, said::shared_early(name, &room));
+                }
+                s.send_control(FromZone::Loot {
+                    encounter: encounter_base(&drop.encounter).to_string(),
+                    items: share.items.clone(),
+                    coin: share.coin,
+                });
+            }
+            if let Some(character) = share.character {
+                items.extend(share.items.iter().map(|m| (character, m.clone())));
+                if share.coin > 0 {
+                    coins.push((character, share.coin as i64));
+                }
+            }
+        }
+        self.report_kill(drop.reference, items, coins);
+    }
+
+    /// One report a kill, repeated until the hub answers; the hub pays a reference once
+    /// (ECONOMY.md 9). The answer comes back as `ClientEvent::KillAnswered`.
+    pub(super) fn report_kill(
+        &mut self,
+        reference: i64,
+        items: Vec<(CharacterId, String)>,
+        coins: Vec<(CharacterId, i64)>,
+    ) {
+        let Some(link) = self.cfg.hub.clone() else {
+            return;
+        };
+        if items.is_empty() && coins.is_empty() {
+            return;
+        }
+        self.fixed.out.insert(reference, Instant::now());
+        let tx = self.event_tx.clone();
+        tokio::spawn(async move {
+            match link.grant_kill(reference, items, coins).await {
+                Ok(true) => {}
+                Ok(false) => info!(reference, "the kill was already paid"),
+                Err(e) => warn!(reference, "the drop of a kill is lost: {e}"),
+            }
+            let _ = tx.send(ClientEvent::KillAnswered { reference }).await;
+        });
+    }
+
+    /// `ClientEvent::KillAnswered`.
+    pub(super) fn on_kill_answered(&mut self, reference: i64) {
+        self.fixed.out.remove(&reference);
+    }
+
+    /// Every chest gives what it holds, now (the raid closes; the zone stops; the dungeon
+    /// is made new). `true`: a report is still out; D3's sweep asks again until it is not.
+    pub(super) fn settle_chests(&mut self) -> bool {
+        let chests: Vec<usize> = self.fixed.held.keys().copied().collect();
+        for chest in chests {
+            self.settle_chest(chest, None);
+        }
+        self.fixed.reports_out()
+    }
+
+    /// A body is about to leave the zone (a travel it asked for, a line that dropped, a
+    /// kick): the chests that hold something for its character give it now, so that the
+    /// report is out before the hub hears that he has gone. `true`: a report is out.
+    pub(super) fn settle_for(&mut self, id: EntityId) -> bool {
+        let Some(character) = self.hub_slots.get(&id).map(|slot| slot.character) else {
+            return false;
+        };
+        let name = self.sessions.get(&id).map_or_else(String::new, |s| s.name.clone());
+        for chest in self.fixed.owing(character) {
+            self.settle_chest(chest, Some(&name));
+        }
+        self.fixed.reports_out()
+    }
+
+    /// `on_travel`'s first question: a travel asked while a chest still holds his share
+    /// waits for the report's answer (`step_fixtures` asks again). `true`: it waits.
+    pub(super) fn travel_waits(&mut self, id: EntityId, to_zone: &str) -> bool {
+        if self.fixed.leaving.iter().any(|(who, ..)| *who == id) {
+            return true;
+        }
+        let Some(character) = self.hub_slots.get(&id).map(|slot| slot.character) else {
+            return false;
+        };
+        if self.fixed.owing(character).is_empty() || !self.settle_for(id) {
+            return false;
+        }
+        self.fixed.leaving.push((id, to_zone.to_string(), Instant::now()));
+        true
+    }
+
+    /// A game master's word (GM.md 2): a fixture's state set at once, whatever its rules.
+    pub(super) fn gm_fixture(&mut self, fixture: u8, state: u8) -> Result<(), String> {
+        let fixture = fixture as usize;
+        let Some(is) = self.fixed.all.is(fixture) else {
+            return Err(format!("this map has {} fixtures", self.fixed.all.len()));
+        };
+        if state as usize >= is.states().len() {
+            return Err(format!("its states are {}", is.states().join(", ")));
+        }
+        self.fixture_set(fixture, state, Motion::NONE);
+        Ok(())
+    }
+
+    /// What an arrival in a raid under way is told (the rooms already won, by their
+    /// places), if any is.
+    pub(super) fn raid_under_way(&self) -> Option<String> {
+        let all = &self.fixed.all;
+        let won = |i: &usize| {
+            all.is(*i) == Some(FixtureIs::Chest) && all.state(*i) != Some(chest::GUARDED)
+        };
+        let guarded = |i: &usize| {
+            let fight = &all.placed()[*i].encounter;
+            let posts = self.world.creature_posts.iter();
+            posts.map(|p| encounter_base(&p.encounter)).any(|e| e == fight)
+        };
+        let rooms: Vec<&str> = (0..all.len())
+            .filter(won)
+            .filter(guarded)
+            .map(|i| all.placed()[i].room.as_str())
+            .collect();
+        (!rooms.is_empty()).then(|| said::under_way(&rooms))
+    }
+}

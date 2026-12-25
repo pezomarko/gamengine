@@ -111,6 +111,11 @@ pub struct Player {
     /// Server tick at which it last dealt or took damage; `None`: never. The zone reads
     /// it (what a body wears does not change in a fight, ITEMS.md 5); the sim does not.
     pub fought_at: Option<Tick>,
+    /// Server tick at which it last gave or took a BLOW: as `fought_at`, but for the pulses
+    /// of a status, which are none (START.md 5, "Doors": a venom that pulses once a second
+    /// for ten minutes keeps nobody from a chest, and no party from a scene). The sim does
+    /// not read it.
+    pub struck_at: Option<Tick>,
     /// Server tick of the blow that found it at full health, the first of those it has not
     /// healed from (START.md 5): what `ZoneEvent::Killed` counts `hurt_for` from. The sim
     /// does not read it otherwise.
@@ -231,6 +236,13 @@ impl Player {
     /// Whether it dealt or took damage within the last `ticks` ticks.
     pub fn fought_within(&self, now: Tick, ticks: Tick) -> bool {
         self.fought_at
+            .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
+    }
+
+    /// Whether it gave or took a blow within the last `ticks` ticks; a status's pulse is
+    /// none.
+    pub fn struck_within(&self, now: Tick, ticks: Tick) -> bool {
+        self.struck_at
             .is_some_and(|at| (tick_delta(now, at).max(0) as u32) < ticks)
     }
 
@@ -681,6 +693,7 @@ impl Zone {
             worn: Worn::NONE,
             last_hit_tick: 0,
             fought_at: None,
+            struck_at: None,
             hurt_since: self.tick,
             ghost: false,
             driver,
@@ -2494,6 +2507,9 @@ impl Zone {
         // The hit lands: both are in a fight from now.
         if let Some(a) = self.players.get_mut(&attacker) {
             a.fought_at = Some(now);
+            if kind != HitKind::Dot {
+                a.struck_at = Some(now);
+            }
         }
         // The pulses of a status take no gear on either side (ITEMS.md 3.1): a pulse is a
         // point or two, and a factor on that is a step, not an edge.
@@ -2546,6 +2562,9 @@ impl Zone {
         t.health = left.max(floor.min(t.health));
         t.last_hit_tick = now;
         t.fought_at = Some(now);
+        if kind != HitKind::Dot {
+            t.struck_at = Some(now);
+        }
         let knock = dir * packet.knockback * stats.knockback_dealt * d.knockback_taken;
         t.mover.mv.velocity += knock;
         if knock.z > 0.0 {
