@@ -1073,11 +1073,13 @@ bit.
   counted (`LandStats::unheld`; the zone's report: `tiles_unheld`). A tile of the pair takes a
   fifth of a second to flood; one built inside a tick stalls the zone for everybody, and the
   first run of this package's chase had the sentinel's own search build one while its soldier
-  ran off (its log 02).
+  ran off (the package's log 02).
 - **Posts** are the land's entities as a map's are a map's: `gm_creature`s among the land's
   places, read by the same reader. The pair has none by design. For development a zone on land
   takes `--posts FILE`, an entities file of `gm_creature`s alone (anything else is refused),
-  stood beside the land's own; nothing of it ships in the pair's inputs. The tests' lands carry
+  each stood on the land's ground under its x and y (its z is not read; a post whose body
+  would stand in something is refused), beside the land's own; nothing of it ships in the
+  pair's inputs. The tests' lands carry
   their posts in their places.
 - **What a zone says.** At the start, the tiles its posts hold and their bytes; in every report,
   the tiles held, their bytes, those built, the unheld asks and the longest renewal; on land,

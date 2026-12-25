@@ -141,7 +141,8 @@ impl LandGrid {
         self.tiles.in_use()
     }
 
-    /// The tiles each post holds, by creature, in the order the posts were given.
+    /// The tiles each post holds, in the order the posts were given (the posts of creatures
+    /// that stand still, a dummy's, hold none and are not listed).
     pub fn post_tiles(&self) -> Vec<Vec<[i32; 2]>> {
         self.posts.iter().map(Hold::tiles).collect()
     }
