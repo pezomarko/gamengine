@@ -1,5 +1,5 @@
-# A sitting at the Arena's gate: the door's own words in the corner, and the same card,
-# which does not open on a place that is shut.
+# A sitting at the Arena's gate: the door's own words in the corner, and a door that is
+# shut says why, in a sentence and with no list (CLIENT.md 4.7).
 
 step log in
 wait screen login
@@ -20,15 +20,11 @@ pointer 4 4
 wait frames 3
 shot 48-arena-door
 
-step the card at a door
+step a door that is shut says why
 key E
-wait screen travel
-expect #travel.row.arena
-expect #travel.row.arena says "Opens after the Warden or the Rite."
-expect #travel.row.dungeon picked
+expect "The Arena opens after the Warden or the Rite."
+wait screen game
 pointer 4 4
 wait frames 3
-shot 49-arena-door-card
-key Escape
-wait screen game
+shot 48-arena-door-shut
 quit
