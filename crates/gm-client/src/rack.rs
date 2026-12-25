@@ -15,7 +15,7 @@ use gm_words::{W, find, say, w};
 use web_time::{Duration, Instant};
 
 use crate::bag::Hands;
-use crate::goods::{around, endless, no_use};
+use crate::goods::{ability_picture, around, endless, no_use};
 use crate::id;
 use crate::keys::{self, Action};
 use crate::ui::{self, Canvas, Column, IconState, Id, Ink, Key, Rect, Style, Ui};
@@ -550,9 +550,7 @@ fn brought<C: Canvas>(
         rest.w - side - 6.0 * s,
         0.0,
     );
-    let icon = (v.manifest)
-        .and_then(|m| m.ability(&def.key))
-        .and_then(|a| a.icon.as_deref());
+    let icon = v.manifest.and_then(|m| ability_picture(m, &def.key));
     let picture = Rect::new(rest.x, rest.y + 2.0 * s, side, side);
     ui.icon(picture, icon, kind, IconState::Ready);
     let name = crate::words::ability_name(&def.key, &def.ability.name);

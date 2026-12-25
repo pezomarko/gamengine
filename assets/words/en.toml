@@ -2348,6 +2348,7 @@ take = "Take it"
 put_back = "Put it back"
 asking = "Asking..."
 in_hand = "You hold it now."
+brings = "What the rack's {item} brings"                              # my character's gear, while it is lent
 own_too = "You hold your own. With the rack's you can try every move it has."
 holding = "From the rack: {item}. Put it back, or walk away and it goes back by itself."
 nothing_out = "You hold nothing from the rack."

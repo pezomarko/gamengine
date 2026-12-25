@@ -2078,6 +2078,7 @@ impl App {
         if let Some(bag) = &mut self.screens.bag {
             bag.look_again();
         }
+        let practice = o.practice.speaks();
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
             // What is in the two hands, in words.
@@ -2093,8 +2094,9 @@ impl App {
             c.rearm(sheet);
             let now = hands(c);
             log::info!("worn: {now}");
-            // (A stage's pass changes the kit and not the hands: its banner says it.)
-            if now != before {
+            // (A stage's pass changes the kit and not the hands: its banner says it. What the
+            // practice ground's rack lends or takes back has a sentence of its own.)
+            if now != before && !practice {
                 let lead = w(W::SaidInHandNowText);
                 self.screens
                     .notices

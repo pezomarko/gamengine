@@ -383,7 +383,7 @@ impl HudFacts {
             for cell in &mut cells {
                 cell.icon = match cell.count {
                     Some(_) => m.template(&cell.ability).and_then(|t| t.icon.clone()),
-                    None => m.ability(&cell.ability).and_then(|a| a.icon.clone()),
+                    None => crate::goods::ability_picture(m, &cell.ability).map(str::to_string),
                 };
             }
         }

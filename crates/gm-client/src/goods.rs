@@ -9,6 +9,7 @@ use gm_hub_proto::protocol::{
     HubError, ItemSummary, PLACE_ARMOUR, PLACE_HEAD, PLACE_LEGS, PLACE_NONE, PLACE_OFF,
     PLACE_WEAPON,
 };
+use gm_model::manifest::Manifest;
 use gm_words::{Arg, W, find, num, say, w};
 
 use crate::bag::{ItemLooks, key};
@@ -110,6 +111,17 @@ pub fn slot_name(place: u8) -> &'static str {
         PLACE_HEAD => W::SlotHead,
         PLACE_LEGS => W::SlotLegs,
         _ => W::SlotAccessory,
+    })
+}
+
+/// An ability's picture: its own where the bundle has one, else the picture of the weapon
+/// whose blow it is (a warhammer's blow is the warhammer), before the glyph of its kind.
+pub fn ability_picture<'m>(manifest: &'m Manifest, ability: &str) -> Option<&'m str> {
+    let entry = manifest.ability(ability)?;
+    entry.icon.as_deref().or_else(|| {
+        let prop = entry.prop.as_ref()?;
+        let weapon = |t: &&gm_model::manifest::TemplateEntry| t.model.as_ref() == Some(prop);
+        manifest.templates.iter().find(weapon)?.icon.as_deref()
     })
 }
 

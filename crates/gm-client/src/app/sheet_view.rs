@@ -48,6 +48,7 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
         costume: o.zone_name == "arena",
         hands: facts.hands,
         cells: &cells,
+        lent: o.practice.state.as_ref().and_then(crate::rack::lent_name),
         gear: facts.gear,
         zone: &o.zone_name,
         goal: way.as_ref().map(|(stage, far)| (stage.as_str(), *far)),
@@ -77,8 +78,8 @@ fn skill_cells(
                     .and_then(|m| m.template(&cell.ability))
                     .and_then(|t| t.icon.clone()),
                 _ => manifest
-                    .and_then(|m| m.ability(&cell.ability))
-                    .and_then(|a| a.icon.clone()),
+                    .and_then(|m| crate::goods::ability_picture(m, &cell.ability))
+                    .map(str::to_string),
             };
             // (A locked cell whose ability is not known yet, the signature before the
             // Rite, has no key of the pack's.)

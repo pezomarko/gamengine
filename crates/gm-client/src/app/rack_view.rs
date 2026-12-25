@@ -54,6 +54,12 @@ impl Practice {
         self.state.as_ref().is_some_and(lent)
     }
 
+    /// The hands change by the rack's doing, and `told` says so: something is asked of it, or
+    /// lent. (The kit comes before the word of the practice, at its end too.)
+    pub(super) fn speaks(&self) -> bool {
+        self.asked.is_some() || self.state.is_some()
+    }
+
     /// The zone told the state: it is kept, and what is to be said and asked about it.
     fn told(&mut self, state: Option<PracticeState>, stands: Stands) -> After {
         let (asked, ends) = (self.asked.take(), std::mem::take(&mut self.ends));
