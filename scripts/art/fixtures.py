@@ -14,7 +14,7 @@ ITS PICTURE: a flat patch of the picture (a side's planks, the lock, the iron) i
 through the camera it was painted from and laid on the faces. A repaint of the same picture
 (`chest_warden`) is therefore the same chest in other colours, with no new shape.
 
-Space: docs/SCENES.md, "Fixtures": units, 32 a metre, +X the front, +Y the left, +Z up; a part's
+Space (docs/CONTENT.md 14.8): units, 32 a metre, +X the front, +Y the left, +Z up; a part's
 origin is on its hinge. The .glb is glTF's (metres, +Y up, the front along +Z). Needs numpy and
 Pillow; no GPU, no Blender. The same pictures give the same bytes: nothing reads a clock or a
 random source.
