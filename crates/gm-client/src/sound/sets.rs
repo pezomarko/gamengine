@@ -371,6 +371,7 @@ mod tests {
             acting,
             def: 0,
             status: 0,
+            radius: 0.0,
         }
     }
 
@@ -1022,10 +1023,12 @@ mod tests {
         }
         // (Its words come a tick before its area's sample: held until it lands.)
         assert!(s.take(Vec3::ZERO).is_empty());
+        // (The cone's area reaches the four: its largest extent, as the wire says it.)
         s.sample(Sample {
             kind: Kind::Area,
             owner: 3,
             harmful: true,
+            radius: 300.0,
             ..body(60, 21, 300.0, 0, 0)
         });
         let caught = s.take(Vec3::ZERO);

@@ -91,19 +91,19 @@ pub(crate) fn read_tracks(
             if tick as f32 > render_tick {
                 break;
             }
-            let (kind, owner, harmful, shot, def) = match e.spawn {
-                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0),
+            let (kind, owner, harmful, shot, def, radius) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0, 0),
                 SpawnInfo::Projectile {
                     owner,
                     input_tick,
                     def,
-                } => (cues::Kind::Projectile, owner, true, input_tick, def),
+                } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
                 SpawnInfo::Area {
                     owner,
                     harmful,
                     def,
-                    ..
-                } => (cues::Kind::Area, owner, harmful, 0, def),
+                    radius,
+                } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             let first = scene.sample(Sample {
                 id,
@@ -123,6 +123,7 @@ pub(crate) fn read_tracks(
                 acting: e.acting,
                 def,
                 status: e.status,
+                radius: radius as f32,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;

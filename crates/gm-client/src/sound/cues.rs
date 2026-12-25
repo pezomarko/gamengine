@@ -50,10 +50,19 @@ pub const CUES_PER_FRAME: usize = 8;
 const SPREAD: f32 = 0.08;
 /// No beat: a body's own sound or a screen's (`Heard::beat`).
 pub const NO_BEAT: u8 = u8::MAX;
-/// A word of a hit this near its striker's area's landing is a body that area caught: an
-/// area's blow comes up to 0.35 s after its first sample (a Fireball's on the real client at
-/// 20 Hz, AP6a's run on stage slot 31), a Burn's pulse after it as soon as 0.48 s.
-const CAUGHT_SECS: f32 = 0.4;
+/// A word of a hit is a body an area caught when the zone told it on the area's own tick: it
+/// tells an area's blows on the tick the area is made (a Fireball's on the tick its bolt lands,
+/// `gm_core::sim::zone`'s `spawn_area` and `pulse_areas`), and a word is waited for no longer
+/// than this many seconds' worth of the zone's ticks after the area's first sample (a far
+/// band's interval: a far body's sample can come that late), stamped as early before it (review
+/// RA3, M2 and S1; the architect, 2026-12-25: the 0.4 s of AP6a stood on a Burn's pulse read as
+/// an area's blow, and is withdrawn). A lasting harm's pulse is never a catch: it comes on the
+/// zone's whole seconds, and is a catch only by chance of its time (13 phases of 64 with the
+/// window alone), so a catch is also a body within the area's reach (`CAUGHT_REACH`), once.
+const CAUGHT_SECS: f32 = 0.1;
+/// Past an area's largest extent, a body's centre may be this far and be in it (a body's
+/// radius, and its sample's place a band old).
+const CAUGHT_REACH: f32 = 64.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -86,6 +95,8 @@ pub struct Sample {
     pub def: u32,
     /// A body's statuses, a bit each (`EntityState::status`, `Status::index`).
     pub status: u32,
+    /// An area's largest extent, in units (0 for anything else).
+    pub radius: f32,
 }
 
 /// The own body this frame.
@@ -370,11 +381,11 @@ pub struct Scene {
     now: f32,
     /// The own body's statuses, as its prediction had them last frame.
     own_mask: Option<u32>,
-    /// When each body's area last landed (its first sample's tick, the zone's clock; the own
-    /// body's copy too, which is not heard again): a word of a hit that near it is a body the
-    /// area caught; later, a pulse of what it left (a Burn's, which is P12's: heard by the
-    /// row's `hit`, and none of her sets has one).
-    area_tick: HashMap<u32, u32>,
+    /// Each body's area last landed (its first sample; the own body's copy too, which is not
+    /// heard again): a word of a hit on its own tick, on a body in its reach, is a body the
+    /// area caught (`CAUGHT_SECS`); later, a pulse of what it left (a Burn's, which is P12's:
+    /// heard by the row's `hit`, and none of her sets has one).
+    areas: HashMap<u32, Landed>,
     /// Another body's words of a catching ability's hits that came before its area was read
     /// (a word is stamped a tick or a band before its tick's sample): held until the area
     /// lands within `CAUGHT_SECS` (`caught`) or that time is past (`hit`); and the newest
@@ -403,6 +414,18 @@ struct Kept {
     cue: Cue,
 }
 
+/// A body's area as it landed (its first sample): its tick, where, how far it reaches, and
+/// the bodies heard caught by it; whether its bolt's own hit (of a bolt that bursts into it)
+/// was let pass.
+#[derive(Clone, Debug)]
+struct Landed {
+    tick: u32,
+    pos: Vec3,
+    radius: f32,
+    caught: Vec<u32>,
+    bolt_hit: bool,
+}
+
 /// The voices remembered for a stop: far more than are in the air at once.
 const KEPT: usize = 64;
 
@@ -426,7 +449,7 @@ impl Scene {
             own_areas: Vec::new(),
             now: 0.0,
             own_mask: None,
-            area_tick: HashMap::new(),
+            areas: HashMap::new(),
             held_words: Vec::new(),
             newest: 0,
             heard: Vec::new(),
@@ -452,7 +475,7 @@ impl Scene {
         self.own_cast = None;
         self.own_areas.clear();
         self.own_mask = None;
-        self.area_tick.clear();
+        self.areas.clear();
         self.held_words.clear();
         self.heard.clear();
         self.kept.clear();
@@ -608,8 +631,15 @@ impl Scene {
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
             let copy = s.kind == Kind::Area && self.own_copy(&s, of);
             if s.kind == Kind::Area && s.harmful {
-                self.area_tick.insert(s.owner, s.tick);
-                self.caught_by(s.owner, s.tick);
+                let landed = Landed {
+                    tick: s.tick,
+                    pos: s.pos,
+                    radius: s.radius,
+                    caught: Vec::new(),
+                    bolt_hit: false,
+                };
+                self.areas.insert(s.owner, landed);
+                self.caught_by(s.owner);
             }
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
@@ -1211,8 +1241,8 @@ impl Scene {
             // delay later): `caught_by`, or a `hit` once that time is past.
             // (It takes the body's gap when it is let go as something heard.)
             self.held_words.push((by, of, key, at, tick));
-            if let Some(&a) = self.area_tick.get(&by) {
-                self.caught_by(by, a);
+            if self.areas.contains_key(&by) {
+                self.caught_by(by);
             }
             return;
         }
@@ -1234,35 +1264,72 @@ impl Scene {
         }
     }
 
-    /// A body's area landed at `tick`: the words held for it are the bodies it caught. A
-    /// word of a bolt that bursts, stamped with its landing (within a band of two ticks), is
-    /// the bolt's own hit on the body it met, heard as its impact: none of its own.
-    fn caught_by(&mut self, by: u32, tick: u32) {
+    /// A body's area landed (`areas`): the words of its maker held for it, told on its own
+    /// tick (within `CAUGHT_SECS` either way) on a body within its reach (`CAUGHT_REACH`), are
+    /// the bodies it caught, each once. Of a bolt that bursts into it, the bolt's own hit on
+    /// the body it met (the zone tells it on the same tick) is heard as its impact, none of
+    /// its own: the word nearest the point it burst at (the zone's `at` of a bolt's hit is the
+    /// bolt's point on the body, of an area's blow the body's middle), once (review RA3, M2:
+    /// every word near the landing was taken for it, and no catch of a Fireball was heard).
+    fn caught_by(&mut self, by: u32) {
+        let Some(mut area) = self.areas.remove(&by) else {
+            return;
+        };
         let window = (CAUGHT_SECS / self.dt) as i32;
         let words = std::mem::take(&mut self.held_words);
-        for w in words {
-            let apart = gm_core::sim::tick_delta(w.4, tick).abs();
-            if w.0 == by && apart <= 2 && self.book.bursts(w.1) {
+        let near = |w: &(u32, Of, u32, Option<Vec3>, u32)| {
+            w.0 == by
+                && gm_core::sim::tick_delta(w.4, area.tick).abs() <= window
+                && w.3
+                    .is_some_and(|at| at.distance(area.pos) <= area.radius + CAUGHT_REACH)
+        };
+        // The bolt's own hit: of the words near, the one nearest where it burst.
+        let bolt = (!area.bolt_hit)
+            .then(|| {
+                words
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, w)| near(w) && self.book.bursts(w.1))
+                    .min_by(|a, b| {
+                        let d = |w: &(u32, Of, u32, Option<Vec3>, u32)| {
+                            w.3.map_or(f32::INFINITY, |at| at.distance(area.pos))
+                        };
+                        d(a.1).total_cmp(&d(b.1))
+                    })
+                    .map(|(i, _)| i)
+            })
+            .flatten();
+        let mut kept = Vec::new();
+        for (i, w) in words.into_iter().enumerate() {
+            if !near(&w) {
+                kept.push(w);
                 continue;
             }
-            if w.0 == by && apart <= window {
-                self.gap_taken(w.1, Beat::Caught, w.2, w.4);
-                self.beat(
-                    Rule::WordHit,
-                    Beat::Caught,
-                    w.1,
-                    Maker::First(MELEE),
-                    w.3,
-                    w.2,
-                    by,
-                );
-            } else {
-                self.held_words.push(w);
+            if Some(i) == bolt {
+                area.bolt_hit = true;
+                continue;
             }
+            if area.caught.contains(&w.2) {
+                continue;
+            }
+            area.caught.push(w.2);
+            self.gap_taken(w.1, Beat::Caught, w.2, w.4);
+            self.beat(
+                Rule::WordHit,
+                Beat::Caught,
+                w.1,
+                Maker::First(MELEE),
+                w.3,
+                w.2,
+                by,
+            );
         }
+        self.held_words = kept;
+        self.areas.insert(by, area);
     }
 
-    /// The words held for an area that did not land within `CAUGHT_SECS`: hits after all
+    /// The words held for an area that did not land within `CAUGHT_SECS`, or not in its reach:
+    /// hits after all
     /// (of a pulse, a Burn's: P12's), heard by the row's `hit`.
     fn let_go_words(&mut self) {
         let window = (CAUGHT_SECS / self.dt) as i32;
@@ -1413,6 +1480,7 @@ mod tests {
             acting: 0,
             def: 0,
             status: 0,
+            radius: 0.0,
         }
     }
 
@@ -1640,6 +1708,7 @@ mod tests {
             acting: 0,
             def: 0,
             status: 0,
+            radius: 0.0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -1769,6 +1838,7 @@ mod tests {
             acting: 0,
             def: 0,
             status: 0,
+            radius: 0.0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));

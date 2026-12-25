@@ -69,6 +69,7 @@ fn body(id: u32, tick: u32, pos: Vec3, stance: u8, acting: u16) -> Sample {
         acting: if anim::acts(stance) { acting } else { 0 },
         def: 0,
         status: 0,
+        radius: 0.0,
     }
 }
 
@@ -136,7 +137,6 @@ const CAUGHT: [(u32, f32, f32); 3] = [(4, 500.0, 0.0), (5, 540.0, 60.0), (6, 520
 /// `caught` ("each hit's word; the nearest three") is heard for none as the Fireball
 /// bursts, and a quarter of a second later for the one body the area did not harm.
 #[test]
-#[ignore = "RA3 M2: until its cure"]
 fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
     let spots = [
         (4u32, 500.0f32, 0.0f32),
@@ -457,7 +457,6 @@ fn ra3_k1_the_own_fireball_s_catch_is_heard_by_the_firebolt_let_go_while_it_flew
 /// Burst (a cone of 220 units ahead of her) at every phase of the zone's second. The burning
 /// body is nowhere near the cone, and nobody is in it: no `caught` should be heard.
 #[test]
-#[ignore = "RA3 S1: until its cure, with M2"]
 fn ra3_k2_a_burn_s_pulse_near_an_area_s_landing_is_heard_as_a_body_caught() {
     let firebolt = id("firebolt");
     let her = Vec3::new(200.0, 0.0, 24.0);
@@ -537,7 +536,6 @@ fn ra3_k2_a_burn_s_pulse_near_an_area_s_landing_is_heard_as_a_body_caught() {
 /// on the zone's clock too, 1 to 64 ticks after the landing. Between 0.3 s (the gap of a
 /// body's hits) and 0.4 s (the window) it is a second `caught` of the same body.
 #[test]
-#[ignore = "RA3 S1: until its cure, with M2"]
 fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
     let flame = id("flame_burst");
     let her = Vec3::new(200.0, 0.0, 24.0);

@@ -204,6 +204,7 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
         target: 0,
     };
     let silence = 1u32 << Status::Silence.index();
+    let (mut cone_said, mut seal_said) = (false, false);
     for frame in 0..FRAMES {
         let now = frame as f32 * frame_dt;
         sound.frame_begins(frame, now as f64);
@@ -213,16 +214,23 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
         if frame == 430 {
             sound.landed((Vec3::new(480.0, 0.0, 32.0), 700));
         }
-        // The zone's words, due: her cone's catch and her Seal's, on four bodies each.
-        if frame == 120 || frame == 175 {
-            for (who, x, y) in CAUGHT {
-                let at = Vec3::new(x, y, 32.0);
-                sound.struck(Struck::Body {
-                    id: who,
-                    by: 3,
-                    at,
-                    tick: frame as u32,
-                });
+        // The zone's words of her cone's blows and her Seal's, on four bodies each, as the zone
+        // tells them: on the tick each area is made (its first sample's, 113 and 176), just
+        // before that tick's snapshot (stamped the tick before), shown on the first frame whose
+        // render tick has reached the stamp (`Told::due`; review RA3: they were stamped with
+        // the frame's number, seven ticks after the cone's area).
+        for (stamp, said) in [(112, &mut cone_said), (175, &mut seal_said)] {
+            if !*said && t >= stamp as f32 {
+                *said = true;
+                for (who, x, y) in CAUGHT {
+                    let at = Vec3::new(x, y, 32.0);
+                    sound.struck(Struck::Body {
+                        id: who,
+                        by: 3,
+                        at,
+                        tick: stamp,
+                    });
+                }
             }
         }
         sound.feed(&tracks, t, &world);
@@ -345,9 +353,12 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     );
     assert!(stops >= 3, "the charges stopped: {stops}");
     assert_eq!((wav.len(), voices, stops), (970_244, 35, 6));
+    // (Pinned again 2026-12-25, review RA3: its words are stamped as the zone tells them, a
+    // tick before their areas' samples; they were 0x0448_4520_7591_ceeb stamped by the frame's
+    // number, the same voices and patches seven and three ticks later.)
     assert_eq!(
         hash(&wav),
-        0x0448_4520_7591_ceeb,
+        0x0182_ae7c_1eb9_7c68,
         "the kit's scene sounds otherwise"
     );
 }

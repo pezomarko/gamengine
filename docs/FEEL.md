@@ -674,11 +674,19 @@ that is not marked "by design, because".
   3. **Another body's cast is cut** when its stance leaves the cast before its first sample's
      tick and its cast's ticks, less a far band's interval (6 ticks at 64 Hz, 2 at 20 Hz).
   4. **A body an area caught** is a word of a catching row's hit (its first step an area, or
-     a bolt that bursts) held until its area's first sample is read and within 0.4 s of it by
-     the zone's clock (the real client: a Fireball's blows came 0.35 s after its area at
-     20 Hz; a Burn's pulse came 0.48 s after an area): later it is a `hit`, and a Burn's pulse
-     is silent in her sets until P12. A word of a bursting bolt stamped with its landing is
-     the bolt's own hit, heard as its impact, none of its own.
+     a bolt that bursts) held until its area's first sample is read, told on the area's own
+     tick (within a far band's interval either way: 6 ticks at 64 Hz, 2 at 20 Hz), on a body
+     within the area's reach (its largest extent and 64 units), each body once; later it is a
+     `hit`, and a Burn's pulse is silent in her sets until P12. Of a bolt that bursts, its own
+     hit on the body it met (told on the same tick) is the word nearest where it burst, heard
+     as its impact, none of its own. (Corrected 2026-12-25, review RA3, M2 and S1, decided by
+     the architect: it was "within 0.4 s of the area's first sample", on a measurement that was
+     a Burn's pulse read as an area's blow. The zone tells an area's blows on the tick it is
+     made, a Fireball's on the tick its bolt lands; a Burn pulses on the zone's whole seconds.
+     With the 0.4 s no Fireball's catch was heard, and a burning body anywhere was heard caught
+     in 39 and 51 of the 64 phases of the zone's second by her Flame Burst and her Seal; a
+     lasting harm's pulse is never a catch now. The kit's pinned scene stamps its words as the
+     zone tells them and is pinned again.)
   5. **A status is heard by its bit** (another body's mask, the own prediction's), by its set
      `status/<name>`; **a guard's window** opens (another's `PARRY`, the own `ParryOpened`) and
      closes on nothing when still `PARRY` 0.25 s on (another's by its samples, the own by the
