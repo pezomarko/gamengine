@@ -430,7 +430,7 @@ impl Companion {
             (1..=(OUT_OF_IT / CELL) as i32).flat_map(|ring| (0..16).map(move |i| (ring, i)));
         let spots = rings.filter_map(|(ring, i)| {
             let at = me + yaw_vectors(i as f32 * 22.5).0 * (ring as f32 * CELL);
-            let floor = s.nav.pos(s.nav.nearest(at)?);
+            let floor = s.nav.floor_near(at)?;
             ((floor - at).truncate().length() <= CELL).then_some(floor)
         });
         let walk = |at: &Vec3| {
