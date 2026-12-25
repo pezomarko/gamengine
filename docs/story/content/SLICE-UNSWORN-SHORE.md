@@ -153,7 +153,7 @@ the = "the Stack"
 line = "A rock in the sea with a watch-fire on it. A tenth of every cargo is left here."
 
 [place.kacic_hall]
-name = "Hall of the Kacici"
+name = "Kacici Hall"
 the = "the hall of the Kacici"
 line = "The hall by the harbour stair in Pomer. The sea watch sits here, with no ships."
 ```
@@ -601,7 +601,9 @@ respawn_s = 3600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `rangaros`, `sea_serpent_coil`, `kraken_hold`, `vihor_claw`,
+`vihor_tail`.
 
 ```toml
 [creature.corsair]
@@ -1174,7 +1176,7 @@ townspeople that are built.
 
 | Person | Row | Stands at | In PEOPLE.md |
 |---|---|---|---|
-| Vojmir | `vojmir` | Hall of the Kacici | 2. Pomer: the twelve kindreds |
+| Vojmir | `vojmir` | Kacici Hall | 2. Pomer: the twelve kindreds |
 | Ljutovid | `ljutovid` | Hall in the Cleft | 11. The Unsworn Shore |
 | Miloslav | `miloslav` | Quay of Vala | 11. The Unsworn Shore |
 | Jusuf | `jusuf` | White House | 11. The Unsworn Shore |

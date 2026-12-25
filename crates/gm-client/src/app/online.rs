@@ -19,6 +19,12 @@ pub(crate) struct Online {
     pub(super) worn: gm_core::build::Worn,
     pub(super) build_name: String,
     pub(super) accumulator: f32,
+    /// The own script the prediction ran at its last tick (its slot, its first tick, its
+    /// end): what tells the sound a cast began or was stopped (`App::predict`).
+    pub(super) own_script: Option<(u8, u32, u32)>,
+    /// The action key the prediction's last tick was given (`Input::ability`): a press of
+    /// one is new when it differs.
+    pub(super) own_ability_key: u8,
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
@@ -687,16 +693,60 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
     Some((ability, elapsed))
 }
 
+/// The slot a tick's input newly presses, as the mover reads it (`gm_core::sim::mover`'s
+/// own order: an action key, the primary in hand, the secondary, the four actives), for a
+/// press the prediction refused: a key held from the tick before is no new press.
+fn pressed_slot(
+    kit: &gm_core::build::Kit,
+    m: &gm_core::sim::Mover,
+    input: &gm_core::sim::Input,
+    keys_before: u16,
+    key_before: u8,
+) -> Option<u8> {
+    use gm_core::sim::buttons;
+    let pressed = input.buttons & !keys_before;
+    if input.ability > 0 && (input.ability as usize) <= kit.actives.len() {
+        return kit.actives[input.ability as usize - 1].filter(|_| input.ability != key_before);
+    }
+    if pressed & buttons::PRIMARY != 0 {
+        return m.in_hand(kit);
+    }
+    if pressed & buttons::SECONDARY != 0 && kit.mode != gm_core::vocab::Mode::Fps {
+        return kit.secondary;
+    }
+    let actives = [
+        buttons::ABILITY1,
+        buttons::ABILITY2,
+        buttons::ABILITY3,
+        buttons::ABILITY4,
+    ];
+    let i = actives.iter().position(|b| pressed & b != 0)?;
+    kit.actives[i]
+}
+
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
 /// except that its own script is shown from the prediction, a round trip sooner, at the
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
 fn own_anim_of(c: &ClientState) -> u8 {
     use gm_core::sim::anim;
+    use gm_core::vocab::Verb;
     let said = c.own_anim;
+    // A blow or a cast the prediction runs once its dash, guard or parry is over is drawn
+    // before the zone's word of that, which is a round trip old: else a blow pressed as a
+    // dash ends is heard at its strike and drawn late or never (FEEL.md 9; review RA1, F6).
+    // (A dash's or a guard's own script is the zone's word's: it is not drawn over it.)
+    let over = c.mover.dash.is_none() && c.mover.guard == gm_core::sim::GuardState::None;
+    let runs = own_script_of(c).is_some_and(|(a, _)| {
+        !matches!(
+            a.steps.first().map(|s| &s.verb),
+            Some(Verb::MoveSelf(_) | Verb::Guard(_)) | None
+        )
+    });
+    let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
     if !c.synced() {
         anim::IDLE
     } else if !c.own_alive
-        || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
+        || !(anim::acts(said) || drawn_over || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
     {
         // Dead, staggered, commanding, dashing, guarding: the zone's word.
         said
@@ -719,7 +769,15 @@ fn own_anim_of(c: &ClientState) -> u8 {
 /// What the zone says of the own bolts, told to the ones drawn from the hand (LOOK.md
 /// 13.8): each zone's bolt of an own shot, the first place it was seen at, and, once it is
 /// gone, the last and how much of its way was unseen after it. `dt`: a tick's seconds.
-fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
+/// `in_sight`: whether a place is in what the own eye sees (its leaf's PVS): the zone sends
+/// a bolt only while it is (`gm-server`'s session, by the eye's PVS), so one whose way on left it went out of
+/// sight, and met nothing to be heard (FEEL.md 9: review RA1, F3).
+fn heard_own_bolts(
+    c: &ClientState,
+    effects: &mut crate::fx::Effects,
+    dt: f32,
+    in_sight: &dyn Fn(Vec3) -> bool,
+) {
     let place =
         |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
     for (&id, track) in c.tracks() {
@@ -742,6 +800,14 @@ fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
             let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
             (place(last), more as f32 * dt)
         });
+        // Its way on from its last sample, out of the eye's sight: gone from sight, not met.
+        let before = track
+            .samples
+            .iter()
+            .rev()
+            .nth(1)
+            .map_or(place(last), |(_, e)| place(e));
+        let gone = gone.filter(|(last, _)| in_sight(*last + (*last - before)));
         effects.heard(input_tick, id, place(first), gone);
     }
 }
@@ -888,6 +954,8 @@ pub(super) fn online(
         team: 0,
         build_name: String::new(),
         accumulator: 0.0,
+        own_script: None,
+        own_ability_key: 0,
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
@@ -944,6 +1012,8 @@ struct Predicted {
     /// The client tick of each.
     own_ticks: Vec<u32>,
     own_travel: f32,
+    /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
+    own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
     rpg: bool,
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
@@ -1255,8 +1325,8 @@ impl App {
         });
         self.scene.script_seen = crate::script::stage::Game {
             // The tick the bodies were drawn at, with its part of a tick: where between two
-            // samples the frame was drawn (CLIENT.md 9.1).
-            render_tick: Some(seen.at as f32),
+            // samples the frame was drawn (CLIENT.md 9.1; review RA1, R3).
+            render_tick: Some(seen.at),
             predicted_tick: Some(c.tick),
             own: Some(Drawn {
                 id: c.my_id,
@@ -1269,6 +1339,10 @@ impl App {
             front,
             bolts: self.scene.effects.bolts_drawn() as u32,
             reads: self.scene.script_seen.reads,
+            window: self
+                .active
+                .as_ref()
+                .map_or((0, 0), |a| (a.config.width, a.config.height)),
         };
     }
 
@@ -2472,6 +2546,7 @@ impl App {
         let mut own_actions: Vec<gm_core::sim::Action> = Vec::new();
         let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
+        let mut own_casts = Vec::new();
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
@@ -2570,6 +2645,9 @@ impl App {
             let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
             self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
+            // What a refused press needs: the statuses and the keys before the tick.
+            let (silenced, keys_before) = (c.mover.statuses.silenced(), c.mover.buttons_prev);
+            let key_before = std::mem::replace(&mut o.own_ability_key, input.ability);
             let datagram = c.local_tick(bsp, input);
             // The own blow, tested as the zone will test it (FEEL.md 3.6): nothing of the
             // prediction or of what is sent is changed by it.
@@ -2585,6 +2663,31 @@ impl App {
             ));
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
+            // A script begun, or one stopped before its end, on this tick (or by the
+            // reconciliation before it): the own cast's first tick and its cut (SOUND.md 3).
+            let script = c.mover.script.map(|s| (s.ability, s.started, s.ends));
+            if script.map(|s| (s.0, s.1)) != o.own_script.map(|s| (s.0, s.1)) {
+                use crate::sound::cues::OwnCast;
+                if let Some((slot, _, ends)) = o.own_script
+                    && gm_core::sim::tick_delta(c.tick, ends) < 0
+                {
+                    own_casts.push((c.tick, OwnCast::Stopped(slot)));
+                }
+                if let Some((slot, started, _)) = script {
+                    own_casts.push((started, OwnCast::Began(slot)));
+                }
+            }
+            // A new press of an elemental cast the prediction refused because the body is
+            // Silenced (`try_activate`): the status's `refused` (SOUND.md 3).
+            if silenced
+                && script.map(|s| s.1) == o.own_script.map(|s| s.1)
+                && let Some(slot) =
+                    pressed_slot(&c.sheet.kit, &c.mover, &input, keys_before, key_before)
+                && c.sheet.kit.elemental.get(slot as usize) == Some(&true)
+            {
+                own_casts.push((c.tick, crate::sound::cues::OwnCast::Refused(slot)));
+            }
+            o.own_script = script;
             if c.mover.mv.on_ground {
                 own_travel += (c.mover.mv.origin - before).truncate().length();
             }
@@ -2623,6 +2726,7 @@ impl App {
             own_actions,
             own_ticks,
             own_travel,
+            own_casts,
             rpg,
             rpg_bodies,
             scripted,
@@ -2956,6 +3060,20 @@ impl App {
                 crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
             }
         }
+        // The striker of a blow on the own body is held at its drawn strike (FEEL.md 3.6): its
+        // word was shown as it came (F2), the own body's part made then.
+        let coming = |id: u32| coming_of(c, id, stance(id), seen.t);
+        for w in o.told.strikers(seen.t, hold, coming) {
+            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), None, o.rate) {
+                if key == OWN {
+                    continue;
+                }
+                if let Some(a) = self.active.as_mut() {
+                    a.avatars.hold(key, secs);
+                }
+                Self::feel_line(frame, format_args!("hold {key} {secs:.4} on the strike"));
+            }
+        }
     }
 
     /// Every other entity at the interpolation time: the bodies with their looks and
@@ -3250,6 +3368,9 @@ impl App {
                 .copied()
                 .zip(predicted.own_actions.iter().copied())
                 .collect();
+            // The own casts' first ticks and cuts, then what was let go (SOUND.md 3).
+            self.sound.own_casts(&predicted.own_casts);
+            self.sound.own_status(c.mover.statuses.mask());
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,
@@ -3405,7 +3526,14 @@ impl App {
         let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
             return;
         };
-        heard_own_bolts(c, &mut self.scene.effects, dt);
+        // (The eye's row of the PVS, made only when a bolt is gone from the snapshots.)
+        let (bsp, eye) = (&self.bsp, c.mover.eye());
+        let row = std::cell::OnceCell::new();
+        let in_sight = |p: Vec3| {
+            let row = row.get_or_init(|| bsp.decompress_pvs(bsp.leaf_for_point(eye)));
+            gm_bsp::Bsp::leaf_in_pvs(row, bsp.leaf_for_point(p))
+        };
+        heard_own_bolts(c, &mut self.scene.effects, dt, &in_sight);
         let bodies: Vec<_> = rpg_bodies_of(c, o.team)
             .iter()
             .map(|b| (b.id, b.capsule()))

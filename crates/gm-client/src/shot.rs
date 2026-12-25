@@ -152,8 +152,9 @@ pub struct Row {
     pub frame: u64,
     /// When the frame began, in seconds since the client started.
     pub secs: f64,
-    /// The tick the other bodies were drawn at, and the own body's predicted tick.
-    pub render_tick: Option<f32>,
+    /// The tick the other bodies were drawn at (a double: a single has no room for its
+    /// part of a tick once the zone is hours old), and the own body's predicted tick.
+    pub render_tick: Option<f64>,
     pub predicted_tick: Option<u32>,
     /// Where the frame's sound begins in the dumped WAV (`--sound-dump`), in samples.
     pub wav_sample: Option<u64>,
@@ -466,7 +467,7 @@ mod tests {
                 Row {
                     frame,
                     secs: frame as f64 / 60.0,
-                    render_tick: Some(frame as f32 * 0.5),
+                    render_tick: Some(frame as f64 * 0.5),
                     predicted_tick: Some(frame as u32 + 7),
                     wav_sample: (frame != 41).then_some(frame * 735),
                     pending: 0,
@@ -490,6 +491,19 @@ mod tests {
         let mut long = long;
         long.keep(Row::default(), ());
         assert_eq!(long.names(), ["x-001"]);
+        // The render tick keeps its part of a tick however old the zone is (2^24 ticks:
+        // 72.8 hours at 64 Hz, where a single holds only every second whole tick).
+        let old = Row {
+            render_tick: Some(16_777_217.181),
+            ..Row::default()
+        };
+        let mut days: Burst<()> = Burst::new("d".into(), 1);
+        days.keep(old, ());
+        assert!(
+            days.table().contains("\t16777217.181\t"),
+            "{}",
+            days.table()
+        );
         // What a burst keeps on the GPU: a row of 1920 pixels is 7,680 bytes, already
         // aligned; 120 frames of 1920x1080 fit the cap, 120 of 3840x2160 do not.
         assert_eq!(burst_bytes(1, 1920, 1080), 8_294_400);

@@ -2812,8 +2812,9 @@ mod tests {
     }
 
     /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
-    /// has them, a set for every verb, each line's patch one of the synthesiser's; the rows
-    /// name none of them yet (each is heard by its verbs' sets: today's sound, as data).
+    /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
+    /// kit's rows name their own (since AP6a), every other row none (each heard by its verbs'
+    /// sets: today's sound, as data).
     #[test]
     fn the_sound_sets_are_in_the_manifest() {
         use gm_model::sound::{Beat, Cue, VERBS};
@@ -2833,7 +2834,27 @@ mod tests {
             (strike.beat.as_str(), strike.patch.as_str(), strike.vary),
             ("strike", "swing", 0.08)
         );
-        assert!(m.abilities.iter().all(|a| a.sound.is_none()));
+        let named: Vec<(&str, &str)> = m
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.sound.as_deref()?)))
+            .collect();
+        let kit = [
+            "staff",
+            "firebolt",
+            "parry",
+            "haste",
+            "fireball",
+            "kick",
+            "flame_burst",
+            "fire_blow",
+            "seal_of_silence",
+        ];
+        assert_eq!(named.len(), kit.len(), "{named:?}");
+        for (key, set) in &named {
+            assert!(kit.contains(key) && key == set, "{key}: {set}");
+            assert!(m.sound_set(set).is_some(), "{set}");
+        }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!(file.sounds, m.sounds);
     }
@@ -2854,7 +2875,7 @@ mod tests {
         }
         // (`fire_charge` until it was made, AP7a: a name no patch will have.)
         let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
-            + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"not_a_patch\" }\n";
+            + "\n[[set]]\nkey = \"test/unknown\"\ncast = { patch = \"not_a_patch\" }\n";
         std::fs::write(dir.join("sounds.toml"), table).unwrap();
         let err = build(&dir).err().expect("refused");
         assert!(err.to_string().contains("1 problem(s)"), "{err:#}");

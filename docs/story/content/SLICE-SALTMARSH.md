@@ -692,7 +692,8 @@ respawn_s = 600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's.
+The lines and tips are BESTIARY.md's. Three are written here, since the row has no entry there
+or is one body of several: `levy_man`, `hydra_old_head`, `bukavac_hind`.
 
 ```toml
 [creature.midge_cloud]
@@ -1274,7 +1275,8 @@ role = "salt_carter"
 
 ### 7.1 Their words
 
-`hello` is each one's first line in PEOPLE.md, or in BOSSES.md for one who is not there.
+`hello` is each one's first line in PEOPLE.md, or in the file the table above names for one
+who is not there.
 
 ```toml
 [person.ljudogoj]
@@ -1769,9 +1771,9 @@ count, and gives the land its stone.
 | A shapeless body | `midge_cloud`, `wisp`, `mora` | the body's own mannequin |
 | A big body | `gilded`, `dog_king`, `hand_ford` | a built body, drawn to scale |
 | A flyer that lands | `dragonfly`, `marsh_wyvern` | the body's own mannequin |
-| a swimmer | `shark` | the body's own mannequin |
-| a neck and a head | `marsh_hydra`, `hydra_old_head` | the body's own mannequin |
-| six legs | `bukavac`, `bukavac_hind` | the body's own mannequin |
+| A swimmer | `shark` | the body's own mannequin |
+| A neck and a head | `marsh_hydra`, `hydra_old_head` | the body's own mannequin |
+| Six legs | `bukavac`, `bukavac_hind` | the body's own mannequin |
 | The four-legged rig | `aurochs` | the body's own mannequin |
 | 11 looks on built rigs | `drowned`, `levy_man`, `psoglav`, `slaver`, `pack_lord`, `lizard_spear`, `lizard_skulker`, `fish_folk`, `clay_watchman`, `drowned_captain`, `vodenjak` | the built bodies named in the rows |
 | 11 faces | the people | the six townspeople that are built |

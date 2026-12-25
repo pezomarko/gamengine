@@ -924,12 +924,14 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
   `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
   fight to begin), never for a screen. `shot` itself waits for models still loading.
-- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `hold 1 0` then
-  `shots 30 fb` keeps the press's frame and the 29 after it, none between; a `shot` comes
+- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `press 1 0` then
+  `shots 30 fb` keeps the press's frame and the 29 after it, none between (not `hold 1 0`:
+  a hold ends only once a tick has read its key, so the burst after it begins a frame
+  after the one that drew the ability's first tick; report T3 1.1); a `shot` comes
   at most every third frame (each line rests two, and a shot waits for its file). Read
   a beat's time off `fb.frames.tsv`, never off the picture's number: the frame rate
   follows the load.
-- Wait on the game, not on the clock: `wait stance "Sparring Partner" windup` before a
+- Wait on the game, not on the clock: `wait stance "Sparring Master" windup` before a
   Parry, `wait status front burn` before the Burning's picture, `wait bolt` before a
   bolt's flight. `dump` says every body drawn with its stance and statuses.
 - Thirty Parries are `repeat 30` ... `end` with `shots 8 parry-{i}` inside (CLIENT.md 9.1),
@@ -941,9 +943,11 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
 - Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
   drawn is clicked. `key Escape` closes whatever is up.
-- The HUD's own lines (the objective, a name over a head, the bars) are drawn, not
-  *seen*: `expect` finds the screens' widgets, the chat's lines and what the game says in
-  its lanes (CLIENT.md 4.7: `#notice.prompt`, `#notice.toast.0`, `#notice.banner`).
+- The HUD's own lines (the objective, the bars) are drawn, not *seen*: `expect` finds the
+  screens' widgets, the chat's lines and what the game says in its lanes (CLIENT.md 4.7:
+  `#notice.prompt`, `#notice.toast.0`, `#notice.banner`). A name over a head is seen:
+  `expect "Sparring Master"` finds the body's plate, and `dump` folds a plate drawn behind a
+  window into that window's rows (report T3, 1.3).
   `expect #game.zone says "Town"` is how a script knows which zone it stands in (the zone
   is on the record once the body is in it; until 2026-12-24 the corner's words, `Town ·
   Esc`, which a frame of 1280×720 no longer draws).
@@ -1476,6 +1480,16 @@ map of its own, generated and built as every map is, and read from `assets/maps/
 ```sh
 cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gate.map
 cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
+```
+
+The valley's three pieces, the church, the cloister and the smithy (WORLD.md 2.2), are maps
+of their own too, each written from the designer's table of it by one generator; a map's
+first lines say what the generator read into its table:
+
+```sh
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv   # assets/maps/src/church.map
+cargo run -p gm-tools -- map build assets/maps/src/church.map           # 18 s; the cloister 16 s, the smithy 1 s
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv --check
 ```
 
 ```sh

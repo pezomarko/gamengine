@@ -144,8 +144,8 @@ the = "the Eye"
 line = "The middle of the Ring, inside a rim of bone. The Khagan sleeps here."
 
 [place.desimirs_hall]
-name = "Desimir's Hall"
-the = "Desimir's hall"
+name = "Gusici Hall"
+the = "the hall of the Gusici"
 line = "The hall of the Gusici in Pomer. The zupan of the Brow sits by its fire."
 ```
 
@@ -945,7 +945,9 @@ coin = 5
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's.
+The lines and tips are BESTIARY.md's. Eleven are written here, since the row has no entry
+there or is one body of several: `black_dog`, `white_dog`, `cutter`, `white_hind`, `oak_root`,
+`grmalj_claw`, `grmalj_tail`, `behemoth_foot`, `tudun_goras`, `tudun_kilgar`, `tudun_kraghak`.
 
 ```toml
 [creature.sprite]
@@ -1511,7 +1513,7 @@ townspeople that are built.
 
 | Person | Row | Stands at | In PEOPLE.md |
 |---|---|---|---|
-| Desimir | `desimir` | Desimir's Hall | 2. Pomer: the twelve kindreds |
+| Desimir | `desimir` | Gusici Hall | 2. Pomer: the twelve kindreds |
 | Bratomir | `bratomir` | Drvar | 10. Perun's Brow |
 | Dragovit | `dragovit` | Lower Brow | 10. Perun's Brow |
 | Svetoslav | `svetoslav` | Thunder Stair | 10. Perun's Brow |

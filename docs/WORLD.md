@@ -231,6 +231,58 @@ hull's reach (the hull tracer's clip hulls are made for the origin; clipping the
 origin's space is exact for every hull and needs nothing compiled); rotated pieces (WORLD.md
 10).
 
+**The valley's pieces (2026-12-25, package WP1).** Monastery Valley's three buildings one
+walks into, the church, the cloister and the smithy of study W10 5.2, are pieces written by
+one generator from the designer's tables: `gm-tools map gen-piece
+assets/land/valley/<name>.csv` (`crates/gm-tools/src/piece.rs`) writes
+`assets/maps/src/<name>.map`, built, checked and committed as every map is. The tables are
+copied as the designer wrote them, and the land's generator reads the same files for the
+pieces' bounds. A table's first line says the piece's origin on the land, its inner bounds
+and how far outside them the sky seals it; then a row says a brush (a box, a prism of a
+convex polygon in two axes swept along the third, or the convex hull of its points) and the
+tile of its faces that look up, down and aside, or a course of another tile at its foot; and
+a row says a thing: a model of the scenery table, standing with its row's colliders and tier
+as `Map::prop` writes them, a flame, a light, or the spawn `map check` asks of every map.
+Each map's first lines say what the generator reads into its table beyond the rows: a roof's
+slopes wear its tile and its underside and ends the tile of what it stands on (as
+`Map::gable_x` writes a house's roof), and the mends of 13 (2026-12-25), each refused when
+the rows it names are not as it found them.
+
+| Piece | Origin (land u) | Inner bounds (local u) | Brushes | Tiles | Compile | `.bsp` + `.lit` (bytes) | Nav nodes |
+|---|---|---|---|---|---|---|---|
+| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 142 | 11 | 18 s | 279,832 + 283,064 | 8,070 |
+| `cloister` | 96,000, 115,712, 9,440 | x -1,024..1,024, y -1,024..1,024, z -128..448 | 58 | 11 | 16 s | 208,620 + 228,296 | 6,411 |
+| `smithy` | 75,904, 74,752, 6,480 | x 0..256, y 0..384, z -128..256 | 11 | 10 | 0.6 s | 28,808 + 13,076 | 194 |
+
+(Tiles as `map check` counts them, `skip`, `trigger` and `sky_day` among them; a compile on
+one thread at a load of 17 to 58; nav nodes from each piece's own spawn.) **The places in
+them are the land's, not the pieces'**: the church's and the cloister's areas with `music
+"holy"` and their air, the altar, the Rite's goal and the forge are rows of the land's places
+(study W10 6.3 and 6.8) at the points where the pieces' things stand, the altar's block on its
+dais and the hearth. The land reads only its own places (2.5), the client takes a piece's
+props and flames and not its places (8, as package WL4b draws a piece), and a map that names
+an area needs that area's words, which `place.church` and `place.cloister` do not have yet. A
+piece's spawn is for `map check` only, as the North Gate's is.
+
+Measured (the package's logs, on main 1f98445f): each map built twice into two directories
+is the same bytes; `map check` passes on each; gm-core's mover walks a body on flat land level
+with each piece's floor and holed under its bounds, the piece placed as the land places it, at
+64 and 20 ticks a second: into the smithy between its front posts to the hearth and out (2.2
+s); into the cloister by the slype, round its four walks, onto the garth and round it and out
+(27.3 s); into the church at the west door, up the nave and the dais's steps to the altar's
+foot, out at the north door, in again and out at the west door (22.1 s); never held, never in
+anything, never half a second in the air (off the dais's 24 units at a run it is a quarter of
+one). Voxelised at 8 units with its two doors and its windows filled, the church's rooms are
+closed to the space round it, and without either of its two closing mends they are not. The
+pictures of each piece drawn as a map, 1920 by 1080, are kept outside the repository (WP1).
+
+Rejected: the bell tower in the church's piece (its table has none: W10 5.9 makes the tower
+eleven land solids 14.5 m east of the church's bounds, a body does not go in, and the land
+cuts its hole by the table's first line); the places in the pieces (above); a generator a
+piece; the North Gate as a case of this one (its map's bytes would have to stay as they are,
+and nothing of the valley needs it); the land's areas copied into the pieces, so that a piece
+drawn as a map had its air (two sources of one place).
+
 ### 2.3 Water
 
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
@@ -1771,6 +1823,38 @@ that every zone's inputs share.
   4. The native client is 12,204,192 of 12,582,912 bytes (on main 4d3b4298): 378,720
      left; the piece, the water and the trees are 78,880 of it. The browser builds are
      unchanged (8).
+- 2026-12-25, package WP1, the valley's pieces (team World, coder seat). Built as 2.2 says:
+  the church, the cloister and the smithy of study W10 5.2 from their tables, by one
+  generator. Chosen by the coder: the places left to the land (2.2); a roof's underside and
+  ends in the tile of what it stands on; a course of a tile (`stone_wall (lowest 32)`) read
+  as one from the brush's foot to 32 units over the floor. Mended in the tables, where a row's
+  own neighbours show it wrong, each said in its map and refused when its rows are not as
+  found:
+  1. the church's nave and choir roofs run on to the transept's ridge (x 1,600): they ended
+     standing up to 177 and 145 units out of its slopes;
+  2. a wall over each of the church's aisles' mouths into its transept, from the aisle
+     roof's underside to the eaves: the transepts were open to the sky there, 128 units wide;
+  3. the church's aisle walls and west gables go up into their lean-to roofs: a slit of 3 to
+     15 units ran under each roof along the aisles' 44 m;
+  4. the dais's east end follows the apse walls' inner corners: as a box its two east
+     corners stood 61 units outside the apse;
+  5. the altar cloth hangs to the nave (angle 180), where the table hung it to the apse;
+  6. the cloister's east and west ranges' roofs run on to the north and south ranges'
+     ridges: they ended standing up to 105 units out of those roofs' slopes; and the garth's
+     sides wear meadow, where `skip` showed a strip of nothing 2 units high along its edge;
+  7. the smithy's tool rack hangs on the back wall's face, where the table hung it 4 units
+     off it.
+  Open, for the architect:
+  1. The bell tower: the brief put it in the church; the tables make it the land's (W10
+     5.9). Built as the tables say.
+  2. The altar's place, the holy area and the forge: the brief asked them of the pieces;
+     built as the tables say, the land's places, for 2.2's reasons. The church's area of the
+     land's places (W10 6.8) is the piece's bounds, 4 m and more outside its walls: as the
+     Rite's room (docs/HANDOVER.md 1.3) it is a wall 4 m outside the west front to a
+     character who may not enter yet, which the switch-over should weigh.
+  3. The lists that must name the three maps and are not this package's: CI's two loops
+     (`ci.yml`: `map gen-piece assets/land/valley/<name>.csv --check` and the rebuild with
+     `map same --light-drift`), and the land's pieces in the land's generator.
 
 - 2026-12-24 and 25, package WS1, a zone on land (team World, coder seat). Built as 5 and 6
   say; measured as 11 says. Open, for the architect:

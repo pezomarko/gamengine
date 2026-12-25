@@ -671,7 +671,8 @@ respawn_s = 600
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Four are written here, since the row has no entry there
+or is one body of several: `titan_foot`, `titan_hoops`, `zeravac_claw`, `zeravac_tail`.
 
 ```toml
 [creature.homunculus]
@@ -1769,9 +1770,9 @@ other half.
 | A body with no legs | `horned_viper` | the body's own mannequin |
 | A body of its own | `skeleton` | the body's own mannequin |
 | The four-legged rig | `bronze_lion`, `orko` | the body's own mannequin |
-| a made giant in four bodies | `titan_foot`, `titan`, `titan_hoops` | the body's own mannequin |
+| A made giant in four bodies | `titan_foot`, `titan`, `titan_hoops` | the body's own mannequin |
 | A shapeless body | `ember_elemental` | the body's own mannequin |
-| a dragon whole | `zeravac`, `zeravac_claw`, `zeravac_tail` | nothing: it needs it |
+| A dragon whole | `zeravac`, `zeravac_claw`, `zeravac_tail` | nothing: it needs it |
 | 9 looks on built rigs | `legion_dead`, `apprentice`, `walking_statue`, `screamer`, `automaton`, `paymaster`, `market_master`, `hand_pen`, `prefect` | the built bodies named in the rows |
 | 9 faces | the people | the six townspeople that are built |
 | Props | boundary stones, a lead curse, a marble arm, twelve jars and a scaffold, cages and three sluice wheels, a ledger, a writ, a seal ring, a charter, a brazier, a feather | none |
