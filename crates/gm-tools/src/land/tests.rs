@@ -841,6 +841,37 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
             "no fault {want:?} in {faults:?}"
         );
     }
+    // A tile of the pair left out of the land, its file and its manifest's entry (TW2's
+    // planted fault): the counts name it, and the flood and the mover go round the gap
+    // (the check does not stop at it).
+    let mut src = b.source.clone();
+    let gone = src
+        .tiles
+        .iter()
+        .position(|(t, _)| t.at() == [0, 12])
+        .unwrap();
+    let corner = src.tiles[gone].0.corner();
+    src.tiles.remove(gone);
+    let keep: Vec<bool> = src
+        .solids
+        .iter()
+        .map(|s| !s.touches(corner, src.side))
+        .collect();
+    let mut k = 0;
+    src.solids.retain(|_| {
+        k += 1;
+        keep[k - 1]
+    });
+    let mut k = 0;
+    src.looks.retain(|_| {
+        k += 1;
+        keep[k - 1]
+    });
+    let faults = faults_of(&src, |_| {});
+    assert!(
+        faults.iter().any(|f| f.contains("counts: 1481 tiles")),
+        "{faults:?}"
+    );
     // A gap in the field wall along the beck: a way out; the flood stops on it.
     let mut src = b.source.clone();
     let beck = b.inputs.pts("border.hm_qh").unwrap();

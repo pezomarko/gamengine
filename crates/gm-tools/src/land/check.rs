@@ -605,9 +605,14 @@ impl<'a> Flood<'a> {
         })
     }
 
-    /// Whether a cell is one of the land's.
+    /// Whether a cell is one of the land's (within its tiles' bounds, its tile held: a tile
+    /// the land leaves out is no ground).
     pub fn on_land(&self, ci: i64, cj: i64) -> bool {
-        ci >= self.c0 && cj >= self.r0 && ci < self.c1 && cj < self.r1
+        ci >= self.c0
+            && cj >= self.r0
+            && ci < self.c1
+            && cj < self.r1
+            && self.mesh.tile_of(ci, cj).is_some()
     }
 
     fn id(&self, ci: i64, cj: i64, up: bool) -> usize {
