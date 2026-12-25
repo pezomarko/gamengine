@@ -479,7 +479,9 @@ at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the So
 five of 2026-12-24 (the staff's casts and the empty hand's flick) the 40 are 1,718 frames
 and **99,981 bytes** (92,429 before them, with the play table of that day). With the
 Soldier's sixteen of 2026-12-24 (his blows with sword and shield, the shield's moves, the
-struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**.
+struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**. With
+the Elder's nine of 2026-12-25 (her casts with the wand and the book, her guard with it,
+her idle with both) the 65 are 2,517 frames and **152,626 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
@@ -642,6 +644,7 @@ procedural pose for the same moments.
 | `field_raise` | the quick cast, both arms and the chest keyed | Healing Spring | the book raised before her face and the wand over it pointing up, then the wand's tip lowered toward the aim at the strike while the book stays high: told from Briar Patch by the book (at her face, not her hip) before either lands |
 | `flick_focus` | `bolt_r` with the left arm keyed | Thorn Flick, every body's bare-handed Grass bolt | the right palm thrust out as in `bolt_r`; the left arm held as the carried idle holds it, so that a book in that hand stays at her hip (`bolt_r`'s free arm swung it behind her); on a body with nothing in that hand, the hand hangs a little off the thigh |
 | `ward` | the idle, both arms and the legs keyed | the guard with a focus (the hold `focus`, 2026-12-25) | from the carried idle the book stood up before her chest, its cover to the front, the wand drawn back low at her right; raised by its strike (0.13 s) and held by drifting, the book rising and sinking 0.8 u; the knees bent and the hips 2 u down with the feet where they stood (the legs solved to them). The procedural shield arm it replaces held the book edge on beside her shoulder |
+| `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |

@@ -599,6 +599,7 @@ mod tests {
                 "field_raise",
                 "flick_focus",
                 "ward",
+                "ward_jolt",
                 "shield_up",
                 "bash",
                 "throw",

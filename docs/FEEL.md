@@ -922,6 +922,26 @@ that is not marked "by design, because".
   What is left: a hold for the body struck by a blow its striker was never drawn in, and the
   early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
   the body struck alone (`blow_of`), not built.
+- 2026-12-25. The Elder's clips (package A9, designer seat; MODELS.md 9.1; her kit's
+  specification of 2026-12-25, kept outside the repository). Decided by the architect with
+  the kit: her casts are told apart on her body by where the book is, so her left arm is
+  keyed in every clip; `wand_zap` takes `zap`'s place for everybody who holds a wand; the
+  content gains the hold `focus` and its guard `ward`. Measured on her skinned mesh with the
+  wand and the book as built, every frame of the nine clips: neither prop meets her. Before
+  them both did at ease in every frame (the book's corner 1.1 u in her left thigh, the
+  wand's tip in her right), the library's free arm put the book behind her hip in every
+  cast, and the wand's butt grazed her wrist after `zap`'s strike. Every strike stays on
+  the server's tick: a clip's wind-up is stretched to its ability's cast, x1.28 to x2.00
+  at 64 and 20 Hz; a cast's stance ends at its release, so what follows a strike is seen
+  only through the fade until a clip plays on past its stance. Decided by the designer,
+  for the architect to confirm: the wand's idle row carries nothing on the move (in the
+  walk, the jog and the sprint neither prop meets her, and carried she ran with stiff
+  arms); at the strike the wand points a little in and down, its tip 1.5 u from `zap`'s,
+  so that its butt clears her wrist; the guard is raised to its strike and drifts to its
+  rest (the draft's two-second loop, a clip without marks, would have been raised to its
+  end and held still). Rejected: the draft's book stood straight up facing the front in
+  Mend and in Purify's gathered hands; her wrist cannot, and it stands 27 and 47 degrees
+  off upright there (11 in the guard, 18 in Healing Spring).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
