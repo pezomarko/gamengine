@@ -256,6 +256,9 @@ click #rack.back
 wait screen game
 expect "The Bow is back on the rack."
 expect #hud.mark says "Unbound"
+# The dummy's fight ends five seconds after the last blow, and the town lets nobody back into a
+# fight he left (docs/BUILDING.md): a quick machine is in the arena and back before that.
+sleep 8
 say off the rack
 key Escape
 wait screen menu
