@@ -215,6 +215,7 @@ fn the_characters_and_the_way_in_are_whole_at_every_size() {
             run.said()
         );
         run.front.characters[0].location = was;
+        run.frame(&UiInput::default());
         // The way in is waited for, with what is waited for said; then the zone.
         run.click("#roster.play");
         run.frame(&UiInput::default());
