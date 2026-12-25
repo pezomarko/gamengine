@@ -209,7 +209,6 @@ impl App {
             banner: self.screens.notices.announcing(),
             alive: c.own_alive,
             held: fingers || style == Mode::Rpg || self.pointer.grabbed,
-            view: (self.sim.yaw, self.sim.pitch),
             at: c.mover.mv.origin,
             touched: !self.input.keys.is_empty()
                 || !self.input.mouse.is_empty()

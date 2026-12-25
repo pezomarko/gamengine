@@ -194,8 +194,7 @@ pub(crate) struct Facts {
     /// Moving the mouse turns the view (a page's pointer is the game's from the first
     /// click).
     pub held: bool,
-    /// The view's yaw and pitch, in degrees, and where the body is.
-    pub view: (f32, f32),
+    /// Where the body is.
     pub at: Vec3,
     /// A key, a button or a finger is down, whatever it does.
     pub touched: bool,
@@ -267,7 +266,7 @@ pub(crate) struct Facts {
 /// What the body has done since its player came in: what ends the lessons.
 #[derive(Clone, Debug, Default)]
 struct Did {
-    last: Option<(f32, (f32, f32), Vec3)>,
+    last: Option<(f32, Vec3)>,
     hands: Hands,
     /// The style in hand is not his first: a blow landed in another says nothing of it.
     again: bool,
@@ -306,7 +305,7 @@ struct Did {
 /// What the hands have done in the control style that is played.
 #[derive(Clone, Debug, Default)]
 struct Hands {
-    /// Degrees the view turned, units walked.
+    /// Degrees a hand turned the view (`Lessons::turned`), units walked.
     turned: f32,
     walked: f32,
     /// Seconds since the first blow was struck; and one of them landed.
@@ -320,21 +319,13 @@ struct Hands {
 impl Did {
     /// A frame's facts, counted in. Returns the seconds since the last.
     fn see(&mut self, f: &Facts) -> f32 {
-        let (time, view, at) = self
-            .last
-            .replace((f.time, f.view, f.at))
-            .unwrap_or((f.time, f.view, f.at));
+        let (time, at) = self.last.replace((f.time, f.at)).unwrap_or((f.time, f.at));
         // (As the lanes: a frame that took over a second is a hitch.)
         let dt = (f.time - time).clamp(0.0, 1.0);
-        let yaw = (f.view.0 - view.0 + 540.0).rem_euclid(360.0) - 180.0;
-        let mut turn = yaw.abs() + (f.view.1 - view.1).abs();
-        let mut walk = (f.at - at).truncate().length();
-        // (Further than a body runs in a frame: it was put there, and turned there too.)
-        if walk > 20.0 * METRE {
-            (turn, walk) = (0.0, 0.0);
-        }
+        // (Further than a body runs in a frame: it was put there.)
+        let far = (f.at - at).truncate().length();
+        let walk = if far > 20.0 * METRE { 0.0 } else { far };
         let hands = &mut self.hands;
-        hands.turned += turn;
         hands.walked += walk;
         hands.struck = match hands.struck {
             Some(ago) => Some(ago + dt),
@@ -342,8 +333,7 @@ impl Did {
         };
         let used = |cell: &Option<Cell>| cell.as_ref().is_some_and(|c| c.used);
         let guarding = f.guard.as_ref().is_some_and(|g| g.up);
-        let mut acting =
-            f.touched || guarding || f.reloading || f.striking || turn > 0.01 || walk > 0.1;
+        let mut acting = f.touched || guarding || f.reloading || f.striking || walk > 0.1;
         for (did, cell) in [
             (&mut self.body, &f.body),
             (&mut self.second, &f.second),
@@ -989,6 +979,16 @@ impl Lessons {
             .is_some_and(|(i, _)| LESSONS[i].id.starts_with("own_side"));
         if !up {
             self.did.own = Some((name, 0.0));
+        }
+    }
+
+    /// A hand turned the view so many degrees. (Told by the hand, and not read from the view:
+    /// that turns by itself as well, to another style's height, to whoever taunts.)
+    pub(crate) fn turned(&mut self, degrees: f32) {
+        if degrees > 0.0 {
+            self.did.hands.turned += degrees;
+            self.did.there = true;
+            self.did.idle = 0.0;
         }
     }
 

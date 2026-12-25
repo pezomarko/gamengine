@@ -28,7 +28,6 @@ fn quiet() -> Facts {
         banner: false,
         alive: true,
         held: true,
-        view: (90.0, 0.0),
         at: Vec3::ZERO,
         touched: false,
         dash: false,
@@ -192,7 +191,7 @@ type Trigger = (&'static str, fn(&mut Facts), fn(&mut Play));
 /// Every lesson with its moment and the act that ends it (nothing, for one that only has to
 /// be read and ends itself).
 const TRIGGERS: &[Trigger] = &[
-    ("look", |_| {}, |p| p.facts.view.0 += 10.0),
+    ("look", |_| {}, |p| p.lessons.turned(10.0)),
     ("move", |_| {}, |p| p.facts.at.x += 100.0),
     (
         "attack",
@@ -467,7 +466,7 @@ fn the_first_minute_is_one_lesson_after_another() {
     p.facts.body = cell("Mighty Strike", Action::Skill(1), How::Close);
     p.run(2.0);
     assert_eq!(p.up().as_deref(), Some("look"));
-    p.facts.view.0 += 45.0;
+    p.lessons.turned(45.0);
     p.run(3.0);
     assert_eq!(p.up().as_deref(), Some("move"));
     p.facts.at.x += 200.0;
@@ -527,7 +526,7 @@ fn who_does_the_thing_before_being_told_is_not_told() {
     // Turned and walked before the first lesson could be read.
     p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
     p.frame();
-    p.facts.view.0 += 60.0;
+    p.lessons.turned(60.0);
     p.facts.at.x += 150.0;
     p.facts.struck = true;
     p.run(4.0);
@@ -711,7 +710,7 @@ fn another_control_style_is_taught_from_its_first_step() {
     p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
     p.facts.enemy = p.facts.dummy.clone();
     // Everything was done in the first style, today as well.
-    p.facts.view.0 += 90.0;
+    p.lessons.turned(90.0);
     p.facts.at.x += 300.0;
     p.lessons.landed();
     p.run(5.0);
@@ -815,7 +814,7 @@ fn a_blow_is_spoken_of_while_somebody_strikes() {
 fn a_small_turn_is_a_look() {
     let mut p = Play::grown(quiet(), "look");
     p.run(1.0);
-    p.facts.view.0 += 17.0;
+    p.lessons.turned(17.0);
     p.run(1.0);
     assert!(p.had("look"));
     let mut p = Play::grown(quiet(), "look");
@@ -836,13 +835,6 @@ fn a_small_turn_is_a_look() {
     p.lessons.looked();
     p.run(0.2);
     assert!(p.had("look") && p.up().is_none());
-    // Put into another place, turned another way: nobody's hand.
-    let mut p = Play::grown(quiet(), "look");
-    p.run(1.0);
-    p.facts.at.x += 3000.0;
-    p.facts.view.0 += 120.0;
-    p.run(1.0);
-    assert!(!p.had("look"));
 }
 
 /// C-15: hurt, in peace: sit, or take a bandage, with their keys.
