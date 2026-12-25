@@ -686,8 +686,8 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     );
     assert_eq!(
         names(few_tags(&yard, Some(7), stand)),
-        ["Dummy 0", "Dummy 1", "Dummy 2", "Dummy 7"],
-        "the one picked is far, and has its name"
+        ["Dummy 7", "Dummy 0", "Dummy 1", "Dummy 2"],
+        "the one picked is far, and has its name first"
     );
     assert_eq!(
         names(few_tags(&yard, Some(1), stand)).len(),
@@ -703,7 +703,7 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     };
     let yard: Vec<Tag> = yard.into_iter().chain([told]).collect();
     assert_eq!(
-        names(few_tags(&yard, Some(7), stand))[3..],
+        names(few_tags(&yard, Some(7), stand))[..2],
         ["Dummy 7", "Tap again to attack"]
     );
     hud_tags(&mut ui, view_of(size), (&yard, Some(7), stand), &[], &[]);
@@ -712,6 +712,17 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
     assert!(drawn("Dummy 7") && drawn("Dummy 2") && !drawn("Dummy 3") && !drawn("Dummy 6"));
     assert!(drawn("Tap again to attack"));
+    // One picked behind a nearer one, head over head: his is the plate that is left.
+    let row = [
+        tag(1, "Dummy 1", 0.0, 100.0),
+        tag(8, "The one picked", 4.0, 300.0),
+    ];
+    let here = Vec3::new(0.0, 280.0, 40.0);
+    let mut state = ui::UiState::default();
+    let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+    let few = few_tags(&row, Some(8), here);
+    let first = place_tags(&ui, view_of(size), few, true, &[], &[]);
+    assert_eq!(first[0].words, "The one picked");
     // A card over a head: the name is not put under it, on the body.
     let mut state = ui::UiState::default();
     let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);

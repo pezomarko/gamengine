@@ -85,11 +85,12 @@ pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&T
         .collect();
     near.sort_by(|a, b| far(a).total_cmp(&far(b)));
     near.truncate(FEW);
-    near.extend(tags.iter().filter(is_picked));
-    near
+    // The one picked first: it has the room over its head before a nearer one has.
+    tags.iter().filter(is_picked).chain(near).collect()
 }
 
-/// The tags' plates where `hud_tags` draws them, the nearest first.
+/// The tags' plates where `hud_tags` draws them, the nearest first; a phone's `few` in the
+/// order they come in (`few_tags`).
 pub(super) fn place_tags<'t, C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
@@ -101,7 +102,9 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let h = ascent(ui, Style::Small) + 6.0 * s;
-    order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    if !few {
+        order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    }
     let mut placed: Vec<Placed<'t>> = Vec::new();
     // Where nothing more may stand: the way's mark and its words, then every plate placed.
     let mut taken: Vec<Rect> = way.to_vec();
@@ -168,9 +171,14 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
         }
         // In a phone's frame a name that found no room over its head is left out: beside it
         // or under it, it lies on the body it names or on another's.
-        // (What is said over the one picked stands over its name, and that over the way's mark.)
+        // (The first, the one picked, may stand over the way's mark, and what is said of it over
+        // its name.)
         let told = tag.side == TagSide::Sign && tag.of.is_some();
-        let lifted = if told { 2.0 * LIFTED } else { LIFTED };
+        let lifted = if told || placed.is_empty() {
+            2.0 * LIFTED
+        } else {
+            LIFTED
+        };
         let off = plate.y - over_head.y;
         if few && !(-lifted * s..=1.0).contains(&off) {
             continue;
