@@ -641,6 +641,35 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
     );
 }
 
+/// The magazine's plate is on none of a finger's buttons (it lay on *Jump* until
+/// 2026-12-25), nor on the bar, while the hands reload either.
+#[test]
+fn the_magazine_keeps_clear_of_a_fingers_buttons() {
+    for reloading in [false, true] {
+        let mut facts = fight();
+        facts.statuses.clear();
+        facts.gun = Some(GunFacts {
+            cone: 1.0,
+            fov: 60.0,
+            magazine: 1,
+            reserve: 28,
+            low: false,
+            reloading,
+        });
+        for size in SIZES {
+            let (_, state, layout) = draw(size, &facts, true);
+            let plate = rect_of(&state, "hud.ammo");
+            for cell in &layout.cells {
+                assert!(apart(plate, *cell), "{size:?}: {plate:?} on the bar");
+            }
+            let buttons = touch_controls(size, layout.scale, Some(&layout), true, true);
+            for (button, r) in &buttons {
+                assert!(apart(plate, *r), "{size:?}: {plate:?} on {button:?}");
+            }
+        }
+    }
+}
+
 /// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
 /// while its fight is on and no longer; what the trial asks is never a number, and nothing
 /// of one's own yet is a sentence of what would count, by one's role, and not "0%".
