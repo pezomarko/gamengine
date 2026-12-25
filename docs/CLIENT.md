@@ -818,10 +818,18 @@ character since PR 118, and not a setting of the program).
 
 ### 4.7 The ways out: travel, the signpost, the doors
 
-One card on paper (mockup 17) for three ways in: *Travel* in the menu, `E` at a signpost
-(a post the map's `gm_sign` boards hang on, within the stall's reach: the corner says
-"Read the sign") and `E` at a door (a `gm_travel` of the map, within its radius: "Enter
-the Dungeon", "Enter the Arena"). Opening asks the hub two things: the zones
+**A door is a door** (2026-12-25, the director; a player was asked twice at the Dungeon's
+gate, and the barred stairs inside it did not answer at all). `E` at one goes through it
+(`FromClient::Travel` at once, no card), and when the zone lets nobody through it says why
+in a toast ("The Arena opens after the Warden or the Rite."). A door is a `gm_travel` of the
+map, within its radius ("Enter the Dungeon", "Enter the Arena"), and a way out that is only
+marked, a `gm_goal` `to:<zone>`, where the map has no `gm_travel` to that zone: the stairs
+the Dungeon is entered by, "Back to the Town", from the mark at their foot up to the bars
+(`Bsp::door_at`: within 3 m of the mark, or within 10 m and in none of the map's places).
+
+**The list of places** is one card on paper (mockup 17) for two ways in: *Travel* in the
+menu, and `E` at a signpost (a post the map's `gm_sign` boards hang on, within the stall's
+reach: the corner says "Read the sign"). Opening asks the hub two things: the zones
 (`ListZones`) and the account's characters (`Characters`), whose journey says what this
 one has passed.
 
@@ -839,7 +847,8 @@ one has passed.
   "Locked" and never shown as its key. Until the hub has said what the character passed,
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
-  here; else the zone the door leads to; else the first place one can go to. Never a row
+  here; else the zone it was opened for (the journey's card names one); else the first
+  place one can go to. Never a row
   that is shut (here, locked, full, not from a browser); none at all when every row is.
 - **Beside the list**: the picked place's name and line, why it is shut if it is, and two
   buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
