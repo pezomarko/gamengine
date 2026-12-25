@@ -11,7 +11,7 @@ use std::time::Instant;
 use glam::Vec3;
 use gm_bsp::{Area, Bsp, CreaturePost, Entity, ForgePost, Goal, Rack, StallGrid};
 use gm_core::sim::Spawn;
-use gm_core::trace::CollisionWorld;
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::{LandDir, LandWorld};
 use gm_net::transport::fnv1a64;
 
@@ -201,12 +201,14 @@ impl ZoneWorld {
 
     /// Creature posts for development on a land (docs/WORLD.md 7, "Minds on land"): the
     /// `gm_creature` entities of an entities file (a map's entity text), stood beside the
-    /// land's own posts; how many. A land's shipped posts are its places; a file with any
-    /// other entity is refused, so that nothing else of a land is changed this way.
+    /// land's own posts; how many. Each stands on the land's ground under its `x` and `y` (40
+    /// units over it: its `z` is not read), and one whose body would stand in something is
+    /// refused. A land's shipped posts are its places; a file with any other entity is
+    /// refused, so that nothing else of a land is changed this way.
     pub fn add_posts(&mut self, path: &Path) -> anyhow::Result<usize> {
-        if self.land().is_none() {
+        let Some(land) = self.land() else {
             anyhow::bail!("development posts are a land's");
-        }
+        };
         let text = std::fs::read_to_string(path)
             .map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display()))?;
         let entities = gm_bsp::entity::parse_entities(&text)
@@ -218,7 +220,7 @@ impl ZoneWorld {
                 other.classname()
             );
         }
-        let posts = gm_bsp::creature_posts_in(&entities);
+        let mut posts = gm_bsp::creature_posts_in(&entities);
         if posts.len() != entities.len() {
             anyhow::bail!(
                 "{}: {} of its {} posts name no creature or no origin",
@@ -226,6 +228,20 @@ impl ZoneWorld {
                 entities.len() - posts.len(),
                 entities.len()
             );
+        }
+        for p in &mut posts {
+            let Some(ground) = land.ground_at(p.origin.x, p.origin.y) else {
+                anyhow::bail!("{}: a post off the land at {}", path.display(), p.origin);
+            };
+            p.origin.z = ground.height + 40.0;
+            if land.point_contents(Hull::Player, p.origin) != Contents::Empty {
+                anyhow::bail!(
+                    "{}: the post of {} at {} stands in something",
+                    path.display(),
+                    p.creature,
+                    p.origin
+                );
+            }
         }
         let n = posts.len();
         self.creature_posts.extend(posts);

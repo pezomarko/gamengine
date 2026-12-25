@@ -3,7 +3,7 @@
 //! lone sentinel and a camp of five with its leader, from the real content. The creatures
 //! stand at their posts with their posts' tiles held; they are pulled, chase over the tiles
 //! and round the wall, keep their leash, and stand on their posts again when the fight is
-//! over; the camp answers as one.
+//! over; the camp answers as one; a bolt crosses open ground and a hill stops one.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 use glam::{Vec2, Vec3};
 use gm_ai::director::{CreatureSpawn, Director, DirectorEvent, EncounterState, LandGrid};
 use gm_bsp::Bsp;
-use gm_core::build::ContentPack;
-use gm_core::sim::{Driver, Input, Zone, ZoneEvent};
+use gm_core::build::{ContentPack, Sheet};
+use gm_core::sim::{Driver, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::vocab::EntityId;
@@ -469,4 +469,64 @@ fn on_land_a_camp_of_five_answers_as_one_each_keeps_its_leash_and_all_stand_home
     }
     assert_eq!(chases.len(), 5, "{chases:?}");
     assert!(chases.iter().all(|c| c.first == Some(body)), "{chases:?}");
+}
+
+/// A sentinel's body, driven by the test: it shoots its crossbow (its second hand) at `to`
+/// from `from`, and says whether the bolt struck the body standing there.
+fn bolt(from: Vec2, to: Vec2) -> (bool, f32) {
+    let mut zone = Zone::new(RATE, 1, vec![], content());
+    let (_, def) = zone.content.creature("sentinel").unwrap();
+    let sheet = Sheet::creature(&def.clone(), &zone.content, TEAM_WILD);
+    let start = from.extend(ground_z(from) + 40.0);
+    let shooter = zone.add_body(sheet, start, 0.0, Driver::Mind);
+    let target = soldier(&mut zone, to, 180.0);
+    zone.set_unhurt(target, false);
+    // Stand both on the ground first.
+    for _ in 0..RATE.hz() / 2 {
+        zone.drive(shooter, Input::default());
+        zone.drive(target, Input::default());
+        zone.step(world());
+        zone.events.clear();
+    }
+    let eye = zone.player(shooter).unwrap().mover.eye();
+    let aim = origin(&zone, target) + Vec3::Z * 28.0 - eye;
+    let (yaw, pitch) = (
+        aim.y.atan2(aim.x).to_degrees(),
+        (-aim.z).atan2(aim.truncate().length()).to_degrees(),
+    );
+    let blocked = world().trace(Hull::Point, eye, eye + aim).fraction;
+    let mut struck = false;
+    for t in 0..RATE.hz() * 2 {
+        let fire = if t < 4 { buttons::SECONDARY } else { 0 };
+        zone.drive(
+            shooter,
+            Input {
+                yaw,
+                pitch,
+                buttons: fire,
+                ..Input::default()
+            },
+        );
+        zone.drive(target, Input::default());
+        zone.step(world());
+        struck |= zone.events.drain(..).any(|ev| {
+            matches!(ev, ZoneEvent::Hit { attacker, target: t, kind: HitKind::Projectile, .. }
+                if attacker == shooter && t == target)
+        });
+    }
+    (struck, blocked)
+}
+
+#[test]
+fn on_land_a_bolt_crosses_open_ground_and_a_hill_stops_one() {
+    // Over the open ground west of the hill, 800 units: struck.
+    let (open, open_line) = bolt(Vec2::new(2600.0, 1000.0), Vec2::new(3400.0, 1000.0));
+    // The same 800 units across the hill's top, the two at its feet: the line of sight ends
+    // in the hill, and so does the bolt.
+    let (hill, hill_line) = bolt(Vec2::new(4000.0, 1400.0), Vec2::new(4800.0, 1400.0));
+    println!(
+        "open ground: struck {open}, the line clear to {open_line:.2}; over the hill: struck {hill}, the line clear to {hill_line:.2}"
+    );
+    assert!(open_line >= 1.0 && open, "the open shot");
+    assert!(hill_line < 1.0 && !hill, "the shot into the hill");
 }
