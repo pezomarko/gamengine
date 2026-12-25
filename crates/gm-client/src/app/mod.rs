@@ -164,9 +164,9 @@ pub enum Viewport {
 /// and a crouch's lift in the air (MODES.md 3.5), and the yaw each body was drawn facing
 /// (LOOK.md 13.9).
 struct View {
-    /// The view model's kick (1 at a launch, decaying) and stride phase (LOOK.md 6.4).
-    kick: f32,
-    swing: f32,
+    /// The view model's motion from frame to frame (its kick, swing, a cast's lift, a bare
+    /// blow's dip: FEEL.md 6) and the stride's phase (LOOK.md 6.4).
+    sway: crate::avatars::Sway,
     stride: f32,
     model: Option<ViewModel>,
     viewport: Viewport,

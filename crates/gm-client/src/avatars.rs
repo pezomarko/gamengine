@@ -281,6 +281,90 @@ pub struct ViewMotion {
     pub swing: f32,
     /// How far along a reload or an item's use is (MODES.md 3.2, 11.3), 0 when none.
     pub reload: f32,
+    /// A cast held (FEEL.md 6): its progress, 0 at its first tick and 1 at its release; the
+    /// view model is lifted 2 u and tipped up 6° by 1 (the staff raised at what it aims at).
+    pub raise: f32,
+    /// A blow with the hand empty (FEEL.md 6: the Kick, a blow of the legs, which the view
+    /// does not show): what is drawn dips 4 u by 1, through the wind-up, instead of being
+    /// carried across the view.
+    pub dip: f32,
+}
+
+/// What moves the first person's view model in a frame (FEEL.md 6), from the own body as
+/// the frame draws it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moves {
+    /// The own body's stance (`gm_core::sim::anim`), as `own_anim_of` draws it.
+    pub anim: u8,
+    /// Its blow is struck with the hand empty: the ability in the hand names no prop.
+    pub bare: bool,
+    /// A bolt was let go or an area cast this frame: a release.
+    pub released: bool,
+    /// A cast is held: its progress, 0 at its first tick and 1 at its release.
+    pub cast: Option<f32>,
+}
+
+/// The view model's motion from frame to frame (LOOK.md 6.4, FEEL.md 6), stepped by the own
+/// body's stance as the first person draws it (`step`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Sway {
+    pub kick: f32,
+    pub swing: f32,
+    pub raise: f32,
+    pub dip: f32,
+    /// The stance it was stepped by the frame before.
+    was: u8,
+}
+
+impl Sway {
+    /// A frame of `dt` seconds, `moving` of which the own body is drawn moving (a hold takes
+    /// the rest, FEEL.md 3.6). A blow is carried across the view by its stance: drawn back
+    /// through its wind-up, cut across from the frame its swing is drawn in, eased back in
+    /// its recovery; struck with the hand empty it dips the view model through its wind-up
+    /// instead. A release kicks it back (1, falling to nothing in a sixth of a second); a
+    /// cast held raises it as far as the cast has come, and when the cast is over it falls
+    /// back at the kick's pace. Returns whether this is the first frame drawn in a blow's
+    /// swing struck with the hand empty: the view's nod (FEEL.md 6).
+    pub fn step(&mut self, m: &Moves, dt: f32, moving: f32) -> bool {
+        use gm_core::sim::anim as a;
+        let drawn = match m.anim {
+            a::WINDUP => -1.0,
+            a::SWING => 1.0,
+            a::RECOVER => 0.55,
+            _ => 0.0,
+        };
+        let (swing, dip) = match (m.bare, m.anim) {
+            (true, a::WINDUP | a::SWING) => (0.0, 1.0),
+            (true, _) => (0.0, 0.0),
+            (false, _) => (drawn, 0.0),
+        };
+        let rate = |want: f32| if want == 0.0 { 9.0 } else { 34.0 };
+        self.swing += (swing - self.swing) * (moving * rate(swing)).min(1.0);
+        self.dip += (dip - self.dip) * (moving * rate(dip)).min(1.0);
+        if m.released {
+            self.kick = 1.0;
+        }
+        self.kick = (self.kick - dt * 6.0).max(0.0);
+        self.raise = match m.cast {
+            Some(u) => u.clamp(0.0, 1.0),
+            None => (self.raise - dt * 6.0).max(0.0),
+        };
+        let nod = m.bare && m.anim == a::SWING && self.was != a::SWING;
+        self.was = m.anim;
+        nod
+    }
+
+    /// The motion it gives the view model with the stride's phase and a reload's progress.
+    pub fn motion(&self, stride: f32, reload: f32) -> ViewMotion {
+        ViewMotion {
+            stride,
+            kick: self.kick,
+            swing: self.swing,
+            reload,
+            raise: self.raise,
+            dip: self.dip,
+        }
+    }
 }
 
 /// The first person's eye (FEEL.md 6): the own body's, as the frame is drawn from it.
@@ -328,10 +412,11 @@ impl Eye {
             0.0
         };
         let busy = working * (m.reload * 9.0 * std::f32::consts::TAU).sin();
+        // A cast held lifts it, a blow with the hand empty dips it (FEEL.md 6).
         let moved = Vec3::new(
             -m.kick * 4.0 + m.swing.max(0.0) * 4.0 - working * 3.0,
             bob.x - m.swing * 14.0 - working * 3.0,
-            bob.z + m.swing.abs() * 2.0 - working * 4.5 + busy * 0.6,
+            bob.z + m.swing.abs() * 2.0 - working * 4.5 + busy * 0.6 + m.raise * 2.0 - m.dip * 4.0,
         );
         (moved, working, busy)
     }
@@ -359,7 +444,9 @@ pub fn view_place(eye: &Eye) -> Mat4 {
         up.extend(0.0),
         at.extend(1.0),
     );
-    let tip = Mat4::from_rotation_y((-(4.0 + m.kick * 14.0f32) + working * 24.0).to_radians());
+    let tip = Mat4::from_rotation_y(
+        (-(4.0 + m.kick * 14.0f32 + m.raise * 6.0) + working * 24.0).to_radians(),
+    );
     let inward = Mat4::from_rotation_z((8.0f32 + m.swing * 62.0 + working * 18.0).to_radians())
         * Mat4::from_rotation_x((m.swing * -35.0f32 - working * 40.0 + busy * 3.0).to_radians());
     basis * inward * tip
@@ -1454,6 +1541,83 @@ mod tests {
             assert!(grip_moved.length() > 0.5, "the bob moves the grip");
             assert!((grip_moved - hand_moved).length() < 1e-3);
         }
+    }
+
+    /// FEEL.md 6: a cast held lifts the view model 2 u and tips it up 6 degrees by its
+    /// release (the staff's head higher in the frame, toward the crosshair); a blow with the
+    /// hand empty dips it 4 u; the stepper raises it as far as the cast has come, lets it
+    /// fall back in a sixth of a second when the cast is over, kicks it on a release as
+    /// before, and nods once on a bare blow's first frame of its swing.
+    #[test]
+    fn a_cast_raises_the_view_model_and_a_bare_blow_dips_it() {
+        use gm_core::sim::anim as a;
+        const HEAD: Vec3 = Vec3::new(24.03, -7.96, 0.0);
+        let eye = Eye {
+            at: Vec3::new(0.0, 0.0, 46.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            motion: ViewMotion::default(),
+        };
+        let at = |m: ViewMotion, p: Vec3| view_place(&Eye { motion: m, ..eye }).transform_point3(p);
+        let rest = ViewMotion::default();
+        let raised = ViewMotion { raise: 1.0, ..rest };
+        let dipped = ViewMotion { dip: 1.0, ..rest };
+        // (Looking level along +X: the view's up is the world's.)
+        let lift = at(raised, Vec3::ZERO) - at(rest, Vec3::ZERO);
+        assert!((lift - Vec3::Z * 2.0).length() < 1e-4, "lifted {lift}");
+        let dip = at(dipped, Vec3::ZERO) - at(rest, Vec3::ZERO);
+        assert!((dip + Vec3::Z * 4.0).length() < 1e-4, "dipped {dip}");
+        let (x0, y0) = drawn_at(&eye, at(rest, HEAD));
+        let (x1, y1) = drawn_at(&eye, at(raised, HEAD));
+        let up = y0 - y1;
+        assert!((30.0..120.0).contains(&up), "the head {up:.0} px higher");
+        assert!((x1 - x0).abs() < 10.0, "and not aside: {:.1} px", x1 - x0);
+        // The stepper, at 60 frames a second.
+        let dt = 1.0 / 60.0;
+        let mut s = Sway::default();
+        let casting = |u: f32| Moves {
+            anim: a::CAST,
+            cast: Some(u),
+            ..Moves::default()
+        };
+        assert!(!s.step(&casting(0.25), dt, dt));
+        assert_eq!(s.raise, 0.25);
+        s.step(&casting(1.0), dt, dt);
+        let release = Moves {
+            anim: a::IDLE,
+            released: true,
+            ..Moves::default()
+        };
+        s.step(&release, dt, dt);
+        assert!(
+            (s.kick - (1.0 - 6.0 * dt)).abs() < 1e-5 && (s.raise - (1.0 - 6.0 * dt)).abs() < 1e-5
+        );
+        for _ in 0..10 {
+            s.step(&Moves::default(), dt, dt);
+        }
+        assert_eq!(
+            (s.kick, s.raise),
+            (0.0, 0.0),
+            "both gone in a sixth of a second"
+        );
+        // A bare blow: no swing, a dip through the wind-up, one nod on the first swing frame.
+        let blow = |anim: u8| Moves {
+            anim,
+            bare: true,
+            ..Moves::default()
+        };
+        let mut nods = Vec::new();
+        let stances = [a::WINDUP; 9].into_iter().chain([a::SWING; 3]);
+        for (i, anim) in stances.chain([a::RECOVER; 15]).enumerate() {
+            if s.step(&blow(anim), dt, dt) {
+                nods.push(i);
+            }
+            if anim == a::SWING {
+                assert!(s.dip > 0.99, "dipped through the wind-up: {}", s.dip);
+            }
+        }
+        assert_eq!((nods, s.swing), (vec![9], 0.0));
+        assert!(s.dip < 0.2, "back up in the recovery: {}", s.dip);
     }
 }
 

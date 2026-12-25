@@ -129,8 +129,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         land: None,
         active: None,
         view: View {
-            kick: 0.0,
-            swing: 0.0,
+            sway: Default::default(),
             stride: 0.0,
             model: None,
             viewport,

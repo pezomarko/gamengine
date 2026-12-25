@@ -119,6 +119,14 @@ struct Moments {
     clip: Option<usize>,
     slash: Option<usize>,
     cue: Option<usize>,
+    /// The own body in the first person (FEEL.md 6): the first frame the view model is
+    /// carried toward the cut, the first that nods the view (a blow struck with the hand
+    /// empty), and the view model's dip on the frame the tick reached the swing and its
+    /// largest swing over the case.
+    view: Option<usize>,
+    nod: Option<usize>,
+    dip: f32,
+    swung: f32,
 }
 
 fn mark(at: &mut Option<usize>, frame: usize, now: bool) {
@@ -725,8 +733,9 @@ fn other_case(o: &Other) -> Found {
 
 /// One case of the own body: the primary (the sword) pressed at local tick `WINDUP_AT`,
 /// predicted tick by tick as `App::predict` runs them, drawn at `fps` with the clock
-/// `phase` of a tick in.
-fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
+/// `phase` of a tick in; and in the first person, its view model stepped as `App::own_view`
+/// steps it, the blow struck with what the hand holds or, `bare`, with the hand empty.
+fn own_case(rate: TickRate, fps: f32, phase: f32, bare: bool) -> Moments {
     let world = BoxWorld::floor();
     let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
@@ -742,6 +751,7 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
     let mut strike: Option<u32> = None;
+    let mut sway = crate::avatars::Sway::default();
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
         // `App::predict`: the frame's ticks, each with what it did.
@@ -819,6 +829,24 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
         );
         let reached = strike.is_some_and(|s| gm_core::sim::tick_delta(c.tick, s) >= 0);
         mark(&mut moments.reached, frame, reached);
+        // `App::own_view` in the first person: the view model's motion, stepped by the stance
+        // the frame draws, the whole frame moving (no hold in this case).
+        let moves = crate::avatars::Moves {
+            anim: own_anim,
+            bare,
+            released: actions
+                .iter()
+                .any(|(_, a)| matches!(a, Action::Fire { .. } | Action::Area { .. })),
+            cast: cast_progress(&c, (accumulator / dt).clamp(0.0, 1.0)),
+        };
+        let swing_was = sway.swing;
+        let nod = sway.step(&moves, frame_dt, frame_dt);
+        mark(&mut moments.nod, frame, nod);
+        mark(&mut moments.view, frame, sway.swing > swing_was + 1e-6);
+        if moments.reached == Some(frame) {
+            moments.dip = sway.dip;
+        }
+        moments.swung = moments.swung.max(sway.swing.abs());
     }
     assert!(strike.is_some(), "the press swung");
     moments
@@ -1898,9 +1926,18 @@ fn the_own_strike_is_one_frame() {
         let hz = rate.hz();
         for fps in FPS {
             for p in 0..PHASES {
-                let m = own_case(rate, fps, p as f32 / PHASES as f32);
+                let m = own_case(rate, fps, p as f32 / PHASES as f32, false);
                 counted += 1;
-                if let Some(why) = m.wrong() {
+                // And in the first person (FEEL.md 6): the view model is carried toward the
+                // cut from the strike's frame, and no view nods for a blow of what is held.
+                let first = (m.view != m.reached || m.nod.is_some()).then(|| {
+                    format!(
+                        "first person: carried to the cut at frame {}, nodded at {}",
+                        frame_of(m.view),
+                        frame_of(m.nod)
+                    )
+                });
+                if let Some(why) = m.wrong().or(first) {
                     wrong.push(format!(
                         "own body, {hz} Hz, sword, {fps} fps, phase {p}: {why}"
                     ));
@@ -1909,6 +1946,38 @@ fn the_own_strike_is_one_frame() {
         }
     }
     verdict("own body", counted, &wrong, "");
+}
+
+/// FEEL.md 6: a blow struck with the hand empty in the first person (the Kick, a blow of the
+/// legs) is not carried across the view: what is drawn dips through the wind-up, and the view
+/// nods once, on the strike's frame (the frame whose predicted tick reached the blow's first
+/// active tick, where the clip, the slash and the sound are).
+#[test]
+fn a_bare_blow_nods_the_first_person_on_its_strike() {
+    let mut wrong = Vec::new();
+    let mut counted = 0;
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        for fps in FPS {
+            for p in 0..PHASES {
+                let m = own_case(rate, fps, p as f32 / PHASES as f32, true);
+                counted += 1;
+                let fine =
+                    m.wrong().is_none() && m.nod == m.reached && m.swung == 0.0 && m.dip > 0.9;
+                if !fine {
+                    wrong.push(format!(
+                        "own body, {hz} Hz, a bare blow, {fps} fps, phase {p}: reached at frame \
+                         {}, nodded at {}, dipped {:.2} there, swung {:.2}",
+                        frame_of(m.reached),
+                        frame_of(m.nod),
+                        m.dip,
+                        m.swung
+                    ));
+                }
+            }
+        }
+    }
+    verdict("own body's bare blow", counted, &wrong, "");
 }
 
 /// The frames a hold of `span` seconds keeps still after the frame it is told in, at `fps`:
