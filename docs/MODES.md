@@ -1311,13 +1311,13 @@ right button, which the style's card names, did nothing.
   a bot's aim, and the replay's statistics (by the shot's own origin). Nothing is new on the
   wire, and the zone believes nothing it did not believe: it has the eye and the look of the
   tick as it always had.
-- **Why it was hit** (measured, a level sight, the near body's hull 48 u off): the bolt began
-  16 ahead, 4 right and 2 below the eye and came back to the line only at the far man, so at
-  the dummy it was still 3.7 u to the right; it is 2 u thick to a side; and the dummy's hull
-  was a colossus's, 18 u to a side, where its picture ends at 12.9 (its arms) and 6.5 (its
-  sack). Together the line of sight had to pass BESIDE_RIGHT u from the dummy's middle on the right side
-  and BESIDE_LEFT u on the left. Now it is the hull's own edge on both sides, and the dummy's hull is a
-  caster's (`creatures.toml`: 13 u), as wide as its arms.
+- **Why it was hit** (measured on the zone, a level sight, the near body's middle 48 u ahead):
+  the bolt began 16 ahead, 4 right and 2 below the eye and came back to the line only at the far
+  man, so at the dummy it was still 3.7 u to the right; it was 2 u thick to a side; and the
+  dummy's hull was a colossus's, 18 u to a side, where its picture ends at 12.9 (its arms) and
+  6.5 (its sack). A body on the right took the shot with its middle up to 23 u off the line of
+  sight, one on the left up to 18. Now it is the hull's own edge on both sides, and the dummy's
+  hull is a caster's (`creatures.toml`: 13 u), as wide as its arms.
 - **The point it came back to was the present's.** `eye_ray_point` looked for a body where it
   stands now, while the bolt is flown through the world the shooter saw (PROTOCOL.md 7.4): a
   body that had stepped into the line since then moved the point to itself, and the shot past
@@ -1328,9 +1328,12 @@ right button, which the style's card names, did nothing.
   now also when something stands near.
 - **What stays**: a shot takes its time (PLAN.md 4.2: no hitscan) and drops. Under a level
   sight a bow's arrow is 6 u low at ten metres, 26 at twenty and 58 at thirty, in every style.
-- **The other two styles are as they were.** An Action shot goes where the middle of the
-  picture is, seen from the camera, and leaves the weapon, so a body near either line may take
-  it; a Classic one is led to its target by the zone and takes whom it meets.
+- **The other two styles are as they were**, and the same fault can be met in Action: its shot
+  leaves the weapon for the point under the sight, 2 u thick, so a body whose middle is 18 to 23
+  u to the right of the line from the eye takes it (hull 18; the bow and the crossbow, a body
+  48, 96 and 320 u off), and none on the left; and the eye of its picture is 24 u to the right of
+  the body's, so what the picture shows clear may stand before the body. A Classic shot is led
+  to its target by the zone and takes whom it meets.
 
 ### 15.2 What is seen
 
