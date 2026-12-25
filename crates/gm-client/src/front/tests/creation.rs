@@ -136,11 +136,8 @@ fn the_words_of_a_style_s_keys_stand_in_one_column() {
             let starts: Vec<f32> = rows
                 .iter()
                 .map(|(_, words)| {
-                    let first = words.split(' ').next().expect("a word");
-                    let of = |s: &&crate::ui::Seen| {
-                        words.starts_with(&s.text) && s.text.starts_with(first)
-                    };
-                    let seen = run.state.seen.iter().filter(inside).find(of);
+                    let mut seen = run.state.seen.iter().filter(inside);
+                    let seen = seen.find(|s| s.text == *words);
                     seen.unwrap_or_else(|| panic!("{size:?}: {words:?}")).rect.x
                 })
                 .collect();

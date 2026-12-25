@@ -138,6 +138,21 @@ impl HudLayout {
         }
     }
 
+    /// The log keeps under the plates at the top left (`chat_top`): on a phone the squad's
+    /// reached into it. With no `lesson` up it goes down into the strip's place; else it is
+    /// cut to what is left, a row at least.
+    pub(crate) fn log_under_squad(&mut self, lesson: bool) {
+        let s = self.scale;
+        let short = self.chat_top - self.chat.y;
+        if short <= 0.0 {
+            return;
+        }
+        let down = if lesson { 0.0 } else { short.min(30.0 * s) };
+        let foot = self.chat.y + self.chat.h + down;
+        self.chat.y = self.chat_top.min(foot - 20.0 * s);
+        self.chat.h = foot - self.chat.y;
+    }
+
     /// The view is from the own eyes: the prompt stands under the aim itself.
     pub(crate) fn first_person(mut self) -> HudLayout {
         self.prompt.0 = (self.size.0 * 0.5).round();

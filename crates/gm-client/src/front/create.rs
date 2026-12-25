@@ -261,7 +261,7 @@ fn body_words<C: Canvas>(
         Rect { y, ..r },
         (icon.as_deref(), "spell"),
         &name,
-        Some(line).filter(|_| detail != 1),
+        (detail != 1).then_some(line),
     );
 }
 

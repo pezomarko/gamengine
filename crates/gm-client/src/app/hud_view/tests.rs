@@ -524,7 +524,12 @@ fn every_stage_s_title_is_in_the_same_letter() {
             let tracker = facts.tracker.as_mut().expect("a tracker");
             tracker.title = table(key, "name").to_string();
             tracker.task = table(key, "do").to_string();
-            tracker.earns = Some((None, "", table(key, "gives").to_string()));
+            // (A cell a stage opens is worded with the ability, which is the kit's.)
+            let gives = Some(table(key, "gives")).filter(|gives| !gives.contains('{'));
+            tracker.earns = Some(match gives {
+                Some(gives) => (None, "", gives.to_string()),
+                None => (None, "second", "Second move: Mend".to_string()),
+            });
             let (canvas, state, _) = draw(size, &facts, false);
             whole(&format!("{key} at {size:?}"), &canvas, &state);
             let paper = rect_of(&state, "hud.tracker");
@@ -1064,6 +1069,30 @@ fn the_tracker_steps_back_while_a_window_is_over_it() {
             let now = build_hud(&mut canvas, &mut state, &input, &facts, view_of(size), view);
             assert_eq!(state.find_id("hud.tracker").is_some(), there, "{size:?}");
             assert_eq!(now.toast, layout.toast, "{size:?}: the toasts jump");
+        }
+    }
+}
+
+/// On a phone the squad's plate reached into the log's: the log keeps under it, in the
+/// lesson's place while there is none, and always has a row.
+#[test]
+fn the_log_keeps_under_the_squad() {
+    for (size, touch) in SIZES.iter().map(|s| (*s, *s == (1560.0, 720.0))) {
+        for lesson in [false, true] {
+            let (_, _, layout) = draw(size, &fight(), touch);
+            let s = layout.scale;
+            let mut at = crate::notice::HudLayout::of(size, s, touch);
+            layout.lanes(&mut at);
+            let foot = at.teach.y + at.teach.h;
+            at.log_under_squad(lesson);
+            assert!(at.chat.h >= 20.0 * s, "{size:?}: {:?}", at.chat);
+            // (A frame of fewer than 640 by 360 dots holds no HUD of the mockups.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let under = layout.squad.y + layout.squad.h;
+                let room = if lesson { 4.0 * s } else { 0.0 };
+                assert!(at.chat.y + room >= under, "{size:?}: {:?}", at.chat);
+                assert!(at.chat.y + at.chat.h <= foot.max(at.chat.y), "{size:?}");
+            }
         }
     }
 }

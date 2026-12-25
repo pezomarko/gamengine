@@ -320,16 +320,14 @@ fn hands<C: Canvas>(
     let mut y = r.y;
     for (caps, words) in rows {
         let from = if caps.is_empty() { 0.0 } else { column };
-        let lines = ui::wrap_measured(words, r.w - from, |t| ui.measure(face, t));
-        let more = lines.len().saturating_sub(1) as f32 * line;
+        let lines = ui::wrap_measured(words, r.w - from, |t| ui.measure(face, t)).len();
+        let more = lines.saturating_sub(1) as f32 * line;
         let mut x = r.x;
         for cap in &caps {
             x += ui.keycap(x, (y + more * 0.5).round(), cap) + 3.0 * s;
         }
-        for (i, words) in lines.iter().enumerate() {
-            let at = y + drop + i as f32 * line;
-            ui.text(face, Ink::Bone, r.x + from, at, words);
-        }
+        let beside = Rect::new(r.x + from, y + drop, r.w - from, 0.0);
+        stage::para(ui, face, Ink::Bone, beside, words);
         y += more + (CAP + 3.0) * s;
     }
     y

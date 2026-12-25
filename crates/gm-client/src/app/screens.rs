@@ -1191,6 +1191,7 @@ impl App {
         let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
         if let Some(places) = &self.hud_kept.layout {
             places.lanes(&mut at);
+            at.log_under_squad(self.screens.notices.teaching().is_some());
         }
         if self.view.viewport == Viewport::First {
             at = at.first_person();
