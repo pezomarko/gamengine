@@ -1518,7 +1518,7 @@ empty there, compiled and checked all the same.
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 
 `budgets.toml`: the browser builds inside WEB.md's budgets, the desktop client inside its
-12 MiB cap (10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
+14 MiB cap (12 until 2026-12-25, 10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
 
 `scripts/check-screens.sh`:
 
