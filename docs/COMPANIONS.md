@@ -225,21 +225,38 @@ times a minute, for three reasons, all answered in `Companion::follow` and `Figh
   commander slower than it. Beside a commander on the march (over 40 u/s) it goes as he goes
   and mends what it is off its place on the way.
 
-**At his corners** (2026-12-25). A commander who turned a corner every two seconds had each
-follower turn 10 to 130 degrees and back at it (7 to 9 times in 12 s in the followers' test, 16 to
-24 times round a box of 0.7 s a side), for three reasons more:
+**At his corners, and about a room** (2026-12-25). In the followers' test a commander who turned a
+corner every two seconds had each follower turn 10 to 130 degrees and back at it, for these
+reasons more:
 
 - the places swung round him at once with his view. They turn after him, over 0.8 s and by 90° a
-  second at most while he walks, over 0.25 s while he stands (his camera is to be free);
+  second at most while he moves, over 0.25 s while he stands (his camera is to be free);
 - a follower a step ahead of its place slowed to nothing and turned to whichever side the place
   lay on. Beside him it goes his way, at four tenths of his speed at least, and across to its
   place at a slant: a third of its way on, a half at most (`abreast`);
 - it fell out at 128 u, ran straight at its place, and fell in again at 64, some 60° from the one to
   the other. With nothing between them it goes beside him up to 256 u off; the straight run and
-  the navigator are for what is farther, or behind something. And on the march its place stays
-  its own whoever crosses it, where it was sent to the other side of him.
+  the navigator are for what is farther, or behind something;
+- its place went to the next in the list whenever somebody of the squad crossed it, up to three
+  times in a quarter of a second. Its own place stays its own then;
+- **and he was taken to be on the march whenever he moved.** A player who looks about a room goes
+  half a second this way and half a second that, and everybody chased a place that swung round
+  him. He is on the march while his way *over the last half second* goes somewhere (60 u/s);
+  until then whoever is within 220 u and can see him stands where it is. Who is in his way steps
+  out of it, and who stands turns to look where he does, once he has stood for half a second.
 
-Now 0 or 1 times at the corners, and 1 to 3 round the box.
+**Round him, and out of his picture** (2026-12-25; `gm-ai/src/courtesy.rs`; the blind playtest's
+B-30: at three fights of four somebody ran through the player's body, or came to rest between him
+and his eye). Commander and companion pass through each other (PROTOCOL.md 7.5) so that a
+companion can never shut him in. It is no leave to do it, and whatever a companion is doing, a
+fight too:
+
+- the way it takes is bent round him, as far aside as it must to leave 48 u between the two
+  middles, if it would meet him within 0.6 s by both their ways. One he has run into goes out by
+  the side it is on;
+- in a fight, one that stands or only steps from side to side leaves the space between him and his
+  cameras (`in_the_way`) after half a second there. The line to the foe he strikes is another
+  rule's.
 
 The way changes over 0.12 s and the body looks along it to four degrees. At its place it looks
 where he does and turns after him when he has turned 40°, at 240°/s: not at every glance. A

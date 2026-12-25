@@ -28,8 +28,8 @@ pub fn content() -> ContentPack {
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
     /// Ticks of the commander's companions, all of them; in his body; in a fight; and in a
-    /// fight between him and his eye.
-    pub courtesy: [u32; 4],
+    /// fight between him and his eye. And how often one ran into him, and he into one.
+    pub courtesy: [u32; 6],
     /// The humans, the commander first.
     pub humans: Vec<EntityId>,
     /// Parties on the ledger of the last encounter while it was engaged, at most.
@@ -329,6 +329,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     let hz = RATE.hz();
     let mut done_at: Option<u32> = None;
     let mut live: Option<Standing> = None;
+    let mut in_him = std::collections::HashSet::new();
     for t in 0..max_secs * hz {
         let now = t as f32 / hz as f32;
         let kind = |id: EntityId| match director.kind_of(id) {
@@ -387,8 +388,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         // How its squad minds him (COMPANIONS.md 4.1): in him, or in his picture in a fight.
         let him = zone
             .player(commander)
-            .map(|p| (p.alive, p.mover.mv.origin, p.mover.yaw));
-        if let Some((true, at, yaw)) = him {
+            .map(|p| (p.alive, p.mover.mv, p.mover.yaw));
+        if let Some((true, mv, yaw)) = him {
+            let at = mv.origin;
             for m in director.squad(commander).iter() {
                 let Some(p) = zone.player(m.id).filter(|p| p.alive) else {
                     continue;
@@ -399,7 +401,15 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 let level = off.z.abs() < 48.0;
                 let fights = matches!(m.mind.doing(), Doing::Fight(_) | Doing::Heal(_));
                 out.courtesy[0] += 1;
-                out.courtesy[1] += (level && off.truncate().abs().max_element() < 30.0) as u32;
+                let inside = level && off.truncate().abs().max_element() < 30.0;
+                out.courtesy[1] += inside as u32;
+                if inside && in_him.insert(m.id) {
+                    let to = off.truncate().normalize_or_zero();
+                    let (its, his) = (p.mover.mv.velocity.truncate(), mv.velocity.truncate());
+                    out.courtesy[if -its.dot(to) > his.dot(to) { 4 } else { 5 }] += 1;
+                } else if !level || off.truncate().abs().max_element() > 40.0 {
+                    in_him.remove(&m.id);
+                }
                 out.courtesy[2] += fights as u32;
                 let seen = ahead < 0.0 && gm_ai::companion::in_the_way(ahead, right);
                 out.courtesy[3] += (fights && level && seen) as u32;
