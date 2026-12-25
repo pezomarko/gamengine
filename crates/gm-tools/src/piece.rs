@@ -1316,9 +1316,9 @@ mod tests {
     /// never half a second in the air, never under the floor nor over `rise`, and it reaches
     /// each point of the route in the time its distance takes at 250 units a second and a
     /// second more. Says the time each rate took and the slowest half second.
-    fn walk(name: &str, route: &[[f32; 2]], rise: f32) -> String {
-        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
-        use gm_core::trace::{CollisionWorld, Contents, Hull};
+    /// The built piece `name` on flat land level with its floor, holed under its bounds, as
+    /// the land places it (WORLD.md 2.2), and its table.
+    fn on_land(name: &str) -> (gm_land::LandWorld, Table) {
         let t = table(name);
         let built = std::path::Path::new(SRC).join(format!("../built/{name}.bsp"));
         let bsp = gm_bsp::Bsp::load(&built).expect("the piece is built");
@@ -1354,6 +1354,13 @@ mod tests {
             vec![piece],
         )
         .unwrap();
+        (world, t)
+    }
+
+    fn walk(name: &str, route: &[[f32; 2]], rise: f32) -> String {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        let (world, t) = on_land(name);
         let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);
         let route: Vec<glam::Vec3> = route
             .iter()
@@ -1622,5 +1629,74 @@ mod tests {
             path.iter()
                 .any(|p| (0.0..32.0).contains(&p[0]) && p[2] > 192.0)
         );
+    }
+
+    #[test]
+    fn nowhere_on_a_piece_s_floor_is_a_body_held() {
+        // A body dropped every 32 units over each piece's bounds (16 units in from their
+        // edges) that comes to stand on its floor, its dais or its garth (no higher than
+        // `rise`), and pushed from there each of eight ways for half a second each:
+        // every tick it is in nothing and never under the floor, and from every place it goes
+        // a body's length (64 units) one way at least. A drop that comes to rest on a thing's
+        // top (a wall, a bench's ends, the hearth) is not a place on the floor.
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        for (name, rise) in [("smithy", 0.0f32), ("cloister", 2.0), ("church", 24.0)] {
+            let (world, t) = on_land(name);
+            let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);
+            let dt = 1.0 / 64.0;
+            let (mut stood, mut dropped) = (0, 0);
+            let mut x = t.mins[0] as f32 + 16.0;
+            while x < t.maxs[0] as f32 - 16.0 {
+                let mut y = t.mins[1] as f32 + 16.0;
+                while y < t.maxs[1] as f32 - 16.0 {
+                    let from = o + glam::Vec3::new(x, y, rise + 40.0);
+                    y += 32.0;
+                    if world.point_contents(Hull::Player, from) != Contents::Empty {
+                        continue;
+                    }
+                    dropped += 1;
+                    let mut st = PlayerState::new(from);
+                    for _ in 0..32 {
+                        player_move(&world, &MoveVars::QUAKE, &mut st, &MoveInput::default(), dt);
+                    }
+                    let at = st.origin - o;
+                    if !st.on_ground || at.z > 24.05 + rise {
+                        continue;
+                    }
+                    stood += 1;
+                    let mut farthest = 0.0f32;
+                    for yaw in (0..8).map(|k| k as f32 * 45.0) {
+                        let mut b = st;
+                        let input = MoveInput {
+                            yaw,
+                            forward: 1.0,
+                            ..Default::default()
+                        };
+                        for k in 0..32 {
+                            player_move(&world, &MoveVars::QUAKE, &mut b, &input, dt);
+                            let here = b.origin - o;
+                            assert_eq!(
+                                world.point_contents(Hull::Player, b.origin),
+                                Contents::Empty,
+                                "{name}: from {at}, pushed at {yaw}, tick {k}: in something at {here}"
+                            );
+                            assert!(
+                                here.z > 23.95,
+                                "{name}: from {at}: under the floor at {here}"
+                            );
+                        }
+                        farthest = farthest.max((b.origin - st.origin).truncate().length());
+                    }
+                    assert!(
+                        farthest >= 64.0,
+                        "{name}: held at {at}: {farthest} units at most"
+                    );
+                }
+                x += 32.0;
+            }
+            println!("{name}: {stood} of {dropped} drops stood on the floor and went off it");
+            assert!(stood * 2 > dropped, "{name}: {stood} of {dropped}");
+        }
     }
 }
