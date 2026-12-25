@@ -138,7 +138,7 @@ impl Novice {
             Round::Turn => self.turn(s, &mut input, foe, guards),
             Round::Skill => {
                 let free = s.me.script.is_none() && s.me.buttons_prev == 0;
-                input.ability = u8::from(free && s.tick % 16 == 0);
+                input.ability = u8::from(free && s.tick.is_multiple_of(16));
             }
         }
         input
@@ -151,7 +151,9 @@ impl Novice {
         let ready = s.sheet.kit.primary.is_some_and(|p| s.ready(p)) && s.me.script.is_none();
         if !ready {
             // The next press comes a moment after the hand is free again: 0.1 to 0.5 s.
-            self.next = s.tick.wrapping_add(s.ticks(100) + self.rng.below(s.ticks(400)));
+            self.next = s
+                .tick
+                .wrapping_add(s.ticks(100) + self.rng.below(s.ticks(400)));
         } else if in_reach
             && tick_delta(s.tick, self.next) >= 0
             && s.me.buttons_prev & buttons::PRIMARY == 0
@@ -171,7 +173,7 @@ impl Novice {
             // (Who only guards dares him first: the guard up before him.)
             if self.manner == Manner::Guards && guards && s.dist(foe) < 100.0 {
                 let parry = matches!(s.sheet.kit.guard_verb(), Some(Guard::Parry(_)));
-                let dares = foe.health == Some(1000) && (!parry || s.tick % 128 == 0);
+                let dares = foe.health == Some(1000) && (!parry || s.tick.is_multiple_of(128));
                 input.buttons |= if dares { buttons::GUARD } else { 0 };
             }
             return;
@@ -187,7 +189,9 @@ impl Novice {
         }
         if !guards {
             input.forward = -1.0;
-        } else if !parry || s.me.buttons_prev & buttons::GUARD == 0 && tick_delta(s.tick, since) == wait as i32 {
+        } else if !parry
+            || s.me.buttons_prev & buttons::GUARD == 0 && tick_delta(s.tick, since) == wait as i32
+        {
             input.buttons |= buttons::GUARD;
         }
     }
@@ -367,13 +371,7 @@ struct Bout {
     dealt: i32,
 }
 
-fn bout(
-    pack: &ContentPack,
-    who: (&str, Mode),
-    manner: Manner,
-    seed: u64,
-    max_secs: u32,
-) -> Bout {
+fn bout(pack: &ContentPack, who: (&str, Mode), manner: Manner, seed: u64, max_secs: u32) -> Bout {
     let mut ring = Ring::new(pack, &[("yard", MASTER)], seed);
     let (me, sheet) = ring.join(who, -300.0, true);
     let him = ring.master("yard");
@@ -417,7 +415,9 @@ fn bout(
 /// One line of the table: many fights of one body in one style.
 fn row(pack: &ContentPack, who: (&str, Mode), manner: Manner, seeds: u32, max_secs: u32) -> String {
     let (_, worn) = newcomer(pack, who.0, who.1);
-    let weapon = worn.primary.map_or("bare", |p| &pack.abilities[p as usize].key);
+    let weapon = worn
+        .primary
+        .map_or("bare", |p| &pack.abilities[p as usize].key);
     let runs: Vec<Bout> = (0..seeds)
         .map(|seed| bout(pack, who, manner, u64::from(seed) + 1, max_secs))
         .collect();
@@ -431,7 +431,10 @@ fn row(pack: &ContentPack, who: (&str, Mode), manner: Manner, seeds: u32, max_se
     };
     let mean = |f: &dyn Fn(&Bout) -> f32| runs.iter().map(f).sum::<f32>() / runs.len() as f32;
     let round = |i: usize| {
-        let mut at: Vec<f32> = runs.iter().filter_map(|r| r.asked.get(i).map(|a| a.1)).collect();
+        let mut at: Vec<f32> = runs
+            .iter()
+            .filter_map(|r| r.asked.get(i).map(|a| a.1))
+            .collect();
         at.sort_by(f32::total_cmp);
         of(&at, 0.5)
     };
@@ -479,11 +482,23 @@ fn table_of_the_master() {
          blows shown, landed, dealt a second | 2nd round, 3rd round at"
     );
     let only = var("GM_BODIES");
-    let wanted = |body: &&str| only.as_ref().is_none_or(|o| o.split(',').any(|b| b == *body));
+    let wanted = |body: &&str| {
+        only.as_ref()
+            .is_none_or(|o| o.split(',').any(|b| b == *body))
+    };
     for body in BODIES.into_iter().filter(wanted) {
         for mode in STYLES {
             let secs = number("GM_MAX_SECS").unwrap_or(120);
-            println!("T {}", row(&pack, (body, mode), manner, number("GM_SEEDS").unwrap_or(16), secs));
+            println!(
+                "T {}",
+                row(
+                    &pack,
+                    (body, mode),
+                    manner,
+                    number("GM_SEEDS").unwrap_or(16),
+                    secs
+                )
+            );
         }
     }
 }
@@ -511,7 +526,11 @@ fn a_master_strikes_nobody_first() {
     ring.zone.remove_player(me);
     let (again, _) = ring.join(SOLDIER, -50.0, true);
     ring.hold(again, 0, 20_000);
-    assert_eq!(ring.struck(him, again), 0, "he struck first at who came back");
+    assert_eq!(
+        ring.struck(him, again),
+        0,
+        "he struck first at who came back"
+    );
 }
 
 /// Every man of that name counts, whatever the map calls his post (A-8, C-8: the one by the
@@ -562,7 +581,11 @@ fn every_post_of_a_master_is_the_yard() {
 fn striking_alone_passes_nobody_and_kills_nobody() {
     let pack = content();
     for body in ["brute", "sorceress", "thief"] {
-        let mode = if body == "sorceress" { Mode::Rpg } else { Mode::Action };
+        let mode = if body == "sorceress" {
+            Mode::Rpg
+        } else {
+            Mode::Action
+        };
         let b = bout(&pack, (body, mode), Manner::Strikes, 7, 90);
         assert!(b.secs.is_none(), "{body} passed by striking alone: {b:?}");
         assert_eq!(b.asked.last().map(|a| a.0), Some(Round::Turn), "{body}");
@@ -594,7 +617,11 @@ fn who_has_not_struck_a_dummy_is_sent_to_one() {
         ring.hold(me, buttons::PRIMARY, 100);
         ring.hold(me, 0, 1_400);
     }
-    assert_eq!(ring.heard(me), [Lesson::NotYet], "said once, not at every blow");
+    assert_eq!(
+        ring.heard(me),
+        [Lesson::NotYet],
+        "said once, not at every blow"
+    );
     assert_eq!((ring.struck(me, him), ring.struck(him, me)), (0, 0));
     ring.director.set_passed(me, &["arrival".into()]);
     ring.hold(me, buttons::PRIMARY, 100);
@@ -652,8 +679,11 @@ fn his_ground_is_the_yard() {
     let area = |x0: f32, x1: f32| {
         gm_core::collide::Aabb::new(Vec3::new(x0, -300.0, -8.0), Vec3::new(x1, 300.0, 200.0))
     };
-    ring.director
-        .set_grounds(&[area(-300.0, 300.0), area(-900.0, -300.0), area(-2000.0, -1100.0)]);
+    ring.director.set_grounds(&[
+        area(-300.0, 300.0),
+        area(-900.0, -300.0),
+        area(-2000.0, -1100.0),
+    ]);
     let huntress = ("huntress", Mode::Action);
     let (me, _) = ring.join(huntress, -700.0, true);
     for _ in 0..4 {

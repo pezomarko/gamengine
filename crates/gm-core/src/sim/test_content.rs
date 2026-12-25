@@ -4202,8 +4202,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "yard" => vec![Round::Strike, Round::Turn, Round::Skill],
             _ => Vec::new(),
         },
-        blows: if key == "yard" { 5 } else { 0 },
-        knee_s: if key == "yard" { 3 } else { 0 },
+        blows: if key == "yard" { 8 } else { 0 },
+        knee_s: if key == "yard" { 4 } else { 0 },
     };
     pack.trials = vec![
         trial(

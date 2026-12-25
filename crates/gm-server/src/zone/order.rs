@@ -9,6 +9,7 @@
 //! what follows, and the hub writes no pass out of its turn whatever a zone says.
 
 use gm_bsp::rooms;
+use gm_core::collide::Aabb;
 use gm_core::tick::Tick;
 use gm_words::order;
 
@@ -52,6 +53,8 @@ impl Order {
             boxes: r.boxes.clone(),
         });
         director.set_rooms(zone, of_it.collect());
+        let grounds = world.areas.iter().map(|a| Aabb::new(a.min, a.max));
+        director.set_grounds(&grounds.collect::<Vec<_>>());
         Order {
             rooms,
             ..Order::default()

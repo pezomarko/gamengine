@@ -4,9 +4,9 @@
 //! - **He strikes nobody first.** He fights who strikes him, or raises a guard at him, one pupil
 //!   at a time: his blows touch nobody else, and nobody else's do anything to him. Somebody who
 //!   has the stage before his to pass is sent to it, and no fight begins.
-//! - **Rounds, not health.** Each round asks for one thing: land so many blows on him, or turn
-//!   as many of his (`TrialDef::blows`: a body made for guarding deals no damage to pass); turn
-//!   one of his shown blows (block it, parry it, or be out of its shape when it lands); use the
+//! - **Rounds, not health.** Each round asks for one thing: land so many blows on him
+//!   (`TrialDef::blows`; one of his turned counts as two, so that a body made for guarding deals
+//!   no damage to pass); turn one of his shown blows (block it, parry it, or be out of its shape when it lands); use the
 //!   body's own skill (once in the fight is enough, whenever it was). When it is done he goes
 //!   down on a knee, says so and what he wants next, and gets up whole. After the last he
 //!   yields, and that clears the encounter. No blow kills him, and none of his kills.
@@ -41,6 +41,8 @@ const LATE_MS: u32 = 600;
 const DARES_NEAR: f32 = 120.0;
 const DARES_DEG: f32 = 40.0;
 const DARES_MS: u32 = 500;
+/// A blow of his turned is worth so many landed on him, in the round of striking.
+const TURNED_COUNTS: u8 = 2;
 /// A pupil who neither strikes, guards nor walks for so long is not there; it walks when it has
 /// gone so far, and not by a blow that threw it so lately.
 const IDLE_MS: u32 = 20_000;
@@ -286,9 +288,7 @@ pub(super) fn teacher_of(zone: &Zone, map: &str, encounter: &str) -> Option<Teac
     let stages = &zone.content.stages;
     let at = stages.iter().position(|s| s.trial == trial.key);
     Some(Teacher {
-        after: at
-            .filter(|&i| i > 0)
-            .map(|i| stages[i - 1].trial.clone()),
+        after: at.filter(|&i| i > 0).map(|i| stages[i - 1].trial.clone()),
         rounds: trial.rounds.clone(),
         blows: trial.blows,
         knee: zone.rate.ms_to_ticks(u32::from(trial.knee_s) * 1000),
@@ -314,10 +314,7 @@ fn ground_of(areas: &[Aabb], at: Vec3) -> Vec<Aabb> {
 }
 
 fn guard_up(p: &Player) -> bool {
-    matches!(
-        p.mover.guard,
-        GuardState::Block | GuardState::Parry { .. }
-    )
+    matches!(p.mover.guard, GuardState::Block | GuardState::Parry { .. })
 }
 
 /// The body's own skill is running (`Build`'s first active: a body's), or it has none to use.
@@ -332,9 +329,9 @@ fn uses_skill(content: &ContentPack, p: &Player) -> bool {
         let running = p.mover.script.map(|s| &kit.abilities[s.ability as usize]);
         return !kit.abilities.iter().any(active) || running.is_some_and(active);
     };
-    p.mover
-        .script
-        .is_some_and(|s| usize::from(p.sheet.kit.abilities[s.ability as usize].id.0) == usize::from(body.skill) + 1)
+    p.mover.script.is_some_and(|s| {
+        usize::from(p.sheet.kit.abilities[s.ability as usize].id.0) == usize::from(body.skill) + 1
+    })
 }
 
 impl Director {
@@ -457,7 +454,10 @@ impl Director {
         let creature = self.master(enc);
         let told = &mut self.teacher_mut(enc).told;
         told.retain(|(_, _, at)| tick_delta(now, *at) < wait);
-        if told.iter().any(|(who, said, _)| *who == human && *said == lesson) {
+        if told
+            .iter()
+            .any(|(who, said, _)| *who == human && *said == lesson)
+        {
             return;
         }
         if matches!(
@@ -554,18 +554,18 @@ impl Director {
         if let Some(enc) = self.teaches(creature)
             && self.teacher(enc).and_then(|t| t.pupil()) == Some(human)
         {
-            self.count_blow(zone, enc);
+            self.count_blows(zone, enc, 1);
         }
     }
 
-    /// One more for the round of striking, if that is on.
-    fn count_blow(&mut self, zone: &Zone, enc: usize) {
+    /// So many more for the round of striking, if that is on.
+    fn count_blows(&mut self, zone: &Zone, enc: usize, more: u8) {
         let teacher = self.teacher_mut(enc);
         if !matches!(teacher.round(), Some((_, Round::Strike))) {
             return;
         }
-        teacher.count += 1;
-        if teacher.count >= teacher.blows {
+        teacher.count = (teacher.count + more).min(teacher.blows);
+        if teacher.count == teacher.blows {
             self.round_done(zone, enc, None);
         }
     }
@@ -587,7 +587,7 @@ impl Director {
         };
         pupil.struck = None;
         match teacher.round() {
-            Some((_, Round::Strike)) => self.count_blow(zone, enc),
+            Some((_, Round::Strike)) => self.count_blows(zone, enc, TURNED_COUNTS),
             Some((_, Round::Turn)) => self.round_done(zone, enc, Some(how)),
             _ => {}
         }
@@ -722,7 +722,9 @@ impl Director {
             true => None,
             false => teacher.gone.or(Some(now)),
         };
-        let gone = teacher.gone.is_some_and(|at| tick_delta(now, at) >= out as i32);
+        let gone = teacher
+            .gone
+            .is_some_and(|at| tick_delta(now, at) >= out as i32);
         let idle = zone.rate.ms_to_ticks(IDLE_MS) as i32;
         let off = gone || tick_delta(now, pupil.acted) >= idle;
         if off {
@@ -756,7 +758,12 @@ impl Director {
             let to = (at - p.mover.mv.origin).truncate();
             let (fwd, _) = yaw_vectors(p.mover.yaw);
             let looks = fwd.truncate().dot(to.normalize_or_zero()) >= DARES_DEG.to_radians().cos();
-            p.alive && !p.ghost && p.id != master.id && guard_up(p) && looks && to.length() <= DARES_NEAR
+            p.alive
+                && !p.ghost
+                && p.id != master.id
+                && guard_up(p)
+                && looks
+                && to.length() <= DARES_NEAR
         };
         let Some(p) = zone.players().find(dares) else {
             self.teacher_mut(enc).dare = None;

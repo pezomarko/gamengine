@@ -1482,7 +1482,9 @@ impl Zone {
         };
         let missed = self.swings.iter().filter(over).filter(landed);
         let missed: Vec<EntityId> = missed.map(|s| s.attacker).collect();
-        let told = missed.iter().map(|&attacker| ZoneEvent::Missed { attacker });
+        let told = missed
+            .iter()
+            .map(|&attacker| ZoneEvent::Missed { attacker });
         self.events.extend(told);
     }
 

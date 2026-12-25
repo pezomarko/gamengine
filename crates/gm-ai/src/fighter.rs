@@ -1013,7 +1013,7 @@ impl Fighter {
             Round::Skill => {
                 let free = s.me.script.is_none() && s.me.guard == gm_core::sim::GuardState::None;
                 // (Pressed again now and then: one that is cooling, or is not paid for yet.)
-                if free && s.tick % s.ticks(250) == 0 {
+                if free && s.tick.is_multiple_of(s.ticks(250)) {
                     input.buttons &= !buttons::GUARD;
                     input.ability = 1;
                 }

@@ -1827,14 +1827,14 @@ teaches = "Moving, looking, your attack and your body skill"
 gives = ""
 win = "Any blow counts: your Attack, or your body's own skill."
 done = "Your first blow"
-said = "Welcome. Now find the Sparring Master in the Yard and beat him."
+said = "Welcome. Now strike the Sparring Master. Nobody in the Yard strikes first."
 
 [stage.yard]
 name = "The Yard"
-do = "Beat the Sparring Master."
-teaches = "The guard and the second move"
+do = "Strike the Sparring Master. He teaches you three things."
+teaches = "Striking, turning a blow, and your body's skill"
 gives = "Second move: {unlock}"
-win = "His swing is slow. Block it, parry it or step out of it, then strike."
+win = "Land blows on him, turn one of his, use your body's skill. One you turn counts as two."
 done = "The Yard is behind you"
 
 [stage.gate]
@@ -2345,6 +2345,40 @@ put_back = "Put back"
 try_signature = "This is the signature this weapon would wake at the Rite."
 try_elements = "Try an element"
 try_points = "Try a spread"
+
+# ---------- the Sparring Master (START.md 5: hud_view/teacher.rs) ----------
+# What he says, over his head and in the chat's log: one voice, short, frank. {guard} is the
+# guard's key (for a finger its name on the bar), {body_skill} the body's skill and its key.
+[master]
+not_yet = "First strike a training dummy. Then come to me."
+busy = "One at a time. Take another master."
+rests = "Let me get my breath first."
+outside = "Come into the Yard if you want a lesson."
+strike = "Good. Again! Show me a few more like that."
+practice = "With a weapon off the rack? Good practice, but it does not count."
+turn_hold = "You hit hard enough. Now your guard: hold {guard} when I swing."
+turn_tap = "You hit hard enough. Now your guard: tap {guard} just before I hit."
+turn_leave = "You hit hard enough. Now step out of the red shape when I swing."
+skill = "Now your own trick: {body_skill}."
+skill_blocked = "Good. That is a guard. Now your own trick: {body_skill}."
+skill_parried = "Good. That is a parry. Now your own trick: {body_skill}."
+skill_left = "Good. I hit nothing but air. Now your own trick: {body_skill}."
+yields = "Enough! That is all I teach. The Gate teaches the rest."
+breaks_off = "We stop here, then. Strike me when you want to go on."
+skill_key = "{body_skill} ({cell})"
+said = "{who}: {line}"
+# The tracker's task in each round, and which round it is.
+round = "Round {n} of {max}"
+task_strike = "Strike the Sparring Master: {done} of {need} blows."
+task_turn_hold = "Turn one of his blows: hold {guard} when he swings."
+task_turn_tap = "Turn one of his blows: tap {guard} just before it lands."
+task_turn_leave = "Turn one of his blows: step out of the red shape when he swings."
+task_skill = "Use your body's skill: {body_skill}."
+# Over the own head, when a guard did not turn his blow.
+early = "Early"
+late = "Late"
+striking = "Mid-swing"
+aside = "Face him"
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]

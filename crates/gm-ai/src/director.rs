@@ -1676,12 +1676,13 @@ impl Director {
                 // Not onto a body: a post that is stood on waits. (A teacher gets up where he
                 // knelt.)
                 let teaches = self.encounters[enc].teacher.is_some();
-                let free = teaches || self.encounters[enc].creatures.iter().all(|&c| {
-                    let home = self.creatures[c].home;
-                    !zone
-                        .players()
-                        .any(|p| p.alive && (p.mover.mv.origin - home).length() < 64.0)
-                });
+                let free = teaches
+                    || self.encounters[enc].creatures.iter().all(|&c| {
+                        let home = self.creatures[c].home;
+                        !zone
+                            .players()
+                            .any(|p| p.alive && (p.mover.mv.origin - home).length() < 64.0)
+                    });
                 if free || self.waited_enough(enc, now, hz) {
                     self.restore(zone, world, enc);
                     self.stands_again(enc, !due);

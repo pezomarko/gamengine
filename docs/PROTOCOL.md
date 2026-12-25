@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v45 (the Yard's teacher, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1595,3 +1595,24 @@ no message told them:
   card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
+
+## 51. Changes in v45 (the Yard's teacher, 2026-12-25)
+
+`PROTOCOL_VERSION` 45 (START.md 5, "The Sparring Master teaches").
+
+- **`FromZone::Teaches { by, lesson }`**, appended: what the teacher `by` says to this body. A
+  `Lesson` is a fact and no sentence: the client has the words (`[master]` of the words table), by
+  the guard and the skill its body has and the keys of its hands. `Strike { practice }`, `Turn`
+  and `Skill { after }` ask for the round's thing (`after`: how the blow of the round before was
+  turned) and stand until it is done; `Yields` and `BreaksOff` end the fight; `NotYet`, `Busy`,
+  `Rests` and `Outside` say why a blow did nothing (one of each in five seconds at most). `Early`,
+  `Late`, `Striking` and `Aside` are why the own guard did not turn his blow, and are drawn over
+  the own head.
+- **`TakingPart` gains `round: Option<Round>`** at its end: which of how many, what it asks for
+  (`gm_core::trial::Round`), and the blows of the round of striking, done and asked for. `None` in
+  every other fight.
+- The content pack's `TrialDef` has four fields more (`creature`, `rounds`, `blows`, `knee_s`) and
+  its `CreatureDef` one (`spares`), and the pack is on the wire.
+- *Rejected:* his sentences sent as chat lines (the zone does not know the keys, and a line of the
+  chat is not over anybody's head); a client that works "Early" out by itself (its own guard it
+  predicts, but which of his blows it met is the zone's to say).

@@ -907,7 +907,7 @@ scripts/dev/stage.sh down --slot 6
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
-menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
+menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the Sparring
 master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
 (after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
 rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}

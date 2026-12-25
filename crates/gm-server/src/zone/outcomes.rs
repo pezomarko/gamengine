@@ -76,6 +76,8 @@ impl Run {
                     self.tell_moment(attacker, MomentKind::BrokeGuard, defender);
                 }
                 ZoneEvent::Shut { attacker, target } => self.happened_shut(attacker, target),
+                // (A sparring partner's: the director says what they mean, `Teaches`.)
+                ZoneEvent::Refused { .. } | ZoneEvent::Missed { .. } => {}
                 ZoneEvent::Staggered(_) => self.report.staggers += 1,
                 ZoneEvent::StatusApplied {
                     target,
@@ -129,7 +131,7 @@ impl Run {
         {
             s.damage_dealt += amount;
             s.hits_landed += 1;
-            self.first_blow(attacker);
+            self.first_blow(attacker, target);
         }
         if let Some(s) = self.sessions.get_mut(&target) {
             s.damage_taken += amount;
@@ -149,15 +151,21 @@ impl Run {
         }
     }
 
-    /// The journey's first stage (START.md 5): the first blow a character lands on
-    /// another body, in the map of the trial `arrival`, passes it. Whatever it hit and
-    /// however (a dummy inside the practice ground, with the open kit: the rule that a
-    /// practising body passes no trial is not this trial's). Reported to the hub once a
+    /// The journey's first stage (START.md 5): the first blow a character lands on a
+    /// training dummy, in the map of the trial `arrival`, passes it; where the map posts no
+    /// dummy, the first on any other body. However it was struck (inside the practice
+    /// ground, with the open kit: the rule that a practising body passes no trial is not
+    /// this trial's). Reported to the hub once a
     /// body, not once a blow; the report is repeated until the hub answers, and a body
     /// whose report the hub never took reports its next blow (`on_trial_answered`). In
     /// another map nothing is sent: the hub takes a trial only from a zone of its map,
     /// and a first blow in the dungeon leaves the stage for the town.
-    fn first_blow(&mut self, attacker: EntityId) {
+    fn first_blow(&mut self, attacker: EntityId, target: EntityId) {
+        let dummy = |def: &gm_core::build::CreatureDef| def.still && !def.npc;
+        let struck = match self.director.kind_of(target) {
+            gm_ai::BodyKind::Creature { def } => self.pack.creatures.get(def as usize),
+            _ => None,
+        };
         let Some(slot) = self.hub_slots.get_mut(&attacker) else {
             return;
         };
@@ -169,7 +177,10 @@ impl Run {
             .trials
             .iter()
             .any(|t| t.key == control::ARRIVAL && t.map == self.world.name);
-        if !here {
+        // The task is a dummy: a blow on somebody else is not it ("Strike a training dummy").
+        let posts = &self.world.creature_posts;
+        let mut posted = posts.iter().filter_map(|p| self.pack.creature(&p.creature));
+        if !here || (!struck.is_some_and(dummy) && posted.any(|(_, def)| dummy(def))) {
             return;
         }
         slot.arrival_reported = true;

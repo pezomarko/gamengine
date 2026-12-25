@@ -228,7 +228,7 @@ pub(super) fn hud_pops<C: HudCanvas>(
     let s = ui.scale;
     let (w_px, h_px) = ui.size();
     for pop in pops {
-        let own = matches!(pop.blow, Blow::Taken | Blow::Healed);
+        let own = matches!(pop.blow, Blow::Taken | Blow::Healed | Blow::Word(_));
         let (x, y) = if own && first_person {
             (w_px * 0.5, h_px * 0.5 + 100.0 * s - pop.lift * 40.0 * s)
         } else {
@@ -239,7 +239,7 @@ pub(super) fn hud_pops<C: HudCanvas>(
         };
         let style = match pop.blow {
             Blow::Dealt | Blow::Mended => Style::Big,
-            Blow::Taken | Blow::Healed => Style::Head,
+            Blow::Taken | Blow::Healed | Blow::Word(_) => Style::Head,
             Blow::Blocked | Blow::Seen | Blow::SeenHealed => Style::Text,
         };
         let tw = ui.measure(style, &pop.text);

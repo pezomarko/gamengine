@@ -127,6 +127,7 @@ fn fight() -> HudFacts {
             place: Some(("Gate".to_string(), None)),
         }),
         goal: None,
+        speech: None,
         gun: None,
         commanding: false,
     }
@@ -151,7 +152,7 @@ fn arrival() -> HudFacts {
     facts.tracker = Some(TrackerFacts {
         title: "The Yard".to_string(),
         count: Some((2, 7)),
-        task: "Beat the Sparring Master.".to_string(),
+        task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
@@ -175,6 +176,28 @@ fn held() -> HudFacts {
     tracker.title = "The Hall".to_string();
     tracker.task = "Kill the cutthroats in the Hall.".to_string();
     tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
+    facts
+}
+
+/// The Sparring Master's second round (START.md 5): he stands before one and says what he
+/// wants, and the tracker says it too.
+fn lesson() -> HudFacts {
+    use gm_words::{W, say};
+    let mut facts = arrival();
+    let key = [("guard", "Shift".into())];
+    let tracker = facts.tracker.as_mut().expect("a tracker");
+    tracker.task = say(W::MasterTaskTurnHold, &key);
+    tracker.share = Some(ShareFacts {
+        line: say(
+            W::MasterRound,
+            &[("n", 2_u32.into()), ("max", 3_u32.into())],
+        ),
+        part: None,
+    });
+    facts.speech = Some(SpeechFacts {
+        at: Vec3::new(0.0, 300.0, 60.0),
+        words: say(W::MasterTurnHold, &key),
+    });
     facts
 }
 
@@ -304,7 +327,12 @@ fn apart(a: Rect, b: Rect) -> bool {
 fn the_hud_is_whole_and_legible_at_every_size() {
     // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
     for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
+        for (name, facts) in [
+            ("fight", fight()),
+            ("arrival", arrival()),
+            ("held", held()),
+            ("lesson", lesson()),
+        ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
@@ -325,6 +353,9 @@ fn the_hud_is_whole_and_legible_at_every_size() {
                 plates.push(("hud.status.slow", rect_of(&state, "hud.status.slow")));
             } else {
                 plates.push(("hud.goal", rect_of(&state, "hud.goal")));
+            }
+            if name == "lesson" {
+                plates.push(("hud.speech", rect_of(&state, "hud.speech")));
             }
             for (i, (a, ra)) in plates.iter().enumerate() {
                 for (b, rb) in &plates[..i] {
@@ -589,6 +620,7 @@ fn the_own_part_is_the_zones_word() {
         role,
         wash: Wash::NotAsked,
         over: false,
+        round: None,
     };
     let mut hud = HudState::default();
     assert_eq!(hud.part_of("gate"), None);

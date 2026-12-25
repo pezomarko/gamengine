@@ -92,6 +92,7 @@ also = "×·…→−"
 "style.*.line" = 100
 "style.*.hands.*" = 44
 "teach.*" = 80
+"master.*" = 80
 "said.*.text" = 100
 "advice.*" = 90
 "unlock.*" = 80

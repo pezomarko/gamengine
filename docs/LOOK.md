@@ -491,7 +491,7 @@ and the journey map's key. The stage is the first of the journey whose trial the
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
-blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
+blow on a dummy in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
 **The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
@@ -538,6 +538,21 @@ which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App
 CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since
 2026-12-24 the screens ask it for the present stage only, which clears it. The tracker's
 paper opens the journey's map under a finger, and under the Classic style's free pointer.
+
+**The way is a man where the stage is one** (2026-12-25, YARD-2). A stage whose trial names a
+creature (`TrialDef::creature`: the Yard's Sparring Master) has its mark over the head of the
+nearest of them in sight, and over the one who teaches the own body while he does, with his name
+on the plate; the map's `gm_goal` only until one is in sight. (Three men of one name stood in
+one picture and the mark hung in the air between two of them.)
+
+**The teacher** (2026-12-25; START.md 5; `hud_view/teacher.rs`). What the Sparring Master says
+stands on paper over his head (`hud_speech`): what he asks for until it is done, anything else
+for five seconds, and it is a line of the chat's log. It lies over his name's plate, clear of the
+plates that stand still, and the names keep off it. While his round is on the tracker's task is
+the round's, in the keys of the hands ("Turn one of his blows: hold X when he swings."), and in
+place of the own part, which is the whole in a fight that is one's own alone, "Round 2 of 3". Why
+a guard failed floats up over the own head as a hurt does, in the same face: "Early", "Late",
+"Mid-swing", "Face him" (in the first person under the aim). No sound is new.
 
 ### 3.6 Kept, and not the HUD's
 

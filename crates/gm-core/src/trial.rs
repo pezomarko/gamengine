@@ -53,8 +53,8 @@ pub struct TrialDef {
     /// yields, which clears the encounter. He strikes nobody first, and fights nobody who
     /// has the stage before this one to pass. Empty: an ordinary fight.
     pub rounds: Vec<Round>,
-    /// How many blows a teacher's round of striking asks for: landed on him, or his own
-    /// turned, whichever the body is made for. By their number and not by his health: of
+    /// How many blows landed on him a teacher's round of striking asks for (one of his own
+    /// turned counts as two: a body may be made for guarding). By their number and not by his health: of
     /// eight bodies one deals six times what another does (START.md 5).
     pub blows: u8,
     /// Seconds a teacher stays on his knee between two rounds.

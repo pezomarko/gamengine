@@ -217,6 +217,75 @@ pub enum TrialFailure {
     },
 }
 
+/// The round of a teacher's fight that is on, or comes when he gets up (START.md 5, the Yard):
+/// which of how many, from one, and what it asks for. v45.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct Round {
+    pub n: u8,
+    pub of: u8,
+    pub asks: gm_core::trial::Round,
+    /// Blows landed or turned in the round of striking, and how many it asks for.
+    pub done: u8,
+    pub need: u8,
+}
+
+/// What a teacher says to a body (START.md 5, the Yard): the client has the words, by the
+/// guard and the skill its body has. The last four are about the own guard, and stand over the
+/// own head. v45.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Lesson {
+    /// The stage before his comes first: the blow did nothing.
+    NotYet,
+    /// He has another pupil: the blow did nothing.
+    Busy,
+    /// He is on his knee after a lesson, for a while yet.
+    Rests,
+    /// The body stands off his ground: the blow did nothing.
+    Outside,
+    /// The first round, as the fight begins; `practice`: with something of the practice
+    /// ground's in it, which proves nothing.
+    Strike {
+        practice: bool,
+    },
+    /// The round of a turned blow.
+    Turn,
+    /// The round of the body's skill, and how the blow of the round before was turned.
+    Skill {
+        after: Turned,
+    },
+    Yields,
+    /// The pupil left his ground, or did nothing for long.
+    BreaksOff,
+    /// The guard was over before the blow, or came after it.
+    Early,
+    Late,
+    /// The own swing was running.
+    Striking,
+    /// The guard was up and looked another way.
+    Aside,
+}
+
+/// How a teacher's shown blow was turned. v45.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Turned {
+    /// It was not (a trial whose rounds are in another order).
+    No,
+    Blocked,
+    Parried,
+    /// The body was out of its shape when it landed.
+    Left,
+}
+
+impl Lesson {
+    /// About the own guard: a word over the own head, not one of the teacher's.
+    pub fn own(self) -> bool {
+        matches!(
+            self,
+            Lesson::Early | Lesson::Late | Lesson::Striking | Lesson::Aside
+        )
+    }
+}
+
 /// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
 /// harmful washed or cleansed off the body while it lasts, or a wash at a shrine once it is
 /// won. v41.
@@ -336,6 +405,8 @@ pub struct TakingPart {
     pub wash: Wash,
     /// The fight is won, and the stage waits for the wash: this stands until it is done.
     pub over: bool,
+    /// The round of a teacher's fight. v45.
+    pub round: Option<Round>,
 }
 
 /// A trial's verdict on this client, with what a result card shows (START.md 5).
@@ -1060,6 +1131,12 @@ pub enum FromZone {
     /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
     /// was done, or a line of the zone when it was not.
     RiteLate,
+    // v45 (START.md 5, the Yard).
+    /// The teacher `by` has something to say to this body.
+    Teaches {
+        by: u32,
+        lesson: Lesson,
+    },
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1500,8 +1577,21 @@ mod tests {
                 role: 1,
                 wash: Wash::Owed,
                 over: false,
+                round: Some(Round {
+                    n: 2,
+                    of: 3,
+                    asks: gm_core::trial::Round::Turn,
+                    done: 5,
+                    need: 5,
+                }),
             })),
             FromZone::Part(None),
+            FromZone::Teaches {
+                by: 9,
+                lesson: Lesson::Skill {
+                    after: Turned::Parried,
+                },
+            },
         ];
         let mut buf = Vec::new();
         for m in &msgs {

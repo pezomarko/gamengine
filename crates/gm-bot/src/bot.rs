@@ -451,17 +451,21 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test)
-            .then_some(map)
-            .flatten()
-            .map(|map| {
-                let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
-                n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
-                // (One with nothing left to do here is gone before its first snapshot.)
-                n.report.came_as = crate::tester::word_of(&own);
-                n.report.left_as.clone_from(&n.report.came_as);
-                n
-            });
+        let new = matches!(
+            cfg.behaviour,
+            Behaviour::Journey | Behaviour::Test | Behaviour::Yard
+        );
+        let newcomer = new.then_some(map).flatten().map(|map| {
+            let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+            n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+            if cfg.behaviour == Behaviour::Yard {
+                n.pass_the_rack();
+            }
+            // (One with nothing left to do here is gone before its first snapshot.)
+            n.report.came_as = crate::tester::word_of(&own);
+            n.report.left_as.clone_from(&n.report.came_as);
+            n
+        });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
@@ -474,7 +478,6 @@ impl BotRun {
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
         let raid = match (cfg.behaviour, map) {
             (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
-            (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
             (
                 Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
                 Some(map),
