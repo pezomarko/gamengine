@@ -154,11 +154,23 @@ bolt are the same projectile with different parameters. Genre = camera + control
 
 **Code and art have budgets of their own (2026-12-23, the director).** The numbers are in `budgets.toml`:
 
-- **Code** is what must arrive before anything runs: the native client **12 MiB** (10 until then), the
-  WebGL2 build **4 MiB** and 1.25 MiB packed (3.375 and 1.0625), its JavaScript **256 KiB** (192), the WebGPU
-  build 2 MiB and 768 KiB packed (unmoved). Raised once, for the start phase: main stood at 10,390,792 of
-  10,485,760 bytes native, 3,464,316 of 3,538,944 for WebGL2 and 185,123 of 196,608 of JavaScript. Every
-  client pull request reports what it adds to the native client and to both browser builds.
+- **Code** is what must arrive before anything runs: the native client **14 MiB** (12 until 2026-12-25,
+  10 until 2026-12-23), the WebGL2 build **5 MiB** and 1.5 MiB packed (4 and 1.25 until 2026-12-25; 3.375
+  and 1.0625 before), its JavaScript **256 KiB** (192), the WebGPU build as `budgets.toml` has it. Raised
+  once, for the start phase: main stood at 10,390,792 of 10,485,760 bytes native, 3,464,316 of 3,538,944
+  for WebGL2 and 185,123 of 196,608 of JavaScript. Every client pull request reports what it adds to the
+  native client and to both browser builds.
+  **Raised a second time on 2026-12-25, for the open world and the abilities' standard** (Josip's order
+  of 2026-12-24; decided by his architect under his delegation). Main stood at 12,125,312 of 12,582,912
+  bytes native with the land drawn, and at 4,050,148 of 4,194,304 for WebGL2 (1,256,588 of 1,310,720
+  packed). Three open pull requests, each measured on its own, bring the native client 265,576 bytes
+  (the land's gate, water and trees 78,880; the music's player 74,520; the effects' recipes 112,176) and
+  the WebGL2 build 117,535 (38,974 packed: the player 51,644 and 18,153, the recipes 65,891 and 20,821);
+  the land drawn in a browser was 118,981 (about 36,000 packed) in a trial build; the first kit's sounds,
+  the hold and the flinch, the air of a place and the client online on land are in work. Rejected:
+  leaving the music or an ability's look out of the WebGL2 build (the order asks for the same in the
+  native client and in both browser builds); a line moved again by every pull request that meets it;
+  a WebGL2 build without the land (a browser without WebGPU would have no world).
 - **Art** (`[art]`) is what streams behind the title and is cached. A first session, from the title to the
   rite, is at most **40 MiB on a desktop and 15 MiB on a phone**, of which the world (tiles, scenery, maps)
   has 12 and 6 and the characters 8 and 5; the icon sheets get their number from their area. `gm-tools budget

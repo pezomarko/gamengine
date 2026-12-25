@@ -29,6 +29,9 @@ struct Chain {
     source: Option<AudioBufferSourceNode>,
     /// Its gain, for stealing the quietest.
     loud: f32,
+    /// The voice's name its source plays for (`Command::Cue::id`, 0: none): what a `Stop`
+    /// finds it by.
+    voice: u32,
     /// Which start the source in it was; `ended` is the latest start whose source has
     /// ended (set by the source's own `ended` event, which fires on a stop as well). The
     /// chain is free when the two agree: an older source's late `ended` cannot free the
@@ -217,6 +220,7 @@ impl Audio {
                 panner,
                 source: None,
                 loud: 0.0,
+                voice: 0,
                 serial: 0,
                 ended: Rc::new(Cell::new(0)),
             });
@@ -281,13 +285,30 @@ impl Audio {
                 left,
                 right,
                 pitch,
-            } => self.play_cue(cue, left, right, pitch),
+                id,
+            } => self.play_cue(cue, left, right, pitch, id),
+            // The chain's gain ramped to nothing over the mixer's `STOP_SECS`, and its source
+            // stopped there: its `ended` frees the chain (SOUND.md 5).
+            Command::Stop { id } => {
+                if let Some(g) = &mut self.graph {
+                    let now = g.context.current_time();
+                    let secs = super::mixer::STOP_SECS as f64;
+                    for chain in g.chains.iter_mut().filter(|c| id != 0 && c.voice == id) {
+                        if let Some(s) = &chain.source {
+                            move_param(&chain.gain.gain(), now, 0.0, secs);
+                            let _ = AudioScheduledSourceNode::stop_with_when(s, now + secs);
+                        }
+                        chain.voice = 0;
+                    }
+                }
+                true
+            }
             // (The browser's music is its own nodes: `music_web.rs`.)
             Command::Music(_) => true,
         }
     }
 
-    fn play_cue(&mut self, cue: Cue, left: f32, right: f32, pitch: f32) -> bool {
+    fn play_cue(&mut self, cue: Cue, left: f32, right: f32, pitch: f32, id: u32) -> bool {
         let Some(g) = &mut self.graph else {
             return false;
         };
@@ -345,6 +366,7 @@ impl Audio {
         });
         chain.source = Some(source);
         chain.loud = loud;
+        chain.voice = id;
         self.started += 1;
         true
     }

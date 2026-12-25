@@ -77,7 +77,15 @@ impl Run {
     /// may be done as often as wanted (one card at a time; a connection hands on four
     /// asks a second, `net.rs`); an answer that does not come in the zone's patience is
     /// said so and dropped.
+    /// (A press on the run waits for the steps before it: `press.rs`.)
     pub(super) fn on_altar(&mut self, id: EntityId) {
+        if !self.early(id, super::press::Press::Altar) {
+            self.show_card(id);
+        }
+    }
+
+    /// The press itself, where the body stands now.
+    pub(super) fn show_card(&mut self, id: EntityId) {
         let asked = self.may_ask(id);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
@@ -359,7 +367,7 @@ mod tests {
             matchup: None,
         };
         run.director
-            .post_step(&mut run.zone, &run.world.bsp, &[hit]);
+            .post_step(&mut run.zone, run.world.collision(), &[hit]);
         assert!(run.director.engaged(id));
         wrong(&run, W::SaidBuildFightGoesOnText);
     }

@@ -1214,6 +1214,19 @@ health the frame knew showed a second spark and its light when its health droppe
 - **The view model is carried across the view** by the own stance (drawn back to the
   right in the windup, cut across to the left, let go), and stands twice as far from the
   eye as before (26 units): at 14 it filled half the frame in a swing.
+- **A hit holds the pose** (2026-12-24, FEEL.md 3.6): when a blow lands, the striker's pose
+  and the struck body's stop for the row's `hit_stop` (2 or 3 ticks at 64 Hz, 1 or 2 in the
+  20 Hz town), the own striker's from its drawn strike, another's and the struck body's
+  from the frame its word is shown; the view model stops with the own body. What never
+  holds: the camera, the effects (a slash runs on across its arc, a spark and a number fly
+  as before), the sound, every other body, and a thing (the dummy plays no clip).
+- **The struck body flinches** after its hold (FEEL.md 3.6): the library's hit, a nod of the
+  head and the chest, over whatever it was doing, for a third of a second, harder (the set's
+  `hit_heavy`, when it has one) under a heavy blow or a shove from in front; nothing under a
+  blow its guard took part of, on a thing, on the ground.
+- **The camera jolts** for heavy blows given and taken (FEEL.md 3.6): a turn of the view by
+  a degree or two that falls back in a tenth of a second, never of its place; the box on
+  the settings page turns it off.
 
 ### 13.4 Names over bodies
 
@@ -1341,7 +1354,8 @@ fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the 
 `--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
 (its round of stances by the clock, its shadows), and what an online frame draws through
 `fx.rs` is pinned by a test to its vertices' bits before the bench came
-(`the_online_frame_draws_what_it_drew`).
+(`the_online_frame_draws_what_it_drew`; taken again 2026-12-24 when a slash came to be made
+a frame old, so that the strike's frame draws its blade: FEEL.md 3.2 and 9).
 
 **The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
 the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the
@@ -1966,6 +1980,37 @@ end and the alcove are plain from the entry, still green and still deeper than t
 own air; from the middle the Chamber's red brick shows through its door, where it was a
 dark green shape.
 
+### 14.8 The far plane, the depth and the sky on land (2026-12-24, WORLD.md 8)
+
+A map is what this section says: its sky is its `sky*` faces, its far plane 8,192 units,
+its depth 0 at the near plane and 1 at the far one, and its pictures are the same to the
+byte as before land was drawn (15 captures on three adapters). Land (`--land DIR`, the
+native client) has its own of each, asked of `render::Depth` by every pipeline, clear and
+projection: a far plane of 160,000 units (96,000 on an adapter that is a CPU), the depth
+reversed (1 at the near plane, 0 at the far one, greater is nearer: an f32 keeps two faces
+a hand apart at 5 km, where a map's range holds them 250 units apart), and the sky as one
+triangle over the frame at the far depth, drawn after everything solid and before the
+effects, by the same function as a map's sky (the two colours, the grain, the sun's disc
+and glow; the plain air's sky has no sun and no grain, 14.6). Two rules are land's own.
+The fog closes on its own colour over the last fifth before the far plane, by the distance
+from the eye; and the sky is the fog's colour at the horizon and below it, and its own
+from 7 degrees up. So the far edge of the land is never a line against the sky, and a
+mountain past the far plane is not there rather than cut. On land the fog is worked out
+at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
+in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
+horizon): the band between them is that notch.
+
+**A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
+Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
+light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
+is the land's at its distance (the density a map's fog needs for the same share there, so
+that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
+paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
+by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+the land is, in instances of 20 bytes, and in bands by distance: the model, then its
+crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
+they cost: WORLD.md 8).
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
@@ -2341,6 +2386,60 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
 - **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
+
+### 16.8 What a distant tree becomes (2026-12-25, W12; amended the same day, W12b)
+
+A tree of the valley (CONTENT.md 14.6d) is drawn in three bands, by the distance from the
+eye to the instance's foot, the same instance (origin, yaw, scale) in each (this amends
+16.7's rejection of levels of detail, for trees only; confirmed by the architect on
+2026-12-25):
+
+| Band | A GPU that samples BC | A phone (ETC2) | A processor playing the GPU | What is drawn |
+|---|---|---|---|---|
+| Near | to **7 × the instance's height** (its row's `maxs` z × its scale; the oak at scale 1: 107 m), at most 150 m | to 40 m | to 24 m (768 units) | the tree's model, a cutout |
+| Middle | from there to 2.4 km | 40 to 128 m (4,096) | 24 to 96 m (3,072) | its far crown, `<key>_crown`: opaque, one-sided, through a pipeline without `discard` |
+| Far | beyond 2.4 km | beyond 128 m | beyond 96 m | the wood's canopy shell, made by the generator: not drawn inside the middle band |
+
+A GPU's middle band was 600 m (W4's); the architect set it to 2.4 km on 2026-12-25, when the
+land's drawing of trees measured that a GPU hardly notices the band's length (inside the
+pair's densest wood the integrated GPU took 1.09 ms against 1.02) and that at 600 m a wood a
+kilometre off is a thin strip of floor. The bush and the fern have no crown: they end with the
+near band (the bush at the trees' near distance on each adapter, the fern at its `detail`
+reach).
+
+At seven heights every tree is about 100 pixels tall on a 1920×1080 frame, whatever its size,
+and there each crown is set to cover its tree's pixels and give its light (CONTENT.md 14.6d:
+within 1 % and 2 % on the mean of a front and a back light, within 2.2 % and 1.6 % at the
+scatter's ends). Since 2026-12-25 a cutout keeps its leaves' share at every mip level
+(MODELS.md 5), so a model no longer thins to its branches beyond the switch: at 300 m a
+broad-leaved tree's crown covered 2.5 to 3.4 times its pixels and covers 0.9 to 1.4 times now,
+which matters where a model is drawn far: in a map, which draws every model to its far plane
+and switches nothing, and for scenery that has no crown. At the switch itself the trees look
+as they did. **The change still shows on a pair side by side**: a ragged outline with sky
+through it gives way to faceted lumps with straight edges and flat planes of light, and a
+crown's trunk is one straight pole where an oak's twists and forks
+(`W12b-switch-7h-after-new-crowns.png`); a single tree at 100 pixels, walked towards, is the
+change to watch for. A switch scattered by a tenth from tree to tree (a hash of the instance)
+keeps a wood from changing along a line.
+
+What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees' mean
+2,200 triangles a model and 72 a crown, the edge band's bushes not counted, the middle band at
+600 m): on a GPU 78 models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models
+and 115 crowns, about 36,000; on a processor 4 to 5 models and 67 crowns, about 15,000.
+Measured on captures (`scenery:` line): inside a wood at eye height, 60 instances and 87,760
+triangles in 96 m; a wood of 96 × 192 m from a ridge 300 m off, 371 instances and 468,576
+triangles with models, 214,560 with the trees as crowns, of which the edge band's 253 bushes
+are about 207,000.
+
+The canopy shell's colour: the crowns' paint averages 42 52 29 (sRGB) over the oaks and
+broadleaves since they were set anew (44 53 30 before), lit as a crown is.
+
+Rejected: billboards (cutouts again, a picture a tree and an angle); W4's near band of
+150 m on a GPU (until the mips kept the leaves' share, at 150 m the broadleaves kept half
+their pixels and the switch was a tree's branches turning into a crown; and inside a wood of
+the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
+as the land's drawing measured); a fade between the two (blending, or a dither through
+`discard`, which the middle band is there to avoid).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
 

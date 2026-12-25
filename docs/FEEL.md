@@ -64,7 +64,10 @@ A picture and a sound belong together when they are made from the same moment. T
    alike. Its place and its angles still glide between the two samples around the render
    tick (PROTOCOL.md 7.3). (Before this contract the picture took the nearer of two
    samples, half an interval early, and the sound waited for the tick: up to 47 ms apart
-   for a far body at 64 Hz.)
+   for a far body at 64 Hz.) The clock is one however long the zone has been up: the
+   render tick is handed on as a double, and the whole tick it has reached, which the
+   words and the sound compare with a sample's tick and a word's stamp, as a whole number
+   (a single holds every whole tick only to 2^24, 72.8 hours of a zone at 64 Hz; 9).
 2. **The strike is the swing's first tick.** For another body it is the tick of the
    sample that turns its stance to the swing, or, for a blow shorter than its band's
    interval, whose wind-up's next sample is its recovery's, the tick of that sample. For
@@ -74,7 +77,12 @@ A picture and a sound belong together when they are made from the same moment. T
    frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
    struck between two frames: the frame that draws its recovery makes its slash, as its
    clip passes the strike and its sound starts there (a wind-up straight to a recovery is
-   a swing, as SOUND.md 3 hears it).
+   a swing, as SOUND.md 3 hears it). Made is drawn (2026-12-24): that frame shows the blade
+   and the cut, not only their bookkeeping. A slash is a frame old as it is made, so its
+   first frame draws the blade leaving; the drawn pose's fade out of a wind-up (into the
+   swing, or straight into the recovery) starts at its fastest and settles (it eases out,
+   where other stances' fades ease in and out), so the strike's frame shows the arm turned
+   toward the swing.
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
    sound of its own; the strike's sound is at the strike. A blow whose script stops
    running before its strike (the zone's stagger, a refusal, a death) never struck: it is
@@ -88,14 +96,76 @@ A picture and a sound belong together when they are made from the same moment. T
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
    with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
    sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
-   another's hand is never shown before its striker's drawn strike: while the striker is
-   drawn winding up, its word waits, at most a far band's interval past its stamp (6
-   ticks at 64 Hz, 2 at 20 Hz: the strike's sample comes that much after the swing's tick
-   at most). The word's forms are the only ones: a fall of the health the wire carries
-   shows nothing of its own, since every loss of health is told as a `Hit`. Every body
+   another's hand is not shown before its striker's drawn strike. Its word waits for a
+   strike of its striker's that is still to be drawn: for as long as the striker's track
+   holds, ahead of the render tick, a sample that turns it to the swing or ends its
+   wind-up. While the striker winds up (drawn so, or in a sample ahead) and the wind-up's
+   end has not come, the word waits at most a far band's interval past its stamp (6
+   ticks at 64 Hz, 2 at 20 Hz: without loss the strike's sample comes that much after
+   the swing's tick at most). So the rule holds in a wire without loss, and with
+   snapshots lost, late and out of order as the strike test's eight weathers have them
+   (8). It gives way only where the client has no sign of the strike when the word is
+   due: as the render tick reaches the stamp the striker neither winds up nor has a
+   strike ahead, or the count runs out and the wind-up's end has still not come. As
+   measured (9), that takes a hole just before the swing (two snapshots in a town, five
+   for a far body at 64 Hz), snapshots that fall 80 ms or more behind the zone's stream
+   just before it (120 ms when they are behind for good), or seven in a row lost from
+   the swing's on for a far body at 64 Hz. The hit is then shown before the drawn strike
+   for as long as the strike's sample is still on its way: 133 to 250 ms at most in the
+   strike test's four worse weathers (8). The word's forms are the only ones: a fall of
+   the health the wire carries shows nothing of its own, since every loss of health is
+   told as a `Hit`. Every body
    the blow took health from is lit; its sound is heard where the wire carries the
    body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
-   a bolt's when the drawn bolt gets there.
+   a bolt's when the drawn bolt gets there. So is a word of a blow on one's own body (9,
+   2026-12-24, the architect's on review RA1's F2): its stagger, the health the bar reads
+   and its knock-back come with the snapshot and cannot wait, and the spark, the number
+   lost, the red edge and the `hurt` come with them, not on the striker's drawn strike.
+6. **A hit is felt in the picture alone** (2026-12-24, AP10). When a word of a hit is
+   shown, the poses of the body struck and of another body's striker drawn in its swing are
+   held for the blow's `hit_stop` (the row's, in whole ticks of the zone's rate;
+   VOCABULARY.md 5.1): the animator is advanced by nothing from the end of the word's frame
+   for that long, and a change of stance ends a hold at once, so the next stance begins on
+   its own tick (a hold eats drawn motion, never timing; a swing's hold never reaches into
+   its recovery). A body is held at most 100 ms in any half second (RA2's G2: holds that
+   would take more are cut). A blow a guard took part of holds its striker alone; the own parry holds
+   the parrier and the striker it turned, 60 ms. **One's own striker holds on the zone's
+   word** (the architect's decision on RA2's O1, 2026-12-25, `OWN_HOLD_ON_TEST` false): a
+   heavy blow of one's own is held, once, when its word is shown, while the own body is drawn
+   in that blow's swing or its recovery (the word comes a round trip after the strike, so its
+   hold falls in the recovery), and the camera's nod comes with it; a light one does not hold.
+   (The client's own test of the blow, which is the zone's geometric test, held with no hit
+   in 8% of the blows on a link of 100 ms and 44% against a body that dodges: the zone refuses
+   a dodged blow after its test.) Everything else that says the blow landed (the number, the
+   spark, the sound, the struck body's hold) waits for the word, as before. In
+   the first person the view model is held with the own body. A heavy blow (the row's
+   `heavy`, or a wind-up of 250 ms or more in the zone's ticks) and a shove (a knockback of
+   200 or more) are told apart by their numbers alone. The body struck **flinches** after its
+   hold: a clip laid over whatever it is doing, for the clip's own length (the set's `hit`;
+   `hit_heavy`, when the set has it, under a heavy blow or a shove from in front of it), not
+   under a blow a guard took part of, nor on a thing, a body on the ground or a stagger,
+   whose own row lays the flinch. What the zone says of a blow on the own body (a hit of
+   another's hand, the own parry) is felt **as it comes** (the architect's F2, 2026-12-24:
+   the own stagger, the bar and the knock-back come with the snapshot already): the own
+   body's hold, its flinch and the camera's jolt are made then, by the striker's newest
+   record; the striker's hold still waits for its drawn strike. **The camera jolts** for a
+   heavy blow given and taken: angles only, added to the view's yaw and pitch after the
+   camera's place is made, in all three styles (SOLDIER-KIT.md 2.5: the own heavy blow nods
+   the view 1.2 degrees down as it lands, with its hold; a heavy blow taken snaps it 1.4 up
+   and 0.8 away from the side it came from; a shove taken, 0.6 up; a knockdown, 2.5 up on its
+   first frame drawn; each falls to a third in 0.08 to 0.12 s, summed while they last and held
+   to 1.5 degrees, one taken in a quarter of a second at most: the architect's bounds of
+   2026-12-25, RA2's J1). On by default, small, with a box on the settings page to turn it off
+   (CLIENT.md 8, `jolt`). **A pulse is no blow** (2026-12-25, RA2 P1): the wire's word of a
+   hit carries no kind, and a lasting harm's pulse is a word of its giver's hand, so a word
+   stamped on the zone's pulse tick or the tick before it (its whole seconds) about a body
+   that carries Bleed or Burn is taken for a pulse's and is felt by nobody: no hold, no
+   flinch, no jolt (`a_pulse`), until the wire carries the kind. Nothing of the simulation or
+   of the prediction reads a hold, a flinch or a jolt, and the frames carry the aim made
+   before the jolt; but a Classic click is read through the view as drawn (RA2's N3: what is
+   under the pointer is where it lands), so a walk or a placed cast begun by a click during a
+   jolt goes where the jolted picture showed it, up to 1.5 degrees off where it would go with
+   the jolt turned off.
 
 ## 4. Where a look and a sound come from
 
@@ -146,7 +216,9 @@ that is not marked "by design, because".
   every band at both rates and every phase of each band's schedule, with the rest sample,
   each snapshot 40 ms on its way; seven offsets of the first snapshot within a frame at
   each frame rate: 546 cases. Each frame is drawn as `online_frame` draws it: the render
-  tick from the time since the newest snapshot, the drawn state of
+  tick from the time since the newest snapshot, taken through `Shown` and handed on as
+  `App::seen` does (the picture at the tick, the words and the sound at the whole tick it
+  has reached; so since 2026-12-25, 9), the drawn state of
   `ClientState::others_at`, the effects of `Effects::fighter` (which keeps rule 2's last
   sentence itself since 2026-12-24; `struck_stance` did, before it), an `Animator` over a
   made-up blow that stands still to its strike mark and moves after it (the first frame
@@ -186,6 +258,37 @@ that is not marked "by design, because".
   its time up; both rates, every frame rate and offset: 168 cases. The impact falls on
   the last frame the bolt is drawn, once (the air: never), and the hit on a body on that
   frame too. 118 failed before (9).
+
+  `the_strike_holds_in_bad_weather` (2026-12-24, the first review's F4): the 546 cases
+  of another body's blow and its hit on a body whose health the wire carries, drawn as
+  `App::seen` draws (through `Shown`), in eight weathers: fair; each snapshot 0 to 30 ms
+  late, so that some come after the next and are dropped; one snapshot in five lost; the
+  snapshot of the swing's tick lost; three lost round the swing; every fourth snapshot
+  25 ms late, after the next; the word 150 ms late; the snapshots 60 ms later from just
+  before the swing: 4,368 cases. (The test's wire is full snapshots; a tick the band
+  does not list, and a lost one, carry the last listed record that came, as a baseline
+  would.) In every case: one slash and one strike's sound at most, both or neither, in
+  one frame with the clip's strike; the hit shown once and heard once at most; the
+  render tick never back; and the hit not shown before its striker's drawn strike.
+  While the hold only counted ticks, 617 failed the last (9).
+  `the_strike_is_one_moment_in_worse_weather`: four weathers in which rule 5 gives way
+  (the snapshots 120 ms later from just before the swing; every snapshot 120 ms late;
+  every snapshot of the wind-up lost; nine lost from the swing's on): 2,184 cases. All
+  the rest holds in them, and the test says how often and by how much a hit comes before
+  its drawn strike (349 cases today; 9). `the_own_blow_stopped_before_its_strike_never_struck`
+  (rule 3): the own sword's blow, and the zone's word that no script runs, or that the
+  body is staggered, at every tick from 2 after the press to past the strike; both
+  rates, each frame rate, seven offsets: 966 cases, each struck once (one slash, one
+  sound, one frame with the clip's strike) or never.
+
+  `a_zone_days_old_strikes_in_one_frame` (2026-12-24, the first review's F1): the 546
+  cases of another body's strike, and the 546 of its hit on a body whose health the wire
+  carries (the word before its tick's snapshot), in a zone that has been up for 0, 2^24
+  and 2^25 ticks when the blow begins (the case's ticks are counted from there, the
+  bands' schedule with them): 3,276 cases. The picture is drawn at the render tick as a
+  double, the words and the sound at the whole tick it has reached, as `App::seen` hands
+  them on. While that whole tick was a single, 279 of the 1,092 cases at 2^24 ticks
+  failed and 717 of those at 2^25 (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 
@@ -578,6 +681,406 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. The strike's picture on the strike's frame (package AP6a, part 0; found by the
+  tester on the real client, report T3 3: in 16 of 16 blows the slash's band and the clip's
+  cut came one frame, 11 to 13 ms, after the strike's sound; the lines by review RA1, F5).
+  The sound was right; both pictures were a frame late, each by its own line, and the strike
+  test could not see it: it asked for the slashes made (`Effects::slashed`) and for any turn
+  of the drawn arm (over 1e-5 of a quaternion), not for what is drawn. Now:
+  1. A slash is made a frame old (`Slash::age` the frame's `dt`, not 0): its sweep is its age
+     over its sweep's time, so at age 0 its first frame drew no blade (the reviewer's test,
+     now in the strike test: 0 vertices at chest height in that frame, 72 the next, at 30
+     frames a second; now 72, 36 and 18 at 30, 60 and 144). Its timings stand in its age;
+     it goes a frame sooner (the online frame's pin of `fx.rs`, 229,620 vertices, is 229,182).
+  2. The fade of the drawn pose into the swing (0.05 s), from its wind-up or from whatever came
+     before it when the wind-up's samples were lost, or out of a wind-up straight into the
+     recovery (0.16 s, the unseen swing), eases out (`ease_out`, `Animator::struck`; the swing
+     from any stance since review RA3's edge of F5, on 2026-12-25: with the first review's
+     weathers, where a fade from idle left the arm under a degree on the strike's frame at 144
+     frames a second in 14 and 140 cases): on the
+     strike's frame the pose has come 25.8 % of the way to the swing's at 144 frames a second
+     (5.3 % before), 39.5 % at 90 (12.6 %), 55.6 % at 60 (25.9 %); into the recovery 8.5 %
+     at 144 (0.5 %). Every other fade eases in and out as before.
+  3. The strike test asks what is drawn: the slash by the blade's vertices in the frame's
+     mesh (at chest height at its reach), the clip by a turn of the arm of a degree or more,
+     the made-up blow turning nine degrees a frame of its clip after its strike (a cut's
+     speed once stretched over the sword's active ticks: 1,440 degrees a second at 64 Hz,
+     900 at 20 Hz). Before 1: every case wrong (the own body 42 of 42, another body's 546 of
+     546, the hit's cases 546 of 1,092 on a known body and on a stranger, 1,092 of 1,092 on
+     the own body); before 2: the 144 frames a second third (14 of 42, 182 of 546, 364 of each
+     1,092); now none (the package's log).
+  Rejected: no fade into a swing (a swing entered from a run or a dash, its wind-up's samples
+  lost, would jump a body's pose in one frame); a fade that starts a frame on (a frame's worth
+  of an ease that starts flat is still 19 % at 144); the sound a frame later (the tick is the
+  sound's moment, and the picture is the one that was late).
+- 2026-12-24. A blow on the own body is one moment (package AP6a, part 0; review RA1, F2,
+  decided by the architect as the reviewer recommended). Since AP4 its word waited for the
+  striker's drawn strike, while what the same blow does to the own body came with the
+  snapshot: the reviewer's test (`ra1_a_blow_on_the_own_body_is_one_moment`, the strike
+  test's blow on the own body staggering it, the zone's word on its stance and health in the
+  same snapshots) found the own body drawn staggered, its `stagger` heard and its bar down
+  66.7 to 100.0 ms before the spark, the number, the red edge and the `hurt` at 64 Hz with
+  the striker near (to 133.3 ms in the half band, 200.0 far), 97.2 to 104.2 ms at 20 Hz (to
+  166.7 far), in 546 of 546 blows. The word of a blow on the own body is now due as it comes
+  (`Told::due`, one line), as the own hand's is: 0 of 546 apart. `a_hit_is_shown_on_the_
+  drawn_strike_once` holds the own body's forms on the frame the word comes, another
+  body's on its striker's drawn strike, as before. Rejected (the architect's): holding the
+  stagger, its sound and the bar to the word's frame (the knock-back cannot be held, so the
+  body would move before it is seen to be struck).
+- 2026-12-24. An own bolt gone from sight is not heard to land (package AP6a, part 0; review
+  RA1, F3). Rule 4's second half rejected "an impact for an end the zone set within its
+  time (an end of time, or the copy gone from sight)", but the code took every zone's bolt
+  missing from the newest snapshot for a meeting, and the zone sends a bolt only while its
+  leaf is in the PVS of the client's eye: a bolt let go down a street whose shooter stepped
+  behind a corner was heard to land in the air where it was last seen. Now a zone's bolt
+  whose way on from its last sample (one step more) is out of the own eye's PVS went out of
+  sight (`heard_own_bolts`, the client's own `Bsp::leaf_in_pvs`): its drawn bolt flies on by
+  the client's picture and is heard only where that ends on something. The strike test's
+  own bolt has the case (`End::LeftSight`, the wire of `End::Unseen` with the way on out of
+  sight): 210 cases, 0 wrong; heard as a meeting, its 42 were wrong. Not kept: a bolt seen
+  by a squad member's eye only (the zone sends those too), which this client would take for
+  gone from sight; a party's eyes are not the client's to know.
+- 2026-12-24. An own blow pressed as a dash, a guard or a parry ends is drawn as it is
+  heard (package AP6a, part 0; review RA1, F6; report AP3 7 had seen it). The own body was
+  drawn by the zone's word while that said `DASH`, `GUARD` or `PARRY`, a round trip old,
+  whatever the prediction ran, and its strike was heard by the prediction alone: with a
+  round trip longer than the wind-up the slash came late or never (the reviewer's test, the
+  sword, 21 blows a line: at 203 ms at 64 Hz 18 late by up to 50 ms and 3 never; at 200 ms
+  at 20 Hz 21 late by up to 67 ms; at 250 ms 21 of 21 never at both rates; 84 of 252). Now a
+  script the prediction runs, once its own dash and guard are over (`Mover::dash`,
+  `Mover::guard`), is drawn over the zone's `DASH`, `GUARD` and `PARRY` (`own_anim_of`); a
+  dash's or a guard's own script is not, and `STAGGER`, `DEAD`, `DOWN` and the command
+  stance stay the zone's (a script the zone stopped leaves the prediction by the same
+  snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`).
+- 2026-12-25. The first kit heard (package AP6a, coder seat; SOUND.md 2.1, 3, 4, 5). The
+  architect's decisions as built, and what the coder decided, for the architect to confirm:
+  1. **A voice can be stopped**: natively `Command::Stop` fades that voice over 8 ms, a step
+     an output sample, and ends it; in a browser the chain's gain ramps to nothing over 8 ms
+     and its source is stopped there. The scene remembers which voice a body's beat started
+     (its line's `stop`) and a later beat of that body's same ability stops it, whether or
+     not it plays a line. A voice never stopped is mixed as before, to the bit.
+  2. **The rules of the beats are a named set's** (the coder's, against the brief's "the six
+     verb sets get whatever lines keep that true"): a row that names a set of its own is
+     heard by the new rules (the own cast from the tick its prediction began the script, its
+     `release` at the release tick, its `cut`; a bolt that bursts heard once by its area; the
+     zone's copy of an own area not heard again; an area's catch); a row heard by the verbs'
+     sets keeps today's rules, which those sets are the sound of. No line of a verb's set can
+     say the own body's cast apart from another's (a `cast` heard at another body's first
+     tick and at the own body's release) without a field for whose a line is, which AP5's
+     decision 2 rejected; and the zone's copy of the own area, heard today, is a moment no
+     line can keep and silence at once. So the verbs' sets get no line, and every row without
+     a set sounds as today to the bit (the scripted fight, rows stripped: `Book::unnamed`).
+  3. **Another body's cast is cut** when its stance leaves the cast before its first sample's
+     tick and its cast's ticks, less a far band's interval (6 ticks at 64 Hz, 2 at 20 Hz).
+  4. **A body an area caught** is a word of a catching row's hit (its first step an area, or
+     a bolt that bursts) held until its area's first sample is read, told on the area's own
+     tick (within a far band's interval either way: 6 ticks at 64 Hz, 2 at 20 Hz), on a body
+     within the area's reach (its largest extent and 64 units), each body once; later it is a
+     `hit`, and a Burn's pulse is silent in her sets until P12. Of a bolt that bursts, its own
+     hit on the body it met (told on the same tick) is the word nearest where it burst, heard
+     as its impact, none of its own. (Corrected 2026-12-25, review RA3, M2 and S1, decided by
+     the architect: it was "within 0.4 s of the area's first sample", on a measurement that was
+     a Burn's pulse read as an area's blow. The zone tells an area's blows on the tick it is
+     made, a Fireball's on the tick its bolt lands; a Burn pulses on the zone's whole seconds.
+     With the 0.4 s no Fireball's catch was heard, and a burning body anywhere was heard caught
+     in 39 and 51 of the 64 phases of the zone's second by her Flame Burst and her Seal; a
+     lasting harm's pulse is never a catch now. The kit's pinned scene stamps its words as the
+     zone tells them and is pinned again.)
+  5. **A status is heard by its bit** (another body's mask, the own prediction's), by its set
+     `status/<name>`; **a guard's window** opens (another's `PARRY`, the own `ParryOpened`) and
+     closes on nothing when still `PARRY` 0.25 s on (another's by its samples, the own by the
+     zone's word, so a met parry is never a whiff); another body's `PARRY` is the pack's one
+     parry's; **a refusal** is an elemental cast the own prediction refused while Silenced
+     (`status/silence`'s `refused`).
+  6. Her twelve sets live in `sounds.toml` and her nine rows name them (the Parry, the staff's
+     blow and the Kick are shared rows); content version 61; the manifest 16,309 to 17,999
+     bytes. A second scripted scene of her kit is pinned (`sound/kit.rs`: 970,244 bytes, 35
+     voices, 6 stopped, FNV-1a 0x044845207591ceeb; its trace renders it again, 0 apart).
+  7. The proof for the ear (stage slot 31, muted, the town at 20 Hz, SorProof in Classic 200 u
+     from the middle dummy): `audio/AP6a/sorceress-kit.wav` (36.0 s) and its trace, 37
+     voices, 5 stopped, rendered again to the bit; its peak 4.7 dB under full scale, no sample
+     past the soft clip's knee; every line of `kit_wav.toml` against it in
+     `audio/AP6a/sorceress-kit.table.md`: 24 of 45 present at their patch and pitch, the
+     rest named (a Burn's pulse: P12; Quickening: her focus spent by the Fireball and the
+     Seal, no focus back in a fight; Ember Flick, the Parry met, the cut Fireball, the
+     staff's blow: what the town cannot give, heard in the scripted scene where they can be).
+  8. Sizes (the client built alone, main c957f651 against the tip): the native client
+     +26,848 bytes (11,880,944), the WebGPU wasm +13,163 raw (+3,694 packed, 695,062), the
+     WebGL wasm +12,854 raw (+3,850 packed, 1,260,438: 50,282 left under 1,310,720).
+- 2026-12-25. The third review's cures (review RA3 of the first kit heard, "fix first"; the
+  architect's answers the same day). Each with the reviewer's failing test made to pass
+  (`sound/ra3.rs`, its patch applied as given):
+  1. **M1**: a word that plays nothing takes no body's 0.3 s gap (her Burn's silent pulse
+     silenced a sword's hit on the body she burns in 20 of 64 ticks).
+  2. **M2 with S1**, the window decided again: a `caught` is a blow told on its area's own
+     tick (item 4 above, corrected), a lasting harm's pulse never.
+  3. **M3**, AP5's decision 4 taken back for areas: an area is the bursting bolt of its maker
+     gone near its tick, else what its maker acted on its own tick (the own: the drawn bolt
+     that ended where it is made); the words it caught are heard by its ability.
+  4. **S3**: a status's `ends` keeps two a frame; **S4**: the scene's tick a double from the
+     zone's rate, a gap compared as its decimal: a hit exactly 0.3 s on and a step 150 ms
+     on are heard at 20 Hz (the base, by the rounding of singles, on 914 ticks of 2,000);
+     **S6**: a crouch taken in a swing fades as any crouch; and the review's edge of F5: a
+     swing entered from any stance eases out (the first review's weathers on `main` need it).
+  5. The kit's pinned scene stamps its words as the zone tells them and is pinned again
+     (0x0182ae7c1eb97c68); "every row without a set sounds as before" is held by a test from
+     now on: the fight's rows without a set, alone and beside a Sorceress whose rows name
+     theirs (`every_row_without_a_set_sounds_as_before_beside_rows_with_sets`).
+  6. Wrong in the first kit's report, as the review found: an area's blows come on its own
+     tick, not 0.35 s after it; the kit's file for the owner's ear had 21 of its 45 lines, not
+     24 (three were pulses); it is made again. In the sound's next package: S2 (another body's
+     cast cut late; a cast heard as cut when its first sample was lost), S5 (a browser's voice
+     stopped in the frame it starts), the notes N1 to N7, and the other edges of the first
+     review's cures.
+- 2026-12-24. Rule 6's hold (package AP10, coder seat; decided by the architect on A6's
+  report: the own striker held on its own test, everything that says "it landed" on the
+  word; heavy and shove as rule 6 has them). Built: `gm_model::anim::Hold` and
+  `Animator::hold` (the stance's clock, its fade and the stride eat a frame's share of the
+  hold; a new stance ends it), `Avatars::hold`, the words' holds (`held_by`), the own blow's
+  test (`own_test`, `OwnBlow`) run after every predicted tick, the first person's view model
+  held. The strike test holds it: the own striker's pose stands still from its drawn strike
+  for every frame that ends inside the row's ticks and moves after them, its recovery drawn
+  on the frame its tick is (42 cases; without the hold 40 of them fail); every case of a hit
+  of 3,276 holds its striker (unless its swing was never drawn) and the body struck from the
+  word's frame (without the striker's hold 640 of each 1,092 fail, without the struck
+  body's 840); and a scene with the zone's own simulation runs and sends the same bits, the
+  zone's every player every tick the same, with holds and without. Measured, the
+  architect's question (how often the own client holds and the zone's word never comes, and
+  how often the word comes with no hold): the strike test's scenes on the game's network
+  (150 ms round trip, ±10 ms each way, 3% of datagrams lost each way), against the zone's
+  own simulation (`gm_core::sim::Zone`), a body standing 50 u in front and one fighting on
+  its feet (running round the striker at full speed one way and the other, closing and
+  backing off), the sword and the overhead (350 ms), presses when the body is drawn in
+  reach, at both rates; 702 blows:
+
+  | Rate, blow, body | Blows | Held | Hit by the zone | Held, no word | A word, no hold |
+  |---|---|---|---|---|---|
+  | 64 Hz, sword, standing | 19 | 19 | 19 | 0 | 0 |
+  | 64 Hz, sword, fighting | 155 | 131 | 138 | 0 | 7 (4.5%) |
+  | 64 Hz, overhead, fighting | 171 | 32 | 32 | 0 | 0 |
+  | 20 Hz, sword, standing | 19 | 19 | 19 | 0 | 0 |
+  | 20 Hz, sword, fighting | 165 | 126 | 126 | 2 (1.2%) | 2 (1.2%) |
+  | 20 Hz, overhead, fighting | 173 | 10 | 10 | 0 | 0 |
+
+  A hold with no hit came in 2 of 702 blows (0.3%), at most 1.2% in a scene, under the one
+  in twenty that would put the own hold on the word: `OWN_HOLD_ON_TEST` stays `true`, and
+  the test holds the constant to the measurement scene by scene. What made it so: the
+  client's test first rewound the bodies to its view tick alone, and at 64 Hz it held with
+  no word in 10.9% of the fighter's sword blows and missed 28.2% of the zone's hits (the
+  overhead 11.9%): at 150 ms the zone's rewind is clamped (a client's lag is the round trip,
+  its render delay of 6 ticks or more and a tick in the queue, 17 to 20 ticks, where
+  `max_rewind` is 13), so the zone tests the bodies 4 to 7 ticks (63 to 109 ms) later than
+  they were drawn; and a wind-up of 18 ticks or more (281 ms at 64 Hz) outlives the zone's
+  32 ticks of history, whose oldest tick it tests then. Both are the zone's rules
+  (PROTOCOL.md 7.4; gm-core), not
+  this package's: the client's test follows them. Decided by the coder, for the architect
+  to confirm:
+  1. The zone's tick a press runs on is the newest snapshot's tick and the own frames since
+     the last it ran (one a tick, the one before it waiting); the clamp is
+     `MAX_REWIND_TICKS` (13), the zone's bound at the game's standard of 150 ms, where its
+     `half_rtt + 8` is 13 at 64 Hz; on a faster link the bound is smaller and a client
+     drawing 7 ticks late is clamped a tick or two more than it thinks (not measured).
+  2. What is left (7 of 155 at 64 Hz, words with no hold) is the magnet's: the zone turns a
+     swing toward where a body is when the press runs and tests it where it was, the client
+     toward its newest snapshot (`Company` is the zone's present, the rewind its past).
+  3. Heavy by the drawn wind-up: a row's milliseconds are compiled to whole ticks before the
+     client has them, so the spear's 220 ms thrust (5 ticks of 50 ms in the town) is heavy at
+     20 Hz and light at 64 Hz (15 ticks, 234 ms); the rule says what a watcher sees coming.
+  4. A word whose striker is drawn neither in its swing nor its recovery (a bolt's, a
+     pulse's, a striker out of sight) holds nobody; a swing no frame drew holds the body
+     struck and not the striker's recovery.
+  Rejected: a hold of the simulation or of the prediction; a hold of the camera; testing the
+  bodies at the drawn strike (the zone tests them where they stood at the press's view tick,
+  `Swing::view_tick`; at the strike they had moved by the wind-up).
+- 2026-12-24. Rule 6's camera jolt and its setting (AP10; the architect's decisions on A1 and
+  A6: angles only, in the picture only, on by default with a box to turn it off; the owner's
+  item 5 below so decided). `Impulse` in the zone's connection (`Online`): each jolt is whole
+  in the frame it is made in and falls to a third in its own time (`PUNCH_DECAY_SECS`'s
+  form). The order of a frame (the reviewer's point 6, RA1): the camera's place is made in
+  `seen`, before the frame's words are shown, but its angles are turned at the frame's end,
+  in `own_view`, after the jolts of the frame are made (a word about the own body as it comes,
+  in the zone's events at the frame's start; a word shown, in `told`; the own contact, in
+  `own_held`), and the jolts of the frames before are let go at the frame's start: a jolt
+  begun in a frame is whole in that frame's camera. Tested: a jolt's size, return and
+  bound; the jolt taken by weight and side; the setting kept natively and in the text a
+  browser stores; the settings page shows the box at all eight sizes, under a mouse and
+  under fingers, ticked while on; a scene with the zone's own simulation and a heavy blow
+  (jolts of more than a degree) runs and sends the same bits with jolts and without. Decided
+  by the coder, for the architect to confirm:
+  1. One jolt for every heavy blow given, Mighty Strike's (1.2 degrees down, none sideways):
+     the kit gives the Downcut 0.9 down and 0.5 to the left, and no row says which way a
+     blow's blade falls; a field of the effect recipe (`fx.toml`, the effects' track) can give
+     a blow its own.
+  2. A click of the Classic style during a jolt is read through the view as drawn (what is
+     under the pointer is where it lands); the aim of every style is the mouse's, as sent.
+  3. No jolt for a blow a guard took part of, given or taken.
+- 2026-12-24. Rule 6's flinch (AP10). `Animator::flinch` lays the clip's motion since its
+  first frame over the pose the stance gives (a clip's or the procedural one), bone by bone,
+  whole for 60% of the clip and let go over the rest, so that it ends where it began (the
+  library's hit ends with the chest 19 degrees and the hips 10 degrees off its first frame);
+  its clock is the stance's, so a hold holds it and it begins when the hold ends. The clips
+  are found by their keys (`FLINCH`, `FLINCH_HEAVY`, `GET_UP`, MODELS.md 9.1): no stance
+  chooses them, and the play table names stances only. Tested on the bundle's own `hit`
+  over fourteen stances (the head nods 15 degrees and more, the pose is the stance's again
+  by the clip's end), a made-up heavy clip, the light one where the set has no heavy one,
+  none on the ground, in the stagger or on a thing, none during a hold; the fall as a `down`
+  row whose clip ends lying (the bundle's `death` standing in: held at its last frame, the
+  hips 0.93 of their height down) and the getting up when the knockdown ends (`get_up` at 2.5
+  times, cut by a wind-up). The rows that will make the Soldier's heavy flinch, fall and
+  getting up are the designer's (SOLDIER-KIT.md 8.2, `clips.toml`): `[[clip]]` rows keyed
+  `hit_heavy`, `fall` and `get_up`, and `[[play]] state = "down", clip = "fall"`; no field of
+  the table is added (the draft's `exit = "get_up"` is not needed). Decided by the coder,
+  for the architect to confirm:
+  1. A blow's word alone makes a body flinch: a bolt's, an area's and a pulse's do not (their
+     striker is drawn in no blow, and a burn's flinch every second would read as a tic);
+     the spells' kit says what their impact does to a body.
+  2. The own body struck is held and flinches as the word comes (F2), by the striker's
+     newest record (its wind-up or its swing names the ability), where the striker is held
+     on its drawn strike as before.
+  3. The stagger keeps its row's `hit` over the reel; a heavy blow that staggers flinches
+     with it too, not with `hit_heavy` (the row does not know the blow), until a row can.
+- 2026-12-24. Two rows' holds (AP10; the architect's answer 3 on A6's report, SOLDIER-KIT.md
+  2.3): the Downcut (`sword_3`) 40 to 60 ms and Mighty Strike (`overhead`) 30 to 60 ms of
+  `hit_stop_ms`. At 20 ticks a second a hold is whole ticks: every blow of the town held one
+  tick (50 ms) whatever its row said; these two now hold two (100 ms), and at 64 Hz four
+  (62.5 ms) where the Downcut held three and Mighty Strike, the heaviest, two. Nothing in the
+  simulation reads the field (VOCABULARY.md 5.1). Content version 61, the bundle rebuilt;
+  the fixture pack (`gm_core::sim::test_content`) keeps mirroring the shipped rows, which
+  `gm-content`'s test holds.
+- 2026-12-25. A pulse is no blow (RA2's P1, the reviewer's interim rule as the architect
+  decided it; the kind of a hit on the wire is the owner's, with the protocol). Before, a
+  Bleed's pulse on a body fought with the dagger held it and made it flinch in 86% of the
+  pulses at 64 Hz and 77% at 20 Hz, and a Venomer's thorns jolted the bleeding player's own
+  camera on a quarter of its pulses (the reviewer's scene, now the strike test's
+  `a_pulse_s_word_is_felt_by_nobody`, with the zone's own statuses on the records as the
+  zone sends them): now none. The cost, measured there: of the blows' own words on a
+  bleeding body, 5 of 160 at 64 Hz and 15 of 136 (dagger) and 6 of 56 (Venomer) at 20 Hz
+  land on such a tick and lose their hold and flinch (2 ticks in 64, and in 20).
+- 2026-12-25. RA2's G1 and G4: a knockdown that ends into a blow, a dash, a guard, a
+  stagger or a death is drawn as that stance, not as a getting up (the rise begins only into
+  the idle or the stride, as MODELS.md 9.1 says; gm-model's
+  `a_blow_begun_as_the_knockdown_ends_is_drawn`: before, every frame of the wind-up showed
+  the rise); and a stride drawn without a clip stands still under a hold that takes a whole
+  frame (the frame keeps the speed the frame before drew).
+- 2026-12-25. The bounds of RA2's G2 and J1, the architect's: a body is held at most 100 ms
+  in any half second (`gm_model::anim::HOLD_MOST`, `HOLD_WINDOW`; the reviewer measured four
+  strikers taking a quarter of a struck body's wind-up and fifteen nine tenths), and the
+  camera takes at most one jolt in a quarter of a second and is never more than 1.5 degrees
+  off its aim (`JOLT_EVERY`, `JOLT_MOST`; under fifteen heavy strikers it was more than a
+  degree off four fifths of the time). The reviewer's scene of one to fifteen strikers is the
+  strike test's `the_jolt_under_many_blows_is_bounded`; gm-model's
+  `a_body_is_held_at_most_a_tenth_of_any_half_second` holds the first. The kit's knockdown
+  jolt (2.5 up) and a heavy blow taken (1.4 up, 0.8 aside) are held to 1.5 by it.
+- 2026-12-25. One's own striker holds on the zone's word (RA2's O1, decided by the architect
+  by the rule set before the measurement): a heavy blow of one's own holds on its word, once,
+  while the own body is drawn in its swing or recovery, with the camera's nod; a light one
+  does not. The reviewer's scenes (a body that dodges, five links with and without loss) are
+  the strike test's `the_own_hold_comes_only_with_the_word`, which asserts no hold without a
+  word in every scene (log of the run: 0 in all); `the_own_hold_and_the_zone_s_word` holds the
+  same on the scenes of before. The other side of the constant (the reviewer's N6) is made
+  right: the own hold and nod come once a blow (a cleave's three words nod once) and only while
+  the own body is drawn in that blow. Rejected by the architect: keeping the hold on the
+  client's test with the nod on the word; an exemption in this contract.
+- 2026-12-24. One clock in a zone days old (package RAF1, a coder seat; the first
+  review's F1; rule 1). The frame handed its render tick on twice: to the picture as a
+  double, and the whole tick it has reached to the words and the sound as a single
+  (`Seen::t`), which holds every whole number only to 2^24: 72.8 hours of a zone at
+  64 Hz, 9.7 days of a town at 20 Hz (a zone's ticks count from its start, PROTOCOL.md
+  7.1). From there the sound read a sample, and a word was due, a tick before the
+  picture took that sample; from 2^25, up to three. Measured by the strike test's cases
+  of another body in a zone of that age (8), before: in a new zone 0 of 546 strikes and
+  0 of 546 hits wrong; at 2^24 ticks 129 and 150, the strike's sound and the hit's forms
+  a tick before the slash and the clip; at 2^25 ticks 348 and 369, up to three ticks
+  (the sword at 30 frames a second: heard two frames, 67 ms, before it is drawn). After:
+  none at any of the three ages. The whole tick is
+  handed on as a `u32` and compared with the samples' ticks and the words' stamps as
+  whole numbers (`Told::due`, `read_tracks`, `Sound::feed`); a render tick before the
+  zone's first tick is tick 0, which no sample and no stamp has. Rejected: handing the
+  double to the words and the sound too and comparing doubles (the same frames; a whole
+  number says what is compared, and a single cannot be handed to it without a cast that
+  shows). Not in this package: the scene's own times, seconds since the zone began as
+  singles (`sound/cues.rs`: the gap between steps, the parry's 0.25 s, the landing's
+  0.15 s, a hit's 0.3 s), lose their milliseconds at the same age (steps of 31 ms at
+  2^24 ticks of 64 Hz; the review's N3); they are the sound's files.
+- 2026-12-24. The hold looks at the striker's track (package RAF1; the first review's
+  F4; rule 5). "Never before its striker's drawn strike" held only in a wire without
+  loss: the hold counted ticks, a far band's interval past the stamp, which is exactly
+  what such a wire needs and nothing more. Measured by the strike test in eight weathers
+  (8), the hit shown before its striker's drawn strike in 617 of 4,368 cases: each
+  snapshot 0 to 30 ms late 35 (the far band at 64 Hz, 33 ms at most); one in five lost
+  105 (the far bands, 104 ms); the swing's snapshot lost 76 (the far bands, 67 ms);
+  three lost round the swing 264 (every band at 20 Hz, 100 ms, its far band 167 ms; the
+  far band at 64 Hz, 67 ms); every fourth after the next 17 (33 ms); the snapshots 60 ms
+  later from just before the swing 120 (the far bands, 133 ms at 64 Hz, 167 ms at
+  20 Hz); none in fair weather, none with the word 150 ms late. Now a word asks what the
+  frame knows of a blow to come from its striker (`coming_of`, `fx::Coming`), by the
+  samples of the striker's track the render tick has not reached: a strike still to be
+  drawn (one of them turns the striker to the swing, or ends its wind-up) holds the
+  word until it is drawn, without a count; a wind-up, drawn or in a sample ahead, whose
+  end has not come holds it for the count, as before. After: none of the 4,368. A word
+  cannot wait for ever: a sample in the track is reached as long as snapshots come (the
+  render tick stands still only while the picture does), a striker gone from the frame
+  holds nothing, and the words are dropped with the zone. Decided by the coder, for the
+  architect to confirm:
+  1. What the look ahead costs. A word that is not the coming blow's (a bolt landing, a
+     burn's pulse, while its striker winds up or is about to strike) waits for that
+     strike when its sample is in hand: the count and the render delay together at
+     most (12 ticks, 188 ms, at 64 Hz; 4 ticks, 200 ms, at 20 Hz; the delay grows under
+     loss, PROTOCOL.md 7.3). Before, it waited the count alone (94 and 100 ms).
+  2. Rejected: the review's cure as written (a drawn wind-up whose end is in the track,
+     else the count): 80 of the 4,368 stay wrong, 42 where the wind-up's own samples
+     were lost and the striker is drawn from rest straight to the swing, 38 where the
+     stamp is early and the striker is not drawn winding up yet. Rejected: a longer
+     count, which holds every other word of a striker in a long wind-up that much
+     longer and still gives way to a hole longer than itself.
+  3. Where the rule gives way (rule 5), by the four worse weathers (8; 2,184 cases; with
+     the hold that counted, 1,592 of them showed the hit early): the snapshots 120 ms
+     later from just before the swing, 155 (79 of 84 in the far band at 20 Hz, 250 ms at
+     most; 18 of 42 in each nearer band, 200 ms; 40 of 252 in the far band at 64 Hz,
+     167 ms); every snapshot 120 ms late, 36 (the far band at 64 Hz, 133 ms); every
+     snapshot of the wind-up lost, 153 (96 of 252 far and 33 of 84 half at 64 Hz, 200
+     and 167 ms; 22 of 84 far at 20 Hz, 233 ms; one case in each nearer band there); nine
+     lost from the swing's on, 5 (the far band at 64 Hz, 133 ms). Where it begins, by
+     probes run in the same harness and not kept (546 cases each): lost in a row from
+     the swing's on, none wrong up to six, 2 at seven, 6 at eight, 10 at twelve (the far
+     band at 64 Hz alone); lost in a row just before the swing, 3 at two and 24 at three
+     (a town's alone), 71 at five (47 of them a far body's at 64 Hz), 94 at seven; the
+     snapshots later from just before the swing, none at 60 ms, 3 at 80 ms, 82 at
+     100 ms; every snapshot late for good, none to 100 ms; none with each snapshot up to
+     60 ms late, with one in three lost, or with five lost round the swing.
+  4. For the architect, not built: the stamp. All but the last of those have one root:
+     the stamp is the newest snapshot's tick as the word comes, and it is early by as
+     much as the snapshots are behind the stream at that moment. A stamp that is the
+     zone's tick as the client reckons it then (the newest snapshot's tick and the
+     whole ticks since it came: the same number in a wire without loss) was tried in
+     the test alone, with twelve harder weathers (6,552 cases): 525 early with today's
+     stamp, 44 with that one (left: nine and thirteen snapshots lost in a row round the
+     swing, 8 cases; every snapshot 120 ms late for good, 36). It changes rule 5's first
+     sentence and the tick the hit's sound is spaced by (`Struck`), which the sound's
+     package is working in.
+- 2026-12-25. The strike test draws as the frame does (RAF1; the first review's N9). Since
+  the frame takes its render tick through `Shown` (the first owner's change, merged
+  2026-12-24) the strike test did not: it drew with the stepped tick, and 8 said "as
+  `online_frame` draws it". Its three frame loops (another body, the own hand's hit, the
+  own bolt) now take the tick through `Shown` and hand it on as `App::seen` does, as the
+  weather cases did from the start. Every case as before: none wrong, and the own hand's
+  and the own bolt's measured times (above) to the tenth of a millisecond. The own cases
+  are given their first snapshot before their clock starts, and a shown tick begun there
+  is half a second catching up, as after a join (within it the own bolt's word came 28
+  to 67 ms before its drawn end, not 67 to 100): theirs begins with the first snapshot
+  that comes in the flow. Rejected: changing the sentence and leaving the test on a tick
+  no frame is drawn at.
+- 2026-12-25. RA2's W1 again, on the first review's F4 (a word waits for its striker's
+  coming strike): the weather harness now takes the holds of `App::told` with the words'
+  other forms (`the_strike_holds_in_bad_weather`). In its eight weathers (4,368 cases) every
+  hit shown while its striker's blow is drawn holds the body struck, which the test holds;
+  42 hits are shown with nobody held, every one of a blow no frame drew (the far band's
+  dagger, its swing's and its recovery's samples lost). In the four worse weathers (2,184
+  cases, counted, not held to it) 643 are shown with nobody held: 294 of a blow never drawn,
+  and 349 shown before the striker's drawn strike, where F4's rule gives way (rule 5).
+  What is left: a hold for the body struck by a blow its striker was never drawn in, and the
+  early ones; the reviewer's cure for both is the striker's wind-up read as its blow for
+  the body struck alone (`blow_of`), not built.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
@@ -597,4 +1100,5 @@ that is not marked "by design, because".
      sound);
   4. one's own melee hit shown at the drawn strike by the client's own test, or on the
      zone's word a round trip later;
-  5. the camera impulse on or off by default.
+  5. (the camera impulse on or off by default: on, the architect for the owner, 2026-12-24;
+     the box turns it off, above).

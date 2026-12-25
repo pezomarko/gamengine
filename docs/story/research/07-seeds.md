@@ -1,5 +1,7 @@
 # 07. Story seeds
 
+> **Note (2026-12-25).** The seeds and "game use" turns on Zvonimir here were written before the owner's decision of 2026-12-24 that Zvonimir is the story's traitor and enemy, "because he introduced hungary to craoatia". Examples are seeds 54-56 and 62, the summary's point 4, and delights 4. Several read him as the wronged good king of the legend. **`docs/STORY.md` section 2 governs.** The anchors and their tags stand. For what the traitor reading can say truthfully and must mark as its own, see 09-zvonimir.md, section 7.
+
 > **Summary.**
 > 1. Ninety-seven hooks, each a real anchor (with its tag from 01-03) and a fantasy turn (a quest line, boss, relic, zone or NPC of another race). The archetype group from 04 is in brackets.
 > 2. They are spread over six ages: the coming, the Carolingian age, the kings, the 11th century, the present (1089-1097), and the old layers and folklore.
@@ -127,9 +129,9 @@
 ---
 ## Ten things a Croatian player would be delighted to recognise
 
-1. **The Baška tablet** (Bašćanska ploča): its Glagolitic lettering, "Zvьnimirь kralь hrьvatьskъ", and its curse on whoever denies the gift. Every Croatian schoolchild has seen it.
+1. **The Baška tablet** (Bašćanska ploča): its Glagolitic lettering, "zъvъnimirъ kralъ hrъvatъskъï" (transliteration corrected 2026-12-25; see 08, section 3), and its curse on whoever denies the gift. Every Croatian schoolchild has seen it.
 2. **Grgur Ninski's toe**, rubbed bright for luck on the giant bronze in Split.
-3. **Queen Jelena's epitaph** at Solin ("mother of the realm, of orphans and widows").
+3. **Queen Jelena's epitaph** at Solin ("mother of orphans and guardian of widows"; corrected 2026-12-25, see 08, section 4).
 4. **Šuplja crkva** and **Zvonimir's curse**: "never a lord of your own tongue". Known to all, and argued over.
 5. **The Glagolitic letters** (Az, Buki, Vidi, Glagolje...) and the **glagoljaši** of Krk.
 6. **Pleter**, the three-strand interlace on the coat of arms, coins and police badges.

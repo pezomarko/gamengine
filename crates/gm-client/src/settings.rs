@@ -37,6 +37,8 @@ pub struct Settings {
     /// The music's own volume, 0 to 100 (MUSIC.md 10.2), and the "no music" box.
     pub music: u8,
     pub no_music: bool,
+    /// The camera's jolt for heavy blows given and taken (FEEL.md 3.6): on, unless turned off.
+    pub jolt: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -113,6 +115,7 @@ impl Default for Settings {
             mute: false,
             music: DEFAULT_MUSIC,
             no_music: false,
+            jolt: true,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -205,6 +208,7 @@ impl Settings {
                 "mute" => s.mute = flag()?,
                 "music" => s.music = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "no_music" => s.no_music = flag()?,
+                "jolt" => s.jolt = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -226,7 +230,7 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             music = {}\nno_music = {}\nignored = {}\ntaught = {}\n",
+             music = {}\nno_music = {}\njolt = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -240,6 +244,7 @@ impl Settings {
             self.mute,
             self.music,
             self.no_music,
+            self.jolt,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -387,6 +392,7 @@ mod tests {
             mute: true,
             music: 40,
             no_music: true,
+            jolt: false,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -397,6 +403,38 @@ mod tests {
         };
         assert_eq!(Settings::parse(&s.to_text()).unwrap(), s);
         assert_eq!(Settings::parse("").unwrap(), Settings::default());
+    }
+
+    /// FEEL.md 3.6, CLIENT.md 8: the camera's jolt is on to begin with and kept when it is
+    /// turned off, natively in the file and in a browser's store, which holds this same text
+    /// (`place::save`: `localStorage`, `gamengine.settings`); a file of before it reads as on.
+    #[test]
+    fn the_camera_s_jolt_is_on_and_kept_off_when_turned_off() {
+        assert!(Settings::default().jolt);
+        assert!(
+            Settings::parse("volume = 40\n").unwrap().jolt,
+            "a file of before it"
+        );
+        let off = Settings {
+            jolt: false,
+            ..Settings::default()
+        };
+        let stored = off.to_text();
+        assert!(stored.contains("jolt = false\n"), "{stored}");
+        assert_eq!(
+            Settings::parse(&stored).unwrap(),
+            off,
+            "the browser's store"
+        );
+        assert!(Settings::parse("jolt = sometimes").is_err());
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let dir = std::env::temp_dir().join(format!("gm-jolt-{}", std::process::id()));
+            let path = dir.join("settings.toml");
+            off.save(&path);
+            assert!(!Settings::load(&path).jolt, "the file");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

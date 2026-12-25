@@ -111,6 +111,7 @@ fn the_callback_allocates_nothing_with_the_music_playing_and_its_block_is_measur
             left: 0.3,
             right: 0.3,
             pitch: 1.0,
+            id: 0,
         };
         q.send(cue);
         if b == 8_613 {

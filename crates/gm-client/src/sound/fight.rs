@@ -217,14 +217,81 @@ fn tracks() -> BTreeMap<u32, Track> {
 /// knows (the bundle's, for the test pack and its kit, as `App::on_content` and `App::hear`
 /// give them).
 pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
-    let dir = std::env::temp_dir().join(format!("gm-fight-{}", std::process::id()));
+    fight_with(sets, false)
+}
+
+/// The ids of what a Sorceress beside the fight is and makes (`her_tracks`): she, the body
+/// her Flame Burst catches, her Firebolt, her cone's area.
+const HERS: [u32; 4] = [7, 8, 47, 57];
+
+/// A Sorceress beside the fight whose rows name sets of their own (review RA3, the
+/// architect's answer 6): a Firebolt into the fight's struck body, a Flame Burst catching a
+/// body of hers, far from the fight's bodies.
+fn her_tracks(t: &mut BTreeMap<u32, Track>) {
+    let (firebolt, flame) = (id("firebolt"), id("flame_burst"));
+    let mut put = |tick: u32, e: EntityState| {
+        let track = t.entry(e.id).or_insert_with(|| Track {
+            samples: VecDeque::new(),
+            seen: tick,
+            removed_at: None,
+        });
+        track.samples.push_back((tick, e));
+        track.seen = tick;
+    };
+    let her = Vec3::new(-300.0, 500.0, 24.0);
+    for k in 0..=420u32 {
+        let (stance, acting) = match k {
+            30..=42 => (anim::CAST, firebolt),
+            260..=272 => (anim::CAST, flame),
+            _ => (anim::IDLE, 0),
+        };
+        put(k, body(7, her, stance, acting, true));
+        put(
+            k,
+            body(8, Vec3::new(-300.0, 700.0, 24.0), anim::IDLE, 0, true),
+        );
+    }
+    // Her Firebolt to the fight's struck body, gone beside it.
+    let to = Vec3::new(500.0, 0.0, 40.0);
+    let from = her + Vec3::Z * 16.0;
+    let dir = (to - from).normalize();
+    for k in 43..=60u32 {
+        let flown = 30.0 + (k - 43) as f32 * 52.0;
+        put(
+            k,
+            bolt(
+                47,
+                7,
+                0,
+                from + dir * flown.min((to - from).length() - 20.0),
+                dir,
+            ),
+        );
+    }
+    put(273, area(57, 7, 0, Vec3::new(-300.0, 680.0, 0.0), true));
+    t.get_mut(&47).expect("her bolt").removed_at = Some(61);
+    t.get_mut(&57).expect("her area").removed_at = Some(300);
+}
+
+/// The fight heard, with `beside`: and a Sorceress beside it (`her_tracks`), with the zone's
+/// words of her: her Firebolt's hit and her Burn's pulses on the fight's struck body (her sets
+/// play nothing for them), one of them two ticks before the sword's hit on it there (review
+/// RA3, M1), and her cone's catch.
+fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) {
+    // (A folder of each run's own: the tests run at once in one process.)
+    static RUNS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("gm-fight-{}-{run}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (wav, trace) = (dir.join("fight.wav"), dir.join("fight.tsv"));
     let mut sound = Sound::new(70, true, Some(wav.clone()));
     sound.trace_into(&trace).unwrap();
     sound.set_rate(1.0 / HZ);
     sets(&mut sound);
-    let tracks = tracks();
+    let mut tracks = tracks();
+    if beside {
+        her_tracks(&mut tracks);
+    }
     let wall = |from: Vec3, to: Vec3| from.x < 900.0 && to.x >= 900.0;
     let listener = Listener {
         pos: Vec3::new(0.0, 0.0, 46.0),
@@ -244,9 +311,9 @@ pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
     for frame in 0..FRAMES {
         let now = frame as f32 * frame_dt;
         sound.frame_begins(frame, now as f64);
-        // The predicted tick of the own body, and the render tick of the others.
+        // The predicted tick of the own body, and the whole render tick of the others.
         let tick = (now * HZ) as u32 + 10;
-        let t = now * HZ - DELAY;
+        let t = (now * HZ - DELAY).floor() as u32;
         match frame {
             5 => sound.play(Cue::Click),
             6 => sound.play(Cue::Blip),
@@ -277,6 +344,27 @@ pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
             430 => sound.struck(Struck::Own { tick: 330 }),
             440 => sound.struck(Struck::Parried),
             _ => {}
+        }
+        // Her words, as the zone tells them, shown when they are due.
+        if beside {
+            let on_four = |tick: u32| Struck::Body {
+                id: 4,
+                by: 7,
+                at: Vec3::new(500.0, 0.0, 32.0),
+                tick,
+            };
+            match frame {
+                70 => sound.struck(on_four(59)),
+                262 => sound.struck(Struck::Body {
+                    id: 8,
+                    by: 7,
+                    at: Vec3::new(-300.0, 700.0, 32.0),
+                    tick: 272,
+                }),
+                398 => sound.struck(on_four(298)),
+                460 => sound.struck(on_four(362)),
+                _ => {}
+            }
         }
         // `App::hear`.
         sound.feed(&tracks, t, &wall);
@@ -359,11 +447,83 @@ fn keep(wav: &[u8], trace: &str) {
     }
 }
 
-/// The sets a client with the committed bundle knows, for the test pack and its kit.
+/// The sets a client with the committed bundle knows, for the test pack and its kit, with
+/// no row naming a set of its own: every ability by the verbs' sets (since AP6a the first
+/// kit's rows name theirs; the fight is the proof that a row without one sounds as before).
 fn shipped(sound: &mut Sound) {
     let pack = test_content::pack(TickRate::COMBAT);
-    sound.scene.book = super::sets::Book::shipped(Some(&pack));
+    let unnamed = super::sets::Book::unnamed();
+    sound.scene.book = super::sets::Book::new(Some(&unnamed), Some(&pack));
     sound.kit(&test_content::phase2_sheet(TickRate::COMBAT).kit);
+}
+
+/// Review RA3, the architect's answer 6: every row without a set sounds as before beside rows
+/// with sets. The fight heard by the verbs' sets alone (every row stripped, as its pin is
+/// heard) against the same fight with the bundle's sets, a Sorceress beside it (her rows name
+/// theirs; every other row stripped) whose words fall on the fight's struck body, one two ticks
+/// before the sword's hit on it, and whose cone catches a body: the voices of the fight's rows
+/// without a set start on the same frames, by the same rules, as the same patches at the same
+/// gains. (Not their pitch: a spread cue's step is by how many cues started before it.) The
+/// fight's caster acts her rows (her Firebolt, her Fireball, her Parry) and is left out.
+#[test]
+fn every_row_without_a_set_sounds_as_before_beside_rows_with_sets() {
+    let her_rows = [
+        "firebolt",
+        "flame_burst",
+        "parry",
+        "haste",
+        "fireball",
+        "seal_of_silence",
+        "fire_blow",
+        "staff",
+        "kick",
+    ];
+    let with_hers = |sound: &mut Sound| {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut m = super::sets::Book::unnamed();
+        for a in &mut m.abilities {
+            if her_rows.contains(&a.key.as_str()) {
+                a.sound = Some(a.key.clone());
+            }
+        }
+        sound.scene.book = super::sets::Book::new(Some(&m), Some(&pack));
+        sound.kit(&test_content::phase2_sheet(TickRate::COMBAT).kit);
+    };
+    let (_, base) = fight(shipped);
+    let (_, beside) = fight_with(with_hers, true);
+    // The fight's caster and her things (bolts 40, 41; areas 50, 51), and the Sorceress's.
+    let left_out = [3, 40, 41, 50, 51]
+        .iter()
+        .chain(&HERS)
+        .copied()
+        .collect::<Vec<u32>>();
+    let theirs = |trace: &str| -> Vec<(String, String, String, String, String)> {
+        trace
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').map(str::to_string).collect::<Vec<_>>())
+            .filter(|f| f[4] != "stop" && !left_out.iter().any(|id| f[10] == id.to_string()))
+            .map(|f| {
+                (
+                    f[0].clone(),
+                    f[4].clone(),
+                    f[5].clone(),
+                    f[7].clone(),
+                    f[8].clone(),
+                )
+            })
+            .collect()
+    };
+    let (a, b) = (theirs(&base), theirs(&beside));
+    assert!(a.len() > 20, "{} voices of rows without a set", a.len());
+    assert_eq!(
+        a, b,
+        "the fight's rows without a set, alone and beside hers"
+    );
+    assert!(
+        beside.lines().any(|l| l.contains("fire_release")),
+        "her rows were heard"
+    );
 }
 
 /// FEEL.md 9 (AP5): the fight sounds as it did on 72e8c9b1, before the sound sets, to the

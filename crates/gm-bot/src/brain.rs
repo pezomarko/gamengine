@@ -51,6 +51,20 @@ pub enum Behaviour {
     Dash,
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
+    /// On land (docs/WORLD.md 5): along the land's way that passes nearest to where it
+    /// arrived, at the full run (`walk::Walker` steers instead of this brain).
+    Walk,
+    /// Two who must not pass (START.md 5: a step is not cleared for somebody who does
+    /// nothing): the raid brain on that first fight again, sending the squad in, walking into
+    /// it and standing there, or standing there and drinking its kits. They leave when the
+    /// zone has judged them.
+    Stands,
+    Sips,
+    /// The newcomer who tries things out at the rack (START.md 3.1, "test, then commit"):
+    /// between the rack's weapon and the end of the practice it changes a point, its element
+    /// and its style (`tester::Tester`), and goes on as `Journey` does. One that has passed
+    /// the Yard asks for the changes where it stands, and leaves.
+    Test,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -75,6 +89,10 @@ impl Behaviour {
             "journey" => Behaviour::Journey,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
+            "walk" => Behaviour::Walk,
+            "stands" => Behaviour::Stands,
+            "sips" => Behaviour::Sips,
+            "test" => Behaviour::Test,
             _ => return None,
         })
     }
@@ -380,7 +398,11 @@ impl Brain {
             | Behaviour::Yard
             | Behaviour::Journey
             | Behaviour::Dash
-            | Behaviour::First => {}
+            | Behaviour::First
+            | Behaviour::Walk
+            | Behaviour::Stands
+            | Behaviour::Sips
+            | Behaviour::Test => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);

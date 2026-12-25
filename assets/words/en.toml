@@ -2814,6 +2814,7 @@ text_size = "Text size"
 text_auto = "Fits the window"
 invert = "Invert mouse up and down"
 invert_look = "Invert look up and down"   # the same, under a finger
+jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"

@@ -199,6 +199,14 @@ picture. So:
   than 224 u apart (the dungeon's openings are 160 and 192).
 - One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
   the way. A commander who looks round does not make his squad run round him.
+- **At rest nobody shuts a narrow way** (2026-12-24, the evening). A commander who sits in an
+  alcove, as at the Antechamber's shrine, leaves his squad no place by him, and each of them
+  stayed where it was: in the way in, 96 u wide, so that no other player came to the shrine. With
+  no place left, a follower that would stand in a way under 132 u, or before its mouth, goes to
+  the nearest spot it can walk to that shuts none (240 u at most), and rests there until he
+  moves. The dungeon's other openings are 160 and 192 wide and are as they were. Rejected:
+  walking through other people's companions, as one does through one's own: a squad is a body in
+  the world to everybody else.
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
@@ -319,6 +327,18 @@ loot is a toast, a trial passed a banner, and an encounter's state is not said).
   bodies are not in the grid: a body within 76 u on the way is walked round (section 4).
   (Before that rule a commander kneeling in the inside lane of a corridor's corner held
   its own tank there for a whole fight.)
+- **Its limits, and nothing stops without a word (2026-12-24, package WN1).** A flood makes
+  at most 400,000 nodes (about 632 m square of floor; `gm_nav::MAX_NODES`) and a search
+  expands at most 200,000 (`MAX_EXPANSIONS`). Until this package both stopped silently: a
+  cut flood left the floor beyond it without nodes, and a search that gave up answered as
+  if there were no way. Now a cut flood says so (`NavGrid::cut`), and a search says which of
+  the three it found (`NavGrid::search`: a way, no way, or gave up; `reaches` is `None` when
+  a search had to tell and gave up). `map check` faults a cut flood, and names a mark
+  whose search gave up apart from one nobody can walk to. Nothing else changes: every map's
+  grid, ways and minds are what they were, and the seven built maps check as before, line
+  for line (the largest grid is the arena's 4,586 nodes, and no map has more than 2,048
+  components, so no search runs where the table answers). Land is beyond both limits and
+  has a grid in tiles of its own (docs/WORLD.md 7).
 
 ## 8. Creatures
 
@@ -1088,6 +1108,17 @@ all green:
    its avatar ends that hire without a refund. `scripts/check-dungeon.sh --online` does the
    same with the real binaries and no help from a test: a first clear with recruits pays
    for the three hires of the second.
+   **A raid that loses a try** (2026-12-25; the nightly lane had one that felled the Warden in
+   the last seconds of its 690, three lost tries behind it, and was called unfinished). Offline,
+   1,600 raids of seven leaders (the blade, who orders; six starters, who give none), fifteen
+   minutes each: 170 lose a try at the Warden, of 400 each the Soldier 92, the blade 46, the
+   Huntress 38, the Elder 12. The leader went back in at once, hurt and with whoever had risen
+   first, and lost the second try in 70 of 170; since then he sits out of sight till the whole
+   squad stands by him and is well, a minute at most, as a person would: 49 of 169, and raids
+   not done in the time 11 for 19. The first try is the same to the bit. The raids over real time
+   have 1200 s (`companions.rs`, `dungeon.rs`), a visit in the journey gate 900. Tried and left
+   out: leaving the fight at three fifths of his health and coming back whole, which helps the
+   Soldier (72 for 92) and the blade (27 for 46) and costs the Veteran (19 for 9 of 200).
 4. *Seen*: the windowed client on a virtual display with a software adapter, driven by
    real key and mouse events: Tab into the tactical viewport, a companion selected with a
    key and sent to a point with a right click, the squad sent into the dark of the gate

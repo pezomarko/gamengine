@@ -11,7 +11,8 @@ dossier (`research/03-myth-and-folk.md`, `research/04-archetypes.md`) has checke
 Croatian words are given with their marks; the words table gets the plain-letter form
 (Škrat is Skrat there). The folklore names come from collections of the last two centuries and
 are used as the land's own fantasy, not as what anyone in 1097 is recorded to have believed
-(`research/03-myth-and-folk.md` gives each one's date).
+(`research/03-myth-and-folk.md` gives each one's date). Brought in step with the content
+(`content/INDEX.md` 5) on 2026-12-25: each change is a dated line or a Rejected entry.
 
 **Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
 every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
@@ -46,7 +47,8 @@ those alive now come from the few left.
    model games with its letters changed (Josip, 2026-12-24: "Ragnaros can be Rangaros"),
    where its bearer stays this world's own in story, look and lines. Never the original
    spelling, never a quote, a look or a place of theirs. This chapter gives no echo names:
-   they are the content's to choose (`docs/story/content/`).
+   they are the content's to choose (`docs/story/content/`). It chose twenty-four
+   (2026-12-25: `content/INDEX.md` 10).
 
 ## 2. The Crown's people (friendly)
 
@@ -113,10 +115,10 @@ altogether: a land with no oath has no dead and no living, only what its masters
 | I | skeleton; the drowned | *kostur* |
 | II | walking dead | a *nemirnik*, one of the restless |
 | III | barrow-dead | the old kings of the hill-forts, older than the empire |
-| IV | vampire, werewolf | the *vukodlak*, who is both, as the word always meant |
+| IV | vampire; werewolf | a *kudlak*, who knocks at night and is staked at his grave; a *vukodlak*, a wolf whose wounds close in the dark |
 | V | wraith; dread rider | a *mora* that sits on sleepers; a dead horseman of Zvonimir's guard |
-| VI | lich | a master of the Black School, his name scraped out of the book of the living |
-| VII | bone dragon; the Dead Host | a dragon's bones made to fly; the Traitor King's dead retinue, which musters on the field at night |
+| VI | lich | a Kept, a *zadržani*: the pupil the Black School kept as its fee, his name scraped out of the book of the living |
+| VII | bone dragon; the Dead Host | a dragon's skull flying on a Giant's hand; the Traitor King's dead retinue, which musters on the field at night |
 
 ## 6. The Pit
 
@@ -147,8 +149,8 @@ most lands.
 | I | dragon-spawn | the blind white cave-newt: every shepherd knows it is a dragon's young |
 | II | drake | *zmajče* |
 | III | basilisk | *bazilisk*: hatched by a cock, kills with a look |
-| IV | wyvern | *pozoj* |
-| V | hydra | *aždaja*: many heads |
+| IV | wyvern | *šarkanj* |
+| V | hydra | *troglav*: three heads |
 | VI | dragon | *zmaj* |
 | VII | great dragon | six, one for each element: **Žeravac**\* (fire), **Studen**\* (frost), **Trnovita**\* (thorn), **Grmalj**\* (thunder), **Kamenjar**\* (stone), **Vihor**\* (wind) |
 
@@ -167,7 +169,7 @@ spelled as the world's worst word is, FLOOD.md 2, and no chapter writes it.)
 | I | sprite; wolf | a *vilinčić*; the wolves of the Wolf Shepherd |
 | II | satyr | a *silvan*, of the horned god the old empire prayed to here |
 | III | elf | a *vilenjak*: archer, tracker |
-| IV | centaur | *kentaur* |
+| IV | centaur | *kitovras* |
 | V | unicorn; winged horse; tree-warden | *jednorog*; *krilati konj*; a walking oak |
 | VI | fairy lady | a *vila* |
 | VII | the fairy queen; the Old Oak | **the Vila of the Brow**\*; Perun's own tree, which walks when it must |
@@ -182,8 +184,8 @@ Mostly traders and quest-givers; their own outcasts, and what they dug into, are
 
 | Rank | Archetype | Here |
 |---|---|---|
-| I | kobold | a mine sprite that knocks before a fall |
-| II | gnome | a *malik*: red cap, clever hands |
+| I | kobold | a *malić*: a mine sprite that knocks before a fall |
+| II | gnome | a *macić*: red cap, clever hands |
 | III | dwarf | *patuljak*: miner, mason, shot with a thunder-pipe |
 | IV | dwarf smith | a rune-cutter of the forge |
 | V | gargoyle | a carved guard that wakes |
@@ -202,11 +204,11 @@ back. **Where:** Mirine; the Unsworn Shore; a tower.
 
 | Rank | Archetype | Here |
 |---|---|---|
-| I | gremlin | a tower's vermin, good with locks |
+| I | gremlin | a *čovječuljak*: a bottle-born servant no higher than a knee |
 | II | apprentice | a *dijak*, a wandering scholar |
 | III | automaton | a bronze soldier of the eastern court |
 | IV | wizard | a *grabancijaš*: storm-driver, wyvern rider |
-| V | genie; efreet | bound in brass by a Saracen master |
+| V | genie; efreet | a genie bound in brass by a Saracen master; an *ifrit*, bound by a contract and not by a vessel |
 | VI | naga | a serpent-bodied guardian of an eastern treasury |
 | VII | titan | a bronze colossus of the old empire, still on its feet in Mirine |
 
@@ -220,7 +222,7 @@ the Ponor is their gate.
 |---|---|---|
 | I | cave-folk | *špiljar*: blind, many |
 | II | harpy | a cliff hag with wings |
-| III | evil eye | *urok*: the look that harms, grown a body |
+| III | evil eye | *urok*: the look that harms, made a thing: one great eye in a cage, carried by a blind elder |
 | IV | medusa | a snake-haired daughter of the old serpent-kings of this coast |
 | V | minotaur | *bikoglav* |
 | VI | manticore; dark elf lord | a lord of the vilas' people who went under |
@@ -238,7 +240,7 @@ cattle, captives, iron. **Where:** the Saltmarsh.
 | III | lizard-folk | a *gušter* with a bow |
 | IV | pack-lord | a psoglav chief |
 | V | marsh wyvern | |
-| VI | marsh hydra | the *aždaja* of the lagoon |
+| VI | marsh hydra | the *sedmoglava* of the lagoon: seven heads |
 | VII | the Bukavac | six legs, crooked horns, a voice like a storm: it comes out of the water at night |
 
 ## 13. The Elements
@@ -250,7 +252,7 @@ lightning-struck oak. They serve nobody in the Trunk. **Where:** anywhere, brief
 |---|---|---|
 | I | sprite | a spark, a drop, a gust |
 | II–V | elemental | six kinds: ember, rime, thorn, storm, stone, wind |
-| VI | firebird | the *žar-ptica*: it burns and comes back |
+| VI | firebird | the *ognjena ptica*: it burns and comes back |
 | VII | an element's prince | whatever answers when a great stone is broken |
 
 ## 14. The Tide
@@ -301,6 +303,20 @@ living thing this chapter calls a giant, a cyclops or a titan is of the short ki
 thing made in a Giant's image. Their bone, their buried houses and what crawls in them are
 for the lands and the bosses to use.
 
+Since 2026-12-25 the content keeps what crawls in them as a host of its own, **the Buried**
+(`content/BESTIARY.md` 16): not the Giants, who are places, but what the mud kept and what
+has lived in their bone since. **Want:** up and out, or to go on with a task ten thousand
+years old. **Where:** wherever the red earth is opened deep.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | giant louse | a *koštana uš*, the size of a dog: it lived on a Giant |
+| II | mud-man; giant wasp | a *blatnjak*, the cast of a man the mud filled; an *osa* from a nest hung in the ribs |
+| III | clay guard; bone-borer | a *glinenjak* at one door of a buried house; a *grizlica*, a grub as long as a boat |
+| IV | great worm | the *moždinski crv*, in the marrow of a rib |
+| V | keeper | **the Sealed Steward**: a servant of fired clay, still laying a table under Pomer |
+| VI | an event | **the Ninety-nine**: the men of red mud in the Sump, all of them climbing |
+
 ## 17. Rejected
 
 - **The Faithless as the men who killed a good king.** The director's first reading, and
@@ -324,3 +340,17 @@ for the lands and the bosses to use.
   people and never monsters. The guilt is his and his men's.
 - **Levels on creatures.** Ranks say what a fight asks for, and a rank I pack kills a
   careless veteran.
+- **The vukodlak as vampire and werewolf at once.** It is what the word meant, and section
+  5 had it so. The content split them on 2026-12-25, because two answers play better than
+  one: the *kudlak* knocks and is staked at his grave; the *vukodlak* is a wolf whose
+  wounds close in the dark, and the Seal is one (`content/INDEX.md` 5).
+- **Pozoj, aždaja, žar-ptica, kentaur and malik** as the land's words for the wyvern, the
+  hydra, the firebird, the centaur and the gnome. Changed on 2026-12-25 to the content's:
+  *šarkanj*; *troglav* and *sedmoglava*; *ognjena ptica*; *kitovras*; *macić*, with *malić*
+  for the kobold. *Aždaja* came with the Ottomans and *žar-ptica* is East Slavic. *Pozoj*
+  is kept for one dragon, Kamenjar.
+- **Five borrowed bodies as these tables first had them:** the lich as a master of the
+  School, the bone dragon as a dragon's bones, the gremlin as a tower's vermin, the efreet
+  in brass, the evil eye with a body of its own. Changed on 2026-12-25 to the content's
+  (`content/INDEX.md` 5, points 3 and 4). The bone dragon is a Giant's hand, so that the
+  one apex that turns on a Giant is the School's work and not a Giant.

@@ -720,7 +720,7 @@ fn by_the_altar(world: &ZoneWorld) -> (glam::Vec3, glam::Vec3) {
             let (sin, cos) = (i as f32 * 45.0).to_radians().sin_cos();
             altar + glam::Vec3::new(cos * 72.0, sin * 72.0, 40.0)
         })
-        .find(|at| world.bsp.point_contents(Hull::Player, *at) == Contents::Empty)
+        .find(|at| world.bsp().point_contents(Hull::Player, *at) == Contents::Empty)
         .expect("room to stand by the altar");
     let far = world
         .spawns

@@ -12,6 +12,36 @@ impl App {
             r.fps_avg, r.ms_avg, r.ms_p99, r.ms_max
         );
         self.report_models(&mut line);
+        // Where the local walk's body is (a walk by script is judged by its place).
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.online.is_none() {
+            let (at, v) = (self.sim.curr.origin, self.sim.curr.velocity);
+            line.push_str(&format!(
+                " at={:.1},{:.1},{:.1} speed={:.0} on_ground={}",
+                at.x,
+                at.y,
+                at.z,
+                v.truncate().length(),
+                self.sim.curr.on_ground as u8
+            ));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = self.active.as_ref().and_then(|a| a.renderer.land.as_ref()) {
+            let s = &land.seen;
+            line.push_str(&format!(
+                " land_tiles={} land_steps={}/{}/{}/{} land_solid_meshes={} land_pieces={} land_trees={}+{} land_triangles={}",
+                s.tiles,
+                s.by_step[0],
+                s.by_step[1],
+                s.by_step[2],
+                s.by_step[3],
+                s.solid_meshes,
+                s.pieces,
+                s.trees[0],
+                s.trees[1],
+                s.triangles
+            ));
+        }
         self.report_zone(&mut line);
         self.report_ui(&mut line);
         // The HUD's own cost on the CPU: reading its facts and laying it out, a frame
