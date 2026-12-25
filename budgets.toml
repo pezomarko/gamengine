@@ -41,7 +41,7 @@ max_lightmap_bytes = 16777216
 # Raised a second time on 2026-12-25 by Josip's architect under his delegation, for the open
 # world and the abilities' standard (his order of 2026-12-24; PLAN.md 2.6 has the measurements
 # and what was rejected): native 12 to 14 MiB, WebGL2 4 to 5 MiB and 1.25 to 1.5 MiB packed.
-max_binary_bytes = 14680064     # 14 MiB absolute, from 12 MiB on 2026-12-25 (measured 12,125,312 with the land drawn, and 265,576 more on three open pull requests: the land's gate, water and trees, the music's player, the effects' recipes); 12 MiB from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,149,376 with the land drawn (2026-12-24, on main f527c832; WORLD.md 8: 274,416 of it), 433,536 left
+max_binary_bytes = 14680064     # 14 MiB absolute, from 12 MiB on 2026-12-25; 12 MiB from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,204,192 with the land drawn and its piece, water and trees (2026-12-25, on main 4d3b4298; WORLD.md 8: 78,880 of it the piece, the water and the trees, over 12,125,312 with the land's ground and solids alone), and 186,696 more on two open pull requests (the music's player, the effects' recipes)
 max_regression_bytes = 1048576  # 1 MiB over ci/baselines/gm-client-size fails (moving the baseline: docs/BUILDING.md)
 max_rss_bytes = 209715200       # 200 MiB (Phase 1 acceptance); product ceiling is 500 MiB
 min_fps = 60                    # on the reference iGPU; only checked on a self-hosted runner
@@ -66,6 +66,10 @@ max_rss_bytes = 536870912   # 512 MiB with 200 players
 leaders = 16
 max_mind_us = 25            # mean microseconds per mind per tick; measured 3.9-6.5
 max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeon), 14 (arena)
+# On land (WORLD.md 7, package WN1, 2026-12-25, Ryzen 9 9950X, load 10): a map's whole flood is
+# not built; a tile of the grid (8,192 units, 65,536 cells) floods in 196-240 ms and holds 1.1-1.3
+# MB; the coarse graph of the pair's 301 tiles takes 66 s once; the designer's walk holds 5.0 MB
+# of tiles at most. No land line is proposed here: WORLD.md 13 asks for one.
 max_tick_p99_us = 4000      # 16 humans + 48 companions + 3 creatures; measured 1,830-2,360
 min_clear_s = 45            # the Warden, engaged to dead, for the reference squad
 max_clear_s = 300           # (also the trial's limit)

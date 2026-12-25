@@ -12,7 +12,7 @@ use gm_core::vocab::{EntityId, Status};
 use crate::companion::Order;
 use crate::fighter::{Engage, Fighter};
 use crate::kit::{KitPlan, Role, Use};
-use crate::nav::NavGrid;
+use crate::nav::Nav;
 use crate::sense::{Body, Senses};
 
 /// How long the stance is held for one round of orders, when in it the first order is sent,
@@ -99,7 +99,7 @@ enum Phase {
 
 /// The creature posts of a map as a raider's objectives: one per encounter (the middle of
 /// its posts), in the order a walk from `from` reaches them.
-pub fn objectives(nav: &NavGrid, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Vec3> {
+pub fn objectives(nav: &dyn Nav, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Vec3> {
     let mut groups: Vec<(&str, Vec3, f32)> = Vec::new();
     for (encounter, at) in posts {
         match groups.iter_mut().find(|g| g.0 == encounter) {
