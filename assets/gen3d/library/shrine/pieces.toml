@@ -33,6 +33,7 @@ key = "statue_knight"
 height = 2.4
 motif = "a warm pale sandstone statue of a knight in full armour standing straight with both hands on the pommel of a big sword pointing down before him, a closed cloak behind him, on a square stone foot."
 seed = 2
+back = "#cbb27e"
 
 [[piece]]
 key = "statue_elf"
@@ -50,11 +51,13 @@ grade = "holds"
 key = "statue_stag"
 height = 2.2
 motif = "a pale stone statue of a standing stag with thick short antlers and its legs in thick carved grass, on a flat stone foot with moss."
+grade = "holds"
 
 [[piece]]
 key = "statue_lion"
 height = 1.4
 motif = "a grey stone statue of a sitting lion with a thick mane, on a square stone foot."
+grade = "holds"
 
 [[piece]]
 key = "statue_gargoyle"

@@ -47,6 +47,7 @@ grade = "holds"
 key = "padlock"
 height = 0.18
 motif = "a big chunky iron padlock: a square body with a brass keyhole plate and rivets, a thick closed shackle."
+back = "#3c3d42"
 
 [[piece]]
 key = "pickaxe"
@@ -55,6 +56,7 @@ kind = "prop"
 grip = 0.25
 pose = "standing upright, its head at the top, seen flat from the side"
 motif = "a miner's pickaxe: a thick curved steel head with a point at each end, a thick straight wooden haft."
+grade = "holds"
 
 [[piece]]
 key = "shovel"

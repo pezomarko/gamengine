@@ -54,11 +54,13 @@ note = "the apples are faceted close to"
 key = "crate_plain"
 height = 0.70
 motif = "a closed cubic wooden shipping crate: pale rough planks, thick frame boards along every edge and one diagonal brace on each side, big nail heads."
+grade = "holds"
 
 [[piece]]
 key = "crate_iron"
 of = "crate_plain"
 change = "dark stained planks, the frame boards replaced by black iron straps with studs"
+grade = "holds"
 
 [[piece]]
 key = "crate_broken"

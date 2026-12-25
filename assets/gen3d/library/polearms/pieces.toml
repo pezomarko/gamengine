@@ -48,17 +48,17 @@ grade = "holds"
 [[piece]]
 key = "trident"
 height = 1.9
-motif = "a sea king's trident: three thick barbed prongs of golden bronze green at the edges, a blue pearl at their root, a thick sea-green shaft with golden rings."
+motif = "a sea king's trident: three very thick stubby barbed prongs of golden bronze as wide as a hand, a big blue pearl at their root, a sea-green shaft as thick as an arm with golden rings."
 
 [[piece]]
 key = "scythe_reaper"
 height = 1.8
-motif = "a reaper's scythe: a huge thick curved black steel blade with a bright edge reaching out to one side at the top, a thick crooked dark wooden shaft wrapped with grey cloth."
+motif = "a reaper's scythe shaped like the number seven: one single huge thick black steel blade with a bright edge at the very top, curving out and down to the left side only, nothing on the right side, a thick dark wooden shaft wrapped with grey cloth."
 
 [[piece]]
 key = "pitchfork"
 height = 1.6
-motif = "a farmer's pitchfork: three thick curved iron tines on a thick straight pale wooden shaft."
+motif = "a farmer's hay fork: three very thick stubby dark iron tines, each as thick as a wrist, on a pale wooden shaft as thick as an arm."
 
 [[piece]]
 key = "glaive_elven"

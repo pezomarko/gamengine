@@ -49,11 +49,13 @@ grade = "holds"
 key = "shield_heater"
 height = 0.95
 motif = "a heater shield, flat at the top and pointed at the foot, painted in halves of white and dark green with a green oak tree, a thick iron rim with rivets."
+grade = "holds"
 
 [[piece]]
 key = "shield_tower"
 height = 1.3
 motif = "a tower shield: a tall broad curved rectangle of thick dark steel with a raised cross of brighter steel and big rivets along the rim."
+grade = "holds"
 
 [[piece]]
 key = "shield_tower_wood"

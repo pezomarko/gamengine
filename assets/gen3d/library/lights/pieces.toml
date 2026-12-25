@@ -33,6 +33,8 @@ key = "lantern_elven_post"
 shape_seed = 2
 height = 2.4
 motif = "an elven lamp post: a thick living twisted pale tree trunk that curls over at the top like a shepherd's crook, a big teardrop-shaped glowing pale green lantern hanging close under the curl, roots at its foot."
+grade = "holds"
+note = "two lanterns where its picture has one"
 
 [[piece]]
 key = "lantern_mushroom"
@@ -44,16 +46,19 @@ grade = "holds"
 key = "lantern_stone"
 height = 1.1
 motif = "a garden stone lantern of grey stone: a square foot, a thick post, a square light box with a warm yellow glow in its window, a wide curved roof with moss."
+grade = "holds"
 
 [[piece]]
 key = "lantern_skull"
 height = 0.45
 motif = "a dungeon lantern made of a big yellowed skull with glowing orange eyes and mouth, an iron cap with a thick ring handle on top."
+grade = "holds"
 
 [[piece]]
 key = "brazier_iron"
 height = 0.95
 motif = "an iron brazier: a wide black iron bowl on three thick curved legs, filled with a heap of glowing orange coals."
+grade = "holds"
 
 [[piece]]
 key = "brazier_stone"

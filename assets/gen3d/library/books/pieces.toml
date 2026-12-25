@@ -55,6 +55,8 @@ grade = "holds"
 key = "book_pile"
 height = 0.30
 motif = "a messy pile of six thick old books, some leaning, one open on top."
+grade = "weak"
+note = "the pages of the lower books run together"
 
 [[piece]]
 key = "scroll_rolled"

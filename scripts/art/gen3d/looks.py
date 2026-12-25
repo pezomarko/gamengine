@@ -309,6 +309,7 @@ article > img {{ display: block; width: 100%; height: auto; cursor: zoom-in; }}
 footer {{ display: flex; gap: 12px; padding: 6px 12px 10px; align-items: center; }}
 footer img {{ width: 64px; height: 64px; border-radius: 4px; }}
 footer p {{ margin: 0; font-size: 13px; color: var(--dim); }}
+footer s {{ opacity: .7; }}
 body.only-holds article:not(.holds), body.only-weak article:not(.weak), body.only-failed article:not(.failed) {{ display: none; }}
 dialog {{ border: 0; padding: 0; background: none; max-width: 100vw; overflow: auto; }}
 dialog img {{ display: block; width: max(96vw, 1164px); max-width: none; height: auto; }}
@@ -324,6 +325,7 @@ dialog::backdrop {{ background: rgba(0, 0, 0, .8); }}
 </style></head><body>
 <div class="top"><h1>Generated pieces for the game</h1>
 <p>{total} pieces: {told}. Every picture is the game's own renderer; none of this is in the game yet.</p>
+<p>{cost}</p>
 <p>In each row: the piece from its front and from behind at two metres (small things at one), then beside one of the kit's own pieces (a weapon: in a hand), then at ten metres. The small square is the painted picture it was made from. A click enlarges a row.</p></div>
 <nav>{menu}<button data-only="holds">Only what holds</button><button data-only="weak">Only weak</button><button data-only="failed">Only failed</button></nav>
 {parts}

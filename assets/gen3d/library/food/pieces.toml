@@ -45,11 +45,13 @@ grade = "holds"
 key = "meat_raw"
 height = 0.12
 motif = "a thick raw red steak with a white fat rim and a round white bone in it, lying on a wooden board."
+grade = "holds"
 
 [[piece]]
 key = "meat_drumstick"
 height = 0.24
 motif = "one big cartoon roast drumstick standing on its meat end: glazed golden brown meat, a thick white bone sticking up."
+grade = "holds"
 
 [[piece]]
 key = "sausages"

@@ -53,6 +53,7 @@ grade = "holds"
 key = "short_sword"
 height = 0.75
 motif = "a short leaf-shaped sword: a wide steel blade swelling towards the point, a small curved brass guard, a dark wooden grip with brass rings, a flat brass pommel."
+grade = "holds"
 
 [[piece]]
 key = "falchion"

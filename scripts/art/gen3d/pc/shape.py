@@ -134,15 +134,17 @@ class Field:
 
 
 @torch.no_grad()
-def solid(field, coarse, depth, reach=1.005, band=6.0):
+def solid(field, coarse, depth, level_=1.0, reach=1.005, band=6.0):
     """The field on a grid of 2^depth + 1 a side: whole at 2^coarse, then only round the
     surface at each finer grid. The field is a logit that runs out to ten and more away from
     the surface: a coarse point is asked again finer when it is within two of a change of
     sign, or when its own value says a surface is near (a blade thinner than a coarse cell
-    changes no sign)."""
+    changes no sign). The surface is where the field is `level_`: at nought a
+    thin wall is torn (a tent's canvas) and a haft has gaps, at one they are whole and nothing
+    else is thicker to the eye, at four a rim grows lumps."""
     n = 2 ** coarse + 1
     axis = torch.linspace(-reach, reach, n, device=GPU)
-    grid = field(torch.stack(torch.meshgrid(axis, axis, axis, indexing="ij"), -1).view(-1, 3)).view(n, n, n)
+    grid = field(torch.stack(torch.meshgrid(axis, axis, axis, indexing="ij"), -1).view(-1, 3)).view(n, n, n) - level_
     asked = [grid.numel()]
     for level in range(depth - coarse):
         inside = (grid > 0).float()[None, None]
@@ -155,7 +157,7 @@ def solid(field, coarse, depth, reach=1.005, band=6.0):
         near = torch.nn.functional.interpolate(near.float(), size=(n, n, n), mode="nearest")[0, 0] > 0
         at = near.nonzero()
         asked.append(len(at))
-        fine[at[:, 0], at[:, 1], at[:, 2]] = field(at.float() / (n - 1) * 2 * reach - reach)
+        fine[at[:, 0], at[:, 1], at[:, 2]] = field(at.float() / (n - 1) * 2 * reach - reach) - level_
         grid = fine
     return grid.cpu().numpy(), reach, asked
 
@@ -183,7 +185,7 @@ def carve(names, store, out, args):
     for name in names:
         t0 = time.time()
         with torch.no_grad():
-            grid, reach, asked = solid(Field(vae, torch.load(store / f"{name}.latent.pt").to(GPU, HALF)), args.coarse, args.depth)
+            grid, reach, asked = solid(Field(vae, torch.load(store / f"{name}.latent.pt").to(GPU, HALF)), args.coarse, args.depth, args.level)
         if not (grid > 0).any():
             say(f"shape: {name} EMPTY")
             continue
@@ -208,6 +210,7 @@ def main():
     ap.add_argument("--tokens", type=int, default=2048)
     ap.add_argument("--coarse", type=int, default=6)
     ap.add_argument("--depth", type=int, default=8)
+    ap.add_argument("--level", type=float, default=1.0)
     args = ap.parse_args()
     store = args.out / "steps"
     store.mkdir(parents=True, exist_ok=True)

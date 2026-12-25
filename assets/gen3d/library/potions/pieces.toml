@@ -50,6 +50,7 @@ grade = "holds"
 key = "vial_small"
 height = 0.15
 motif = "a small straight glass vial with thick walls half filled with light green liquid, a round cork."
+grade = "holds"
 
 [[piece]]
 key = "flask_square"

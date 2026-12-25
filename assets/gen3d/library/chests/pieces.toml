@@ -55,11 +55,13 @@ grade = "holds"
 key = "chest_hoard"
 height = 0.85
 motif = "an open wooden treasure chest with its rounded lid thrown back, heaped to overflowing with a smooth mound of gold coins, two red gems and a golden goblet on top: thick brown oak planks, wide dark iron bands with big studs."
+grade = "holds"
 
 [[piece]]
 key = "chest_hoard_gold"
 of = "chest_hoard"
 change = "the chest itself is a king's: deep red lacquered wood with all bands, corners and studs of bright gold; the treasure stays as it is"
+grade = "holds"
 
 [[piece]]
 key = "strongbox"

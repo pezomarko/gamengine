@@ -50,6 +50,7 @@ grade = "holds"
 key = "armchair"
 height = 1.05
 motif = "a soft old armchair: thick deep red padded cloth with big buttons, chunky rolled arms, short dark wooden feet."
+grade = "holds"
 
 [[piece]]
 key = "throne"

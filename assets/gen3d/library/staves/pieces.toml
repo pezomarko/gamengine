@@ -47,11 +47,13 @@ grade = "holds"
 key = "staff_zephyr"
 height = 1.75
 motif = "a wind mage's staff: a thick white wooden shaft, at the top a pale teal crystal between two spread white wings, silver rings and a light blue ribbon below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_nature"
 height = 1.75
 motif = "a druid's staff: a thick gnarled living brown branch, at the top a bushy ball of big green leaves with one large pink flower in front."
+grade = "holds"
 
 [[piece]]
 key = "staff_skull"

@@ -38,6 +38,7 @@ key = "bow_dragon"
 height = 1.4
 pose = "standing upright, seen flat from the side"
 motif = "an archer's bow curved like a crescent moon, standing upright: one gently bent very thick limb of black dragon horn turning red at both tips, a golden grip shaped like a dragon's head in its middle, without any string."
+grade = "holds"
 
 [[piece]]
 key = "crossbow_oak"
@@ -45,7 +46,7 @@ height = 0.75
 grip = 0.3
 pose = "standing upright on the end of its stock, the bow at the top, seen from the front and a little from the left"
 seed = 2
-motif = "a light crossbow: a thick brown oak stock with an iron trigger, a wide thick dark steel bow across its front end, an iron stirrup, a thick taut cord."
+motif = "a chunky toy-like crossbow: a very thick heavy brown oak stock, across its front end a dark steel bow whose two arms are as thick as the stock, no string."
 
 [[piece]]
 key = "crossbow_steel"
@@ -58,13 +59,14 @@ height = 1.45
 grip = 0.3
 pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
 motif = "a flintlock musket: a thick reddish-brown wooden stock with a broad butt, a stout dark steel barrel, brass bands and a big brass flintlock hammer."
+grade = "holds"
 
 [[piece]]
 key = "blunderbuss"
 height = 0.95
 grip = 0.35
 pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
-motif = "a blunderbuss: a short fat brass barrel that opens to a wide trumpet muzzle, a chunky dark wooden stock with a broad butt, a big steel flintlock hammer."
+motif = "a blunderbuss: one straight line from bottom to top, a chunky dark wooden stock with a broad butt below, above it in the same line a thick straight brass barrel whose muzzle at the very top flares out like a trumpet, a big steel flintlock hammer at its side."
 
 [[piece]]
 key = "pistol_flint"

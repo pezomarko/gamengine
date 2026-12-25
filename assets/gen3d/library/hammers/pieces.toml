@@ -48,12 +48,13 @@ key = "great_hammer"
 height = 1.55
 grip = 0.3
 motif = "a giant two-handed hammer: a huge barrel-shaped head of dark iron with bright worn striking faces and two studded bands, a long thick wooden haft with a leather grip and an iron cap."
+grade = "holds"
 
 [[piece]]
 key = "great_hammer_stone"
 height = 1.55
 grip = 0.3
-motif = "a troll's hammer: a huge rough grey boulder with moss tied with thick ropes to a long crooked tree branch."
+motif = "a troll's hammer: a huge rough grey boulder with moss sitting on the end of one very thick straight tree trunk for a handle, thick ropes wound round where they meet."
 
 [[piece]]
 key = "mace_iron"

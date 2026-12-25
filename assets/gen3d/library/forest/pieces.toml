@@ -45,16 +45,21 @@ grade = "holds"
 key = "log_pile"
 height = 0.85
 motif = "a neat stack of nine thick round logs lying on each other in a pyramid, brown bark, pale round cut ends with rings to the front."
+grade = "weak"
+note = "its back is smeared"
 
 [[piece]]
 key = "firewood"
 height = 0.50
 motif = "a small neat stack of split firewood between two short posts, pale yellow wood with brown bark."
+grade = "weak"
+note = "its back is smeared"
 
 [[piece]]
 key = "branch_big"
 height = 0.40
 motif = "a thick crooked broken branch lying on the ground with three short stubby side branches, brown bark, moss."
+grade = "holds"
 
 [[piece]]
 key = "roots_arch"

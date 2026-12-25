@@ -60,11 +60,13 @@ key = "great_axe"
 height = 1.55
 grip = 0.3
 motif = "a giant two-handed great axe: one enormous half-moon blade of dark iron with a bright ragged edge, a heavy spike at the back, a long thick wooden haft wrapped with brown hide."
+grade = "holds"
 
 [[piece]]
 key = "great_axe_fire"
 of = "great_axe"
 change = "the blade of black iron with glowing orange cracks and a glowing orange edge, the haft of charred black wood"
+grade = "holds"
 
 [[piece]]
 key = "hatchet"

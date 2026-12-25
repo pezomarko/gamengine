@@ -48,16 +48,19 @@ grade = "holds"
 key = "dagger_ritual"
 height = 0.50
 motif = "a cultist's ritual dagger: a wide triangular dark steel blade with a red rune, a guard of two small skulls, a twisted black grip, a big red gem pommel."
+grade = "holds"
 
 [[piece]]
 key = "dagger_elven"
 height = 0.48
 motif = "an elven dagger: a wide leaf-shaped silver-green blade with a gold vein, a guard like two curled leaves, a pale wood grip."
+grade = "holds"
 
 [[piece]]
 key = "dagger_crystal"
 height = 0.48
 motif = "a dagger with a thick faceted light blue crystal blade, a silver guard, a dark blue leather grip."
+grade = "holds"
 
 [[piece]]
 key = "knife_hunter"
