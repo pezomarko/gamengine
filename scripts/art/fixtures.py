@@ -437,7 +437,8 @@ def chest_body(key, name, look):
     inside = paint["wood"] * np.array(look.get("inside", (0.62, 0.55, 0.50)))
     deep = np.linspace(0.95, 0.34, 54)[:, None, None]
     a.add("within", shaded(np.asarray(resized(inside, 150, 54)), 0.10, 0.10) * deep)
-    a.add("floor", shaded(np.asarray(resized(inside, 100, 48)) * 0.42, 0.18, 0.18, 0.30, 0.30))
+    # The floor a little lighter than the walls at their foot: a light that stands on it lights it.
+    a.add("floor", shaded(np.asarray(resized(inside, 100, 48)) * 0.70, 0.18, 0.18, 0.30, 0.30))
     a.add("edge", shaded(resized(paint["wood"][24:40], 150, 10) * 1.1, bottom=0.25, much=0.6))
     a.pack()
     m = Mesh(a)
@@ -559,7 +560,8 @@ def chest_lid(key, name, look):
     a.add("stud", iron(paint["cap"] * 1.35, 10, 10, (1.6, 1.6), 4, sides=""))
     a.add("hasp", iron(paint["plate"] * 1.1, 60, 20, (8.4, 2.8), 8))
     inside = paint["wood"] * np.array(look.get("inside", (0.62, 0.55, 0.50)))
-    a.add("within", shaded(resized(inside, 112, 60) * 0.80, 0.10, 0.10))
+    # Thrown back, this is what faces the eye: a shade lighter than the outside.
+    a.add("within", shaded(resized(inside, 112, 60) * 1.75, 0.10, 0.10))
     a.add("edge", shaded(resized(paint["wood"][24:40], 150, 10) * 1.1, bottom=0.25, much=0.6))
     a.pack()
     m = Mesh(a)
@@ -799,8 +801,9 @@ def key_shape(key, name, look):
     return m, a, {"tip": ([round(float(at[:, 0].max()), 2), 0, 0], [1, 0, 0])}
 
 
-BRASS = (0.30, 0.20, 0.07)
-WARDEN = dict(scutcheon=(0.42, 0.24, 0.05), wood=1.7, band=1.25, cap=0.9, cap_as="plate", inside=(1.0, 0.55, 0.55))
+# The plate round a keyhole is the brightest thing on a door or a chest: what the eye looks for.
+BRASS, GOLD = (0.50, 0.34, 0.11), (0.66, 0.42, 0.09)
+WARDEN = dict(scutcheon=GOLD, wood=1.7, band=1.25, cap=0.9, cap_as="plate", inside=(1.0, 0.55, 0.55))
 RECIPES = {
     "chest_plain": (chest_body, "chest", dict(scutcheon=BRASS, band=2.0, cap=1.8)),
     "chest_plain_lid": (chest_lid, "chest", dict(scutcheon=BRASS, band=2.0, cap=1.8)),
@@ -809,7 +812,7 @@ RECIPES = {
     "door_dungeon_leaf": (leaf, "leaf_oak", dict(
         boards=(12, 233, 373, 396), metal=(50, 203, 180, 215), iron=1.35, wood=1.15, scutcheon=BRASS)),
     "door_warden_leaf": (leaf, "leaf_warden", dict(
-        boards=(52, 206, 460, 464), metal=(80, 186, 430, 194), iron=0.75, wood=1.5, scutcheon=(0.42, 0.24, 0.05))),
+        boards=(52, 206, 460, 464), metal=(80, 186, 430, 194), iron=0.75, wood=1.5, scutcheon=GOLD)),
     "door_dungeon_posts": (posts, "tile:altar_stone", dict(grade=(0.55, 0.55, 0.56))),
     "key_brass": (key_plain, "key_brass", dict(shaft=(238, 220, 256, 440), light=(1.22, 0.98, 0.8))),
     "key_skull": (key_shape, "key_skull", dict(long=16.0, bow=0.145, thick=0.75)),

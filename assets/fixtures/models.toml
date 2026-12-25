@@ -25,8 +25,8 @@ licence = "CC-BY-SA-4.0"
 points = { keyhole = { at = [12.6, 0, 12.1], out = [1, 0, 0] }, inside = { at = [0, 0, 1.6], out = [0, 0, 1] } }
 triangles = 556
 texture = 256
-bytes = 19855
-etc_bytes = 17042
+bytes = 19878
+etc_bytes = 17462
 mins = [-13, -20, 0]
 maxs = [13, 20, 17]
 
@@ -39,8 +39,8 @@ source = ["paint:chest"]
 licence = "CC-BY-SA-4.0"
 triangles = 550
 texture = 256
-bytes = 20141
-etc_bytes = 17288
+bytes = 20553
+etc_bytes = 17588
 mins = [0, -20, 0]
 maxs = [25, 20, 12]
 
@@ -51,8 +51,8 @@ licence = "CC-BY-SA-4.0"
 points = { keyhole = { at = [12.6, 0, 12.1], out = [1, 0, 0] }, inside = { at = [0, 0, 1.6], out = [0, 0, 1] } }
 triangles = 556
 texture = 256
-bytes = 18986
-etc_bytes = 15964
+bytes = 18882
+etc_bytes = 16020
 mins = [-13, -20, 0]
 maxs = [13, 20, 17]
 
@@ -65,8 +65,8 @@ source = ["paint:chest_warden"]
 licence = "CC-BY-SA-4.0"
 triangles = 550
 texture = 256
-bytes = 19425
-etc_bytes = 15833
+bytes = 19631
+etc_bytes = 16341
 mins = [0, -20, 0]
 maxs = [25, 20, 12]
 
@@ -81,8 +81,8 @@ licence = "CC-BY-SA-4.0"
 points = { keyhole = { at = [-3.7, 83, 42], out = [-1, 0, 0] } }
 triangles = 730
 texture = 256
-bytes = 21566
-etc_bytes = 14836
+bytes = 21662
+etc_bytes = 14875
 mins = [-4, -4, 0]
 maxs = [4, 92, 160]
 
@@ -95,8 +95,8 @@ licence = "CC-BY-SA-4.0"
 points = { keyhole = { at = [-3.7, 83, 42], out = [-1, 0, 0] } }
 triangles = 730
 texture = 256
-bytes = 22593
-etc_bytes = 17692
+bytes = 22628
+etc_bytes = 17855
 mins = [-4, -4, 0]
 maxs = [4, 92, 160]
 
