@@ -1329,7 +1329,7 @@ Dungeon Road and its gate.
 
 | Place (`gm_area`) | Where (x, y) | What is there |
 |---|---|---|
-| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the partner `spar` (-512, -1344); the rack (288, -1328); the crouch course in the south-west corner |
+| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the Sparring Master `spar` (-512, -1344), who counts as every other does (START.md 5); the rack (288, -1328); the crouch course in the south-west corner |
 | `range` (practice) | 448..704, -1216..-704 | the lane runs from the firing line at y -1600; dummies `range` at (496, -1344), (576, -1088), (656, -832), side by side so that none hides the next |
 | `yard_ring` | -704..448, -1216..-640 | the masters `yard` (0, -896), `yard#2` (-336, -896), `yard#3` (320, -896) |
 | `square` | -512..512, -448..448 | the well, 128 spawns, `info_player_start` (-320, -256) facing 30, the altar (-432, 368) under the Bell Tower, the tavern's door at (304, -448) |
@@ -1339,8 +1339,11 @@ Dungeon Road and its gate.
 | `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before the portcullis |
 
 - **A post of a trial stands outside every practice box** (a practising body passes no
-  trial): a test in `town.rs` holds it. A master's sight is 220 units, and the way from the
-  gateway to the arch crosses it; the way along the Yard's west and north walls does not.
+  trial): a test in `town.rs` holds it for the posts named `yard`. **`spar` is the exception**:
+  he stands inside the practice ground and is a post of the trial all the same since 2026-12-25
+  (`TrialDef::creature`, START.md 5). A body practises only when it asks to at the rack, so who
+  comes to him from the dummies passes; who practises is told by him that it proves nothing.
+  The masters strike nobody first (`sight = 0`), so every way through the Yard is free.
 - **Nobody walks through a gate**: a clip closes each mouth and the travel's prompt stands
   in front. The south gate is shut.
 - **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
