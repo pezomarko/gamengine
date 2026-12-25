@@ -123,6 +123,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         shrines: bsp.points("gm_shrine"),
         waters: super::shrine::Shrines::of(&bsp),
         campfires: bsp.points("gm_campfire"),
+        doors: Default::default(),
         racks: rack_view::racks_of(&bsp),
         altars: bsp.points("gm_altar"),
         hud_kept: HudKept {

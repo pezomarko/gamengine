@@ -556,7 +556,7 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
+        let shot = self.view.rig.frame(&solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
         self.view.pitch = shot.pitch;
         shot.eye
@@ -807,7 +807,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(&solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).
@@ -896,6 +896,7 @@ impl App {
         // (Under the journey's map, a card across the frame, its plates and the names over
         // the bodies would only stick out at the edges.)
         let mapped = self.screens.journey.is_some();
+        self.hud_keys();
         let facts = match &self.online {
             Some(o) if !mapped => HudFacts::read(
                 o,
@@ -919,7 +920,7 @@ impl App {
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
         let bodies = mark_tags(
-            &self.bsp,
+            &solid!(self),
             &self.hud_kept.marks,
             self.online.as_ref(),
             camera,

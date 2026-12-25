@@ -464,6 +464,21 @@ impl HudFacts {
             }
             _ => None,
         };
+        // A door between here and the stage comes first, but for the venom of a fight won.
+        let washes =
+            |s: &gm_core::build::StageDef| o.hud.part_of(&s.trial).is_some_and(|part| part.over);
+        let doors = c.fixtures();
+        let step = (!stage.is_some_and(|(_, s)| washes(s)))
+            .then(|| {
+                let here = |s: &gm_core::build::StageDef| s.zone == o.zone_name;
+                let fought = |room: &str| pack.stages.iter().position(|s| s.key == room && here(s));
+                doors::Step::of(doors, c.zone_tick(), stage.map(|(i, _)| i), fought)
+            })
+            .flatten();
+        let goal = match step {
+            Some(step) => Some(step.goal(doors, c.mover.mv.origin)),
+            None => goal,
+        };
         let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
@@ -480,6 +495,14 @@ impl HudFacts {
                 None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
             }
             .map(|mut t| {
+                if let (Some(step), Some(goal)) = (step, &goal) {
+                    t.task = step.task(doors);
+                    t.share = None;
+                    let far = (goal.dist > HERE_UNITS).then_some(goal.dist);
+                    t.place = Some((goal.name.clone(), far));
+                }
+                t.keys = o.hud.keys.facts(doors, pack);
+                t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // (An ability's picture is asked for by its key, as a cell's is.)
                 if let Some((icon, _, _)) = &mut t.earns {
                     let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
@@ -809,7 +832,7 @@ fn tracker_facts(
             .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
-        notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
+        notes: o.hud.order.notes(),
         keys: Vec::new(),
         share: match which {
             Some(line) => Some(ShareFacts { line, bar: None }),

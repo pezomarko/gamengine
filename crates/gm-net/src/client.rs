@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, VecDeque};
 use glam::Vec3;
 use gm_core::build::Sheet;
 use gm_core::collide::{Aabb, Composite};
+use gm_core::fixture::{FixtureWorld, Fixtures, Now};
 use gm_core::sim::{Action, Company, GuardState, Input, Mover, Nearby, step_mover, tick_delta};
 use gm_core::status::{StatusSlot, Statuses};
 use gm_core::tick::TickRate;
@@ -232,6 +233,9 @@ pub struct ClientState {
     /// The rooms shut to the own body (START.md 5, "In order"): walls to it alone, here as
     /// in the zone.
     wards: Vec<Aabb>,
+    /// The doors and chests of the map as the zone told them (START.md 5, "Doors"): solid
+    /// to the prediction at the ticks they are to the zone's movers.
+    fixtures: Fixtures,
     /// The yaw the zone last put the own body down with, until it is taken.
     placed_yaw: Option<f32>,
     /// Server tick until which corrections count as explained by a hit, death or respawn.
@@ -275,6 +279,7 @@ impl ClientState {
             synced: false,
             squad: Vec::new(),
             wards: Vec::new(),
+            fixtures: Fixtures::default(),
             placed_yaw: None,
             explained_until: 0,
             actions: Vec::new(),
@@ -311,6 +316,41 @@ impl ClientState {
         let own = self.mover.aabb();
         let gaps = self.wards.iter().map(|w| own.gap(w)).enumerate();
         gaps.min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    /// The fixtures of the map the body is on, in their first states.
+    pub fn set_fixtures(&mut self, fixtures: Fixtures) {
+        self.fixtures = fixtures;
+    }
+
+    /// `FromZone::Fixtures`: all of them, as they are.
+    pub fn on_fixtures(&mut self, all: &[Now]) {
+        self.fixtures.put_all(all, self.zone_tick());
+    }
+
+    /// `FromZone::Fixture`: one changed, or begins to.
+    pub fn on_fixture(&mut self, fixture: usize, now: Now) {
+        self.fixtures.put(fixture, now, self.zone_tick());
+    }
+
+    pub fn fixtures(&self) -> &Fixtures {
+        &self.fixtures
+    }
+
+    /// The tick of the zone's that runs the newest own frame, as far as is known here: a
+    /// frame a tick from the one the newest snapshot had run. A motion is told as it
+    /// begins, so the prediction knows the tick at which a door stops being a wall before
+    /// it comes, and meets the zone's own wall on either side of it.
+    pub fn zone_tick(&self) -> u32 {
+        self.zone_tick_of(self.tick)
+    }
+
+    fn zone_tick_of(&self, frame: u32) -> u32 {
+        if self.last_acked_input == 0 {
+            return self.newest_tick;
+        }
+        let ahead = tick_delta(frame, self.last_acked_input);
+        self.newest_tick.wrapping_add_signed(ahead)
     }
 
     /// Switch to a new build (a respec took effect at the respawn). Only the sheet changes:
@@ -370,8 +410,12 @@ impl ClientState {
         }
         let dt = self.rate.dt();
         let solids = self.solids();
+        let shut = self.fixtures.solids_at(self.zone_tick());
         let composite = Composite {
-            world,
+            world: &FixtureWorld {
+                base: world,
+                solids: &shut,
+            },
             solids: &solids,
             own: Some(self.mover.aabb()),
             wards: &self.wards,
@@ -609,6 +653,11 @@ impl ClientState {
             }
             st
         };
+        let shut = self.fixtures.solids_at(server_tick);
+        let at = FixtureWorld {
+            base: world,
+            solids: &shut,
+        };
         let apply = |m: &mut Mover| {
             // The posture first (MODES.md 3.5): it is the hull the position is nudged in.
             let crouched = own.flags & flags::CROUCHED != 0;
@@ -619,7 +668,7 @@ impl ClientState {
             }
             // The wire position is rounded to 1/4 u and can sit exactly on a clip plane, where
             // the tracer would report solid and freeze the mover; nudge out first.
-            m.mv.origin = gm_core::movement::nudge_position(world, m.mv.hull, server_pos);
+            m.mv.origin = gm_core::movement::nudge_position(&at, m.mv.hull, server_pos);
             if let Some(v) = server_vel {
                 m.mv.velocity = v;
             }
@@ -849,8 +898,12 @@ impl ClientState {
         let mut sink = Vec::new();
         for j in from..self.ring.len() {
             let (tick, input, _) = self.ring[j];
+            let shut = self.fixtures.solids_at(self.zone_tick_of(tick));
             let composite = Composite {
-                world,
+                world: &FixtureWorld {
+                    base: world,
+                    solids: &shut,
+                },
                 solids: &solids,
                 own: Some(m.aabb()),
                 wards: &self.wards,
@@ -1246,6 +1299,106 @@ mod tests {
             x_before
         );
         assert!(c.stats.replayed_ticks >= 4);
+    }
+
+    /// A door across the way at x = 100, and a zone `delay` ticks away that opens it over
+    /// `over` ticks: the own body has run into it and goes on running. How often the
+    /// prediction was corrected, and the frames in which the client and the zone took it
+    /// past the door.
+    fn run_through_a_door(delay: u32, over: u16) -> (u64, [Option<u32>; 2]) {
+        use gm_core::fixture::{Ease, FixtureIs, FixtureKind, Motion, Placed, door};
+        const OPENS: u32 = 400;
+        let kind = FixtureKind {
+            is: FixtureIs::Door,
+            opening: [192.0, 160.0],
+            ..Default::default()
+        };
+        let placed = Placed {
+            origin: Vec3::new(100.0, 0.0, 0.0),
+            scale: 1.0,
+            ..Default::default()
+        };
+        let mut zone = Fixtures::new(vec![placed], &[kind]);
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        c.set_fixtures(zone.clone());
+        let start = Vec3::new(0.0, 0.0, 24.0);
+        let mut body = Mover::spawn(start, 0.0, &c.sheet);
+        let (mut ran, mut tick) = (0, 100);
+        let first = snap(tick, 0, 0, vec![own_state(start, Vec3::ZERO, true, true)]);
+        c.on_snapshot(&floor, &first.encode(None)).unwrap();
+        let mut frames = VecDeque::new();
+        let mut words = VecDeque::new();
+        let mut past = [None, None];
+        let input = Input {
+            forward: 1.0,
+            ..Default::default()
+        };
+        while tick < OPENS + 200 {
+            // The client's frame, and the zone's word of `delay` ticks ago.
+            c.local_tick(&floor, input);
+            if past[0].is_none() && c.mover.mv.origin.x > 100.0 {
+                past[0] = Some(c.tick);
+            }
+            frames.push_back((tick + delay, InputFrame::from_sim(&input).to_sim()));
+            tick += 1;
+            if tick == OPENS {
+                let motion = Motion {
+                    ticks: over,
+                    ease: Ease::Smooth,
+                };
+                zone.set(0, door::OPEN, motion, tick);
+                words.push_back((tick + delay, None, Some(zone.now()[0])));
+            }
+            zone.step(tick);
+            while frames.front().is_some_and(|(at, _)| *at < tick) {
+                let (_, frame) = frames.pop_front().unwrap();
+                ran += 1;
+                let company = Company {
+                    bodies: &[],
+                    team: c.sheet.team,
+                    party: 0,
+                };
+                let dt = c.rate.dt();
+                let world = zone.world(&floor);
+                let mut out = Vec::new();
+                step_mover(
+                    &world, &c.sheet, &mut body, &frame, ran, dt, company, &mut out,
+                );
+                if past[1].is_none() && body.mv.origin.x > 100.0 {
+                    past[1] = Some(ran);
+                }
+            }
+            let own = own_state(body.mv.origin, body.mv.velocity, true, body.mv.on_ground);
+            words.push_back((tick + delay, Some(snap(tick, 0, ran, vec![own])), None));
+            while words.front().is_some_and(|(at, ..)| *at <= tick) {
+                let (_, snapshot, now) = words.pop_front().unwrap();
+                if let Some(now) = now {
+                    c.on_fixture(0, now);
+                }
+                if let Some(s) = snapshot {
+                    c.on_snapshot(&floor, &s.encode(None)).unwrap();
+                }
+            }
+        }
+        assert!(c.mover.mv.origin.x > 200.0, "{:?}", c.mover.mv.origin);
+        (c.stats.corrections, past)
+    }
+
+    /// START.md 5, "Doors": a shut door is a wall to the prediction as it is to the zone, and
+    /// it goes for both in the same frame, told of as the motion began.
+    #[test]
+    fn a_door_is_walked_into_shut_and_through_at_the_tick_it_opens() {
+        for delay in [0, 5, 12] {
+            let (corrections, [own, zone]) = run_through_a_door(delay, 77);
+            assert_eq!(corrections, 0, "{delay} ticks each way");
+            assert!(own.is_some() && own == zone, "{own:?} {zone:?}");
+        }
+        // One that opens at once is known of a trip late: he is let through that much later,
+        // and put right once at the most, forwards.
+        let (corrections, [own, zone]) = run_through_a_door(5, 0);
+        println!("at once: {corrections} corrections, {own:?} {zone:?}");
+        assert!(own >= zone);
     }
 
     /// The review build of 2026-12-24: the Yard's pass put a second move into the kit in the

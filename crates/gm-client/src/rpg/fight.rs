@@ -38,8 +38,6 @@ const LANE_MS: u32 = 1500;
 pub enum Word {
     /// No path leads to where the action reaches.
     NoWay(Act),
-    /// The body stands in a room that is shut to the own character.
-    Shut(u32),
     /// The walk after it was given up.
     GotAway(u32),
     /// What hurts was asked for at one who is no enemy.
@@ -56,8 +54,6 @@ pub enum Word {
 pub struct Sides {
     /// Nobody to fight (`BodySide::Foe` is): the town's people, friends, strangers.
     pub others: Vec<u32>,
-    /// They stand in a room that is shut to the own character (START.md 5, "In order").
-    pub shut: Vec<u32>,
 }
 
 impl Sides {
@@ -287,10 +283,8 @@ impl Rpg {
                 continue;
             };
             let ab = &f.sheet.kit.abilities[slot as usize];
-            let foe = f.sides.foe(target);
-            if harms(ab) && (!foe || f.sides.shut.contains(&target.id)) {
-                let why = if foe { Word::Shut } else { Word::NoFoe };
-                self.let_go(once, Some(why(target.id)), out);
+            if harms(ab) && !f.sides.foe(target) {
+                self.let_go(once, Some(Word::NoFoe(target.id)), out);
                 continue;
             }
             let press = f.press(act, slot);

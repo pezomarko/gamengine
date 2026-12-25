@@ -1259,11 +1259,15 @@ impl App {
         }
         // (The rite is over before anything of the frame is seen from its eye.)
         self.act_step();
+        if let Some(a) = &mut self.active {
+            a.renderer.scenery.clear_things();
+        }
         self.viewport_of_mode();
         self.face_as_placed();
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };
+        self.settle_doors();
         let seen = self.seen(frame_dt, &predicted);
         // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
         self.own_bolts(predicted.dt);
@@ -1280,7 +1284,7 @@ impl App {
         self.own_launches(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
-        self.at_the_door();
+        self.draw_doors(&seen);
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
         let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
@@ -1543,10 +1547,9 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
-        o.hud.order = OrderState {
-            map: map.clone(),
-            ..OrderState::default()
-        };
+        o.hud.order = OrderState::default();
+        o.hud.closes = None;
+        self.doors.forget();
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
         // loaded says its own air now; another map says it as it is switched to
@@ -2048,6 +2051,7 @@ impl App {
         // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
         self.sound
             .know(self.content.manifest.as_ref(), o.pack.as_ref());
+        self.keep_fixtures();
     }
 
     /// What the zone says to its game master (GM.md).
@@ -2617,7 +2621,7 @@ impl App {
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let act = self.act_holds();
-        let bsp = &self.bsp;
+        let world = &solid!(self);
         // The other bodies, for the RPG mode's orders.
         let o = self.online.as_ref()?;
         let rpg = o.client.as_ref()?.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
@@ -2682,8 +2686,8 @@ impl App {
                         follow: Follow::Shoulder,
                         lens,
                     };
-                    let camera = self.view.rig.eye(bsp, &seat);
-                    re_aim(bsp, &bodies, camera, self.sim.yaw, self.sim.pitch, eye)
+                    let camera = self.view.rig.eye(world, &seat);
+                    re_aim(world, &bodies, camera, self.sim.yaw, self.sim.pitch, eye)
                 }
             };
             self.view.aim = (yaw, pitch);
@@ -2693,7 +2697,7 @@ impl App {
                     guard: self.input.holds(Style::Rpg, keys::Action::Guard),
                 };
                 self.rpg.frame(
-                    bsp,
+                    world,
                     &c.sheet,
                     &c.mover,
                     &rpg_bodies,
@@ -2757,7 +2761,8 @@ impl App {
             // What a refused press needs: the statuses and the keys before the tick.
             let (silenced, keys_before) = (c.mover.statuses.silenced(), c.mover.buttons_prev);
             let key_before = std::mem::replace(&mut o.own_ability_key, input.ability);
-            let datagram = c.local_tick(bsp, input);
+            // (The prediction has the doors itself, at the tick of each of its frames.)
+            let datagram = c.local_tick(&self.bsp, input);
             // The own blow, tested as the zone will test it (FEEL.md 3.6): nothing of the
             // prediction or of what is sent is changed by it.
             let (kinds, pack) = (&o.kinds, o.pack.as_ref());
@@ -2766,7 +2771,7 @@ impl App {
             own_contact = own_contact.or(own_test(
                 c,
                 datagram.view_tick,
-                bsp,
+                world,
                 &mut o.own_blow,
                 |view| blow_bodies(c, view, unhurt, size),
             ));
@@ -2881,21 +2886,6 @@ impl App {
         let who = |row: W, id: u32| say(row, &[("name", name_of(o, id).as_str().into())]);
         let said = match word {
             Word::NoWay(act) => of(W::SaidCastNoPathText, act),
-            Word::Shut(id) => {
-                let at = c
-                    .others_at(c.render_tick(0.0))
-                    .iter()
-                    .find(|e| e.id == id)
-                    .map(|e| e.pos);
-                let room = o
-                    .hud
-                    .order
-                    .shut
-                    .iter()
-                    .find(|r| at.is_some_and(|at| r.edge.contains(at)));
-                let Some(room) = room else { return };
-                gm_words::order::shut(&room.place, &room.opens)
-            }
             Word::GotAway(id) => who(W::SaidFightGotAwayText, id),
             Word::NoFoe(id) => who(W::SaidFightNoFoeText, id),
             Word::InTheWay => w(W::SaidFightInTheWayText).to_string(),
@@ -3061,7 +3051,7 @@ impl App {
         let capsules = bodies.iter().map(crate::rpg::Body::capsule);
         let secs = bolt.lifetime as f32 * c.rate.dt();
         let sight = (seen.camera, look);
-        falls_short(&self.bsp, sight, seen.eye, (bolt, secs), capsules)
+        falls_short(&solid!(self), sight, seen.eye, (bolt, secs), capsules)
     }
 
     /// `--script fight`: the nearest living enemy, its velocity from where it stood a
@@ -3316,7 +3306,7 @@ impl App {
         else {
             return;
         };
-        let bsp = &self.bsp;
+        let world = solid!(self);
         let clock_now = self.clock.started.elapsed().as_secs_f32();
         let Some(o) = self.online.as_mut() else {
             return;
@@ -3389,7 +3379,7 @@ impl App {
             });
             let shown = name_of(o, e.id);
             Self::other_tag(
-                bsp,
+                &world,
                 &mut self.scene.tags,
                 &e,
                 &shown,
@@ -3453,7 +3443,7 @@ impl App {
     /// Its name over its head, when the head is in sight and near: whose side it is on,
     /// its health where the whole of it is known and its element (`known`). `seen`: the camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
     fn other_tag(
-        bsp: &Bsp,
+        world: &dyn CollisionWorld,
         tags: &mut Vec<Tag>,
         e: &gm_net::client::RenderEntity,
         name: &str,
@@ -3465,7 +3455,8 @@ impl App {
         let (max_health, aspects) = known;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
-        if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
+        if name.is_empty() || dist >= 900.0 || world.trace(Hull::Point, camera, head).fraction < 1.0
+        {
             return;
         }
         tags.push(Tag {
@@ -3551,15 +3542,12 @@ impl App {
     /// own body as it predicted itself and as the zone said, from the own body's place
     /// with the camera's facing. Then the tracks older than the render tick are let go.
     fn hear(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
-        let bsp = &self.bsp;
+        let world = solid!(self);
         let Some(o) = self.online.as_mut() else {
             return;
         };
         let Some(c) = o.client.as_mut() else { return };
-        let world = |from: Vec3, to: Vec3| {
-            use gm_core::trace::CollisionWorld;
-            bsp.trace(Hull::Point, from, to).fraction < 1.0
-        };
+        let world = |from: Vec3, to: Vec3| world.trace(Hull::Point, from, to).fraction < 1.0;
         self.sound.kit(&c.sheet.kit);
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
@@ -3748,7 +3736,7 @@ impl App {
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
-        for at in self.scene.effects.fly(&self.bsp, &bodies) {
+        for at in self.scene.effects.fly(&solid!(self), &bodies) {
             self.sound.landed(at);
         }
     }
@@ -3756,7 +3744,7 @@ impl App {
     /// A bolt the own body let go this frame flies from the hand at once (the zone's
     /// bolt shows a round trip later, well on its way).
     fn own_launches(&mut self, predicted: &Predicted, seen: &Seen) {
-        let bsp = &self.bsp;
+        let world = &solid!(self);
         let Some(o) = self.online.as_ref() else {
             return;
         };
@@ -3794,7 +3782,7 @@ impl App {
                     .rpg_bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
-                    .filter(|b| gm_core::sim::sees(bsp, c.mover.eye(), b.centre()))
+                    .filter(|b| gm_core::sim::sees(world, c.mover.eye(), b.centre()))
                     .map(|b| {
                         let vel = seen
                             .others
@@ -3828,7 +3816,7 @@ impl App {
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
-                    let hand = from_hand(o.pack.as_ref(), c, at, p, (bsp, eye, dir), o.team);
+                    let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir), o.team);
                     self.scene.effects.launch_from_hand(shot, hand);
                 } else {
                     self.scene.effects.launch(shot);

@@ -385,6 +385,11 @@ pub fn light_around(bsp: &Bsp, at: Vec3, rings: &[(f32, usize)]) -> [f32; 3] {
     sum.map(|c| (c / kept.len() as f32 * LIGHT_SCALE).min(MAX_LIGHT))
 }
 
+/// The map's light about a thing that stands at `at`, as a prop's is read.
+pub fn light_at(bsp: &Bsp, at: Vec3) -> [f32; 3] {
+    light_around(bsp, at, &LIGHT_RINGS)
+}
+
 /// Which props each leaf of the map sees: a row of bits a leaf, a bit a prop. A prop is
 /// seen from a leaf whose PVS holds any of the leaves the prop stands in (`SEEN_AT`).
 struct Sight {
@@ -704,6 +709,7 @@ impl Scenery {
     /// once, in a browser as they arrive. The light around each is read here, once.
     pub fn set_map(&mut self, gpu: &Gpu, bsp: &Bsp, base: &str) {
         self.base = base.to_string();
+        self.things.clear();
         let posts = bsp.props();
         let mut keys: Vec<String> = posts.iter().map(|p| p.model.clone()).collect();
         // A market's stalls stand where their keepers open them: the light of every tile

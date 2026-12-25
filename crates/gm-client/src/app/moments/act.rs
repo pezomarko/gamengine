@@ -56,7 +56,7 @@ impl App {
         let props = self.bsp.props();
         let stones = props.iter().filter(|p| p.model.starts_with("altar"));
         let place = Place::of(man, point, stones.map(|p| p.origin));
-        let shot = act::shot(solid!(self), &place, &near);
+        let shot = act::shot(&solid!(self), &place, &near);
         log::info!(
             "the rite is played: {name:?} at {:?}, {shot:?}",
             place.stone
