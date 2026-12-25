@@ -253,18 +253,19 @@ pub fn make_coarse(read: &Read, tiles: &Tiles) -> Coarse {
     let secs = t0.elapsed().as_secs_f64();
     println!(
         "land nav: the coarse graph of the {} tiles the zones touch, blocks of {BLOCK} cells: \
-         {:.1} s ({:.0} ms a tile), {} areas, {} edges, {} bytes; {} tiles ({} bytes) held at \
-         most while it was made; {} tiles built again for an entry after their areas were taken \
-         {:?}",
+         {:.1} s in {} sweeps ({:.0} ms a tile a sweep), {} areas, {} edges, {} bytes; {} tiles \
+         ({} bytes) held at most while it was made; tiles whose entries came after their areas \
+         were taken in the first sweep {:?}, left so after the last {:?}",
         made.tiles,
         secs,
-        secs * 1e3 / made.tiles.max(1) as f64,
+        made.passes,
+        secs * 1e3 / (made.tiles.max(1) as f64 * f64::from(made.passes.max(1))),
         made.areas,
         made.edges,
         coarse.bytes(),
         made.most_held,
         made.most_bytes,
-        made.stale.len(),
+        made.late,
         made.stale
     );
     coarse

@@ -50,9 +50,17 @@ pub struct Made {
     pub most_held: usize,
     pub most_bytes: usize,
     /// Tiles built again for an entry after their areas were taken, by column and row: what
-    /// the entry found is not in the graph.
+    /// the entry found is not in the graph. Empty after a second pass (`passes`).
     pub stale: Vec<[i32; 2]>,
+    /// How many times the tiles were swept: a second time when the first found tiles whose
+    /// entries came late (`late`), with every entry known from the start then.
+    pub passes: u32,
+    pub late: Vec<[i32; 2]>,
 }
+
+/// The most sweeps a graph is made in: a second one takes every entry the first found, and a
+/// third would be for entries that only the second's floors lead onto.
+const MAX_PASSES: u32 = 3;
 
 /// A tile whose areas are taken, kept while a neighbour may still need them.
 struct Taken {
@@ -82,10 +90,32 @@ impl Coarse {
         (c.0.div_euclid(b), c.1.div_euclid(b))
     }
 
-    /// The coarse graph of `tiles` (each flooded once, from the store of `nav`, and dropped
-    /// when no neighbour still needs it), blocks of `block` cells a side (a divisor of the
-    /// tiles' side).
+    /// The coarse graph of `tiles` (each flooded once a sweep, from the store of `nav`, and
+    /// dropped when no neighbour still needs it), blocks of `block` cells a side (a divisor
+    /// of the tiles' side). When a sweep finds tiles that gained an entry after their areas
+    /// were taken (a floor only a later neighbour leads onto), the tiles are swept again:
+    /// the store remembers every entry it has seen, so the next sweep builds each tile with
+    /// them from the start and its areas have those floors (docs/WORLD.md 7, the second
+    /// pass).
     pub fn build(nav: &TiledNav, tiles: &[[i32; 2]], block: u32) -> (Coarse, Made) {
+        let mut late: Vec<[i32; 2]> = Vec::new();
+        let mut passes = 0;
+        loop {
+            let (g, mut made) = Coarse::sweep(nav, tiles, block);
+            passes += 1;
+            if passes == 1 {
+                late.clone_from(&made.stale);
+            }
+            if made.stale.is_empty() || passes == MAX_PASSES {
+                made.passes = passes;
+                made.late = late;
+                return (g, made);
+            }
+        }
+    }
+
+    /// One sweep of [`Coarse::build`].
+    fn sweep(nav: &TiledNav, tiles: &[[i32; 2]], block: u32) -> (Coarse, Made) {
         let cells = nav.tiles.cells();
         assert!(
             block > 0 && cells.is_multiple_of(block),
