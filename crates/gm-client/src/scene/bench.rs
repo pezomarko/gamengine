@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use glam::Vec3;
 use gm_bsp::Bsp;
-use gm_core::scene::{BeatKind, Frame, Part, SceneDef, Seat, Start, seating};
+use gm_core::scene::{BeatKind, FLOOR, Frame, NO_MARK, Part, SceneDef, Seat, Start, seating};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
 
@@ -144,12 +144,11 @@ pub(crate) struct Set<'a> {
     pub size: (u32, u32),
 }
 
-/// A stand-in of the cast: where it stood before the scene, and its seat in it.
+/// A stand-in of the cast: where it stood before the scene, and its seat in it (on a
+/// mark, or `NO_MARK`: it keeps its own place).
 struct Member {
     seat: Seat,
     stood: (Vec3, f32),
-    /// It stands on its mark (or within a step of it); else it stays where it stood.
-    staged: bool,
 }
 
 /// The film of a row: the frames of the sheet (`fNNNN.png`, `step` apart, from the call
@@ -167,18 +166,23 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
     };
     let row = &rows[index];
     let (frame, named) = anchor(set.bsp, row, ask.at.as_deref())?;
-    // The set of marks: the one asked for, else the one the anchor's entity names.
-    let marks = if ask.set.is_empty() {
+    // The set of marks: the one asked for, else the one the anchor's entity names, else
+    // the first that seats the players here.
+    let named = if ask.set.is_empty() {
         named
     } else {
         ask.set.clone()
     };
-    let (members, moved) = cast_of(set.bsp, row, &frame, (ask, &marks));
-    let staged = members.iter().filter(|m| m.staged).count();
+    let marks = match named.is_empty() {
+        true => set_for(set.bsp, row, &frame),
+        false => row.set(&named).0,
+    };
+    let members = cast_of(set.bsp, row, &frame, (ask, marks));
+    let staged = members.iter().filter(|m| m.seat.mark != NO_MARK).count();
     let start = Start {
         id: 1,
         row: index as u16,
-        set: row.set(&marks).0,
+        set: marks,
         frame,
         cast: members.iter().map(|m| m.seat).collect(),
         words: ask.words.clone(),
@@ -245,14 +249,19 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
         Some(left) if left - row.lead < row.lasts => ("AllLeft", (left - row.lead).max(0.0)),
         _ => ("Done", row.lasts),
     };
+    let set_name = &row.set_at(marks).name;
     println!(
-        "scene: {} cast {}+{}: staged {} of {} ({} moved off a mark), {}, cues {}, ended {} at {:.2}, {} frames",
+        "scene: {} cast {}+{}: staged {} of {} on the {} marks, {}, cues {}, ended {} at {:.2}, {} frames",
         row.key,
         ask.cast.min(5),
         squads,
         staged,
         reel.members.len(),
-        moved,
+        if set_name.is_empty() {
+            "row's"
+        } else {
+            set_name.as_str()
+        },
         if shots.is_empty() {
             "no shot".into()
         } else {
@@ -293,7 +302,7 @@ impl Reel<'_> {
     /// Where a member is, how it faces and its stance `t` seconds in: where it stood
     /// through the lead, then as the scene has it; standing where the scene left it after.
     fn posed(&self, member: &Member, t: f32) -> (u8, Vec3, f32) {
-        if t < 0.0 || !member.staged {
+        if t < 0.0 {
             return (anim::IDLE, member.stood.0, member.stood.1);
         }
         let row = &self.playing.row;
@@ -469,86 +478,78 @@ fn on_floor(world: &dyn CollisionWorld, at: Vec3) -> Option<Vec3> {
         .then(|| from.lerp(at + Vec3::Z * (up - 24.0), tr.fraction))
 }
 
-/// A free place for a body at `at` (a point on the floor) or within a step of it, apart
-/// from `taken`; and whether it had to move.
-fn free_near(world: &dyn CollisionWorld, at: Vec3, taken: &[Vec3]) -> Option<(Vec3, bool)> {
-    let apart = |p: &Vec3| taken.iter().all(|t| (*t - *p).truncate().length() >= 30.0);
-    if let Some(p) = on_floor(world, at).filter(apart) {
-        return Some((p, false));
+/// Where a body stands on the place `at` of a set at this anchor, as the zone's runner
+/// judges it (`gm-server/src/zone/scenes.rs`, `standable`): the floor is within a step
+/// under it and the anchor is in sight from it. `None`: nobody stands there.
+fn standable(world: &dyn CollisionWorld, frame: &Frame, at: Vec3) -> Option<Vec3> {
+    let up = -Hull::Player.mins().z;
+    let top = at + Vec3::Z * (up + FLOOR);
+    let bottom = top - Vec3::Z * (2.0 * FLOOR);
+    let down = world.trace(Hull::Player, top, bottom);
+    if down.start_solid || down.fraction >= 1.0 {
+        return None;
     }
-    for far in [24.0, gm_core::scene::STEP] {
-        for turn in 0..8 {
-            let (ahead, _) = gm_core::movement::yaw_vectors(turn as f32 * 45.0);
-            if let Some(p) = on_floor(world, at + ahead * far).filter(apart) {
-                return Some((p, true));
-            }
-        }
-    }
-    None
+    let origin = top.lerp(bottom, down.fraction);
+    let eye = frame.origin() + Vec3::Z * (up + 8.0);
+    let sight = world.trace(Hull::Point, eye, origin + Vec3::Z * 8.0);
+    (sight.fraction >= 1.0).then_some(origin)
 }
 
-/// The cast as the zone would seat it, and how many were moved off their marks: so many
-/// players, each with so many companions, by `gm_core::scene::seating`.
-fn cast_of(
-    bsp: &Bsp,
-    row: &SceneDef,
-    frame: &Frame,
-    (ask, marks): (&Ask, &str),
-) -> (Vec<Member>, usize) {
+/// The set of a row's marks for an anchor that names none, as the runner takes it: the
+/// first, in the order written, whose players' marks can all be stood on here.
+fn set_for(bsp: &Bsp, row: &SceneDef, frame: &Frame) -> u8 {
+    let seats_players = |set: &gm_core::scene::MarkSet| {
+        let players = set.marks.len().min(gm_core::scene::MAX_PLAYERS) as u8;
+        (0..players).all(|mark| {
+            let at = row.seat(set, frame, mark, 0);
+            at.is_some_and(|(at, _)| standable(bsp, frame, at).is_some())
+        })
+    };
+    row.sets.iter().position(seats_players).unwrap_or(0) as u8
+}
+
+/// The cast as the zone would seat it: so many players, each with so many companions, by
+/// `gm_core::scene::seating` over the places of `set` that can be stood on here. A body
+/// no place is left for keeps its own (`NO_MARK`).
+fn cast_of(bsp: &Bsp, row: &SceneDef, frame: &Frame, (ask, set): (&Ask, u8)) -> Vec<Member> {
     let players = ask.cast.clamp(1, gm_core::scene::MAX_PLAYERS as u32);
     let squads = ask.squads.min(gm_core::scene::SQUAD as u32);
     let ids: Vec<(u32, Vec<u32>)> = (0..players)
         .map(|p| (1 + p, (0..squads).map(|k| 100 + p * 10 + k).collect()))
         .collect();
-    let (_, set) = row.set(marks);
+    let marks = row.set_at(set);
+    let place = |mark: u8, slot: u8| {
+        let (at, yaw) = row.seat(marks, frame, mark, slot)?;
+        Some((standable(bsp, frame, at)?, yaw))
+    };
+    let free = |mark: u8, slot: u8| place(mark, slot).is_some();
     let mut members: Vec<Member> = Vec::new();
-    let mut taken: Vec<Vec3> = Vec::new();
-    let mut moved = 0;
-    for (n, (id, part, seat)) in seating(set, &ids).into_iter().enumerate() {
+    for (n, (id, part, on)) in seating(marks, &ids, &free).into_iter().enumerate() {
+        let placed = on.and_then(|(mark, slot)| Some((mark, slot, place(mark, slot)?)));
         // Where he stood when the scene was called: further out than his place in it and
         // a little aside, as a party stands about a thing it has come to.
-        let mark = seat.and_then(|(mark, slot)| row.seat(set, frame, mark, slot));
-        let from = mark.map_or(frame.at([120.0, 0.0, 0.0]), |(at, _)| at);
+        let from = placed.map_or(frame.at([120.0, 0.0, 0.0]), |(_, _, (at, _))| at);
         let (aside, _) = gm_core::movement::yaw_vectors(n as f32 * 137.5);
-        let loose = frame.origin() + (from - frame.origin()) * 1.7 + aside * 22.0;
-        let stood = free_near(bsp, loose, &[]).map_or(loose, |(p, _)| p);
+        let loose = frame.origin() + (from - frame.origin()).truncate().extend(0.0) * 1.7;
+        let loose = loose + aside * 22.0;
+        let stood = on_floor(bsp, loose).or(placed.map(|(_, _, (at, _))| at));
+        let stood = stood.unwrap_or(loose - Vec3::Z * Hull::Player.mins().z);
         let stood = (stood, gm_core::sim::yaw_toward(stood, frame.origin()));
-        let placed = seat.and_then(|(mark, slot)| {
-            let (at, yaw) = row.seat(set, frame, mark, slot)?;
-            let (at, off) = free_near(bsp, at, &taken)?;
-            Some((mark, slot, at, yaw, off))
-        });
-        let seat = match placed {
-            Some((mark, slot, at, yaw, off)) => {
-                moved += usize::from(off);
-                taken.push(at);
-                Seat {
-                    id,
-                    part,
-                    mark,
-                    slot,
-                    at: at.into(),
-                    yaw,
-                }
-            }
-            // No mark, or no free place at it: he stays where he is, in the scene.
-            None => Seat {
+        let (mark, slot, (at, yaw)) = placed.unwrap_or((NO_MARK, 0, stood));
+        members.push(Member {
+            seat: Seat {
                 id,
                 part,
-                mark: 0,
-                slot: 0,
-                at: stood.0.into(),
-                yaw: stood.1,
+                mark,
+                slot,
+                at: at.into(),
+                yaw,
             },
-        };
-        members.push(Member {
-            seat,
             stood,
-            staged: placed.is_some(),
         });
     }
     debug_assert!(members.first().is_some_and(|m| m.seat.part == Part::Opener));
-    (members, moved)
+    members
 }
 
 /// The anchor's frame, and the set of marks its entity names, from what `--scene-at` says.

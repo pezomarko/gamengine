@@ -47,6 +47,12 @@ impl Moments {
     pub(in crate::app) fn watching(&self) -> bool {
         self.scene.as_ref().is_some_and(Watched::watching)
     }
+
+    /// A scene holds the own body (watched or not): an order given now is no order for
+    /// after it. (The frames sent meanwhile are neutral by the prediction's own hold.)
+    pub(in crate::app) fn staged(&self) -> bool {
+        self.scene.as_ref().is_some_and(|w| !w.freed)
+    }
 }
 
 impl App {
@@ -82,6 +88,10 @@ impl App {
             playing.stand_of(0),
         );
         let stood = (c.mover.mv.origin, c.mover.yaw);
+        // (The prediction holds from the zone's word on: the snapshot says it a moment later.)
+        if let Some(c) = self.online.as_mut().and_then(|o| o.client.as_mut()) {
+            c.hold(true);
+        }
         self.release_keys();
         self.close_windows();
         if self.screens.chat.open {
@@ -112,6 +122,9 @@ impl App {
         }
         log::info!("scene {id} is over: {why:?} at {:.2}", w.t);
         w.freed = true;
+        if let Some(c) = self.online.as_mut().and_then(|o| o.client.as_mut()) {
+            c.hold(false);
+        }
         if why != Ending::Done || w.left {
             self.scene_ends();
         }
@@ -217,16 +230,6 @@ impl App {
     pub(in crate::app) fn scene_seen(&self) -> bool {
         let w = self.screens.moments.scene.as_ref();
         w.is_some_and(|w| w.watching() && w.now.view.is_some())
-    }
-
-    /// What the body does while the zone holds it, whatever is pressed: nothing, facing
-    /// as its mark does (as it stood, in the lead). `None`: the keys are the player's.
-    pub(in crate::app) fn scene_holds(&self) -> Option<f32> {
-        let w = self.screens.moments.scene.as_ref().filter(|w| !w.freed)?;
-        if w.t < 0.0 {
-            return Some(w.stood.1);
-        }
-        w.playing.posed(w.own, w.t).map(|(_, _, yaw)| yaw)
     }
 
     /// The frame's bodies as a scene shows them, its cues, its light and its eye. `own`

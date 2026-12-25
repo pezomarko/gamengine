@@ -39,6 +39,8 @@ pub(super) fn rite() -> SceneDef {
             [-112.0, 64.0],
         ],
         look: named(2),
+        see: vec![named(0)],
+        back: 0.0,
         behind: Role::Opener,
         off: 136.0,
         draw: 0.74,
@@ -107,7 +109,7 @@ pub(super) fn rite() -> SceneDef {
             beat(
                 1.1,
                 BeatKind::Words {
-                    key: "scene.rite.name".into(),
+                    key: "{0}".into(),
                     style: WordStyle::Name,
                     secs: 1.9,
                 },
@@ -321,7 +323,7 @@ fn chest() -> SceneDef {
         to,
         secs,
         arc: 0.0,
-        up: 90.0,
+        up: [90.0, 90.0],
         spin,
         roll: 0.0,
         size,
@@ -423,16 +425,28 @@ fn while_one_watches_only_the_cast_and_living_creatures_are_drawn() {
     assert!((at - Vec3::new(0.0, -24.0, 24.0)).length() < 1e-3, "{at}");
     assert_eq!(p.posed(11, 1.0).unwrap().0, anim::IDLE);
     assert!(p.posed(99, 1.0).is_none());
+    // One of the cast whom no mark was left for keeps his own place: he is not drawn
+    // where he would stand in the picture, near the anchor, and is drawn far from it.
+    let mut kept = p.clone();
+    kept.start.cast[1].mark = gm_core::scene::NO_MARK;
+    kept.start.cast[1].at = [40.0, 0.0, 24.0];
+    assert!(!kept.shows(11, true, false));
+    kept.start.cast[1].at = [400.0, 0.0, 24.0];
+    assert!(kept.shows(11, true, false));
 }
 
 #[test]
 fn a_sentence_is_filled_with_the_starter_s_words_or_is_them() {
     let words = ["The Hall's key".to_string(), "2 silver".to_string()];
-    // A key the table does not have (a draft row): what it was handed, in the row's order.
-    assert_eq!(sentence("scene.nowhere.name", &words, 0), "The Hall's key");
-    assert_eq!(sentence("scene.nowhere.share", &words, 1), "2 silver");
-    assert_eq!(sentence("scene.nowhere.name", &[], 0), "");
-    assert_eq!(sentence("nonsense", &words, 2), "");
+    // The name is the sentence: the starter's word itself.
+    assert_eq!(sentence("{0}", &words), "The Hall's key");
+    assert_eq!(sentence("{1}", &words), "2 silver");
+    // A word nobody handed the scene, and a key the table does not have, say nothing.
+    assert_eq!(sentence("{2}", &words), "");
+    assert_eq!(sentence("scene.nowhere.name", &words), "");
+    // One the table has is the table's.
+    let said = gm_words::w(gm_words::W::SaidNotNowText);
+    assert_eq!(sentence("said.not_now.text", &words), said);
 }
 
 #[test]

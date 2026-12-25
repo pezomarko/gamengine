@@ -12,12 +12,12 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod bench;
 pub(crate) mod draw;
-pub(crate) mod eye;
 pub(crate) mod light;
 
 use glam::{Affine3A, Quat, Vec3};
 use gm_core::scene::{
-    BeatKind, Ease, Eye, Fx, FxKind, Others, Place, SceneDef, Seat, Spot, Start, Thing, WordStyle,
+    BeatKind, Ease, Eye, Fx, FxKind, KEPT_NEAR, NO_MARK, Others, Place, SceneDef, Seat, Spot,
+    Start, Thing, WordStyle,
 };
 use gm_core::trace::{CollisionWorld, Hull};
 
@@ -92,20 +92,22 @@ pub(crate) struct Playing {
     heard: Option<f32>,
 }
 
-/// The sentence of a `words` beat: the words table's by its key (`scene.rite.name` is the
-/// family `scene`, the key `rite`, the field `name`) with what the starter handed the
-/// scene in `{0}`, `{1}`, `{2}`. A key the table does not have is one of the starter's
-/// words alone (`nth`: the row's first sentence the first, its second the second): a
-/// draft row on the bench still names what it is given.
-pub(crate) fn sentence(key: &str, words: &[String], nth: usize) -> String {
-    let mut parts = key.splitn(2, '.');
-    let family = parts.next().unwrap_or_default();
-    let (inner, field) = parts
-        .next()
-        .and_then(|rest| rest.rsplit_once('.'))
-        .unwrap_or_default();
-    let Some(template) = gm_words::find(family, inner, field) else {
-        return words.get(nth).cloned().unwrap_or_default();
+/// The sentence of a `words` beat, with what the starter handed the scene in `{0}`, `{1}`,
+/// `{2}`: the beat's own words where they begin with a place to fill (`{0}`: the name is
+/// the sentence), else the words table's by their key (`scene.rite.name` is the family
+/// `scene`, the key `rite`, the field `name`). A key the table does not have, and a place
+/// nobody filled, say nothing.
+pub(crate) fn sentence(key: &str, words: &[String]) -> String {
+    let template = if key.starts_with('{') {
+        key
+    } else {
+        let mut parts = key.splitn(2, '.');
+        let family = parts.next().unwrap_or_default();
+        let (inner, field) = parts
+            .next()
+            .and_then(|rest| rest.rsplit_once('.'))
+            .unwrap_or_default();
+        gm_words::find(family, inner, field).unwrap_or_default()
     };
     let names = ["0", "1", "2"];
     let args: Vec<(&str, gm_words::Arg<'_>)> = names
@@ -114,7 +116,6 @@ pub(crate) fn sentence(key: &str, words: &[String], nth: usize) -> String {
         .map(|(n, w)| (*n, gm_words::Arg::Text(w)))
         .collect();
     let filled = gm_words::fill(template, &args);
-    // (A place nobody filled says nothing: a line under a name that has nothing to tell.)
     if filled.contains('{') {
         String::new()
     } else {
@@ -165,7 +166,7 @@ impl Playing {
                     playing.fires.push((n, fires));
                 }
                 BeatKind::Words { key, .. } => {
-                    let text = sentence(key, &playing.start.words, playing.said.len());
+                    let text = sentence(key, &playing.start.words);
                     playing.said.push((n, text));
                 }
                 _ => {}
@@ -211,9 +212,17 @@ impl Playing {
     }
 
     /// Whether a body that is not the watcher's own is drawn while he watches: the cast
-    /// is; of the others, with `others = "hidden"`, only living creatures.
+    /// is, but for one who was left without a mark and stands near the anchor; of the
+    /// others, with `others = "hidden"`, only living creatures.
     pub(crate) fn shows(&self, id: u32, alive: bool, creature: bool) -> bool {
-        self.seat(id).is_some() || self.row.others == Others::Shown || (alive && creature)
+        match self.seat(id) {
+            Some(seat) if seat.mark == NO_MARK => {
+                let far = (Vec3::from(seat.at) - self.start.frame.origin()).truncate();
+                far.length() > KEPT_NEAR
+            }
+            Some(_) => true,
+            None => self.row.others == Others::Shown || (alive && creature),
+        }
     }
 
     /// The eye of every shot that has begun by `t` is chosen, once: against the map and
@@ -227,8 +236,12 @@ impl Playing {
             if beat.at > t.max(0.0) || self.eyes.iter().any(|(k, _)| *k == n) {
                 continue;
             }
+            // (Where the cast IS at the shot's first moment: the zone's own function.)
             let points = |name: &str| self.point(name);
-            let eye = eye::of(&self.row, &self.start, shot, world, bodies, &points);
+            let cast = self.start.cast.iter();
+            let cast = cast.map(|seat| self.row.place_at(&self.start, seat, beat.at, &points).0);
+            let all: Vec<Vec3> = cast.chain(bodies.iter().copied()).collect();
+            let eye = self.row.eye(&self.start, shot, world, &all, &points);
             self.eyes.push((n, eye));
         }
     }
@@ -310,13 +323,13 @@ impl Playing {
     }
 
     /// The things in the air `t` seconds in. A thing goes on from where its last beat
-    /// left it: its turns add up, and it comes to a beat's raise by that beat's end.
+    /// left it: its turns add up from beat to beat.
     fn things(&self, t: f32) -> Vec<ThingNow> {
         let mut out: Vec<ThingNow> = Vec::new();
         let mut models: Vec<&str> = self.models();
         for model in models.drain(..) {
             let mut now = None;
-            let (mut yaw, mut roll, mut raised) = (self.start.frame.yaw, 0.0, None);
+            let (mut yaw, mut roll) = (self.start.frame.yaw, 0.0);
             let beats = self.row.beats.iter().filter(|b| b.at <= t);
             for beat in beats {
                 let BeatKind::Thing(thing) = &beat.kind else {
@@ -327,11 +340,9 @@ impl Playing {
                 }
                 let secs = thing.secs.max(0.01);
                 let x = ((t - beat.at) / secs).clamp(0.0, 1.0);
-                let from_up = raised.unwrap_or(thing.up);
-                let up = from_up + (thing.up - from_up) * x;
+                let up = thing.up[0] + (thing.up[1] - thing.up[0]) * x;
                 yaw += thing.spin * secs * x;
                 roll += thing.roll * x;
-                raised = Some(thing.up);
                 // (Gone when its beat is over, unless it stays; a later beat brings it back.)
                 now = (t - beat.at < secs || thing.stays).then(|| {
                     let (from, to) = (self.place(&thing.from), self.place(&thing.to));

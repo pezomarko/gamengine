@@ -2625,7 +2625,7 @@ impl App {
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let act = self.act_holds();
-        let staged = self.scene_holds();
+        let staged = self.screens.moments.staged();
         let bsp = &self.bsp;
         // The other bodies, for the RPG mode's orders.
         let o = self.online.as_ref()?;
@@ -2659,7 +2659,7 @@ impl App {
         // without one they wait for a click. (Not while the rite is played: a press then is
         // no order for after it.)
         if rpg {
-            if act.is_none() && staged.is_none() {
+            if act.is_none() && !staged {
                 Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
             }
             // Whoever gets up again does not go back at them by himself.
@@ -2741,11 +2741,6 @@ impl App {
                 },
                 None => input,
             };
-            // A scene holds the body: its frames are neutral, and look as its mark does.
-            let input = staged.map_or(input, |yaw| SimInput {
-                yaw,
-                ..SimInput::default()
-            });
             // A press of an item key that begins no use is said why (MODES.md 11.3):
             // what the predicted body knows (an empty cell, the air, the hands, a
             // stagger), else the health, which the zone refuses the same tick.
