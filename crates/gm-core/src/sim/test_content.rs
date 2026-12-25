@@ -4251,8 +4251,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
         },
         acts: match encounter {
             "" => Default::default(),
-            "warden" => acts(20, 8, 3),
+            "warden" => acts(15, 8, 3),
             "yard" | "gate" => acts(8, 5, 2),
+            "hall" => acts(3, 5, 2),
             _ => acts(6, 6, 2),
         },
         // The Antechamber's lesson is the shrine; the sparring master rests, beaten.
@@ -4264,7 +4265,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             0
         },
         squad_harm: match key {
-            "gate" => 600,
+            "gate" | "hall" => 600,
             "antechamber" => 330,
             _ => 1000,
         },

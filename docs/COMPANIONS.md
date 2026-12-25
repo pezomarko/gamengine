@@ -473,8 +473,8 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   another person of the party, or his squad, is nobody's lent help and waits for nobody.
 - **What its blows do in a lesson** (9.3, 2026-12-25): `squad_harm` of the stage's trial, per mille
   of what they would do, on `Player::harm` of each lent companion for as long as the stage is its
-  commander's to win and he is there (`Director::measure_harm`). The Gate and the Antechamber
-  have less than 1000, the Hall and the Warden all of it.
+  commander's to win and he is there (`Director::measure_harm`). The three rooms before the
+  Warden have less than 1000, he all of it.
 - **Whom a lesson's creature fights** (2026-12-25): in the rooms of the stairs, the Warden's apart
   (`Creature::teaches`), a person in its face weighs three times what a companion there does
   (`LESSON`), a blow he takes while he holds the fight holds its eye as one on a guard does, and

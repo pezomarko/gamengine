@@ -303,6 +303,6 @@ mod tests {
             "Yours with 25 blows struck, 12 taken, 6 heals, or 5% of the fight."
         );
         assert!(rule(25, [0; 3], false).contains("when 3% of the fight"));
-        assert!(rule(100, [6, 6, 3], true).ends_with("a tenth of it, once washed."));
+        assert!(rule(100, [6, 6, 3], true).starts_with("Yours, once washed: 6 blows struck"));
     }
 }

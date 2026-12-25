@@ -49,7 +49,7 @@ name = "The Warden"
 map = "dungeon"
 encounter = "warden"
 own = 50
-acts = { struck = 20, guarded = 8, mended = 3 }
+acts = { struck = 15, guarded = 8, mended = 3 }
 hold_s = 30
 
 # The ladder (SKILLS.md 5): each step's pass opens a cell of the kit or pays (START.md 5,
@@ -73,8 +73,9 @@ hold_s = 30
 # harm until he has struck, turned a blow on his guard or healed somebody in it; this many
 # seconds of doing nothing in the fight end the hold (0: it never holds).
 # `squad_harm`: what a lent squad's blows do there as long as the stage is its commander's to
-# win, per mille of what they would: the Gate and the Antechamber are lessons for one, and
-# their enemies fell in 9 seconds to three companions.
+# win, per mille of what they would: the Gate and the Antechamber are lessons for one, and the
+# venomers fell in 9 seconds to three companions; the Hall lasts 20 s in place of 13, in which a
+# new Veteran's crossbow landed two bolts.
 # `wash = true` (the Antechamber: its lesson is the shrine): who has venom on him when the fight
 # is won has his verdict once it is washed off. `rest_s` (the Yard): beaten, the sparring
 # master stays down this many seconds in place of his `respawn_s`, and does not strike first at
@@ -107,8 +108,9 @@ name = "The dungeon's hall"
 map = "dungeon"
 encounter = "hall"
 own = 100
-acts = { struck = 6, guarded = 6, mended = 2 }
+acts = { struck = 3, guarded = 5, mended = 2 }
 hold_s = 30
+squad_harm = 600
 
 [[trial]]
 key = "antechamber"

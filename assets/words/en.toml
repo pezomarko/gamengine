@@ -2222,7 +2222,7 @@ last_blow = "The last blow was yours."
 # work); a tank and a healer should know themselves in it.
 part_how = "It is yours when {share} of the fight is yours: strike, guard or heal in it."
 part_or = "Yours with {a} blows struck, {b} taken, {c} heals, or {share} of the fight."
-part_wash = "Yours with {a} blows struck, {b} taken, {c} heals, or {share} of it, once washed."
+part_wash = "Yours, once washed: {a} blows struck, {b} taken, {c} heals, or {share} of it."
 part_fought = "Fought: {pct}"
 part_guarded = "Guarded: {pct}"
 part_mended = "Mended: {pct}"
