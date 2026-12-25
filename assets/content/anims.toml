@@ -93,6 +93,10 @@ key = "slash"
 source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
 strike = 0.20
 rest = 0.33
+# The blade's tip crosses the front of the body farthest out (43 u, bearing -31 at 0.240 s to
+# +7 at 0.257 s) on the Soldier's posed blade (his designer's sweep of 2026-12-24, kept outside
+# the repository): the bite (FEEL.md 3.6), frame 8, half way through the cut.
+contact = 0.25
 
 [[clip]]
 key = "punch"
@@ -1076,32 +1080,38 @@ clip = "shoot"
 state = "cast"
 hold = "staff"
 clip = "staff_bolt"
+after = "staff_bolt"
 
 [[play]]
 state = "cast"
 hold = "staff"
 clip = "staff_cast"
+after = "staff_cast"
 
 # The staff's cones: Flame Burst, Frost Breath, Static Shock, Gust.
 [[play]]
 state = "cast"
 ability = "flame_burst"
 clip = "staff_burst"
+after = "staff_burst"
 
 [[play]]
 state = "cast"
 ability = "chill_wave"
 clip = "staff_burst"
+after = "staff_burst"
 
 [[play]]
 state = "cast"
 ability = "static"
 clip = "staff_burst"
+after = "staff_burst"
 
 [[play]]
 state = "cast"
 ability = "gust"
 clip = "staff_burst"
+after = "staff_burst"
 
 # Empty hands flick with the right palm, the side the bolt leaves from; a long spell keeps the
 # long cast (a hold's own rows take the place of the rows for any hold).
@@ -1109,6 +1119,7 @@ clip = "staff_burst"
 state = "cast"
 hold = "empty"
 clip = "bolt_r"
+after = "bolt_r"
 
 [[play]]
 state = "cast"
@@ -1116,11 +1127,12 @@ hold = "empty"
 clip = "cast"
 
 # Quickening's gesture. Its script is one tick, so today the gesture is chosen and faded out
-# at once; it plays whole once a clip can run on past its stance (MODELS.md 9.1).
+# at once; it plays whole after it, on past its stance (`after`, MODELS.md 9.1).
 [[play]]
 state = "cast"
 ability = "haste"
 clip = "quicken"
+after = "quicken"
 
 [[play]]
 state = "cast"

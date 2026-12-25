@@ -24,6 +24,38 @@ pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
     }
 }
 
+/// How long Quickened's pale edge takes to go (FEEL.md 6; SORCERESS-KIT.md 4.1).
+pub(crate) const QUICKENED_EDGE_SECS: f32 = 0.40;
+
+/// Quickened's edge after a frame of `dt` seconds (FEEL.md 6): whole on the frame the status
+/// lands on the own body (`landed`), then gone over `QUICKENED_EDGE_SECS`.
+pub(crate) fn quickened_edge(edge: f32, landed: bool, dt: f32) -> f32 {
+    if landed {
+        1.0
+    } else {
+        (edge - dt.max(0.0) / QUICKENED_EDGE_SECS).max(0.0)
+    }
+}
+
+/// Quickened lands on the own body in the first person (FEEL.md 6; SORCERESS-KIT.md 4.1):
+/// no body of one's own is drawn to show it, so both sides of the frame go pale for a moment,
+/// as its edge goes red when hurt: three thin bands at each side, the widest six hundredths
+/// of the frame's width, each fainter, in air's light ink, a quarter covered at the very
+/// edge with `edge` at 1 and nothing at 0. Under the HUD's plates, as the hurt edge is.
+pub(super) fn hud_quickened<C: HudCanvas>(ui: &mut Ui<'_, C>, edge: f32) {
+    if edge <= 0.0 {
+        return;
+    }
+    let (w, h) = ui.size();
+    // (Air's C, 245, 245, 255, in linear light as the canvas takes it.)
+    for (k, part) in [0.012_f32, 0.03, 0.06].into_iter().enumerate() {
+        let tx = w * part;
+        let pale = [0.913, 0.913, 1.0, 0.15 * edge.min(1.0) / (k as f32 + 1.0)];
+        ui.canvas.rect(0.0, 0.0, tx, h, pale);
+        ui.canvas.rect(w - tx, 0.0, tx, h, pale);
+    }
+}
+
 /// A tag laid out: its plate, and what it is of.
 pub(super) struct Placed<'t> {
     tag: &'t Tag,

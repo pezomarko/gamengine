@@ -79,6 +79,8 @@ pub(super) enum Cmd {
     /// the air: each given up on after so many seconds.
     WaitStance(Who, u8, f32),
     WaitStatus(Who, gm_core::vocab::Status, f32),
+    /// `wait status WHO NAME gone [SECS]`: until the status's bit is clear on the body.
+    WaitStatusGone(Who, gm_core::vocab::Status, f32),
     WaitBolt(f32),
     /// A key of the game put down now, and let go after so many seconds or by a later
     /// `release` (`None`), while the script goes on.
@@ -153,7 +155,7 @@ fn words(rest: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// `wait stance WHO STANCE [SECS]`, `wait status WHO STATUS [SECS]`, `wait bolt [SECS]`.
+/// `wait stance WHO STANCE [SECS]`, `wait status WHO STATUS [gone] [SECS]`, `wait bolt [SECS]`.
 fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
     let w = words(more).ok_or("an unclosed quote")?;
     let patience = |at: usize| match w.get(at) {
@@ -177,6 +179,11 @@ fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
                 .find(|s| s.0 == w[1])
                 .ok_or("no such stance (idle run air windup swing recover dash dead guard parry cast stagger command down reload use sit)")?;
             Ok(Cmd::WaitStance(who(&w[0]), stance.1, patience(2)?))
+        }
+        ("status", 3 | 4) if w[2] == "gone" => {
+            let status = gm_core::vocab::Status::parse(&w[1])
+                .ok_or("no such status (MATRIX.md 8: burn, silence, haste, ...)")?;
+            Ok(Cmd::WaitStatusGone(who(&w[0]), status, patience(3)?))
         }
         ("status", 2 | 3) => {
             let status = gm_core::vocab::Status::parse(&w[1])
@@ -239,8 +246,9 @@ pub struct Game {
     pub reads: u64,
 }
 
-/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
-/// how far it is from the own body, in units.
+/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order), how
+/// far it is from the own body, in units, and its health where the client knows it (the own
+/// body's, the party's and the creatures' the wire carries).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Body {
     pub id: u32,
@@ -248,6 +256,7 @@ pub struct Body {
     pub stance: u8,
     pub statuses: u32,
     pub distance: f32,
+    pub health: Option<u16>,
 }
 
 impl Body {
@@ -266,12 +275,19 @@ impl Body {
 
     fn said(&self) -> String {
         format!(
-            "\"{}\" {} statuses={} {:.0}u",
+            "\"{}\" {} statuses={}{} {:.0}u",
             self.name,
             stance_name(self.stance),
             self.statuses(),
+            self.health_said(),
             self.distance
         )
+    }
+
+    /// ` health=N` where the client knows it, else nothing.
+    fn health_said(&self) -> String {
+        self.health
+            .map_or(String::new(), |h| format!(" health={h}"))
     }
 }
 
@@ -322,9 +338,10 @@ impl Game {
     pub(super) fn said(&self, mut said: Vec<Event>) -> Vec<Event> {
         if let Some(b) = &self.own {
             said.push(Event::Say(format!(
-                "dump own {} statuses={} bolts={} tick={}",
+                "dump own {} statuses={}{} bolts={} tick={}",
                 stance_name(b.stance),
                 b.statuses(),
+                b.health_said(),
                 self.bolts,
                 self.predicted_tick.unwrap_or(0)
             )));
@@ -582,6 +599,16 @@ impl UiScript {
                 }
                 Vec::new()
             }
+            Cmd::WaitStatusGone(who, status, patience) => {
+                let bit = 1 << status.index();
+                if self.game.find(&who).is_some_and(|b| b.statuses & bit == 0) {
+                    self.next();
+                } else if waited.as_secs_f32() > patience {
+                    let wanted = format!("rid of {}", status.name());
+                    return Err(self.game.stood(&who, &wanted, patience));
+                }
+                Vec::new()
+            }
             Cmd::Press(held, secs) => {
                 if self.keys.pressed.iter().any(|p| p.0 == held) {
                     return Err("that key is pressed already: release it first".into());
@@ -673,6 +700,7 @@ impl UiScript {
                 Some(
                     Cmd::WaitStance(..)
                         | Cmd::WaitStatus(..)
+                        | Cmd::WaitStatusGone(..)
                         | Cmd::WaitBolt(..)
                         | Cmd::Press(..)
                         | Cmd::Release(..)
@@ -757,6 +785,7 @@ mod tests {
             stance,
             statuses: 0,
             distance,
+            health: None,
         }
     }
 
@@ -850,6 +879,33 @@ mod tests {
             )),
             "{said:?}"
         );
+        // The reel's two for a healer's kit (AP13): a body's health in `dump` where the client
+        // knows it, and a wait for a status to go, which gives up as the other waits do.
+        game.others[0].health = Some(37);
+        let mut s = UiScript::parse("wait status front burn gone 1\ndump").unwrap();
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]), "still burning");
+        game.others[0].statuses = 0;
+        let said = s.run(&ui, &game, t0, false).unwrap();
+        assert!(
+            said.contains(&Event::Say(
+                "dump body 7 \"Training Dummy\" idle statuses=none health=37 208u front".into()
+            )),
+            "{said:?}"
+        );
+        game.others[0].statuses = 1 << Status::Burn.index();
+        let mut s = UiScript::parse("wait status front burn gone 1").unwrap();
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]));
+        let e = s.run(&ui, &game, late, false).unwrap_err();
+        assert!(e.contains("was not rid of burn within 1 s"), "{e}");
+        assert_eq!(
+            UiScript::parse("wait status me haste gone").map(|s| staged(&s)),
+            Ok(vec![Cmd::WaitStatusGone(
+                Who::Me,
+                Status::Haste,
+                PATIENCE.as_secs_f32()
+            )])
+        );
+        assert!(UiScript::parse("wait status me haste gone soon").is_err());
         // A bolt in the air; without a zone a wait says so.
         let mut s = UiScript::parse("wait bolt 1").unwrap();
         let e = s.run(&ui, &Game::default(), late, false);

@@ -394,6 +394,48 @@ fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
         .is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
 }
 
+/// The clip a body's swing plays (the swing's row for its hold, ability and look).
+fn swing_clip<'a>(motion: &Motion<'a>) -> Option<&'a Clip> {
+    let set = motion.clips.filter(|_| !motion.rigid)?;
+    let windup = motion.act.map(|a| a.windup);
+    set.play(
+        anim::SWING,
+        motion.hold,
+        motion.ability,
+        motion.look,
+        windup,
+    )
+    .and_then(|p| set.clip_of(p))
+}
+
+/// Where a body's blow bites (FEEL.md 3.6, MODELS.md 9.1): the share of the blow's active
+/// part, 0 (its strike) to 1, at which the clip its swing plays has its `contact` mark, the
+/// blade passing the reach. 0 without the set, a clip for the swing or the mark: such a
+/// blow holds its striker at its strike.
+pub fn contact_share(motion: &Motion<'_>) -> f32 {
+    swing_clip(motion)
+        .and_then(Clip::contact_share)
+        .unwrap_or(0.0)
+}
+
+/// How far into its swing a body's blow bites, in the swing's own seconds (FEEL.md 3.6):
+/// `contact_share` of the ability's active seconds, as the swing stretches its part of the
+/// clip over them; of the clip's own active part when the times are not known. 0, the
+/// swing's first frame, without a clip or the mark.
+pub fn bite_secs(motion: &Motion<'_>) -> f32 {
+    let Some(clip) = swing_clip(motion) else {
+        return 0.0;
+    };
+    let share = clip.contact_share().unwrap_or(0.0);
+    match motion.act {
+        Some(a) => share * a.active,
+        None => {
+            let s = clip.mark(clip.strike).unwrap_or(0.0);
+            share * (clip.mark(clip.rest).unwrap_or(clip.seconds()) - s)
+        }
+    }
+}
+
 /// Ground speeds (units a second) between which the stride takes over the legs of a
 /// stance: none of it under the first, all of it over the second.
 const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
@@ -467,6 +509,29 @@ fn clip_seconds(clip: &Clip, state: u8, t: f32, act: Option<Act>) -> f32 {
         _ if clip.looped => t,
         _ => t.min(end),
     }
+}
+
+/// The clip a stance's row plays on after it (`Next`), begun on the frame the stance ended
+/// in, `dt` after the frame before (MODELS.md 9.1): the row's own clip from where the stance
+/// would have had it now, at its own speed from there; another clip from its start. None when
+/// the stance ended before its clip's strike (a cast the zone stopped in its wind-up, struck
+/// or refused: what never left shows no follow-through), or with nothing of the clip left.
+fn played_after(set: &ClipSet, n: Next, dt: f32) -> Option<After> {
+    let own = set.clips.get(n.clip as usize)?;
+    let after = set.clips.get(n.after as usize)?;
+    let at = clip_seconds(own, n.state, n.t + dt, n.act);
+    if own.mark(own.strike).is_some_and(|s| at + 1e-5 < s) {
+        return None;
+    }
+    let t = if n.after == n.clip { at } else { 0.0 };
+    (t < after.seconds()).then_some(After {
+        clip: Beside {
+            clip: n.after,
+            t,
+            fresh: true,
+        },
+        from: t,
+    })
 }
 
 /// How far the squat brings the hips down, in units: what the folded legs give up of a
@@ -554,6 +619,13 @@ impl Hold {
         }
     }
 
+    /// Hold for `secs` from the end of the frame being drawn, whose share of the hold was
+    /// eaten already (a striker's bite, told as its frame is posed).
+    fn begin(&mut self, secs: f32, stance: u8) {
+        self.left = self.left.max(secs);
+        self.stance = stance;
+    }
+
     /// Whether this frame or the ones to come are held.
     pub fn holding(&self) -> bool {
         self.left > 0.0 || self.told > 0.0
@@ -614,6 +686,29 @@ pub const GET_UP_RATE: f32 = 2.5;
 /// ends where it began whatever the clip's last frame is (the library's hit ends bent).
 const FLINCH_WHOLE: f32 = 0.6;
 
+/// A clip played on past its stance (a row's `after`, MODELS.md 9.1) is laid on whole for
+/// this share of what is left of it when the stance ends, then eased out into the stance's
+/// own pose over the rest.
+const AFTER_WHOLE: f32 = 0.6;
+
+/// What a stance's row would play on after it (`Play::after`), as the frame before drew it:
+/// the clip to play, the row's own clip and the stance's place in it, to go on from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Next {
+    after: u16,
+    clip: u16,
+    state: u8,
+    t: f32,
+    act: Option<Act>,
+}
+
+/// A clip played on past its stance: the clip, how far into it, and where it began.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct After {
+    clip: Beside,
+    from: f32,
+}
+
 /// A clip the animator plays beside a stance (a flinch, a getting up): which of the set's,
 /// and how far into it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -667,11 +762,17 @@ pub struct Animator {
     drawn_speed: f32,
     /// The hold of the pose a blow's landing asked for (FEEL.md 3.6), if any.
     hold: Hold,
+    /// A striker's hold waiting for its swing to bite (`bite`): its seconds.
+    bite: Option<f32>,
     /// The flinch laid over the stance (FEEL.md 3.6), while it lasts.
     flinch: Option<Beside>,
     /// The getting up from a knockdown, played in place of the idle or the stride it ended
     /// in, while it lasts.
     rising: Option<Beside>,
+    /// What the present stance's row plays on after it (the frame before's), and the clip
+    /// played on past the stance before, while it lasts.
+    next: Option<Next>,
+    after: Option<After>,
 }
 
 impl Default for Animator {
@@ -696,8 +797,11 @@ impl Animator {
             speed: 0.0,
             drawn_speed: 0.0,
             hold: Hold::default(),
+            bite: None,
             flinch: None,
             rising: None,
+            next: None,
+            after: None,
         }
     }
 
@@ -737,6 +841,22 @@ impl Animator {
     /// Whether the pose is held, or will be from this frame on.
     pub fn held(&self) -> bool {
         self.hold.holding()
+    }
+
+    /// A striker's hold (FEEL.md 3.6): hold the pose for `secs` once its swing bites, from
+    /// the end of the first frame drawn in the swing whose clock has reached its clip's
+    /// `contact` (`bite_secs`: the swing's first frame without the mark), so that the pose
+    /// held is the blade at the reach. Let go unbitten when the body is drawn in another
+    /// stance than its wind-up and its swing: a hold never reaches into a recovery.
+    pub fn bite(&mut self, secs: f32) {
+        if secs.is_finite() && secs > 0.0 {
+            self.bite = Some(self.bite.map_or(secs, |b| b.max(secs)));
+        }
+    }
+
+    /// Whether a striker's hold waits for its swing to bite.
+    pub fn biting(&self) -> bool {
+        self.bite.is_some()
     }
 
     /// Advance by `dt` seconds in which the entity moved `moved` (a vector in world space) and
@@ -816,7 +936,12 @@ impl Animator {
     /// The stance's pose from the row the set plays for it, when it has one, and whether
     /// the pose stands on the clip's own hips (a row laid over the procedural pose stands
     /// on that pose's).
-    fn played(&self, set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> Option<(Pose, bool)> {
+    fn played(
+        &self,
+        set: &ClipSet,
+        i: &AnimInput,
+        motion: &Motion<'_>,
+    ) -> Option<(Pose, bool, crate::clips::Play)> {
         // A guard and a parry are the left hand's when it holds something: a row for its
         // hold, else the procedural shield arm.
         let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
@@ -832,7 +957,7 @@ impl Animator {
             p = splice(&p, &legs.sample(i.t, i.hips_z));
         }
         if play.flags & crate::clips::play::OVER == 0 {
-            return Some((p, true));
+            return Some((p, true, *play));
         }
         // Laid over: what the clip has moved since its first frame, on the stance's own
         // procedural pose.
@@ -842,7 +967,7 @@ impl Animator {
             over.rot[b] = (over.rot[b] * (first.rot[b].inverse() * p.rot[b])).normalize();
         }
         over.offset += p.offset - first.offset;
-        Some((over, false))
+        Some((over, false, *play))
     }
 
     /// A stride's or a jump's pose with the arms of the hold's carry, when the hold's idle
@@ -872,6 +997,7 @@ impl Animator {
             };
         }
         let set = motion.clips;
+        self.next = None;
         let strides = i.state == anim::RUN || (walks_under(i.state) && self.speed > STRIDE_UNDER.0);
         let stride = match set {
             Some(set) if strides => self.stride(set, motion.hold, distance, i.hips_z),
@@ -880,8 +1006,19 @@ impl Animator {
         let (mut p, mut clipped) = match (i.state, stride) {
             (anim::RUN, Some(stride)) => (stride, true),
             (_, stride) => {
-                let (base, clipped) = set
-                    .and_then(|set| self.played(set, i, motion))
+                let played = set.and_then(|set| self.played(set, i, motion));
+                // What the row plays on after its stance, should it end now (MODELS.md 9.1).
+                self.next = played
+                    .filter(|(_, _, row)| row.after != crate::clips::NONE)
+                    .map(|(_, _, row)| Next {
+                        after: row.after,
+                        clip: row.clip,
+                        state: i.state,
+                        t: i.t,
+                        act: motion.act,
+                    });
+                let (base, clipped) = played
+                    .map(|(p, clipped, _)| (p, clipped))
                     .unwrap_or_else(|| (stance(i), false));
                 let (from, to) = STRIDE_UNDER;
                 match stride {
@@ -908,6 +1045,42 @@ impl Animator {
         }
         finish(&mut p, i);
         p
+    }
+
+    /// The clip played on past the stance before (a row's `after`, MODELS.md 9.1) over the
+    /// stance's own pose `own` while it lasts: whole for `AFTER_WHOLE` of what was left of it,
+    /// then eased out into `own` over the rest; on the stride's legs while the body covers
+    /// ground, as a cast is; the crouch and the look over it as over any clip. Over with its
+    /// clip, the pose the stance's own.
+    fn played_on(&mut self, i: &AnimInput, motion: &Motion<'_>, own: Pose) -> Pose {
+        let Some(a) = self.after else {
+            return own;
+        };
+        let clip = motion
+            .clips
+            .and_then(|set| set.clips.get(a.clip.clip as usize));
+        let Some(clip) = clip.filter(|c| a.clip.t < c.seconds() && !motion.rigid) else {
+            self.after = None;
+            return own;
+        };
+        let mut p = clip.sample(a.clip.t, i.hips_z);
+        if i.crouched {
+            p.offset = Vec3::ZERO;
+            p.rot[HIPS] = Quat::IDENTITY;
+        }
+        finish(&mut p, i);
+        if i.state == anim::RUN {
+            let (from, to) = STRIDE_UNDER;
+            let w = ((self.speed - from) / (to - from)).clamp(0.0, 1.0);
+            p = p.blend(&splice(&p, &own), w);
+        }
+        let u = (a.clip.t - a.from) / (clip.seconds() - a.from).max(1e-3);
+        let out = if u < AFTER_WHOLE {
+            0.0
+        } else {
+            ease((u - AFTER_WHOLE) / (1.0 - AFTER_WHOLE))
+        };
+        p.blend(&own, out)
     }
 
     /// The getting up's pose while it lasts (`GET_UP` at `GET_UP_RATE`); when it is over the
@@ -986,6 +1159,16 @@ impl Animator {
                 _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
                 _ => None,
             };
+            // A stance whose row names a clip to play after it, ended into the idle or the
+            // stride, plays that clip on (MODELS.md 9.1); any other stance cuts it.
+            let next = self.next.take().filter(|_| !motion.rigid);
+            self.after = match (motion.clips, next) {
+                (Some(set), Some(n)) if matches!(state, anim::IDLE | anim::RUN) => {
+                    played_after(set, n, dt.clamp(0.0, 0.25))
+                }
+                _ if matches!(state, anim::IDLE | anim::RUN) => self.after,
+                _ => None,
+            };
             self.from = self.current;
             self.fade = 0.0;
             self.fade_over = fade_secs(state);
@@ -1010,6 +1193,17 @@ impl Animator {
         let dt = moving;
         let distance = moved.truncate().length();
         self.t += dt;
+        // A striker's hold waits for its swing to bite (FEEL.md 3.6): told at the end of the
+        // first frame whose clock has reached the clip's contact.
+        match (self.bite, state) {
+            (Some(secs), anim::SWING) if self.t + 1e-5 >= bite_secs(motion) => {
+                self.hold.begin(secs, state);
+                self.bite = None;
+            }
+            (Some(_), anim::WINDUP | anim::SWING) => {}
+            (Some(_), _) => self.bite = None,
+            (None, _) => {}
+        }
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
             .rem_euclid(std::f32::consts::TAU);
         self.fade = (self.fade + dt / self.fade_over).min(1.0);
@@ -1033,6 +1227,12 @@ impl Animator {
             crouched,
         };
         let mut target = self.target(&input, distance, motion);
+        if let Some(a) = self.after.as_mut() {
+            let mut clip = Some(a.clip);
+            Beside::run(&mut clip, dt);
+            a.clip = clip.unwrap_or(a.clip);
+        }
+        target = self.played_on(&input, motion, target);
         Beside::run(&mut self.rising, dt);
         if let Some(rise) = self.risen(&input, motion) {
             target = rise;
@@ -1249,6 +1449,7 @@ mod tests {
         let mut blow = Clip::new("blow", 30, false, 0.0, frames(41, UPPER_ARM_R, 3.0));
         blow.strike = 10;
         blow.rest = 20;
+        blow.contact = 14;
         let slow = Clip::new("slow", 30, true, 2.0, frames(31, THIGH_L, 12.0));
         let fast = Clip::new("fast", 30, true, 6.0, frames(21, THIGH_L, 18.0));
         // A flinch: the head nods four degrees a frame for ten frames.
@@ -1339,6 +1540,12 @@ mod tests {
             assert!(
                 (clip_seconds(clip, anim::SWING, act.active, Some(act)) * 30.0 - 20.0).abs() < 1e-3
             );
+            // The contact (frame 14) is four tenths into the active part, so it is drawn four
+            // tenths into the active ticks, whatever their length.
+            let share = contact_share(&motion);
+            assert!((share - 0.4).abs() < 1e-6, "{share}");
+            let bite = clip_seconds(clip, anim::SWING, share * act.active, Some(act));
+            assert!((bite * 30.0 - 14.0).abs() < 1e-3, "{}", bite * 30.0);
             let wound = run(&mut a, anim::WINDUP, act.windup);
             if act.windup > 0.2 {
                 assert!(
@@ -1365,6 +1572,30 @@ mod tests {
         let clip = &set.clips[0];
         assert!((clip_seconds(clip, anim::WINDUP, 5.0, None) * 30.0 - 10.0).abs() < 1e-3);
         assert!((clip_seconds(clip, anim::SWING, 5.0, None) * 30.0 - 20.0).abs() < 1e-3);
+        // A swing without a clip, a clip without the mark, a thing: the strike.
+        let mut unmarked = set.clone();
+        unmarked.clips[0].contact = crate::clips::NO_MARK;
+        for motion in [
+            Motion::NONE,
+            Motion {
+                clips: Some(&unmarked),
+                hold: BLADE,
+                ..Motion::NONE
+            },
+            Motion {
+                clips: Some(&set),
+                hold: STAFF,
+                ..Motion::NONE
+            },
+            Motion {
+                clips: Some(&set),
+                hold: BLADE,
+                rigid: true,
+                ..Motion::NONE
+            },
+        ] {
+            assert_eq!(contact_share(&motion), 0.0);
+        }
     }
 
     /// FEEL.md 3.6: a hold shows the pose of the frame it is told in for its seconds of the
@@ -1478,6 +1709,221 @@ mod tests {
         one.tell(0.1);
         let held: f32 = (0..30).map(|_| 0.01 - one.eat(0.01, anim::IDLE)).sum();
         assert!((held - 0.1).abs() < 1e-5, "{held}");
+    }
+
+    /// FEEL.md 3.6: a striker's hold waits for its swing to bite. Told in the wind-up, it is
+    /// told at the end of the first frame whose swing has reached the clip's contact (four
+    /// tenths into the made-up blow's active part: 0.1 s of a 0.25 s swing) and the pose held
+    /// is the blade at the contact; told past it, at the end of that frame; a swing that ends
+    /// first holds nothing; without the mark, from the swing's first frame.
+    #[test]
+    fn a_striker_is_held_where_its_blow_bites() {
+        let set = made_up_set();
+        let mut unmarked = set.clone();
+        unmarked.clips[0].contact = crate::clips::NO_MARK;
+        let act = Act {
+            windup: 0.1,
+            active: 0.25,
+            recover: 0.3,
+        };
+        let frame = 1.0 / 60.0;
+        let swung = |set: &ClipSet, told_at: usize, swing: usize| {
+            let motion = Motion {
+                clips: Some(set),
+                hold: BLADE,
+                act: Some(act),
+                ..Motion::NONE
+            };
+            assert!((bite_secs(&motion) - if set == &unmarked { 0.0 } else { 0.1 }).abs() < 1e-6);
+            let mut a = Animator::new(anim::WINDUP);
+            let mut poses = Vec::new();
+            for n in 0..40 {
+                let state = match n {
+                    n if n < 6 => anim::WINDUP,
+                    n if n < 6 + swing => anim::SWING,
+                    _ => anim::RECOVER,
+                };
+                if n == told_at {
+                    a.bite(0.05);
+                }
+                let p = a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                poses.push((p, a.held()));
+            }
+            poses
+        };
+        let first_held = |poses: &[(Pose, bool)]| poses.iter().position(|(_, h)| *h);
+        // Told in the wind-up: the sixth frame of the swing reaches 0.1 s (frame 11 of the
+        // run); it is drawn at the contact, and the three whole frames after it stand.
+        let poses = swung(&set, 3, 15);
+        let bit = first_held(&poses).expect("bitten");
+        assert_eq!(bit, 11);
+        assert!(
+            (blow_frame(&poses[bit].0) - 14.0).abs() < 0.05,
+            "{}",
+            blow_frame(&poses[bit].0)
+        );
+        for j in 1..=2 {
+            assert_eq!(poses[bit + j].0, poses[bit].0, "held frame {j}");
+        }
+        assert_ne!(poses[bit + 4].0, poses[bit].0, "moves after it");
+        // Told past the contact (the ninth frame of the swing): held from that frame's end.
+        assert_eq!(first_held(&swung(&set, 14, 15)), Some(14));
+        // A swing of three frames ends before it bites: nothing is held, in the recovery
+        // either.
+        assert_eq!(first_held(&swung(&set, 3, 3)), None);
+        // Without the mark it bites on the swing's first frame.
+        assert_eq!(first_held(&swung(&unmarked, 3, 15)), Some(6));
+    }
+
+    /// MODELS.md 9.1: a row's `after` plays its clip on once past its stance. An ability of one
+    /// tick shows its gesture after the tick; a cast's release has its follow-through at the
+    /// clip's own speed; either is whole for `AFTER_WHOLE` of what is left and ends on the
+    /// stance's own pose. A stance but the idle and the stride cuts it, a cast ended before its
+    /// strike has none, and the timeline is the same frame for frame with it and without it.
+    #[test]
+    fn a_clip_is_played_on_after_its_stance() {
+        use crate::clips::{DRIVEN, NONE, Play, pack_frame};
+        let mut set = made_up_set();
+        // A gesture of fifteen frames, no marks: the head nods four degrees a frame.
+        let mut data = Vec::new();
+        for f in 0..16 {
+            let mut rot = [Quat::IDENTITY; DRIVEN];
+            rot[HEAD] = ry(f as f32 * 4.0);
+            data.extend_from_slice(&pack_frame(&rot, Vec3::ZERO));
+        }
+        set.clips.push(Clip::new("gesture", 30, false, 0.0, data));
+        set.abilities = vec!["quick".into()];
+        // A cast plays the blow (its strike at frame 10) and goes on after it; the quick
+        // ability plays the gesture, and goes on after it too.
+        set.plays.push(Play {
+            after: 0,
+            ..Play::plain(anim::CAST, hold::ANY, 0, 0)
+        });
+        set.plays.push(Play {
+            after: 4,
+            ability: 0,
+            ..Play::plain(anim::CAST, hold::ANY, 4, 0)
+        });
+        let mut plain = set.clone();
+        for p in &mut plain.plays {
+            p.after = NONE;
+        }
+        let frame = 1.0 / 60.0;
+        // Each frame's pose, stance and stance's clock, for stances held so many frames each.
+        let run = |set: &ClipSet, ability: Option<&str>, act: Act, script: &[(u8, usize)]| {
+            let motion = Motion {
+                clips: Some(set),
+                act: Some(act),
+                ability,
+                ..Motion::NONE
+            };
+            let mut a = Animator::new(anim::IDLE);
+            let mut out = Vec::new();
+            for &(state, n) in script {
+                for _ in 0..n {
+                    let moved = if state == anim::RUN {
+                        Vec3::X * 3.0
+                    } else {
+                        Vec3::ZERO
+                    };
+                    let p = a.advance_motion(state, false, frame, moved, 0.0, 29.0, 0.0, &motion);
+                    out.push((p, a.state(), a.t));
+                }
+            }
+            out
+        };
+        let nod = |p: &Pose| p.rot[HEAD].angle_between(Quat::IDENTITY).to_degrees() / 4.0;
+        let tick = Act {
+            windup: 0.0,
+            active: 0.0,
+            recover: 0.0,
+        };
+        // Quickening's one tick (50 ms, three frames), then the idle: the gesture goes on from
+        // where its three frames left it, a sixtieth of a second a frame, whole (once the
+        // idle's fade in is over) to 60% of what was left and over by its end; without the
+        // row's `after`, nothing is seen.
+        let script = [(anim::IDLE, 10), (anim::CAST, 3), (anim::IDLE, 40)];
+        let with = run(&set, Some("quick"), tick, &script);
+        let without = run(&plain, Some("quick"), tick, &script);
+        for k in 8..14 {
+            let f = 13 + k;
+            let want = (4.0 + k as f32) * 0.5;
+            assert!(
+                (nod(&with[f].0) - want).abs() < 0.05,
+                "idle frame {k}: the gesture at {} for {want}",
+                nod(&with[f].0)
+            );
+        }
+        assert!(nod(&without[20].0) < 0.05, "{}", nod(&without[20].0));
+        assert_eq!(with[52].0, without[52].0, "over: the idle again");
+        // A cast of 0.1 s, then the idle: the follow-through goes on from the strike.
+        let cast = Act {
+            windup: 0.1,
+            active: 0.0,
+            recover: 0.0,
+        };
+        let script = [(anim::IDLE, 10), (anim::CAST, 6), (anim::IDLE, 80)];
+        let with = run(&set, None, cast, &script);
+        let without = run(&plain, None, cast, &script);
+        let f = 16 + 20;
+        assert!(
+            (blow_frame(&with[f].0) - (10.0 + 21.0 * 0.5)).abs() < 0.1,
+            "{}",
+            blow_frame(&with[f].0)
+        );
+        // (Without it the idle's own pose, its arm hanging.)
+        let idle = pose(&AnimInput {
+            state: anim::IDLE,
+            t: without[f].2,
+            hips_z: 29.0,
+            ..AnimInput::default()
+        });
+        assert_eq!(without[f].0, idle);
+        // The timeline is the same, frame for frame: the stances and their clocks.
+        for (a, b) in with.iter().zip(&without) {
+            assert_eq!((a.1, a.2), (b.1, b.2));
+        }
+        // Cut by a wind-up: its pose is the wind-up's as if no clip had played on.
+        let cut = run(
+            &set,
+            None,
+            cast,
+            &[
+                (anim::IDLE, 10),
+                (anim::CAST, 6),
+                (anim::IDLE, 8),
+                (anim::WINDUP, 30),
+            ],
+        );
+        let uncut = run(
+            &plain,
+            None,
+            cast,
+            &[
+                (anim::IDLE, 10),
+                (anim::CAST, 6),
+                (anim::IDLE, 8),
+                (anim::WINDUP, 30),
+            ],
+        );
+        assert_eq!(cut.last().map(|p| p.0), uncut.last().map(|p| p.0));
+        // The stride does not cut it: the arm goes on over the stride's legs.
+        let strode = run(
+            &set,
+            None,
+            cast,
+            &[(anim::IDLE, 10), (anim::CAST, 6), (anim::RUN, 20)],
+        );
+        assert!(
+            (blow_frame(&strode[35].0) - (10.0 + 20.0 * 0.5)).abs() < 0.1,
+            "{}",
+            blow_frame(&strode[35].0)
+        );
+        // A cast ended before its strike (the zone stopped it at 0.05 s of its 0.1): none.
+        let script = [(anim::IDLE, 10), (anim::CAST, 3), (anim::IDLE, 40)];
+        let stopped = run(&set, None, cast, &script);
+        let plain_stopped = run(&plain, None, cast, &script);
+        assert!(stopped.iter().zip(&plain_stopped).all(|(a, b)| a.0 == b.0));
     }
 
     /// The bundle's own clips (MODELS.md 9.1): the library's hit, the flinch, and its death,

@@ -262,6 +262,7 @@ fn draw_with(
             pops,
             first_person: false,
             hurt: 0.0,
+            quickened: 0.0,
             chosen: 0,
             combo,
             zoom: 1.0,
@@ -911,6 +912,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 pops: &[],
                 first_person: false,
                 hurt: 0.0,
+                quickened: 0.0,
                 chosen: 0,
                 combo: (0, 9.0),
                 zoom: 1.0,
@@ -975,4 +977,45 @@ fn nothing_of_the_world_lies_under_a_plate() {
             assert!(drawn > 300, "{drawn} names drawn at {size:?}");
         }
     }
+}
+
+/// FEEL.md 6 (SORCERESS-KIT.md 4.1): Quickened's edge in the first person is pale bands at
+/// both sides of the frame alone, the whole height, the widest six hundredths of its width,
+/// in air's light ink, a quarter covered at the very edge, as the hurt edge is drawn; whole
+/// on the frame the status lands, gone in 0.40 s, nothing drawn at 0.
+#[test]
+fn quickened_lands_as_a_pale_edge_at_both_sides() {
+    for size in [(1920.0, 1080.0), (1280.0, 720.0)] {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let mut state = ui::UiState::default();
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+        hud_quickened(&mut ui, 1.0);
+        hud_quickened(&mut ui, 0.0);
+        ui.end();
+        assert_eq!(canvas.rects.len(), 6, "three bands a side, and none at 0");
+        let mut left = 1.0;
+        for (r, c) in &canvas.rects {
+            let side = r.x == 0.0 || (r.x + r.w - size.0).abs() < 1e-3;
+            assert!(side && r.y == 0.0 && r.h == size.1, "{r:?} at {size:?}");
+            assert!(r.w <= 0.06 * size.0 + 1e-3, "{r:?}");
+            assert_eq!([c[0], c[1], c[2]], [0.913, 0.913, 1.0]);
+            if r.x == 0.0 {
+                left *= 1.0 - c[3];
+            }
+        }
+        let covered = 1.0 - left;
+        assert!(
+            (covered - 0.25).abs() < 0.01,
+            "{covered} covered at the edge"
+        );
+    }
+    let dt = 1.0 / 60.0;
+    let mut edge = quickened_edge(0.0, true, dt);
+    assert_eq!(edge, 1.0);
+    for frame in 1..=24 {
+        edge = quickened_edge(edge, false, dt);
+        assert!(frame == 24 || edge > 0.0, "still there at frame {frame}");
+    }
+    assert!(edge < 1e-4, "gone in 0.40 s: {edge}");
 }

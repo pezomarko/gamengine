@@ -123,6 +123,11 @@ const JOLT_GIVEN: (f32, f32, f32) = (0.0, 1.2, 0.08);
 const JOLT_TAKEN: (f32, f32, f32) = (0.8, -1.4, 0.09);
 const JOLT_SHOVED: (f32, f32, f32) = (0.0, -0.6, 0.08);
 const JOLT_DOWN: (f32, f32, f32) = (0.0, -2.5, 0.12);
+/// A blow struck with the hand empty in the first person (FEEL.md 6, SORCERESS-KIT.md 4.1:
+/// the Kick, a blow of the legs, which the view does not show) nods the view 1.5 degrees down
+/// on its strike's frame and lets it back as the recoil's punch returns (`PUNCH_DECAY_SECS`:
+/// most of it gone in 0.15 s), within the jolts' bounds and their setting.
+const JOLT_NOD: (f32, f32, f32) = (0.0, 1.5, PUNCH_DECAY_SECS);
 
 impl Impulse {
     /// A jolt of `yaw` and `pitch` degrees, falling to a third in `third` seconds, unless one
@@ -255,6 +260,10 @@ pub(super) struct OwnBlow {
     /// Its striker's hold and the camera's nod made on its word (once a blow: a cleave's
     /// three words nod once).
     pub(super) felt: bool,
+    /// The seconds of the frames that drew the own body in this blow's swing, and whether its
+    /// striker's hold is told (`own_bitten`).
+    pub(super) drawn: f32,
+    pub(super) held: bool,
 }
 
 impl OwnBlow {
@@ -366,6 +375,8 @@ pub(super) fn own_test(
             runs,
             contact: None,
             felt: false,
+            drawn: 0.0,
+            held: false,
         });
     }
     let b = blow.as_mut()?;
@@ -404,6 +415,68 @@ pub(super) fn blow_of<'a>(
     let index = (e.acting as usize).checked_sub(1)?;
     let ability = &pack?.abilities.get(index)?.ability;
     blow_arc(ability).map(|_| (ability, e.anim == anim::SWING))
+}
+
+/// The blow a word of a hit is of, for the body struck alone (FEEL.md 3.6; RA2's W1, the
+/// reviewer's cure): its striker's as `blow_of` finds it; or, where the word is shown while
+/// its striker is still drawn winding up (the word's wait ran out before the strike was
+/// drawn: rule 5 gives way, FEEL.md 3.5), the blow it winds up, as a word about the own body
+/// takes it (`newest_blow`); or `ended`, a blow whose wind-up its striker's track ended with
+/// no swing drawn (`ended_blow`). The striker itself is never held in its wind-up: a hold
+/// eats drawn motion, and the wind-up's is the warning.
+pub(super) fn struck_by<'a>(
+    by: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&'a ContentPack>,
+    ended: Option<&'a gm_core::vocab::Ability>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    use gm_core::sim::anim;
+    if let Some((blow, _)) = blow_of(by, others, pack) {
+        return Some(blow);
+    }
+    let Some(e) = others.iter().find(|e| e.id == by) else {
+        return ended;
+    };
+    if e.anim != anim::WINDUP {
+        return ended;
+    }
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| ability)
+}
+
+/// A blow the striker `by` is in by its track where the frame draws it in none (FEEL.md 3.6;
+/// RA2's W1): behind, a wind-up or a swing whose end the render tick `t` reached within
+/// `within` ticks (a far band's interval) with no swing drawn, its swing and recovery lost on
+/// the way (a word that waited for that end is shown on the frame it is drawn); else, ahead,
+/// the first sample the render tick has not reached that winds up, swings or recovers a blow
+/// (its samples late or its wind-up lost: the blow is in hand and not drawn yet). That
+/// blow; `None` otherwise, and for a striker drawn in a blow (`struck_by` reads that).
+pub(super) fn ended_blow<'a>(
+    c: &ClientState,
+    by: u32,
+    t: u32,
+    within: u32,
+    pack: Option<&'a ContentPack>,
+) -> Option<&'a gm_core::vocab::Ability> {
+    use gm_core::sim::anim;
+    let samples = &c.tracks().get(&by)?.samples;
+    let reached = samples.partition_point(|(tick, _)| *tick <= t);
+    let blow = |a: u8| matches!(a, anim::WINDUP | anim::SWING | anim::RECOVER);
+    let (at, now) = samples.get(reached.checked_sub(1)?)?;
+    if blow(now.anim) {
+        return None;
+    }
+    let lately = gm_core::sim::tick_delta(t, *at) <= within as i32;
+    let behind = reached
+        .checked_sub(2)
+        .and_then(|i| samples.get(i))
+        .filter(|(_, e)| lately && matches!(e.anim, anim::WINDUP | anim::SWING));
+    let ahead = || samples.iter().skip(reached).find(|(_, e)| blow(e.anim));
+    let (_, e) = behind.or_else(ahead)?;
+    let index = (e.acting as usize).checked_sub(1)?;
+    let ability = &pack?.abilities.get(index)?.ability;
+    blow_arc(ability).map(|_| ability)
 }
 
 /// Whether a word is the zone's about a blow on the own body (the architect's F2 of
@@ -551,12 +624,14 @@ pub(super) fn own_struck_of(
 /// blow's word alone: a bolt's, an area's and a pulse's make none (their striker is drawn in
 /// no blow). `own`: the own blow a word of the own hand is of; `me_at`: where the own body is
 /// drawn and the way it faces.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn flinch_of(
     w: &crate::fx::Word,
     me: u32,
     others: &[gm_net::client::RenderEntity],
     pack: Option<&ContentPack>,
     own: Option<&gm_core::vocab::Ability>,
+    ended: Option<&gm_core::vocab::Ability>,
     me_at: (Vec3, f32),
     rate: TickRate,
 ) -> Option<(u32, bool)> {
@@ -576,7 +651,7 @@ pub(super) fn flinch_of(
     let blow = if w.by == me {
         own?
     } else {
-        blow_of(w.by, others, pack)?.0
+        struck_by(w.by, others, pack, ended)?
     };
     let weight = weight_of(blow, rate.dt());
     let at = |id: u32| {
@@ -612,6 +687,7 @@ pub(super) fn held_by(
     others: &[gm_net::client::RenderEntity],
     pack: Option<&ContentPack>,
     own: Option<&gm_core::vocab::Ability>,
+    ended: Option<&gm_core::vocab::Ability>,
     rate: TickRate,
 ) -> Vec<(u32, f32)> {
     let dt = rate.dt();
@@ -628,10 +704,13 @@ pub(super) fn held_by(
             absorbed,
             ..
         } => {
+            // (The body struck is held by the blow its striker winds up when the word is shown
+            // before the strike is drawn, `struck_by`; the striker only in its swing.)
             let (blow, swinging) = if w.by == me {
                 (own, false)
             } else {
-                blow_of(w.by, others, pack).map_or((None, false), |(b, s)| (Some(b), s))
+                let swinging = blow_of(w.by, others, pack).is_some_and(|(_, s)| s);
+                (struck_by(w.by, others, pack, ended), swinging)
             };
             let Some(span) = blow.and_then(|b| hit_stop_of(b, dt)) else {
                 return held;
@@ -652,6 +731,20 @@ pub(super) fn held_by(
         crate::fx::Said::Healed { .. } => {}
     }
     held
+}
+
+/// Whether the own striker's hold is due on a frame that shows predicted tick `tick` (FEEL.md
+/// 3.6): the client's own test has found the blow's contact on a tick the frame has reached
+/// (`OwnBlow::contact`), and the own swing as drawn has reached its bite, `bite` seconds into
+/// it (`Avatars::bite_secs`; `OwnBlow::drawn`, the seconds of the frames that drew the own
+/// body in its swing, the clock its animator plays the clip by). Once a blow.
+pub(super) fn own_bitten(blow: &mut OwnBlow, tick: u32, bite: f32) -> bool {
+    let Some((found, _)) = blow.contact.filter(|_| !blow.held) else {
+        return false;
+    };
+    let bit = gm_core::sim::tick_delta(tick, found) >= 0 && blow.drawn + 1e-5 >= bite;
+    blow.held |= bit;
+    bit
 }
 
 impl Online {
@@ -685,6 +778,63 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
     let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
     let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
     Some((ability, elapsed))
+}
+
+/// The way the own body is drawn looking, yaw and pitch, and whether it is free of that look
+/// (MODES.md 5.1, 5.3; FEEL.md 6): the mover's facing while a turn holds it (a target-action's
+/// lock: the zone turns the body to its target) or while a cast placed on a point runs (the
+/// frames carry the aim at the point, `Rpg::aim_from`: `placed`, its yaw and pitch, which
+/// the mover's facing is), the camera's `view` otherwise; an RPG body is free of the camera
+/// between its actions, and turns to its look while it acts. (Until AP14 a placed cast's
+/// body turned to the camera's yaw while it acted, its staff away from where its bolt flew.)
+fn own_look(
+    rpg: bool,
+    locked: bool,
+    placed: Option<(f32, f32)>,
+    mover_yaw: f32,
+    view: (f32, f32),
+) -> (f32, f32, bool) {
+    match placed {
+        Some((_, pitch)) if !locked => (mover_yaw, pitch, rpg),
+        _ if locked => (mover_yaw, view.1, false),
+        _ => (view.0, view.1, rpg),
+    }
+}
+
+/// Whether the own body strikes with the hand empty in the first person (FEEL.md 6): it is
+/// drawn in a blow whose ability is the one in the hand (MODES.md 3.7) and names no prop (the
+/// Kick on key 2: a blow of the legs, which the view does not show). A blow pressed on another
+/// key (Mighty Strike) is struck with what the hand holds and is carried across the view, as
+/// the knife's is.
+fn bare_blow(
+    content: &crate::content::Content,
+    pack: Option<&ContentPack>,
+    c: &ClientState,
+    own_anim: u8,
+) -> bool {
+    use gm_core::sim::anim;
+    c.sheet.kit.mode == gm_core::vocab::Mode::Fps
+        && matches!(own_anim, anim::WINDUP | anim::SWING | anim::RECOVER)
+        && c.mover
+            .script
+            .is_some_and(|s| c.mover.in_hand(&c.sheet.kit) == Some(s.ability))
+        && gun_hand_prop(content, pack, c).is_none()
+}
+
+/// How far the own body's cast has come (FEEL.md 6), 0 at its first tick and 1 at its
+/// release, while it is drawn casting what leaves after its first tick: a bolt or an area, by
+/// the tick of its first such step; `frac` the share of the next tick the frame is drawn at.
+/// `None` for anything else (Quickening's cast of one tick holds nothing).
+fn cast_progress(c: &ClientState, frac: f32) -> Option<f32> {
+    use gm_core::vocab::Verb;
+    let (ability, elapsed) = own_script_of(c)?;
+    let release = ability
+        .steps
+        .iter()
+        .find(|s| matches!(s.verb, Verb::Projectile(_) | Verb::AreaEffect(_)))?
+        .at;
+    (release > 0 && own_anim_of(c) == gm_core::sim::anim::CAST)
+        .then(|| ((elapsed as f32 + frac) / release as f32).clamp(0.0, 1.0))
 }
 
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
@@ -948,8 +1098,6 @@ struct Predicted {
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
     dt: f32,
-    /// The own blow's contact, when this frame's ticks found one (FEEL.md 3.6): the body.
-    own_contact: Option<u32>,
 }
 
 /// Where the frame is seen from (`App::seen`): the own hull's drawn origin, the eye over
@@ -1181,7 +1329,7 @@ impl App {
         // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
         self.own_bolts(predicted.dt);
         self.told(&seen);
-        self.own_held(&predicted);
+        self.own_held(frame_dt, &predicted);
         self.script_target(&predicted, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
@@ -1226,6 +1374,7 @@ impl App {
                 stance: e.anim,
                 statuses: e.status,
                 distance: (e.pos - seen.centre).length(),
+                health: e.health,
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -1264,6 +1413,7 @@ impl App {
                 stance: own_anim,
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
+                health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
             }),
             others,
             front,
@@ -2489,7 +2639,6 @@ impl App {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
         let mut no_way = None;
-        let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -2576,13 +2725,11 @@ impl App {
             let (kinds, pack) = (&o.kinds, o.pack.as_ref());
             let unhurt = |id: u32| unhurt_of(kinds, pack, id);
             let size = |id: u32| super::looks::drawn_scale(pack, kinds.get(&id));
-            own_contact = own_contact.or(own_test(
-                c,
-                datagram.view_tick,
-                bsp,
-                &mut o.own_blow,
-                |view| blow_bodies(c, view, unhurt, size),
-            ));
+            // (What it finds is kept in the own blow, `OwnBlow::contact`: `App::own_held`
+            // holds the striker once the frame reaches it and the clip's bite.)
+            own_test(c, datagram.view_tick, bsp, &mut o.own_blow, |view| {
+                blow_bodies(c, view, unhurt, size)
+            });
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
             if c.mover.mv.on_ground {
@@ -2627,7 +2774,6 @@ impl App {
             rpg_bodies,
             scripted,
             dt,
-            own_contact,
         })
     }
 
@@ -2896,8 +3042,27 @@ impl App {
             // Whose poses it holds (FEEL.md 3.6), in the picture alone.
             // (The own body's part of a word about a blow on it was made as it came.)
             let mine = about_own(&w, me);
-            for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
+            // A blow of another's whose wind-up its track ended undrawn (RA2's W1).
+            let ended = ended_blow(c, w.by, seen.t, hold, o.pack.as_ref());
+            let held = held_by(
+                &w,
+                me,
+                &seen.others,
+                o.pack.as_ref(),
+                own_blow,
+                ended,
+                o.rate,
+            );
+            for (key, secs) in held {
                 if key == OWN && mine {
+                    continue;
+                }
+                // Another striker is held once its swing bites, at its clip's contact.
+                if key == w.by && w.by != me {
+                    if let Some(a) = self.active.as_mut() {
+                        a.avatars.bite(key, secs);
+                    }
+                    Self::feel_line(frame, format_args!("hold {key} {secs:.4} at its bite"));
                     continue;
                 }
                 // One's own heavy blow, on its word (`OWN_HOLD_ON_TEST`): once a blow, while
@@ -2934,6 +3099,7 @@ impl App {
                 &seen.others,
                 o.pack.as_ref(),
                 own_blow,
+                ended,
                 me_at,
                 o.rate,
             )
@@ -3356,20 +3522,33 @@ impl App {
         own_anim
     }
 
-    /// The own striker's hold (FEEL.md 3.6): on the frame whose ticks found the own blow's
-    /// contact, while the own body is drawn in the swing (a hold never reaches into a
-    /// recovery), its pose and the first person's view model are held for the blow's
-    /// `hit_stop`. Nothing it does reaches the prediction or the frames sent.
-    fn own_held(&mut self, predicted: &Predicted) {
-        if !OWN_HOLD_ON_TEST || predicted.own_contact.is_none() {
+    /// The own striker's hold (FEEL.md 3.6): on the first frame that has reached the tick the
+    /// own test found the blow's contact on and whose own swing as drawn has reached the
+    /// clip's bite (`own_bitten`), while the own body is drawn in the swing (a hold never
+    /// reaches into a recovery), its pose and the first person's view model are held for the
+    /// blow's `hit_stop`. Nothing it does reaches the prediction or the frames sent.
+    fn own_held(&mut self, frame_dt: f32, predicted: &Predicted) {
+        if !OWN_HOLD_ON_TEST {
             return;
         }
         let frame = self.frame_no();
+        let bite = self
+            .active
+            .as_ref()
+            .map_or(0.0, |a| a.avatars.bite_secs(OWN));
         let Some(o) = self.online.as_mut() else {
             return;
         };
         let Some(c) = o.client.as_ref() else { return };
         if own_anim_of(c) != gm_core::sim::anim::SWING {
+            return;
+        }
+        // The own swing's clock as its animator keeps it: this frame's seconds from its first.
+        let bit = o.own_blow.as_mut().is_some_and(|b| {
+            b.drawn += frame_dt.clamp(0.0, 0.25);
+            own_bitten(b, c.tick, bite)
+        });
+        if !bit {
             return;
         }
         let span = o
@@ -3667,6 +3846,26 @@ impl App {
             .online
             .as_mut()
             .map_or(frame_dt, |o| o.view_hold.eat(frame_dt, own_anim));
+        // The first person's view model is moved by the own body (FEEL.md 6) before the
+        // camera's angles are made: a blow struck with the hand empty nods the view on its
+        // strike's frame, a jolt of this frame.
+        let nod = seen.viewport == Viewport::First && {
+            let moves = self.own_moves(predicted, own_anim);
+            self.view.sway.step(&moves, frame_dt, moving)
+        };
+        // Quickened landing on the own body is seen at the frame's sides in the first person
+        // (FEEL.md 6): by the predicted statuses, whose bit comes on the cast's own tick.
+        let hasted = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_some_and(|c| {
+                c.mover.statuses.mask() & (1 << gm_core::vocab::Status::Haste.index()) != 0
+            });
+        let landed = seen.viewport == Viewport::First && hasted && !self.view.hasted;
+        self.view.quickened =
+            super::hud_view::quickened_edge(self.view.quickened, landed, frame_dt);
+        self.view.hasted = hasted;
         // The camera's jolt (FEEL.md 3.6): a knockdown's on its first frame drawn, then all
         // that is made by now, as angles turned after the camera's place is made; the frames
         // sent carry the aim made before it (`App::predict`).
@@ -3677,6 +3876,9 @@ impl App {
                     o.impulse.add(JOLT_DOWN);
                 }
                 o.was_down = down;
+                if nod {
+                    o.impulse.add(JOLT_NOD);
+                }
                 o.impulse.angles()
             }
             None => (0.0, 0.0),
@@ -3686,43 +3888,50 @@ impl App {
             self.feel_note(format_args!("jolt yaw {:.3} pitch {:.3}", jolt.0, jolt.1));
         }
         match seen.viewport {
-            Viewport::First => {
-                self.own_view_model(frame_dt, moving, jolt, predicted, seen, own_anim)
-            }
+            Viewport::First => self.own_view_model(jolt, predicted, seen),
             _ => self.own_body(frame_dt, jolt, seen, own_anim),
         }
     }
 
+    /// What moves the first person's view model this frame (FEEL.md 6): the own stance as
+    /// drawn, whether its blow is struck with the hand empty (`bare_blow`), a release among
+    /// the frame's own actions (a bolt let go, an area cast), a cast held (`cast_progress`).
+    fn own_moves(&self, predicted: &Predicted, own_anim: u8) -> crate::avatars::Moves {
+        let released = predicted.own_actions.iter().any(|a| {
+            matches!(
+                a,
+                gm_core::sim::Action::Fire { .. } | gm_core::sim::Action::Area { .. }
+            )
+        });
+        let moves = crate::avatars::Moves {
+            anim: own_anim,
+            released,
+            ..Default::default()
+        };
+        let Some(o) = self.online.as_ref() else {
+            return moves;
+        };
+        let Some(c) = o.client.as_ref() else {
+            return moves;
+        };
+        let frac = (o.accumulator / predicted.dt).clamp(0.0, 1.0);
+        crate::avatars::Moves {
+            bare: bare_blow(&self.content, o.pack.as_ref(), c, own_anim),
+            cast: cast_progress(c, frac),
+            ..moves
+        }
+    }
+
     /// The view model (LOOK.md 6.4): the held prop in the frame's corner, with the
-    /// stride's bob and a kick on a launch; a swing is carried across the view by the
-    /// own stance, by `moving` seconds of the frame (a hold takes the rest, FEEL.md 3.6).
+    /// stride's bob and what the own body moves it by (`View::sway`, stepped in `own_view`).
     /// Returns the camera with the recoil's punch (MODES.md 3.3).
     fn own_view_model(
         &mut self,
-        frame_dt: f32,
-        moving: f32,
         jolt: (f32, f32),
         predicted: &Predicted,
         seen: &Seen,
-        own_anim: u8,
     ) -> (Vec3, f32, f32) {
         let eye = seen.eye;
-        let fired = predicted
-            .own_actions
-            .iter()
-            .any(|a| matches!(a, gm_core::sim::Action::Fire { .. }));
-        let want = match own_anim {
-            gm_core::sim::anim::WINDUP => -1.0,
-            gm_core::sim::anim::SWING => 1.0,
-            gm_core::sim::anim::RECOVER => 0.55,
-            _ => 0.0,
-        };
-        let rate = if want == 0.0 { 9.0 } else { 34.0 };
-        self.view.swing += (want - self.view.swing) * (moving * rate).min(1.0);
-        if fired {
-            self.view.kick = 1.0;
-        }
-        self.view.kick = (self.view.kick - frame_dt * 6.0).max(0.0);
         self.view.stride += predicted.own_travel / 64.0;
         let bsp = &self.bsp;
         let Some(o) = self.online.as_ref() else {
@@ -3749,21 +3958,25 @@ impl App {
                 .prop(&key, |model| Some(characters.add_model(gpu, model)))
         });
         let reload = reload_progress(c);
-        // (Not while the scope is up, MODES.md 3.2.)
-        self.view.model = prop.filter(|_| !self.input.scoped).map(|slot| ViewModel {
-            slot,
+        // The eye is told every frame of the first person, with the hand empty too: the own
+        // body's anchors lie on its view (FEEL.md 6). (No prop while the scope is up, MODES.md
+        // 3.2.)
+        self.view.model = Some(ViewModel {
+            slot: prop.filter(|_| !self.input.scoped),
             fit,
-            eye,
-            yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
-            pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
-            stride: if c.mover.mv.on_ground {
-                self.view.stride
-            } else {
-                0.0
+            eye: crate::avatars::Eye {
+                at: eye,
+                yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
+                pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
+                motion: self.view.sway.motion(
+                    if c.mover.mv.on_ground {
+                        self.view.stride
+                    } else {
+                        0.0
+                    },
+                    reload,
+                ),
             },
-            kick: self.view.kick,
-            swing: self.view.swing,
-            reload,
             light: crate::avatars::light_at(bsp, eye),
         });
         (
@@ -3798,9 +4011,18 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let locked = c.mover.lock_yaw.is_some();
-        let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
+        let placed = self
+            .rpg
+            .aim_from(c.mover.eye())
+            .filter(|_| rpg && c.mover.script.is_some());
+        let (look, look_pitch, free) = own_look(
+            rpg,
+            c.mover.lock_yaw.is_some(),
+            placed,
+            c.mover.yaw,
+            (self.sim.yaw, self.sim.pitch),
+        );
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish
@@ -3829,7 +4051,7 @@ impl App {
             key: OWN,
             origin: seen.centre,
             yaw,
-            pitch: self.sim.pitch,
+            pitch: look_pitch,
             anim: stance,
             body: build.body,
             named: None,
