@@ -193,6 +193,29 @@ CLIENT.md 4.8 the card).**
   the Warden's fall woke in the hours before (SKILLS.md 4) keeps it and binds without a
   choice of weapon.
 
+**The act is a moment (2026-12-25, RITE-2; PLAY-B's B-32: "everything points to this altar from
+the title on, and then it is a button").** Between "Bind this build" and the banner the game
+holds still for three seconds, from the hub's `Bound` on: the windows and the HUD go, two bars
+come, the eye stands beside the altar and draws in, he turns to the altar and kneels (the sitting
+down of SKILLS.md 2, so the squad beside him kneels as it does whenever he sits), the altar's
+fires rise in the colour of his first element, sparks go over from the stone to his hands, and
+the Signature is named, large and alone. Then he stands and the banner says the rest. Every
+client shows its own player's; to others he kneels. It is told and not decided: the build is
+bound before the first of it. **A blow, a death or Escape ends it at once** and the banner comes
+then, so nobody dies in it (the Warden may stand again behind one, section 5); no other key does
+anything meanwhile, so that no key held from before ends it unseen. Where the word came late
+(`RiteLate`) and he has gone from the altar or fights, there is no act and the banner comes
+alone. `crates/gm-client/src/act.rs`; CLIENT.md 4.8, LOOK.md 13.14. *Rejected:* a scene played
+by the zone (a body that cannot act for three seconds by a rule is one that can be killed in
+them); a card with the name on it (one more card is what was wrong with it).
+
+**What another weapon would wake is on the card (2026-12-25, B-33).** One chooses among the kinds
+of weapon carried, and most carry one: the card says so ("Your Essence wakes in the weapon you
+choose here. You carry one: the Sword."), says how long the Signature needs until it is ready
+again (B-36), and "Other weapons" puts what each of the others would wake in the build's place,
+those alone that his control style holds. Whoever wants one of them chooses "Not yet" and comes
+back with it.
+
 For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
 character unasked; migration 0023 took those rows back (HUB.md 3.9).
 
@@ -372,7 +395,28 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
-After it the map points at what the world offers next: the arena, the smith, hiring.
+After it the map points at what the world offers next: the smith, the arena, hiring.
+
+**The way goes on by one step at a time (2026-12-25, RITE-2; B-38).** The tracker's paper said
+"The Arena is open. The smith and the Tavern have more now." and pointed nowhere. Now it goes on
+as it did for the stages, one thing with its mark in the world and its metres: the smith, and once
+his window was opened the Arena, and once one stood in it that the rest is one's own and on the
+map. No eighth stage: the rows are `[[after]]` of `journey.toml`, in their order, those that have
+a sentence for the tracker (`stage.after.<key>_step`); nothing is passed or paid. What a character
+has been shown is kept by its client, beside the lessons it had. Under the step to the smith
+stands **what he would make of the parts one carries and what he asks for it**, which the client
+asks of the hub (the forge's own question): "A new Sword of your Iron and Ash costs 5 silver. You
+have 5 silver." Where the purse does not reach, in red, what is lacking and who leaves coin. The
+numbers behind it, for the owner's prices (section 14): a first journey leaves 5 silver; the
+Warden's three parts cost 10 to forge, his iron and ash without the basalt 5; the Signature stays
+in the old weapon until the Essence is moved, 20; what pays again is the Warden alone, 2 a kill.
+
+**The Arena says what it is (2026-12-25, B-35).** On the first entry a banner: two sides, blue
+names beside one and red ones to strike; no rounds and no prize, who falls stands again in a
+moment; how one leaves. The tracker says the place and what one does there, and how many one felled
+and how often one fell since one came. A foe's plate has a red line (LOOK.md 13.4), there and
+everywhere. Not decided here, for the owner: rounds, a count or a prize; seconds of peace after
+arriving (somebody was struck in his first).
 
 - **A stage pays its coin once an account** (2026-12-24, ECONOMY.md 9.2): an account's second
   character passes the same stages, has the same cells and the Hall's refill, and no coin; its

@@ -2,9 +2,12 @@
 //! words; the form the Essence takes in which weapon; what cannot be undone; a box to tick.
 //! The keyboard starts on "Not yet", which leaves everything as it is; "Bind this build" is
 //! off until the box is ticked. The same card, with less to say, wakes the Essence of one
-//! who bound without.
+//! who bound without. What the Essence would become in the weapons that are not carried is
+//! one press away, in the build's place: it wakes in what one brought, and one may go and
+//! bring another first (PLAY-B, B-33).
 
 use gm_core::build::{Build, ContentPack};
+use gm_core::tick::TickRate;
 use gm_net::control::RiteCard;
 use gm_words::{W, find, say, w};
 
@@ -33,6 +36,8 @@ pub(crate) struct Form {
     pub name: String,
     pub line: String,
     pub icon: Option<String>,
+    /// How long until it is ready again.
+    pub again: String,
 }
 
 /// A row of the build: what it is, what it is set to, and small print under it.
@@ -54,6 +59,11 @@ pub(crate) struct Facts {
     pub portrait: Option<String>,
     pub rows: Vec<Row>,
     pub forms: Vec<Form>,
+    /// What it would become in the kinds of weapon that are not carried: the weapon's name
+    /// and the form's.
+    pub others: Vec<(String, String)>,
+    /// They stand in the build's place.
+    pub others_up: bool,
     pub picked: usize,
     /// The Essence that is awake already, which the rite keeps.
     pub kept: Option<Form>,
@@ -76,6 +86,8 @@ pub(crate) struct Around<'a> {
     /// What is in the right hand, in words.
     pub in_hand: String,
     pub key: Option<Action>,
+    /// The tick the pack's times are written in.
+    pub rate: TickRate,
 }
 
 impl Facts {
@@ -85,14 +97,17 @@ impl Facts {
         icon: impl Fn(&str) -> Option<String>,
     ) -> Facts {
         let pack = around.pack;
+        let name = |key: &str| {
+            let def = pack.abilities.iter().find(|a| a.key == key);
+            crate::words::ability_name(key, def.map_or("", |a| a.ability.name.as_str()))
+        };
         let form = |key: &str| {
-            let packs = pack
-                .abilities
-                .iter()
-                .find(|a| a.key == key)
-                .map_or("", |a| a.ability.name.as_str());
+            let def = pack.abilities.iter().find(|a| a.key == key);
+            let again = def.and_then(|a| crate::describe::cooldown(a, around.rate));
+            let again = again.map(|secs| say(W::RiteAgain, &[("secs", secs.as_str().into())]));
             Form {
-                name: crate::words::ability_name(key, packs),
+                name: name(key),
+                again: again.unwrap_or_default(),
                 line: find("ability", key, "line").unwrap_or_default().to_string(),
                 icon: icon(key),
                 ..Form::default()
@@ -123,6 +138,11 @@ impl Facts {
             portrait: around.portrait.clone(),
             rows: rows(&card.build, pack, &around.in_hand),
             forms,
+            others: card
+                .others
+                .iter()
+                .map(|o| (crate::words::item_name(&o.template), name(&o.form)))
+                .collect(),
             kept: card.essence.as_deref().map(form),
             key: around.key,
             late: card.bound,
@@ -321,13 +341,55 @@ fn top<C: Canvas>(
         ui.text(Style::Text, Ink::Dim, x.round(), ly, text);
         ly += line;
     }
-    if !facts.late {
+    // The late card says nothing of the build, and has the room of it for the weapons.
+    if !facts.late || facts.others_up {
         y = rule(ui, r, y - 3.0 * s);
-        y += build(facts, ui, Rect::new(r.x, y, r.w, 0.0)) + 4.0 * s;
+        let at = Rect::new(r.x, y, r.w, 0.0);
+        // (In the build's place and as high as it: the card does not move under the pointer.)
+        let mut high = 0.0;
+        if !facts.late {
+            ui.dry_run(|ui| high = build(facts, ui, Rect::new(0.0, 0.0, r.w, 0.0)));
+        }
+        y += match facts.others_up {
+            true => others(facts, ui, at).max(high),
+            false => build(facts, ui, at),
+        };
+        y += 4.0 * s;
     }
     y += wakes(facts, ui, Rect::new(r.x, y, r.w, 0.0), f, armed) + 4.0 * s;
     y += warning(facts, ui, Rect::new(r.x, y, r.w, 0.0));
     y - r.y
+}
+
+/// What the Essence becomes in the weapons that are not carried, two columns of them, and what
+/// one does who wants one. Returns the height.
+fn others<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
+    let s = ui.scale;
+    let line = ui.line_of(Style::Text);
+    ui.text(Style::Head, Ink::Bone, r.x, r.y, w(W::RiteOthersHead));
+    let top = r.y + ui.line_of(Style::Head) + 2.0 * s;
+    let rows = facts.others.len().div_ceil(2);
+    let half = ((r.w - 14.0 * s) * 0.5).round();
+    let widest = |rows: &[(String, String)]| {
+        let wide = |(weapon, _): &(String, String)| ui.measure(Style::Text, weapon);
+        rows.iter().map(wide).fold(0.0, f32::max) + 9.0 * s
+    };
+    let columns: Vec<(f32, &[(String, String)])> = facts
+        .others
+        .chunks(rows.max(1))
+        .map(|rows| (widest(rows), rows))
+        .collect();
+    for (n, (names, rows)) in columns.into_iter().enumerate() {
+        let x = r.x + n as f32 * (half + 14.0 * s);
+        for (i, (weapon, form)) in rows.iter().enumerate() {
+            let y = top + i as f32 * line;
+            ui.text(Style::Text, Ink::Dim, x, y, weapon);
+            ui.text(Style::Text, Ink::Bone, x + names, y, form);
+        }
+    }
+    let y = top + rows as f32 * line + 2.0 * s;
+    let at = Rect::new(r.x, y, r.w, 0.0);
+    y + ui.words(Style::Small, Ink::Dim, at, w(W::RiteOthersLine)) - r.y
 }
 
 /// Who it is and what is bound. Returns the height.
@@ -416,6 +478,7 @@ fn essence<C: Canvas>(
         .or_else(|| facts.forms.get(picked).cloned());
     let Some(form) = shown else {
         ui.text(Style::Text, Ink::Gold, r.x, r.y, w(W::RiteWakesHead));
+        others_button(facts, ui, r, armed);
         let at = Rect::new(r.x, r.y + line, r.w, 0.0);
         return line + ui.words(Style::Text, Ink::Bone, at, w(W::RiteWakesNone));
     };
@@ -448,6 +511,11 @@ fn essence<C: Canvas>(
         }
         y += h + 4.0 * s;
     }
+    // One kind carried: that there was a choice, and what it is out of (B-33).
+    if let ([only], None) = (facts.forms.as_slice(), &facts.kept) {
+        let words = say(W::RiteWakesOne, &[("item", only.weapon.as_str().into())]);
+        y += ui.words(Style::Text, Ink::Bone, Rect::new(r.x, y, r.w, 0.0), &words) + 3.0 * s;
+    }
     let top = y;
     let side = ICON * s;
     let icon = Rect::new(r.x, y, side, side);
@@ -459,15 +527,32 @@ fn essence<C: Canvas>(
     let gap = 9.0 * s;
     let cap_w = cap.map_or(0.0, |cap| notice::cap_width(ui, cap));
     let x = r.x + side + gap;
-    let room = r.w - side - gap - cap_w - gap;
+    let mut room = r.w - side - gap - cap_w - gap;
     let head = if form.weapon.is_empty() {
         w(W::RiteKept).to_string()
     } else {
         say(W::RiteWakesIn, &[("item", form.weapon.as_str().into())])
     };
     ui.text(Style::Text, Ink::Gold, x, y, &head);
+    // The other weapons' at the right of it, and the key then under that.
+    let mut cap_y = top + (side - 16.0 * s) * 0.5;
+    if let Some(foot) = others_button(facts, ui, Rect { y: top, ..r }, armed) {
+        // (The form's line stands under both.)
+        cap_y = foot + 3.0 * s;
+        room = r.w - side - gap;
+    }
     y += line;
-    ui.text(Style::Head, Ink::Bone, x, y, &form.name);
+    let named = ui.text(Style::Head, Ink::Bone, x, y, &form.name);
+    if !form.again.is_empty() {
+        let foot = y + ui.line_of(Style::Head) - ui.line_of(Style::Small) - s;
+        ui.text(
+            Style::Small,
+            Ink::Dim,
+            x + named + 8.0 * s,
+            foot,
+            &form.again,
+        );
+    }
     y += ui.line_of(Style::Head);
     y += ui.words(
         Style::Text,
@@ -476,10 +561,35 @@ fn essence<C: Canvas>(
         &form.line,
     );
     if let Some(cap) = cap {
-        let cy = (top + (side - 16.0 * s) * 0.5).round();
-        ui.keycap(r.x + r.w - cap_w, cy, cap);
+        ui.keycap(r.x + r.w - cap_w, cap_y.round(), cap);
     }
     (y - r.y).max(top + side - r.y)
+}
+
+/// The small button that puts what the other weapons wake in the build's place, and back, at the
+/// right of the inset's first line. Returns its lower edge; `None`: there are none to tell of.
+fn others_button<C: Canvas>(
+    facts: &mut Facts,
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    armed: bool,
+) -> Option<f32> {
+    if facts.others.is_empty() {
+        return None;
+    }
+    let s = ui.scale;
+    let words = w(match facts.others_up {
+        true => W::RiteOthersBack,
+        false => W::RiteOthers,
+    });
+    let wide = (ui.measure(Style::Text, words) + 16.0 * s).round();
+    let high = if ui.touch { 22.0 * s } else { 17.0 * s };
+    let at = Rect::new(r.x + r.w - wide, r.y - 2.0 * s, wide, high);
+    let off = unarmed(armed).or(facts.asking.then_some(""));
+    if ui.button_or(id!("rite.others"), at, words, off) {
+        facts.others_up = !facts.others_up;
+    }
+    Some(at.y + at.h)
 }
 
 /// What cannot be undone, in red beside a padlock, and what may still change. Returns the

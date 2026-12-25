@@ -245,6 +245,16 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
             rite_facts(pack, "sorceress", &all, None, false),
         ),
         ("the rite, refused", refused),
+        ("the rite, and the other weapons", {
+            let mut facts = rite_facts(pack, "elder", &["wand"], None, false);
+            facts.others_up = true;
+            facts
+        }),
+        ("the late waking, and the other weapons", {
+            let mut facts = rite_facts(pack, "veteran", &["crossbow"], None, true);
+            facts.others_up = true;
+            facts
+        }),
         (
             "the rite of a gun",
             rite_facts(pack, "veteran", &[], None, false),
@@ -261,6 +271,29 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
         out.push((name.to_string(), Body::Rite(Box::new(facts))));
     }
     out
+}
+
+/// What the hub says the weapons that are not carried would wake.
+fn others(carried: &[&str]) -> Vec<gm_net::control::RiteOther> {
+    let all = [
+        ("sword", "break_armor"),
+        ("greatsword", "will_of_steel"),
+        ("dagger", "shadow_slash"),
+        ("hammer", "earthshaker"),
+        ("staff", "seal_of_silence"),
+        ("axe", "primal_rage"),
+        ("spear", "tail_wind"),
+        ("bow", "arrow_rain"),
+        ("wand", "sanctuary"),
+        ("crossbow", "venom_bolt"),
+    ];
+    all.into_iter()
+        .filter(|(weapon, _)| !carried.contains(weapon))
+        .map(|(template, form)| gm_net::control::RiteOther {
+            template: template.to_string(),
+            form: form.to_string(),
+        })
+        .collect()
 }
 
 /// The hub's card for a new character of `body` with its suggested build, carrying these
@@ -303,6 +336,10 @@ fn rite_facts(
                 in_hand: i == 0,
             })
             .collect(),
+        others: match essence {
+            Some(_) => Vec::new(),
+            None => others(weapons),
+        },
         in_hand_takes_none: weapons.is_empty(),
         essence: essence.map(str::to_string),
     };
@@ -312,6 +349,7 @@ fn rite_facts(
         portrait: None,
         in_hand: "Wand".to_string(),
         key: Some(keys::Action::Skill(3)),
+        rate: crate::describe::RATE,
     };
     rite::Facts::of(&card, &around, |key| Some(format!("ability/{key}")))
 }

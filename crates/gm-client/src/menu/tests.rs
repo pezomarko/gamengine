@@ -554,6 +554,28 @@ fn travel_picks_the_next_stages_place_and_never_a_locked_one() {
     assert_eq!(b.idle(Some(&hub)), MenuAction::Resume);
 }
 
+/// Whose journey is walked is not told that it runs through the Dungeon (PLAY-B, B-37).
+#[test]
+fn a_place_says_what_it_is_to_one_whose_journey_is_walked() {
+    let all: Vec<String> = stages().into_iter().map(|s| s.trial).collect();
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    for (passed, line) in [
+        (&all[..6], "Your journey runs through it"),
+        (&all[..], "leaves parts for the smith"),
+    ] {
+        let hub = hub(passed);
+        let mut b = Bench::new();
+        b.click("menu.travel", Some(&hub));
+        b.idle(Some(&hub));
+        b.click("travel.row.dungeon", Some(&hub));
+        b.idle(Some(&hub));
+        b.tidy("travel");
+        for other in ["Your journey runs through it", "leaves parts for the smith"] {
+            assert_eq!(b.st.shows(other), other == line, "{}", b.st.dump());
+        }
+    }
+}
+
 #[test]
 fn a_locked_place_says_when_it_opens_and_cannot_be_gone_to() {
     let hub = hub(&["arrival"]);

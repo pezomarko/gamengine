@@ -150,6 +150,12 @@ impl Travel {
             .find(|z| z.map == stage.zone && z.id != place.here)
     }
 
+    /// Every stage of the journey is behind the character.
+    fn walked(&self, place: Place<'_>) -> bool {
+        let done = |passed: &Vec<String>| place.stages.iter().all(|s| passed.contains(&s.trial));
+        !place.stages.is_empty() && self.passed.as_ref().is_some_and(done)
+    }
+
     /// The row picked as the card opens: the next stage's place, else where the door
     /// leads, else the first place one can go to; never one that is shut.
     fn opening_pick(&self, place: Place<'_>) -> usize {
@@ -256,6 +262,7 @@ impl Travel {
             return ListEvent::None;
         }
         let next = self.next(place).map(|z| z.id.clone());
+        let walked = self.walked(place);
         ui.focus_default(&id!("travel.rows"));
         let n = self.zones.len();
         let (rows, event) = ui.rows(&id!("travel.rows"), r, n, ROW * s, &mut self.picked);
@@ -267,7 +274,7 @@ impl Travel {
             let zone = &self.zones[i];
             let shut = self.shut(zone, place);
             let is_next = next.as_deref() == Some(zone.id.as_str());
-            let says = row(ui, at, zone, shut.as_ref(), is_next);
+            let says = row(ui, at, zone, shut.as_ref(), (is_next, walked));
             // A row by its zone (`travel.row.town`), whatever its place in the list
             // (`Ui::rows` numbers its own): its name and what the row says of it. A shut
             // row is pressed like any other; that it is shut is in what it says.
@@ -299,6 +306,7 @@ impl Travel {
         let mut buttons = Row::new(inner.cut_bottom(24.0 * s), 6.0 * s);
         let caps = offers.platform != Platform::Touch;
         let picked = self.zones.get(self.picked);
+        let walked = self.walked(place);
         let shut = picked.and_then(|z| self.shut(z, place));
         let mut y = inner.y;
         if let Some(zone) = picked {
@@ -310,7 +318,7 @@ impl Travel {
                 crate::words::place(&zone.id).0,
             );
             y += ui.line_of(Style::Head);
-            let line = find("place", &zone.id, "line").unwrap_or_default();
+            let line = line_of(&zone.id, walked);
             y = para(ui, Style::Text, Ink::Bone, (inner.x, y, inner.w), line) + 3.0 * s;
         }
         if let Some((words, ink)) = self.status(shut.as_ref()) {
@@ -398,6 +406,15 @@ fn para<C: Canvas>(
     y
 }
 
+/// What a place is for: another line of it to one whose journey is walked, where it has one (the
+/// dungeon said "Your journey runs through it" to them until 2026-12-25).
+fn line_of(zone: &str, walked: bool) -> &'static str {
+    let other = walked.then(|| find("place", zone, "line_bound")).flatten();
+    other
+        .or_else(|| find("place", zone, "line"))
+        .unwrap_or_default()
+}
+
 /// A row of the list in `at`: the place's mark and name; under it what it is for, or the
 /// padlock and when it opens; at the right who is there. Returns what the row says of the
 /// place's state: when it opens for a locked one, else the words at the right.
@@ -406,7 +423,7 @@ fn row<C: Canvas>(
     at: Rect,
     zone: &ZoneSummary,
     shut: Option<&Shut>,
-    next: bool,
+    (next, walked): (bool, bool),
 ) -> String {
     let s = ui.scale;
     let locked = matches!(shut, Some(Shut::Locked(_)));
@@ -457,7 +474,7 @@ fn row<C: Canvas>(
             when.clone()
         }
         _ => {
-            let line = find("place", &zone.id, "line").unwrap_or_default();
+            let line = line_of(&zone.id, walked);
             para(ui, Style::Small, Ink::Dim, room, line);
             note.0
         }

@@ -529,22 +529,26 @@ impl App {
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
     /// where they are hit.
     fn touch_frame(&mut self, watching: bool, bench: bool) {
-        self.pointer.touch_buttons =
-            if self.pointer.fingers.seen && !watching && !bench && !self.screen_up() {
-                let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
-                    (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
-                });
-                let use_in_reach = self.use_prompt().is_some();
-                touch_controls(
-                    size,
-                    self.ui_scale(),
-                    self.hud_kept.layout.as_ref(),
-                    self.rpg_mode(),
-                    use_in_reach,
-                )
-            } else {
-                Vec::new()
-            };
+        self.pointer.touch_buttons = if self.pointer.fingers.seen
+            && !watching
+            && !bench
+            && !self.screen_up()
+            && !self.screens.moments.acting()
+        {
+            let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
+                (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
+            });
+            let use_in_reach = self.use_prompt().is_some();
+            touch_controls(
+                size,
+                self.ui_scale(),
+                self.hud_kept.layout.as_ref(),
+                self.rpg_mode(),
+                use_in_reach,
+            )
+        } else {
+            Vec::new()
+        };
     }
 
     /// The world is drawn from the camera's leaf; then the frame's texture from the
@@ -805,7 +809,8 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        if watching || bench || self.screens.front_up || self.screens.title.is_some() {
+        let acting = self.screens.moments.acting();
+        if watching || bench || acting || self.screens.front_up || self.screens.title.is_some() {
             self.hud_kept.ui.seen.clear();
             self.hud_kept.layout = None;
             return;

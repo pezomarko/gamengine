@@ -957,7 +957,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 | `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
 | `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
 | `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
-| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then the act (`Bound`, below), and at its end `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
 | `RiteLate` | the card goes and a toast says that the answer is still to come: "Not yet" could not keep its promise any more. `Bound` raises its banner whenever it comes |
 
 - **A card takes the pointer and the keys**, stands alone over a darker world (windows and
@@ -1011,9 +1011,22 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   says nothing of a weapon it would stay in. Until then his signature's cell names the altar,
   not the Rite he has performed.
 
-On the record: the screen's name is `result`, `death` or `rite`, and the ids are
+- **The act** (`act.rs`, `app/moments/act.rs`; 2026-12-25, START.md 3.2, LOOK.md 13.14): three
+  seconds in which no HUD, window, lane or card is drawn and no key or click reaches the game.
+  The frames sent meanwhile hold the way to the altar and the two presses that sit him down and
+  stand him up, and nothing else; the mouse turns nothing. Escape, a blow on the own body and its
+  death end it at once. Results and news wait for its end (`Now::Busy`); the unlock's banner and
+  the lit cell are told as it ends. There is none when he is no longer at the altar as the word
+  comes, is in a fight or has a window open. On the record the screen is `act`, and the name is
+  its one line.
+- **What other weapons wake** (`rite.others`, 2026-12-25): a small button in the form's box puts
+  the table of `RiteCard::others` in the build's place, as high as it, so that nothing moves under
+  the pointer; pressed again it is the build. The form's name has "Ready again after 30 s" beside
+  it, by the pack's cooldown.
+
+On the record: the screen's name is `result`, `death`, `rite` or `act`, and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
-`.tick`, `.weapon.<template>`.
+`.tick`, `.others`, `.weapon.<template>`.
 
 Rejected: the mockups' "a quarter of the damage" (the rule is that one took part); a card
 for the Yard (nobody fought beside one: a banner says it while one plays on); a number for
