@@ -14,6 +14,7 @@ mod pin;
 mod probe;
 mod surface;
 mod things;
+mod valley;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -41,7 +42,9 @@ pub enum LandCmd {
     /// Write a land from its inputs (`assets/land/<name>/`) into a directory, or pin it, or
     /// check that it is its pin.
     Build {
-        /// The land: `pair`, the test pair of Quarry Hills and the City.
+        /// The land: `pair`, the test pair of Quarry Hills and the City; `first`, the first
+        /// build of the country: the pair and Monastery Valley beside it (its inputs
+        /// `assets/land/valley/`, the pair's `assets/land/pair/` beside them).
         name: String,
         /// The directory to write the land into.
         #[arg(long)]
@@ -52,7 +55,8 @@ pub enum LandCmd {
         /// Write nothing: fail unless the land is its pin.
         #[arg(long)]
         check: bool,
-        /// The inputs' directory (default: assets/land/<name>).
+        /// The inputs' directory (default: assets/land/<name>; for `first` the valley's,
+        /// `assets/land/valley`, the pair's `pair` beside it).
         #[arg(long)]
         inputs: Option<PathBuf>,
         /// The scenery table's directory: the boxes of the models the land places.
@@ -130,9 +134,20 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             if out.is_none() && !write_pin && !check {
                 anyhow::bail!("land build: say where (--out DIR), or --pin, or --check");
             }
-            let dir = inputs.unwrap_or_else(|| Path::new("assets/land").join(&name));
             let t0 = Instant::now();
-            let built = build(&dir, &scenery::load(&table)?, &maps)?;
+            let table = scenery::load(&table)?;
+            let (built, dir) = match name.as_str() {
+                "pair" => {
+                    let dir = inputs.unwrap_or_else(|| Path::new("assets/land/pair").into());
+                    (build(&dir, &table, &maps)?, dir)
+                }
+                "first" => {
+                    let dir = inputs.unwrap_or_else(|| Path::new("assets/land/valley").into());
+                    let pair = dir.join("../pair");
+                    (build_first(&pair, &dir, &table, &maps)?, dir)
+                }
+                other => anyhow::bail!("land build: no land {other} (pair, first)"),
+            };
             let (files, hash) = built.source.files()?;
             let bytes: usize = files.iter().map(|(_, b)| b.len()).sum();
             let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -215,6 +230,9 @@ pub fn run(cmd: LandCmd) -> Result<()> {
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct Built {
     pub inputs: Inputs,
+    /// The valley's inputs and what its ground's rules made, in the first build.
+    pub valley: Option<valley::Valley>,
+    pub vground: Option<valley::ground::ValleyGround>,
     pub ground: Ground,
     pub heights: Heights,
     pub things: Things,
@@ -272,10 +290,58 @@ fn hole_under(tile: &mut Tile, p: &PieceSource) {
 /// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`, its
 /// pieces' maps from `maps`.
 pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
-    let inputs = Inputs::load(dir)?;
-    let ground = Ground::build(&inputs).context("the ground")?;
+    assemble(Inputs::load(dir)?, None, table, maps)
+}
+
+/// Build the first build of the country (docs/WORLD.md 16): the pair from its inputs in
+/// `pair`, as `build` builds it, and Monastery Valley from its inputs in `valley`.
+pub fn build_first(
+    pair: &Path,
+    valley: &Path,
+    table: &scenery::Table,
+    maps: &Path,
+) -> Result<Built> {
+    let v = valley::Valley::load(valley).context("the valley's inputs")?;
+    assemble(Inputs::load(pair)?, Some(v), table, maps)
+}
+
+/// A land of the pair's inputs and, in the first build, the valley's.
+fn assemble(
+    mut inputs: Inputs,
+    valley: Option<valley::Valley>,
+    table: &scenery::Table,
+    maps: &Path,
+) -> Result<Built> {
+    // The first build's palette: the pair's, and after it every colour of the valley the
+    // pair's has not (so the pair's kinds keep their indices).
+    if let Some(v) = &valley {
+        for c in &v.palette {
+            if !inputs.palette.iter().any(|p| p.key == c.key) {
+                inputs.palette.push(c.clone());
+            }
+        }
+    }
+    let mut ground = Ground::build(&inputs).context("the ground")?;
+    let vground = match &valley {
+        Some(v) => {
+            Some(valley::ground::apply(&mut ground, &inputs, v).context("the valley's ground")?)
+        }
+        None => None,
+    };
     let heights = heights::round(&ground)?;
     let kinds = Kinds::new(&inputs, &ground)?;
+    let vkinds = match (&valley, &vground) {
+        (Some(v), Some(vg)) => {
+            let water = valley::water::levels(&ground, v, vg)?;
+            Some(valley::kinds::ValleyKinds::new(
+                &inputs,
+                v,
+                vg,
+                water.level,
+            )?)
+        }
+        _ => None,
+    };
     let sheet = ground.sheet;
     let side = (sheet.tile * 32.0).round() as u32;
     let spacing = (sheet.step * 32.0).round() as u32;
@@ -296,7 +362,12 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
         let mut cells = Vec::with_capacity(per * per);
         for j in j0..j0 + per {
             for i in i0..i0 + per {
-                cells.push(kinds.of(&ground, &heights, i, j));
+                cells.push(match (&vkinds, &vground) {
+                    (Some(vk), Some(vg)) if ground.zone[sheet.idx(i, j)] == vg.mv => {
+                        vk.of(&ground, vg, &heights, i, j)
+                    }
+                    _ => kinds.of(&ground, &heights, i, j),
+                });
             }
         }
         tiles.push((
@@ -347,7 +418,7 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
         looks: things.solids.iter().map(|p| p.look).collect(),
         instances: things.instances.clone(),
         models: things.models.clone(),
-        zones: zones(&inputs)?,
+        zones: zones(&inputs, valley.as_ref())?,
         waters: waters(&inputs, &ground)?,
         places: places_text(&places)?,
         palette,
@@ -355,6 +426,8 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
     };
     Ok(Built {
         inputs,
+        valley,
+        vground,
         ground,
         heights,
         things,
@@ -388,8 +461,9 @@ fn units(p: P) -> [i32; 2] {
     [(p[0] * 32.0).round() as i32, (p[1] * 32.0).round() as i32]
 }
 
-/// The two zones of the pair (W5 7, 8): their outlines and their air, the one sun's keys too.
-fn zones(inp: &Inputs) -> Result<Vec<Zone>> {
+/// The two zones of the pair (W5 7, 8) and, in the first build, the valley's (W10 6.1):
+/// their outlines and their air, the one sun's keys too.
+fn zones(inp: &Inputs, valley: Option<&valley::Valley>) -> Result<Vec<Zone>> {
     let text = |v: &toml::Value| match v {
         toml::Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -410,6 +484,19 @@ fn zones(inp: &Inputs) -> Result<Vec<Zone>> {
         out.push(Zone {
             key: key.to_string(),
             outline: inp.zone(id)?.iter().map(|&p| units(p)).collect(),
+            air,
+        });
+    }
+    if let Some(v) = valley {
+        let mut air = valley::air(v)?;
+        air.extend(bake.iter().cloned());
+        out.push(Zone {
+            key: v.str(&["zone", "key"])?.to_string(),
+            outline: inp
+                .zone(v.str(&["frame", "zone"])?)?
+                .iter()
+                .map(|&p| units(p))
+                .collect(),
             air,
         });
     }

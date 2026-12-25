@@ -168,6 +168,10 @@ pub struct Ground {
     /// The zone indices of Quarry Hills and the City.
     pub qh: i8,
     pub city: i8,
+    /// Each node's natural ground (2.1), and with the small relief (2.2): what the rules
+    /// that come after the pair's read (the valley's terraces and Ridge Wood's shelf).
+    pub natural: Vec<f64>,
+    pub relieved: Vec<f64>,
 }
 
 /// A bank of the formation template (2.3): fill at `fill` run a rise, cut at `cut`.
@@ -400,6 +404,7 @@ impl Ground {
         };
         let face_reach = inp.f64(&["ground", "face", "face_reach_m"])?;
         let mut tag = vec![shaped::NATURAL; n];
+        let relieved = z.clone();
         let mut g = Ground {
             sheet,
             z,
@@ -413,6 +418,8 @@ impl Ground {
             grid,
             qh,
             city,
+            natural,
+            relieved,
         };
         g.pits(inp, face, face_reach, &mut tag)?;
         g.heaps(inp, &mut tag)?;

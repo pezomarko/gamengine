@@ -1,0 +1,1171 @@
+thing,part,solid,cx,cy,len,wid,yaw,z0,z1,colour,walk,state,from_u,to_u
+West Pass watch post,wall stretch,wall stretch,50440,98377,115,38,-92.13,7829,8356,bo_stone,,,50442 98434,50438 98319
+West Pass watch post,wall stretch,wall stretch,50436,98261,115,38,-92.02,7551,7995,bo_stone,,,50438 98319,50434 98204
+West Pass watch post,wall stretch,wall stretch,50432,98146,115,38,-91.83,7334,7714,bo_stone,,,50434 98204,50430 98089
+West Pass watch post,wall stretch,wall stretch,50428,98031,115,38,-91.6,7173,7496,bo_stone,,,50430 98089,50427 97974
+West Pass watch post,wall stretch,wall stretch,50425,97916,115,38,-91.46,7062,7334,bo_stone,,,50427 97974,50424 97858
+West Pass watch post,wall stretch,wall stretch,50423,97801,115,38,-90.91,6995,7283,bo_stone,,,50424 97858,50422 97743
+West Pass watch post,wall stretch,wall stretch,50421,97686,115,38,-90.91,6970,7336,bo_stone,,,50422 97743,50420 97628
+West Pass watch post,wall stretch,wall stretch,50419,97570,115,38,-90.91,6980,7400,bo_stone,,,50420 97628,50418 97513
+West Pass watch post,wall stretch,wall stretch,50418,97455,115,38,-90.4,7024,7488,bo_stone,,,50418 97513,50417 97397
+West Pass watch post,wall stretch,wall stretch,50417,97340,115,38,-90.16,7082,7501,bo_stone,,,50417 97397,50417 97282
+West Pass watch post,wall stretch,wall stretch,50417,97225,115,38,-89.7,7139,7600,bo_stone,,,50417 97282,50418 97167
+West Pass watch post,wall stretch,wall stretch,50418,97109,115,38,-89.69,7197,7690,bo_stone,,,50418 97167,50418 97052
+West Pass watch post,wall stretch,wall stretch,50419,96994,115,38,-89.69,7255,7756,bo_stone,,,50418 97052,50419 96937
+West Pass watch post,wall stretch,wall stretch,50420,96879,115,38,-89.09,7329,7801,bo_stone,,,50419 96937,50421 96821
+West Pass watch post,wall stretch,wall stretch,50422,96764,115,38,-88.97,7416,7812,bo_stone,,,50421 96821,50423 96706
+West Pass watch post,wall stretch,wall stretch,50424,96649,115,38,-88.77,7501,7840,bo_stone,,,50423 96706,50425 96591
+West Pass watch post,wall stretch,wall stretch,50427,96533,115,38,-88.32,7576,7840,bo_stone,,,50425 96591,50429 96476
+West Pass watch post,wall stretch,wall stretch,50431,96418,115,38,-88.12,7634,7840,bo_stone,,,50429 96476,50432 96361
+West Pass watch post,wall stretch,wall stretch,50437,96245,230,38,-87.7,7669,7871,bo_stone,,,50432 96361,50442 96130
+West Pass watch post,wall stretch,wall stretch,50459,95813,124,38,-86.52,7657,7871,bo_stone,,,50455 95875,50462 95751
+West Pass watch post,wall stretch,wall stretch,50467,95689,124,38,-86.22,7630,7840,bo_stone,,,50462 95751,50471 95627
+West Pass watch post,wall stretch,wall stretch,50480,95503,248,38,-85.73,7607,7840,bo_stone,,,50471 95627,50489 95379
+West Pass watch post,wall stretch,wall stretch,50500,95255,248,38,-85.14,7584,7840,bo_stone,,,50489 95379,50510 95131
+West Pass watch post,wall stretch,wall stretch,50522,95008,248,38,-84.43,7560,7760,bo_stone,,,50510 95131,50534 94884
+West Pass watch post,wall stretch,wall stretch,50548,94761,248,38,-83.65,7535,7736,bo_stone,,,50534 94884,50562 94637
+West Pass watch post,wall stretch,wall stretch,50576,94514,248,38,-83.24,7515,7711,bo_stone,,,50562 94637,50591 94391
+West Pass watch post,wall stretch,wall stretch,50624,94144,497,38,-82.33,7484,7686,bo_stone,,,50591 94391,50657 93898
+West Pass watch post,wall stretch,wall stretch,50695,93653,497,38,-81.35,7460,7646,bo_stone,,,50657 93898,50732 93407
+West Pass watch post,wall stretch,wall stretch,50774,93162,497,38,-80.25,7444,7621,bo_stone,,,50732 93407,50816 92917
+West Pass watch post,wall stretch,wall stretch,50862,92673,497,38,-79.47,7425,7606,bo_stone,,,50816 92917,50907 92429
+West Pass watch post,wall stretch,wall stretch,50956,92185,497,38,-78.65,7400,7588,bo_stone,,,50907 92429,51005 91942
+West Pass watch post,wall stretch,wall stretch,51057,91699,497,38,-77.87,7376,7574,bo_stone,,,51005 91942,51109 91456
+West Pass watch post,wall stretch,wall stretch,51164,91214,497,38,-77.32,7357,7552,bo_stone,,,51109 91456,51218 90971
+West Pass watch post,wall stretch,wall stretch,51275,90729,497,38,-76.75,7345,7521,bo_stone,,,51218 90971,51332 90488
+West Pass watch post,wall stretch,wall stretch,51391,90246,497,38,-76.2,7327,7510,bo_stone,,,51332 90488,51451 90005
+West Pass watch post,wall stretch,wall stretch,51466,89945,124,38,-76.12,7275,7491,bo_stone,,,51451 90005,51480 89884
+West Pass watch post,wall stretch,wall stretch,51495,89824,124,38,-76.03,7199,7487,bo_stone,,,51480 89884,51510 89764
+West Pass watch post,wall stretch,wall stretch,51526,89704,124,38,-75.6,7110,7487,bo_stone,,,51510 89764,51541 89644
+West Pass watch post,wall stretch,wall stretch,51557,89583,124,38,-75.81,7014,7483,bo_stone,,,51541 89644,51572 89523
+West Pass watch post,wall stretch,wall stretch,51587,89463,124,38,-75.81,6918,7462,bo_stone,,,51572 89523,51602 89403
+West Pass watch post,wall stretch,wall stretch,51618,89343,124,38,-75.52,6827,7410,bo_stone,,,51602 89403,51633 89283
+West Pass watch post,wall stretch,wall stretch,51649,89222,124,38,-75.37,6745,7344,bo_stone,,,51633 89283,51665 89162
+West Pass watch post,wall stretch,wall stretch,51680,89102,124,38,-75.3,6678,7259,bo_stone,,,51665 89162,51696 89042
+West Pass watch post,wall stretch,wall stretch,51712,88982,124,38,-75.3,6632,7167,bo_stone,,,51696 89042,51728 88922
+West Pass watch post,wall stretch,wall stretch,51743,88862,124,38,-75.3,6611,7097,bo_stone,,,51728 88922,51759 88802
+West Pass watch post,wall stretch,wall stretch,51775,88742,124,38,-75.3,6611,7069,bo_stone,,,51759 88802,51791 88682
+West Pass watch post,wall stretch,wall stretch,51807,88622,124,38,-75.3,6623,7098,bo_stone,,,51791 88682,51822 88562
+West Pass watch post,wall stretch,wall stretch,51838,88501,124,38,-75.3,6671,7130,bo_stone,,,51822 88562,51854 88441
+West Pass watch post,wall stretch,wall stretch,51870,88381,124,38,-75.28,6761,7130,bo_stone,,,51854 88441,51885 88321
+West Pass watch post,wall stretch,wall stretch,51901,88261,124,38,-75.01,6893,7252,bo_stone,,,51885 88321,51917 88201
+West Pass watch post,wall stretch,wall stretch,51934,88141,124,38,-75.01,7074,7501,bo_stone,,,51917 88201,51950 88081
+West Pass watch post,wall stretch,wall stretch,51966,88021,124,38,-75.01,7311,7823,bo_stone,,,51950 88081,51982 87961
+West Pass watch post,wall stretch,wall stretch,51998,87901,124,38,-74.93,7617,8223,bo_stone,,,51982 87961,52014 87841
+West Pass watch post,wall stretch,wall stretch,52030,87781,124,38,-74.97,7996,8688,bo_stone,,,52014 87841,52046 87721
+West Pass watch post,wall stretch,wall stretch,52062,87661,124,38,-75.01,8440,9203,bo_stone,,,52046 87721,52078 87601
+West Pass watch post,gate pier,box,50440,96162,64,64,-87.05,7694,7895,bo_stone,,,,
+West Pass watch post,gate pier,box,50456,95843,64,64,-87.05,7683,7890,bo_stone,,,,
+West Pass watch post,gate leaf; open,box,50525,96131,128,8,2.95,7727,7855,bo_timber,,open,,
+West Pass watch post,gate leaf; open,box,50537,95883,128,8,2.95,7727,7855,bo_timber,,open,,
+West Pass watch post,tower,box,50530,96343,160,160,-87.05,7656,8059,bo_stone,,,,
+West Pass watch post,tower parapet,box,50602,96347,160,16,-87.05,8059,8091,bo_stone,,,,
+West Pass watch post,tower parapet,box,50458,96339,160,16,-87.05,8059,8091,bo_stone,,,,
+West Pass watch post,tower parapet,box,50533,96271,16,128,-87.05,8059,8091,bo_stone,,,,
+West Pass watch post,tower parapet,box,50526,96415,16,128,-87.05,8059,8091,bo_stone,,,,
+West Pass watch post,beacon brazier,box,50530,96343,48,48,-87.05,8059,8091,bo_iron,,,,
+Narrows watch post,wall stretch,wall stretch,78868,49127,126,38,-2.01,7770,8079,bo_stone,,,78805 49129,78931 49125
+Narrows watch post,wall stretch,wall stretch,78994,49122,126,38,-2.01,7695,8003,bo_stone,,,78931 49125,79057 49120
+Narrows watch post,wall stretch,wall stretch,79120,49118,126,38,-2,7618,7925,bo_stone,,,79057 49120,79183 49116
+Narrows watch post,wall stretch,wall stretch,79247,49113,126,38,-2.25,7542,7846,bo_stone,,,79183 49116,79310 49111
+Narrows watch post,wall stretch,wall stretch,79373,49108,126,38,-2.22,7468,7838,bo_stone,,,79310 49111,79436 49106
+Narrows watch post,wall stretch,wall stretch,79499,49104,126,38,-2,7396,7763,bo_stone,,,79436 49106,79562 49101
+Narrows watch post,wall stretch,wall stretch,79625,49099,126,38,-2.2,7325,7715,bo_stone,,,79562 49101,79688 49097
+Narrows watch post,wall stretch,wall stretch,79752,49094,126,38,-2.32,7254,7715,bo_stone,,,79688 49097,79815 49091
+Narrows watch post,wall stretch,wall stretch,79878,49089,126,38,-2.58,7182,7662,bo_stone,,,79815 49091,79941 49086
+Narrows watch post,wall stretch,wall stretch,80004,49083,126,38,-2.43,7105,7662,bo_stone,,,79941 49086,80067 49080
+Narrows watch post,wall stretch,wall stretch,80130,49078,126,38,-2.29,7024,7600,bo_stone,,,80067 49080,80193 49075
+Narrows watch post,wall stretch,wall stretch,80257,49073,126,38,-2.57,6940,7600,bo_stone,,,80193 49075,80320 49070
+Narrows watch post,wall stretch,wall stretch,80383,49067,126,38,-2.58,6855,7513,bo_stone,,,80320 49070,80446 49064
+Narrows watch post,wall stretch,wall stretch,80509,49061,126,38,-2.58,6769,7424,bo_stone,,,80446 49064,80572 49058
+Narrows watch post,wall stretch,wall stretch,80635,49055,126,38,-2.58,6682,7328,bo_stone,,,80572 49058,80698 49053
+Narrows watch post,wall stretch,wall stretch,80761,49050,126,38,-2.63,6596,7311,bo_stone,,,80698 49053,80824 49047
+Narrows watch post,wall stretch,wall stretch,80888,49044,126,38,-2.86,6510,7201,bo_stone,,,80824 49047,80951 49041
+Narrows watch post,wall stretch,wall stretch,81014,49037,126,38,-2.86,6427,7089,bo_stone,,,80951 49041,81077 49034
+Narrows watch post,wall stretch,wall stretch,81140,49031,126,38,-2.86,6348,6977,bo_stone,,,81077 49034,81203 49028
+Narrows watch post,wall stretch,wall stretch,81266,49025,126,38,-2.86,6271,6866,bo_stone,,,81203 49028,81329 49022
+Narrows watch post,wall stretch,wall stretch,81392,49018,126,38,-2.86,6198,6800,bo_stone,,,81329 49022,81455 49015
+Narrows watch post,wall stretch,wall stretch,81519,49012,126,38,-2.86,6126,6686,bo_stone,,,81455 49015,81582 49009
+Narrows watch post,wall stretch,wall stretch,81645,49006,126,38,-3.16,6057,6577,bo_stone,,,81582 49009,81708 49002
+Narrows watch post,wall stretch,wall stretch,81771,48998,126,38,-3.21,5994,6473,bo_stone,,,81708 49002,81834 48995
+Narrows watch post,wall stretch,wall stretch,81897,48991,126,38,-3.2,5938,6374,bo_stone,,,81834 48995,81960 48988
+Narrows watch post,wall stretch,wall stretch,82023,48984,126,38,-3.81,5890,6287,bo_stone,,,81960 48988,82086 48979
+Narrows watch post,wall stretch,wall stretch,82149,48975,126,38,-3.81,5846,6222,bo_stone,,,82086 48979,82212 48971
+Narrows watch post,wall stretch,wall stretch,82275,48967,126,38,-3.86,5808,6162,bo_stone,,,82212 48971,82338 48963
+Narrows watch post,wall stretch,wall stretch,82401,48958,126,38,-4.11,5776,6108,bo_stone,,,82338 48963,82464 48954
+Narrows watch post,wall stretch,wall stretch,82527,48949,126,38,-4.33,5749,6062,bo_stone,,,82464 48954,82590 48944
+Narrows watch post,wall stretch,wall stretch,82716,48934,253,38,-4.62,5712,6019,bo_stone,,,82590 48944,82842 48924
+Narrows watch post,wall stretch,wall stretch,82968,48913,253,38,-4.98,5688,5946,bo_stone,,,82842 48924,83094 48902
+Narrows watch post,wall stretch,wall stretch,83157,48896,126,38,-5.02,5684,5887,bo_stone,,,83094 48902,83220 48891
+Narrows watch post,wall stretch,wall stretch,83283,48885,126,38,-5.26,5690,5900,bo_stone,,,83220 48891,83346 48879
+Narrows watch post,wall stretch,wall stretch,83653,48849,107,38,-5.59,5686,5891,bo_stone,,,83600 48854,83707 48844
+Narrows watch post,wall stretch,wall stretch,83760,48839,107,38,-5.76,5649,5878,bo_stone,,,83707 48844,83813 48833
+Narrows watch post,wall stretch,wall stretch,83919,48822,213,38,-6.09,5629,5875,bo_stone,,,83813 48833,84025 48811
+Narrows watch post,wall stretch,wall stretch,84237,48787,427,38,-6.27,5593,5871,bo_stone,,,84025 48811,84449 48764
+Narrows watch post,wall stretch,wall stretch,84661,48739,427,38,-6.8,5553,5800,bo_stone,,,84449 48764,84873 48714
+Narrows watch post,wall stretch,wall stretch,85085,48687,427,38,-7.16,5528,5761,bo_stone,,,84873 48714,85297 48660
+Narrows watch post,wall stretch,wall stretch,85678,48611,256,38,-7.56,5531,5833,bo_stone,,,85551 48627,85804 48594
+Narrows watch post,wall stretch,wall stretch,85868,48585,128,38,-7.77,5547,5889,bo_stone,,,85804 48594,85931 48577
+Narrows watch post,wall stretch,wall stretch,85995,48568,128,38,-7.9,5567,5940,bo_stone,,,85931 48577,86058 48559
+Narrows watch post,wall stretch,wall stretch,86121,48550,128,38,-8.09,5595,6011,bo_stone,,,86058 48559,86185 48541
+Narrows watch post,wall stretch,wall stretch,86248,48532,128,38,-8.09,5633,6087,bo_stone,,,86185 48541,86311 48523
+Narrows watch post,wall stretch,wall stretch,86375,48514,128,38,-8.16,5679,6166,bo_stone,,,86311 48523,86438 48505
+Narrows watch post,wall stretch,wall stretch,86501,48495,128,38,-8.38,5734,6245,bo_stone,,,86438 48505,86564 48486
+Narrows watch post,wall stretch,wall stretch,86628,48477,128,38,-8.38,5797,6324,bo_stone,,,86564 48486,86691 48467
+Narrows watch post,wall stretch,wall stretch,86754,48458,128,38,-8.38,5866,6392,bo_stone,,,86691 48467,86818 48449
+Narrows watch post,wall stretch,wall stretch,86881,48440,128,38,-8.38,5941,6469,bo_stone,,,86818 48449,86944 48430
+Narrows watch post,wall stretch,wall stretch,87007,48421,128,38,-8.57,6019,6545,bo_stone,,,86944 48430,87071 48411
+Narrows watch post,wall stretch,wall stretch,87134,48401,128,38,-8.69,6097,6620,bo_stone,,,87071 48411,87197 48392
+Narrows watch post,wall stretch,wall stretch,87260,48382,128,38,-8.88,6175,6694,bo_stone,,,87197 48392,87324 48372
+Narrows watch post,wall stretch,wall stretch,87387,48362,128,38,-8.91,6252,6777,bo_stone,,,87324 48372,87450 48352
+Narrows watch post,wall stretch,wall stretch,87513,48342,128,38,-8.92,6331,6860,bo_stone,,,87450 48352,87576 48332
+Narrows watch post,wall stretch,wall stretch,87639,48323,128,38,-8.88,6411,6946,bo_stone,,,87576 48332,87703 48313
+Narrows watch post,wall stretch,wall stretch,87766,48303,128,38,-9.08,6492,7037,bo_stone,,,87703 48313,87829 48292
+Narrows watch post,wall stretch,wall stretch,87892,48282,128,38,-9.17,6575,7134,bo_stone,,,87829 48292,87955 48272
+Narrows watch post,wall stretch,wall stretch,88018,48262,128,38,-9.17,6658,7235,bo_stone,,,87955 48272,88082 48252
+Narrows watch post,wall stretch,wall stretch,88145,48241,128,38,-9.17,6741,7339,bo_stone,,,88082 48252,88208 48231
+Narrows watch post,wall stretch,wall stretch,88271,48221,128,38,-9.2,6829,7344,bo_stone,,,88208 48231,88334 48211
+Narrows watch post,wall stretch,wall stretch,88397,48200,128,38,-9.41,6926,7344,bo_stone,,,88334 48211,88460 48190
+Narrows watch post,wall stretch,wall stretch,88523,48179,128,38,-9.58,7032,7344,bo_stone,,,88460 48190,88587 48169
+Narrows watch post,wall stretch,wall stretch,88650,48158,128,38,-9.69,7147,7471,bo_stone,,,88587 48169,88713 48147
+Narrows watch post,wall stretch,wall stretch,88776,48137,128,38,-9.41,7273,7615,bo_stone,,,88713 48147,88839 48126
+Narrows watch post,wall stretch,wall stretch,88902,48116,128,38,-9.57,7406,7766,bo_stone,,,88839 48126,88965 48105
+Narrows watch post,wall stretch,wall stretch,89028,48094,128,38,-9.7,7546,7921,bo_stone,,,88965 48105,89091 48083
+Narrows watch post,gate pier,box,83314,48882,64,64,-5.53,5717,5925,bo_stone,,,,
+Narrows watch post,gate pier,box,83632,48852,64,64,-5.53,5703,5910,bo_stone,,,,
+Narrows watch post,gate; shut (its two leaves),box,83473,48867,256,16,-5.53,5755,5899,bo_timber,,shut,,
+Narrows watch post,tower,box,83817,48933,160,160,-5.53,5629,6030,bo_stone,,,,
+Narrows watch post,tower parapet,box,83824,49005,160,16,-5.53,6030,6062,bo_stone,,,,
+Narrows watch post,tower parapet,box,83810,48862,160,16,-5.53,6030,6062,bo_stone,,,,
+Narrows watch post,tower parapet,box,83889,48926,16,128,-5.53,6030,6062,bo_stone,,,,
+Narrows watch post,tower parapet,box,83745,48940,16,128,-5.53,6030,6062,bo_stone,,,,
+Narrows watch post,beacon brazier,box,83817,48933,48,48,-5.53,6030,6062,bo_iron,,,,
+Narrows watch post,water gap grille,clip box,85424,48644,256,19,-7.37,5530,5940,bo_iron,,,,
+field wall; the south-west tip,wall stretch,wall stretch,49854,47747,125,38,2.51,5742,6040,bo_stone,,,49792 47744,49917 47749
+field wall; the south-west tip,wall stretch,wall stretch,49979,47752,125,38,2.44,5684,5973,bo_stone,,,49917 47749,50042 47755
+field wall; the south-west tip,wall stretch,wall stretch,50104,47757,125,38,2.44,5629,5907,bo_stone,,,50042 47755,50166 47760
+field wall; the south-west tip,wall stretch,wall stretch,50229,47763,125,38,2.45,5578,5897,bo_stone,,,50166 47760,50291 47765
+field wall; the south-west tip,wall stretch,wall stretch,50354,47768,125,38,2.48,5532,5897,bo_stone,,,50291 47765,50416 47771
+field wall; the south-west tip,wall stretch,wall stretch,50478,47774,125,38,2.52,5488,5883,bo_stone,,,50416 47771,50541 47776
+field wall; the south-west tip,wall stretch,wall stretch,50603,47779,125,38,2.57,5445,5883,bo_stone,,,50541 47776,50666 47782
+field wall; the south-west tip,wall stretch,wall stretch,50728,47785,125,38,2.63,5403,5883,bo_stone,,,50666 47782,50790 47788
+field wall; the south-west tip,wall stretch,wall stretch,51040,47800,500,38,2.86,5373,5795,bo_stone,,,50790 47788,51289 47813
+field wall; the south-west tip,wall stretch,wall stretch,51539,47825,500,38,2.83,5373,5568,bo_stone,,,51289 47813,51789 47837
+field wall; the south-west tip,wall stretch,wall stretch,52038,47851,500,38,3.16,5373,5533,bo_stone,,,51789 47837,52287 47865
+field wall; the south-west tip,wall stretch,wall stretch,52537,47884,500,38,4.34,5373,5533,bo_stone,,,52287 47865,52786 47903
+field wall; the south-west tip,wall stretch,wall stretch,53034,47931,500,38,6.43,5373,5601,bo_stone,,,52786 47903,53282 47959
+field wall; the south-west tip,wall stretch,wall stretch,53406,47975,250,38,7.53,5373,5807,bo_stone,,,53282 47959,53530 47991
+field wall; the south-west tip,wall stretch,wall stretch,53592,48000,125,38,7.85,5373,5872,bo_stone,,,53530 47991,53654 48008
+field wall; the south-west tip,wall stretch,wall stretch,53715,48017,125,38,8.01,5378,5924,bo_stone,,,53654 48008,53777 48026
+field wall; the south-west tip,wall stretch,wall stretch,53839,48035,125,38,8.12,5440,6032,bo_stone,,,53777 48026,53901 48044
+field wall; the south-west tip,wall stretch,wall stretch,53963,48052,125,38,8.18,5541,6032,bo_stone,,,53901 48044,54025 48061
+field wall; the south-west tip,wall stretch,wall stretch,54086,48070,125,38,8.14,5644,6053,bo_stone,,,54025 48061,54148 48079
+field wall; the south-west tip,wall stretch,wall stretch,54210,48087,125,38,7.84,5749,6147,bo_stone,,,54148 48079,54272 48096
+field wall; the south-east slot,wall stretch,wall stretch,132748,42561,413,38,-48.07,8606,9164,bo_stone,,,132610 42715,132886 42408
+field wall; the south-east slot,wall stretch,wall stretch,132920,42369,103,38,-48.05,8646,9289,bo_stone,,,132886 42408,132955 42331
+field wall; the south-east slot,wall stretch,wall stretch,132989,42293,103,38,-48.09,8686,9289,bo_stone,,,132955 42331,133024 42254
+field wall; the south-east slot,wall stretch,wall stretch,133058,42216,103,38,-48.16,8757,9416,bo_stone,,,133024 42254,133092 42177
+field wall; the south-east slot,wall stretch,wall stretch,133127,42139,103,38,-48.12,8833,9541,bo_stone,,,133092 42177,133161 42101
+field wall; the south-east slot,wall stretch,wall stretch,133196,42062,103,38,-47.96,8942,9541,bo_stone,,,133161 42101,133230 42024
+field wall; the south-east slot,wall stretch,wall stretch,133265,41986,103,38,-47.58,9057,9718,bo_stone,,,133230 42024,133300 41948
+field wall; the south-east slot,wall stretch,wall stretch,133335,41910,103,38,-47.52,9190,9718,bo_stone,,,133300 41948,133370 41872
+field wall; the south-east slot,wall stretch,wall stretch,133405,41833,103,38,-47.56,9328,9825,bo_stone,,,133370 41872,133439 41795
+Training Yard,wall stretch,wall stretch,76229,68192,459,19,0,6417,6520,bo_stone,,,75999 68192,76458 68192
+Training Yard,wall stretch,wall stretch,76687,68192,459,19,0,6412,6512,bo_stone,,,76458 68192,76917 68192
+Training Yard,wall stretch,wall stretch,77146,68192,459,19,0,6401,6496,bo_stone,,,76917 68192,77376 68192
+Training Yard,wall stretch,wall stretch,78397,68192,506,19,0,6401,6494,bo_stone,,,78144 68192,78651 68192
+Training Yard,wall stretch,wall stretch,78904,68192,506,19,0,6401,6494,bo_stone,,,78651 68192,79157 68192
+Training Yard,wall stretch,wall stretch,79339,68263,391,19,21.41,6402,6496,bo_stone,,,79157 68192,79521 68335
+Training Yard,wall stretch,wall stretch,79521,68588,506,19,90,6401,6494,bo_stone,,,79521 68335,79521 68841
+Training Yard,wall stretch,wall stretch,79521,69094,506,19,90,6401,6494,bo_stone,,,79521 68841,79521 69347
+Training Yard,wall stretch,wall stretch,79521,69601,506,19,90,6401,6494,bo_stone,,,79521 69347,79521 69854
+Training Yard,wall stretch,wall stretch,79521,70107,506,19,90,6401,6495,bo_stone,,,79521 69854,79521 70360
+Training Yard,wall stretch,wall stretch,79521,70614,506,19,90,6404,6496,bo_stone,,,79521 70360,79521 70867
+Training Yard,wall stretch,wall stretch,79339,70938,391,19,158.59,6414,6496,bo_stone,,,79521 70867,79157 71009
+Training Yard,wall stretch,wall stretch,78904,71009,506,19,180,6416,6496,bo_stone,,,79157 71009,78651 71009
+Training Yard,wall stretch,wall stretch,78397,71009,506,19,180,6416,6496,bo_stone,,,78651 71009,78144 71009
+Training Yard,wall stretch,wall stretch,77143,71009,466,19,180,6416,6496,bo_stone,,,77376 71009,76910 71009
+Training Yard,wall stretch,wall stretch,76677,71009,466,19,180,6416,6496,bo_stone,,,76910 71009,76444 71009
+Training Yard,wall stretch,wall stretch,76221,70999,445,19,-177.25,6416,6507,bo_stone,,,76444 71009,75999 70988
+Training Yard,wall stretch,wall stretch,75999,70755,466,19,-90,6418,6515,bo_stone,,,75999 70988,75999 70522
+Training Yard,wall stretch,wall stretch,75999,70289,466,19,-90,6418,6515,bo_stone,,,75999 70522,75999 70056
+Training Yard,wall stretch,wall stretch,75999,69823,466,19,-90,6418,6515,bo_stone,,,75999 70056,75999 69590
+Training Yard,wall stretch,wall stretch,75999,69357,466,19,-90,6418,6515,bo_stone,,,75999 69590,75999 69124
+Training Yard,wall stretch,wall stretch,75999,68891,466,19,-90,6418,6515,bo_stone,,,75999 69124,75999 68658
+Training Yard,wall stretch,wall stretch,75999,68425,466,19,-90,6418,6520,bo_stone,,,75999 68658,75999 68192
+Gateway,post,box,77366,68192,19,19,0,6405,6600,bo_timber,,,,
+Gateway,post,box,78154,68192,19,19,0,6405,6600,bo_timber,,,,
+crouch course,east wall; south of the hole,box,76151,68224,16,64,0,6416,6552,bo_stone,,,,
+crouch course,east wall; over the hole,box,76151,68288,16,64,0,6488,6552,bo_stone,,,,
+crouch course,east wall; north of the hole,box,76151,68352,16,64,0,6416,6552,bo_stone,,,,
+crouch course,north wall,box,76079,68392,160,16,0,6416,6552,bo_stone,,,,
+crouch course,crates,box,76207,68328,96,96,0,6440,6500,bo_timber,,,,
+Range,butt,box,78977,70721,448,80,0,6416,6528,bo_earthbank,,,,
+Arch,pier,box,77568,72674,128,96,0,6424,6694,bo_stone,,,,
+Arch,pier,box,77952,72674,128,96,0,6421,6694,bo_stone,,,,
+Arch,beam over the opening,box,77760,72674,256,96,0,6630,6694,bo_stone,,,,
+the Green's well,kerb,prism8,77760,74467,64,64,0,6448,6509,bo_stone,,,,
+the court's well,kerb,prism8,94400,108480,64,64,0,8928,8989,bo_stone,,,,
+house 1,walls,box,75455,76484,320,224,6,6535,6739,bo_wall,,,,
+house 1,roof,gable along len,75455,76484,320,224,6,6739,6835,bo_roof,,,,
+house 2,walls,box,75551,72866,320,224,-8,6450,6652,bo_wall,,,,
+house 2,roof,gable along len,75551,72866,320,224,-8,6652,6748,bo_roof_dark,,,,
+house 3,walls,box,80097,77028,320,224,-5,6533,6727,bo_wall,,,,
+house 3,roof,gable along len,80097,77028,320,224,-5,6727,6823,bo_roof_light,,,,
+house 4,walls,box,80481,72418,320,224,9,6448,6645,bo_wall,,,,
+house 4,roof,gable along len,80481,72418,320,224,9,6645,6741,bo_roof,,,,
+house 5,walls,box,75583,71810,320,224,-4,6468,6671,bo_wall,,,,
+house 5,roof,gable along len,75583,71810,320,224,-4,6671,6767,bo_roof_dark,,,,
+house 6,walls,box,80737,71362,320,224,-12,6407,6613,bo_wall,,,,
+house 6,roof,gable along len,80737,71362,320,224,-12,6613,6709,bo_roof_light,,,,
+house 7,walls,box,75487,78405,320,224,4,6625,6826,bo_wall,,,,
+house 7,roof,gable along len,75487,78405,320,224,4,6826,6922,bo_roof,,,,
+house 8,walls,box,80481,78405,320,224,-7,6583,6781,bo_wall,,,,
+house 8,roof,gable along len,80481,78405,320,224,-7,6781,6877,bo_roof_dark,,,,
+the precinct wall,wall stretch,wall stretch,91415,106560,469,38,0,8820,9059,bo_stone,,,91181 106560,91650 106560
+the precinct wall,wall stretch,wall stretch,91884,106560,469,38,0,8863,9090,bo_stone,,,91650 106560,92118 106560
+the precinct wall,wall stretch,wall stretch,92353,106560,469,38,0,8895,9123,bo_stone,,,92118 106560,92587 106560
+the precinct wall,wall stretch,wall stretch,92822,106560,469,38,0,8927,9122,bo_stone,,,92587 106560,93056 106560
+the precinct wall,wall stretch,wall stretch,93432,106560,496,38,0,8928,9120,bo_stone,,,93184 106560,93680 106560
+the precinct wall,wall stretch,wall stretch,93927,106560,496,38,0,8928,9120,bo_stone,,,93680 106560,94175 106560
+the precinct wall,wall stretch,wall stretch,94423,106560,496,38,0,8928,9120,bo_stone,,,94175 106560,94671 106560
+the precinct wall,wall stretch,wall stretch,94918,106560,496,38,0,8928,9120,bo_stone,,,94671 106560,95166 106560
+the precinct wall,wall stretch,wall stretch,95290,106560,248,38,0,8928,9120,bo_stone,,,95166 106560,95414 106560
+the precinct wall,wall stretch,wall stretch,95476,106560,124,38,0,8915,9120,bo_stone,,,95414 106560,95538 106560
+the precinct wall,wall stretch,wall stretch,95600,106560,124,38,0,8873,9108,bo_stone,,,95538 106560,95662 106560
+the precinct wall,wall stretch,wall stretch,95724,106560,124,38,0,8825,9065,bo_stone,,,95662 106560,95786 106560
+the precinct wall,wall stretch,wall stretch,95848,106560,124,38,0,8801,9056,bo_stone,,,95786 106560,95909 106560
+the precinct wall,wall stretch,wall stretch,96033,106560,248,38,0,8770,9056,bo_stone,,,95909 106560,96157 106560
+the precinct wall,wall stretch,wall stretch,96405,106560,496,38,0,8738,8969,bo_stone,,,96157 106560,96653 106560
+the precinct wall,wall stretch,wall stretch,96901,106560,496,38,0,8701,8936,bo_stone,,,96653 106560,97148 106560
+the precinct wall,wall stretch,wall stretch,97396,106560,496,38,0,8692,8900,bo_stone,,,97148 106560,97644 106560
+the precinct wall,wall stretch,wall stretch,97892,106560,496,38,0,8683,8892,bo_stone,,,97644 106560,98139 106560
+the precinct wall,wall stretch,wall stretch,98387,106560,496,38,0,8659,8882,bo_stone,,,98139 106560,98635 106560
+the precinct wall,wall stretch,wall stretch,98883,106560,496,38,0,8637,8859,bo_stone,,,98635 106560,99131 106560
+the precinct wall,wall stretch,wall stretch,99378,106560,496,38,0,8624,8848,bo_stone,,,99131 106560,99626 106560
+the precinct wall,wall stretch,wall stretch,99874,106560,496,38,0,8613,8848,bo_stone,,,99626 106560,100122 106560
+the precinct wall,wall stretch,wall stretch,100369,106560,496,38,0,8603,8813,bo_stone,,,100122 106560,100617 106560
+the precinct wall,wall stretch,wall stretch,100865,106560,496,38,0,8599,8803,bo_stone,,,100617 106560,101113 106560
+the precinct wall,wall stretch,wall stretch,101360,106560,496,38,0,8595,8798,bo_stone,,,101113 106560,101608 106560
+the precinct wall,wall stretch,wall stretch,101856,106560,496,38,0,8589,8795,bo_stone,,,101608 106560,102104 106560
+the precinct wall,wall stretch,wall stretch,102352,106560,496,38,0,8579,8789,bo_stone,,,102104 106560,102599 106560
+the precinct wall,wall stretch,wall stretch,102847,106560,496,38,0,8579,8780,bo_stone,,,102599 106560,103095 106560
+the precinct wall,wall stretch,wall stretch,103343,106560,496,38,0,8574,8778,bo_stone,,,103095 106560,103590 106560
+the precinct wall,wall stretch,wall stretch,103838,106560,496,38,0,8559,8773,bo_stone,,,103590 106560,104086 106560
+the precinct wall,wall stretch,wall stretch,104334,106560,496,38,0,8560,8770,bo_stone,,,104086 106560,104581 106560
+the precinct wall,wall stretch,wall stretch,104829,106560,496,38,0,8571,8786,bo_stone,,,104581 106560,105077 106560
+the precinct wall,wall stretch,wall stretch,105325,106560,496,38,0,8586,8806,bo_stone,,,105077 106560,105573 106560
+the precinct wall,wall stretch,wall stretch,105820,106560,496,38,0,8589,8806,bo_stone,,,105573 106560,106068 106560
+the precinct wall,wall stretch,wall stretch,106316,106560,496,38,0,8576,8790,bo_stone,,,106068 106560,106564 106560
+the precinct wall,wall stretch,wall stretch,106811,106560,496,38,0,8548,8776,bo_stone,,,106564 106560,107059 106560
+the precinct wall,wall stretch,wall stretch,107040,106791,500,38,90,8549,8793,bo_stone,,,107040 106541,107040 107041
+the precinct wall,wall stretch,wall stretch,107040,107290,500,38,90,8595,8829,bo_stone,,,107040 107041,107040 107540
+the precinct wall,wall stretch,wall stretch,107040,107790,500,38,90,8631,8867,bo_stone,,,107040 107540,107040 108040
+the precinct wall,wall stretch,wall stretch,107040,108290,500,38,90,8670,8909,bo_stone,,,107040 108040,107040 108540
+the precinct wall,wall stretch,wall stretch,107040,108790,500,38,90,8713,8947,bo_stone,,,107040 108540,107040 109039
+the precinct wall,wall stretch,wall stretch,107040,109289,500,38,90,8752,8994,bo_stone,,,107040 109039,107040 109539
+the precinct wall,wall stretch,wall stretch,107040,109664,250,38,90,8800,9023,bo_stone,,,107040 109539,107040 109789
+the precinct wall,wall stretch,wall stretch,107040,109914,250,38,90,8830,9053,bo_stone,,,107040 109789,107040 110039
+the precinct wall,wall stretch,wall stretch,107040,110289,500,38,90,8860,9094,bo_stone,,,107040 110039,107040 110539
+the precinct wall,wall stretch,wall stretch,107040,110789,500,38,90,8901,9137,bo_stone,,,107040 110539,107040 111038
+the precinct wall,wall stretch,wall stretch,107040,111288,500,38,90,8944,9175,bo_stone,,,107040 111038,107040 111538
+the precinct wall,wall stretch,wall stretch,107040,111788,500,38,90,8980,9219,bo_stone,,,107040 111538,107040 112038
+the precinct wall,wall stretch,wall stretch,107040,112288,500,38,90,9024,9266,bo_stone,,,107040 112038,107040 112538
+the precinct wall,wall stretch,wall stretch,107040,112787,500,38,90,9072,9312,bo_stone,,,107040 112538,107040 113037
+the precinct wall,wall stretch,wall stretch,107040,113287,500,38,90,9119,9363,bo_stone,,,107040 113037,107040 113537
+the precinct wall,wall stretch,wall stretch,107040,113787,500,38,90,9170,9403,bo_stone,,,107040 113537,107040 114037
+the precinct wall,wall stretch,wall stretch,107040,114287,500,38,90,9209,9438,bo_stone,,,107040 114037,107040 114537
+the precinct wall,wall stretch,wall stretch,107040,114661,250,38,90,9245,9461,bo_stone,,,107040 114537,107040 114786
+the precinct wall,wall stretch,wall stretch,107040,114911,250,38,90,9268,9492,bo_stone,,,107040 114786,107040 115036
+the precinct wall,wall stretch,wall stretch,107040,115286,500,38,90,9298,9546,bo_stone,,,107040 115036,107040 115536
+the precinct wall,wall stretch,wall stretch,107040,115693,121,38,90,9345,9584,bo_stone,,,107040 115632,107040 115753
+the precinct wall,wall stretch,wall stretch,107040,115814,121,38,90,9379,9602,bo_stone,,,107040 115753,107040 115875
+the precinct wall,wall stretch,wall stretch,107040,115996,243,38,90,9399,9628,bo_stone,,,107040 115875,107040 116118
+the precinct wall,wall stretch,wall stretch,107040,116239,243,38,90,9434,9661,bo_stone,,,107040 116118,107040 116360
+the precinct wall,wall stretch,wall stretch,107040,116482,243,38,90,9466,9689,bo_stone,,,107040 116360,107040 116603
+the precinct wall,wall stretch,wall stretch,107040,116846,486,38,90,9494,9735,bo_stone,,,107040 116603,107040 117089
+the precinct wall,wall stretch,wall stretch,107040,117332,486,38,90,9540,9773,bo_stone,,,107040 117089,107040 117574
+the precinct wall,wall stretch,wall stretch,107040,117817,486,38,90,9577,9805,bo_stone,,,107040 117574,107040 118060
+the precinct wall,wall stretch,wall stretch,107040,118303,486,38,90,9611,9843,bo_stone,,,107040 118060,107040 118546
+the precinct wall,wall stretch,wall stretch,107040,118667,243,38,90,9650,9875,bo_stone,,,107040 118546,107040 118788
+the precinct wall,wall stretch,wall stretch,107040,118910,243,38,90,9678,9901,bo_stone,,,107040 118788,107040 119031
+the precinct wall,wall stretch,wall stretch,107040,119153,243,38,90,9708,9936,bo_stone,,,107040 119031,107040 119274
+the precinct wall,wall stretch,wall stretch,107040,119395,243,38,90,9742,9971,bo_stone,,,107040 119274,107040 119517
+the precinct wall,wall stretch,wall stretch,107040,119638,243,38,90,9778,10005,bo_stone,,,107040 119517,107040 119760
+the precinct wall,wall stretch,wall stretch,107040,119881,243,38,90,9812,10034,bo_stone,,,107040 119760,107040 120002
+the precinct wall,wall stretch,wall stretch,107040,120245,486,38,90,9841,10081,bo_stone,,,107040 120002,107040 120488
+the precinct wall,wall stretch,wall stretch,107040,120731,486,38,90,9887,10129,bo_stone,,,107040 120488,107040 120974
+the precinct wall,wall stretch,wall stretch,107040,121216,486,38,90,9935,10170,bo_stone,,,107040 120974,107040 121459
+the precinct wall,wall stretch,wall stretch,106811,121440,496,38,180,9969,10171,bo_stone,,,107059 121440,106563 121440
+the precinct wall,wall stretch,wall stretch,106315,121440,496,38,180,9963,10167,bo_stone,,,106563 121440,106067 121440
+the precinct wall,wall stretch,wall stretch,105819,121440,496,38,180,9955,10158,bo_stone,,,106067 121440,105571 121440
+the precinct wall,wall stretch,wall stretch,105323,121440,496,38,180,9930,10149,bo_stone,,,105571 121440,105074 121440
+the precinct wall,wall stretch,wall stretch,104826,121440,496,38,180,9903,10125,bo_stone,,,105074 121440,104578 121440
+the precinct wall,wall stretch,wall stretch,104330,121440,496,38,180,9887,10100,bo_stone,,,104578 121440,104082 121440
+the precinct wall,wall stretch,wall stretch,103834,121440,496,38,180,9884,10085,bo_stone,,,104082 121440,103586 121440
+the precinct wall,wall stretch,wall stretch,103338,121440,496,38,180,9877,10085,bo_stone,,,103586 121440,103090 121440
+the precinct wall,wall stretch,wall stretch,102842,121440,496,38,180,9859,10074,bo_stone,,,103090 121440,102593 121440
+the precinct wall,wall stretch,wall stretch,102345,121440,496,38,180,9848,10054,bo_stone,,,102593 121440,102097 121440
+the precinct wall,wall stretch,wall stretch,101849,121440,496,38,180,9835,10042,bo_stone,,,102097 121440,101601 121440
+the precinct wall,wall stretch,wall stretch,101353,121440,496,38,180,9818,10031,bo_stone,,,101601 121440,101105 121440
+the precinct wall,wall stretch,wall stretch,100857,121440,496,38,180,9801,10014,bo_stone,,,101105 121440,100609 121440
+the precinct wall,wall stretch,wall stretch,100361,121440,496,38,180,9792,9997,bo_stone,,,100609 121440,100112 121440
+the precinct wall,wall stretch,wall stretch,99864,121440,496,38,180,9792,9991,bo_stone,,,100112 121440,99616 121440
+the precinct wall,wall stretch,wall stretch,99368,121440,496,38,180,9796,9996,bo_stone,,,99616 121440,99120 121440
+the precinct wall,wall stretch,wall stretch,98872,121440,496,38,180,9796,9994,bo_stone,,,99120 121440,98624 121440
+the precinct wall,wall stretch,wall stretch,98376,121440,496,38,180,9800,10000,bo_stone,,,98624 121440,98128 121440
+the precinct wall,wall stretch,wall stretch,97880,121440,496,38,180,9801,9999,bo_stone,,,98128 121440,97631 121440
+the precinct wall,wall stretch,wall stretch,97383,121440,496,38,180,9793,9996,bo_stone,,,97631 121440,97135 121440
+the precinct wall,wall stretch,wall stretch,96887,121440,496,38,180,9784,9990,bo_stone,,,97135 121440,96639 121440
+the precinct wall,wall stretch,wall stretch,96391,121440,496,38,180,9784,9989,bo_stone,,,96639 121440,96143 121440
+the precinct wall,wall stretch,wall stretch,95895,121440,496,38,180,9792,10004,bo_stone,,,96143 121440,95647 121440
+the precinct wall,wall stretch,wall stretch,95399,121440,496,38,180,9810,10024,bo_stone,,,95647 121440,95150 121440
+the precinct wall,wall stretch,wall stretch,94902,121440,496,38,180,9831,10052,bo_stone,,,95150 121440,94654 121440
+the precinct wall,wall stretch,wall stretch,94406,121440,496,38,180,9859,10096,bo_stone,,,94654 121440,94158 121440
+the precinct wall,wall stretch,wall stretch,93910,121440,496,38,180,9902,10175,bo_stone,,,94158 121440,93662 121440
+the precinct wall,wall stretch,wall stretch,93538,121440,248,38,180,9952,10216,bo_stone,,,93662 121440,93414 121440
+the precinct wall,wall stretch,wall stretch,93290,121440,248,38,180,9992,10249,bo_stone,,,93414 121440,93166 121440
+the precinct wall,wall stretch,wall stretch,93042,121440,248,38,180,10033,10271,bo_stone,,,93166 121440,92918 121440
+the precinct wall,wall stretch,wall stretch,92793,121440,248,38,180,10067,10296,bo_stone,,,92918 121440,92669 121440
+the precinct wall,wall stretch,wall stretch,92421,121440,496,38,180,10096,10322,bo_stone,,,92669 121440,92173 121440
+the precinct wall,wall stretch,wall stretch,91925,121440,496,38,180,10079,10322,bo_stone,,,92173 121440,91677 121440
+the precinct wall,wall stretch,wall stretch,91553,121440,248,38,180,10039,10277,bo_stone,,,91677 121440,91429 121440
+the precinct wall,wall stretch,wall stretch,91305,121440,248,38,180,9990,10248,bo_stone,,,91429 121440,91181 121440
+the precinct wall,wall stretch,wall stretch,91200,121211,497,38,-90,9988,10227,bo_stone,,,91200 121459,91200 120962
+the precinct wall,wall stretch,wall stretch,91200,120713,497,38,-90,9963,10227,bo_stone,,,91200 120962,91200 120465
+the precinct wall,wall stretch,wall stretch,91200,120340,249,38,-90,9932,10215,bo_stone,,,91200 120465,91200 120216
+the precinct wall,wall stretch,wall stretch,91200,120092,249,38,-90,9896,10200,bo_stone,,,91200 120216,91200 119967
+the precinct wall,wall stretch,wall stretch,91200,119843,249,38,-90,9848,10159,bo_stone,,,91200 119967,91200 119719
+the precinct wall,wall stretch,wall stretch,91200,119657,124,38,-90,9821,10108,bo_stone,,,91200 119719,91200 119594
+the precinct wall,wall stretch,wall stretch,91200,119532,124,38,-90,9794,10093,bo_stone,,,91200 119594,91200 119470
+the precinct wall,wall stretch,wall stretch,91200,119346,249,38,-90,9742,10066,bo_stone,,,91200 119470,91200 119221
+the precinct wall,wall stretch,wall stretch,91200,119097,249,38,-90,9696,10007,bo_stone,,,91200 119221,91200 118973
+the precinct wall,wall stretch,wall stretch,91200,118848,249,38,-90,9659,9944,bo_stone,,,91200 118973,91200 118724
+the precinct wall,wall stretch,wall stretch,91200,118600,249,38,-90,9622,9886,bo_stone,,,91200 118724,91200 118476
+the precinct wall,wall stretch,wall stretch,91200,118351,249,38,-90,9591,9842,bo_stone,,,91200 118476,91200 118227
+the precinct wall,wall stretch,wall stretch,91200,118103,249,38,-90,9567,9803,bo_stone,,,91200 118227,91200 117978
+the precinct wall,wall stretch,wall stretch,91200,117730,497,38,-90,9520,9765,bo_stone,,,91200 117978,91200 117481
+the precinct wall,wall stretch,wall stretch,91200,117232,497,38,-90,9478,9716,bo_stone,,,91200 117481,91200 116984
+the precinct wall,wall stretch,wall stretch,91200,116735,497,38,-90,9431,9673,bo_stone,,,91200 116984,91200 116486
+the precinct wall,wall stretch,wall stretch,91200,116362,249,38,-90,9401,9626,bo_stone,,,91200 116486,91200 116238
+the precinct wall,wall stretch,wall stretch,91200,116113,249,38,-90,9365,9596,bo_stone,,,91200 116238,91200 115989
+the precinct wall,wall stretch,wall stretch,91200,115740,497,38,-90,9315,9566,bo_stone,,,91200 115989,91200 115492
+the precinct wall,wall stretch,wall stretch,91200,115243,497,38,-90,9281,9508,bo_stone,,,91200 115492,91200 114995
+the precinct wall,wall stretch,wall stretch,91200,114746,497,38,-90,9238,9475,bo_stone,,,91200 114995,91200 114497
+the precinct wall,wall stretch,wall stretch,91200,114249,497,38,-90,9193,9432,bo_stone,,,91200 114497,91200 114000
+the precinct wall,wall stretch,wall stretch,91200,113751,497,38,-90,9151,9387,bo_stone,,,91200 114000,91200 113503
+the precinct wall,wall stretch,wall stretch,91200,113254,497,38,-90,9117,9345,bo_stone,,,91200 113503,91200 113005
+the precinct wall,wall stretch,wall stretch,91200,112757,497,38,-90,9079,9311,bo_stone,,,91200 113005,91200 112508
+the precinct wall,wall stretch,wall stretch,91200,112260,497,38,-90,9056,9273,bo_stone,,,91200 112508,91200 112011
+the precinct wall,wall stretch,wall stretch,91200,111762,497,38,-90,9044,9251,bo_stone,,,91200 112011,91200 111514
+the precinct wall,wall stretch,wall stretch,91200,111265,497,38,-90,9018,9241,bo_stone,,,91200 111514,91200 111016
+the precinct wall,wall stretch,wall stretch,91200,110768,497,38,-90,8995,9214,bo_stone,,,91200 111016,91200 110519
+the precinct wall,wall stretch,wall stretch,91200,110270,497,38,-90,8964,9192,bo_stone,,,91200 110519,91200 110022
+the precinct wall,wall stretch,wall stretch,91200,109773,497,38,-90,8942,9161,bo_stone,,,91200 110022,91200 109524
+the precinct wall,wall stretch,wall stretch,91200,109276,497,38,-90,8906,9137,bo_stone,,,91200 109524,91200 109027
+the precinct wall,wall stretch,wall stretch,91200,108779,497,38,-90,8887,9102,bo_stone,,,91200 109027,91200 108530
+the precinct wall,wall stretch,wall stretch,91200,108281,497,38,-90,8873,9081,bo_stone,,,91200 108530,91200 108033
+the precinct wall,wall stretch,wall stretch,91200,107784,497,38,-90,8858,9068,bo_stone,,,91200 108033,91200 107535
+the precinct wall,wall stretch,wall stretch,91200,107287,497,38,-90,8848,9055,bo_stone,,,91200 107535,91200 107038
+the precinct wall,wall stretch,wall stretch,91200,106789,497,38,-90,8820,9045,bo_stone,,,91200 107038,91200 106541
+the monastery's gate,tower,box,92976,106560,160,160,0,8928,9248,bo_stone,,,,
+the monastery's gate,tower roof,pyramid,92976,106560,160,160,0,9248,9344,bo_slate,,,,
+the monastery's gate,leaf; open,box,93059,106672,6,64,0,8944,9104,bo_timber,,open,,
+the monastery's gate,tower,box,93264,106560,160,160,0,8928,9248,bo_stone,,,,
+the monastery's gate,tower roof,pyramid,93264,106560,160,160,0,9248,9344,bo_slate,,,,
+the monastery's gate,leaf; open,box,93181,106672,6,64,0,8944,9104,bo_timber,,open,,
+the monastery's gate,beam over the opening,box,93120,106560,128,38,0,9120,9248,bo_stone,,,,
+the porter's lodge,walls,box,92736,106678,256,160,0,8928,9056,bo_wall,,,,
+the porter's lodge,roof,gable along len,92736,106678,256,160,0,9056,9136,bo_slate,,,,
+the east gate,pier,box,107040,115512,48,48,0,9335,9548,bo_stone,,,,
+the east gate,pier,box,107040,115656,48,48,0,9345,9566,bo_stone,,,,
+the bell tower,shaft,box,106320,114624,256,256,0,9256,10262,bo_tower,,,,
+the bell tower,belfry pier,box,106224,114528,64,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry pier,box,106416,114528,64,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry pier,box,106416,114720,64,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry pier,box,106224,114720,64,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry middle pier,box,106320,114528,32,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry middle pier,box,106320,114720,32,64,0,10262,10454,bo_tower,,,,
+the bell tower,belfry middle pier,box,106224,114624,64,32,0,10262,10454,bo_tower,,,,
+the bell tower,belfry middle pier,box,106416,114624,64,32,0,10262,10454,bo_tower,,,,
+the bell tower,beam,box,106320,114624,128,13,0,10358,10371,bo_timber,,,,
+the bell tower,spire,pyramid,106320,114624,256,256,0,10454,10646,bo_slate,,,,
+the graveyard,stone,box,103232,113664,19,6,0,9259,9321,bo_bone,,,,
+the graveyard,stone,box,103424,113664,19,6,0,9257,9319,bo_bone,,,,
+the graveyard,stone,box,103616,113664,19,6,0,9254,9316,bo_bone,,,,
+the graveyard,stone,box,103808,113664,19,6,0,9250,9313,bo_bone,,,,
+the graveyard,stone,box,104000,113664,19,6,0,9249,9311,bo_bone,,,,
+the graveyard,stone,box,104192,113664,19,6,0,9249,9311,bo_bone,,,,
+the graveyard,stone,box,104384,113664,19,6,0,9249,9311,bo_bone,,,,
+the graveyard,stone,box,104576,113664,19,6,0,9244,9307,bo_bone,,,,
+the graveyard,stone,box,103232,113792,19,6,0,9269,9330,bo_bone,,,,
+the graveyard,stone,box,103424,113792,19,6,0,9267,9329,bo_bone,,,,
+the graveyard,stone,box,103616,113792,19,6,0,9266,9328,bo_bone,,,,
+the graveyard,stone,box,103808,113792,19,6,0,9264,9326,bo_bone,,,,
+the graveyard,stone,box,104000,113792,19,6,0,9263,9325,bo_bone,,,,
+the graveyard,stone,box,104192,113792,19,6,0,9262,9324,bo_bone,,,,
+the graveyard,stone,box,104384,113792,19,6,0,9261,9323,bo_bone,,,,
+the graveyard,stone,box,104576,113792,19,6,0,9257,9320,bo_bone,,,,
+the graveyard,stone,box,103232,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,103424,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,103616,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,103808,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,104000,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,104192,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,104384,113920,19,6,0,9310,9373,bo_bone,,,,
+the graveyard,stone,box,104576,113920,19,6,0,9310,9373,bo_bone,,,,
+the herb garden,wall stretch,wall stretch,98044,108160,248,19,0,8812,8906,bo_stone,,,97920 108160,98168 108160
+the herb garden,wall stretch,wall stretch,98292,108160,248,19,0,8804,8897,bo_stone,,,98168 108160,98416 108160
+the herb garden,wall stretch,wall stretch,98664,108160,496,19,0,8790,8889,bo_stone,,,98416 108160,98912 108160
+the herb garden,wall stretch,wall stretch,99160,108160,496,19,0,8781,8875,bo_stone,,,98912 108160,99408 108160
+the herb garden,wall stretch,wall stretch,99656,108160,496,19,0,8781,8869,bo_stone,,,99408 108160,99904 108160
+the herb garden,wall stretch,wall stretch,100152,108160,496,19,0,8766,8868,bo_stone,,,99904 108160,100400 108160
+the herb garden,wall stretch,wall stretch,100524,108160,248,19,0,8758,8853,bo_stone,,,100400 108160,100648 108160
+the herb garden,wall stretch,wall stretch,100772,108160,248,19,0,8749,8845,bo_stone,,,100648 108160,100896 108160
+the herb garden,wall stretch,wall stretch,101008,108172,225,19,6.12,8747,8836,bo_stone,,,100896 108160,101120 108184
+the herb garden,wall stretch,wall stretch,101120,108246,124,19,90,8749,8845,bo_stone,,,101120 108184,101120 108308
+the herb garden,wall stretch,wall stretch,101120,108370,124,19,90,8763,8858,bo_stone,,,101120 108308,101120 108432
+the herb garden,wall stretch,wall stretch,101120,108494,124,19,90,8776,8871,bo_stone,,,101120 108432,101120 108556
+the herb garden,wall stretch,wall stretch,101120,108618,124,19,90,8789,8883,bo_stone,,,101120 108556,101120 108680
+the herb garden,wall stretch,wall stretch,101120,108742,124,19,90,8800,8894,bo_stone,,,101120 108680,101120 108804
+the herb garden,wall stretch,wall stretch,101120,108866,124,19,90,8811,8905,bo_stone,,,101120 108804,101120 108928
+the herb garden,wall stretch,wall stretch,101120,108990,124,19,90,8822,8915,bo_stone,,,101120 108928,101120 109052
+the herb garden,wall stretch,wall stretch,101120,109114,124,19,90,8832,8923,bo_stone,,,101120 109052,101120 109176
+the herb garden,wall stretch,wall stretch,101120,109238,124,19,90,8840,8931,bo_stone,,,101120 109176,101120 109300
+the herb garden,wall stretch,wall stretch,101120,109362,124,19,90,8849,8939,bo_stone,,,101120 109300,101120 109424
+the herb garden,wall stretch,wall stretch,101120,109486,124,19,90,8857,8947,bo_stone,,,101120 109424,101120 109548
+the herb garden,wall stretch,wall stretch,101120,109610,124,19,90,8866,8956,bo_stone,,,101120 109548,101120 109672
+the herb garden,wall stretch,wall stretch,101120,109796,248,19,90,8875,8972,bo_stone,,,101120 109672,101120 109920
+the herb garden,wall stretch,wall stretch,101120,109982,124,19,90,8890,8981,bo_stone,,,101120 109920,101120 110044
+the herb garden,wall stretch,wall stretch,101120,110106,124,19,90,8899,8991,bo_stone,,,101120 110044,101120 110168
+the herb garden,wall stretch,wall stretch,101120,110230,124,19,90,8909,9002,bo_stone,,,101120 110168,101120 110292
+the herb garden,wall stretch,wall stretch,101120,110354,124,19,90,8920,9014,bo_stone,,,101120 110292,101120 110416
+the herb garden,wall stretch,wall stretch,101120,110478,124,19,90,8932,9026,bo_stone,,,101120 110416,101120 110540
+the herb garden,wall stretch,wall stretch,101120,110602,124,19,90,8943,9038,bo_stone,,,101120 110540,101120 110664
+the herb garden,wall stretch,wall stretch,101120,110726,124,19,90,8956,9052,bo_stone,,,101120 110664,101120 110788
+the herb garden,wall stretch,wall stretch,101120,110850,124,19,90,8970,9067,bo_stone,,,101120 110788,101120 110912
+the herb garden,wall stretch,wall stretch,101120,110974,124,19,90,8985,9082,bo_stone,,,101120 110912,101120 111036
+the herb garden,wall stretch,wall stretch,101120,111098,124,19,90,9001,9097,bo_stone,,,101120 111036,101120 111160
+the herb garden,wall stretch,wall stretch,101120,111222,124,19,90,9017,9113,bo_stone,,,101120 111160,101120 111284
+the herb garden,wall stretch,wall stretch,101120,111346,124,19,90,9032,9129,bo_stone,,,101120 111284,101120 111408
+the herb garden,wall stretch,wall stretch,101120,111470,124,19,90,9047,9144,bo_stone,,,101120 111408,101120 111532
+the herb garden,wall stretch,wall stretch,101120,111594,124,19,90,9061,9158,bo_stone,,,101120 111532,101120 111656
+the herb garden,wall stretch,wall stretch,101008,111668,225,19,173.88,9065,9160,bo_stone,,,101120 111656,100896 111680
+the herb garden,wall stretch,wall stretch,100648,111680,496,19,180,9055,9152,bo_stone,,,100896 111680,100400 111680
+the herb garden,wall stretch,wall stretch,100152,111680,496,19,180,9055,9146,bo_stone,,,100400 111680,99904 111680
+the herb garden,wall stretch,wall stretch,99656,111680,496,19,180,9059,9160,bo_stone,,,99904 111680,99408 111680
+the herb garden,wall stretch,wall stretch,99160,111680,496,19,180,9073,9175,bo_stone,,,99408 111680,98912 111680
+the herb garden,wall stretch,wall stretch,98664,111680,496,19,180,9088,9183,bo_stone,,,98912 111680,98416 111680
+the herb garden,wall stretch,wall stretch,98168,111680,496,19,180,9096,9186,bo_stone,,,98416 111680,97920 111680
+the herb garden,wall stretch,wall stretch,97920,111627,107,19,-90,9091,9183,bo_stone,,,97920 111680,97920 111573
+the herb garden,wall stretch,wall stretch,97920,111520,107,19,-90,9079,9171,bo_stone,,,97920 111573,97920 111466
+the herb garden,wall stretch,wall stretch,97920,111413,107,19,-90,9067,9159,bo_stone,,,97920 111466,97920 111359
+the herb garden,wall stretch,wall stretch,97920,111306,107,19,-90,9055,9147,bo_stone,,,97920 111359,97920 111252
+the herb garden,wall stretch,wall stretch,97920,111199,107,19,-90,9043,9136,bo_stone,,,97920 111252,97920 111145
+the herb garden,wall stretch,wall stretch,97920,111092,107,19,-90,9033,9124,bo_stone,,,97920 111145,97920 111038
+the herb garden,wall stretch,wall stretch,97920,110985,107,19,-90,9023,9114,bo_stone,,,97920 111038,97920 110931
+the herb garden,wall stretch,wall stretch,97920,110878,107,19,-90,9014,9104,bo_stone,,,97920 110931,97920 110824
+the herb garden,wall stretch,wall stretch,97920,110771,107,19,-90,9005,9095,bo_stone,,,97920 110824,97920 110717
+the herb garden,wall stretch,wall stretch,97920,110664,107,19,-90,8996,9086,bo_stone,,,97920 110717,97920 110610
+the herb garden,wall stretch,wall stretch,97920,110557,107,19,-90,8988,9078,bo_stone,,,97920 110610,97920 110503
+the herb garden,wall stretch,wall stretch,97920,110450,107,19,-90,8980,9069,bo_stone,,,97920 110503,97920 110396
+the herb garden,wall stretch,wall stretch,97920,110343,107,19,-90,8971,9061,bo_stone,,,97920 110396,97920 110289
+the herb garden,wall stretch,wall stretch,97920,110236,107,19,-90,8963,9052,bo_stone,,,97920 110289,97920 110182
+the herb garden,wall stretch,wall stretch,97920,110129,107,19,-90,8954,9044,bo_stone,,,97920 110182,97920 110075
+the herb garden,wall stretch,wall stretch,97920,110022,107,19,-90,8945,9035,bo_stone,,,97920 110075,97920 109968
+the herb garden,wall stretch,wall stretch,97920,109819,107,19,-90,8927,9018,bo_stone,,,97920 109872,97920 109765
+the herb garden,wall stretch,wall stretch,97920,109712,107,19,-90,8918,9009,bo_stone,,,97920 109765,97920 109658
+the herb garden,wall stretch,wall stretch,97920,109551,214,19,-90,8905,9000,bo_stone,,,97920 109658,97920 109444
+the herb garden,wall stretch,wall stretch,97920,109337,214,19,-90,8898,8987,bo_stone,,,97920 109444,97920 109230
+the herb garden,wall stretch,wall stretch,97920,109123,214,19,-90,8889,8980,bo_stone,,,97920 109230,97920 109016
+the herb garden,wall stretch,wall stretch,97920,108963,107,19,-90,8881,8971,bo_stone,,,97920 109016,97920 108909
+the herb garden,wall stretch,wall stretch,97920,108856,107,19,-90,8872,8963,bo_stone,,,97920 108909,97920 108802
+the herb garden,wall stretch,wall stretch,97920,108749,107,19,-90,8862,8954,bo_stone,,,97920 108802,97920 108695
+the herb garden,wall stretch,wall stretch,97920,108642,107,19,-90,8852,8944,bo_stone,,,97920 108695,97920 108588
+the herb garden,wall stretch,wall stretch,97920,108481,214,19,-90,8837,8934,bo_stone,,,97920 108588,97920 108374
+the herb garden,wall stretch,wall stretch,97920,108267,214,19,-90,8823,8919,bo_stone,,,97920 108374,97920 108160
+the herb garden,bed 1,box,99520,108480,2816,256,0,8774,8868,bo_earthbank,,,,
+the herb garden,bed 2,box,99520,108864,2816,256,0,8814,8899,bo_earthbank,,,,
+the herb garden,bed 3,box,99520,109248,2816,256,0,8847,8925,bo_earthbank,,,,
+the herb garden,bed 4,box,99520,109632,2816,256,0,8867,8952,bo_earthbank,,,,
+the herb garden,bed 5,box,99520,110016,2816,256,0,8894,8972,bo_earthbank,,,,
+the herb garden,bed 6,box,99520,110400,2816,256,0,8926,8990,bo_earthbank,,,,
+the herb garden,bed 7,box,99520,110784,2816,256,0,8958,9023,bo_earthbank,,,,
+the herb garden,bed 8,box,99520,111168,2816,256,0,9001,9070,bo_earthbank,,,,
+the fishpond,kerb,box,98880,107034,1562,13,0,8720,8762,bo_stone,,,,
+the fishpond,kerb,box,98880,107686,1562,13,0,8720,8762,bo_stone,,,,
+the fishpond,kerb,box,98106,107360,13,640,0,8720,8762,bo_stone,,,,
+the fishpond,kerb,box,99654,107360,13,640,0,8720,8762,bo_stone,,,,
+the guest hall,walls,box,95840,107264,1280,448,0,8786,9098,bo_wall,,,,
+the guest hall,roof,gable along len,95840,107264,1280,448,0,9098,9226,bo_slate,,,,
+the infirmary,walls,box,95840,108160,1280,448,0,8850,9134,bo_wall,,,,
+the infirmary,roof,gable along len,95840,108160,1280,448,0,9134,9262,bo_slate,,,,
+the barn,walls,box,92320,111040,1152,384,90,9052,9337,bo_timber,,,,
+the barn,roof,gable along len,92320,111040,1152,384,90,9337,9465,bo_thatch,,,,
+the mill,walls,box,94434,84330,384,288,-127.7,6587,6848,bo_wall,,,,
+the mill,roof,gable along len,94434,84330,384,288,-127.7,6848,6976,bo_thatch,,,,
+the mill,wheel (plain volume),box,94585,84212,160,38,-127.7,6585,6745,bo_timber,,,,
+the mill,weir,box,95169,84486,576,32,-39.75,6556,6646,bo_stone,walked,,,
+the mill bridge,deck,box,96000,85680,633,166,9.59,6678,6710,bo_stone,deck,,,
+the mill bridge,parapet,box,96012,85607,633,19,9.59,6710,6745,bo_stone,,,,
+the mill bridge,parapet,box,95988,85753,633,19,9.59,6710,6745,bo_stone,,,,
+the footbridge,deck,box,112668,115503,515,86,13.42,9334,9347,bo_timber,deck,,,
+the footbridge,rail,box,112678,115464,515,5,13.42,9347,9379,bo_timber,,,,
+the footbridge,rail,box,112659,115543,515,5,13.42,9347,9379,bo_timber,,,,
+Upper Farm; farmhouse,walls,box,119680,88144,384,224,0,7808,8016,bo_wall,,,,
+Upper Farm; farmhouse,roof,gable along len,119680,88144,384,224,0,8016,8128,bo_roof,,,,
+Upper Farm; byre,walls,box,120352,87584,320,192,90,7808,7936,bo_wall,,,,
+Upper Farm; byre,roof,gable along len,120352,87584,320,192,90,7936,8016,bo_thatch,,,,
+Upper Farm; barn,walls,box,121296,87120,576,288,0,7901,8155,bo_timber,,,,
+Upper Farm; barn,roof,gable along len,121296,87120,576,288,0,8155,8251,bo_thatch,,,,
+Lower Farm; farmhouse,walls,box,103200,68848,384,224,0,6576,6784,bo_wall,,,,
+Lower Farm; farmhouse,roof,gable along len,103200,68848,384,224,0,6784,6896,bo_roof,,,,
+Lower Farm; byre,walls,box,103904,68160,320,192,90,6576,6704,bo_wall,,,,
+Lower Farm; byre,roof,gable along len,103904,68160,320,192,90,6704,6784,bo_thatch,,,,
+Lower Farm; barn,walls,box,104976,68304,576,288,0,6666,6920,bo_timber,,,,
+Lower Farm; barn,roof,gable along len,104976,68304,576,288,0,6920,7016,bo_thatch,,,,
+haystack,walls,box,121760,87840,128,128,0,7971,8057,bo_field,,,,
+haystack,roof,pyramid,121760,87840,128,128,0,8057,8121,bo_field,,,,
+haystack,walls,box,121984,87616,128,128,0,7973,8060,bo_field,,,,
+haystack,roof,pyramid,121984,87616,128,128,0,8060,8124,bo_field,,,,
+haystack,walls,box,105344,68864,128,128,0,6709,6799,bo_field,,,,
+haystack,roof,pyramid,105344,68864,128,128,0,6799,6863,bo_field,,,,
+the quarry's crane,post,box,69120,121760,32,32,0,9246,9664,bo_timber,,,,
+the quarry's crane,jib,box,69120,121616,320,19,-90,9626,9645,bo_timber,,,,
+the Old Quarry,cut block,box,70880,108544,64,32,31,8274,8341,bo_quarry,,,,
+the Old Quarry,cut block,box,71104,108736,64,32,8,8275,8342,bo_quarry,,,,
+the Old Quarry,cut block,box,71296,108480,64,32,26,8250,8316,bo_quarry,,,,
+the Old Quarry,cut block,box,70080,108960,64,32,75,8327,8392,bo_quarry,,,,
+the Old Quarry,cut block,box,70272,109184,64,32,48,8326,8391,bo_quarry,,,,
+the Old Quarry,cut block,box,71680,108864,64,32,56,8260,8327,bo_quarry,,,,
+the quarry's shelter,walls,box,69760,109760,192,128,10,8343,8464,bo_timber,,,,
+the quarry's shelter,roof,gable along len,69760,109760,192,128,10,8464,8503,bo_thatch,,,,
+the Dungeon's door,front; pier,box,72384,110464,128,160,90,8032,8352,bo_dungeon,,,,
+the Dungeon's door,front; pier,box,72096,110464,128,160,90,8032,8352,bo_dungeon,,,,
+the Dungeon's door,front; over the opening,box,72240,110464,128,128,90,8224,8352,bo_dungeon,,,,
+the Dungeon's door,the dark mouth (shut),box,72240,110472,112,128,90,8032,8224,bo_dark,,,,
+terrace wall 1,wall stretch,wall stretch,110405,91444,503,26,134.29,7560,7672,bo_stone,,,110580 91264,110229 91624
+terrace wall 1,wall stretch,wall stretch,110055,91805,503,26,133.87,7560,7672,bo_stone,,,110229 91624,109881 91986
+terrace wall 1,wall stretch,wall stretch,109711,92172,503,26,132.41,7560,7672,bo_stone,,,109881 91986,109542 92358
+terrace wall 1,wall stretch,wall stretch,109379,92550,503,26,130.22,7560,7672,bo_stone,,,109542 92358,109217 92742
+terrace wall 1,wall stretch,wall stretch,109056,92935,503,26,129.76,7560,7672,bo_stone,,,109217 92742,108895 93128
+terrace wall 1,wall stretch,wall stretch,108720,93309,502,26,134.06,7560,7672,bo_stone,,,108895 93128,108546 93489
+terrace wall 1,wall stretch,wall stretch,108333,93621,500,26,148.24,7560,7672,bo_stone,,,108546 93489,108120 93753
+terrace wall 1,wall stretch,wall stretch,107877,93815,502,26,165.63,7560,7672,bo_stone,,,108120 93753,107634 93877
+terrace wall 1,wall stretch,wall stretch,107385,93911,503,26,172.26,7560,7672,bo_stone,,,107634 93877,107136 93945
+terrace wall 2,wall stretch,wall stretch,113187,90278,494,26,137.74,7640,7752,bo_stone,,,113370 90112,113004 90444
+terrace wall 2,wall stretch,wall stretch,112822,90611,494,26,137.57,7640,7752,bo_stone,,,113004 90444,112639 90778
+terrace wall 2,wall stretch,wall stretch,112458,90945,494,26,137.32,7640,7752,bo_stone,,,112639 90778,112276 91112
+terrace wall 2,wall stretch,wall stretch,112096,91281,494,26,136.83,7640,7752,bo_stone,,,112276 91112,111916 91450
+terrace wall 2,wall stretch,wall stretch,111738,91621,494,26,136.25,7640,7752,bo_stone,,,111916 91450,111559 91792
+terrace wall 2,wall stretch,wall stretch,111382,91964,494,26,135.72,7640,7752,bo_stone,,,111559 91792,111205 92137
+terrace wall 2,wall stretch,wall stretch,111030,92310,494,26,135.39,7640,7752,bo_stone,,,111205 92137,110854 92484
+terrace wall 2,wall stretch,wall stretch,110679,92659,494,26,134.99,7640,7752,bo_stone,,,110854 92484,110504 92833
+terrace wall 2,wall stretch,wall stretch,110335,93013,494,26,133.25,7640,7752,bo_stone,,,110504 92833,110166 93193
+terrace wall 2,wall stretch,wall stretch,110006,93381,494,26,130.42,7640,7752,bo_stone,,,110166 93193,109846 93569
+terrace wall 2,wall stretch,wall stretch,109692,93762,494,26,128.63,7640,7752,bo_stone,,,109846 93569,109537 93955
+terrace wall 2,wall stretch,wall stretch,109381,94146,494,26,129.36,7640,7752,bo_stone,,,109537 93955,109224 94337
+terrace wall 2,wall stretch,wall stretch,109066,94527,494,26,129.75,7640,7752,bo_stone,,,109224 94337,108908 94717
+terrace wall 2,wall stretch,wall stretch,108729,94886,493,26,136.52,7640,7752,bo_stone,,,108908 94717,108551 95056
+terrace wall 2,wall stretch,wall stretch,108318,95124,485,26,163.67,7640,7752,bo_stone,,,108551 95056,108085 95192
+terrace wall 2,wall stretch,wall stretch,107842,95152,493,26,-170.58,7640,7752,bo_stone,,,108085 95192,107599 95112
+terrace wall 2,wall stretch,wall stretch,107357,95063,494,26,-168.7,7640,7752,bo_stone,,,107599 95112,107115 95015
+terrace wall 2,wall stretch,wall stretch,106869,95028,491,26,176.9,7640,7752,bo_stone,,,107115 95015,106624 95042
+terrace wall 3,wall stretch,wall stretch,115494,89867,493,26,145.67,7720,7832,bo_stone,,,115698 89728,115291 90006
+terrace wall 3,wall stretch,wall stretch,115092,90150,493,26,144.04,7720,7832,bo_stone,,,115291 90006,114892 90295
+terrace wall 3,wall stretch,wall stretch,114698,90447,492,26,141.96,7720,7832,bo_stone,,,114892 90295,114504 90598
+terrace wall 3,wall stretch,wall stretch,114315,90755,493,26,140.4,7720,7832,bo_stone,,,114504 90598,114125 90912
+terrace wall 3,wall stretch,wall stretch,113938,91072,493,26,139.51,7720,7832,bo_stone,,,114125 90912,113750 91232
+terrace wall 3,wall stretch,wall stretch,113565,91394,493,26,138.97,7720,7832,bo_stone,,,113750 91232,113379 91556
+terrace wall 3,wall stretch,wall stretch,113194,91719,493,26,138.5,7720,7832,bo_stone,,,113379 91556,113010 91882
+terrace wall 3,wall stretch,wall stretch,112827,92047,493,26,137.85,7720,7832,bo_stone,,,113010 91882,112645 92212
+terrace wall 3,wall stretch,wall stretch,112464,92380,493,26,137.27,7720,7832,bo_stone,,,112645 92212,112283 92547
+terrace wall 3,wall stretch,wall stretch,112103,92715,493,26,137,7720,7832,bo_stone,,,112283 92547,111923 92883
+terrace wall 3,wall stretch,wall stretch,111743,93051,493,26,136.87,7720,7832,bo_stone,,,111923 92883,111563 93219
+terrace wall 3,wall stretch,wall stretch,111384,93388,493,26,136.67,7720,7832,bo_stone,,,111563 93219,111205 93557
+terrace wall 3,wall stretch,wall stretch,111027,93728,493,26,136.17,7720,7832,bo_stone,,,111205 93557,110850 93898
+terrace wall 3,wall stretch,wall stretch,110676,94072,493,26,135.05,7720,7832,bo_stone,,,110850 93898,110501 94246
+terrace wall 3,wall stretch,wall stretch,110338,94431,492,26,131.4,7720,7832,bo_stone,,,110501 94246,110176 94616
+terrace wall 3,wall stretch,wall stretch,110027,94812,492,26,127.24,7720,7832,bo_stone,,,110176 94616,109878 95008
+terrace wall 3,wall stretch,wall stretch,109734,95208,493,26,125.59,7720,7832,bo_stone,,,109878 95008,109591 95408
+terrace wall 3,wall stretch,wall stretch,109435,95598,492,26,129.42,7720,7832,bo_stone,,,109591 95408,109279 95788
+terrace wall 3,wall stretch,wall stretch,109088,95943,491,26,140.86,7720,7832,bo_stone,,,109279 95788,108898 96098
+terrace wall 3,wall stretch,wall stretch,108670,96188,490,26,158.39,7720,7832,bo_stone,,,108898 96098,108442 96279
+terrace wall 3,wall stretch,wall stretch,108197,96286,491,26,178.25,7720,7832,bo_stone,,,108442 96279,107952 96294
+terrace wall 3,wall stretch,wall stretch,107709,96252,492,26,-170.29,7720,7832,bo_stone,,,107952 96294,107467 96211
+terrace wall 3,wall stretch,wall stretch,107225,96167,492,26,-169.85,7720,7832,bo_stone,,,107467 96211,106982 96124
+terrace wall 3,wall stretch,wall stretch,106739,96147,489,26,174.46,7720,7832,bo_stone,,,106982 96124,106496 96171
+terrace wall 4,wall stretch,wall stretch,117287,90032,495,26,151.17,7800,7912,bo_stone,,,117504 89912,117070 90151
+terrace wall 4,wall stretch,wall stretch,116863,90286,495,26,147,7800,7912,bo_stone,,,117070 90151,116655 90421
+terrace wall 4,wall stretch,wall stretch,116449,90559,495,26,146.11,7800,7912,bo_stone,,,116655 90421,116244 90697
+terrace wall 4,wall stretch,wall stretch,116039,90836,495,26,145.76,7800,7912,bo_stone,,,116244 90697,115834 90975
+terrace wall 4,wall stretch,wall stretch,115632,91119,495,26,144.64,7800,7912,bo_stone,,,115834 90975,115430 91262
+terrace wall 4,wall stretch,wall stretch,115233,91411,495,26,143.03,7800,7912,bo_stone,,,115430 91262,115035 91560
+terrace wall 4,wall stretch,wall stretch,114841,91714,495,26,141.47,7800,7912,bo_stone,,,115035 91560,114647 91868
+terrace wall 4,wall stretch,wall stretch,114456,92026,495,26,140.43,7800,7912,bo_stone,,,114647 91868,114266 92184
+terrace wall 4,wall stretch,wall stretch,114076,92344,495,26,139.8,7800,7912,bo_stone,,,114266 92184,113887 92504
+terrace wall 4,wall stretch,wall stretch,113700,92666,495,26,139.15,7800,7912,bo_stone,,,113887 92504,113513 92828
+terrace wall 4,wall stretch,wall stretch,113327,92992,495,26,138.46,7800,7912,bo_stone,,,113513 92828,113142 93156
+terrace wall 4,wall stretch,wall stretch,112958,93322,495,26,137.89,7800,7912,bo_stone,,,113142 93156,112774 93488
+terrace wall 4,wall stretch,wall stretch,112591,93655,495,26,137.66,7800,7912,bo_stone,,,112774 93488,112408 93822
+terrace wall 4,wall stretch,wall stretch,112225,93988,495,26,137.7,7800,7912,bo_stone,,,112408 93822,112042 94155
+terrace wall 4,wall stretch,wall stretch,111859,94322,495,26,137.66,7800,7912,bo_stone,,,112042 94155,111676 94489
+terrace wall 4,wall stretch,wall stretch,111493,94656,495,26,137.58,7800,7912,bo_stone,,,111676 94489,111310 94823
+terrace wall 4,wall stretch,wall stretch,111130,94992,495,26,136.88,7800,7912,bo_stone,,,111310 94823,110949 95161
+terrace wall 4,wall stretch,wall stretch,110773,95335,495,26,135.34,7800,7912,bo_stone,,,110949 95161,110597 95509
+terrace wall 4,wall stretch,wall stretch,110431,95694,495,26,131.93,7800,7912,bo_stone,,,110597 95509,110266 95878
+terrace wall 4,wall stretch,wall stretch,110100,96061,495,26,132.14,7800,7912,bo_stone,,,110266 95878,109933 96245
+terrace wall 4,wall stretch,wall stretch,109741,96399,494,26,141.3,7800,7912,bo_stone,,,109933 96245,109548 96554
+terrace wall 4,wall stretch,wall stretch,109324,96658,494,26,155.05,7800,7912,bo_stone,,,109548 96554,109100 96762
+terrace wall 4,wall stretch,wall stretch,108860,96823,495,26,165.73,7800,7912,bo_stone,,,109100 96762,108620 96884
+terrace wall 4,wall stretch,wall stretch,108374,96910,495,26,174.09,7800,7912,bo_stone,,,108620 96884,108128 96935
+terrace wall 4,wall stretch,wall stretch,107881,96932,495,26,-179.17,7800,7912,bo_stone,,,108128 96935,107633 96928
+terrace wall 4,wall stretch,wall stretch,107385,96927,495,26,-179.71,7800,7912,bo_stone,,,107633 96928,107138 96926
+terrace wall 4,wall stretch,wall stretch,106896,96975,493,26,168.48,7800,7912,bo_stone,,,107138 96926,106655 97024
+terrace wall 5,wall stretch,wall stretch,118620,90343,376,26,146.77,7880,7992,bo_stone,,,118777 90240,118462 90446
+terrace wall 5,wall stretch,wall stretch,118305,90548,376,26,147.06,7880,7992,bo_stone,,,118462 90446,118147 90650
+terrace wall 5,wall stretch,wall stretch,117700,90946,495,26,146.21,7880,7992,bo_stone,,,117906 90808,117494 91084
+terrace wall 5,wall stretch,wall stretch,117290,91224,495,26,145.58,7880,7992,bo_stone,,,117494 91084,117086 91364
+terrace wall 5,wall stretch,wall stretch,116883,91506,495,26,144.85,7880,7992,bo_stone,,,117086 91364,116681 91649
+terrace wall 5,wall stretch,wall stretch,116480,91794,495,26,144.22,7880,7992,bo_stone,,,116681 91649,116279 91939
+terrace wall 5,wall stretch,wall stretch,116080,92086,495,26,143.41,7880,7992,bo_stone,,,116279 91939,115881 92234
+terrace wall 5,wall stretch,wall stretch,115684,92384,495,26,142.6,7880,7992,bo_stone,,,115881 92234,115488 92535
+terrace wall 5,wall stretch,wall stretch,115293,92687,495,26,141.99,7880,7992,bo_stone,,,115488 92535,115097 92840
+terrace wall 5,wall stretch,wall stretch,114904,92995,495,26,141.33,7880,7992,bo_stone,,,115097 92840,114711 93149
+terrace wall 5,wall stretch,wall stretch,114520,93307,495,26,140.51,7880,7992,bo_stone,,,114711 93149,114328 93464
+terrace wall 5,wall stretch,wall stretch,114140,93625,495,26,139.62,7880,7992,bo_stone,,,114328 93464,113951 93785
+terrace wall 5,wall stretch,wall stretch,113765,93948,495,26,138.78,7880,7992,bo_stone,,,113951 93785,113579 94112
+terrace wall 5,wall stretch,wall stretch,113394,94277,495,26,138.17,7880,7992,bo_stone,,,113579 94112,113210 94442
+terrace wall 5,wall stretch,wall stretch,113026,94608,495,26,137.85,7880,7992,bo_stone,,,113210 94442,112842 94774
+terrace wall 5,wall stretch,wall stretch,112659,94940,495,26,137.91,7880,7992,bo_stone,,,112842 94774,112475 95106
+terrace wall 5,wall stretch,wall stretch,112290,95271,495,26,138.4,7880,7992,bo_stone,,,112475 95106,112104 95435
+terrace wall 5,wall stretch,wall stretch,111919,95600,495,26,138.44,7880,7992,bo_stone,,,112104 95435,111734 95764
+terrace wall 5,wall stretch,wall stretch,111551,95931,495,26,137.47,7880,7992,bo_stone,,,111734 95764,111369 96099
+terrace wall 5,wall stretch,wall stretch,111190,96271,495,26,136.04,7880,7992,bo_stone,,,111369 96099,111012 96442
+terrace wall 5,wall stretch,wall stretch,110831,96612,495,26,136.86,7880,7992,bo_stone,,,111012 96442,110651 96781
+terrace wall 5,wall stretch,wall stretch,110450,96926,494,26,144.19,7880,7992,bo_stone,,,110651 96781,110250 97070
+terrace wall 5,wall stretch,wall stretch,110020,97161,494,26,158.39,7880,7992,bo_stone,,,110250 97070,109791 97252
+terrace wall 5,wall stretch,wall stretch,109547,97296,495,26,169.78,7880,7992,bo_stone,,,109791 97252,109304 97340
+terrace wall 5,wall stretch,wall stretch,109058,97368,495,26,173.56,7880,7992,bo_stone,,,109304 97340,108811 97395
+terrace wall 5,wall stretch,wall stretch,108566,97425,495,26,173.05,7880,7992,bo_stone,,,108811 97395,108320 97455
+terrace wall 5,wall stretch,wall stretch,108073,97476,495,26,175.27,7880,7992,bo_stone,,,108320 97455,107826 97496
+terrace wall 5,wall stretch,wall stretch,107581,97530,495,26,172.07,7880,7992,bo_stone,,,107826 97496,107336 97564
+terrace wall 5,wall stretch,wall stretch,107108,97657,492,26,157.88,7880,7992,bo_stone,,,107336 97564,106880 97750
+terrace wall 6,wall stretch,wall stretch,119615,90710,509,26,139.39,7960,8072,bo_stone,,,119808 90544,119422 90875
+terrace wall 6,wall stretch,wall stretch,119223,91034,509,26,141.29,7960,8072,bo_stone,,,119422 90875,119025 91193
+terrace wall 6,wall stretch,wall stretch,118822,91347,509,26,142.86,7960,8072,bo_stone,,,119025 91193,118619 91501
+terrace wall 6,wall stretch,wall stretch,118413,91650,509,26,144.01,7960,8072,bo_stone,,,118619 91501,118208 91800
+terrace wall 6,wall stretch,wall stretch,118000,91947,509,26,144.64,7960,8072,bo_stone,,,118208 91800,117793 92094
+terrace wall 6,wall stretch,wall stretch,117344,92419,499,26,143.62,7960,8072,bo_stone,,,117545 92271,117144 92567
+terrace wall 6,wall stretch,wall stretch,116945,92718,499,26,142.71,7960,8072,bo_stone,,,117144 92567,116747 92869
+terrace wall 6,wall stretch,wall stretch,116549,93021,499,26,142.45,7960,8072,bo_stone,,,116747 92869,116352 93173
+terrace wall 6,wall stretch,wall stretch,116153,93324,499,26,142.61,7960,8072,bo_stone,,,116352 93173,115955 93475
+terrace wall 6,wall stretch,wall stretch,115757,93627,499,26,142.63,7960,8072,bo_stone,,,115955 93475,115559 93778
+terrace wall 6,wall stretch,wall stretch,115362,93931,499,26,142.24,7960,8072,bo_stone,,,115559 93778,115165 94084
+terrace wall 6,wall stretch,wall stretch,114970,94239,499,26,141.31,7960,8072,bo_stone,,,115165 94084,114776 94395
+terrace wall 6,wall stretch,wall stretch,114584,94555,499,26,140.11,7960,8072,bo_stone,,,114776 94395,114393 94715
+terrace wall 6,wall stretch,wall stretch,114204,94878,499,26,139.17,7960,8072,bo_stone,,,114393 94715,114016 95041
+terrace wall 6,wall stretch,wall stretch,113829,95206,499,26,138.61,7960,8072,bo_stone,,,114016 95041,113642 95371
+terrace wall 6,wall stretch,wall stretch,113455,95536,499,26,138.44,7960,8072,bo_stone,,,113642 95371,113268 95702
+terrace wall 6,wall stretch,wall stretch,113082,95867,499,26,138.52,7960,8072,bo_stone,,,113268 95702,112895 96032
+terrace wall 6,wall stretch,wall stretch,112707,96196,499,26,138.72,7960,8072,bo_stone,,,112895 96032,112520 96361
+terrace wall 6,wall stretch,wall stretch,112334,96527,499,26,138.18,7960,8072,bo_stone,,,112520 96361,112148 96693
+terrace wall 6,wall stretch,wall stretch,111970,96867,499,26,135.77,7960,8072,bo_stone,,,112148 96693,111791 97041
+terrace wall 6,wall stretch,wall stretch,111620,97222,499,26,133.48,7960,8072,bo_stone,,,111791 97041,111448 97403
+terrace wall 6,wall stretch,wall stretch,111273,97581,499,26,134.53,7960,8072,bo_stone,,,111448 97403,111098 97759
+terrace wall 6,wall stretch,wall stretch,110899,97907,497,26,143.46,7960,8072,bo_stone,,,111098 97759,110699 98055
+terrace wall 6,wall stretch,wall stretch,110459,98106,492,26,167.81,7960,8072,bo_stone,,,110699 98055,110219 98158
+terrace wall 6,wall stretch,wall stretch,109973,98115,498,26,-170.09,7960,8072,bo_stone,,,110219 98158,109728 98073
+terrace wall 6,wall stretch,wall stretch,109483,98028,498,26,-169.77,7960,8072,bo_stone,,,109728 98073,109237 97984
+terrace wall 6,wall stretch,wall stretch,108989,97974,498,26,-177.65,7960,8072,bo_stone,,,109237 97984,108740 97964
+terrace wall 6,wall stretch,wall stretch,108493,97999,498,26,171.95,7960,8072,bo_stone,,,108740 97964,108246 98033
+terrace wall 6,wall stretch,wall stretch,108006,98099,498,26,164.69,7960,8072,bo_stone,,,108246 98033,107766 98165
+terrace wall 6,wall stretch,wall stretch,107572,98315,490,26,142.27,7960,8072,bo_stone,,,107766 98165,107378 98465
+terrace wall 6,wall stretch,wall stretch,107323,98704,491,26,102.93,7960,8072,bo_stone,,,107378 98465,107268 98944
+terrace wall 7,wall stretch,wall stretch,120654,91067,482,26,137.52,8040,8152,bo_stone,,,120832 90904,120477 91229
+terrace wall 7,wall stretch,wall stretch,120296,91389,482,26,138.64,8040,8152,bo_stone,,,120477 91229,120115 91548
+terrace wall 7,wall stretch,wall stretch,119931,91703,482,26,139.9,8040,8152,bo_stone,,,120115 91548,119747 91858
+terrace wall 7,wall stretch,wall stretch,119558,92008,482,26,141.45,8040,8152,bo_stone,,,119747 91858,119370 92158
+terrace wall 7,wall stretch,wall stretch,119178,92304,482,26,142.8,8040,8152,bo_stone,,,119370 92158,118986 92449
+terrace wall 7,wall stretch,wall stretch,118793,92594,482,26,143.23,8040,8152,bo_stone,,,118986 92449,118600 92738
+terrace wall 7,wall stretch,wall stretch,118407,92882,482,26,143.11,8040,8152,bo_stone,,,118600 92738,118215 93027
+terrace wall 7,wall stretch,wall stretch,118023,93173,482,26,142.74,8040,8152,bo_stone,,,118215 93027,117831 93319
+terrace wall 7,wall stretch,wall stretch,117640,93465,482,26,142.48,8040,8152,bo_stone,,,117831 93319,117449 93612
+terrace wall 7,wall stretch,wall stretch,117019,93942,507,26,142.6,8040,8152,bo_stone,,,117221 93788,116818 94096
+terrace wall 7,wall stretch,wall stretch,116615,94249,507,26,143,8040,8152,bo_stone,,,116818 94096,116413 94401
+terrace wall 7,wall stretch,wall stretch,116210,94554,507,26,143.11,8040,8152,bo_stone,,,116413 94401,116007 94706
+terrace wall 7,wall stretch,wall stretch,115805,94860,507,26,142.62,8040,8152,bo_stone,,,116007 94706,115603 95014
+terrace wall 7,wall stretch,wall stretch,115404,95171,507,26,141.73,8040,8152,bo_stone,,,115603 95014,115205 95328
+terrace wall 7,wall stretch,wall stretch,115009,95489,507,26,140.77,8040,8152,bo_stone,,,115205 95328,114812 95649
+terrace wall 7,wall stretch,wall stretch,114618,95812,507,26,140.03,8040,8152,bo_stone,,,114812 95649,114423 95975
+terrace wall 7,wall stretch,wall stretch,114230,96139,507,26,139.64,8040,8152,bo_stone,,,114423 95975,114036 96304
+terrace wall 7,wall stretch,wall stretch,113843,96468,507,26,139.61,8040,8152,bo_stone,,,114036 96304,113650 96632
+terrace wall 7,wall stretch,wall stretch,113456,96796,507,26,139.8,8040,8152,bo_stone,,,113650 96632,113262 96960
+terrace wall 7,wall stretch,wall stretch,113068,97123,507,26,139.88,8040,8152,bo_stone,,,113262 96960,112874 97287
+terrace wall 7,wall stretch,wall stretch,112682,97453,507,26,139.25,8040,8152,bo_stone,,,112874 97287,112490 97618
+terrace wall 7,wall stretch,wall stretch,112310,97796,507,26,135.34,8040,8152,bo_stone,,,112490 97618,112129 97975
+terrace wall 7,wall stretch,wall stretch,111959,98163,507,26,132.22,8040,8152,bo_stone,,,112129 97975,111788 98351
+terrace wall 7,wall stretch,wall stretch,111623,98543,507,26,130.59,8040,8152,bo_stone,,,111788 98351,111458 98736
+terrace wall 7,wall stretch,wall stretch,111291,98926,507,26,131.26,8040,8152,bo_stone,,,111458 98736,111123 99117
+terrace wall 7,wall stretch,wall stretch,110926,99275,505,26,141.22,8040,8152,bo_stone,,,111123 99117,110729 99434
+terrace wall 7,wall stretch,wall stretch,110486,99448,488,26,176.54,8040,8152,bo_stone,,,110729 99434,110243 99463
+terrace wall 7,wall stretch,wall stretch,110030,99327,506,26,-147.39,8040,8152,bo_stone,,,110243 99463,109817 99191
+terrace wall 7,wall stretch,wall stretch,109609,99046,507,26,-145.12,8040,8152,bo_stone,,,109817 99191,109401 98901
+terrace wall 7,wall stretch,wall stretch,109165,98812,505,26,-159.31,8040,8152,bo_stone,,,109401 98901,108929 98722
+terrace wall 7,wall stretch,wall stretch,108682,98759,499,26,171.66,8040,8152,bo_stone,,,108929 98722,108435 98795
+terrace wall 7,wall stretch,wall stretch,108249,98962,499,26,138.05,8040,8152,bo_stone,,,108435 98795,108063 99129
+terrace wall 7,wall stretch,wall stretch,107973,99365,505,26,110.82,8040,8152,bo_stone,,,108063 99129,107884 99601
+terrace wall 7,wall stretch,wall stretch,107828,99848,507,26,102.67,8040,8152,bo_stone,,,107884 99601,107772 100096
+terrace wall 8,wall stretch,wall stretch,121672,91533,500,26,137.29,8120,8232,bo_stone,,,121856 91363,121489 91702
+terrace wall 8,wall stretch,wall stretch,121301,91867,500,26,138.73,8120,8232,bo_stone,,,121489 91702,121113 92032
+terrace wall 8,wall stretch,wall stretch,120921,92192,500,26,140.19,8120,8232,bo_stone,,,121113 92032,120729 92352
+terrace wall 8,wall stretch,wall stretch,120534,92509,500,26,141.13,8120,8232,bo_stone,,,120729 92352,120339 92666
+terrace wall 8,wall stretch,wall stretch,120143,92820,500,26,141.86,8120,8232,bo_stone,,,120339 92666,119946 92975
+terrace wall 8,wall stretch,wall stretch,119748,93127,500,26,142.4,8120,8232,bo_stone,,,119946 92975,119550 93280
+terrace wall 8,wall stretch,wall stretch,119351,93431,500,26,142.75,8120,8232,bo_stone,,,119550 93280,119152 93582
+terrace wall 8,wall stretch,wall stretch,118952,93733,500,26,143.06,8120,8232,bo_stone,,,119152 93582,118752 93883
+terrace wall 8,wall stretch,wall stretch,118552,94033,500,26,143.26,8120,8232,bo_stone,,,118752 93883,118352 94182
+terrace wall 8,wall stretch,wall stretch,118151,94332,500,26,143.28,8120,8232,bo_stone,,,118352 94182,117951 94481
+terrace wall 8,wall stretch,wall stretch,117751,94631,500,26,143.24,8120,8232,bo_stone,,,117951 94481,117550 94780
+terrace wall 8,wall stretch,wall stretch,117350,94930,500,26,143.33,8120,8232,bo_stone,,,117550 94780,117149 95079
+terrace wall 8,wall stretch,wall stretch,116719,95400,499,26,143.21,8120,8232,bo_stone,,,116918 95251,116519 95549
+terrace wall 8,wall stretch,wall stretch,116321,95700,499,26,142.79,8120,8232,bo_stone,,,116519 95549,116122 95851
+terrace wall 8,wall stretch,wall stretch,115925,96004,498,26,142.11,8120,8232,bo_stone,,,116122 95851,115729 96157
+terrace wall 8,wall stretch,wall stretch,115534,96312,499,26,141.41,8120,8232,bo_stone,,,115729 96157,115339 96468
+terrace wall 8,wall stretch,wall stretch,115146,96625,499,26,140.9,8120,8232,bo_stone,,,115339 96468,114952 96782
+terrace wall 8,wall stretch,wall stretch,114759,96940,499,26,140.66,8120,8232,bo_stone,,,114952 96782,114567 97098
+terrace wall 8,wall stretch,wall stretch,114374,97256,499,26,140.65,8120,8232,bo_stone,,,114567 97098,114181 97414
+terrace wall 8,wall stretch,wall stretch,113988,97572,499,26,140.78,8120,8232,bo_stone,,,114181 97414,113795 97730
+terrace wall 8,wall stretch,wall stretch,113602,97887,499,26,140.76,8120,8232,bo_stone,,,113795 97730,113409 98045
+terrace wall 8,wall stretch,wall stretch,113217,98204,499,26,140.4,8120,8232,bo_stone,,,113409 98045,113025 98363
+terrace wall 8,wall stretch,wall stretch,112835,98524,498,26,139.73,8120,8232,bo_stone,,,113025 98363,112644 98685
+terrace wall 8,wall stretch,wall stretch,112468,98861,498,26,135.16,8120,8232,bo_stone,,,112644 98685,112291 99036
+terrace wall 8,wall stretch,wall stretch,112131,99227,498,26,130.04,8120,8232,bo_stone,,,112291 99036,111971 99418
+terrace wall 8,wall stretch,wall stretch,111811,99609,498,26,129.89,8120,8232,bo_stone,,,111971 99418,111651 99800
+terrace wall 8,wall stretch,wall stretch,111468,99969,497,26,137.25,8120,8232,bo_stone,,,111651 99800,111286 100138
+terrace wall 8,wall stretch,wall stretch,111066,100254,496,26,151.99,8120,8232,bo_stone,,,111286 100138,110847 100371
+terrace wall 8,wall stretch,wall stretch,110602,100404,494,26,172.29,8120,8232,bo_stone,,,110847 100371,110357 100437
+terrace wall 8,wall stretch,wall stretch,110121,100362,495,26,-162.29,8120,8232,bo_stone,,,110357 100437,109885 100287
+terrace wall 8,wall stretch,wall stretch,109672,100158,498,26,-148.94,8120,8232,bo_stone,,,109885 100287,109458 100030
+terrace wall 8,wall stretch,wall stretch,109237,99918,496,26,-153.15,8120,8232,bo_stone,,,109458 100030,109016 99806
+terrace wall 8,wall stretch,wall stretch,108781,99850,477,26,169.31,8120,8232,bo_stone,,,109016 99806,108547 99894
+terrace wall 8,wall stretch,wall stretch,108399,100093,496,26,126.59,8120,8232,bo_stone,,,108547 99894,108251 100292
+terrace wall 8,wall stretch,wall stretch,108138,100514,498,26,117.05,8120,8232,bo_stone,,,108251 100292,108025 100736
+terrace wall 9,wall stretch,wall stretch,122826,91965,484,26,138.91,8200,8312,bo_stone,,,123008 91806,122643 92124
+terrace wall 9,wall stretch,wall stretch,122460,92282,484,26,139.32,8200,8312,bo_stone,,,122643 92124,122276 92440
+terrace wall 9,wall stretch,wall stretch,122091,92595,484,26,140.08,8200,8312,bo_stone,,,122276 92440,121905 92750
+terrace wall 9,wall stretch,wall stretch,121717,92903,484,26,140.96,8200,8312,bo_stone,,,121905 92750,121529 93055
+terrace wall 9,wall stretch,wall stretch,121338,93204,484,26,141.98,8200,8312,bo_stone,,,121529 93055,121148 93353
+terrace wall 9,wall stretch,wall stretch,120955,93499,484,26,142.88,8200,8312,bo_stone,,,121148 93353,120762 93645
+terrace wall 9,wall stretch,wall stretch,120568,93789,484,26,143.4,8200,8312,bo_stone,,,120762 93645,120373 93934
+terrace wall 9,wall stretch,wall stretch,120178,94077,484,26,143.73,8200,8312,bo_stone,,,120373 93934,119983 94220
+terrace wall 9,wall stretch,wall stretch,119787,94363,484,26,143.95,8200,8312,bo_stone,,,119983 94220,119592 94505
+terrace wall 9,wall stretch,wall stretch,119396,94648,484,26,143.91,8200,8312,bo_stone,,,119592 94505,119201 94790
+terrace wall 9,wall stretch,wall stretch,119005,94933,484,26,143.87,8200,8312,bo_stone,,,119201 94790,118810 95075
+terrace wall 9,wall stretch,wall stretch,118614,95218,484,26,143.9,8200,8312,bo_stone,,,118810 95075,118419 95361
+terrace wall 9,wall stretch,wall stretch,118223,95503,484,26,143.97,8200,8312,bo_stone,,,118419 95361,118027 95645
+terrace wall 9,wall stretch,wall stretch,117831,95787,484,26,144.04,8200,8312,bo_stone,,,118027 95645,117636 95930
+terrace wall 9,wall stretch,wall stretch,117440,96072,484,26,143.9,8200,8312,bo_stone,,,117636 95930,117244 96215
+terrace wall 9,wall stretch,wall stretch,117050,96359,484,26,143.44,8200,8312,bo_stone,,,117244 96215,116856 96503
+terrace wall 9,wall stretch,wall stretch,116432,96826,490,26,142.45,8200,8312,bo_stone,,,116626 96677,116237 96975
+terrace wall 9,wall stretch,wall stretch,116044,97127,490,26,141.91,8200,8312,bo_stone,,,116237 96975,115852 97278
+terrace wall 9,wall stretch,wall stretch,115660,97430,490,26,141.52,8200,8312,bo_stone,,,115852 97278,115468 97583
+terrace wall 9,wall stretch,wall stretch,115277,97736,490,26,141.29,8200,8312,bo_stone,,,115468 97583,115085 97889
+terrace wall 9,wall stretch,wall stretch,114894,98043,490,26,141.22,8200,8312,bo_stone,,,115085 97889,114703 98196
+terrace wall 9,wall stretch,wall stretch,114512,98350,490,26,141.3,8200,8312,bo_stone,,,114703 98196,114321 98503
+terrace wall 9,wall stretch,wall stretch,114129,98655,490,26,141.5,8200,8312,bo_stone,,,114321 98503,113937 98808
+terrace wall 9,wall stretch,wall stretch,113745,98960,490,26,141.59,8200,8312,bo_stone,,,113937 98808,113553 99113
+terrace wall 9,wall stretch,wall stretch,113363,99267,490,26,141,8200,8312,bo_stone,,,113553 99113,113172 99421
+terrace wall 9,wall stretch,wall stretch,112986,99580,490,26,139.56,8200,8312,bo_stone,,,113172 99421,112799 99739
+terrace wall 9,wall stretch,wall stretch,112619,99905,490,26,137.25,8200,8312,bo_stone,,,112799 99739,112439 100072
+terrace wall 9,wall stretch,wall stretch,112263,100242,490,26,136.06,8200,8312,bo_stone,,,112439 100072,112086 100412
+terrace wall 9,wall stretch,wall stretch,111888,100555,489,26,144.1,8200,8312,bo_stone,,,112086 100412,111690 100698
+terrace wall 9,wall stretch,wall stretch,111463,100788,489,26,158.49,8200,8312,bo_stone,,,111690 100698,111236 100878
+terrace wall 9,wall stretch,wall stretch,110995,100923,490,26,169.43,8200,8312,bo_stone,,,111236 100878,110754 100968
+terrace wall 9,wall stretch,wall stretch,110510,100975,489,26,178.13,8200,8312,bo_stone,,,110754 100968,110265 100983
+terrace wall 9,wall stretch,wall stretch,110024,100940,490,26,-169.8,8200,8312,bo_stone,,,110265 100983,109784 100897
+terrace wall 9,wall stretch,wall stretch,109546,100836,490,26,-165.56,8200,8312,bo_stone,,,109784 100897,109309 100775
+terrace wall 9,wall stretch,wall stretch,109066,100769,485,26,-178.73,8200,8312,bo_stone,,,109309 100775,108824 100764
+terrace wall 9,wall stretch,wall stretch,108624,100899,482,26,145.77,8200,8312,bo_stone,,,108824 100764,108425 101035
+terrace wall 9,wall stretch,wall stretch,108292,101241,489,26,122.78,8200,8312,bo_stone,,,108425 101035,108160 101446
+terrace wall 10,wall stretch,wall stretch,123966,92538,494,26,141.56,8280,8392,bo_stone,,,124160 92385,123773 92692
+terrace wall 10,wall stretch,wall stretch,123578,92844,494,26,141.97,8280,8392,bo_stone,,,123773 92692,123383 92997
+terrace wall 10,wall stretch,wall stretch,123187,93147,494,26,142.47,8280,8392,bo_stone,,,123383 92997,122991 93298
+terrace wall 10,wall stretch,wall stretch,122794,93446,494,26,143.04,8280,8392,bo_stone,,,122991 93298,122596 93595
+terrace wall 10,wall stretch,wall stretch,122398,93742,494,26,143.43,8280,8392,bo_stone,,,122596 93595,122199 93889
+terrace wall 10,wall stretch,wall stretch,122000,94035,494,26,144,8280,8392,bo_stone,,,122199 93889,121800 94180
+terrace wall 10,wall stretch,wall stretch,121598,94323,494,26,144.67,8280,8392,bo_stone,,,121800 94180,121396 94466
+terrace wall 10,wall stretch,wall stretch,121193,94607,494,26,145.27,8280,8392,bo_stone,,,121396 94466,120990 94747
+terrace wall 10,wall stretch,wall stretch,120786,94887,494,26,145.5,8280,8392,bo_stone,,,120990 94747,120583 95027
+terrace wall 10,wall stretch,wall stretch,120380,95169,494,26,145.18,8280,8392,bo_stone,,,120583 95027,120177 95310
+terrace wall 10,wall stretch,wall stretch,119975,95452,494,26,144.72,8280,8392,bo_stone,,,120177 95310,119773 95595
+terrace wall 10,wall stretch,wall stretch,119572,95739,494,26,144.37,8280,8392,bo_stone,,,119773 95595,119372 95883
+terrace wall 10,wall stretch,wall stretch,119171,96027,494,26,144.35,8280,8392,bo_stone,,,119372 95883,118970 96171
+terrace wall 10,wall stretch,wall stretch,118768,96314,494,26,144.61,8280,8392,bo_stone,,,118970 96171,118567 96458
+terrace wall 10,wall stretch,wall stretch,118365,96601,494,26,144.61,8280,8392,bo_stone,,,118567 96458,118164 96744
+terrace wall 10,wall stretch,wall stretch,117963,96888,494,26,144.39,8280,8392,bo_stone,,,118164 96744,117762 97032
+terrace wall 10,wall stretch,wall stretch,117562,97177,494,26,144,8280,8392,bo_stone,,,117762 97032,117362 97322
+terrace wall 10,wall stretch,wall stretch,117163,97469,494,26,143.5,8280,8392,bo_stone,,,117362 97322,116965 97616
+terrace wall 10,wall stretch,wall stretch,116767,97765,494,26,142.99,8280,8392,bo_stone,,,116965 97616,116570 97914
+terrace wall 10,wall stretch,wall stretch,116142,98243,503,26,142.27,8280,8392,bo_stone,,,116341 98089,115943 98397
+terrace wall 10,wall stretch,wall stretch,115745,98552,503,26,141.93,8280,8392,bo_stone,,,115943 98397,115547 98707
+terrace wall 10,wall stretch,wall stretch,115349,98863,503,26,141.73,8280,8392,bo_stone,,,115547 98707,115152 99019
+terrace wall 10,wall stretch,wall stretch,114954,99175,503,26,141.62,8280,8392,bo_stone,,,115152 99019,114757 99331
+terrace wall 10,wall stretch,wall stretch,114559,99487,503,26,141.75,8280,8392,bo_stone,,,114757 99331,114362 99643
+terrace wall 10,wall stretch,wall stretch,114164,99799,503,26,141.8,8280,8392,bo_stone,,,114362 99643,113966 99954
+terrace wall 10,wall stretch,wall stretch,113771,100114,503,26,140.77,8280,8392,bo_stone,,,113966 99954,113576 100273
+terrace wall 10,wall stretch,wall stretch,113389,100441,503,26,138.15,8280,8392,bo_stone,,,113576 100273,113201 100608
+terrace wall 10,wall stretch,wall stretch,113022,100785,503,26,135.5,8280,8392,bo_stone,,,113201 100608,112842 100961
+terrace wall 10,wall stretch,wall stretch,112640,101110,502,26,143.72,8280,8392,bo_stone,,,112842 100961,112438 101258
+terrace wall 10,wall stretch,wall stretch,112197,101327,501,26,163.9,8280,8392,bo_stone,,,112438 101258,111957 101397
+terrace wall 10,wall stretch,wall stretch,111706,101412,503,26,176.55,8280,8392,bo_stone,,,111957 101397,111455 101427
+terrace wall 10,wall stretch,wall stretch,111203,101432,503,26,178.91,8280,8392,bo_stone,,,111455 101427,110951 101437
+terrace wall 10,wall stretch,wall stretch,110700,101448,503,26,177.38,8280,8392,bo_stone,,,110951 101437,110449 101460
+terrace wall 10,wall stretch,wall stretch,110197,101453,503,26,-178.38,8280,8392,bo_stone,,,110449 101460,109946 101445
+terrace wall 10,wall stretch,wall stretch,109694,101435,503,26,-177.51,8280,8392,bo_stone,,,109946 101445,109443 101424
+terrace wall 10,wall stretch,wall stretch,109197,101467,500,26,169.94,8280,8392,bo_stone,,,109443 101424,108950 101511
+terrace wall 10,wall stretch,wall stretch,108756,101667,498,26,141.16,8280,8392,bo_stone,,,108950 101511,108563 101823
+terrace wall 10,wall stretch,wall stretch,108452,102048,501,26,116.28,8280,8392,bo_stone,,,108563 101823,108341 102272
+terrace wall 11,wall stretch,wall stretch,125106,93216,497,26,145.92,8360,8472,bo_stone,,,125312 93077,124901 93356
+terrace wall 11,wall stretch,wall stretch,124695,93496,497,26,145.66,8360,8472,bo_stone,,,124901 93356,124490 93636
+terrace wall 11,wall stretch,wall stretch,124286,93777,497,26,145.37,8360,8472,bo_stone,,,124490 93636,124082 93918
+terrace wall 11,wall stretch,wall stretch,123877,94059,497,26,145.31,8360,8472,bo_stone,,,124082 93918,123673 94201
+terrace wall 11,wall stretch,wall stretch,123468,94341,497,26,145.56,8360,8472,bo_stone,,,123673 94201,123264 94482
+terrace wall 11,wall stretch,wall stretch,123057,94620,497,26,146.11,8360,8472,bo_stone,,,123264 94482,122851 94759
+terrace wall 11,wall stretch,wall stretch,122644,94895,497,26,146.63,8360,8472,bo_stone,,,122851 94759,122436 95032
+terrace wall 11,wall stretch,wall stretch,122228,95167,497,26,147.04,8360,8472,bo_stone,,,122436 95032,122020 95302
+terrace wall 11,wall stretch,wall stretch,121811,95436,497,26,147.36,8360,8472,bo_stone,,,122020 95302,121601 95570
+terrace wall 11,wall stretch,wall stretch,121392,95704,497,26,147.38,8360,8472,bo_stone,,,121601 95570,121183 95838
+terrace wall 11,wall stretch,wall stretch,120975,95973,497,26,147,8360,8472,bo_stone,,,121183 95838,120766 96108
+terrace wall 11,wall stretch,wall stretch,120560,96247,497,26,146.18,8360,8472,bo_stone,,,120766 96108,120354 96385
+terrace wall 11,wall stretch,wall stretch,120149,96526,497,26,145.42,8360,8472,bo_stone,,,120354 96385,119945 96667
+terrace wall 11,wall stretch,wall stretch,119741,96809,497,26,144.99,8360,8472,bo_stone,,,119945 96667,119538 96952
+terrace wall 11,wall stretch,wall stretch,119335,97095,497,26,144.88,8360,8472,bo_stone,,,119538 96952,119132 97237
+terrace wall 11,wall stretch,wall stretch,118928,97380,497,26,145.04,8360,8472,bo_stone,,,119132 97237,118725 97522
+terrace wall 11,wall stretch,wall stretch,118521,97664,497,26,145.06,8360,8472,bo_stone,,,118725 97522,118317 97807
+terrace wall 11,wall stretch,wall stretch,118114,97950,497,26,144.79,8360,8472,bo_stone,,,118317 97807,117911 98093
+terrace wall 11,wall stretch,wall stretch,117710,98238,497,26,144.38,8360,8472,bo_stone,,,117911 98093,117508 98382
+terrace wall 11,wall stretch,wall stretch,117307,98529,497,26,143.85,8360,8472,bo_stone,,,117508 98382,117107 98675
+terrace wall 11,wall stretch,wall stretch,116907,98824,497,26,143.33,8360,8472,bo_stone,,,117107 98675,116708 98972
+terrace wall 11,wall stretch,wall stretch,116510,99122,497,26,142.86,8360,8472,bo_stone,,,116708 98972,116312 99272
+terrace wall 11,wall stretch,wall stretch,115889,99597,492,26,142.32,8360,8472,bo_stone,,,116084 99447,115695 99747
+terrace wall 11,wall stretch,wall stretch,115501,99898,492,26,142.14,8360,8472,bo_stone,,,115695 99747,115307 100049
+terrace wall 11,wall stretch,wall stretch,115113,100201,492,26,141.98,8360,8472,bo_stone,,,115307 100049,114919 100352
+terrace wall 11,wall stretch,wall stretch,114726,100504,492,26,141.71,8360,8472,bo_stone,,,114919 100352,114534 100656
+terrace wall 11,wall stretch,wall stretch,114348,100817,491,26,139.19,8360,8472,bo_stone,,,114534 100656,114162 100978
+terrace wall 11,wall stretch,wall stretch,113990,101154,491,26,134.16,8360,8472,bo_stone,,,114162 100978,113819 101330
+terrace wall 11,wall stretch,wall stretch,113656,101514,492,26,131.72,8360,8472,bo_stone,,,113819 101330,113492 101697
+terrace wall 11,wall stretch,wall stretch,113313,101864,491,26,137.04,8360,8472,bo_stone,,,113492 101697,113133 102031
+terrace wall 11,wall stretch,wall stretch,112914,102140,488,26,153.58,8360,8472,bo_stone,,,113133 102031,112696 102249
+terrace wall 11,wall stretch,wall stretch,112453,102251,486,26,179.41,8360,8472,bo_stone,,,112696 102249,112210 102254
+terrace wall 11,wall stretch,wall stretch,111973,102186,491,26,-164.03,8360,8472,bo_stone,,,112210 102254,111737 102119
+terrace wall 11,wall stretch,wall stretch,111500,102054,491,26,-164.83,8360,8472,bo_stone,,,111737 102119,111263 101990
+terrace wall 11,wall stretch,wall stretch,111019,101962,491,26,-173.44,8360,8472,bo_stone,,,111263 101990,110776 101934
+terrace wall 11,wall stretch,wall stretch,110530,101947,491,26,176.93,8360,8472,bo_stone,,,110776 101934,110285 101960
+terrace wall 11,wall stretch,wall stretch,110041,101990,491,26,173.14,8360,8472,bo_stone,,,110285 101960,109797 102019
+terrace wall 11,wall stretch,wall stretch,109570,102108,488,26,158.66,8360,8472,bo_stone,,,109797 102019,109343 102196
+terrace wall 11,wall stretch,wall stretch,109205,102392,478,26,125.08,8360,8472,bo_stone,,,109343 102196,109068 102588
+terrace wall 11,wall stretch,wall stretch,109078,102831,487,26,87.52,8360,8472,bo_stone,,,109068 102588,109089 103075
+terrace wall 11,wall stretch,wall stretch,109148,103313,491,26,76.22,8360,8472,bo_stone,,,109089 103075,109206 103552
+terrace wall 12,wall stretch,wall stretch,126248,94003,496,26,150.46,8440,8552,bo_stone,,,126464 93881,126032 94125
+terrace wall 12,wall stretch,wall stretch,125818,94249,496,26,150.03,8440,8552,bo_stone,,,126032 94125,125603 94373
+terrace wall 12,wall stretch,wall stretch,125389,94498,496,26,149.72,8440,8552,bo_stone,,,125603 94373,125174 94623
+terrace wall 12,wall stretch,wall stretch,124961,94749,496,26,149.38,8440,8552,bo_stone,,,125174 94623,124748 94876
+terrace wall 12,wall stretch,wall stretch,124535,95004,496,26,148.83,8440,8552,bo_stone,,,124748 94876,124323 95132
+terrace wall 12,wall stretch,wall stretch,124112,95262,496,26,148.52,8440,8552,bo_stone,,,124323 95132,123900 95392
+terrace wall 12,wall stretch,wall stretch,123689,95521,496,26,148.52,8440,8552,bo_stone,,,123900 95392,123477 95651
+terrace wall 12,wall stretch,wall stretch,123265,95779,496,26,148.82,8440,8552,bo_stone,,,123477 95651,123053 95907
+terrace wall 12,wall stretch,wall stretch,122840,96034,496,26,149.26,8440,8552,bo_stone,,,123053 95907,122627 96161
+terrace wall 12,wall stretch,wall stretch,122413,96287,496,26,149.42,8440,8552,bo_stone,,,122627 96161,122200 96413
+terrace wall 12,wall stretch,wall stretch,121986,96540,496,26,149.25,8440,8552,bo_stone,,,122200 96413,121773 96667
+terrace wall 12,wall stretch,wall stretch,121561,96795,496,26,148.75,8440,8552,bo_stone,,,121773 96667,121349 96924
+terrace wall 12,wall stretch,wall stretch,121139,97055,496,26,148.04,8440,8552,bo_stone,,,121349 96924,120929 97187
+terrace wall 12,wall stretch,wall stretch,120720,97321,496,26,147.23,8440,8552,bo_stone,,,120929 97187,120511 97455
+terrace wall 12,wall stretch,wall stretch,120305,97592,496,26,146.44,8440,8552,bo_stone,,,120511 97455,120098 97729
+terrace wall 12,wall stretch,wall stretch,119892,97868,496,26,146.03,8440,8552,bo_stone,,,120098 97729,119687 98006
+terrace wall 12,wall stretch,wall stretch,119481,98145,496,26,145.91,8440,8552,bo_stone,,,119687 98006,119276 98284
+terrace wall 12,wall stretch,wall stretch,119071,98423,496,26,145.94,8440,8552,bo_stone,,,119276 98284,118865 98562
+terrace wall 12,wall stretch,wall stretch,118660,98702,496,26,145.83,8440,8552,bo_stone,,,118865 98562,118455 98841
+terrace wall 12,wall stretch,wall stretch,118251,98982,496,26,145.26,8440,8552,bo_stone,,,118455 98841,118047 99124
+terrace wall 12,wall stretch,wall stretch,117845,99268,496,26,144.5,8440,8552,bo_stone,,,118047 99124,117643 99412
+terrace wall 12,wall stretch,wall stretch,117443,99558,496,26,143.75,8440,8552,bo_stone,,,117643 99412,117243 99705
+terrace wall 12,wall stretch,wall stretch,117045,99853,496,26,143.25,8440,8552,bo_stone,,,117243 99705,116846 100002
+terrace wall 12,wall stretch,wall stretch,116648,100151,496,26,143.04,8440,8552,bo_stone,,,116846 100002,116450 100300
+terrace wall 12,wall stretch,wall stretch,116252,100450,496,26,142.84,8440,8552,bo_stone,,,116450 100300,116054 100599
+terrace wall 12,wall stretch,wall stretch,115644,100909,483,26,143.02,8440,8552,bo_stone,,,115837 100763,115452 101054
+terrace wall 12,wall stretch,wall stretch,115259,101200,483,26,142.72,8440,8552,bo_stone,,,115452 101054,115067 101346
+terrace wall 12,wall stretch,wall stretch,114878,101496,483,26,141.61,8440,8552,bo_stone,,,115067 101346,114689 101646
+terrace wall 12,wall stretch,wall stretch,114510,101809,483,26,137.7,8440,8552,bo_stone,,,114689 101646,114332 101971
+terrace wall 12,wall stretch,wall stretch,114160,102141,483,26,135.19,8440,8552,bo_stone,,,114332 101971,113989 102312
+terrace wall 12,wall stretch,wall stretch,113803,102464,482,26,140.73,8440,8552,bo_stone,,,113989 102312,113616 102617
+terrace wall 12,wall stretch,wall stretch,113401,102725,482,26,153.17,8440,8552,bo_stone,,,113616 102617,113186 102834
+terrace wall 12,wall stretch,wall stretch,112953,102894,482,26,165.67,8440,8552,bo_stone,,,113186 102834,112719 102953
+terrace wall 12,wall stretch,wall stretch,112479,102957,481,26,179.15,8440,8552,bo_stone,,,112719 102953,112238 102960
+terrace wall 12,wall stretch,wall stretch,112003,102906,482,26,-167.05,8440,8552,bo_stone,,,112238 102960,111768 102852
+terrace wall 12,wall stretch,wall stretch,111540,102773,483,26,-160.87,8440,8552,bo_stone,,,111768 102852,111312 102694
+terrace wall 12,wall stretch,wall stretch,111077,102639,482,26,-166.85,8440,8552,bo_stone,,,111312 102694,110843 102585
+terrace wall 12,wall stretch,wall stretch,110608,102628,478,26,169.6,8440,8552,bo_stone,,,110843 102585,110373 102671
+terrace wall 12,wall stretch,wall stretch,110198,102830,472,26,137.64,8440,8552,bo_stone,,,110373 102671,110024 102989
+terrace wall 12,wall stretch,wall stretch,109967,103222,479,26,103.64,8440,8552,bo_stone,,,110024 102989,109911 103455
+terrace wall 12,wall stretch,wall stretch,109892,103695,483,26,94.54,8440,8552,bo_stone,,,109911 103455,109873 103936
+terrace wall 13,wall stretch,wall stretch,127133,95020,500,26,155.02,8520,8632,bo_stone,,,127360 94914,126907 95125
+terrace wall 13,wall stretch,wall stretch,126681,95233,500,26,154.41,8520,8632,bo_stone,,,126907 95125,126456 95341
+terrace wall 13,wall stretch,wall stretch,126231,95451,500,26,154.07,8520,8632,bo_stone,,,126456 95341,126006 95560
+terrace wall 13,wall stretch,wall stretch,125782,95671,500,26,153.7,8520,8632,bo_stone,,,126006 95560,125557 95781
+terrace wall 13,wall stretch,wall stretch,125334,95894,500,26,153.15,8520,8632,bo_stone,,,125557 95781,125111 96007
+terrace wall 13,wall stretch,wall stretch,124889,96123,500,26,152.45,8520,8632,bo_stone,,,125111 96007,124668 96239
+terrace wall 13,wall stretch,wall stretch,124448,96357,500,26,151.69,8520,8632,bo_stone,,,124668 96239,124227 96476
+terrace wall 13,wall stretch,wall stretch,124008,96596,500,26,151.37,8520,8632,bo_stone,,,124227 96476,123788 96715
+terrace wall 13,wall stretch,wall stretch,123569,96835,500,26,151.4,8520,8632,bo_stone,,,123788 96715,123349 96955
+terrace wall 13,wall stretch,wall stretch,123130,97074,500,26,151.47,8520,8632,bo_stone,,,123349 96955,122910 97194
+terrace wall 13,wall stretch,wall stretch,122691,97314,500,26,151.27,8520,8632,bo_stone,,,122910 97194,122471 97434
+terrace wall 13,wall stretch,wall stretch,122253,97557,500,26,150.69,8520,8632,bo_stone,,,122471 97434,122035 97679
+terrace wall 13,wall stretch,wall stretch,121819,97804,500,26,149.93,8520,8632,bo_stone,,,122035 97679,121602 97930
+terrace wall 13,wall stretch,wall stretch,121388,98058,500,26,149.15,8520,8632,bo_stone,,,121602 97930,121173 98186
+terrace wall 13,wall stretch,wall stretch,120960,98317,500,26,148.56,8520,8632,bo_stone,,,121173 98186,120746 98447
+terrace wall 13,wall stretch,wall stretch,120535,98580,500,26,147.83,8520,8632,bo_stone,,,120746 98447,120323 98713
+terrace wall 13,wall stretch,wall stretch,120112,98848,500,26,147.37,8520,8632,bo_stone,,,120323 98713,119902 98983
+terrace wall 13,wall stretch,wall stretch,119692,99118,500,26,147.19,8520,8632,bo_stone,,,119902 98983,119481 99254
+terrace wall 13,wall stretch,wall stretch,119272,99390,500,26,147.01,8520,8632,bo_stone,,,119481 99254,119062 99526
+terrace wall 13,wall stretch,wall stretch,118853,99664,500,26,146.51,8520,8632,bo_stone,,,119062 99526,118645 99802
+terrace wall 13,wall stretch,wall stretch,118439,99944,500,26,145.46,8520,8632,bo_stone,,,118645 99802,118233 100086
+terrace wall 13,wall stretch,wall stretch,118029,100232,500,26,144.37,8520,8632,bo_stone,,,118233 100086,117826 100377
+terrace wall 13,wall stretch,wall stretch,117625,100526,500,26,143.55,8520,8632,bo_stone,,,117826 100377,117424 100674
+terrace wall 13,wall stretch,wall stretch,117224,100824,500,26,143.13,8520,8632,bo_stone,,,117424 100674,117024 100974
+terrace wall 13,wall stretch,wall stretch,116824,101124,500,26,143.15,8520,8632,bo_stone,,,117024 100974,116624 101274
+terrace wall 13,wall stretch,wall stretch,116423,101423,500,26,143.41,8520,8632,bo_stone,,,116624 101274,116222 101573
+terrace wall 13,wall stretch,wall stretch,116021,101721,500,26,143.45,8520,8632,bo_stone,,,116222 101573,115820 101870
+terrace wall 13,wall stretch,wall stretch,115412,102183,484,26,142.08,8520,8632,bo_stone,,,115603 102034,115221 102332
+terrace wall 13,wall stretch,wall stretch,115033,102483,484,26,141.28,8520,8632,bo_stone,,,115221 102332,114844 102634
+terrace wall 13,wall stretch,wall stretch,114652,102781,484,26,142.58,8520,8632,bo_stone,,,114844 102634,114460 102928
+terrace wall 13,wall stretch,wall stretch,114255,103057,483,26,147.95,8520,8632,bo_stone,,,114460 102928,114050 103185
+terrace wall 13,wall stretch,wall stretch,113824,103271,483,26,158.98,8520,8632,bo_stone,,,114050 103185,113599 103358
+terrace wall 13,wall stretch,wall stretch,113363,103410,484,26,167.58,8520,8632,bo_stone,,,113599 103358,113127 103462
+terrace wall 13,wall stretch,wall stretch,112887,103497,484,26,171.7,8520,8632,bo_stone,,,113127 103462,112648 103532
+terrace wall 13,wall stretch,wall stretch,112406,103546,484,26,176.62,8520,8632,bo_stone,,,112648 103532,112165 103561
+terrace wall 13,wall stretch,wall stretch,111923,103555,484,26,-178.78,8520,8632,bo_stone,,,112165 103561,111681 103550
+terrace wall 13,wall stretch,wall stretch,111440,103563,483,26,177.08,8520,8632,bo_stone,,,111681 103550,111199 103575
+terrace wall 13,wall stretch,wall stretch,110988,103684,475,26,152.52,8520,8632,bo_stone,,,111199 103575,110778 103794
+terrace wall 13,wall stretch,wall stretch,110642,103993,482,26,124.33,8520,8632,bo_stone,,,110778 103794,110506 104192
+terrace wall 14,wall stretch,wall stretch,127598,96220,507,26,158.65,8600,8712,bo_stone,,,127834 96128,127362 96313
+terrace wall 14,wall stretch,wall stretch,127126,96407,507,26,158.12,8600,8712,bo_stone,,,127362 96313,126891 96501
+terrace wall 14,wall stretch,wall stretch,126657,96598,507,26,157.69,8600,8712,bo_stone,,,126891 96501,126422 96694
+terrace wall 14,wall stretch,wall stretch,126189,96793,507,26,156.95,8600,8712,bo_stone,,,126422 96694,125956 96892
+terrace wall 14,wall stretch,wall stretch,125724,96995,507,26,156.03,8600,8712,bo_stone,,,125956 96892,125493 97098
+terrace wall 14,wall stretch,wall stretch,125263,97204,507,26,155.23,8600,8712,bo_stone,,,125493 97098,125033 97311
+terrace wall 14,wall stretch,wall stretch,124803,97419,507,26,154.77,8600,8712,bo_stone,,,125033 97311,124574 97527
+terrace wall 14,wall stretch,wall stretch,124345,97635,507,26,154.57,8600,8712,bo_stone,,,124574 97527,124116 97744
+terrace wall 14,wall stretch,wall stretch,123888,97854,507,26,154.38,8600,8712,bo_stone,,,124116 97744,123659 97963
+terrace wall 14,wall stretch,wall stretch,123432,98075,507,26,153.96,8600,8712,bo_stone,,,123659 97963,123204 98186
+terrace wall 14,wall stretch,wall stretch,122978,98300,507,26,153.19,8600,8712,bo_stone,,,123204 98186,122752 98414
+terrace wall 14,wall stretch,wall stretch,122528,98533,507,26,152.03,8600,8712,bo_stone,,,122752 98414,122304 98652
+terrace wall 14,wall stretch,wall stretch,122082,98775,507,26,150.92,8600,8712,bo_stone,,,122304 98652,121861 98899
+terrace wall 14,wall stretch,wall stretch,121642,99025,507,26,149.96,8600,8712,bo_stone,,,121861 98899,121422 99152
+terrace wall 14,wall stretch,wall stretch,121204,99281,507,26,149.36,8600,8712,bo_stone,,,121422 99152,120986 99411
+terrace wall 14,wall stretch,wall stretch,120769,99541,507,26,149.09,8600,8712,bo_stone,,,120986 99411,120551 99671
+terrace wall 14,wall stretch,wall stretch,120334,99802,507,26,148.82,8600,8712,bo_stone,,,120551 99671,120118 99933
+terrace wall 14,wall stretch,wall stretch,119902,100066,507,26,148.48,8600,8712,bo_stone,,,120118 99933,119685 100198
+terrace wall 14,wall stretch,wall stretch,119471,100333,507,26,147.83,8600,8712,bo_stone,,,119685 100198,119256 100468
+terrace wall 14,wall stretch,wall stretch,119044,100607,507,26,146.84,8600,8712,bo_stone,,,119256 100468,118832 100745
+terrace wall 14,wall stretch,wall stretch,118623,100889,507,26,145.58,8600,8712,bo_stone,,,118832 100745,118414 101032
+terrace wall 14,wall stretch,wall stretch,118208,101180,507,26,144.36,8600,8712,bo_stone,,,118414 101032,118002 101327
+terrace wall 14,wall stretch,wall stretch,117798,101478,507,26,143.56,8600,8712,bo_stone,,,118002 101327,117594 101628
+terrace wall 14,wall stretch,wall stretch,117391,101780,507,26,143.18,8600,8712,bo_stone,,,117594 101628,117189 101932
+terrace wall 14,wall stretch,wall stretch,116986,102084,507,26,143.1,8600,8712,bo_stone,,,117189 101932,116783 102236
+terrace wall 14,wall stretch,wall stretch,116581,102389,507,26,143.07,8600,8712,bo_stone,,,116783 102236,116378 102541
+terrace wall 14,wall stretch,wall stretch,116178,102697,507,26,142.03,8600,8712,bo_stone,,,116378 102541,115979 102853
+terrace wall 14,wall stretch,wall stretch,115784,103015,507,26,140.11,8600,8712,bo_stone,,,115979 102853,115590 103178
+terrace wall 14,wall stretch,wall stretch,115175,103524,474,26,141.19,8600,8712,bo_stone,,,115359 103376,114990 103673
+terrace wall 14,wall stretch,wall stretch,114787,103794,473,26,149.15,8600,8712,bo_stone,,,114990 103673,114584 103915
+terrace wall 14,wall stretch,wall stretch,114356,103976,472,26,164.99,8600,8712,bo_stone,,,114584 103915,114128 104037
+terrace wall 14,wall stretch,wall stretch,113892,104051,474,26,176.69,8600,8712,bo_stone,,,114128 104037,113655 104065
+terrace wall 14,wall stretch,wall stretch,113419,104069,474,26,178.91,8600,8712,bo_stone,,,113655 104065,113182 104074
+terrace wall 14,wall stretch,wall stretch,112946,104095,473,26,174.75,8600,8712,bo_stone,,,113182 104074,112710 104117
+terrace wall 14,wall stretch,wall stretch,112477,104159,474,26,169.69,8600,8712,bo_stone,,,112710 104117,112244 104202
+terrace wall 14,wall stretch,wall stretch,112015,104261,473,26,165.54,8600,8712,bo_stone,,,112244 104202,111786 104320
+terrace wall 14,wall stretch,wall stretch,111573,104423,473,26,154.19,8600,8712,bo_stone,,,111786 104320,111360 104526
+terrace wall 15,wall stretch,wall stretch,127633,97511,501,26,162.51,8680,8792,bo_stone,,,127872 97436,127394 97586
+terrace wall 15,wall stretch,wall stretch,127157,97666,501,26,161.39,8680,8792,bo_stone,,,127394 97586,126919 97746
+terrace wall 15,wall stretch,wall stretch,126684,97832,501,26,159.95,8680,8792,bo_stone,,,126919 97746,126449 97918
+terrace wall 15,wall stretch,wall stretch,126215,98009,501,26,158.75,8680,8792,bo_stone,,,126449 97918,125982 98099
+terrace wall 15,wall stretch,wall stretch,125750,98193,501,26,157.96,8680,8792,bo_stone,,,125982 98099,125518 98287
+terrace wall 15,wall stretch,wall stretch,125286,98383,501,26,157.66,8680,8792,bo_stone,,,125518 98287,125054 98478
+terrace wall 15,wall stretch,wall stretch,124823,98574,501,26,157.5,8680,8792,bo_stone,,,125054 98478,124591 98669
+terrace wall 15,wall stretch,wall stretch,124361,98767,501,26,157.05,8680,8792,bo_stone,,,124591 98669,124130 98865
+terrace wall 15,wall stretch,wall stretch,123901,98966,501,26,156.22,8680,8792,bo_stone,,,124130 98865,123672 99067
+terrace wall 15,wall stretch,wall stretch,123444,99172,501,26,155.17,8680,8792,bo_stone,,,123672 99067,123217 99277
+terrace wall 15,wall stretch,wall stretch,122992,99387,501,26,154.04,8680,8792,bo_stone,,,123217 99277,122767 99497
+terrace wall 15,wall stretch,wall stretch,122544,99611,501,26,152.72,8680,8792,bo_stone,,,122767 99497,122321 99726
+terrace wall 15,wall stretch,wall stretch,122101,99845,501,26,151.58,8680,8792,bo_stone,,,122321 99726,121881 99965
+terrace wall 15,wall stretch,wall stretch,121662,100087,501,26,150.79,8680,8792,bo_stone,,,121881 99965,121444 100209
+terrace wall 15,wall stretch,wall stretch,121226,100333,501,26,150.35,8680,8792,bo_stone,,,121444 100209,121008 100457
+terrace wall 15,wall stretch,wall stretch,120791,100582,501,26,150.11,8680,8792,bo_stone,,,121008 100457,120574 100707
+terrace wall 15,wall stretch,wall stretch,120358,100834,501,26,149.53,8680,8792,bo_stone,,,120574 100707,120142 100961
+terrace wall 15,wall stretch,wall stretch,119928,101091,501,26,148.67,8680,8792,bo_stone,,,120142 100961,119714 101221
+terrace wall 15,wall stretch,wall stretch,119503,101355,501,26,147.62,8680,8792,bo_stone,,,119714 101221,119291 101489
+terrace wall 15,wall stretch,wall stretch,119082,101628,501,26,146.5,8680,8792,bo_stone,,,119291 101489,118873 101766
+terrace wall 15,wall stretch,wall stretch,118667,101908,501,26,145.4,8680,8792,bo_stone,,,118873 101766,118461 102050
+terrace wall 15,wall stretch,wall stretch,118258,102196,501,26,144.33,8680,8792,bo_stone,,,118461 102050,118054 102342
+terrace wall 15,wall stretch,wall stretch,117852,102491,501,26,143.66,8680,8792,bo_stone,,,118054 102342,117651 102639
+terrace wall 15,wall stretch,wall stretch,117450,102789,501,26,143.35,8680,8792,bo_stone,,,117651 102639,117249 102938
+terrace wall 15,wall stretch,wall stretch,117048,103089,501,26,143.16,8680,8792,bo_stone,,,117249 102938,116848 103239
+terrace wall 15,wall stretch,wall stretch,116650,103392,501,26,142.18,8680,8792,bo_stone,,,116848 103239,116452 103546
+terrace wall 15,wall stretch,wall stretch,116263,103710,501,26,139.01,8680,8792,bo_stone,,,116452 103546,116074 103874
+terrace wall 15,wall stretch,wall stretch,115891,104046,501,26,136.79,8680,8792,bo_stone,,,116074 103874,115709 104217
+terrace wall 15,wall stretch,wall stretch,115524,104386,501,26,137.6,8680,8792,bo_stone,,,115709 104217,115339 104555
+terrace wall 15,wall stretch,wall stretch,114899,104882,490,26,147.1,8680,8792,bo_stone,,,115105 104749,114693 105015
+terrace wall 15,wall stretch,wall stretch,114456,105066,486,26,167.76,8680,8792,bo_stone,,,114693 105015,114218 105118
+terrace wall 15,wall stretch,wall stretch,113976,105084,489,26,-172.18,8680,8792,bo_stone,,,114218 105118,113734 105051
+terrace wall 15,wall stretch,wall stretch,113493,105003,490,26,-168.59,8680,8792,bo_stone,,,113734 105051,113253 104954
+terrace wall 15,wall stretch,wall stretch,113009,104957,488,26,179.31,8680,8792,bo_stone,,,113253 104954,112765 104960
+terrace wall 16,wall stretch,wall stretch,127504,98770,497,26,164.92,8760,8872,bo_stone,,,127744 98705,127264 98834
+terrace wall 16,wall stretch,wall stretch,127025,98906,497,26,163.27,8760,8872,bo_stone,,,127264 98834,126787 98978
+terrace wall 16,wall stretch,wall stretch,126551,99054,497,26,162.06,8760,8872,bo_stone,,,126787 98978,126314 99131
+terrace wall 16,wall stretch,wall stretch,126078,99210,497,26,161.35,8760,8872,bo_stone,,,126314 99131,125843 99290
+terrace wall 16,wall stretch,wall stretch,125608,99372,497,26,160.82,8760,8872,bo_stone,,,125843 99290,125373 99453
+terrace wall 16,wall stretch,wall stretch,125139,99538,497,26,160.19,8760,8872,bo_stone,,,125373 99453,124905 99622
+terrace wall 16,wall stretch,wall stretch,124672,99710,497,26,159.18,8760,8872,bo_stone,,,124905 99622,124440 99799
+terrace wall 16,wall stretch,wall stretch,124209,99892,497,26,158.01,8760,8872,bo_stone,,,124440 99799,123979 99985
+terrace wall 16,wall stretch,wall stretch,123750,100083,497,26,156.85,8760,8872,bo_stone,,,123979 99985,123521 100181
+terrace wall 16,wall stretch,wall stretch,123294,100283,497,26,155.75,8760,8872,bo_stone,,,123521 100181,123068 100385
+terrace wall 16,wall stretch,wall stretch,122843,100491,497,26,154.69,8760,8872,bo_stone,,,123068 100385,122618 100598
+terrace wall 16,wall stretch,wall stretch,122396,100710,497,26,153.22,8760,8872,bo_stone,,,122618 100598,122174 100822
+terrace wall 16,wall stretch,wall stretch,121954,100938,497,26,152.05,8760,8872,bo_stone,,,122174 100822,121734 101055
+terrace wall 16,wall stretch,wall stretch,121516,101175,497,26,151.18,8760,8872,bo_stone,,,121734 101055,121298 101295
+terrace wall 16,wall stretch,wall stretch,121082,101417,497,26,150.65,8760,8872,bo_stone,,,121298 101295,120865 101539
+terrace wall 16,wall stretch,wall stretch,120649,101663,497,26,150.05,8760,8872,bo_stone,,,120865 101539,120434 101787
+terrace wall 16,wall stretch,wall stretch,120221,101915,497,26,148.99,8760,8872,bo_stone,,,120434 101787,120007 102043
+terrace wall 16,wall stretch,wall stretch,119797,102176,497,26,147.85,8760,8872,bo_stone,,,120007 102043,119586 102308
+terrace wall 16,wall stretch,wall stretch,119378,102444,497,26,146.78,8760,8872,bo_stone,,,119586 102308,119170 102581
+terrace wall 16,wall stretch,wall stretch,118964,102720,497,26,145.9,8760,8872,bo_stone,,,119170 102581,118758 102860
+terrace wall 16,wall stretch,wall stretch,118555,103002,497,26,144.96,8760,8872,bo_stone,,,118758 102860,118351 103145
+terrace wall 16,wall stretch,wall stretch,118150,103291,497,26,144.05,8760,8872,bo_stone,,,118351 103145,117948 103437
+terrace wall 16,wall stretch,wall stretch,117749,103586,497,26,143.34,8760,8872,bo_stone,,,117948 103437,117549 103734
+terrace wall 16,wall stretch,wall stretch,117351,103885,497,26,142.67,8760,8872,bo_stone,,,117549 103734,117154 104036
+terrace wall 16,wall stretch,wall stretch,116958,104189,497,26,141.9,8760,8872,bo_stone,,,117154 104036,116762 104343
+terrace wall 16,wall stretch,wall stretch,116574,104506,497,26,139.09,8760,8872,bo_stone,,,116762 104343,116386 104669
+terrace wall 16,wall stretch,wall stretch,116210,104843,497,26,135.31,8760,8872,bo_stone,,,116386 104669,116033 105018
+terrace wall 16,wall stretch,wall stretch,115861,105198,497,26,133.74,8760,8872,bo_stone,,,116033 105018,115689 105378
+terrace wall 16,wall stretch,wall stretch,115512,105553,497,26,135.25,8760,8872,bo_stone,,,115689 105378,115336 105728
+terrace wall 17,wall stretch,wall stretch,127069,100030,510,26,166.01,8840,8952,bo_stone,,,127317 99968,126822 100091
+terrace wall 17,wall stretch,wall stretch,126575,100155,510,26,165.44,8840,8952,bo_stone,,,126822 100091,126329 100219
+terrace wall 17,wall stretch,wall stretch,126083,100286,510,26,164.76,8840,8952,bo_stone,,,126329 100219,125837 100353
+terrace wall 17,wall stretch,wall stretch,125592,100425,510,26,163.64,8840,8952,bo_stone,,,125837 100353,125348 100497
+terrace wall 17,wall stretch,wall stretch,125106,100575,510,26,162.06,8840,8952,bo_stone,,,125348 100497,124863 100654
+terrace wall 17,wall stretch,wall stretch,124623,100739,510,26,160.37,8840,8952,bo_stone,,,124863 100654,124383 100825
+terrace wall 17,wall stretch,wall stretch,124145,100917,510,26,158.93,8840,8952,bo_stone,,,124383 100825,123908 101008
+terrace wall 17,wall stretch,wall stretch,123672,101105,510,26,157.66,8840,8952,bo_stone,,,123908 101008,123436 101202
+terrace wall 17,wall stretch,wall stretch,123202,101304,510,26,156.52,8840,8952,bo_stone,,,123436 101202,122969 101405
+terrace wall 17,wall stretch,wall stretch,122737,101512,510,26,155.15,8840,8952,bo_stone,,,122969 101405,122506 101619
+terrace wall 17,wall stretch,wall stretch,122278,101733,510,26,153.47,8840,8952,bo_stone,,,122506 101619,122050 101847
+terrace wall 17,wall stretch,wall stretch,121825,101966,510,26,152.16,8840,8952,bo_stone,,,122050 101847,121600 102085
+terrace wall 17,wall stretch,wall stretch,121376,102208,510,26,151.13,8840,8952,bo_stone,,,121600 102085,121153 102331
+terrace wall 17,wall stretch,wall stretch,120932,102457,510,26,150.46,8840,8952,bo_stone,,,121153 102331,120710 102582
+terrace wall 17,wall stretch,wall stretch,120490,102712,510,26,149.4,8840,8952,bo_stone,,,120710 102582,120271 102842
+terrace wall 17,wall stretch,wall stretch,120055,102976,510,26,148.08,8840,8952,bo_stone,,,120271 102842,119839 103111
+terrace wall 17,wall stretch,wall stretch,119626,103251,510,26,146.75,8840,8952,bo_stone,,,119839 103111,119412 103391
+terrace wall 17,wall stretch,wall stretch,119202,103535,510,26,145.59,8840,8952,bo_stone,,,119412 103391,118992 103679
+terrace wall 17,wall stretch,wall stretch,118784,103826,510,26,144.69,8840,8952,bo_stone,,,118992 103679,118576 103973
+terrace wall 17,wall stretch,wall stretch,118371,104125,510,26,143.57,8840,8952,bo_stone,,,118576 103973,118166 104276
+terrace wall 17,wall stretch,wall stretch,117964,104431,510,26,142.48,8840,8952,bo_stone,,,118166 104276,117762 104586
+terrace wall 17,wall stretch,wall stretch,117562,104745,510,26,141.61,8840,8952,bo_stone,,,117762 104586,117362 104903
+terrace wall 17,wall stretch,wall stretch,117165,105065,510,26,140.61,8840,8952,bo_stone,,,117362 104903,116968 105226
+terrace wall 17,wall stretch,wall stretch,116776,105394,510,26,138.89,8840,8952,bo_stone,,,116968 105226,116585 105561
+terrace wall 17,wall stretch,wall stretch,116404,105741,510,26,135.03,8840,8952,bo_stone,,,116585 105561,116224 105921
+terrace wall 18,wall stretch,wall stretch,126603,101170,501,26,167.86,8920,9032,bo_stone,,,126848 101117,126358 101223
+terrace wall 18,wall stretch,wall stretch,126114,101281,501,26,166.68,8920,9032,bo_stone,,,126358 101223,125870 101338
+terrace wall 18,wall stretch,wall stretch,125628,101402,501,26,165.2,8920,9032,bo_stone,,,125870 101338,125385 101466
+terrace wall 18,wall stretch,wall stretch,125145,101537,501,26,163.55,8920,9032,bo_stone,,,125385 101466,124904 101608
+terrace wall 18,wall stretch,wall stretch,124666,101686,501,26,161.91,8920,9032,bo_stone,,,124904 101608,124428 101764
+terrace wall 18,wall stretch,wall stretch,124192,101848,501,26,160.44,8920,9032,bo_stone,,,124428 101764,123955 101932
+terrace wall 18,wall stretch,wall stretch,123721,102022,501,26,159.02,8920,9032,bo_stone,,,123955 101932,123487 102111
+terrace wall 18,wall stretch,wall stretch,123255,102207,501,26,157.61,8920,9032,bo_stone,,,123487 102111,123024 102302
+terrace wall 18,wall stretch,wall stretch,122795,102404,501,26,155.99,8920,9032,bo_stone,,,123024 102302,122566 102506
+terrace wall 18,wall stretch,wall stretch,122340,102616,501,26,154.04,8920,9032,bo_stone,,,122566 102506,122115 102726
+terrace wall 18,wall stretch,wall stretch,121893,102842,501,26,152.45,8920,9032,bo_stone,,,122115 102726,121670 102958
+terrace wall 18,wall stretch,wall stretch,121450,103078,501,26,151.32,8920,9032,bo_stone,,,121670 102958,121230 103198
+terrace wall 18,wall stretch,wall stretch,121012,103322,501,26,150.43,8920,9032,bo_stone,,,121230 103198,120794 103446
+terrace wall 18,wall stretch,wall stretch,120579,103575,501,26,149.11,8920,9032,bo_stone,,,120794 103446,120364 103703
+terrace wall 18,wall stretch,wall stretch,120153,103839,501,26,147.32,8920,9032,bo_stone,,,120364 103703,119942 103974
+terrace wall 18,wall stretch,wall stretch,119735,104115,501,26,145.66,8920,9032,bo_stone,,,119942 103974,119528 104257
+terrace wall 18,wall stretch,wall stretch,119324,104403,501,26,144.33,8920,9032,bo_stone,,,119528 104257,119121 104549
+terrace wall 18,wall stretch,wall stretch,118919,104698,501,26,143.52,8920,9032,bo_stone,,,119121 104549,118718 104847
+terrace wall 18,wall stretch,wall stretch,118518,104999,501,26,142.62,8920,9032,bo_stone,,,118718 104847,118319 105152
+terrace wall 18,wall stretch,wall stretch,118123,105308,501,26,141.57,8920,9032,bo_stone,,,118319 105152,117926 105463
+terrace wall 18,wall stretch,wall stretch,117733,105623,501,26,140.35,8920,9032,bo_stone,,,117926 105463,117540 105783
+terrace wall 18,wall stretch,wall stretch,117351,105948,501,26,139.03,8920,9032,bo_stone,,,117540 105783,117162 106112
+terrace wall 19,wall stretch,wall stretch,126097,102225,488,26,168.32,9000,9112,bo_stone,,,126336 102175,125858 102274
+terrace wall 19,wall stretch,wall stretch,125620,102330,488,26,166.86,9000,9112,bo_stone,,,125858 102274,125382 102385
+terrace wall 19,wall stretch,wall stretch,125146,102448,488,26,165.2,9000,9112,bo_stone,,,125382 102385,124910 102510
+terrace wall 19,wall stretch,wall stretch,124676,102580,488,26,163.28,9000,9112,bo_stone,,,124910 102510,124443 102651
+terrace wall 19,wall stretch,wall stretch,124211,102728,488,26,161.39,9000,9112,bo_stone,,,124443 102651,123980 102806
+terrace wall 19,wall stretch,wall stretch,123751,102891,488,26,159.65,9000,9112,bo_stone,,,123980 102806,123522 102976
+terrace wall 19,wall stretch,wall stretch,123296,103068,488,26,158.01,9000,9112,bo_stone,,,123522 102976,123069 103159
+terrace wall 19,wall stretch,wall stretch,122845,103256,488,26,156.5,9000,9112,bo_stone,,,123069 103159,122622 103354
+terrace wall 19,wall stretch,wall stretch,122401,103459,488,26,154.45,9000,9112,bo_stone,,,122622 103354,122181 103564
+terrace wall 19,wall stretch,wall stretch,121964,103676,488,26,152.72,9000,9112,bo_stone,,,122181 103564,121747 103788
+terrace wall 19,wall stretch,wall stretch,121533,103906,488,26,151.18,9000,9112,bo_stone,,,121747 103788,121319 104023
+terrace wall 19,wall stretch,wall stretch,121108,104146,488,26,149.81,9000,9112,bo_stone,,,121319 104023,120897 104269
+terrace wall 19,wall stretch,wall stretch,120690,104398,488,26,148.22,9000,9112,bo_stone,,,120897 104269,120482 104526
+terrace wall 19,wall stretch,wall stretch,120279,104662,488,26,146.23,9000,9112,bo_stone,,,120482 104526,120076 104798
+terrace wall 19,wall stretch,wall stretch,119877,104939,488,26,144.63,9000,9112,bo_stone,,,120076 104798,119678 105080
+terrace wall 19,wall stretch,wall stretch,119482,105226,488,26,143.38,9000,9112,bo_stone,,,119678 105080,119286 105372
+terrace wall 19,wall stretch,wall stretch,119093,105521,488,26,142.37,9000,9112,bo_stone,,,119286 105372,118899 105670
+terrace wall 19,wall stretch,wall stretch,118709,105822,488,26,141.36,9000,9112,bo_stone,,,118899 105670,118518 105975
+terrace wall 19,wall stretch,wall stretch,118331,106132,488,26,139.99,9000,9112,bo_stone,,,118518 105975,118144 106289
+terrace wall 20,wall stretch,wall stretch,125456,103241,490,26,167.98,9080,9192,bo_stone,,,125696 103190,125216 103292
+terrace wall 20,wall stretch,wall stretch,124979,103352,490,26,165.85,9080,9192,bo_stone,,,125216 103292,124741 103412
+terrace wall 20,wall stretch,wall stretch,124506,103481,490,26,163.57,9080,9192,bo_stone,,,124741 103412,124270 103550
+terrace wall 20,wall stretch,wall stretch,124038,103628,490,26,161.43,9080,9192,bo_stone,,,124270 103550,123805 103707
+terrace wall 20,wall stretch,wall stretch,123576,103793,490,26,159.47,9080,9192,bo_stone,,,123805 103707,123346 103879
+terrace wall 20,wall stretch,wall stretch,123119,103971,490,26,157.79,9080,9192,bo_stone,,,123346 103879,122892 104064
+terrace wall 20,wall stretch,wall stretch,122668,104164,490,26,155.82,9080,9192,bo_stone,,,122892 104064,122445 104265
+terrace wall 20,wall stretch,wall stretch,122226,104375,490,26,153.39,9080,9192,bo_stone,,,122445 104265,122006 104484
+terrace wall 20,wall stretch,wall stretch,121792,104603,490,26,151.1,9080,9192,bo_stone,,,122006 104484,121577 104721
+terrace wall 20,wall stretch,wall stretch,121366,104847,490,26,149.15,9080,9192,bo_stone,,,121577 104721,121156 104973
+terrace wall 20,wall stretch,wall stretch,120949,105104,490,26,147.67,9080,9192,bo_stone,,,121156 104973,120741 105235
+terrace wall 20,wall stretch,wall stretch,120538,105373,490,26,145.87,9080,9192,bo_stone,,,120741 105235,120335 105510
+terrace wall 20,wall stretch,wall stretch,120137,105654,490,26,144.03,9080,9192,bo_stone,,,120335 105510,119938 105798
+terrace wall 20,wall stretch,wall stretch,119744,105948,490,26,142.47,9080,9192,bo_stone,,,119938 105798,119550 106097
+terrace wall 20,wall stretch,wall stretch,119359,106251,490,26,141.07,9080,9192,bo_stone,,,119550 106097,119168 106405
+terrace wall 21,wall stretch,wall stretch,124815,104184,496,26,166.67,9160,9272,bo_stone,,,125056 104127,124573 104241
+terrace wall 21,wall stretch,wall stretch,124335,104311,496,26,163.68,9160,9272,bo_stone,,,124573 104241,124097 104381
+terrace wall 21,wall stretch,wall stretch,123863,104462,496,26,160.91,9160,9272,bo_stone,,,124097 104381,123628 104543
+terrace wall 21,wall stretch,wall stretch,123398,104634,496,26,158.44,9160,9272,bo_stone,,,123628 104543,123167 104725
+terrace wall 21,wall stretch,wall stretch,122939,104824,496,26,156.58,9160,9272,bo_stone,,,123167 104725,122712 104922
+terrace wall 21,wall stretch,wall stretch,122489,105032,496,26,153.84,9160,9272,bo_stone,,,122712 104922,122266 105141
+terrace wall 21,wall stretch,wall stretch,122049,105261,496,26,150.95,9160,9272,bo_stone,,,122266 105141,121833 105382
+terrace wall 21,wall stretch,wall stretch,121621,105512,496,26,148.44,9160,9272,bo_stone,,,121833 105382,121410 105642
+terrace wall 21,wall stretch,wall stretch,121203,105778,496,26,146.54,9160,9272,bo_stone,,,121410 105642,120996 105915
+terrace wall 21,wall stretch,wall stretch,120792,106057,496,26,145.11,9160,9272,bo_stone,,,120996 105915,120589 106199
+terrace wall 21,wall stretch,wall stretch,120390,106348,496,26,143.11,9160,9272,bo_stone,,,120589 106199,120192 106497
+terrace wall 22,wall stretch,wall stretch,124065,105114,471,26,161.45,9240,9352,bo_stone,,,124288 105039,123842 105188
+terrace wall 22,wall stretch,wall stretch,123623,105274,471,26,158.77,9240,9352,bo_stone,,,123842 105188,123403 105359
+terrace wall 22,wall stretch,wall stretch,123187,105452,471,26,156.72,9240,9352,bo_stone,,,123403 105359,122971 105545
+terrace wall 22,wall stretch,wall stretch,122758,105646,471,26,154.62,9240,9352,bo_stone,,,122971 105545,122546 105747
+terrace wall 22,wall stretch,wall stretch,122340,105860,471,26,151.28,9240,9352,bo_stone,,,122546 105747,122133 105973
+terrace wall 22,wall stretch,wall stretch,121933,106096,471,26,148.26,9240,9352,bo_stone,,,122133 105973,121733 106220
+terrace wall 22,wall stretch,wall stretch,121539,106353,471,26,145.77,9240,9352,bo_stone,,,121733 106220,121344 106485
+the camp in Orchard Wood; tent,walls,box,126400,81024,96,80,135,8213,8266,bo_canvas,,,,
+the camp in Orchard Wood; tent,roof,gable along len,126400,81024,96,80,135,8266,8314,bo_canvas,,,,
+the camp in Orchard Wood; tent,walls,box,127104,80960,96,80,100,8223,8278,bo_canvas,,,,
+the camp in Orchard Wood; tent,roof,gable along len,127104,80960,96,80,100,8278,8326,bo_canvas,,,,
+the camp in Orchard Wood; tent,walls,box,126784,80160,96,80,200,8090,8145,bo_canvas,,,,
+the camp in Orchard Wood; tent,roof,gable along len,126784,80160,96,80,200,8145,8193,bo_canvas,,,,
+the camp in Ridge Wood; tent,walls,box,61824,65536,96,80,60,7048,7095,bo_canvas,,,,
+the camp in Ridge Wood; tent,roof,gable along len,61824,65536,96,80,60,7095,7143,bo_canvas,,,,
+the camp in Ridge Wood; tent,walls,box,62976,65792,96,80,120,7023,7071,bo_canvas,,,,
+the camp in Ridge Wood; tent,roof,gable along len,62976,65792,96,80,120,7071,7119,bo_canvas,,,,
+the Captain's hollow,boulder,prism8,117760,127520,96,77,105,10526,10630,bo_rock,,,,
+the Captain's hollow,boulder,prism8,118976,127680,83,67,148,10528,10624,bo_rock,,,,
+the Captain's hollow,boulder,prism8,118016,128480,77,61,143,10528,10618,bo_rock,,,,
+the Captain's hollow,boulder,prism8,119200,128384,102,82,177,10528,10637,bo_rock,,,,
+the Captain's hollow,boulder,prism8,118560,127104,64,51,117,10528,10611,bo_rock,,,,
+shrine (the abbey path),pillar,box,89280,95424,26,26,0,7609,7721,bo_stone,,,,
+shrine (the abbey path),roof,gable along len,89280,95424,45,45,0,7721,7737,bo_slate,,,,
+shrine (the bridge),pillar,box,96320,85280,26,26,97.43,6643,6754,bo_stone,,,,
+shrine (the bridge),roof,gable along len,96320,85280,45,45,97.43,6754,6770,bo_slate,,,,
+shrine (the Upper Farm's gate),pillar,box,120896,87104,26,26,-147.64,7873,7992,bo_stone,,,,
+shrine (the Upper Farm's gate),roof,gable along len,120896,87104,45,45,-147.64,7992,8008,bo_slate,,,,
+shrine (Ridge Wood's edge),pillar,box,69758,67606,26,26,-88.76,6758,6871,bo_stone,,,,
+shrine (Ridge Wood's edge),roof,gable along len,69758,67606,45,45,-88.76,6871,6887,bo_slate,,,,
