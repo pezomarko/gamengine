@@ -54,7 +54,10 @@ Section 10 records the independent design review this version went through and w
 - A `Reject` or a `Kick` is followed by the close, not accompanied by it: after `Reject` the
   zone finishes the stream and waits up to 1 s for the client to hang up, after `Kick` it
   closes 0.5 s later. A connection closed under an unread message can take the message with
-  it.
+  it. **That holds for every `Kick`** since 2026-12-25: a zone that stopped, and one whose
+  character another zone claimed, closed in the same instant until then, and the player read
+  that his connection was lost. A zone that stops tells everybody at once and waits until the
+  last of them has hung up, 0.5 s at most.
 - The entry token (hub-signed, ed25519, HUB.md 3.1) rides in `Hello.token`. A zone started
   without `--hub` accepts an empty token (development and tests); under a hub the token is
   mandatory, the zone verifies it offline, claims the character at the hub, and takes the
