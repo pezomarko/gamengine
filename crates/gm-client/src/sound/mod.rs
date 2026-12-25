@@ -16,6 +16,8 @@ pub mod sets;
 #[cfg(test)]
 mod soldier;
 pub mod synth;
+#[cfg(test)]
+mod t5;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
@@ -626,8 +628,8 @@ impl Sound {
         #[cfg(not(target_arch = "wasm32"))]
         line.push_str(&format!(" let_go={}", self.let_go));
         line.push_str(&format!(
-            " saw_bodies={} saw_bolts={} saw_areas={}",
-            self.saw[0], self.saw[1], self.saw[2]
+            " saw_bodies={} saw_bolts={} saw_areas={} carried={}",
+            self.saw[0], self.saw[1], self.saw[2], self.scene.carried
         ));
         if let Some((mean, max)) = self.block_us() {
             line.push_str(&format!(" block_us_mean={mean:.1} block_us_max={max}"));

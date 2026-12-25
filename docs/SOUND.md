@@ -331,6 +331,17 @@ its bolt that bursts at its end and at its area, its own area's copy when it com
 sound of every row without a set is today's, to the bit (the scripted fight's hash). A set
 without a line for a beat hears nothing of it (the verbs' sets have no `cut`).
 
+**A record carried forward is not the body** (since 2026-12-25, review T5's F1): a body's
+sample that says, word for word (its place, stance, acting, statuses and footing), what one
+of its four records before its newest said, from more than 32 units across the ground from
+where its newest put it, is not read (`Seen::carried_back`; the report's `carried=`). The
+client's netcode keeps a far body's carried record when its own band schedule "lists" it,
+judged by the carried record's own place (`gm-net` `ClientState::on_snapshot`): a body that
+died near and came back at a far spawn had its death read again at each such record, its cut
+cast and its statuses too, on a slow client dozens of times (the tester's fight of sixteen:
+41 deaths over 3.5 s for one). So a death is keyed by the record it died in, heard once
+whatever the samples say after, and so is every beat of a body's stance.
+
 | Change in a body's samples | Cue |
 |---|---|
 | `WINDUP` → `SWING` (or → `RECOVER`, when the blow was too short to be sampled) | the acted ability's `strike` (`swing`, varied as 3.1) |

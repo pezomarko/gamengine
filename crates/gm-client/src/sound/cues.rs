@@ -357,6 +357,40 @@ impl Rule {
     }
 }
 
+/// What a body's sample says, for telling a record the client carried forward from one it
+/// read (review T5, F1): its place, stance, acting, statuses and footing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Was {
+    pos: Vec3,
+    anim: u8,
+    acting: u16,
+    status: u32,
+    on_ground: bool,
+}
+
+impl Was {
+    fn of(s: &Sample) -> Was {
+        Was {
+            pos: s.pos,
+            anim: s.anim,
+            acting: s.acting,
+            status: s.status,
+            on_ground: s.on_ground,
+        }
+    }
+}
+
+/// A body's records remembered before its newest: what a carried record is told by.
+const PRIOR: usize = 4;
+
+/// A body's sample that says what one of its earlier records said, word for word, from a
+/// place more than this far across the ground from where its newest sample put it, is a
+/// record carried forward that the client took for new, not the body (review T5, F1). (A
+/// body standing still while a status lands and ends, or landing from a jump in place, says
+/// an earlier record again from where it was: that is read. A body that walked away is not
+/// back on an earlier record's very place, to a quarter of a unit, with its very facing.)
+const CARRIED_APART: f32 = 32.0;
+
 #[derive(Clone, Copy, Debug)]
 struct Seen {
     /// The tick of the last sample read: an older or the same one is not read again.
@@ -394,6 +428,11 @@ struct Seen {
     of: Of,
     /// A projectile's or an area's maker: whose its beats are.
     owner: u32,
+    /// A body's newest record read, and the ones before it, newest first (`Was`).
+    last: Was,
+    prior: [Option<Was>; PRIOR],
+    /// The tick of its newest sample not read as carried (each counted once).
+    carried_tick: u32,
 }
 
 impl Seen {
@@ -419,7 +458,21 @@ impl Seen {
             acted_at: [(0, 0), (s.tick, s.acting)],
             of,
             owner: s.owner,
+            last: Was::of(s),
+            prior: [None; PRIOR],
+            carried_tick: 0,
         }
+    }
+
+    /// Whether a body's sample says what an earlier record of its said, from another place
+    /// than its newest (`CARRIED_APART`): a record the client carried forward and took for a
+    /// new sample (review T5, F1: a far body's record from before it died and came back,
+    /// listed by the place it died at, between its new ones; its death and its cut cast were
+    /// heard again at each). Such a sample is not read: a death is keyed by the record it
+    /// died in, heard once whatever the samples say after, and so is every beat.
+    fn carried_back(&self, w: &Was) -> bool {
+        w.pos.truncate().distance(self.last.pos.truncate()) > CARRIED_APART
+            && self.prior.iter().flatten().any(|p| p == w)
     }
 
     /// The ability this body acted on `tick` (its last non-zero `acting` then).
@@ -508,6 +561,8 @@ pub struct Scene {
     /// tick, its ability).
     cuts: Vec<(u32, u32, Of, Vec3)>,
     made: HashMap<u32, (u32, Of)>,
+    /// The bodies' samples not read as carried records (`Seen::carried_back`), all told.
+    pub carried: u32,
     /// The predicted tick the own parry last opened: a hit of the own hand within its
     /// riposte is the riposte's (review RA3, N1).
     own_parry_at: Option<u32>,
@@ -610,6 +665,7 @@ impl Scene {
             newest: 0,
             cuts: Vec::new(),
             made: HashMap::new(),
+            carried: 0,
             own_parry_at: None,
             heard: Vec::new(),
             kept: Vec::new(),
@@ -932,8 +988,22 @@ impl Scene {
         if s.tick <= seen.tick {
             return false;
         }
+        let was = Was::of(&s);
+        if s.kind == Kind::Body && seen.carried_back(&was) {
+            if gm_core::sim::tick_delta(s.tick, seen.carried_tick) > 0 {
+                seen.carried_tick = s.tick;
+                self.carried += 1;
+                self.seen.insert(s.id, seen);
+            }
+            return false;
+        }
         if s.kind == Kind::Body {
             self.body_sample(&mut seen, &s, at);
+            if was != seen.last {
+                seen.prior.rotate_right(1);
+                seen.prior[0] = Some(seen.last);
+                seen.last = was;
+            }
         }
         seen.tick = s.tick;
         seen.prev_pos = Some(seen.pos);
