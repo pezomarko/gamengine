@@ -142,7 +142,9 @@ focus, the scroll positions, the carets and the widget the button went down on.
   the tooltip's 150 ms, and for two seconds after a press on it, a tap on a phone, so
   that a click on a grey button never looks like a click that did nothing), a row of buttons
   as wide as their words, a text field (one line; optionally shown as stars; a maximum in
-  characters and in bytes; left, right, home, end, backspace, delete; no selection), a list
+  characters and in bytes; left, right, home, end, backspace, delete, and with Ctrl a word at
+  a time; `Ctrl+A` or a double click picks all of it, and what is typed, pasted or taken off
+  next takes its place; no part of it can be picked), a list
   (rows of columns, one selected; wheel, arrows, Page Up and Down, Home, End; a click
   picks, a double click or Enter activates; a selection made by the screen itself is
   scrolled into view), a checkbox, a slider, a choice (one of a few, in a row). A widget
@@ -250,9 +252,34 @@ redesigned screens are made of, on top of the widgets above:
   bar, the tabs (`<id>.tab.<key>`) and the close button (`<id>.close`), takes Escape, and
   hands back the room inside and whether it was closed. `ui.tabs`, `ui.inset`, `ui.dim()`
   (behind a card) and `ui.dots(a, b, step, colour)` (a dotted path) stand alone too.
-- **Keys.** `ui.keycap(x, y, "Shift")` draws a key as a key; `ui.keycap_for(x, y, action,
-  style, platform)` takes the word from the action map (`keys::cap`), so a screen never
-  writes a key's name.
+- **A key's picture is a promise (2026-12-25).** A key drawn on a thing does that thing for as
+  long as it is on the screen. So the place that draws it is the place that hears it, and a
+  screen cannot have the one without the other:
+  - **The kit's buttons hear the cap they are given**: `ui.button_key`, `ui.button_lead_key`,
+    `ui.button_row`. Pressed by the key they are pressed, with the click's sound; off, they
+    are not. A card's `lead` and `plain` are these. Nothing is left for the screen to do.
+  - **On a thing of one's own** `ui.keycap_on(&id, x, y, cap)` draws the cap and says whether
+    its key was pressed (a row of the skills, a cell of the inventory's bar: both are picked).
+  - **`ui.keycap_told(x, y, cap)` is a key in a sentence or in a list of keys** ("You still had
+    bandages. `F` uses one.", the page of the controls): it promises nothing here and nobody
+    hears it, so it is never drawn on a thing that is pressed.
+  - **The HUD's caps are the game's**, which has the keys while they are on the screen: a cell's,
+    `ui.keycap_for(x, y, action, style, platform)`, `ui.keycap_in_game` in the notices' lanes.
+
+  A press arrives by the name on the cap (`UiInput::caps`; `keys::pressed_cap`: the letter
+  the key types, where it types one, so what is printed on it, whatever the layout). Enter is
+  the button's that Tab went to before it is the lead's. **While a text field has the keyboard
+  a letter is the field's**, and then no button has one drawn on it. Under a finger nothing
+  has: it has no keys. The word of a cap comes
+  from the action map (`keys::cap`, `keys::ENTER`, `keys::ESCAPE`): a screen never writes a
+  key's name.
+
+  `ui::tests::tidy`, which every screen's test calls on every frame it draws, fails on a cap
+  on (or stuck to) a thing that is pressed when nobody hears its key (`dead_caps`). Until that
+  day a cap was a picture: `J` on the result's card, `C` on the death's and the letters beside
+  the menu's rows did nothing, and three players in a row pressed them. *Rejected:* a list of
+  the keys each screen answers, beside its buttons (that is what there was: two lists, and the
+  one a player sees was the wrong one).
 - **Icons and cells.** `ui.icon(rect, key, kind, IconState::{Ready, Off, Locked, New})`: the
   picture, or the glyph of its kind (`kind/<kind>` in the atlas: `attack`, `second`,
   `guard`, `skill`, `spell`, `signature`, `item`), or a flat mark; never the name as text.
@@ -515,7 +542,9 @@ the name over it as it is typed. The field has the keyboard (`create.name`). The
 held to the hub's own rule as it is typed (`gm_hub_proto::names::check_name`: said at once,
 in a sentence) and, 400 ms after the last letter, asked about at the hub (`NameFree`, 7: by
 the trimmed name, never the same name twice; an answer about a name since changed is
-dropped; a hub that is busy is not asked about that name again). The line under the field
+dropped; a hub that is busy is not asked about that name again). `Enter` before the answer is
+there is kept until it is: free, and the character is made; taken, and that is said; a letter
+more, and the press is forgotten. The line under the field
 says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
@@ -579,7 +608,8 @@ The HUD as before, and:
 
 - **Escape** opens the **menu** (2026-12-24, mockup 16): a window, its rows in groups with
   a rule between. *Resume*; then what the character has, each row with the cap of the key
-  that does the same from the game (`keys::cap`: none under fingers): *My character* (what
+  that does the same from the game (`keys::cap`: none under fingers) and that presses the
+  row here too (3, "A key's picture is a promise"): *My character* (what
   `C` opens, `keys::screen_key`), *Inventory*, *Journey* (the map, 4.5.2), *People*,
   *Travel*, and natively *Game master* for
   one; then *Settings*, *Controls*, and in a browser *Fullscreen*; then *Change character*
@@ -608,7 +638,10 @@ The HUD as before, and:
   and has no cap (`ui.fingers`); a key that cannot be
   pressed there is not listed, and `G` is listed for a game master only (and never in a
   browser, which has no such page). The
-  window's close button and Escape go back to the menu. (Until 2026-12-23 it was one list
+  window's close button and Escape go back to the menu. **`F1`** opens it from the game, from
+  any window (which gives way) and from the menu, and puts it away again; opened from the
+  game it closes to the game. Where the menu cannot open (before the game, over a card, in the
+  chat's line) it does nothing. (Until 2026-12-23 it was one list
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
@@ -1018,12 +1051,21 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   the bandages were full, it was passed before, or the account's coin went to another
   character, in the zone's own sentence (`Trial::detail`, ECONOMY.md 9.2). What the fight
   itself gave (`Loot`) stands there too.
+  Those things have the inventory's own pictures, and a line says what they are for
+  (`stagecard.dropped_for`): three bare names told nobody what he had won.
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
   you struck them."), that the last blow was one's own, or that the venom was washed off
-  where the stage asks for that. "Who did what" unfolds who fought
-  beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
-  nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
+  where the stage asks for that. **"Who did what"** unfolds one table, the player's row first,
+  always, on a band of its own, at nothing as well: what each did in points of health (damage,
+  guarding, healing, and helping where anybody helped: `TrialResult::side`), which are all of
+  his work, and his part of the whole, a column that adds up to 100% and says of the player
+  what the tile above says. Where his own blows wounded his own side (they do, by the game's
+  rule: `TrialResult::own_side`) a line under his row says so and by how much; it is no work.
+  (Until 2026-12-25 the player was not in it, and a line under it
+  split his own 3% into another hundred: two sets of percentages of which nobody could know
+  what they were of.) It replaces the lower half, so nothing moves under the pointer.
+  "Journey" puts the card away and opens the map on its stage.
 - **Not passed says why and what now**, by the zone's facts: the squad had won it before one
   was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
   counted for this body's role (`TrialResult::role`), and when its keepers stand again

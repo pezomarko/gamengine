@@ -283,8 +283,14 @@ pub(super) const BAR_KEY_CODES: [KeyCode; gm_core::sim::BAR_CELLS] = [
 /// The key the screens act on (CLIENT.md 6) that a physical key is. These are the
 /// toolkit's own (a field's editing keys, the focus, Enter and Escape of a screen), not
 /// actions of the game: the action map has no row for them.
-pub(super) fn toolkit_key(code: Option<KeyCode>, shift: bool) -> Option<Key> {
+pub(super) fn toolkit_key(code: Option<KeyCode>, shift: bool, command: bool) -> Option<Key> {
     match code {
+        // (With Ctrl an editing key takes a word where alone it takes a letter.)
+        Some(KeyCode::Backspace) if command => Some(Key::WordBack),
+        Some(KeyCode::Delete) if command => Some(Key::WordOn),
+        Some(KeyCode::ArrowLeft) if command => Some(Key::WordLeft),
+        Some(KeyCode::ArrowRight) if command => Some(Key::WordRight),
+        Some(KeyCode::F1) => Some(Key::Controls),
         Some(KeyCode::Enter | KeyCode::NumpadEnter) => Some(Key::Enter),
         Some(KeyCode::Escape) => Some(Key::Escape),
         Some(KeyCode::Tab) if shift => Some(Key::BackTab),
@@ -353,6 +359,10 @@ impl App {
             self.open_journey_map(None);
             return;
         }
+        if let Some(row) = mate_row_at(&self.hud_kept.ui.seen, self.pointer.cursor) {
+            self.press_mate(row);
+            return;
+        }
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
@@ -361,6 +371,20 @@ impl App {
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
         self.rpg.press_on(&self.bsp, from, dir, on.as_ref());
+    }
+
+    /// A press on a row of the squad's plate is one on the companion it tells of (a cast that
+    /// waits goes to it), when it is alive and in sight; and never one on the ground that
+    /// happens to lie behind the plate, where the body would walk off to.
+    fn press_mate(&mut self, row: MateRow) {
+        let MateRow::Companion(n) = row else { return };
+        let id = self.online.as_ref().and_then(|o| Some(o.squad.get(n)?.id));
+        let on = self.rpg_bodies().into_iter().find(|b| Some(b.id) == id);
+        if on.is_some() {
+            // (On a body a press asks nothing of its ray.)
+            let ray = (Vec3::ZERO, Vec3::X);
+            self.rpg.press_on(&self.bsp, ray.0, ray.1, on.as_ref());
+        }
     }
 
     /// The body a press at a pixel is on: the one under it, or under a finger the enemy
@@ -893,7 +917,7 @@ impl App {
             PhysicalKey::Unidentified(_) => None,
         };
         // The keys the screens act on (CLIENT.md 6).
-        let key = toolkit_key(code, self.pointer.shift);
+        let key = toolkit_key(code, self.pointer.shift, self.pointer.command);
         if self.capturing() {
             self.screen_key(&event, code, key);
             return;
@@ -908,8 +932,8 @@ impl App {
     }
 
     /// The toolkit has the keyboard: the game gets nothing. Ctrl+V and Shift+Insert
-    /// paste (the key that types `v`, whatever the layout; the V key where the layout
-    /// has no such letter).
+    /// paste and Ctrl+A picks all of a field (the key that types the letter, whatever the
+    /// layout; its place where the layout has no such letter).
     fn screen_key(
         &mut self,
         event: &winit::event::KeyEvent,
@@ -919,20 +943,21 @@ impl App {
         if event.state != ElementState::Pressed {
             return;
         }
+        let is = |letter: &str, place: KeyCode| match event.logical_key.as_ref() {
+            winit::keyboard::Key::Character(c) if c.is_ascii() => c.eq_ignore_ascii_case(letter),
+            _ => code == Some(place),
+        };
         #[cfg(not(target_arch = "wasm32"))]
+        if (self.pointer.command && is("v", KeyCode::KeyV))
+            || (self.pointer.shift && code == Some(KeyCode::Insert))
         {
-            let v = match event.logical_key.as_ref() {
-                winit::keyboard::Key::Character(c) if c.is_ascii() => c.eq_ignore_ascii_case("v"),
-                _ => code == Some(KeyCode::KeyV),
-            };
-            if (self.pointer.command && v) || (self.pointer.shift && code == Some(KeyCode::Insert))
-            {
-                self.paste();
-                return;
-            }
+            self.paste();
+            return;
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = code;
+        if self.pointer.command && is("a", KeyCode::KeyA) {
+            self.ui_key(Key::PickAll);
+            return;
+        }
         match (key, &event.text) {
             // A key held down does not press Enter or Escape again: the line it opened
             // would close, the login it sent be sent again.
@@ -941,32 +966,54 @@ impl App {
             // With Ctrl held a key is a shortcut, not a letter (and a key that has no
             // place on this keyboard's map still has its text: a program that types for
             // a person sends such).
-            (None, Some(text)) if !self.pointer.command => match self.panel_key(text) {
-                Some(key) => self.ui_key(key),
-                None => self.ui_text(text),
-            },
-            _ => {}
+            (None, _) if self.pointer.command => {}
+            (None, text) => self.screen_letter(code, text.as_deref(), event.repeat),
         }
     }
 
-    /// A letter typed with the inventory, my character's window or the journey's map up
+    /// A key that is none of the toolkit's own, with a screen up: a letter of the text field
+    /// that has the keyboard; else the press of whatever has that key drawn on it (CLIENT.md
+    /// 3, "A key's picture is a promise"): a window's own keys, then the screen's things.
+    fn screen_letter(&mut self, code: Option<KeyCode>, typed: Option<&str>, repeat: bool) {
+        if !self.typing()
+            && !repeat
+            && let Some(cap) = keys::pressed_cap(code, typed)
+        {
+            if let Some(key) = self.window_key(&cap) {
+                self.ui_key(key);
+                return;
+            }
+            self.screens.ui_input.caps.push(cap);
+        }
+        // (The text goes along: a field that takes the keyboard in this very frame has it.)
+        if let Some(text) = typed {
+            self.ui_text(text);
+        }
+    }
+
+    /// Letters are being written: into the chat's line, or a field of the screen that is up.
+    pub(super) fn typing(&self) -> bool {
+        self.screens.chat.open || self.screens.ui.typing_in().is_some()
+    }
+
+    /// The key pressed with the inventory, my character's window or the journey's map up
     /// (CLIENT.md 4.5): the windows' own keys turn from one to another and put them away
-    /// there, where no field takes letters.
-    fn panel_key(&self, text: &str) -> Option<Key> {
+    /// there. Not under the menu or a card: those have the keyboard to themselves.
+    fn window_key(&self, cap: &str) -> Option<Key> {
         let up = &self.screens;
         let inventory = up
             .bag
             .as_ref()
             .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
         let windows = inventory || up.character_page.is_some() || up.journey.is_some();
-        if !windows || up.menu.is_some() {
+        if !windows || up.menu.is_some() || self.card_up() {
             return None;
         }
         let (style, platform) = (self.style(), self.input.platform());
         use keys::Action::{OpenBag, OpenCharacter, OpenGear, OpenJourney, OpenSkills};
         [OpenBag, OpenGear, OpenCharacter, OpenSkills, OpenJourney]
             .into_iter()
-            .find(|a| text.eq_ignore_ascii_case(keys::cap(*a, style, platform)))
+            .find(|a| cap == keys::cap(*a, style, platform))
             .and_then(keys::screen_key)
     }
 

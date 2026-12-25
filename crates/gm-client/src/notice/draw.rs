@@ -203,7 +203,7 @@ pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
 
 /// How wide the cap of a key is drawn (`Ui::keycap`).
 pub(crate) fn cap_width<C: Canvas>(ui: &Ui<'_, C>, cap: &str) -> f32 {
-    (ui.measure(Style::Small, cap) + 8.0 * ui.scale).max(CAP_DOTS * ui.scale)
+    ui.cap_width(cap)
 }
 
 /// The width of a run of words and caps in `style`, `gap` between its pieces.
@@ -237,7 +237,7 @@ fn run<C: Canvas>(
                 let y = top + drop_in(ui, style, h);
                 ui.text(style, ink, x, y, words)
             }
-            Piece::Cap(cap) => ui.keycap(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
+            Piece::Cap(cap) => ui.keycap_in_game(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
         } + gap;
     }
     x - gap
@@ -282,7 +282,7 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
-        x += ui.keycap(x, r.y + ((h - CAP_DOTS * s) * 0.5).round(), cap) + gap;
+        x += ui.keycap_in_game(x, r.y + ((h - CAP_DOTS * s) * 0.5).round(), cap) + gap;
     }
     let y = r.y + drop_in(ui, Style::Text, h);
     // With no name the sentence is the prompt's own words, in the plain ink.
@@ -623,7 +623,7 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         let cx = r.x + r.w - pad_x - p.cap_w * 0.5;
         let under = if note.is_empty() { 0.0 } else { 14.0 };
         let cy = top + ((body_h - (CAP_DOTS + under) * s) * 0.5).round();
-        ui.keycap((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
+        ui.keycap_in_game((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
         if !note.is_empty() {
             let nx = (cx - ui.measure(Style::Small, note) * 0.5).round();
             ui.text(Style::Small, Ink::Dim, nx, cy + (CAP_DOTS + 3.0) * s, note);

@@ -365,9 +365,8 @@ fn key_rows<C: Canvas>(
                 continue;
             }
             caps.push(cap);
-            let wide = ui.keycap_for(x, y, *action, mode, platform);
-            if wide > 0.0 {
-                x += wide + 3.0 * s;
+            if !cap.is_empty() {
+                x += ui.keycap_told(x, y, cap) + 3.0 * s;
             }
         }
         // Beside the caps where the words fit, else under them.

@@ -60,6 +60,55 @@ pub fn tidy(canvas: &Recorder, state: &UiState, need: f32) {
     tidy_in(canvas, state, need, false);
 }
 
+/// The keys a frame has drawn on a thing that is pressed there and that nobody hears: `(the
+/// thing's id, the cap)`. A cap in a sentence or in a list of keys is on no such thing. On a
+/// screen the game's own keys are not heard (it has the keyboard); on the HUD they are.
+pub fn dead_caps(state: &UiState) -> Vec<(String, String)> {
+    // The cards of the three styles are pressed as a whole, and list the keys of a style
+    // under their names: a legend, as the page of the controls is.
+    let legend = |id: &str| id.starts_with("create.card.");
+    // Not keys: what a mouse does is done to the thing itself, and Shift is held for another.
+    let hands = [
+        "LMB",
+        "RMB",
+        "Shift",
+        "Ctrl",
+        "Mouse",
+        "Wheel",
+        "Right drag",
+    ];
+    let hud = |id: &str| {
+        let of = ["hud.", "notice.", "gallery.", "t.cell"];
+        of.iter().any(|of| id.starts_with(of))
+    };
+    let mut dead = Vec::new();
+    for cap in &state.caps {
+        if cap.heard == Heard::Here || hands.contains(&cap.cap.as_str()) {
+            continue;
+        }
+        let (_, cy) = cap.rect.centre();
+        // On it, or stuck to it: a cap beside a button reads as the button's.
+        let on = state.seen.iter().find(|w| {
+            let near = 4.0;
+            let r = w.rect;
+            let pressed = !matches!(w.kind, SeenKind::Label | SeenKind::Image | SeenKind::Off);
+            pressed
+                && w.id.is_some()
+                && !w.off
+                && (r.y..=r.y + r.h).contains(&cy)
+                && cap.rect.x <= r.x + r.w + near
+                && cap.rect.x + cap.rect.w >= r.x - near
+        });
+        if let Some(id) = on.and_then(|w| w.id.as_ref()).map(Id::as_str)
+            && !legend(id)
+            && !(hud(id) && cap.heard == Heard::InGame)
+        {
+            dead.push((id.to_string(), cap.cap.clone()));
+        }
+    }
+    dead
+}
+
 /// As `tidy`; `whole` for a screen laid out across the frame (the selector,
 /// CLIENT.md 4.2): then the frame is its panel and the height rule is the frame's.
 pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
@@ -70,6 +119,12 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
         "{}: more than one widget has the id {:?}",
         state.screen,
         state.duplicate_ids
+    );
+    let dead = dead_caps(state);
+    assert!(
+        dead.is_empty(),
+        "{}: a key is drawn on a thing that does not hear it (Ui::keycap_on, button_key): {dead:?}",
+        state.screen
     );
     let scale = scale_for(canvas.size, need, 0);
     let (w, h) = canvas.size;
@@ -1192,9 +1247,9 @@ fn a_key_cap_carries_its_own_ink_and_small_print_is_text_on_touch() {
     let mut state = UiState::default();
     let input = UiInput::default();
     let mut ui = Ui::begin(&mut canvas, &mut state, &input, "caps", 200.0);
-    ui.keycap(100.0, 100.0, "E");
+    ui.keycap_told(100.0, 100.0, "E");
     let on_paper = ui.paper(Rect::new(300.0, 100.0, 300.0, 200.0));
-    ui.keycap(on_paper.x, on_paper.y, "Q");
+    ui.keycap_told(on_paper.x, on_paper.y, "Q");
     let (small, text) = (
         ui.measure(Style::Small, "Guard"),
         ui.measure(Style::Text, "Guard"),
@@ -1765,6 +1820,231 @@ fn rows_of_ones_own_take_their_ids_from_the_keys_given() {
     assert!(state.shows("#t.place.arena") && state.shows("#t.place.town"));
     assert!(!state.shows("#t.place.0"));
     assert!(state.shows("#t.other.0") && state.shows("#t.other.1"));
+}
+
+/// The press of the key that has this name on its cap.
+pub fn cap(name: &str) -> UiInput {
+    let key = match name {
+        "Enter" => vec![Key::Enter],
+        "Esc" => vec![Key::Escape],
+        _ => Vec::new(),
+    };
+    let caps = if key.is_empty() {
+        vec![name.to_string()]
+    } else {
+        Vec::new()
+    };
+    UiInput {
+        keys: key,
+        caps,
+        ..Default::default()
+    }
+}
+
+/// CLIENT.md 3, "A key's picture is a promise": what has a key drawn on it is pressed by it,
+/// whoever drew it and without a word of the screen's own; not while it is off, and one press
+/// is one thing's.
+#[test]
+fn the_key_drawn_on_a_button_presses_it() {
+    type Draw = fn(&mut Ui<'_, Recorder>, &Id, Rect, &str, Option<&str>) -> bool;
+    let kinds: [(&str, Draw); 3] = [
+        ("a button", |ui, id, r, cap, off| {
+            ui.button_key(id, r, "Journey", cap, off)
+        }),
+        ("a lead button", |ui, id, r, cap, off| {
+            ui.button_lead_key(id, r, "Go", cap, off)
+        }),
+        ("a menu's row", |ui, id, r, cap, off| {
+            ui.button_row(id, r, "Inventory", Some(cap), off)
+        }),
+    ];
+    let (one, two) = (
+        Rect::new(100.0, 100.0, 300.0, 60.0),
+        Rect::new(100.0, 200.0, 300.0, 60.0),
+    );
+    for (what, draw) in kinds {
+        for name in ["J", "4", "F1", "Enter", "Esc"] {
+            let ask = |input: &UiInput, off: Option<&str>| {
+                let mut st = UiState::default();
+                let mut got = (false, false);
+                one_frame(&mut st, input, |ui| {
+                    got.0 = draw(ui, &id!("t.one"), one, name, off);
+                    got.1 = draw(ui, &id!("t.two"), two, name, None);
+                });
+                assert!(dead_caps(&st).is_empty(), "{what} {name}");
+                (got, st.presses)
+            };
+            assert_eq!(ask(&UiInput::default(), None), ((false, false), 0));
+            // The first that has it; the press is then taken, and heard as a click.
+            assert_eq!(ask(&cap(name), None), ((true, false), 1), "{what} {name}");
+            let off = ask(&cap(name), Some("Not yet."));
+            assert_eq!(off, ((false, true), 1), "{what} {name}, off");
+            assert_eq!(ask(&cap("X"), None), ((false, false), 0), "{what} {name}");
+        }
+    }
+}
+
+/// Enter is the button's that Tab went to, whatever the lead has drawn on it.
+#[test]
+fn enter_is_the_focused_buttons_first() {
+    let mut st = UiState::default();
+    let mut got = (false, false);
+    let mut frame = |st: &mut UiState, input: &UiInput| {
+        one_frame(st, input, |ui| {
+            let lead = Rect::new(100.0, 100.0, 300.0, 60.0);
+            got.0 = ui.button_lead_key(&id!("t.go"), lead, "Go", "Enter", None);
+            let back = Rect::new(100.0, 200.0, 300.0, 40.0);
+            got.1 = ui.button(id!("t.back"), back, "Back");
+            ui.focus_default(&id!("t.go"));
+        });
+        got
+    };
+    frame(&mut st, &UiInput::default());
+    assert_eq!(frame(&mut st, &cap("Enter")), (true, false));
+    frame(&mut st, &keys(&[Key::Tab]));
+    assert_eq!(st.focus(), Some("t.back"));
+    assert_eq!(frame(&mut st, &cap("Enter")), (false, true));
+}
+
+/// Letters go to the field that has the keyboard: then no button has one drawn on it. A key
+/// that is no letter works all the same.
+#[test]
+fn a_letter_is_a_fields_while_one_is_written_in() {
+    let mut st = UiState::default();
+    let mut name = String::new();
+    let mut pressed = (false, false);
+    let mut frame = |st: &mut UiState, input: &UiInput, focus: &str| {
+        one_frame(st, input, |ui| {
+            let field = Rect::new(100.0, 100.0, 300.0, 60.0);
+            ui.text_field(id!("t.name"), field, "Name", &mut name, Field::text(20));
+            let r = Rect::new(100.0, 200.0, 300.0, 60.0);
+            pressed.0 = ui.button_key(&id!("t.map"), r, "Journey", "J", None);
+            let r = Rect::new(100.0, 300.0, 300.0, 60.0);
+            pressed.1 = ui.button_key(&id!("t.shut"), r, "Close", "Esc", None);
+            ui.focus(&Id::of("t", focus));
+        });
+        (pressed, name.clone())
+    };
+    let drawn = |st: &UiState| -> Vec<String> { st.caps.iter().map(|c| c.cap.clone()).collect() };
+    frame(&mut st, &UiInput::default(), "name");
+    let j = UiInput {
+        text: "j".into(),
+        ..cap("J")
+    };
+    let (got, written) = frame(&mut st, &j, "name");
+    assert_eq!((got, written.as_str()), ((false, false), "j"));
+    assert_eq!(drawn(&st), ["Esc"]);
+    assert!(frame(&mut st, &cap("Esc"), "map").0.1);
+    // The keyboard goes from the field: the letter is on the button again, and presses it.
+    assert!(frame(&mut st, &cap("J"), "map").0.0);
+    assert_eq!(drawn(&st), ["J", "Esc"]);
+}
+
+/// The check every screen's test makes finds what it is there to find: J drawn on the button
+/// of the result's card as main had it (a picture and nothing more), and one stuck beside a
+/// button; a key named in a sentence is no promise.
+#[test]
+fn a_key_drawn_and_not_heard_is_found() {
+    let mut st = UiState::default();
+    let r = Rect::new(100.0, 100.0, 300.0, 60.0);
+    one_frame(&mut st, &UiInput::default(), |ui| {
+        ui.button(id!("t.map"), r, "Journey");
+        ui.keycap_told(350.0, 110.0, "J");
+        ui.button(id!("t.gear"), Rect::new(100.0, 200.0, 100.0, 60.0), "Gear");
+        ui.keycap_in_game(202.0, 210.0, "O");
+        ui.keycap_told(500.0, 500.0, "F");
+        let (_, pressed) = ui.keycap_on(&id!("t.map"), 110.0, 110.0, "K");
+        assert!(!pressed);
+    });
+    let dead = [("t.map", "J"), ("t.gear", "O")].map(|(a, b)| (a.to_string(), b.to_string()));
+    assert_eq!(dead_caps(&st), dead);
+}
+
+/// What an editor's hands do in a field (A-7): Ctrl+A, and the next key replaces it all.
+#[test]
+fn all_of_a_field_is_picked_and_replaced() {
+    let start = || {
+        let (mut f, mut st) = form();
+        frame(&mut f, &mut st, &UiInput::default());
+        frame(&mut f, &mut st, &typed("Aldric"));
+        frame(&mut f, &mut st, &keys(&[Key::PickAll]));
+        assert_eq!(f.name, "Aldric", "picking changes nothing");
+        assert!(st.find_id("t.name").is_some_and(|s| s.picked));
+        (f, st)
+    };
+    for (key, want) in [
+        (Key::Backspace, ""),
+        (Key::Delete, ""),
+        (Key::WordBack, ""),
+        (Key::WordOn, ""),
+        (Key::Left, "xAldric"),
+        (Key::Home, "xAldric"),
+        (Key::Right, "Aldricx"),
+        (Key::End, "Aldricx"),
+    ] {
+        let (mut f, mut st) = start();
+        frame(&mut f, &mut st, &keys(&[key]));
+        assert!(st.find_id("t.name").is_some_and(|s| !s.picked), "{key:?}");
+        if want.is_empty() {
+            assert_eq!(f.name, "", "{key:?}");
+            continue;
+        }
+        frame(&mut f, &mut st, &typed("x"));
+        assert_eq!(f.name, want, "{key:?}");
+    }
+    let (mut f, mut st) = start();
+    frame(&mut f, &mut st, &typed("Vesna"));
+    assert_eq!(f.name, "Vesna", "what is typed or pasted takes its place");
+    // What cannot stand in the field replaces nothing; another field, and it is let go.
+    let (mut f, mut st) = start();
+    frame(&mut f, &mut st, &typed("\u{7}"));
+    assert_eq!(f.name, "Aldric");
+    frame(&mut f, &mut st, &keys(&[Key::Tab]));
+    frame(&mut f, &mut st, &UiInput::default());
+    assert!(st.find_id("t.name").is_some_and(|s| !s.picked));
+    // An empty field has nothing to pick.
+    let (mut f, mut st) = form();
+    frame(&mut f, &mut st, &UiInput::default());
+    frame(&mut f, &mut st, &keys(&[Key::PickAll]));
+    assert!(st.find_id("t.name").is_some_and(|s| !s.picked));
+}
+
+/// A word at a time with Ctrl held, as every editor has it; a password has no words to see.
+#[test]
+fn a_field_goes_by_words() {
+    let mut text = String::from("the old  mill");
+    let mut st = UiState::default();
+    let mut step = |keys_: &[Key], write: &str, secret: bool| {
+        let input = UiInput {
+            text: write.into(),
+            ..keys(keys_)
+        };
+        one_frame(&mut st, &input, |ui| {
+            let how = Field {
+                secret,
+                ..Field::text(40)
+            };
+            let r = Rect::new(100.0, 100.0, 400.0, 60.0);
+            ui.text_field(id!("t.line"), r, "Line", &mut text, how);
+            ui.focus(&id!("t.line"));
+        });
+        text.clone()
+    };
+    step(&[], "", false);
+    assert_eq!(step(&[Key::WordBack], "", false), "the old  ");
+    assert_eq!(step(&[Key::WordBack], "", false), "the ");
+    assert_eq!(step(&[], "new inn", false), "the new inn");
+    assert_eq!(
+        step(&[Key::WordLeft, Key::WordLeft], "very ", false),
+        "the very new inn"
+    );
+    assert_eq!(step(&[Key::WordOn], "", false), "the very inn");
+    assert_eq!(step(&[Key::WordRight], "s", false), "the very inns");
+    assert_eq!(
+        step(&[Key::WordBack], "", true),
+        "",
+        "a password goes whole"
+    );
 }
 
 #[test]

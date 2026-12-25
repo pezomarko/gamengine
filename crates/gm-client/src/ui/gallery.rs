@@ -69,7 +69,7 @@ fn controls<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id) {
     let line = col.take(18.0 * s);
     let mut x = line.x;
     for cap in ["E", "Shift", "Enter", "LMB", "1"] {
-        x += ui.keycap(x, line.y, cap) + 4.0 * s;
+        x += ui.keycap_told(x, line.y, cap) + 4.0 * s;
     }
     ui.keycap_for(
         x + 8.0 * s,
