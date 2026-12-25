@@ -301,6 +301,14 @@ async fn main() -> anyhow::Result<()> {
                 rss_mb = format_args!("{:.1}", rss_bytes() as f64 / 1048576.0),
                 "land loaded"
             );
+            // (gm-core's arrival and respawn take a spawn of the world, and a world without
+            // one would fail at its first arrival: review RW2, N7c.)
+            if world.spawns.is_empty() {
+                anyhow::bail!(
+                    "the land in {} has no spawn (`info_player_start` or `gm_spawn`) to put a body at",
+                    dir.display()
+                );
+            }
             for place in &args.arrive_at {
                 if world.spawns_of(place).is_empty() {
                     anyhow::bail!(

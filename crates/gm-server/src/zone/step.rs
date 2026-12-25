@@ -29,6 +29,7 @@ impl Run {
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
+        self.early_presses();
         let events: Vec<ZoneEvent> = self.zone.events.drain(..).collect();
         let recorded: Vec<gm_replay::Event> = match &self.recorder {
             Some(_) => events.iter().filter_map(replay_event).collect(),
@@ -491,6 +492,7 @@ impl Run {
             others = format_args!("{:.1}", self.report.others_mean),
             others_new_s = format_args!("{:.1}", self.report.others_new_per_s),
             sky_cut = format_args!("{:.1}", self.report.sky_cut_mean),
+            cap_drops_s = format_args!("{:.1}", self.report.cap_drops_per_s),
             sky_hidden = format_args!("{:.3}", self.report.sky_hidden_share),
             sky_probed = self.report.sky_probed,
             "zone report"

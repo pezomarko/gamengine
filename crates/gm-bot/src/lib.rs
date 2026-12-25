@@ -10,6 +10,7 @@ pub mod hub_flow;
 pub mod journey;
 pub mod raid;
 pub mod stroll;
+pub mod tester;
 pub mod walk;
 pub mod world;
 

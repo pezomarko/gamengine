@@ -349,12 +349,38 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 side (`--bodies all`: the eight), and as a player does: they give their squads no orders
 (nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
 Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
-and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
-minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
-then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+and the first that broke is named. A character may visit the dungeon twice (`TRIES`), fifteen
+minutes and a fresh dungeon each: what it passed stays passed, as a person's would. A stage that
+took more than two goes (verdicts heard, and one at least for a visit that ended before it) is a
+failure with its number (`max_goes`). **A step whose package
 is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
-top of the script lists them, and whoever merges one takes its word out. A budget missed on a
-machine with more than two runnable threads a core is printed as LATE and fails nothing.
+top of the script lists them, and whoever merges one takes its word out. A budget missed at a
+desk with more than two runnable threads a core is printed as LATE and fails nothing; on
+GitHub's runners (`GITHUB_ACTIONS` says so), or with `STRICT=1`, nothing excuses it.
+
+Since 2026-12-24 (GATE-2, after a review of what the gate could not see) others play beside the
+three (`--cases`, and `--bodies none --cases pair` plays one alone), each for something that three who play alone and pass never show:
+
+| Who | What it asks |
+|---|---|
+| `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
+| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody else fights beside each and has the Gate; it is not theirs, and the zone says why |
+| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
+| `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
+
+And of each of the three: the Warden's fall binds nobody (the reading that first has it says
+unbound), no `rite` is on the books that it did not ask an altar for, and once it is bound the
+tester's changes are refused. A body that wrote no steps, or stopped before its last one, is a
+failure. The bot's `build` line has what these read: `came_as` and `left_as` (the style, the five
+attributes, the elements' bits), `changed`, `not_changed`, `warden_bound`, `bound_unasked`,
+`called_back` (the stages whose creatures came back for it).
+
+**A script asks no question through a pipe that ends early.** Under `set -o pipefail`,
+`log | grep -q LINE` says no for a line that is there: `grep` leaves at the first match, the
+writer is ended by SIGPIPE, and the pipe's status is the writer's. On a zone's log of 56 KB
+with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it further down.
+Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
+does not.
 
 ## Avatar models and the town (Phase 6)
 
@@ -781,7 +807,7 @@ until the end instead of once, begin out of reach, take off what the machine kep
 (`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
-client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
+client to two numbers: the cap (`[client] max_binary_bytes`, 14 MiB since 2026-12-25) and one MiB over
 `ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every
 pull request since it was last written adds up against that MiB, and the one that crosses it
 fails even if it added little. (On 2026-12-23 the baseline was 9,956,048 and main 10,390,792:
@@ -1455,7 +1481,10 @@ cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```sh
 # the land as a plan, from its files alone, at 2 m a pixel over W5's window
 cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
-# W5's own checks on what was written: seams, no way out, places reached, grades, counts
+# W5's own checks on what was written, and what gm-core's mover can do on it: seams, holes
+# under a piece, no way out for a body that walks, crouches, drops off a ledge, or runs, jumps
+# and crouches at a barrier (shots at every side, 64 and 20 ticks a second), spawns a body
+# stands at, grades, counts; about 5 s on 8 threads
 cargo run --release -p gm-tools -- land check target/land/pair
 # the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
 cargo run --release -p gm-tools -- land build pair --check
@@ -1524,7 +1553,9 @@ second (`pos=X,Y,Z`), the corrections it got and the frame's times.
 
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
-pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
+pair with a planted fault of each kind, the tester's TW2 among them: an opened wall joint, a
+holed road, a moved piece, spawns in solids), the barriers' and the grilles' rules, W5's walk
+and its pin (WORLD.md 15). In a test's build the whole check takes about 40 s.
 
 The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
 `land nav` shows what it costs and proves it on a land's directory: what a tile costs in a
@@ -1547,12 +1578,14 @@ wander it:
 
 ```sh
 cargo build --release -p gm-server -p gm-bot
-# arrivals at the Great Square's spawns (a zone of the land or a gm_area, by its key)
-target/release/gm-server --land target/land/pair --wild --arrive-at great_square \
+# arrivals at the West Pass's spawns (a zone of the land or a gm_area, by its key)
+target/release/gm-server --land target/land/pair --wild --arrive-at west_pass \
   --listen 127.0.0.1:4433 --cert-out zone-cert.der --max-players 208
-# a way is a file of `x y` lines in units; a walker takes the one nearest where it arrives
+# a way is a file of `x y` lines in units; a walker takes the one nearest where it arrives (the
+# designer's walk from the West Pass to the Great Square: scripts/check-land-swarm.sh writes it),
+# and four walkers set out two seconds apart
 target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zone-cert.der \
-  --bots 4 --behaviour walk --ways walk.txt --secs 450
+  --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
 ```
 
 ## Music (2026-12-24)

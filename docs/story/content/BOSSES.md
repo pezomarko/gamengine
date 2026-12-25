@@ -9,7 +9,8 @@ here.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built but the Warden. Written to the
 director's rulings of that day: Zvonimir is the Traitor King and is fought; the Faithless
-are his men; a true Giant is ground to fight on, never a body to fight.
+are his men; a true Giant is ground to fight on, never a body to fight. Second round
+(2026-12-25): brought in step with the quests added since; INDEX.md 11 has the list.
 
 ## How to read an entry
 

@@ -12,6 +12,7 @@ mod minds;
 mod order;
 mod outcomes;
 mod practice;
+mod press;
 mod rite;
 mod run;
 mod shrine;
@@ -793,6 +794,8 @@ pub struct ZoneReport {
     pub others_mean: f64,
     pub others_new_per_s: f64,
     pub sky_cut_mean: f64,
+    /// Records the datagram's cap carried forward stale or left out, a client a second.
+    pub cap_drops_per_s: f64,
     pub sky_hidden_share: f64,
     pub sky_probed: u64,
     /// Ticks longer than the period by the wall; the most of its own thread's time a tick
@@ -983,6 +986,7 @@ fn fill_report(
         seen.others += i.others;
         seen.new += i.new;
         seen.cut += i.cut;
+        seen.dropped += i.dropped;
         let st = s.conn.stats();
         tx += st.udp_tx.bytes.saturating_sub(s.last_udp_tx);
         rx += st.udp_rx.bytes.saturating_sub(s.last_udp_rx);
@@ -1015,6 +1019,7 @@ fn fill_report(
     report.others_mean = seen.others as f64 / snaps;
     report.others_new_per_s = seen.new as f64 / n / secs;
     report.sky_cut_mean = seen.cut as f64 / snaps;
+    report.cap_drops_per_s = seen.dropped as f64 / n / secs;
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;

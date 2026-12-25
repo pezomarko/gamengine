@@ -23,7 +23,17 @@ Section 10 records the independent design review this version went through and w
   **1,100 bytes** (`MAX_DATAGRAM_PAYLOAD`), well under the 1,200-byte initial QUIC MTU minus
   framing, so nothing depends on MTU discovery or on VPN/PPPoE paths. A snapshot that would not
   fit drops the farthest entities' updates for that tick (they are still tracked and catch up on
-  the next tick); the server counts the event.
+  the next tick); the server counts the event. A record the client has is carried forward
+  stale, one it never had is left out. On a map the cap drops `excess / 6 + 1` records an
+  encode, whatever each frees, by distance alone, as it always did. On land (2026-12-25, review
+  RW2: WORLD.md 6) a dropped record frees what it cost, a changed record's delta of about 6
+  bytes carried and a record written whole of 16 to 19 left out (F1: reckoned at 6 whatever it
+  freed, the cap dropped every first-sight record of a client with no baseline of some 80
+  bodies or more, tick after tick, and on land such a client was sent nobody), and the cap
+  undoes the open sky's choice from its end: the bodies of its count go first, farthest first,
+  and its party, its target, whoever it fought, its companions and whoever is within touch last
+  (F4). The same fault stands on a map (WORLD.md 13, open). The zone's report says the drops a
+  client a second (`cap_drops_s`).
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
@@ -436,7 +446,11 @@ World: BSP hull traces (gm-bsp). Players against players: axis-aligned box sweep
 players exactly as against walls. One exception, the same on both sides: a body whose own box,
 as its step begins, is inside another's by more than a unit on every axis is not held by that
 body for that step (two bodies that ended up in each other, at a crowded spawn or after a
-blink, walk apart instead of being stuck for good). And since 2026-12-24 **a commander and its
+blink, walk apart instead of being stuck for good). One that is in another by a unit or less
+is held by it as by a wall at the face it is nearest to: it goes away from it and along it, and
+no further in (until 2026-12-24 every one of its sweeps began in a solid and it could not take a
+step: a creature raised half a unit inside a companion stood there for 400 seconds, and the
+companion with it). And since 2026-12-24 **a commander and its
 companions do not collide, either way** (`Player::commander` in the zone); everybody else
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
@@ -1152,7 +1166,12 @@ in hand, answered by a line.
 `PROTOCOL_VERSION` 36 (SKILLS.md 5): `Worn` carries `locked`, the kit's cells not yet earned
 (`gm_core::build::locked`: the second move 1, the trick 2, the spell 4); the zone and the
 client compile the same kit from it. `FromClient::Shrine` asks the shrine the player stands
-at to wash every harmful status off the body, answered by a line.
+at to wash every harmful status off the body, answered by a line. The word overtakes the steps
+before it (they wait their turn among the inputs), so one pressed on the run came while the body
+was still short of the shrine for the zone and was answered "Walk up to the shrine first.": since
+2026-12-24 a press from no more than 160 units short waits for the steps, half a second at most
+(`gm-server/src/zone/press.rs`, `tests/press.rs`: 116 units off at 306 units a second). An altar's
+`FromClient::Altar` waits the same way.
 
 
 ## 43. Changes in v37 (the bodies' looks, 2026-10-23)

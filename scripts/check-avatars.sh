@@ -159,8 +159,10 @@ target/release/gm-bot "${hub[@]}" --user 'avatar-{i}@bots.test' --password avata
   --behaviour stroll --maps-dir assets/maps/built > "$tmp/bots.log" 2>&1 &
 bots=$!; pids+=("$bots")
 zone_log() { sed 's/\x1b\[[0-9;]*m//g' "$tmp/zone.log"; }
-for _ in $(seq 1 120); do zone_log | grep -q "zone report .* players=$COUNT " && break; sleep 0.5; done
-zone_log | grep -q "zone report .* players=$COUNT " || { tail -5 "$tmp/bots.log"; echo "FAIL: the $COUNT bots never were all in the town"; exit 1; }
+# (`grep -q` reads a substitution, not a pipe: scripts/check-scripts.sh says why.)
+all_in() { grep -q "zone report .* players=$COUNT " < <(zone_log); }
+for _ in $(seq 1 120); do all_in && break; sleep 0.5; done
+all_in || { tail -5 "$tmp/bots.log"; echo "FAIL: the $COUNT bots never were all in the town"; exit 1; }
 
 target/release/gm-client "${hub[@]}" --user viewer@bots.test --password avatar-password \
   --character Viewer --build blade --zone town --third-person --seconds 25 \
