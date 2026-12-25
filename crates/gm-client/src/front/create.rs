@@ -197,7 +197,8 @@ fn body_card<C: Canvas>(
 /// What the card says: the body's name, who it is, what it starts with, its element.
 /// `detail` 4 is all of it, 3 a smaller name, 2 leaves the lines of what is held out, 1 the
 /// element's (the strip under the faces says what is for good) and keeps the skill's, whose
-/// name alone tells nobody what it does; 0 has the element's and not the skill's.
+/// name alone tells nobody what it does, and halves the gaps for it (two things in hand
+/// stand in its way at 1280 by 720); 0 has the element's and not the skill's.
 fn body_words<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
@@ -212,14 +213,17 @@ fn body_words<C: Canvas>(
     } else {
         Style::Title
     };
+    let gap = if detail == 1 { s } else { 2.0 * s };
+    // (What `thing` leaves under itself is three dots.)
+    let closer = if detail == 1 { 2.0 * s } else { 0.0 };
     let mut y = r.y;
     ui.text(head, Ink::Bone, r.x, y, &body.name);
-    y += ui.line_of(head) + 2.0 * s;
-    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
+    y += ui.line_of(head) + gap;
+    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 2.0 * gap;
     stage::rule(ui, r, y);
-    y += 5.0 * s;
+    y += 2.0 * gap + s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
-    y += ui.line_of(Style::Head) + 2.0 * s;
+    y += ui.line_of(Style::Head) + gap;
     let lines = detail >= 3;
     let start = &body.start;
     for template in [&start.weapon, &start.off] {
@@ -229,18 +233,18 @@ fn body_words<C: Canvas>(
         let name = crate::words::item_name(template);
         let line = find("item", template, "line").filter(|_| lines);
         let icon = looks.item(template);
-        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "item"), &name, line);
+        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "item"), &name, line) - closer;
     }
     if let Some(def) = pack.abilities.get(body.skill as usize) {
         let name = crate::words::ability_name(&def.key, &def.ability.name);
         let name = say(W::BodycardSkill, &[("ability", name.as_str().into())]);
         let line = find("ability", &def.key, "line").filter(|_| detail >= 1);
         let icon = looks.ability(&def.key);
-        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line);
+        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line) - closer;
     }
-    y += 1.0 * s;
+    y += gap - s;
     stage::rule(ui, r, y);
-    y += 5.0 * s;
+    y += 2.0 * gap + s;
     let (icon, name, line) = match body.element {
         Some(e) => {
             let name = find("element", e.name(), "name").unwrap_or("");

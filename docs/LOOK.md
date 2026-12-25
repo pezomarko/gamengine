@@ -494,8 +494,8 @@ is not known yet; no picture where it is coin or the way on; no such row where t
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. While a window stands over any of it the paper is not drawn (its
 last line looked out from under the inventory's edge until 2026-12-25), and keeps its place:
-what hangs under it, a toast, a finger's *Menu*, does not move. Under a dimmed frame (a card,
-the menu) it stays. The stage is the first of the journey whose trial the zone's
+what hangs under it, a toast, a finger's *Menu*, does not move. Under a card on paper, which
+dims the whole frame, it stays. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
@@ -580,7 +580,8 @@ moved off it by the least that will do (it stops at the plate's edge), and one t
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
 body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
 that they are the plate at the frame's edge, which itself stands beside whatever is at that
-edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+edge: a finger's *Menu* and *Sit*, a toast, a long squad (and is not drawn where a window leaves
+it no place); the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
 
 ## 4. The screens as grids

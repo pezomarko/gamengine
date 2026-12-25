@@ -26,8 +26,8 @@ wait screen travel
 expect #travel.row.arena
 expect no #menu.back
 expect #travel.row.town says "You are here"
-expect #travel.row.arena says "Opens after the Warden or the Rite."
-expect "Opens after the Warden or the Rite."
+expect #travel.row.arena says "Opens after the Rite."
+expect "Opens after the Rite."
 pointer 4 4
 wait frames 3
 shot 46-signpost-card

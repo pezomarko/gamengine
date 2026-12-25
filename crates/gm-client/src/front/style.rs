@@ -320,17 +320,34 @@ fn hands<C: Canvas>(
     let mut y = r.y;
     for (caps, words) in rows {
         let from = if caps.is_empty() { 0.0 } else { column };
-        let lines = ui::wrap_measured(words, r.w - from, |t| ui.measure(face, t)).len();
-        let more = lines.saturating_sub(1) as f32 * line;
+        let lines = even_lines(ui, face, words, r.w - from);
+        let more = lines.len().saturating_sub(1) as f32 * line;
         let mut x = r.x;
         for cap in &caps {
             x += ui.keycap(x, (y + more * 0.5).round(), cap) + 3.0 * s;
         }
-        let beside = Rect::new(r.x + from, y + drop, r.w - from, 0.0);
-        stage::para(ui, face, Ink::Bone, beside, words);
+        for (i, words) in lines.iter().enumerate() {
+            let at = y + drop + i as f32 * line;
+            ui.text(face, Ink::Bone, r.x + from, at, words);
+        }
         y += more + (CAP + 3.0) * s;
     }
     y
+}
+
+/// `words` in as few lines as fit `wide`, and those as even as they get: "Attack, second /
+/// move, guard", not "guard" by itself on the second.
+fn even_lines<C: Canvas>(ui: &Ui<'_, C>, face: Style, words: &str, wide: f32) -> Vec<String> {
+    let wrap = |wide: f32| ui::wrap_measured(words, wide, |t| ui.measure(face, t));
+    let mut lines = wrap(wide);
+    loop {
+        let widest = |l: &[String]| l.iter().map(|l| ui.measure(face, l)).fold(0.0, f32::max);
+        let less = wrap(widest(&lines) - 0.5);
+        if less.len() != lines.len() || widest(&less) >= widest(&lines) {
+            return lines;
+        }
+        lines = less;
+    }
 }
 
 /// What a body carries and does not hold in First Person (START.md 4): the firearm

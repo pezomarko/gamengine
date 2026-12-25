@@ -325,9 +325,10 @@ pub(super) fn way_of<C: ui::Canvas>(
     goal: &GoalFacts,
     still: &[Rect],
 ) -> Option<Way> {
-    (goal.dist > HERE_UNITS).then(|| {
-        goal_in_frame(ui, vp, goal, still).unwrap_or_else(|| goal_at_edge(ui, vp, goal, still))
-    })
+    if goal.dist <= HERE_UNITS {
+        return None;
+    }
+    goal_in_frame(ui, vp, goal, still).or_else(|| goal_at_edge(ui, vp, goal, still))
 }
 
 /// The mark and its words while the objective is in the frame. `None` while it is out of
@@ -368,13 +369,14 @@ const GOAL_ARROW: f32 = 16.0;
 
 /// The plate while the objective is not in the frame: on the edge of the side it is on, a
 /// little over the middle, where the prompt's and the bar's rows stay clear; beside a
-/// finger's buttons, under a long squad's plate or a toast, and over none of them.
+/// finger's buttons, under a long squad's plate or a toast, and over none of them. `None`
+/// where a window leaves it no place (half of a word looked out from under a trade's).
 fn goal_at_edge<C: ui::Canvas>(
     ui: &Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
     still: &[Rect],
-) -> Way {
+) -> Option<Way> {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let to_right = (vp * (goal.at + Vec3::Z * 40.0).extend(1.0)).x > 0.0;
@@ -387,11 +389,8 @@ fn goal_at_edge<C: ui::Canvas>(
         MARGIN * s
     };
     let plate = Rect::new(x.round(), (fh * 0.43).round(), w.round(), 32.0 * s);
-    let clear = slid(plate, still, 4.0 * s, fw + fh, (fw, fh));
-    Way::Edge {
-        plate: clear.unwrap_or(plate),
-        to_right,
-    }
+    let plate = slid(plate, still, 4.0 * s, fw + fh, (fw, fh))?;
+    Some(Way::Edge { plate, to_right })
 }
 
 /// The way to the objective (LOOK.md 3.5): a gold mark over the place with its name and

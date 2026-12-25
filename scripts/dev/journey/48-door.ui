@@ -24,7 +24,7 @@ step the card at a door
 key E
 wait screen travel
 expect #travel.row.arena
-expect #travel.row.arena says "Opens after the Warden or the Rite."
+expect #travel.row.arena says "Opens after the Rite."
 expect #travel.row.dungeon picked
 pointer 4 4
 wait frames 3

@@ -23,17 +23,18 @@ step beat the sparring master
 @fps hold Mouse1 0.12
 @fps sleep 3.3
 @fps end
-@action repeat 10
+@action repeat 6
 @action hold Mouse1 0.12
 @action sleep 0.35
 @action end
-@rpg repeat 10
+@rpg repeat 6
 @rpg hold 1 0.12
 @rpg sleep 0.35
 @rpg end
 # (He falls at the third or fourth. The banner stands eight seconds: where frames are slow,
-# sixteen blows outlasted it.)
-expect #notice.banner says "Second move unlocked"
+# sixteen blows outlasted it. Its first line is a label of its own, not the banner's words.)
+expect "Second move unlocked"
+expect #notice.banner
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won

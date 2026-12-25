@@ -197,8 +197,17 @@ pub fn thing<C: Canvas>(
     );
     let x = r.x + side + 6.0 * s;
     let room = Rect::new(x, r.y, (r.x + r.w - x).max(0.0), r.h);
-    let mut used = para(ui, Style::Text, Ink::Bone, room, name);
-    if let Some(line) = line.filter(|l| !l.is_empty()) {
+    let line = line.filter(|l| !l.is_empty());
+    // A name alone stands in the middle of its picture's height.
+    let alone = line.is_none() && ui.measure(Style::Text, name) <= room.w;
+    let drop = if alone {
+        crate::notice::drop_in(ui, Style::Text, side)
+    } else {
+        0.0
+    };
+    let y = room.y + drop;
+    let mut used = drop + para(ui, Style::Text, Ink::Bone, Rect { y, ..room }, name);
+    if let Some(line) = line {
         let under = Rect::new(room.x, room.y + used, room.w, 0.0);
         used += para(ui, Style::Small, Ink::Dim, under, line);
     }
@@ -229,8 +238,9 @@ pub fn coin<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, piece: &str, words: &str) ->
         );
     }
     let x = r.x + side + 6.0 * s;
-    let room = Rect::new(x, r.y, (r.x + r.w - x).max(0.0), 0.0);
-    para(ui, Style::Text, Ink::Bone, room, words).max(side) + 3.0 * s
+    let drop = crate::notice::drop_in(ui, Style::Text, side);
+    let room = Rect::new(x, r.y + drop, (r.x + r.w - x).max(0.0), 0.0);
+    (drop + para(ui, Style::Text, Ink::Bone, room, words)).max(side) + 3.0 * s
 }
 
 /// The steps of creation in the middle of the strip at the top: done, here, to come.

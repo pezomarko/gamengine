@@ -137,7 +137,8 @@ fn the_words_of_a_style_s_keys_stand_in_one_column() {
                 .iter()
                 .map(|(_, words)| {
                     let mut seen = run.state.seen.iter().filter(inside);
-                    let seen = seen.find(|s| s.text == *words);
+                    // (Its first line; a cap's text is a key's.)
+                    let seen = seen.find(|s| s.text.len() > 2 && words.starts_with(&s.text));
                     seen.unwrap_or_else(|| panic!("{size:?}: {words:?}")).rect.x
                 })
                 .collect();

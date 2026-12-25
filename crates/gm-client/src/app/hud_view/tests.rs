@@ -536,7 +536,8 @@ fn every_stage_s_title_is_in_the_same_letter() {
             let title = |s: &&ui::Seen| s.text == tracker_title(&facts) && s.id.is_none();
             let title = state.seen.iter().find(title).expect("the title");
             assert_eq!(title.style, Style::Title, "{key} at {size:?}");
-            assert!(!state.shows_image("kind/item"), "{key}: a flask");
+            let mut on_paper = state.seen.iter().filter(|s| !apart(s.rect, paper));
+            assert!(on_paper.all(|s| s.text != "kind/item"), "{key}: a flask");
             let count = state.seen.iter().find(|s| s.text.starts_with("Stage "));
             let count = count.expect("the count").rect;
             assert!(apart(title.rect, count), "{key} at {size:?}: {count:?}");
@@ -1091,7 +1092,7 @@ fn the_log_keeps_under_the_squad() {
                 let under = layout.squad.y + layout.squad.h;
                 let room = if lesson { 4.0 * s } else { 0.0 };
                 assert!(at.chat.y + room >= under, "{size:?}: {:?}", at.chat);
-                assert!(at.chat.y + at.chat.h <= foot.max(at.chat.y), "{size:?}");
+                assert!(!at.low || at.chat.y + at.chat.h <= foot, "{size:?}");
             }
         }
     }

@@ -467,8 +467,8 @@ who it is in plain words (the blurb: sex, age and build, frankly), **what it sta
 with the item's own line under each; its body skill), and its suggested element (or that it
 has none to begin with), with the word that it can be changed until the rite. In a low frame
 the card gives up, in this order, the display face, the lines of what is held, the element's
-line (the strip under the faces says the same) and only then the skill's: "Fade" alone tells
-nobody anything. The panel:
+line (the strip under the faces says the same) with half of the gaps, and only then the
+skill's: "Fade" alone tells nobody anything, and at 1280×720 every body's says what it does. The panel:
 the five attributes by their names with **five pips and a word** each (weak, low, fair,
 good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
 five), what each is for where there is room, what the body is good and weak at
