@@ -56,11 +56,13 @@ grade = "holds"
 key = "flask_square"
 height = 0.24
 motif = "a square-shouldered dark green glass bottle with a paper label showing a white skull, a cork sealed with red wax."
+grade = "holds"
 
 [[piece]]
 key = "flask_cone"
 height = 0.24
 motif = "an alchemist's cone-shaped glass flask with a wide foot, filled with bright orange liquid with a few bubbles, a thick rim."
+grade = "holds"
 
 [[piece]]
 key = "bottle_wine"

@@ -56,11 +56,14 @@ grade = "holds"
 key = "throne"
 height = 1.9
 motif = "a king's throne: a tall back and wide arms of gold with a red velvet seat and back, two golden lion heads at the arms, a crown on top, a stone step under it."
+grade = "weak"
+note = "the velvet runs round to its back"
 
 [[piece]]
 key = "throne_dark"
 of = "throne"
 change = "a dungeon lord's: all the gold parts black iron, the velvet dark purple, skulls in the place of the lion heads"
+grade = "holds"
 
 [[piece]]
 key = "bench_wood"

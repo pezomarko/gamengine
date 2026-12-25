@@ -48,6 +48,7 @@ key = "padlock"
 height = 0.18
 motif = "a big chunky iron padlock: a square body with a brass keyhole plate and rivets, a thick closed shackle."
 back = "#3c3d42"
+grade = "holds"
 
 [[piece]]
 key = "pickaxe"
@@ -61,8 +62,6 @@ grade = "holds"
 [[piece]]
 key = "shovel"
 height = 1.0
-kind = "prop"
-grip = 0.6
 pose = "standing upright, its blade at the bottom, seen flat from the front"
 motif = "a digger's shovel: a broad rounded steel blade, a thick wooden shaft with a T-shaped handle at the top."
 
@@ -74,6 +73,7 @@ grip = 0.4
 shaft = 0.05
 pose = "standing upright, its head at the top, seen from the side, a short stout version with a very thick straight shaft only three times as long as its head"
 motif = "a farmer's hoe: a thick square steel blade, a thick straight wooden shaft."
+grade = "holds"
 
 [[piece]]
 key = "saw"

@@ -57,11 +57,14 @@ grade = "holds"
 key = "sausages"
 height = 0.14
 motif = "a coiled string of six fat reddish-brown sausages on a round wooden board."
+grade = "weak"
+note = "the rings are lumps from close by"
 
 [[piece]]
 key = "fish_plate"
 height = 0.12
 motif = "one big whole grilled fish with dark stripes on an oval clay plate with two yellow lemon halves."
+grade = "holds"
 
 [[piece]]
 key = "cheese_wheel"

@@ -35,6 +35,7 @@ grade = "holds"
 key = "sign_bread"
 height = 0.75
 motif = "a hanging baker's sign: a thick round red wooden board with a big golden round loaf of bread and one ear of wheat carved on it, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_coin"
@@ -61,11 +62,13 @@ key = "sign_elven"
 back = ""
 height = 1.8
 motif = "an elven signpost: a thick pale twisted living branch with two green leaf-shaped boards without any writing, a small golden bird on top."
+grade = "holds"
 
 [[piece]]
 key = "sign_danger"
 height = 1.4
 motif = "a warning sign: a crooked wooden post with a rough board with a big white painted skull, a real animal skull nailed on top."
+grade = "holds"
 
 [[piece]]
 key = "notice_board"

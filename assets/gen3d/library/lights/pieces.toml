@@ -64,11 +64,13 @@ grade = "holds"
 key = "brazier_stone"
 height = 1.1
 motif = "a temple fire bowl: a wide carved grey stone bowl on a thick round pillar foot, filled with a heap of glowing orange coals."
+grade = "holds"
 
 [[piece]]
 key = "brazier_blue"
 of = "brazier_stone"
 change = "the stone black, the coals glowing cold blue"
+grade = "holds"
 
 [[piece]]
 key = "candle_single"

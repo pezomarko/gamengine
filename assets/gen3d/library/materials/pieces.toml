@@ -63,6 +63,8 @@ grade = "holds"
 key = "frame_whalebone"
 height = 0.18
 motif = "three thick smooth curved ribs of ivory-white whalebone tied together with blue cord."
+grade = "weak"
+note = "the ribs and their cord run together"
 
 [[piece]]
 key = "stone_ember"

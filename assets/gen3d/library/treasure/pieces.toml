@@ -62,6 +62,7 @@ grade = "holds"
 key = "gem_amethyst"
 of = "gem_emerald"
 change = "of violet amethyst"
+grade = "holds"
 
 [[piece]]
 key = "gem_pile"

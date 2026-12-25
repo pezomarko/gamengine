@@ -59,11 +59,13 @@ grade = "holds"
 key = "staff_skull"
 height = 1.75
 motif = "a necromancer's staff: a thick dark bone shaft, at the top a horned animal skull with glowing green eyes, a torn dark cloth hanging below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_priest"
 height = 1.75
 motif = "a priest's staff: a thick white shaft with gold bands, at the top a big golden sun disc with thick rays and a round white gem in the middle."
+grade = "holds"
 
 [[piece]]
 key = "staff_moon"

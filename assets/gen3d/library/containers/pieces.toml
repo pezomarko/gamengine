@@ -66,6 +66,7 @@ grade = "holds"
 key = "crate_broken"
 height = 0.60
 motif = "a smashed wooden crate: half of its planks broken and splintered with jagged ends, one side fallen open, pale straw spilling out of it."
+grade = "holds"
 
 [[piece]]
 key = "crate_straw"

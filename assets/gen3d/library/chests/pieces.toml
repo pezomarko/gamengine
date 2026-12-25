@@ -67,11 +67,13 @@ grade = "holds"
 key = "strongbox"
 height = 0.42
 motif = "a squat square iron strongbox with a flat lid: thick dark steel plates, rows of big rivets along every edge, two heavy brass padlocks on the front, a thick ring handle on each side."
+grade = "holds"
 
 [[piece]]
 key = "strongbox_rusted"
 of = "strongbox"
 change = "rusted through: orange brown and dark brown rust all over, the padlocks green with verdigris"
+grade = "holds"
 
 [[piece]]
 key = "coffer"

@@ -62,12 +62,14 @@ note = "the pages of the lower books run together"
 key = "scroll_rolled"
 height = 0.10
 motif = "one thick rolled parchment scroll tied with a red ribbon with a red wax seal, wooden knobs at both ends, lying on its side."
+grade = "holds"
 
 [[piece]]
 key = "scroll_open"
 height = 0.30
 pose = "standing upright, seen flat from the front"
 motif = "an unrolled parchment scroll with thick rolls at the top and the foot, brown writing and one big red seal, wooden knobs."
+grade = "holds"
 
 [[piece]]
 key = "scroll_magic"

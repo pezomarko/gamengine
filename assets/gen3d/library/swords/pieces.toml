@@ -59,11 +59,12 @@ grade = "holds"
 key = "falchion"
 height = 0.95
 motif = "a heavy falchion: a very wide single-edged steel blade that grows broader towards its slanted tip, a thick S-shaped iron guard, a brown leather grip, an iron ball pommel."
+grade = "holds"
 
 [[piece]]
 key = "scimitar"
 height = 0.95
-motif = "a curved scimitar: a broad strongly curved bright steel blade widening near the tip, a golden cross guard, a white grip bent to a hook at the end with a red tassel."
+motif = "a curved scimitar: a broad strongly curved dark blue-grey steel blade widening near the tip, a golden cross guard, a white grip bent to a hook at the end with a red tassel."
 
 [[piece]]
 key = "pirate_cutlass"

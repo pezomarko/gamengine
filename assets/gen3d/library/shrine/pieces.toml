@@ -34,6 +34,7 @@ height = 2.4
 motif = "a warm pale sandstone statue of a knight in full armour standing straight with both hands on the pommel of a big sword pointing down before him, a closed cloak behind him, on a square stone foot."
 seed = 2
 back = "#cbb27e"
+grade = "holds"
 
 [[piece]]
 key = "statue_elf"
@@ -63,6 +64,7 @@ grade = "holds"
 key = "statue_gargoyle"
 height = 1.3
 motif = "a dark grey stone gargoyle crouching on a square block: folded thick wings, horns, a wide mouth."
+grade = "holds"
 
 [[piece]]
 key = "statue_dragon"

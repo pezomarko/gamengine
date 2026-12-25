@@ -55,16 +55,19 @@ key = "great_hammer_stone"
 height = 1.55
 grip = 0.3
 motif = "a troll's hammer: a huge rough grey boulder with moss sitting on the end of one very thick straight tree trunk for a handle, thick ropes wound round where they meet."
+grade = "holds"
 
 [[piece]]
 key = "mace_iron"
 height = 0.80
 motif = "a flanged mace: a grey iron head of six thick wedge flanges with a small point on top, a thick dark haft with an iron ring and a leather-wrapped grip."
+grade = "holds"
 
 [[piece]]
 key = "mace_gold"
 of = "mace_iron"
 change = "a priest's: the head, ring and cap of bright gold, the haft white with a blue leather grip"
+grade = "holds"
 
 [[piece]]
 key = "mace_spiked"

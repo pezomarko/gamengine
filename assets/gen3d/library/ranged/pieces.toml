@@ -47,11 +47,15 @@ grip = 0.3
 pose = "standing upright on the end of its stock, the bow at the top, seen from the front and a little from the left"
 seed = 2
 motif = "a chunky toy-like crossbow: a very thick heavy brown oak stock, across its front end a dark steel bow whose two arms are as thick as the stock, no string."
+grade = "failed"
+note = "three pictures: the shape model does not know the thing"
 
 [[piece]]
 key = "crossbow_steel"
 of = "crossbow_oak"
 change = "a master's: the stock of black wood inlaid with silver, the bow of bright polished steel, fittings of brass"
+grade = "failed"
+note = "its base is no crossbow"
 
 [[piece]]
 key = "musket_flint"
@@ -67,6 +71,7 @@ height = 0.95
 grip = 0.35
 pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
 motif = "a blunderbuss: one straight line from bottom to top, a chunky dark wooden stock with a broad butt below, above it in the same line a thick straight brass barrel whose muzzle at the very top flares out like a trumpet, a big steel flintlock hammer at its side."
+grade = "holds"
 
 [[piece]]
 key = "pistol_flint"
@@ -74,11 +79,13 @@ height = 0.42
 grip = 0.25
 pose = "standing upright, its muzzle at the top, seen flat from the side"
 motif = "a flintlock pistol: a thick short steel barrel, a chunky curved reddish-brown wooden grip with a round brass cap, a big brass flintlock hammer and trigger guard."
+grade = "holds"
 
 [[piece]]
 key = "pistol_gold"
 of = "pistol_flint"
 change = "a captain's: the barrel and lock of gold with engraved lines, the grip of white bone"
+grade = "holds"
 
 [[piece]]
 key = "quiver"

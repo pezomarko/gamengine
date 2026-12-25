@@ -61,16 +61,21 @@ grade = "holds"
 key = "shield_tower_wood"
 of = "shield_tower"
 change = "of thick brown oak planks with a cross and rim of black iron"
+grade = "holds"
 
 [[piece]]
 key = "shield_buckler"
 height = 0.45
 motif = "a small round steel buckler: a domed bright steel disc with a raised ring and a pointed boss in the middle, a thick brass rim."
+grade = "weak"
+note = "as thick as a drum"
 
 [[piece]]
 key = "shield_buckler_bronze"
 of = "shield_buckler"
 change = "of warm golden brown bronze with a green patina, the rim dark iron"
+grade = "weak"
+note = "as thick as a drum"
 
 [[piece]]
 key = "shield_elven"

@@ -66,6 +66,7 @@ grade = "holds"
 key = "knife_hunter"
 height = 0.38
 motif = "a hunter's knife: a broad single-edged steel blade with a clipped point, a chunky deer antler handle with a brass collar."
+grade = "holds"
 
 [[piece]]
 key = "knife_kitchen"
