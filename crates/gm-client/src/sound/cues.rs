@@ -559,6 +559,12 @@ impl Scene {
         }
     }
 
+    /// Review RA3's measurement: the cues asked for so far this frame (before `take`).
+    #[cfg(test)]
+    pub fn asked_this_frame(&self) -> usize {
+        self.heard.len()
+    }
+
     /// The voices to stop this frame, with their patches (for the trace): those a beat of
     /// their own stopped, of the voices started.
     pub fn stops(&mut self) -> Vec<(u32, Cue)> {

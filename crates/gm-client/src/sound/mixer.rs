@@ -676,6 +676,143 @@ mod tests {
         assert_eq!(playing, 0, "both ran out");
     }
 
+    /// Review RA3 (the stop of a voice, what the brief asks of it): a voice stopped twice
+    /// fades once; a stop for a voice already stolen, or one that ran out, touches no other
+    /// voice; a stop in the block of its start fades the voice from its first sample; a voice
+    /// stolen while it fades is no click; and the renderer allocates nothing with stops in
+    /// its queue. All of it holds on a35e4b3c: this test passes.
+    #[test]
+    fn ra3_a_stop_twice_of_a_stolen_voice_and_in_the_block_of_its_start() {
+        let rate = 44_100;
+        let cue = |c: Cue, id: u32, gain: f32| Command::Cue {
+            cue: c,
+            left: gain,
+            right: gain,
+            pitch: 1.0,
+            id,
+        };
+        let block = 441; // 10 ms
+        let render = |cmds: &[(usize, Command)], blocks: usize| {
+            let (mut m, q) = mixer(rate);
+            let mut all = Vec::new();
+            let mut out = vec![0.0_f32; 2 * block];
+            for b in 0..blocks {
+                for (at, c) in cmds {
+                    if *at == b {
+                        q.send(*c);
+                    }
+                }
+                assert_no_alloc::assert_no_alloc(|| m.render(&q, &mut out));
+                all.extend_from_slice(&out);
+            }
+            (all, m.playing())
+        };
+        // Twice: the second stop, mid-fade, does not start the fade again or end it sooner.
+        let once = render(
+            &[(0, cue(Cue::Death, 7, 0.4)), (5, Command::Stop { id: 7 })],
+            20,
+        );
+        let twice = render(
+            &[
+                (0, cue(Cue::Death, 7, 0.4)),
+                (5, Command::Stop { id: 7 }),
+                (5, Command::Stop { id: 7 }),
+                (6, Command::Stop { id: 7 }),
+            ],
+            20,
+        );
+        assert_eq!(once, twice, "a second stop changes nothing");
+        assert_eq!(once.1, 0, "stopped and over");
+        // In the block of its start: it fades from its first sample and is over in 8 ms.
+        let at_once = render(
+            &[(0, cue(Cue::Death, 7, 0.4)), (0, Command::Stop { id: 7 })],
+            3,
+        );
+        let fade = (STOP_SECS * rate as f32).ceil() as usize;
+        assert_eq!(at_once.1, 0);
+        assert!(at_once.0[2 * (fade + 1)..].iter().all(|v| *v == 0.0));
+        let unstopped = render(&[(0, cue(Cue::Death, 7, 0.4))], 3);
+        assert!(
+            at_once
+                .0
+                .iter()
+                .zip(&unstopped.0)
+                .all(|(a, b)| a.abs() <= b.abs() + 1e-7),
+            "never louder than the voice left to play"
+        );
+        // Stolen: thirty-two long voices named 1 to 32, the first the quietest; a thirty-third
+        // takes its slot; a stop for the stolen voice's name then touches nobody.
+        let mut full: Vec<(usize, Command)> = (0..VOICES)
+            .map(|i| (0, cue(Cue::Death, i as u32 + 1, 0.02 + i as f32 * 0.001)))
+            .collect();
+        full.push((2, cue(Cue::Death, 33, 0.5)));
+        let stolen = render(&full, 12);
+        let mut and_stopped = full.clone();
+        and_stopped.push((4, Command::Stop { id: 1 }));
+        assert_eq!(
+            render(&and_stopped, 12),
+            stolen,
+            "a stop for a voice already stolen"
+        );
+        // Run out: the blip (50 ms) is over; its name's stop, 100 ms on, touches nobody.
+        let ended = render(
+            &[(0, cue(Cue::Blip, 9, 0.5)), (0, cue(Cue::Death, 10, 0.3))],
+            20,
+        );
+        let late = render(
+            &[
+                (0, cue(Cue::Blip, 9, 0.5)),
+                (0, cue(Cue::Death, 10, 0.3)),
+                (10, Command::Stop { id: 9 }),
+            ],
+            20,
+        );
+        assert_eq!(ended, late, "a stop for a voice that ran out");
+        // Stolen while it fades: the newcomer carries the faded output on. Two mixers hear
+        // the same thirty-two voices and the same stop of the first; one then gets a
+        // thirty-third cue, which takes the fading voice. Its first sample after is what the
+        // other mixer plays there (the newcomer begins at nothing, and carries what the
+        // fading voice was putting out), not a step of the faded voice's level.
+        let both = |steal: bool, after: usize| {
+            let (mut m, q) = mixer(rate);
+            for i in 0..VOICES {
+                q.send(cue(Cue::Chime, i as u32 + 1, 0.02 + i as f32 * 0.001));
+            }
+            let mut out = vec![0.0_f32; 2 * 600];
+            m.render(&q, &mut out);
+            q.send(Command::Stop { id: 1 });
+            let mut some = vec![0.0_f32; 2 * after];
+            m.render(&q, &mut some);
+            let fading = m.voices[0];
+            let level = sample_of(&m.patches[Cue::Chime as usize], fading.cursor).unwrap()
+                * fading.left
+                * fading.fade;
+            if steal {
+                q.send(cue(Cue::Blip, 40, 0.9));
+            }
+            let mut next = vec![0.0_f32; 2 * 441];
+            m.render(&q, &mut next);
+            (next[0], level, fading.fade, m.voices[0].cue)
+        };
+        let mut mid_wave = 0;
+        for after in (60..200).step_by(4) {
+            let (with, level, fade, taken) = both(true, after);
+            let (without, ..) = both(false, after);
+            assert_eq!(taken, Some(Cue::Blip), "the fading voice was taken");
+            assert!(fade > 0.4 && fade < 0.9, "mid-fade: {fade}");
+            if level.abs() < 0.002 {
+                continue;
+            }
+            mid_wave += 1;
+            assert!(
+                (with - without).abs() < level.abs() / 4.0,
+                "the take-over of a fading voice stepped {}; the voice was at {level}",
+                (with - without).abs()
+            );
+        }
+        assert!(mid_wave >= 5, "the test must steal mid-wave: {mid_wave}");
+    }
+
     #[test]
     fn the_renderer_allocates_nothing_and_its_block_is_cheap() {
         let (mut m, q) = mixer(44_100);

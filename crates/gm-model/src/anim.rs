@@ -814,6 +814,48 @@ mod tests {
         anim::COMMAND,
     ];
 
+    /// Review RA3: FEEL.md 9 (AP6a, part 0) says of the fade out of a wind-up that it
+    /// eases out and "every other fade eases in and out as before". `Animator::struck` is set
+    /// where the stance changes and is not cleared where only the posture does
+    /// (`advance_motion`'s `else if crouched != self.crouched`): a crouch taken, or left,
+    /// while the body is still in the swing or the recovery it struck into is faded by
+    /// `ease_out` too. Two bodies in the same recovery for the same time, one from its
+    /// wind-up and one from standing, crouch on the same frame: the same fade, by the rule.
+    #[test]
+    #[ignore = "RA3 S6: until its cure"]
+    fn ra3_a_crouch_after_a_strike_fades_as_any_crouch() {
+        let frame = 1.0 / 144.0;
+        let run = |from: u8| {
+            let mut a = Animator::new(anim::IDLE);
+            let step = |a: &mut Animator, state: u8, crouched: bool| {
+                a.advance_posture(state, crouched, frame, Vec3::ZERO, 0.0, 29.0, 0.0)
+            };
+            for _ in 0..60 {
+                step(&mut a, from, false);
+            }
+            // In the recovery until its own fade is over (0.16 s), then down.
+            for _ in 0..40 {
+                step(&mut a, anim::RECOVER, false);
+            }
+            let standing = step(&mut a, anim::RECOVER, false);
+            let first = step(&mut a, anim::RECOVER, true);
+            (standing, first)
+        };
+        let (struck_before, struck) = run(anim::WINDUP);
+        let (plain_before, plain) = run(anim::IDLE);
+        assert_eq!(
+            struck_before.offset, plain_before.offset,
+            "the same pose before the crouch"
+        );
+        let down = |before: &Pose, now: &Pose| before.offset.z - now.offset.z;
+        let (a, b) = (down(&struck_before, &struck), down(&plain_before, &plain));
+        assert!(
+            (a - b).abs() < 1e-4,
+            "the first frame of a crouch (144 frames a second) brings the body down {a:.3} \
+             units after a strike and {b:.3} units otherwise"
+        );
+    }
+
     fn at(state: u8, t: f32, cycle: f32) -> Pose {
         pose(&AnimInput {
             state,
