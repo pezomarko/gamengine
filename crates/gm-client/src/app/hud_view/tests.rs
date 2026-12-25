@@ -1,6 +1,7 @@
 use super::*;
 use crate::ui::tests::{Recorder, SIZES, assert_contrast};
 use gm_core::matrix::Element;
+use gm_words::{W, say};
 
 fn cell(
     key: &'static str,
@@ -130,6 +131,7 @@ fn fight() -> HudFacts {
         goal: None,
         gun: None,
         commanding: false,
+        waits: None,
     }
 }
 
@@ -411,6 +413,73 @@ fn the_numbers_say_weak_and_the_combo_counts() {
     let (canvas, _, _) = draw_with((1920.0, 1080.0), &fight(), false, &resisted, (0, 9.0));
     assert!(canvas.texts.iter().any(|t| t.2 == "Resisted"));
     assert!(!canvas.texts.iter().any(|t| t.2.ends_with("hits")));
+}
+
+/// MODES.md 5.5: the Classic style aims with the pointer, so nothing stands in the middle of
+/// its frame; the other two have their dot, and the combo is counted in all three.
+#[test]
+fn the_dot_in_the_middle_is_not_the_classic_style_s() {
+    use gm_core::vocab::Mode;
+    let size = (1920.0, 1080.0);
+    let mut facts = fight();
+    for (style, dots) in [(Mode::Rpg, 0), (Mode::Action, 2), (Mode::Fps, 2)] {
+        facts.style = style;
+        let (canvas, _, _) = draw_with(size, &facts, false, &[], (3, 0.5));
+        let middle = |r: &Rect| r.w <= 4.0 && r.h <= 4.0 && r.contains((960.0, 540.0));
+        let drawn = canvas.rects.iter().filter(|(r, _)| middle(r)).count();
+        assert_eq!(drawn, dots, "{style:?}");
+        assert!(canvas.texts.iter().any(|t| t.2 == "3 hits"), "{style:?}");
+    }
+}
+
+/// MODES.md 5.3 (PLAY-B, B-42): a cast that waits for its click says over the bar what to
+/// click, at every size, and hangs its picture at the pointer, which a dark room hides; under
+/// a finger there is the line alone. The lesson's lane is where it was.
+#[test]
+fn a_cast_that_waits_says_what_to_click() {
+    for size in SIZES {
+        for fingers in [false, true] {
+            let mut facts = fight();
+            let (bare, _, before) = draw(size, &facts, fingers);
+            let pointer = (size.0 * 0.5, size.1 * 0.4);
+            facts.waits = Some(WaitFacts {
+                icon: None,
+                kind: "second",
+                line: say(W::UiHudCastHeal, &[("ability", "Mend".into())]),
+                pointer: (!fingers).then_some(pointer),
+            });
+            let (canvas, state, layout) = draw(size, &facts, fingers);
+            whole(&format!("{size:?}, fingers {fingers}"), &canvas, &state);
+            let line = state.find_id("hud.cast").expect("the line");
+            assert_eq!(line.text, "Mend: click whom to heal");
+            assert!(line.rect.y + line.rect.h <= layout.cells[0].y);
+            assert_eq!(layout.teaching, before.teaching, "the lesson stays");
+            assert_eq!(layout.feet(), before.feet(), "the camera stays");
+            let near = |r: &Rect| (r.x - pointer.0).abs() < 60.0 && (r.y - pointer.1).abs() < 60.0;
+            let plates = |c: &Recorder| c.rects.iter().filter(|(r, _)| near(r)).count();
+            let more = plates(&canvas) > plates(&bare);
+            assert_eq!(more, !fingers, "{size:?}: at the pointer");
+        }
+    }
+}
+
+/// MODES.md 14.5 (PLAY-C, C-19): the line the Classic style's camera has the feet on is over
+/// the bar, the statuses and the lesson's strip at every size and under fingers, and in the
+/// lower half of the frame.
+#[test]
+fn the_own_body_stands_over_the_bar_at_every_size() {
+    for size in SIZES {
+        for fingers in [false, true] {
+            let (_, _, layout) = draw(size, &fight(), fingers);
+            let feet = (layout.feet() + 1.0) * 0.5 * size.1;
+            let lesson = layout.teaching.1 - 25.0 * layout.scale;
+            assert!(
+                feet < lesson,
+                "{size:?}, fingers {fingers}: {feet} {lesson}"
+            );
+            assert!(feet > size.1 * 0.45, "{size:?}, fingers {fingers}: {feet}");
+        }
+    }
 }
 
 /// LOOK.md 3.2: a cell says the ability's name, never its key; a locked one says where it

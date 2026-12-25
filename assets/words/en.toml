@@ -2854,6 +2854,7 @@ text_auto = "Fits the window"
 invert = "Invert mouse up and down"
 invert_look = "Invert look up and down"   # the same, under a finger
 jolt = "Camera jolt on heavy blows"      # FEEL.md 3.6: a small jolt of the view's angles, on by default
+keep_striking = "Classic: keep striking the picked enemy"   # MODES.md 5.7: shown to who plays Classic, off by default
 fullscreen = "Fullscreen"
 back = "Back"
 size_small = "Small"
@@ -2997,6 +2998,18 @@ reloading = "Reloading"
 ammo = "{n} / {max}"
 no_ammo = "No shot left"
 command = "Command: pick a companion, then a place or a target"   # hud_view.rs:683 "command stance"
+strike = "Click again to attack"           # over an enemy picked in the Classic style and not struck yet (MODES.md 5.5)
+strike_touch = "Tap again to attack"
+# A key of the Classic style with nobody picked: the cast waits for a click (MODES.md 5.3), and
+# says over the bar what to click, until the click or Escape.
+cast_heal = "{ability}: click whom to heal"
+cast_heal_touch = "{ability}: tap whom to heal"
+cast_enemy = "{ability}: click an enemy"
+cast_enemy_touch = "{ability}: tap an enemy"
+cast_whom = "{ability}: click whom to use it on"
+cast_whom_touch = "{ability}: tap whom to use it on"
+cast_place = "{ability}: click where to use it"
+cast_place_touch = "{ability}: tap where to use it"
 touch_menu = "Menu"
 touch_jump = "Jump"
 touch_sit = "Sit"
@@ -3301,6 +3314,22 @@ text = "You are using one already."
 text = "You are staggered. Use it when you stand firm again."
 [said.cast_no_path]
 text = "No path leads close enough for {ability}. Walk closer yourself."   # an action of the Classic style let go: its target is out of reach and the walk to it is blocked (rpg.rs, MODES.md 5.3)
+# What the Classic style says of an action that was let go or that waits (rpg/fight.rs,
+# MODES.md 5.3; the fight_ rows of a fight that goes on by itself, 5.7).
+[said.cast_no_stamina]
+text = "Not enough stamina for {ability}. Let it fill again."
+[said.cast_no_mana]
+text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
+[said.fight_no_stamina]
+text = "You are out of stamina. You strike on as soon as it is back."
+[said.fight_no_mana]
+text = "You are out of mana. {k.sit} to sit down: it fills only then."
+[said.fight_got_away]
+text = "{name} got away from you."
+[said.fight_no_foe]
+text = "{name} is no enemy of yours."
+[said.fight_in_the_way]
+text = "Something is in the way."
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.stack_full]
