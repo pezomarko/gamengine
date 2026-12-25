@@ -23,7 +23,7 @@ mod layout;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces};
+pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces, walk};
 pub(crate) use layout::HudLayout;
 
 /// How long a banner stays, one that only names a place, and one that tells of a new

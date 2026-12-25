@@ -63,6 +63,8 @@ pub enum MenuAction {
     Changed,
     /// A page's fullscreen, on or off (WEB.md 3.7): the browser is asked by the page.
     PageFullscreen,
+    /// Out of the offline walk, to the page's form or the screen it was begun from.
+    PageTitle,
 }
 
 /// What the menu may offer: a client that joined a zone directly has no hub to travel
@@ -76,6 +78,8 @@ pub struct Offers {
     pub gm: bool,
     pub travel: bool,
     pub leave: bool,
+    /// In a person's offline walk: back to the first page (`Walk`).
+    pub title: bool,
     pub fullscreen: bool,
     /// In a browser: whether the page is fullscreen now, so that the menu offers the
     /// other (WEB.md 3.7). `None` natively, where fullscreen is a setting.
