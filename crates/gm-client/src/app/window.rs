@@ -67,13 +67,24 @@ impl App {
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &mut self.land {
-            renderer.set_land(&gpu, view_format, land, self.opts.land_cell);
+            renderer.set_land(
+                &gpu,
+                view_format,
+                land,
+                &self.world.palette,
+                self.opts.land_cell,
+            );
         }
         crate::marks::mark("renderer");
         if !self.opts.no_scenery {
             renderer
                 .scenery
                 .set_map(&gpu, &self.bsp, self.content.base());
+            // A piece's props stand in its own baked light (WORLD.md 8).
+            #[cfg(not(target_arch = "wasm32"))]
+            for piece in self.land.iter().flat_map(|land| land.world.pieces()) {
+                renderer.scenery.light_from(piece);
+            }
         }
         crate::marks::mark("scenery");
         // The bundle's atlas is the HUD's texture from here on (LOOK.md 2.2).

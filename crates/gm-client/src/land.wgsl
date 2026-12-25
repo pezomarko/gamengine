@@ -136,6 +136,79 @@ fn fs_land(in: LandOut) -> @location(0) vec4<f32> {
     return vec4<f32>(mix(in.albedo * in.light, land.fog_color.rgb, in.fog), 1.0);
 }
 
+// A tree (land/trees.rs): a scenery model of the pack drawn in instances, one draw a
+// model or a model's crown. The model's block says how large it is as stored.
+struct Growth {
+    // xyz: the model's size along each axis, as stored (-1 to 1).
+    scale: vec4<f32>,
+};
+
+@group(1) @binding(0) var tree_atlas: texture_2d<f32>;
+@group(1) @binding(1) var tree_sampler: sampler;
+@group(1) @binding(2) var<uniform> growth: Growth;
+
+struct TreeIn {
+    // The model's vertex as the .gmm has it (the bones are not read).
+    @location(0) pos: vec4<f32>,
+    @location(1) normal: vec4<f32>,
+    @location(2) uv: vec2<f32>,
+    // The instance (trees.rs `Instance`): xyz its foot in the land's frame, w its scale;
+    // the cosine and the sine of its yaw.
+    @location(3) at: vec4<f32>,
+    @location(4) turn: vec2<f32>,
+};
+
+struct TreeOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    // The light on the side the normal is on, and on the other: a leaf is one layer seen
+    // from both sides (scenery.wgsl).
+    @location(1) front: vec3<f32>,
+    @location(2) back: vec3<f32>,
+    @location(3) fog: f32,
+};
+
+@vertex
+fn vs_tree(in: TreeIn) -> TreeOut {
+    let foot = vec3<f32>(in.at.xy - land.anchor.xy, in.at.z);
+    let p = in.pos.xyz * growth.scale.xyz * in.at.w;
+    let rel = foot + vec3<f32>(
+        in.turn.x * p.x - in.turn.y * p.y,
+        in.turn.y * p.x + in.turn.x * p.y,
+        p.z,
+    );
+    let n = normalize(vec3<f32>(
+        in.turn.x * in.normal.x - in.turn.y * in.normal.y,
+        in.turn.y * in.normal.x + in.turn.x * in.normal.y,
+        in.normal.z,
+    ));
+    var out: TreeOut;
+    out.clip = land.view_proj * vec4<f32>(rel, 1.0);
+    out.uv = in.uv;
+    out.front = land_light(n);
+    out.back = land_light(-n);
+    out.fog = land_fog(rel);
+    return out;
+}
+
+// An opaque model (a crown, a placeholder): no pixel is thrown away, so the depth test
+// spares the hidden ones their shading.
+@fragment
+fn fs_tree(in: TreeOut, @builtin(front_facing) facing: bool) -> @location(0) vec4<f32> {
+    let albedo = textureSample(tree_atlas, tree_sampler, in.uv);
+    let light = select(in.back, in.front, facing);
+    return vec4<f32>(mix(albedo.rgb * light, land.fog_color.rgb, in.fog), 1.0);
+}
+
+// A model whose atlas is cut out (leaf cards): clear where the atlas is.
+@fragment
+fn fs_tree_cut(in: TreeOut, @builtin(front_facing) facing: bool) -> @location(0) vec4<f32> {
+    let albedo = textureSample(tree_atlas, tree_sampler, in.uv);
+    if (albedo.a < 0.5) { discard; }
+    let light = select(in.back, in.front, facing);
+    return vec4<f32>(mix(albedo.rgb * light, land.fog_color.rgb, in.fog), 1.0);
+}
+
 // The sky: one triangle over the whole frame at the far depth, drawn where nothing else
 // was. At the horizon and below it is the fog's colour, as the land's far edge is, and
 // it becomes the sky's own over the first degrees above.

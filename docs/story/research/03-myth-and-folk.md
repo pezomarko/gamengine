@@ -5,7 +5,7 @@
 > 2. (b) A bestiary of about forty South Slavic beings, each with region, date layer, looks, behaviour, wards and a story.
 > 3. (c) Named legends and their places. (d) The older layers: Roman, Illyrian, Histrian and Liburnian ruins, gods and kings.
 > 4. Key warnings: almost nothing of Croatian paganism is attested in our period. **The oath "by Perun and Volos" is Rus' (East Slavic, 10th c.), not Croatian.** Nearly all the bestiary is 19th-20th-century collection.
-> 5. How sure: the sources are named per item. A few beings in the brief (*mrak*, *vedi*, *mogut*) I could not confirm and have marked so.
+> 5. How sure: the sources are named per item. A few beings in the brief (*mrak*, *vedi*, *mogut*) I could not confirm and have marked so. (2026-12-25: the *mogut* is now confirmed, from Turopolje; see b.23.)
 
 **Date layers used in this file.**
 - **[P]** attested in our period, 600-1100 (or by a writer of the period).
@@ -268,7 +268,7 @@ Format: **Name** (ASCII; variants), **Where**, **Layer**, **Looks**, **Does**, *
 - **Archetype:** **the astral warrior**.
 
 ### b.23 Mogut, vedi, mrak (uncertain)
-- **Mogut:** reported for central Dalmatia (Poljica, the Zagora) as a man of **innate power**, able to fight witches and do both good and harm. **I could not confirm a published source this round.** Treat as unverified.
+- **Mogut:** (Corrected 2026-12-25.) A belief of **Turopolje**, south of Zagreb, not of central Dalmatia as I had it. It was published by **Drago Chloupek (1953)**: moguts fly, fight other moguts in the clouds, and turn into pigs in the forest. L. Šešo's fieldwork of 2021 ("In Search of a Mogut", *Narodna umjetnost* 59/1, 2022, pp. 71-85) found the belief worn down to encounters with large black-clad creatures in liminal places, with new figures beside them (*mračnjak*, the "dark one"; *železni*, the "iron one") [19, 20].
 - **Vedi:** I could not confirm *vedi* as a Croatian folk being. It may be a confusion with *vjedogonja* or *vidovnjak* ("seer"). **Do not use without a source.**
 - **Mrak:** *mrak* means "darkness". I found no reliable entry for a being of that name. It may be confused with *mora*. **Do not use without a source.**
 

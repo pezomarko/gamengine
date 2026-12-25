@@ -1657,7 +1657,8 @@ impl Director {
 
     /// Put every creature of an encounter back on its post, whole. One whose post somebody
     /// stands on is put beside it and walks there when it can: two bodies a hair's breadth
-    /// in each other hold each other for good (`gm_core::collide::sweep_bodies`).
+    /// in each other held each other for good until 2026-12-24
+    /// (`gm_core::collide::sweep_bodies`), and nobody is raised inside somebody.
     fn restore(&mut self, zone: &mut Zone, world: &dyn CollisionWorld, enc: usize) {
         let creatures = self.encounters[enc].creatures.clone();
         let own: Vec<EntityId> = creatures.iter().map(|&c| self.creatures[c].id).collect();

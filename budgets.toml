@@ -38,7 +38,10 @@ max_lightmap_bytes = 16777216
 # fit in what was left: native 10,390,792 of 10,485,760, WebGL2 3,464,316 of 3,538,944,
 # JavaScript 185,123 of 196,608. Streamed art has a budget of its own, [art]. Every client pull
 # request reports what it adds to the native client and to both browser builds (PLAN.md 2.6).
-max_binary_bytes = 12582912     # 12 MiB absolute, from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,149,376 with the land drawn (2026-12-24, on main f527c832; WORLD.md 8: 274,416 of it), 433,536 left
+# Raised a second time on 2026-12-25 by Josip's architect under his delegation, for the open
+# world and the abilities' standard (his order of 2026-12-24; PLAN.md 2.6 has the measurements
+# and what was rejected): native 12 to 14 MiB, WebGL2 4 to 5 MiB and 1.25 to 1.5 MiB packed.
+max_binary_bytes = 14680064     # 14 MiB absolute, from 12 MiB on 2026-12-25; 12 MiB from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,204,192 with the land drawn and its piece, water and trees (2026-12-25, on main 4d3b4298; WORLD.md 8: 78,880 of it the piece, the water and the trees, over 12,125,312 with the land's ground and solids alone), and 186,696 more on two open pull requests (the music's player, the effects' recipes)
 max_regression_bytes = 1048576  # 1 MiB over ci/baselines/gm-client-size fails (moving the baseline: docs/BUILDING.md)
 max_rss_bytes = 209715200       # 200 MiB (Phase 1 acceptance); product ceiling is 500 MiB
 min_fps = 60                    # on the reference iGPU; only checked on a self-hosted runner
@@ -87,8 +90,8 @@ round_trip_ms = 2000
 # static host serves), gzip -9 where brotli is not installed.
 max_webgpu_wasm_bytes = 3145728         # 3 MiB, raised from 2 MiB on 2026-12-24 by the director for the start phase's screens (WEB.md 9; measured 1,789,960 with the notices and the HUD, and five screen packages still to come); raised from 1 MiB by the director on 2026-10-03 (WEB.md 9); measured 1,249,355 with the fingers (2026-10-08), 1,009,465 after Phase 13 (977,242 in Phase 12, 1,005,086 in Phase 11, 967,052 in Phase 10); measured 1,436,426 after the browser diet (2026-12-23, WEB.md 9)
 max_webgpu_packed_bytes = 1048576       # 1 MiB, raised from 768 KiB with it on 2026-12-24; raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
-max_webgl_wasm_bytes = 4194304          # 4 MiB, raised from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
-max_webgl_packed_bytes = 1310720        # 1.25 MiB, raised with it (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
+max_webgl_wasm_bytes = 5242880          # 5 MiB, raised from 4 MiB on 2026-12-25 (PLAN.md 2.6: measured 4,050,148 on main 9f4b85e5; the music's player +51,644, the effects' recipes +65,891, the land in a trial build +118,981); 4 MiB from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
+max_webgl_packed_bytes = 1572864        # 1.5 MiB, raised from 1.25 MiB with it on 2026-12-25 (measured 1,256,588 on main 9f4b85e5; the music's player +18,153, the effects' recipes +20,821, the land in a trial build about +36,000); 1.25 MiB raised with the wasm's on 2026-12-23 (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
 max_js_bytes = 262144                   # 256 KiB, raised from 192 KiB with them (measured 185,123, webgl); wasm-bindgen glue + loader + page, per build; measured 184,786 (webgl) with the phone's keyboard (2026-10-08), 170,358 before it
 max_wasm_memory_bytes = 67108864        # linear memory in the 8v8 arena; measured 3.3 MiB
 min_snapshots_per_s = 55                # of the zone's 64, as the browser client counts them
@@ -217,7 +220,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet)
+maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate", "smithy", "cloister", "church"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet; so are the valley's pieces, WORLD.md 2.2, until the switch-over: smithy 41,884 bytes, cloister 436,916 bytes, church 562,896 bytes)
 # The world's textures.
 max_textures = 64                     # names in the pack; from 48 on 2026-12-24 by the architect (CONTENT.md 15.6): 34, 47 with the land's thirteen. The index's format holds as many (gm_model::worldpack::MAX_TILES, a test ties the two).
 max_zone_textures = 32                # one map's array; the pack's build
@@ -251,7 +254,10 @@ max_software_frame_ms_720p = 40       # the software GPU, no bodies; on land to 
 max_first_blow_s = 60       # from the arrival to the first blow (START.md 2, goal 3)
 max_yard_s = 300            # from the arrival to the Yard's pass: the first unlock (goal 3)
 town_limit_s = 300          # the most a try may take in the town
-dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try takes 216-308 s
-                            # (median) and 88-100 of 100 are done by then; one that is not has
-                            # wiped, and a fresh dungeon serves it better than more time
-dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 9 of 100
+dungeon_limit_s = 900       # and in the dungeon: one that loses no try is done in 216-308 s (median, by
+                            # body), a try lost at the Warden costs a minute and a half and more
+dungeon_tries = 2           # visits a body may make (what it passed stays passed)
+bystander_limit_s = 240     # who does nothing waits this long at most for its squad to win the Gate
+max_goes = 2                # verdicts and visits a stage may take: one that takes more fails, with its number
+                            # (offline, 400 seeds a body, no orders: one visit is not enough for 8
+                            # Soldiers, 4 Huntresses and no Elder)

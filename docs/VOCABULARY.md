@@ -82,6 +82,11 @@ Resolution: on each `active` tick the server rewinds nearby capsules to the atta
 A hull trace from the attacker's eyes to the target's capsule centre must be clear (no hitting
 through walls). If the target is guarding toward the attacker, section 5.6 applies first.
 
+`hit_stop` (since 2026-12-24, FEEL.md 3.6): ticks a landing blow holds the poses of its striker
+and of the body struck **in the picture alone**, in whole ticks of the zone's rate (rounded up,
+as every time of a row). Nothing in the simulation, the prediction or the wire reads it: it is
+not one of the frozen combat numbers (START.md 1), and a row's `hit_stop_ms` changes no fight.
+
 ### 5.2 Projectile
 
 Everything ranged: bolts, arrows, thrown axes, fireballs. **No hitscan, no homing** (PLAN.md 4.2).

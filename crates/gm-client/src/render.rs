@@ -694,6 +694,19 @@ struct WorldGpu {
     faces_drawn: usize,
 }
 
+/// A piece of a land on the GPU (WORLD.md 2.2 and 8): a small map drawn as a map is, by
+/// the map's own pipeline, in its own coordinates, under its own baked light, with a
+/// block of its own that places it on the land.
+#[cfg(not(target_arch = "wasm32"))]
+struct PieceGpu {
+    world: WorldGpu,
+    globals_buf: wgpu::Buffer,
+    globals_bg: wgpu::BindGroup,
+    place: crate::land::PiecePlace,
+    /// Whether this frame draws it.
+    seen: bool,
+}
+
 pub struct Renderer {
     pipeline: wgpu::RenderPipeline,
     entity_pipeline: wgpu::RenderPipeline,
@@ -747,6 +760,9 @@ pub struct Renderer {
     /// world is one.
     #[cfg(not(target_arch = "wasm32"))]
     pub land: Option<crate::land::Drawn>,
+    /// The land's pieces, each a map of its own at its offset.
+    #[cfg(not(target_arch = "wasm32"))]
+    pieces: Vec<PieceGpu>,
 }
 
 fn make_depth(device: &wgpu::Device, size: (u32, u32)) -> wgpu::TextureView {
@@ -1609,6 +1625,8 @@ impl Renderer {
             draw_calls: 0,
             #[cfg(not(target_arch = "wasm32"))]
             land: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pieces: Vec::new(),
         }
     }
 
@@ -1654,6 +1672,7 @@ impl Renderer {
         gpu: &Gpu,
         color_format: wgpu::TextureFormat,
         land: &mut crate::land::Land,
+        palette: &crate::world::Palette,
         cell_pixels: Option<f32>,
     ) {
         let Some(mesh) = land.mesh.take() else { return };
@@ -1663,6 +1682,68 @@ impl Renderer {
             drawn.cell_pixels = pixels.max(0.5);
         }
         self.land = Some(drawn);
+        // The pieces: each its map's mesh and lightmap, and a block that says where it
+        // stands (the map's pipeline reads the block every pass shares).
+        let globals_layout = self.pipeline.get_bind_group_layout(0);
+        self.pieces = land
+            .piece_meshes(palette)
+            .into_iter()
+            .map(|(place, mesh)| {
+                let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("piece globals"),
+                    size: std::mem::size_of::<Globals>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("piece globals"),
+                    layout: &globals_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: globals_buf.as_entire_binding(),
+                    }],
+                });
+                PieceGpu {
+                    world: world_gpu(
+                        gpu,
+                        &self.textures_layout,
+                        &self.diffuse_sampler,
+                        &self.lightmap_sampler,
+                        &mesh,
+                    ),
+                    globals_buf,
+                    globals_bg,
+                    place,
+                    seen: false,
+                }
+            })
+            .collect();
+    }
+
+    /// What this frame draws of the land's pieces: each whose bounds are in view, with
+    /// its block (the view of its own coordinates, the land's fog at its distance).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_pieces(&mut self, gpu: &Gpu, view_proj: Mat4) {
+        let Some(land) = &mut self.land else { return };
+        for piece in &mut self.pieces {
+            piece.seen = false;
+            let Some((own, density)) = land.piece_view(view_proj, &piece.place, &self.air) else {
+                continue;
+            };
+            piece.seen = piece.world.index_count > 0;
+            let air = Air {
+                fog_density: density,
+                ..self.air
+            };
+            let globals = Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            gpu.queue
+                .write_buffer(&piece.globals_buf, 0, bytemuck::bytes_of(&globals));
+            if piece.seen {
+                land.seen.pieces += 1;
+                land.seen.triangles += piece.world.index_count / 3;
+                land.seen.draws += 1;
+            }
+        }
     }
 
     pub fn set_world(&mut self, gpu: &Gpu, world: &WorldMesh) {
@@ -1838,6 +1919,8 @@ impl Renderer {
         if let Some(land) = &mut self.land {
             land.prepare(gpu, view_proj, &self.air, self.depth_size.1);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.prepare_pieces(gpu, view_proj);
         self.draw_calls = (self.world.index_count > 0) as usize
             + self.scenery.drawn.draws
             + (self.fx_drawn > 0) as usize
@@ -1888,6 +1971,18 @@ impl Renderer {
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(land) = &self.land {
                 land.draw(&mut pass);
+                // The pieces, as a map is drawn: each by its own block and textures.
+                for piece in self.pieces.iter().filter(|p| p.seen) {
+                    pass.set_pipeline(&self.pipeline);
+                    pass.set_bind_group(0, &piece.globals_bg, &[]);
+                    pass.set_bind_group(1, &piece.world.textures_bg, &[]);
+                    pass.set_vertex_buffer(0, piece.world.vertex_buf.slice(..));
+                    pass.set_index_buffer(
+                        piece.world.index_buf.slice(..),
+                        wgpu::IndexFormat::Uint32,
+                    );
+                    pass.draw_indexed(0..piece.world.index_count, 0, 0..1);
+                }
             }
             self.scenery.draw(&mut pass, &self.globals_bg);
             self.characters.draw(&mut pass, &self.globals_bg);

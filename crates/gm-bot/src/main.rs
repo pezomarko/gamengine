@@ -89,7 +89,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
 }
 
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|dash|first,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
@@ -299,9 +299,18 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         .filter(|t| t.1)
         .map(|t| t.0.as_str())
         .collect();
+    // The rooms whose creatures were called back for itself (START.md 5, "In order").
+    let mut called_back: Vec<&str> = r
+        .returning
+        .iter()
+        .flatten()
+        .filter(|b| b.who.is_empty())
+        .map(|b| b.stage.as_str())
+        .collect();
+    called_back.dedup();
     let cleared: Vec<String> = r.cleared.iter().map(|(n, s)| format!("{n}:{s}s")).collect();
     format!(
-        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] held_at=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
+        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] held_at=[{}] called_back=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
         r.name,
         r.raid_done,
         r.secs,
@@ -316,6 +325,7 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         r.coin,
         passed.join(","),
         r.held_at.join(","),
+        called_back.join(","),
         r.creatures_announced,
         r.creature_health_seen,
         r.rx_bytes_per_s(),

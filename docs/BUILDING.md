@@ -349,12 +349,38 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 side (`--bodies all`: the eight), and as a player does: they give their squads no orders
 (nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
 Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
-and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
-minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
-then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+and the first that broke is named. A character may visit the dungeon twice (`TRIES`), fifteen
+minutes and a fresh dungeon each: what it passed stays passed, as a person's would. A stage that
+took more than two goes (verdicts heard, and one at least for a visit that ended before it) is a
+failure with its number (`max_goes`). **A step whose package
 is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
-top of the script lists them, and whoever merges one takes its word out. A budget missed on a
-machine with more than two runnable threads a core is printed as LATE and fails nothing.
+top of the script lists them, and whoever merges one takes its word out. A budget missed at a
+desk with more than two runnable threads a core is printed as LATE and fails nothing; on
+GitHub's runners (`GITHUB_ACTIONS` says so), or with `STRICT=1`, nothing excuses it.
+
+Since 2026-12-24 (GATE-2, after a review of what the gate could not see) others play beside the
+three (`--cases`, and `--bodies none --cases pair` plays one alone), each for something that three who play alone and pass never show:
+
+| Who | What it asks |
+|---|---|
+| `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
+| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody else fights beside each and has the Gate; it is not theirs, and the zone says why |
+| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
+| `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
+
+And of each of the three: the Warden's fall binds nobody (the reading that first has it says
+unbound), no `rite` is on the books that it did not ask an altar for, and once it is bound the
+tester's changes are refused. A body that wrote no steps, or stopped before its last one, is a
+failure. The bot's `build` line has what these read: `came_as` and `left_as` (the style, the five
+attributes, the elements' bits), `changed`, `not_changed`, `warden_bound`, `bound_unasked`,
+`called_back` (the stages whose creatures came back for it).
+
+**A script asks no question through a pipe that ends early.** Under `set -o pipefail`,
+`log | grep -q LINE` says no for a line that is there: `grep` leaves at the first match, the
+writer is ended by SIGPIPE, and the pipe's status is the writer's. On a zone's log of 56 KB
+with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it further down.
+Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
+does not.
 
 ## Avatar models and the town (Phase 6)
 
@@ -781,7 +807,7 @@ until the end instead of once, begin out of reach, take off what the machine kep
 (`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
-client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
+client to two numbers: the cap (`[client] max_binary_bytes`, 14 MiB since 2026-12-25) and one MiB over
 `ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every
 pull request since it was last written adds up against that MiB, and the one that crosses it
 fails even if it added little. (On 2026-12-23 the baseline was 9,956,048 and main 10,390,792:
@@ -1452,6 +1478,16 @@ cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gat
 cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```
 
+The valley's three pieces, the church, the cloister and the smithy (WORLD.md 2.2), are maps
+of their own too, each written from the designer's table of it by one generator; a map's
+first lines say what the generator read into its table:
+
+```sh
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv   # assets/maps/src/church.map
+cargo run -p gm-tools -- map build assets/maps/src/church.map           # 18 s; the cloister 16 s, the smithy 1 s
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv --check
+```
+
 ```sh
 # the land as a plan, from its files alone, at 2 m a pixel over W5's window
 cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
@@ -1484,8 +1520,14 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws
 the land so far (160,000 on a GPU, 48,000 on an adapter that is a CPU) and `--land-cell
 PIXELS` takes a coarser step of the ground once a cell covers fewer pixels than that (8):
-what each costs is measured by difference. A bench's last lines say what was opened and
-what the last frame drew (`bench: land tiles_held=... tiles_drawn=... triangles=...`), and
+what each costs is measured by difference. `--land-trees MODEL,CROWN[,HEIGHTS]` sets how
+far a tree is drawn as its model and how far as its crown, in units, and how many of its
+own heights the model is drawn to at the most (4800,76800,7 on a GPU; 768,3072 on an
+adapter that is a CPU); `--no-scenery` draws no tree, as it draws no prop. A bench's last
+lines say what was opened and what the last frame drew (`bench: land tiles_held=...
+water_triangles=... tiles_drawn=... pieces=... trees_held=... trees_drawn=MODELS+CROWNS
+trees_looked_at=... triangles=...`) and where the body stood (`bench: body at=X,Y,Z
+on_ground=1`: a headless body falls from its start until it stands), and
 `--report` says the body's place every second (`at=X,Y,Z speed=... on_ground=...`). The
 land is read once, about the start, as far as it is drawn: a body that walks further than
 that from where it started comes to the end of what is held.

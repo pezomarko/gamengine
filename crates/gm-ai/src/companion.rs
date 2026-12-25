@@ -126,6 +126,13 @@ const GLANCE_DEG: f32 = 40.0;
 /// Walls nearer than this to each other, on opposite sides of a body, make a doorway or a
 /// passage. (The dungeon's are 160 and 192 wide, its narrowest room 512.)
 const DOORWAY: f32 = 224.0;
+/// A way narrower than this is shut by two bodies side by side, and one in its middle
+/// leaves less than another needs on either side of it when it is under 98: a follower does
+/// not rest in one, nor before its mouth. (The way in to the Antechamber's shrine is 92 or 96
+/// wide.) One with no place left by its commander goes this far at most to be out of it.
+const NARROW: f32 = 132.0;
+const BEFORE_IT: [f32; 3] = [24.0, 48.0, 72.0];
+const OUT_OF_IT: f32 = 240.0;
 /// The client's cameras behind the body, `(back, right)`: the action mode's and the RPG
 /// mode's (gm-client `camera::BACK`, `rpg::DIST_DEFAULT`).
 const CAMERAS: [(f32, f32); 2] = [(110.0, 24.0), (240.0, 0.0)];
@@ -185,11 +192,29 @@ pub fn in_the_way(ahead: f32, right: f32) -> bool {
 
 /// Whether a body at `at` stands in a doorway or a passage ([`DOORWAY`]).
 fn in_a_doorway(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    between_walls(world, at, DOORWAY)
+}
+
+/// Whether `at` has walls on opposite sides less than `width` apart.
+fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
     (0..4).any(|i| {
         let (dir, _) = yaw_vectors(i as f32 * 45.0);
-        let free = |to: Vec3| world.trace(Hull::Point, at, at + to * DOORWAY).fraction;
+        let free = |to: Vec3| world.trace(Hull::Point, at, at + to * width).fraction;
         free(dir) + free(-dir) < 1.0
     })
+}
+
+/// Whether a body that rests at `at` shuts a narrow way ([`NARROW`]) to others: it is in it,
+/// or before its mouth.
+fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    between_walls(world, at, NARROW)
+        || (0..8).any(|i| {
+            let dir = yaw_vectors(i as f32 * 45.0).0;
+            BEFORE_IT.iter().any(|off| {
+                let by = at + dir * *off;
+                world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, NARROW)
+            })
+        })
 }
 
 pub struct Companion {
@@ -201,6 +226,12 @@ pub struct Companion {
     post: Option<Vec3>,
     /// Its place by the commander ([`PLACES`]); `None`: it stands well where it is.
     place: Option<u8>,
+    /// Where it rests out of a narrow way it would shut to others ([`shuts_a_way`]), when no
+    /// place by its commander is left; until he moves.
+    aside: Option<Vec3>,
+    /// Where it stood when it last asked whether it shuts a way, and whether it does and
+    /// there is a spot to go to: a squad at rest asks once, and looks for a spot once.
+    shuts: Option<(Vec3, bool)>,
     next_place: Tick,
     /// On its way there, or going beside him; and, once there, the way it looks.
     going: bool,
@@ -227,6 +258,8 @@ impl Companion {
             standing: Order::Follow,
             post: None,
             place: None,
+            aside: None,
+            shuts: None,
             next_place: 0,
             going: false,
             beside: false,
@@ -342,7 +375,7 @@ impl Companion {
                         && b.id != c.id
                         && (b.pos - at).truncate().length() < 40.0
                 });
-            if !free || !straight_to(s, c, at) {
+            if !free || !straight_to(s, c, at) || still && shuts_a_way(s.world, at) {
                 return None;
             }
             let mut cost = (at - me).truncate().length();
@@ -371,16 +404,62 @@ impl Companion {
             .or(self.place)
     }
 
+    /// Where to rest when it would shut a narrow way where it is and no place by its
+    /// commander is left (he sits in an alcove): the nearest spot it can walk to that shuts
+    /// none, and nobody stands on.
+    fn step_aside(&mut self, s: &Senses<'_>) -> Option<Vec3> {
+        let me = s.pos();
+        let taken = |at: Vec3| {
+            let other = |b: &&Body| b.alive && b.id != s.id;
+            let mut others = s.bodies.iter().filter(other);
+            others.any(|b| (b.pos - at).truncate().length() < 40.0)
+        };
+        if let Some(at) = self.aside.filter(|at| !taken(*at)) {
+            return Some(at);
+        }
+        let same = |&(at, _): &(Vec3, bool)| (at - me).length() < 1.0;
+        let known = self.shuts.filter(same);
+        let (_, shuts) = *self
+            .shuts
+            .insert(known.unwrap_or_else(|| (me, shuts_a_way(s.world, me))));
+        if !shuts {
+            return None;
+        }
+        let good = |at: &Vec3| !taken(*at) && !shuts_a_way(s.world, *at);
+        let rings =
+            (1..=(OUT_OF_IT / CELL) as i32).flat_map(|ring| (0..16).map(move |i| (ring, i)));
+        let spots = rings.filter_map(|(ring, i)| {
+            let at = me + yaw_vectors(i as f32 * 22.5).0 * (ring as f32 * CELL);
+            let floor = s.nav.floor_near(at)?;
+            ((floor - at).truncate().length() <= CELL).then_some(floor)
+        });
+        let walk = |at: &Vec3| {
+            s.nav.path_between(me, *at).is_some_and(|way| {
+                let length: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+                length < OUT_OF_IT * 1.5
+            })
+        };
+        let spot = spots.filter(good).find(walk);
+        self.shuts = Some((me, spot.is_some()));
+        spot
+    }
+
     /// One frame of following with nobody to fight.
     fn follow(&mut self, s: &Senses<'_>, c: &Body, taken: &[u8]) -> Input {
         if tick_delta(s.tick, self.next_place) >= 0 {
             self.next_place = s.tick.wrapping_add(PICK_EVERY);
             self.place = self.choose_place(s, c, taken);
+            let rests = c.vel.truncate().length() < 10.0 && self.place.is_none();
+            self.aside = rests.then(|| self.step_aside(s)).flatten();
         }
         let me = s.pos();
-        let place = self.place.and_then(|i| place_of(s.nav, c, i));
+        let place = self
+            .place
+            .and_then(|i| place_of(s.nav, c, i))
+            .or(self.aside);
         let marches = c.vel.truncate().length() > MARCH_SPEED;
         let (goal, near, arrive) = match place {
+            Some(at) if self.aside == Some(at) => (at, 12.0, 6.0),
             Some(at) if marches => (at, SETS_OUT, 24.0),
             Some(at) => (at, 40.0, 24.0),
             // It stands well, or there is no place at all and it keeps within reach.
@@ -678,10 +757,20 @@ mod tests {
     /// A squad of three round a commander who stands at `at` facing +x, after four seconds:
     /// where each stands, as he sees it.
     fn squad_round(world: &BoxWorld, at: Vec3, starts: [Vec3; 3]) -> Vec<(Vec3, (f32, f32))> {
+        squad_round_facing(world, at, 0.0, starts)
+    }
+
+    /// The same round one who faces `yaw`.
+    fn squad_round_facing(
+        world: &BoxWorld,
+        at: Vec3,
+        yaw: f32,
+        starts: [Vec3; 3],
+    ) -> Vec<(Vec3, (f32, f32))> {
         let rate = TickRate::COMBAT;
         let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
         let build = zone.content.build("blade").unwrap().clone();
-        let leader = zone.add_player_at(build.clone(), 0, at, 0.0);
+        let leader = zone.add_player_at(build.clone(), 0, at, yaw);
         let sheet = zone.player(leader).unwrap().sheet.clone();
         let nav = NavGrid::build(world, &[at]);
         let mut squad: Vec<_> = (0..3)
@@ -692,7 +781,11 @@ mod tests {
             })
             .collect();
         for t in 1..=256 {
-            zone.queue_input(leader, t, Input::default(), 0);
+            let looks = Input {
+                yaw,
+                ..Input::default()
+            };
+            zone.queue_input(leader, t, looks, 0);
             let view = ZoneView::of(&zone, &|_| None);
             for i in 0..squad.len() {
                 let taken: Vec<u8> = (0..squad.len())
@@ -758,6 +851,94 @@ mod tests {
                 assert!(!in_the_way(ahead, right), "from {at}: ({ahead}, {right})");
             }
         }
+    }
+
+    /// Whether somebody else can walk from `from` to `to` between the walls and the bodies
+    /// that stand at `bodies`: over the places a hull fits, four units apart.
+    fn stands_clear(world: &BoxWorld, bodies: &[Vec3], from: Vec3, to: Vec3) -> bool {
+        let fits = |at: Vec3| {
+            !world.trace(Hull::Player, at, at).start_solid
+                && bodies
+                    .iter()
+                    .all(|b| (*b - at).truncate().abs().max_element() >= 32.0)
+        };
+        let step = |(x, y): (i32, i32)| from + Vec3::new(x as f32, y as f32, 0.0) * 4.0;
+        let (mut seen, mut open) = (std::collections::HashSet::new(), vec![(0_i32, 0_i32)]);
+        while let Some((x, y)) = open.pop() {
+            if x.abs().max(y.abs()) > 200 || !seen.insert((x, y)) || !fits(step((x, y))) {
+                continue;
+            }
+            if (step((x, y)) - to).truncate().length() < 16.0 {
+                return true;
+            }
+            open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+        }
+        false
+    }
+
+    /// Where every spot in its reach shuts the way (a passage 100 wide), it stays, and does not
+    /// look for another every eighth of a second: a hundred spots, each asked a hundred traces.
+    #[test]
+    fn a_squad_that_finds_no_better_spot_looks_once() {
+        let mut world = BoxWorld::floor();
+        for y in [[-600.0, -50.0], [50.0, 600.0]] {
+            world.push(
+                Vec3::new(-2000.0, y[0], 0.0),
+                Vec3::new(2000.0, y[1], 200.0),
+            );
+        }
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let at = |x: f32| Vec3::new(x, 0.0, 24.0);
+        let leader = zone.add_player_at(build.clone(), 0, at(0.0), 0.0);
+        let me = zone.add_player_at(build, 0, at(-60.0), 0.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut mind = Companion::new(1, &sheet, 0.0);
+        let nav = NavGrid::build(&world, &[at(0.0)]);
+        let view = ZoneView::of(&zone, &|_| None);
+        let s = view.senses(&zone, me, &world, &nav).unwrap();
+        assert!(s.body(leader).is_some() && shuts_a_way(&world, s.pos()));
+        assert_eq!(mind.step_aside(&s), None);
+        assert_eq!(mind.shuts, Some((s.pos(), false)), "it has its answer");
+        assert_eq!(mind.step_aside(&s), None);
+    }
+
+    /// The Antechamber's shrine stands in an alcove, 224 by 128, with a way in 92 wide, and
+    /// a player who sat down at it had his squad in the way in: nobody else came to the
+    /// shrine (2026-12-24, the gates' bots). A squad at rest leaves a way by.
+    #[test]
+    fn a_squad_at_rest_leaves_a_way_in_open_to_others() {
+        let mut world = BoxWorld::floor();
+        let mut wall = |x: [f32; 2], y: [f32; 2]| {
+            world.push(Vec3::new(x[0], y[0], 0.0), Vec3::new(x[1], y[1], 200.0));
+        };
+        // The room (y < 0), the wall with the way in (x 0 to 92), the alcove behind it.
+        wall([92.0, 700.0], [0.0, 32.0]);
+        wall([-600.0, 0.0], [0.0, 160.0]);
+        wall([224.0, 700.0], [0.0, 160.0]);
+        wall([-600.0, 700.0], [160.0, 200.0]);
+        let (room, shrine) = (Vec3::new(46.0, -140.0, 24.0), Vec3::new(128.0, 112.0, 24.0));
+        // (The shrine is in reach from 120 units off: as far as another has to come.)
+        let there = Vec3::new(46.0, 60.0, 24.0);
+        assert!(stands_clear(&world, &[], room, there), "the scene is open");
+        let mut shut = Vec::new();
+        for at in [
+            shrine,
+            Vec3::new(190.0, 90.0, 24.0),
+            Vec3::new(170.0, 60.0, 24.0),
+        ] {
+            for yaw in [0.0, 90.0, 180.0, 270.0] {
+                let starts = [-20.0, 16.0, 60.0].map(|y| Vec3::new(46.0, y - 40.0, 24.0));
+                let round = squad_round_facing(&world, at, yaw, starts);
+                let mut bodies: Vec<Vec3> = round.iter().map(|(p, _)| *p).collect();
+                bodies.push(at);
+                if !stands_clear(&world, &bodies, room, there) {
+                    shut.push(format!("he at {at} facing {yaw}: {bodies:?}"));
+                }
+            }
+        }
+        assert!(shut.is_empty(), "nobody comes by:\n{}", shut.join("\n"));
     }
 
     #[test]

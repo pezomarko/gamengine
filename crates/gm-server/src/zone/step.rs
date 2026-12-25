@@ -29,6 +29,7 @@ impl Run {
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
+        self.early_presses();
         let events: Vec<ZoneEvent> = self.zone.events.drain(..).collect();
         let recorded: Vec<gm_replay::Event> = match &self.recorder {
             Some(_) => events.iter().filter_map(replay_event).collect(),
