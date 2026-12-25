@@ -275,28 +275,20 @@ fn body_words<C: Canvas>(
     y += 1.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
-    let (icon, name, line) = match body.element {
+    let (icon, name) = match body.element {
         Some(e) => {
             let name = find("element", e.name(), "name").unwrap_or("");
             (
                 Some(format!("elem_{}", e.name())),
                 say(W::UiCreateBodyElement, &[("element", name.into())]),
-                w(W::UiCreateBodyElementFree),
             )
         }
-        None => (
-            None,
-            w(W::UiCreateBodyElementNone).to_string(),
-            w(W::UiCreateBodyElementTake),
-        ),
+        None => (None, w(W::UiCreateBodyElementNone).to_string()),
     };
-    stage::thing(
-        ui,
-        Rect { y, ..r },
-        (icon.as_deref(), "spell"),
-        &name,
-        Some(line),
-    );
+    // (What an element does for this body, with what it starts with: a body's own row, held
+    // to the content by a test.)
+    let line = find("body", &body.key, "element");
+    stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "spell"), &name, line);
     asked
 }
 

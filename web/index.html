@@ -69,6 +69,7 @@
   .check input { position: absolute; opacity: 0; }
   .check i { width: 28px; height: 28px; background: var(--oak-deep); box-shadow: inset 0 0 0 2px var(--oak-line); }
   .check input:checked + i { background: linear-gradient(var(--gold), var(--gold)) center / 12px 12px no-repeat var(--oak-deep); box-shadow: inset 0 0 0 2px var(--bronze); }
+  #fields .own { margin-top: 6px; }
   #panel:not(.new) .new { display: none; }
   /* Two lines are kept for what the game server may answer, so the button does not jump. */
   #notice { min-height: 48px; padding-left: 1em; text-indent: -1em; color: var(--bad); }
@@ -143,6 +144,8 @@
        where the finger that pressed it is. */
     #fields > #notice, #fields > .last { grid-column: 1 / -1; order: 1; }
     #fields > #notice:not(:empty) ~ .last { display: none; }
+    /* (The password's rule on its label's line: under the field it would cost a row.) */
+    #fields div { position: relative; } #fields .own { position: absolute; right: 0; top: 0; margin: 0; font-size: 16px; line-height: 22px; }
   }
   /* With the browser's bars up (a Galaxy S23 on its side: 280 pixels) a new account's
      form, the taller of the two, is whole as well. */
@@ -196,7 +199,8 @@
         <input id="login.account" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254"></div>
       <p class="new small dim hint" data-w="ui.login.account_hint"></p>
       <div><label for="login.password" data-w="ui.login.password"></label>
-        <input id="login.password" type="password" autocomplete="current-password" maxlength="256"></div>
+        <input id="login.password" type="password" autocomplete="current-password" maxlength="256">
+        <p class="new small dim own" data-w="ui.login.password_hint"></p></div>
       <div class="new"><label for="login.password_again" data-w="ui.login.password_again"></label>
         <input id="login.password_again" type="password" autocomplete="new-password" maxlength="256"></div>
       <label class="check"><input id="login.show_password" type="checkbox"><i></i><span data-w="ui.login.show_password"></span></label>
