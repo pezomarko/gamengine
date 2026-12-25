@@ -1695,3 +1695,17 @@ rule). *Rejected:* the relation of weapon and ability in the client's bundle (a 
 - *Rejected:* his sentences sent as chat lines (the zone does not know the keys, and a line of the
   chat is not over anybody's head); a client that works "Early" out by itself (its own guard it
   predicts, but which of his blows it met is the zone's to say).
+
+## 56. Changes in v50 (getting up is seen, 2026-12-25)
+
+`PROTOCOL_VERSION` 50 (LOOK.md 13.15).
+
+- `anim` 17 is **`RISE`**: a body getting up from where it sat, for the `STAND_MS` that takes. Until
+  v50 the zone said `SIT` through it. By every rule it is seated still (`sim::anim::sits`): the own
+  prediction, the creatures' eyes and the squads read both alike, but that no companion sits down
+  because its commander is getting up.
+- `anim` 18 is `KNEEL`. **No zone sends it**: it is the client's name for one who sits before an
+  altar (LOOK.md 13.14), and a number kept for a scene that says so.
+- No field is new and no length changes; a replay of an older build has neither and plays as it did.
+- *Rejected:* `IDLE` for the time of getting up (no new number, but a client that takes it at its
+  word lets a body walk that the zone still holds down).

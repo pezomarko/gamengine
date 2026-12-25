@@ -728,7 +728,7 @@ impl ClientState {
                 };
             }
             // Seated or not: the server's word (SKILLS.md 2).
-            let seated = own.anim == gm_core::sim::anim::SIT;
+            let seated = gm_core::sim::anim::sits(own.anim);
             if seated != m.seated() {
                 m.seat = if seated {
                     gm_core::sim::Seat::Down(last_input_tick)

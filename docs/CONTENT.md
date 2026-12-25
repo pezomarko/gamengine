@@ -1530,7 +1530,7 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same

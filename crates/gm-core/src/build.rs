@@ -498,6 +498,9 @@ pub struct ContentPack {
     /// burned (SKILLS.md 4; `journey.toml`, `[essence] fee`). The client shows it and the
     /// hub asks for it: both read this row.
     pub essence_fee: u32,
+    /// The scenes (docs/SCENES.md 3): the rows the zone's runner plays and its clients
+    /// draw. Empty for a pack without a `scenes.toml`.
+    pub scenes: Vec<crate::scene::SceneDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

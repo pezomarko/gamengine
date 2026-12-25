@@ -104,7 +104,9 @@ impl Run {
                 ZoneEvent::ProjectileSpawned { .. }
                 | ZoneEvent::ProjectileRemoved(_)
                 | ZoneEvent::AreaSpawned { .. }
-                | ZoneEvent::AreaRemoved(_) => {}
+                | ZoneEvent::AreaRemoved(_)
+                // (A blow at a body a scene holds: the scenes' own to read, `scenes.rs`.)
+                | ZoneEvent::Spared { .. } => {}
             }
         }
     }

@@ -748,6 +748,9 @@ fn own_anim_of(c: &ClientState) -> u8 {
     let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
     if !c.synced() {
         anim::IDLE
+    } else if said == anim::SIT && matches!(c.mover.seat, gm_core::sim::Seat::Rising(_)) {
+        // Getting up from the press on, as the mover does.
+        anim::RISE
     } else if !c.own_alive
         || !(anim::acts(said) || drawn_over || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
     {
@@ -4213,7 +4216,13 @@ impl App {
             .entry(OWN)
             .or_insert_with(|| Facing::first(look, travel, own_anim, free));
         let stance = facing.stance(own_anim, travel, frame_dt);
-        let yaw = facing.turn(look, travel, stance, free, frame_dt);
+        // (The act turns him to the stone though he sat already.)
+        let turns = if acting {
+            gm_core::sim::anim::IDLE
+        } else {
+            stance
+        };
+        let yaw = facing.turn(look, travel, turns, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
         let worn = worn_overlay(
             &mut self.content,
