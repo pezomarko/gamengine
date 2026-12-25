@@ -560,7 +560,10 @@ impl Run {
         let now = self.zone.tick;
         let pack = self.pack.clone();
         let playing = &mut self.scenes.playing[n];
-        let def = pack.scenes.get(playing.start.row as usize)?;
+        // (A row that is no longer in the pack: nobody is left held for it.)
+        let Some(def) = pack.scenes.get(playing.start.row as usize) else {
+            return Some(Ending::Cut);
+        };
         // Who is gone is out of it: a body that left, fell, or is on its way elsewhere.
         let zone = &self.zone;
         let here = |id: EntityId| zone.player(id).is_some_and(|p| p.alive && !p.ghost);
