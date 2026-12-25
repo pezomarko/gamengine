@@ -712,6 +712,31 @@ that is not marked "by design, because".
   8. Sizes (the client built alone, main c957f651 against the tip): the native client
      +26,848 bytes (11,880,944), the WebGPU wasm +13,163 raw (+3,694 packed, 695,062), the
      WebGL wasm +12,854 raw (+3,850 packed, 1,260,438: 50,282 left under 1,310,720).
+- 2026-12-25. The third review's cures (review RA3 of the first kit heard, "fix first"; the
+  architect's answers the same day). Each with the reviewer's failing test made to pass
+  (`sound/ra3.rs`, its patch applied as given):
+  1. **M1**: a word that plays nothing takes no body's 0.3 s gap (her Burn's silent pulse
+     silenced a sword's hit on the body she burns in 20 of 64 ticks).
+  2. **M2 with S1**, the window decided again: a `caught` is a blow told on its area's own
+     tick (item 4 above, corrected), a lasting harm's pulse never.
+  3. **M3**, AP5's decision 4 taken back for areas: an area is the bursting bolt of its maker
+     gone near its tick, else what its maker acted on its own tick (the own: the drawn bolt
+     that ended where it is made); the words it caught are heard by its ability.
+  4. **S3**: a status's `ends` keeps two a frame; **S4**: the scene's tick a double from the
+     zone's rate, a gap compared as its decimal: a hit exactly 0.3 s on and a step 150 ms
+     on are heard at 20 Hz (the base, by the rounding of singles, on 914 ticks of 2,000);
+     **S6**: a crouch taken in a swing fades as any crouch; and the review's edge of F5: a
+     swing entered from any stance eases out (the first review's weathers on `main` need it).
+  5. The kit's pinned scene stamps its words as the zone tells them and is pinned again
+     (0x0182ae7c1eb97c68); "every row without a set sounds as before" is held by a test from
+     now on: the fight's rows without a set, alone and beside a Sorceress whose rows name
+     theirs (`every_row_without_a_set_sounds_as_before_beside_rows_with_sets`).
+  6. Wrong in the first kit's report, as the review found: an area's blows come on its own
+     tick, not 0.35 s after it; the kit's file for the owner's ear had 21 of its 45 lines, not
+     24 (three were pulses); it is made again. In the sound's next package: S2 (another body's
+     cast cut late; a cast heard as cut when its first sample was lost), S5 (a browser's voice
+     stopped in the frame it starts), the notes N1 to N7, and the other edges of the first
+     review's cures.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
