@@ -781,7 +781,7 @@ until the end instead of once, begin out of reach, take off what the machine kep
 (`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
-client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
+client to two numbers: the cap (`[client] max_binary_bytes`, 14 MiB since 2026-12-25) and one MiB over
 `ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every
 pull request since it was last written adds up against that MiB, and the one that crosses it
 fails even if it added little. (On 2026-12-23 the baseline was 9,956,048 and main 10,390,792:
