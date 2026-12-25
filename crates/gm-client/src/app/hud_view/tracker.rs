@@ -140,9 +140,11 @@ fn tracker_body<C: ui::Canvas>(
     for note in &t.notes {
         y = lines(ui, Style::Small, Ink::Bad, (x, y + 3.0 * s), room, note);
     }
-    for key in &t.keys {
+    for (i, key) in t.keys.iter().enumerate() {
         y += 3.0 * s;
-        tracker_key(ui, Rect::new(x, y, room, KEY_ROW * s), key);
+        let chip = Rect::new(x, y, room, KEY_ROW * s);
+        tracker_key(ui, chip, key);
+        saw(ui, Id::n("hud.tracker.key", i + 1), &key.name, chip);
         y += (KEY_ROW + 1.0) * s;
     }
     if let Some(share) = &t.share {
@@ -222,7 +224,6 @@ fn tracker_key<C: ui::Canvas>(ui: &mut Ui<'_, C>, row: Rect, key: &KeyFacts) {
         let under = (row.y + 13.0 * s, 11.0 * s);
         text_mid(ui, Style::Small, whose, x, under, raids);
     }
-    saw(ui, Id::lit("hud.tracker.key"), &key.name, row);
 }
 
 /// The own part of the fight: once it counts, its number and a bar of it; and the sentence

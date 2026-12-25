@@ -83,7 +83,7 @@ wait frames 8
 shot 57-chest-prompt
 # (Two seconds after the last blow at the soonest: the card stood longer.)
 key E
-expect #hud.tracker.key says "The Hall's key"
+expect #hud.tracker.key.1 says "The Hall's key"
 expect #notice.prompt.why says "It is empty"
 wait frames 3
 shot 58-the-raid-s-key
