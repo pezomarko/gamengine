@@ -372,6 +372,8 @@ pub(crate) struct Facts {
     pub rise: Rise,
     /// The build is still free, and there is a page to change it on: the button is there.
     pub unbound: bool,
+    /// The bandages used are given back where one gets up.
+    pub bandages: bool,
 }
 
 impl Facts {
@@ -441,15 +443,17 @@ fn buttons<C: Canvas>(
     }
     // What is left of the foot: that nothing is lost by it.
     let line = ui.line_of(Style::Small);
-    let lines = crate::ui::wrap_measured(w(W::DeathLoseNothing), foot.w, |t| {
-        ui.measure(Style::Small, t)
-    });
+    let kept = match facts.bandages {
+        true => [w(W::DeathLoseNothing), w(W::DeathBandages)].join(" "),
+        false => w(W::DeathLoseNothing).to_string(),
+    };
+    let lines = crate::ui::wrap_measured(&kept, foot.w, |t| ui.measure(Style::Small, t));
     let y = foot.y + ((foot.h - line * lines.len() as f32) * 0.5).round();
     ui.words(
         Style::Small,
         Ink::Dim,
         Rect::new(foot.x, y, foot.w, 0.0),
-        w(W::DeathLoseNothing),
+        &kept,
     );
     if armed {
         if up {

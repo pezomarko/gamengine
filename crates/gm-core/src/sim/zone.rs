@@ -122,6 +122,9 @@ pub struct Player {
     /// What it wears, as the damage pipeline reads it (ITEMS.md 3): nothing, until the zone
     /// is told otherwise. It stays through a respawn and a change of build.
     pub gear: Gear,
+    /// What its blows and spells do, as a share of what they would (1): the zone's minds
+    /// turn a lent squad's down in a room its commander is to win himself (START.md 5).
+    pub harm: f32,
     /// The party the body belongs to (COMPANIONS.md 3.1): its own id until it joins another,
     /// its commander's for a companion, 0 for a creature. Damage never reads it.
     pub party: u32,
@@ -243,6 +246,16 @@ impl Player {
     }
 
     fn attacker_stats(&self) -> AttackerStats {
+        let stats = self.own_stats();
+        AttackerStats {
+            physical_mult: stats.physical_mult * self.harm,
+            elemental_mult: stats.elemental_mult * self.harm,
+            ..stats
+        }
+    }
+
+    /// What it hits with by its build, its gear and what is on it.
+    fn own_stats(&self) -> AttackerStats {
         // The affinity and the group are a body's (BODIES.md 7.3): a preset in nothing
         // and a creature have neither.
         let affinity = match self.sheet.group {
@@ -659,6 +672,7 @@ impl Zone {
             ghost: false,
             driver,
             gear: Gear::NONE,
+            harm: 1.0,
             bar_heals: [0; crate::sim::BAR_CELLS],
             party: id,
             commander: 0,
@@ -2077,7 +2091,7 @@ impl Zone {
         }
     }
 
-    /// Bleed, Burn and Regen pulses (MATRIX.md 8), once a second.
+    /// Bleed, Burn, Venom and Regen pulses (MATRIX.md 8), once a second.
     fn pulse_dots(&mut self) {
         let ids: Vec<EntityId> = self.players.keys().copied().collect();
         for id in ids {
@@ -2088,11 +2102,16 @@ impl Zone {
                 continue;
             }
             let slots: Vec<_> = p.mover.statuses.active().copied().collect();
+            // (Venom's layers are one slot: each takes its own.)
+            let layers = |s: &crate::status::StatusSlot| match s.status {
+                Some(Status::Venom) => s.stacks.max(1) as f32,
+                _ => 1.0,
+            };
             // Fractional magnitudes accumulate across the pulses of a second so that a
             // magnitude of m deals exactly floor(m) per second, never 0 and never rounded up.
             let pulse = (self.tick / self.dot_interval()).rem_euclid(DOT_PULSES_PER_S);
             for slot in slots {
-                let per = slot.magnitude / DOT_PULSES_PER_S as f32;
+                let per = slot.magnitude * layers(&slot) / DOT_PULSES_PER_S as f32;
                 let amount =
                     (per * (pulse + 1) as f32).floor() as i32 - (per * pulse as f32).floor() as i32;
                 let source = slot.source;
@@ -2101,19 +2120,20 @@ impl Zone {
                     .get(&source)
                     .map_or(AttackerStats::NEUTRAL, |s| s.attacker_stats());
                 match slot.status {
-                    Some(Status::Bleed) | Some(Status::Burn) if amount > 0 => {
-                        let dtype = if slot.status == Some(Status::Bleed) {
-                            DamageType::Pierce
-                        } else {
-                            DamageType::Fire
+                    Some(Status::Bleed | Status::Burn | Status::Venom) if amount > 0 => {
+                        // (A death card reads from the kind what it was: `DamageType`.)
+                        let dtype = match slot.status {
+                            Some(Status::Burn) => DamageType::Fire,
+                            Some(Status::Venom) => DamageType::Grass,
+                            _ => DamageType::Pierce,
                         };
                         let packet = DamagePacket {
                             amount: amount as u16,
                             dtype,
-                            bypass: if dtype == DamageType::Pierce {
-                                Bypass::ARMOR
-                            } else {
+                            bypass: if dtype == DamageType::Fire {
                                 Bypass::NONE
+                            } else {
+                                Bypass::ARMOR
                             },
                             knockback: 0.0,
                             stagger: 0,
@@ -2180,6 +2200,7 @@ impl Zone {
                     .get(&source)
                     .map_or(100, |p| p.gear.status_dealt[e.slot()])
             });
+        let lent = self.players.get(&source).is_some_and(|p| p.commander != 0);
         let Some(t) = self.players.get_mut(&target) else {
             return;
         };
@@ -2225,10 +2246,14 @@ impl Zone {
             }
             t.controls[kind] = (count + 1, self.tick);
         }
-        let outcome = t
-            .mover
-            .statuses
-            .apply(s, duration, now, source, self.rate.dt());
+        let outcome = if s.status == Status::Cleanse && lent {
+            match t.mover.statuses.cleanse_by_companion() {
+                true => crate::status::Applied::Applied,
+                false => crate::status::Applied::Nothing,
+            }
+        } else {
+            (t.mover.statuses).apply(s, duration, now, source, self.rate.dt())
+        };
         if matches!(
             outcome,
             crate::status::Applied::Immune | crate::status::Applied::NoRoom

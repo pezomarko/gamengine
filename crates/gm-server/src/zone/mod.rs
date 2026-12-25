@@ -553,6 +553,9 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
                 gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
                 gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+                gm_ai::Doing::Holds(id) => control::Doing::Holds(id),
+                gm_ai::Doing::Spent => control::Doing::Spent,
+                gm_ai::Doing::Rests => control::Doing::Rests,
             },
         })
         .collect()

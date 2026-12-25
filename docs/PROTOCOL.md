@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v47 (what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v48 (the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1654,3 +1654,23 @@ with a practice begun, which opens every cell and marks the fights of who does n
 and a client cannot say what a weapon brings, because it is told no item content (section 32's
 rule). *Rejected:* the relation of weapon and ability in the client's bundle (a second copy of
 `worn_of`'s rule, element, style and off hand with it).
+
+## 54. Changes in v48 (the stairs teach what the Warden asks, 2026-12-25)
+
+`PROTOCOL_VERSION` 48 (START.md 5, "The stairs teach what the Warden asks").
+
+- **`Doing::Holds(id)`, `Doing::Spent`, `Doing::Rests`**, appended (`SquadEntry::doing`): the squad
+  holds the line against that creature until its commander has taken part; its healer has no MP
+  to heal with while a fight is on; she sits to get some back. Until now she went on saying
+  `Heal(id)` for as long as somebody was wounded.
+- **`Acts`** (blows of its own that landed, blows it took while it held the fight, heals that were
+  needed; and how many of each make the stage its own, 0: no number will), in `TakingPart` and
+  in `TrialResult`: the second way to a stage beside the share (`TrialDef::acts`).
+- **`TrialResult::own_side`** (section 52) is counted now (`Entry::wounded`); it was always 0.
+- **`role` 4** in `TakingPart` and `TrialResult`: a tank whose weapon leaves it no guard.
+- **`Wash`** says what is, and not what might be asked: `Owed` only while there is venom on the
+  body, `Done` once it was washed off, `NotAsked` where none ever was.
+- **`Death::bandages`**: the bandages this body has used are given back where it gets up.
+- The pack's `TrialDef` gains `hold_s`, `squad_harm` and `acts`, the status `venom` (20) is new, and
+  a pack of v47 does not decode.
+- The hub's `ZoneEconOp::Risen` (HUB.md, `HUB_VERSION` 34).

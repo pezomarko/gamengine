@@ -34,6 +34,11 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/words.sh
+. scripts/words.sh
+# (A key the table does not have ends the gate here, `set -e`: an empty sentence would be found
+# in every log.)
+NO_ROOM="$(words_of said.forge_no_layer.text layer="Element Stone" item=Jerkin)"
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -166,7 +171,7 @@ for _ in 1 2 3; do
 done
 if "${hub[@]}" --grant-item Keeper cuirass core/iron,frame/oak,catalyst/ember > "$tmp/grant.log" 2>&1; then
   fail "a cuirass was granted with a catalyst it has no room for"
-elif /usr/bin/grep -aq "No Element Stone fits into Jerkin." < <(plain "$tmp/grant.log"); then
+elif /usr/bin/grep -aqF "$NO_ROOM" < <(plain "$tmp/grant.log"); then
   ok "the operator's hand obeys the content: $(plain "$tmp/grant.log" | tail -1 | sed 's/^Error: //')"
 else
   show "$tmp/grant.log"; fail "the grant of a cuirass with a catalyst failed for another reason"

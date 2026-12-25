@@ -238,6 +238,8 @@ fn who_owes_only_the_wash_needs_nobody_again() {
     ];
     s.director.set_rooms(&mut s.zone, rooms);
     let me = s.human(1300.0, K, H);
+    let venomer = s.director.creatures_of(&s.zone, "antechamber")[0].0;
+    common::poison(&mut s.zone, me, venomer);
     s.fell(me, "antechamber");
     assert!(s.director.owes(me, "antechamber"));
     assert_eq!(

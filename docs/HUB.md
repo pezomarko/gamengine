@@ -119,7 +119,7 @@ enum HubRequest {
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
     Enter { session: SessionId, character: CharacterId, zone: ZoneId },   // "" = where it was, else the start zone (3.8)
     Logout { session: SessionId },
-    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v34)
+    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v35)
     // zones (authenticated by the zone secret in ZoneHello, once per connection)
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
@@ -234,7 +234,7 @@ contracts whose instance it is.
 to drop the player (`HubNotice::Kick`): nobody is left playing for an account that has logged
 out everywhere. Logging out of one client leaves the account's other client alone (3.8).
 
-**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 34,
+**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 35,
 `PLAYER_VERSION` 19). A character is in one zone at a time and an `Enter` of one that is played is
 `Busy`; the client could only guess why, and said "still leaving its last place" of somebody who
 stood in the Yard in another tab. `PlayHere` is asked by the account's own session (`NotFound`
@@ -572,6 +572,17 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
+  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 34, 2026-12-25,
+    migration 0029: `holders.bandages_used`). **`ZoneEconOp::Risen { character }`**, from the
+    zone the character plays in (any other is `Unauthorized`) when it has got up at the door
+    it came in by, answered `Gear` with the reading after. An unbound character's bandages are
+    filled up to what a character starts with (`journey.toml` `[start]` `kits`), by no more than
+    it has used and not been given again: `consume` counts them on the inventory's own row,
+    the door and the Hall's refill take them down. What it gave away or sold is not made
+    good, nothing is given twice, no coin moves, and a bound character is given none
+    (`gm-hub/tests/given_once.rs`,
+    `the_dungeon_s_door_gives_back_the_bandages_that_were_used`). Rejected: "always three at
+    the door" (three bandages a death, for the trade window: ten silver each at a stall).
   - **The rite as an act** (START.md 3.2; `HUB_VERSION` 32, 2026-12-24, no migration;
     `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
     (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:

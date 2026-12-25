@@ -117,8 +117,10 @@ fn guard(c: &ClientState, cells: &[HotbarCell]) -> Option<Guard> {
     })
 }
 
-/// The harmful effect with the longest to go, by its name.
-fn harm(c: &ClientState) -> Option<String> {
+/// The harmful effect with the longest to go, as one says that one is it ("You are Bleeding",
+/// "full of venom"). One that no time takes off is only spoken of where a shrine is near: the
+/// other lesson says that it runs out.
+fn harm(c: &ClientState, shrine: bool) -> Option<String> {
     let left = |s: &gm_core::status::StatusSlot| {
         let ticks = gm_core::sim::tick_delta(s.until, c.tick).max(0) as u32;
         c.rate.ticks_to_ms(ticks)
@@ -127,9 +129,17 @@ fn harm(c: &ClientState) -> Option<String> {
         .mover
         .statuses
         .active()
-        .filter(|s| s.status.is_some_and(|s| !s.is_boon()) && left(s) > LASTING_MS)
+        .filter(|s| {
+            s.status
+                .is_some_and(|s| !s.is_boon() && (shrine || !s.lingers()))
+                && left(s) > LASTING_MS
+        })
         .max_by_key(|s| left(s))?;
-    gm_words::find("status", slot.status?.name(), "name").map(str::to_string)
+    let key = slot.status?.name();
+    let being = gm_words::find("status", key, "being");
+    being
+        .or_else(|| gm_words::find("status", key, "name"))
+        .map(str::to_string)
 }
 
 impl App {
@@ -210,6 +220,7 @@ impl App {
             let next = pack.current_stage(&j.passed);
             !j.bound && next.is_some_and(|(_, s)| s.trial == gm_net::control::RITE)
         };
+        let shrine = by(&self.shrines);
         Some(Facts {
             time,
             style,
@@ -252,8 +263,8 @@ impl App {
             target: picked,
             friend: picked.is_some_and(|id| side_of(o, id, 0) == BodySide::Friend),
             wounded: wounded(o, c),
-            harm: harm(c),
-            shrine: by(&self.shrines),
+            harm: harm(c, shrine),
+            shrine,
             way,
             goal: goal.and_then(|(_, far)| far),
             opened: journey.is_some_and(|j| {
