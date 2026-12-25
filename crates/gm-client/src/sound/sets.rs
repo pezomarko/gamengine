@@ -282,6 +282,13 @@ impl Book {
         self.known(of).is_some_and(|k| k.verb == AREA || k.bursts)
     }
 
+    /// Whether an ability's cast is let go as a thing made: its first step a bolt or an area
+    /// (review RA3, S2: another body's cast is heard as cut when none of its comes).
+    pub fn makes(&self, of: Of) -> bool {
+        self.known(of)
+            .is_some_and(|k| k.verb == PROJECTILE || k.verb == AREA)
+    }
+
     /// Whether an ability is a bolt that bursts into an area (the Fireball).
     pub fn bursts(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.bursts)
@@ -985,10 +992,12 @@ mod tests {
         assert_eq!(rules(&s.take(Vec3::ZERO)), [(Rule::OwnShot, Cue::Cast)]);
     }
 
-    /// SOUND.md 3 (AP6a): another body's cast is cut when its stance leaves the cast before
-    /// it could have let it go (its first sample's tick and its cast's ticks, a far band's
-    /// interval of slack): its `cut` plays and its charge stops. A cast that ran its course,
-    /// or left it within the slack, is no cut.
+    /// SOUND.md 3 (AP6a; review RA3's S2): another body's cast of a row that names a set and
+    /// is let go as a bolt or an area is cut when its stance leaves the cast before it could
+    /// have let it go (its first sample's tick and its cast's ticks) and nothing of its is
+    /// made since the cast began: its `cut` plays at the frame's end and its charge stops. A
+    /// cast that ran its course is no cut; one that left early (a late first sample) is none
+    /// when its bolt came, and one when nothing did.
     #[test]
     fn another_body_s_cast_cut_is_heard_and_stops_its_charge() {
         let pack = test_content::pack(TickRate::COMBAT);
@@ -1003,18 +1012,39 @@ mod tests {
         s.sample(body(4, 2, 0.0, anim::CAST, firebolt));
         let charge = s.take(Vec3::ZERO);
         s.sample(body(4, 4, 0.0, anim::STAGGER, 0));
-        assert_eq!(cues(s.take(Vec3::ZERO)), [Cue::Blip, Cue::Stagger]);
+        assert_eq!(cues(s.take(Vec3::ZERO)), [Cue::Stagger, Cue::Blip]);
         assert_eq!(s.stops(), [(charge[0].voice, Cue::Cast)]);
-        // Its course run (the stance leaves the cast on its release tick), or left within
-        // the slack of a late first sample: no cut.
-        for end in [2 + ticks, 2 + ticks - 6] {
-            s.sample(body(4, 100, 0.0, anim::IDLE, 0));
-            s.sample(body(4, 102, 0.0, anim::CAST, firebolt));
+        // Its course run (the stance leaves the cast on its release tick), or left six ticks
+        // early (its first sample six ticks late) with its bolt made: no cut. The bolt is read
+        // after its caster in the frame, as a track of a higher id is.
+        let bolt = |sid: u32, tick: u32| Sample {
+            kind: Kind::Projectile,
+            owner: 4,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(sid, tick, 20.0, 0, 0)
+        };
+        for (n, end) in [2 + ticks, 2 + ticks - 6].into_iter().enumerate() {
+            let start = 100 + 200 * n as u32;
+            s.sample(body(4, start, 0.0, anim::IDLE, 0));
+            s.sample(body(4, start + 2, 0.0, anim::CAST, firebolt));
             s.take(Vec3::ZERO);
-            s.sample(body(4, 100 + end, 0.0, anim::IDLE, 0));
-            assert!(s.take(Vec3::ZERO).is_empty(), "left at {end}");
+            s.sample(body(4, start + end, 0.0, anim::IDLE, 0));
+            s.sample(bolt(40 + n as u32, start + end));
+            let heard = s.take(Vec3::ZERO);
+            assert!(
+                !heard.iter().any(|h| h.cue == Cue::Blip),
+                "left at {end}: {:?}",
+                cues(heard)
+            );
             s.stops();
         }
+        // Left six ticks early and nothing made: cut.
+        s.sample(body(4, 600, 0.0, anim::IDLE, 0));
+        s.sample(body(4, 602, 0.0, anim::CAST, firebolt));
+        s.take(Vec3::ZERO);
+        s.sample(body(4, 602 + ticks - 6, 0.0, anim::IDLE, 0));
+        assert_eq!(cues(s.take(Vec3::ZERO)), [Cue::Blip]);
     }
 
     /// SOUND.md 3 (AP6a), for rows that name a set: a bolt that bursts into an area is heard

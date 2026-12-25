@@ -493,6 +493,13 @@ pub struct Scene {
     /// sample's tick, what passes it.
     held_words: Vec<(u32, Of, u32, Option<Vec3>, u32)>,
     newest: u32,
+    /// Another body's casts of a row that names a set whose stance left the cast before they
+    /// could have been let go, heard as cut at the frame's end unless a bolt or an area of
+    /// theirs came since the cast began (review RA3, S2): the body, the cast's first tick,
+    /// its ability, where it stood; and each body's newest bolt or area (its first sample's
+    /// tick, its ability).
+    cuts: Vec<(u32, u32, Of, Vec3)>,
+    made: HashMap<u32, (u32, Of)>,
     heard: Vec<Heard>,
     /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
     /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
@@ -590,6 +597,8 @@ impl Scene {
             own_bursts: Vec::new(),
             held_words: Vec::new(),
             newest: 0,
+            cuts: Vec::new(),
+            made: HashMap::new(),
             heard: Vec::new(),
             kept: Vec::new(),
             asked: Vec::new(),
@@ -632,6 +641,8 @@ impl Scene {
         self.own_ends.clear();
         self.own_bursts.clear();
         self.held_words.clear();
+        self.cuts.clear();
+        self.made.clear();
         self.heard.clear();
         self.kept.clear();
         self.asked.clear();
@@ -851,6 +862,9 @@ impl Scene {
                 Kind::Area => self.area_of(&s),
             };
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
+            if s.kind != Kind::Body {
+                self.made.insert(s.owner, (s.tick, of));
+            }
             let copy = s.kind == Kind::Area && self.own_copy(&s, of);
             if s.kind == Kind::Area && s.harmful {
                 let landed = Landed {
@@ -1033,15 +1047,26 @@ impl Scene {
         let here = Some(s.pos);
         let acted = Of::acting(s.acting);
         // A cast whose stance ended before it could have been let go was cut (the zone's
-        // stagger, a refusal, a death: FEEL.md 3 rule 3): its first sample's tick and its
-        // ability's cast, with a far band's interval of slack for a late first sample (6
-        // ticks at 64 Hz, 2 at 20 Hz). A set without a `cut` line hears nothing of it.
+        // stagger, a refusal, a death: FEEL.md 3 rule 3). A set without a `cut` line hears
+        // nothing of it.
         if seen.anim == anim::CAST
             && s.anim != anim::CAST
             && let Some((since, of)) = seen.cast_since.take()
         {
             let (cast, slack) = (self.book.cast_ticks(of), (0.1 / self.dt) as u32);
-            if cast > 0 && s.tick + slack < since + cast {
+            if self.book.named(of) && self.book.makes(of) {
+                // A row that names a set and is let go as a bolt or an area (review RA3, S2):
+                // left before its first sample's tick and its cast, it was cut unless a thing
+                // of its came since the cast began; the zone lists a bolt and an area every
+                // tick from its first and a caster by its band, so that thing is read by this
+                // frame's end (`take` decides). A clock alone heard a cut late in the cast as
+                // none, and a cast whose first sample was lost as cut when it was let go.
+                if cast > 0 && gm_core::sim::tick_delta(s.tick, since.wrapping_add(cast)) < 0 {
+                    self.cuts.push((s.id, since, of, s.pos));
+                }
+            } else if cast > 0 && s.tick + slack < since + cast {
+                // Else by its first sample's tick and its ability's cast, with a far band's
+                // interval of slack for a late first sample (6 ticks at 64 Hz, 2 at 20 Hz).
                 let maker = Maker::First(PROJECTILE);
                 self.beat(Rule::CastCut, Beat::Cut, of, maker, here, s.id, s.id);
             }
@@ -1242,6 +1267,7 @@ impl Scene {
     /// flight ended (`landed`, FEEL.md 3.4).
     pub fn removed(&mut self, id: u32, hits_world: &dyn Fn(Vec3, Vec3) -> bool) {
         self.hit_at.remove(&id);
+        self.made.remove(&id);
         let Some(seen) = self.seen.remove(&id) else {
             return;
         };
@@ -1838,6 +1864,17 @@ impl Scene {
     /// how many of it at most (`most`) keeps that many of it, the nearest, with their layers.
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
         self.let_go_words();
+        // Another body's casts left before they could be let go (`body_sample`): cut, unless a
+        // bolt or an area of theirs, of that ability, came since the cast began.
+        for (id, since, of, at) in std::mem::take(&mut self.cuts) {
+            let made = self.made.get(&id).is_some_and(|&(tick, thing)| {
+                gm_core::sim::tick_delta(tick, since) >= 0 && (thing == of || thing == Of::Unknown)
+            });
+            if !made {
+                let maker = Maker::First(PROJECTILE);
+                self.beat(Rule::CastCut, Beat::Cut, of, maker, Some(at), id, id);
+            }
+        }
         // The lines that waited for their delays and are due now join the frame's; those
         // asked this frame are due their delay after it.
         let clock = self.clock;

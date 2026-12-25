@@ -357,10 +357,12 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     assert_eq!((wav.len(), voices, stops), (970_244, 35, 6));
     // (Pinned again 2026-12-25, review RA3: its words are stamped as the zone tells them, a
     // tick before their areas' samples; they were 0x0448_4520_7591_ceeb stamped by the frame's
-    // number, the same voices and patches seven and three ticks later.)
+    // number, the same voices and patches seven and three ticks later. Again for its S2: her
+    // Fireball's cut is asked at the frame's end, after the stagger of the same frame, whose
+    // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68.)
     assert_eq!(
         hash(&wav),
-        0x0182_ae7c_1eb9_7c68,
+        0x0753_4e8c_c955_7ea6,
         "the kit's scene sounds otherwise"
     );
 }

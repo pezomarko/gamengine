@@ -594,7 +594,6 @@ fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
 /// and each tick a blow could cut it on: is the cut heard? (`interrupt = "on_damage"`: any
 /// blow on her cuts a Firebolt, a Fireball, a Seal, an Ember Flick.)
 #[test]
-#[ignore = "RA3 S2: cured in the sound's next package"]
 fn ra3_k3_another_body_s_cast_cut_late_is_not_heard_as_cut() {
     let mut table = Vec::new();
     let mut unheard = 0;
@@ -698,8 +697,9 @@ fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
 /// ticks late (`ClientState::on_snapshot` puts a rest sample of the old stance where the lost
 /// one was), the slack is spent, and the stance leaving the cast on its release reads as
 /// "before it could have let it go". Every phase of the band's schedule against the cast.
+/// (With its cure the bolt the cast lets go is listed as the zone lists a thing: every tick
+/// from its first, the release's; a cast that ran its course always makes one.)
 #[test]
-#[ignore = "RA3 S2: cured in the sound's next package"]
 fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
     let pack = test_content::pack(TickRate::COMBAT);
     let mut lines = Vec::new();
@@ -727,7 +727,15 @@ fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
             let lost = *listed.iter().find(|k| stance(**k) == anim::CAST).unwrap();
             let mut last = anim::IDLE;
             let mut heard = Vec::new();
+            let mut bolt_from = 600 + cast;
             for &k in &listed {
+                // Her bolt, from the release on, a sample every tick to this listing.
+                while bolt_from <= k {
+                    let flown = (bolt_from - 600 - cast) as f32 * 28.0;
+                    let pos = at + Vec3::new(-flown, 0.0, 16.0);
+                    s.sample(bolt(60, bolt_from, 3, pos, -Vec3::X, 0));
+                    bolt_from += 1;
+                }
                 if k == lost {
                     continue;
                 }

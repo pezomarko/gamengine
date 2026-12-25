@@ -310,8 +310,16 @@ AP6a; FEEL.md 9): the own body's cast from its first tick (its `cast`: the tick 
 prediction began the script, `App::predict`), let go by its `release` at the release tick,
 and cut by its `cut` when its script stops before it was let go (the zone's stagger, a
 refusal, a death); another body's cast cut likewise when its stance leaves the cast before
-it could have let it go (its first `CAST` sample's tick and the cast's ticks, with a far
-band's interval of slack, 6 ticks at 64 Hz and 2 at 20 Hz). A thing of it is heard once:
+it could have let it go (its first `CAST` sample's tick and the cast's ticks) and, for a row
+whose cast is let go as a bolt or an area (its first step), no bolt or area of that body and
+that ability has come since the cast began, which the frame's end decides (the zone lists a
+thing every tick from its first and a body by its band, so a release's thing is read by
+then; since 2026-12-25, review RA3's S2: by the clock alone, with a far band's interval of
+slack, 39 of 101 cuts late in a cast went unheard, every Ember Flick's, and a cast whose
+first sample was lost was heard as cut when it was let go in 5 of 6 phases of the far
+band); another row's by the clock alone, with that slack (6 ticks at 64 Hz, 2 at 20 Hz). A
+bolt or an area the zone does not list for this client (out of its sight) leaves its cast
+heard as cut when its stance left early. A thing of it is heard once:
 another body's bolt that bursts into an area by its area's `impact` and not where the bolt
 went; the zone's copy of an own area the prediction cast, or of an own bolt's area whose
 drawn flight ended, not again. **A row heard by the verbs' sets keeps the rules those sets
