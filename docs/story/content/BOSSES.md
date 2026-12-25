@@ -88,7 +88,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 4 pieces. Standard `core/iron`, `frame/oak`, `catalyst/umbra`, `gem/quartz`. Top `core/giantbone` (a tooth of the Sleeper), `frame/ironwood`, `catalyst/umbra`, `gem/garnet`. Coin 3.
 - **Stands again.** The earth will not take him. He is at the stones by the next new moon, with nobody's blood left to buy a face.
 - **Says.** "I pressed a seal. Wax and a ring. That is all a seal is." · "I grind for the whole Vale. Ask them who feeds them." · "One of mine each month. I counted. I always counted."
-- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds.
+- **New.** The mill room; the Jaw; lamps that can be put out and lit; hawthorn that holds. His flour is `murk`. He is two rows, one for each shape: SLICE-QUEENS-VALE.md 5 has them.
 
 ### Sadron
 `kept` · rank VI · under the Black Mill's bed-stone · **For** a few
@@ -99,7 +99,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Drops.** 3 pieces. Standard `core/bronze`, `frame/yew`, `catalyst/rime`. Top `core/steel`, `frame/yew`, `catalyst/rime`. Coin 3.
 - **Stands again.** The School writes his name in again. It costs the School something each time, and Galdot can say what.
 - **Says.** "A face for a kinsman. He thought it cheap. They always do." · "I was one of twelve. I was the one who was slow at the door." · "Read it, then. I have not heard it in a long time."
-- **New.** A reading that ends a fight; a body with no shadow.
+- **New.** A reading that ends a fight; a body with no shadow. His row and what it waits for are in SLICE-QUEENS-VALE.md 5.
 
 ### Trnovita
 `trnovita` · rank VII · the Sleeper's ribs, under the hawthorn hill · **For** many · a great dragon

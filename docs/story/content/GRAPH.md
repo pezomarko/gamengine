@@ -225,9 +225,9 @@ Opens when: sworn.
 
 | Quest | Needs | Led from | Opens |
 |---|---|---|---|
-| QV-F1 Where told not to | nothing | PM-F5 | QV-F2 |
+| QV-F1 Where told not to | nothing | PM-F5 | QV-F2, QV-F3 |
 | QV-F2 A rib is a beam | QV-F1 | - | QV-F3 |
-| QV-F3 Fill it in | QV-F2 | - | QV-F4 |
+| QV-F3 Fill it in | QV-F1 | QV-F2 | QV-F4 |
 | QV-F4 Ten thousand | QV-F3, PM-F3, QH-F3, SM-F3, MI-F3, PB-F3, US-F3, PO-F3 | - | none |
 
 ## 5. Quarry Hills
@@ -592,7 +592,7 @@ the mask that the first one needs a leader for.
 ## 15. Knots found, and what was done
 
 A knot is a place where the graph, read strictly, could not be walked, or said two things.
-Fifteen were found. Two of them were in quests added this round.
+Sixteen were found. Two of them were in quests added this round.
 
 | Knot | What was wrong | What was done |
 |---|---|---|
@@ -610,6 +610,7 @@ Fifteen were found. Two of them were in quests added this round.
 | Two quests with one name | PM-B27, new this round, had the title and the cure of MI-T4. | Retitled, and paired with it: at the Baths the name is found, at Slapovi it has to be given. |
 | The Brute's second step | PM-B5 pointed at the Footing and not at PM-B6. | It points at both. |
 | The pearl | US-T8 asks for a pearl of the reef and did not say where one is had. | It names US-F2. |
+| The hole and the map | QV-F3 hung on QV-F2, the bone-digger's map. The abbot's ruling follows from the boy's hole and not from the map, and a first slice of the Vale leaves the digger out (SLICE-QUEENS-VALE.md). | QV-F3 needs QV-F1 alone, and QV-F1 points at both. |
 | The muster in a closed land | GV-R2 is for everyone sworn, and is held at the Watch, which stands in a land that opens only to five stones and five Hands. | GV-R2 says that on that day the Watch and the road are open to everyone sworn. |
 
 ## 16. Dead ends found, and what was done
