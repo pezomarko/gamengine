@@ -2008,6 +2008,82 @@ whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
 (108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
 second curve, which would give (72, 32, 10) before any occlusion.
 
+### 14.8 The fixtures' models: what opens (2026-12-25, ART-3)
+
+A dungeon of doors and chests needs things with moving parts, and nothing in the pack has one:
+its door is one mesh, and so is every chest of the generated library (pull request 200). A
+**fixture** is drawn as a *body* (what never moves) and *parts* (each rigid, each turning or
+sliding about its own origin); a key is a part that stands alone. Every one of them is a rigid
+model of its own, of the ordinary scenery class (14.3: 1,500 triangles, a 256 atlas, never
+`hero`), so neither the model format nor the renderer learns anything new. What a fixture *does*
+is not here: its states, how far a part goes and how fast, what is solid when.
+
+| What | Where |
+|---|---|
+| the table | `assets/fixtures/models.toml` (its header is the reference) |
+| a model, baked | `assets/fixtures/src/<key>.glb` |
+| the recipes | `scripts/art/fixtures.py`; what they are painted from: `scripts/art/fixtures/` (`pictures.toml` has the words, seeds and hashes) |
+| as the game reads it | `assets/built/content/world/fixtures/<key>.gmm` and `.etc.gmm` |
+
+```sh
+PY=$GM_ART_CACHE/venv-*/bin/python      # numpy and Pillow of scripts/art/requirements.txt
+$PY scripts/art/fixtures.py             # every model, or the keys named; --check compares
+gm-tools fixtures build                 # the .gmm files and the table's measured columns
+gm-tools fixtures check --built assets/built/content/world
+gm-tools fixtures look chest_plain --angle 0,45,105 --out x.png
+```
+
+**The space.** The map's: units, +X the front, +Y the left, +Z up, every part shut. A part's
+origin is **on its hinge**, and the hinge is an axis of its own space: `y` for a lid (its origin
+the outer back edge of the rim, everything of it at x >= 0 and z >= 0), `z` for a leaf (its
+origin the foot of a round hanging post of half its thickness). Opening is clockwise seen from the
+axis's positive end, looking back at the origin. A key's origin is the middle of its ring, its
+shaft along +X, its bit down. `fixtures check` proves each of these on the models, with the
+class's limits, the sources, the credits and the measured columns; `cargo test -p gm-tools` proves
+the committed files byte for byte and the way things turn.
+
+| Model | Triangles | Atlas | Bytes, desktop / phone | |
+|---|---|---|---|---|
+| `chest_plain`, `chest_plain_lid` | 556, 550 | 256, 256 | 19,878, 20,553 / 17,462, 17,588 | the library's `chest`; 25 deep, 39 long, 28 high shut |
+| `chest_warden`, `chest_warden_lid` | 556, 550 | 256, 256 | 18,882, 19,631 / 16,020, 16,341 | the same faces in black boards, blood red iron and gold |
+| `door_dungeon_leaf` | 730 | 256 | 21,662 / 14,875 | 96 wide with its post, 160 high, 8 thick, the same on both faces: two shut a mouth of 192, one of them turned half round |
+| `door_warden_leaf` | 730 | 256 | 22,628 / 17,855 | the same faces in the Warden's colours |
+| `door_dungeon_posts` | 64 | 256 | 17,234 / 16,029 | two posts of 32 that narrow the broad stair's 256 to 192 |
+| `key_brass` | 262 | 128 | 5,763 / 5,130 | the library's `key_iron`, 15 units long |
+| `key_skull` | 300 | 128 | 16,227 / 16,367 | the library's `key_skull` in bone and red, 16 long |
+
+Nine models, 4,298 triangles, **162,458 bytes on a desktop and 137,667 on a phone**, of the
+458,752 of `[art] max_fixtures_bytes`. They are charged to the world's share whole, on either
+tier: no map names a model of them, but the dungeon, which a first session goes down to, has one of
+each. (The share on 2026-12-25 with them: desktop 9,969,122 of 12,582,912, phone 5,449,255 of
+6,291,456.) They do not count among `max_scenery_models`.
+
+**How they are made: clean faces, painted from the generated picture.** The first try cut the
+generated chest open with solid booleans (its raw mesh is closed, 592,720 triangles, and takes
+them well) and decimated the halves. It opened, and at 700 and 500 triangles its rims were ragged, a slit
+showed at the hinge, and the back, which no picture shows, was blotched: a scene's eye is two
+metres off. So the chest is built of boxes, an arch and hoops to the generated one's own measures, and its
+**paint is lifted off the generated picture**: the camera the picture was painted from is known
+(7.9's `find_eye`), so a flat patch of it (the side's boards, the arch's, the lock) can be taken
+off square and laid on a face. The iron is painted by the script in the picture's own colour.
+A repaint of the picture is then the same chest in other colours with no new shape: the
+Warden's cost one picture. A door's leaf needs no camera: the painter was asked for it flat from
+the front.
+
+**Judged** in the game's renderer inside `dungeon.bsp` at 1920x1080: closed, half open and open,
+from two metres and from ten, and the doors hung in all four of the dungeon's mouths. Rays from
+seventy-two sides at five angles of the lid look for a back met before a front (backs are not
+drawn, so that is a hole one sees through): this found every round bar inside out, which the
+pictures had not shown; what is left on the chest is slivers, under two rays in ten thousand, and
+on a leaf, the posts and the skull none.
+
+Rejected: `gate_dungeon`, the library's only door (a closed lump with an arch of its own, 3.2 m
+high, for mouths of 6 by 5 m); `chest_open` of the library as the opened state (another chest: the
+lid would jump); one mesh with a skeleton (a format change for a hinge); the leaf at another scale
+for the broad stair (a scale is uniform: 213 high in a mouth of 160); a leaf of 128 there (open, it lies on
+the stair's torches); a grey iron key (16 cm of dark iron, a smudge at two metres on the Gate's floor); the
+library's `chest_gold` for the Warden (it reads as a present).
+
 ## 15. The world's tiles (2026-12-24, the start-phase campaign, WLD-2a)
 
 What the faces of a map wear. Until this section a map's textures were twenty-one patterns
