@@ -153,6 +153,15 @@ impl Input {
         }
         if let Some(r) = rpg {
             self.just_pressed.clear();
+            // What a fight's blow held up (MODES.md 5.3): an item's key is used after it,
+            // and the guard comes up after it.
+            let use_slot = if use_slot > 0 { use_slot } else { r.use_slot };
+            if use_slot > 0 {
+                b |= buttons::USE;
+            }
+            if r.guard_waits {
+                b &= !buttons::GUARD;
+            }
             return SimInput {
                 buttons: b | r.buttons,
                 yaw,
@@ -348,12 +357,12 @@ impl App {
             return;
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
-        self.rpg.press_on(&self.bsp, from, dir, on);
+        self.rpg.press_on(&self.bsp, from, dir, on.as_ref());
     }
 
     /// The body a press at a pixel is on: the one under it, or under a finger the enemy
     /// it landed beside (`Rpg::near`).
-    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<u32> {
+    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<crate::rpg::Body> {
         self.rpg_under(at).or_else(|| {
             let (vp, size) = self.view.last_vp.filter(|_| finger)?;
             let glass = (vp, size, self.ui_scale());
@@ -362,7 +371,7 @@ impl App {
     }
 
     /// The body under a pixel in the RPG mode, by the last frame's view.
-    pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<u32> {
+    pub(super) fn rpg_under(&self, cursor: (f32, f32)) -> Option<crate::rpg::Body> {
         let (vp, size) = self.view.last_vp?;
         let (from, dir) = crate::rpg::Rpg::ray(vp, size, cursor)?;
         crate::rpg::Rpg::pick(&self.bsp, from, dir, &self.rpg_bodies())
@@ -376,7 +385,14 @@ impl App {
         };
         let quick = at.elapsed().as_secs_f32() < DOUBLE_CLICK_SECS;
         let turned = (self.sim.yaw - yaw).abs() > 1.0 || (self.sim.pitch - pitch).abs() > 1.0;
-        if quick && !turned && self.rpg.hover(self.rpg_under(cursor)) == crate::rpg::Hover::Attack {
+        if quick && !turned {
+            self.second_at(self.rpg_under(cursor));
+        }
+    }
+
+    /// The second move at the target, when that is the body pressed (MODES.md 5.5).
+    fn second_at(&mut self, on: Option<crate::rpg::Body>) {
+        if self.rpg.cast.is_none() && on.is_some_and(|b| self.rpg.target == Some(b.id)) {
             self.rpg.ask(crate::rpg::Act::Secondary);
         }
     }
@@ -635,9 +651,7 @@ impl App {
                 }
                 TouchEvent::Tap(..) => {}
                 TouchEvent::LongPress(Zone::World, at) if !up => {
-                    if self.rpg.hover(self.rpg_on(at, true)) == crate::rpg::Hover::Attack {
-                        self.rpg.ask(crate::rpg::Act::Secondary);
-                    }
+                    self.second_at(self.rpg_on(at, true));
                 }
                 TouchEvent::LongPress(..) => {}
                 TouchEvent::Drag(dx, dy) => {
@@ -667,7 +681,7 @@ impl App {
             if self.on_tracker(self.pointer.cursor) {
                 return self.set_cursor(CursorIcon::Pointer);
             }
-            match self.rpg.hover(self.rpg_under(self.pointer.cursor)) {
+            match self.rpg.hover(self.rpg_under(self.pointer.cursor).as_ref()) {
                 crate::rpg::Hover::Cast => CursorIcon::Cell,
                 crate::rpg::Hover::Attack => CursorIcon::Crosshair,
                 crate::rpg::Hover::Body => CursorIcon::Pointer,
