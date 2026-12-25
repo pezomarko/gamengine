@@ -479,7 +479,9 @@ What a build comes to in numbers is the character window's (4.5).
 Creation is identity (START.md 3): the body, the control style, the name. One screen state,
 `Screen::Create(step)`, three steps, each a screen of its own for a script (`create body`,
 `create style`, `create name`); the strip at the top shows the three with the one being
-taken lit and the ones done marked (`ui.steps`, `create.steps.<n>`). **Next** and **Back** keep everything chosen; Escape is
+taken lit (`ui.steps`, `create.steps.<n>`). One that is done is a button back to it, as Back is,
+and one to come has no frame and is off (2026-12-25: a player pressed "1 Who are you?" to take
+another body, nothing happened, and he began with the wrong one for good). **Next** and **Back** keep everything chosen; Escape is
 Back. Points and elements are not asked for: the character starts with its body's suggested
 spread and element and may change them freely until the rite (4.5). The body shown always
 wears what the picked body starts with in the picked style, made again on every change of
@@ -493,7 +495,10 @@ who it is in plain words (the blurb: sex, age and build, frankly), **what it sta
 (its weapon and what its left hand holds, read from `BodyDef::start`, by the table's names
 with the item's own line under each; its body skill), and its suggested element (or that it
 has none to begin with), with what one does for this body (`body.<key>.element`, held to the
-content by a test: who casts, and what). The panel:
+content by a test: who casts, and what). In a low frame the card gives up, in this order, the
+display face, the lines of what is held, half of its gaps and the element's line, and only
+then the skill's: "Fade" alone tells nobody what is taken for good, and at 1280×720 every
+body's says what it does. The panel:
 the five attributes by their names with **five pips and a word** each (weak, low, fair,
 good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
 five), what each is for where there is room, what the body is good and weak at
@@ -512,7 +517,9 @@ one, because nobody aims a phone with a mouse), four rows of what the hands of *
 each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
 show by themselves, and nothing here writes a key's name): how to walk, a dash on Space for
 the body that has one, its own skill by name, the weapon in its hand on First Person's `1` and
-a scope where that has one. Under fingers the rows are sentences and have no caps
+a scope where that has one. The words of a card's rows stand in one column beside the keys,
+long ones on two lines, and in a card with no room for that (1280×720) all of them under their
+keys. Under fingers the rows are sentences and have no caps
 (`ui.create_style.touch_*`: "bar" and "second" are names of nothing a player has seen). And
 what this body holds in that style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
 the body's own weapon is none that shoots, in the inventory beside one that does
@@ -727,10 +734,13 @@ away; the inventory opened over another tab turns the window to the gear
 (`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
 Build tab's elements and control styles with it, and so was its close button). (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
-window first. For the same reason the chat log gives way to the window: it keeps the
-rows of its room that are under the window's foot (five at 1080p), and in a frame where
-the window stands over all of it (640 dots) it is not drawn while the window is up
-(`App::chat_under_window`).
+window first. For the same reason the chat log gives way to every window (since 2026-12-25;
+to this one alone until then, and at 1280×720 its words stood in the smith's shop, the
+people's page, a trade, the controls, the settings and the travel card): the windows are drawn
+first and tell the toolkit where they stand, and the log has what they leave of its room
+(`Ui::free_of_windows`): the rows under a window's foot (five at 1080p), or, where there is
+none, the column left of it if that is 150 dots wide; where neither is, or a card dims the
+frame, it is not drawn (`App::chat_screen`).
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
 HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
@@ -905,7 +915,8 @@ one has passed.
 
 - **Rows**, a zone each (`travel.row.<zone>`): the place's name and what it is for, both
   from the words table (`place.<zone>`); at the right "You are here", "Your next stage",
-  "Full", or who is there ("7 players", "Nobody there").
+  "Full", or who is there ("7 players", "Nobody there"). A row is 40 dots high (a
+  name and two lines of small print), under a finger 48.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
@@ -919,7 +930,8 @@ one has passed.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
   here; else the zone it was opened for (the journey's card names one); else the first
   place one can go to. Never a row
-  that is shut (here, locked, full, not from a browser); none at all when every row is.
+  that is shut (here, locked, full, not from a browser); none at all when every row is, and
+  the panel beside then says "Pick a place to go to." (it was an empty box until 2026-12-25).
 - **Beside the list**: the picked place's name and line, why it is shut if it is, and two
   buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
   from the menu; Escape). Go is off for a shut place and for none, and says the same
@@ -1002,7 +1014,11 @@ The chat plate itself is drawn in the room these lanes give it once the HUD has 
 (`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
 leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-24 it was
 drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
-first cell's name.
+first cell's name. With the line open the log reaches up to the squad's plate, or to the own
+one with no squad, and no further (`HudLayout::chat_top`; until 2026-12-25 it lay over the
+squad, whose state is what one looks at in a fight). On a phone the squad reaches down into
+the closed log's room: that starts under it, and takes the lesson's strip while there is no
+lesson (`HudLayout::log_under_squad`).
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
@@ -1191,6 +1207,7 @@ again, what is as true in a minute.
 | `rack` | peace | since the first blow, within 10 m of a rack that lends (4.5.3) | its window was open; read | `E` at the rack to try any weapon. What you try stays here. |
 | `objective` | peace | a goal over 8 m off has stood 3 s since the first blow, and he has not gone toward it | came 6 m nearer to it, or had the way shown on the journey's map; read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `build` | peace | a stage that opened something was passed, unbound, he stands | my character's window was open on the build | You are unbound: until the Rite, `C` changes your points and elements. |
+| `altar` | peace | only the Rite is left, and an altar is within 30 m | the altar was asked (`E`); read | `E` at the altar begins the Rite. No hurry. |
 | `journey_map` | peace | the same, once `J` opens the map | the map was open | `J` opens your journey: every stage and what it gives. |
 
 - **What is done is done**: every frame every lesson's act is looked for, before its moment,
@@ -1274,7 +1291,7 @@ sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by th
 `rack` (2026-12-25): beside a weapon rack that lends (ten metres), in peace, with the first blow
 struck; it ends when the rack's window opens (4.5.3), or read.
 
-Waiting for what they teach: `teach.styles`, `teach.altar` (the rite).
+Waiting for what they teach: `teach.styles`.
 
 ## 5. Chat
 

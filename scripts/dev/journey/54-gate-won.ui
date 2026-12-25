@@ -11,15 +11,29 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Dungeon"
+expect #game.zone says "Town"
 sleep 1
 
-# Round the tank, which stands before its commander and is not walked through.
+# (In by the menu again: whoever left a room in the middle of its fight wakes where he stood.)
+step into the dungeon
+key Escape
+wait screen menu
+click #menu.travel
+wait screen travel
+click #travel.row.dungeon
+click #travel.go
+wait screen game
+expect #game.zone says "Dungeon"
+sleep 2
+
+# (Into the archway from any of the nine spots, as in part 50.)
 step fight beside the squad
-hold D 0.5
-hold W 1.6
-hold A 0.6
-hold W 1.6
+press W 7
+sleep 1.6
+hold D 0.6
+hold A 1.4
+hold D 1.4
+sleep 1.5
 @rpg key Tab
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12

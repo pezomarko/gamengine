@@ -1750,17 +1750,14 @@ fn every_thing_the_content_defines_has_its_picture_in_a_cell() {
         check(material, &item(2, "", &[], &[material]));
     }
     assert!(seen > 50, "{seen} things");
-    // The six the bundle has no picture for on 2026-12-24 (two armours and the two
-    // accessories have no model to bake one from; two kinds of shot are not painted): the
-    // glyph of their kind is what a player sees. This list only shrinks: a thing that
-    // gets its picture must leave it, and no other may lack one.
-    const NO_PICTURE_YET: [&str; 6] = [
+    // The three the bundle has no picture for (two armours and the ring have no model to
+    // bake one from; six on 2026-12-24): the glyph of their kind is what a player sees.
+    // This list only shrinks: a thing that gets its picture must leave it, and no other may
+    // lack one.
+    const NO_PICTURE_YET: [&str; 3] = [
         "mail_shirt (kind/item)",
         "plate (kind/item)",
         "ring (kind/item)",
-        "cape (kind/item)",
-        "pistol_round (kind/item)",
-        "carbine_round (kind/item)",
     ];
     assert_eq!(
         lacking, NO_PICTURE_YET,

@@ -258,6 +258,8 @@ pub(crate) struct Facts {
     /// The build is still free to change; and my character's window, where it is, is up.
     pub unbound: bool,
     pub sheet: bool,
+    /// Only the Rite is left of the journey, and an altar is near enough to go to.
+    pub altar: bool,
     /// The journey's map opens on its key; and it is open.
     pub map: bool,
     /// How far the nearest weapon rack is that lends (START.md 3.3).
@@ -304,6 +306,8 @@ struct Did {
     /// The weapon rack was looked at.
     racked: bool,
     journey: bool,
+    /// An altar was asked.
+    asked: bool,
 }
 
 /// What the hands have done in the control style that is played.
@@ -923,6 +927,15 @@ const LESSONS: &[Lesson] = &[
         |_, d, _| d.sheet,
         |_, _| Rows::of(W::TeachBuildText).touch(W::TeachBuildTextTouch),
     ),
+    // (Before the prompt, which is only there once one stands at it: what the thing is, and
+    // that it does nothing by itself. The card has the rest.)
+    Lesson::new(
+        "altar",
+        Kind::Peace,
+        |f, _, _| f.altar,
+        |_, d, up| d.asked || up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachAltarText).touch(W::TeachAltarTextTouch),
+    ),
     Lesson::new(
         "journey_map",
         Kind::Peace,
@@ -1020,6 +1033,11 @@ impl Lessons {
     /// The key was pressed at a shrine.
     pub(crate) fn washed(&mut self) {
         self.did.washed = true;
+    }
+
+    /// An altar was asked what it does.
+    pub(crate) fn asked(&mut self) {
+        self.did.asked = true;
     }
 
     /// A weapon rack's window was opened.

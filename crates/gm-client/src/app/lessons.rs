@@ -8,7 +8,8 @@ use gm_net::control::{ARRIVAL, Doing, Journey, MomentKind, RITE};
 const KIT: &str = "kit";
 /// How far a creature is one that may matter, in the engine's units (25 m).
 const SIGHT: f32 = 800.0;
-/// A shrine this near is one to go to, in the engine's units (30 m): the room's own.
+/// A shrine or an altar this near is one to go to, in the engine's units (30 m): the
+/// room's own.
 const SHRINE_NEAR: f32 = 960.0;
 /// Blows were traded this lately, or one was swung at the body: a fight is on.
 const FIGHT_SECS: f32 = 4.0;
@@ -201,6 +202,14 @@ impl App {
         let journey = o.hud.journey.as_ref();
         let struck = |j: &Journey| j.has(ARRIVAL);
         let fingers = self.pointer.fingers.seen;
+        let by = |points: &[Vec3]| {
+            let far = |at: &Vec3| (*at - c.mover.mv.origin).length();
+            points.iter().any(|at| far(at) <= SHRINE_NEAR)
+        };
+        let rite_left = |j: &gm_net::control::Journey| {
+            let next = pack.current_stage(&j.passed);
+            !j.bound && next.is_some_and(|(_, s)| s.trial == gm_net::control::RITE)
+        };
         Some(Facts {
             time,
             style,
@@ -244,10 +253,7 @@ impl App {
             friend: picked.is_some_and(|id| side_of(o, id, 0) == BodySide::Friend),
             wounded: wounded(o, c),
             harm: harm(c),
-            shrine: self
-                .shrines
-                .iter()
-                .any(|at| (*at - c.mover.mv.origin).length() <= SHRINE_NEAR),
+            shrine: by(&self.shrines),
             way,
             goal: goal.and_then(|(_, far)| far),
             opened: journey.is_some_and(|j| {
@@ -260,6 +266,7 @@ impl App {
                 .character_page
                 .as_ref()
                 .is_some_and(|page| page.tab == Tab::Me),
+            altar: by(&self.altars) && journey.is_some_and(rite_left),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
             rack: self.rack_near(),
             journey: self.screens.journey.is_some(),
