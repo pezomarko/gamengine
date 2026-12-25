@@ -180,6 +180,42 @@ fn held() -> HudFacts {
     facts
 }
 
+/// A bound character on its way to the smith (START.md 5): the longest the paper after the
+/// journey gets, in the purse's two cases, and what it says in the Arena.
+fn after_the_rite(which: usize) -> HudFacts {
+    let mut facts = arrival();
+    let offer = |have| smith::Offer {
+        item: "Greatsword".into(),
+        have,
+        makes: vec![smith::Make {
+            parts: vec!["Iron".into(), "Ash".into(), "Basalt".into()],
+            fee: 10,
+        }],
+    };
+    let word = |key: &str| {
+        let word = gm_words::find("stage", "after", key);
+        word.unwrap_or_else(|| panic!("no {key}")).to_string()
+    };
+    let (costs, lacks) = match which {
+        0 => smith::said(&offer(12), Some(("The Warden", 2)), Some(20)),
+        1 => smith::said(&offer(3), Some(("The Warden", 2)), Some(20)),
+        _ => (None, None),
+    };
+    facts.tracker = Some(TrackerFacts {
+        title: word(if which < 2 { "smith_at" } else { "arena_at" }),
+        task: word(if which < 2 {
+            "smith_away"
+        } else {
+            "arena_here"
+        }),
+        notes: lacks.into_iter().collect(),
+        share: costs.map(|line| ShareFacts { line, part: None }),
+        place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
+        ..TrackerFacts::default()
+    });
+    facts
+}
+
 /// A camera at the origin looking along +Y, and three bodies before it.
 fn view() -> glam::Mat4 {
     view_of((1920.0, 1080.0))
@@ -306,7 +342,14 @@ fn apart(a: Rect, b: Rect) -> bool {
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
     for size in SIZES {
-        for (name, facts) in [("fight", fight()), ("arrival", arrival()), ("held", held())] {
+        for (name, facts) in [
+            ("fight", fight()),
+            ("arrival", arrival()),
+            ("held", held()),
+            ("to the smith", after_the_rite(0)),
+            ("to the smith, poor", after_the_rite(1)),
+            ("in the arena", after_the_rite(2)),
+        ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
