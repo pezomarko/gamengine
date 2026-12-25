@@ -581,7 +581,17 @@ mod tests {
 
     #[test]
     fn every_committed_map_passes() {
-        for name in ["test_room", "arena", "town", "dungeon", "title", "vocab"] {
+        for name in [
+            "test_room",
+            "arena",
+            "town",
+            "dungeon",
+            "title",
+            "vocab",
+            "smithy",
+            "cloister",
+            "church",
+        ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);
         }

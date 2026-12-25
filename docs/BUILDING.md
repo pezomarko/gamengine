@@ -1482,6 +1482,16 @@ cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gat
 cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```
 
+The valley's three pieces, the church, the cloister and the smithy (WORLD.md 2.2), are maps
+of their own too, each written from the designer's table of it by one generator; a map's
+first lines say what the generator read into its table:
+
+```sh
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv   # assets/maps/src/church.map
+cargo run -p gm-tools -- map build assets/maps/src/church.map           # 18 s; the cloister 16 s, the smithy 1 s
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv --check
+```
+
 ```sh
 # the land as a plan, from its files alone, at 2 m a pixel over W5's window
 cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
