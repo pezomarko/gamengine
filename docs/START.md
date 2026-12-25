@@ -152,7 +152,12 @@ weapon, the Signature joins the bar, the arena opens.
 - **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
-  return after 600 s, and a player who left to practise should not have to clear it again to bind.
+  return after 600 s and the Warden after 120, and a player who left to practise should not have to
+  clear it again to bind.
+  Both are named wherever the rite is the next step (2026-12-25; a winner killed on the way to the
+  one had never heard of the other, B-29): the stage's own sentence in the Dungeon, and the first
+  line of advice on the death card of one who falls there with nothing but the rite before him
+  ("The altar in the Town will do as well.").
 
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
@@ -605,6 +610,10 @@ After it the map points at what the world offers next: the arena, the smith, hir
     against 21 and 11. The price, said when he is called and again as the fight with him begins: a
     newcomer who comes within two minutes of the Warden's last fall passes his stage on a Warden
     without a drop.
+  - **A line holds the whole fight** (2026-12-25; COMPANIONS.md 9.4): the creatures a held player
+    fights and his squad turn back at his line, and nothing lands across it; a creature of a stage's
+    room stays in it; a fight is not begun again over somebody who stands in it, and says so when it
+    is.
   - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
     behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
     say whose pass it is.
