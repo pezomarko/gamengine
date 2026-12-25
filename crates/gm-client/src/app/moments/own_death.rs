@@ -63,8 +63,17 @@ impl App {
                 }
             }
             _ => {
+                let own = m.fights.iter().any(|f| f == name);
                 m.fights.retain(|f| f != name);
                 m.fight_over = now;
+                // (The zone says the sentence; the tracker keeps the short of it.)
+                if let Some(o) = self.online.as_mut()
+                    && own
+                    && state == EncounterState::Reset
+                    && o.is_of_the_stage(name)
+                {
+                    o.hud.order.again = Some(Instant::now());
+                }
             }
         }
     }
@@ -150,23 +159,28 @@ impl App {
             self.input.platform()
         };
         let named = if over_time { effect_name } else { "" };
+        // Who fell with nothing but the rite before him need not come back here for it.
+        let zone = (self.online.as_ref()).map(|o| o.zone_name.clone());
+        let zone = zone.unwrap_or_default();
+        let at_the_rite = pack.is_some_and(|pack| death::at_the_rite(pack, &zone, self.passed()));
+        let town = at_the_rite.then(|| w(W::AdviceTownAltar).to_string());
         let cleanse = self.own_cleanse();
         death::Facts {
             said: death::sentence_of(killer.as_ref(), with.as_deref(), over_time),
             rows,
-            tries: death::tries(
-                d.advice,
-                named,
-                cleanse.as_deref(),
-                killer.as_ref(),
-                self.style(),
-                platform,
-            ),
-            zone: self
-                .online
-                .as_ref()
-                .map(|o| o.zone_name.clone())
-                .unwrap_or_default(),
+            tries: town
+                .into_iter()
+                .chain(death::tries(
+                    d.advice,
+                    named,
+                    cleanse.as_deref(),
+                    killer.as_ref(),
+                    self.style(),
+                    platform,
+                ))
+                .take(death::TRIES)
+                .collect(),
+            zone,
             rise: Rise::In(RESPAWN_MS as f32 / 1000.0),
             unbound: self.owner().is_some() && self.journey().is_some_and(|j| !j.bound),
         }
