@@ -29,13 +29,16 @@ impl App {
         if let Some(land) = self.active.as_ref().and_then(|a| a.renderer.land.as_ref()) {
             let s = &land.seen;
             line.push_str(&format!(
-                " land_tiles={} land_steps={}/{}/{}/{} land_solid_meshes={} land_triangles={}",
+                " land_tiles={} land_steps={}/{}/{}/{} land_solid_meshes={} land_pieces={} land_trees={}+{} land_triangles={}",
                 s.tiles,
                 s.by_step[0],
                 s.by_step[1],
                 s.by_step[2],
                 s.by_step[3],
                 s.solid_meshes,
+                s.pieces,
+                s.trees[0],
+                s.trees[1],
                 s.triangles
             ));
         }

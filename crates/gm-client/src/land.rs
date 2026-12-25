@@ -12,6 +12,13 @@
 //! - **The solids** are one mesh a tile: the faces `gm_land::shape` makes of each, in the
 //!   paints of its look; one that crosses a tile's edge is drawn by the first tile that
 //!   carries it.
+//! - **Water** is each body's flat surface at its level, cut to the tiles whose ground
+//!   dips under it, and a fall under an edge that stands over a lower body (`water`); it
+//!   is part of its tile's solid mesh, in a paint of the palette, lit as level ground is.
+//! - **A piece** is its map's own mesh and lightmap, drawn by the renderer as a map is
+//!   (`Land::piece_meshes`, `Drawn::piece_view`).
+//! - **The trees** are the tiles' instances of the manifest's models, drawn in bands by
+//!   distance (`trees`).
 //! - **The sky** is one triangle at the far depth, drawn after what is solid.
 //! - **Positions** are a tile's own, and a tile is placed relative to the corner of the tile
 //!   the eye is in (WORLD.md 3): 147,000 units from the origin an f32 is a 64th of a unit.
@@ -30,6 +37,10 @@ use gm_land::{LandDir, LandWorld, Parts, Solid, Tile};
 
 use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
+use crate::world::WorldMesh;
+
+mod trees;
+mod water;
 
 /// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
 /// landmarks (WORLD.md 8).
@@ -49,6 +60,9 @@ pub const CELL_PIXELS: f32 = 8.0;
 const STEPS: usize = 4;
 /// What a skirt hangs below the worst its edge stands off a coarser one, units.
 const SKIRT_MARGIN: f32 = 8.0;
+/// How far a tree may reach past its tile's square and over its ground, units: the
+/// tallest model at the largest scale a file holds stands well within it.
+const TREE_REACH: f64 = 4096.0;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
 
@@ -275,6 +289,11 @@ struct TileMesh {
     /// What its solids reach: x and y from its corner, z as it is.
     solid_bounds: ([f32; 3], [f32; 3]),
     solids_made: usize,
+    /// The triangles of water among them, and how many falls they hold.
+    water_triangles: usize,
+    falls: usize,
+    /// The scenery placed by rule that stands on it.
+    grove: trees::Grove,
 }
 
 /// A land's meshes, until the renderer takes them.
@@ -282,6 +301,12 @@ pub struct Mesh {
     side: u32,
     spacing: u32,
     tiles: Vec<TileMesh>,
+    /// The scenery models the tiles' instances index (the manifest's `modl`), the pack's
+    /// scenery they are read from (none: no tree is drawn), and the bands' ends where
+    /// they are not the adapter's own (`--land-trees`).
+    models: Vec<String>,
+    pack: Option<std::path::PathBuf>,
+    bands: Option<trees::Bands>,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -290,6 +315,11 @@ pub struct Opened {
     pub tiles: usize,
     pub tiles_of_land: usize,
     pub solids_drawn: usize,
+    /// The triangles of water made, falls with them, and the falls.
+    pub water_triangles: usize,
+    pub falls: usize,
+    /// The instances of scenery placed by rule on the tiles held.
+    pub trees: usize,
     pub read_ms: f32,
     pub mesh_ms: f32,
     pub world_ms: f32,
@@ -385,7 +415,20 @@ impl Land {
         let meshing = web_time::Instant::now();
         let palette: Vec<[u8; 3]> = land.manifest.palette.iter().map(|p| p.rgb).collect();
         let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
-        let mesh = Mesh::build(&tiles, &palette, unseen, threads);
+        let paints: Vec<(String, [u8; 3])> = land
+            .manifest
+            .palette
+            .iter()
+            .map(|p| (p.key.clone(), p.rgb))
+            .collect();
+        let mut mesh = Mesh::build(
+            &tiles,
+            &palette,
+            unseen,
+            (&land.manifest.waters, &paints),
+            threads,
+        );
+        mesh.models = land.manifest.models.clone();
         let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
 
         let making = web_time::Instant::now();
@@ -400,6 +443,9 @@ impl Land {
             tiles: tiles.len(),
             tiles_of_land: land.manifest.tiles.len(),
             solids_drawn: mesh.solids_drawn(),
+            water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
+            falls: mesh.tiles.iter().map(|t| t.falls).sum(),
+            trees: mesh.tiles.iter().map(|t| t.grove.instances.len()).sum(),
             read_ms,
             mesh_ms,
             world_ms: 0.0,
@@ -418,11 +464,14 @@ impl Land {
             ..opened
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
             opened.solids_drawn,
+            opened.water_triangles,
+            opened.falls,
+            opened.trees,
             opened.vertex_bytes,
             opened.read_ms,
             opened.mesh_ms,
@@ -444,18 +493,36 @@ impl Land {
     pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
         let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(far);
-        Land::open(dir, opts.start, Depth::of_world().far())
+        let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
+        if let Some(mesh) = &mut land.mesh {
+            // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
+            // draws none of them, as it draws no prop.
+            mesh.pack = (!opts.no_scenery).then(|| {
+                crate::install_root()
+                    .join(&opts.assets)
+                    .join(crate::content::DIR)
+                    .join(crate::scenery::DIR)
+            });
+            mesh.bands = opts.land_trees.map(|[model, crown, heights]| trees::Bands {
+                model,
+                crown,
+                heights,
+            });
+        }
+        Ok(land)
     }
 
     /// What a run on the land says of it at its end: what was opened, and what the last
     /// frame drew.
     pub fn bench_line(&self, drawn: &Drawn) -> String {
         let (o, s) = (&self.opened, &drawn.seen);
+        let bands = drawn.tree_bands().unwrap_or((0.0, 0.0));
         format!(
-            "bench: land tiles_held={} tiles_of_land={} solids={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} triangles={} draws={}",
+            "bench: land tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
             o.tiles,
             o.tiles_of_land,
             o.solids_drawn,
+            o.water_triangles,
             o.vertex_bytes,
             o.read_ms,
             o.mesh_ms,
@@ -468,15 +535,99 @@ impl Land {
             s.by_step[2],
             s.by_step[3],
             s.solid_meshes,
+            s.pieces,
+            o.trees,
+            s.trees[0],
+            s.trees[1],
+            s.trees_looked_at,
+            s.tree_draws,
+            bands.0,
+            bands.1,
             s.triangles,
             s.draws
         )
     }
 
     /// The map of nothing that stands where the client expects a map, its entities the
-    /// land's places.
+    /// land's places and, where each stands on the land, what a piece's map stands in it
+    /// for the eye: its props and its flames. (A piece's spawns and lights are its map's
+    /// own: the land's places are the land's.)
     pub fn bare_map(&self) -> Bsp {
-        bare_map(self.places.clone())
+        let mut entities = self.places.clone();
+        for piece in self.world.pieces() {
+            let offset = Vec3::from(piece.offset.map(|v| v as f32));
+            for e in &piece.bsp.entities {
+                let (Some(at), "gm_prop" | "gm_flame") = (e.origin(), e.classname()) else {
+                    continue;
+                };
+                let at = at + offset;
+                let mut moved = e.clone();
+                for (key, value) in &mut moved.props {
+                    if key == "origin" {
+                        *value = format!("{} {} {}", at.x, at.y, at.z);
+                    }
+                }
+                entities.push(moved);
+            }
+        }
+        bare_map(entities)
+    }
+
+    /// The land's pieces as they are drawn (WORLD.md 8): where each stands, and its map's
+    /// own mesh with its lightmap, as a map's is built, less its sky (the land's sky is
+    /// behind it) and what lies outside its inner bounds (where the piece is not).
+    pub fn piece_meshes(&self, palette: &crate::world::Palette) -> Vec<(PiecePlace, WorldMesh)> {
+        self.world
+            .pieces()
+            .iter()
+            .map(|piece| {
+                let place = PiecePlace {
+                    offset: piece.offset,
+                    low: piece.mins.map(|v| v as f32),
+                    high: piece.maxs.map(|v| v as f32),
+                };
+                let mut mesh = crate::world::build(&piece.bsp, palette);
+                let kept: Vec<u32> = mesh
+                    .indices
+                    .chunks_exact(3)
+                    .filter(|tri| {
+                        let corner = |k: usize| &mesh.vertices[tri[k] as usize];
+                        let sky = corner(0).layer & crate::world::SKY_FLAG != 0;
+                        let outside = (0..3).any(|a| {
+                            (0..3).all(|k| corner(k).pos[a] <= place.low[a])
+                                || (0..3).all(|k| corner(k).pos[a] >= place.high[a])
+                        });
+                        !sky && !outside
+                    })
+                    .flatten()
+                    .copied()
+                    .collect();
+                log::info!(
+                    "piece {}: {} of {} triangles drawn at {:?}",
+                    piece.name,
+                    kept.len() / 3,
+                    mesh.indices.len() / 3,
+                    piece.offset
+                );
+                mesh.indices = kept;
+                mesh.face_ranges.clear();
+                (place, mesh)
+            })
+            .collect()
+    }
+
+    /// The light of a body at `origin`: within a piece, what its map's lightmap gives
+    /// under the body's feet, as on a map; in the open, level ground's in the sun.
+    pub fn body_light_at(&self, origin: Vec3) -> [f32; 3] {
+        for piece in self.world.pieces() {
+            let own = origin - Vec3::from(piece.offset.map(|v| v as f32));
+            let within =
+                (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32);
+            if within && piece.bsp.light_point(own, own - Vec3::Z * 512.0).is_some() {
+                return crate::avatars::light_at(&piece.bsp, own);
+            }
+        }
+        self.body_light()
     }
 
     /// Where a body that starts at `at` stands: there, or as little above it as frees it.
@@ -496,6 +647,15 @@ impl Land {
     pub fn body_light(&self) -> [f32; 3] {
         self.airs.light.on(Vec3::Z).map(|c| c.clamp(0.35, 1.6))
     }
+}
+
+/// Where a piece stands and what of it is there (WORLD.md 2.2): its origin on the land in
+/// whole units, and its inner bounds in its own coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PiecePlace {
+    pub offset: [i32; 3],
+    pub low: [f32; 3],
+    pub high: [f32; 3],
 }
 
 /// A map with no face and nothing solid in it, as BSP29's bytes: one plane far below
@@ -657,6 +817,7 @@ impl Mesh {
         tiles: &[(Tile, TileData)],
         palette: &[[u8; 3]],
         unseen: Option<usize>,
+        (waters, paints): (&[gm_land::regions::Water], &[(String, [u8; 3])]),
         threads: usize,
     ) -> Mesh {
         let (side, spacing) = (tiles[0].0.side(), tiles[0].0.spacing());
@@ -664,6 +825,15 @@ impl Mesh {
             cells: (side / spacing) as i64,
             tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
         };
+        // The water, cut once: its falls ask the ground of the tiles held.
+        let wet = water::Wet::of(waters, paints, side, |x, y| {
+            let at = [x, y].map(|v| (v / side as f64).floor());
+            let tile = heights.tiles.get(&[at[0] as i32, at[1] as i32])?;
+            tile.height_at(
+                (x - at[0] * side as f64) as f32,
+                (y - at[1] * side as f64) as f32,
+            )
+        });
         let held: Vec<[i32; 2]> = {
             let mut held: Vec<[i32; 2]> = tiles.iter().map(|(t, _)| t.at()).collect();
             held.sort_by_key(|at| (at[1], at[0]));
@@ -674,12 +844,12 @@ impl Mesh {
             let jobs: Vec<_> = tiles
                 .chunks(share)
                 .map(|chunk| {
-                    let (heights, held) = (&heights, &held);
+                    let (heights, held, wet) = (&heights, &held, &wet);
                     scope.spawn(move || {
                         chunk
                             .iter()
                             .map(|(tile, data)| {
-                                TileMesh::build(tile, data, heights, held, palette, unseen)
+                                TileMesh::build(tile, data, heights, held, palette, unseen, wet)
                             })
                             .collect::<Vec<_>>()
                     })
@@ -694,6 +864,9 @@ impl Mesh {
             side,
             spacing,
             tiles: meshes,
+            models: Vec::new(),
+            pack: None,
+            bands: None,
         }
     }
 
@@ -721,6 +894,7 @@ impl TileMesh {
         held: &[[i32; 2]],
         palette: &[[u8; 3]],
         unseen: Option<usize>,
+        wet: &water::Wet,
     ) -> TileMesh {
         let n = tile.cells();
         let [cx, cy] = tile.corner();
@@ -894,6 +1068,84 @@ impl TileMesh {
                 }
             }
         }
+        // The water: each body whose level stands over the tile's lowest ground, as far
+        // as its outline lies within the tile's square; and the falls that stand on it.
+        let mut water_triangles = 0;
+        let mut flat = |corners: &[[f32; 3]], normal: [i8; 4], paint: [u8; 3]| {
+            let base = solids.len() as u32;
+            for pos in corners {
+                for (a, at) in pos.iter().enumerate() {
+                    bounds.0[a] = bounds.0[a].min(*at);
+                    bounds.1[a] = bounds.1[a].max(*at);
+                }
+                solids.push(SolidVertex {
+                    pos: *pos,
+                    normal,
+                    paint: [paint[0], paint[1], paint[2], 0],
+                });
+            }
+            for k in 1..corners.len() as u32 - 1 {
+                solid_indices.extend([base, base + k, base + k + 1]);
+            }
+            water_triangles += corners.len() - 2;
+        };
+        let square = (
+            [cx as f64, cy as f64],
+            [(cx + side as i64) as f64, (cy + side as i64) as f64],
+        );
+        for body in &wet.bodies {
+            let apart = (0..2).any(|a| {
+                f64::from(body.low[a]) >= square.1[a] || f64::from(body.high[a]) <= square.0[a]
+            });
+            if apart || body.level <= low {
+                continue;
+            }
+            for tri in &body.triangles {
+                let part = water::within(
+                    tri.map(|p| [f64::from(p[0]), f64::from(p[1])]),
+                    square.0,
+                    square.1,
+                );
+                if part.len() < 3 {
+                    continue;
+                }
+                let corners: Vec<[f32; 3]> = part
+                    .iter()
+                    .map(|p| {
+                        [
+                            (p[0] - cx as f64) as f32,
+                            (p[1] - cy as f64) as f32,
+                            body.level,
+                        ]
+                    })
+                    .collect();
+                flat(&corners, [0, 0, 127, 0], body.paint);
+            }
+        }
+        for fall in wet.falls.get(&tile.at()).into_iter().flatten() {
+            let (a, b) = (
+                [fall.a[0] - cx as f32, fall.a[1] - cy as f32],
+                [fall.b[0] - cx as f32, fall.b[1] - cy as f32],
+            );
+            // It faces the lower water: to the right of its edge.
+            let along = Vec3::new(b[0] - a[0], b[1] - a[1], 0.0).normalize_or_zero();
+            let normal = [
+                (along.y * 127.0).round() as i8,
+                (-along.x * 127.0).round() as i8,
+                0,
+                0,
+            ];
+            flat(
+                &[
+                    [a[0], a[1], fall.foot],
+                    [b[0], b[1], fall.foot],
+                    [b[0], b[1], fall.top],
+                    [a[0], a[1], fall.top],
+                ],
+                normal,
+                fall.paint,
+            );
+        }
         TileMesh {
             at: tile.at(),
             instance: TileInstance {
@@ -914,6 +1166,9 @@ impl TileMesh {
             solid_indices,
             solid_bounds: bounds,
             solids_made,
+            water_triangles,
+            falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
+            grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances),
         }
     }
 }
@@ -981,6 +1236,8 @@ struct TileGpu {
     /// Its own indices where it has holes.
     holed: Option<[(wgpu::Buffer, u32); STEPS]>,
     solids: Option<SolidsGpu>,
+    /// Its trees, as the file placed them: a frame takes them a block at a time.
+    grove: trees::Grove,
 }
 
 /// What a frame drew of the land.
@@ -991,6 +1248,13 @@ pub struct Seen {
     pub by_step: [u32; STEPS],
     /// The tiles whose solids were drawn.
     pub solid_meshes: u32,
+    /// The pieces drawn (by the renderer, as maps are).
+    pub pieces: u32,
+    /// The trees drawn, as their models and as crowns; those looked at one by one (in
+    /// the blocks a band's line crosses); their draws.
+    pub trees: [u32; 2],
+    pub trees_looked_at: u32,
+    pub tree_draws: u32,
     pub triangles: u32,
     pub draws: u32,
 }
@@ -1017,6 +1281,8 @@ pub struct Drawn {
     /// solids are.
     ground_draws: Vec<(u32, u8)>,
     solid_draws: Vec<u32>,
+    /// The trees, where the land has any and the pack their models.
+    trees: Option<trees::Trees>,
     pub seen: Seen,
 }
 
@@ -1035,6 +1301,34 @@ fn in_view(planes: &[DVec4; 6], low: DVec3, high: DVec3) -> bool {
 /// How far a point is from a box.
 fn gap(point: DVec3, low: DVec3, high: DVec3) -> f64 {
     (low - point).max(point - high).max(DVec3::ZERO).length()
+}
+
+/// How a piece at `place` is seen through a land's `view_proj`, drawn as far as `far`,
+/// in fog of `density` a unit (`Drawn::piece_view`).
+fn piece_view(view_proj: Mat4, place: &PiecePlace, far: f32, density: f32) -> Option<(Mat4, f32)> {
+    let offset = DVec3::from(place.offset.map(f64::from));
+    let own = view_proj.as_dmat4() * DMat4::from_translation(offset);
+    let eye = {
+        let e = own.inverse() * DVec4::new(0.0, 0.0, 1.0, 0.0);
+        e.truncate() / e.w
+    };
+    let (low, high) = (
+        Vec3::from(place.low).as_dvec3(),
+        Vec3::from(place.high).as_dvec3(),
+    );
+    let (r0, r1, r2, r3) = (own.row(0), own.row(1), own.row(2), own.row(3));
+    let planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r2, r3 - r2];
+    let far = far as f64;
+    if gap(eye, low, high) > far || !in_view(&planes, low, high) {
+        return None;
+    }
+    // The land's fog at the middle of the piece (land.wgsl `land_fog`), as a density
+    // over that distance.
+    let d = eye.distance((low + high) * 0.5).max(1.0);
+    let t = ((d - far * CLOSING as f64) / (far * (1.0 - CLOSING as f64))).clamp(0.0, 1.0);
+    let closing = t * t * (3.0 - 2.0 * t);
+    let density = density as f64 - (1.0 - closing).max(1e-6).ln() / d;
+    Some((own.as_mat4(), density as f32))
 }
 
 /// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
@@ -1186,6 +1480,24 @@ impl Drawn {
             false,
         );
 
+        // The trees: the models of the land's list from the pack, where any tile held
+        // has a tree.
+        let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+        let trees = match &mesh.pack {
+            Some(pack) if mesh.tiles.iter().any(|t| !t.grove.is_empty()) => {
+                Some(trees::Trees::new(
+                    gpu,
+                    color_format,
+                    &shader,
+                    &block_layout,
+                    &mesh.models,
+                    pack,
+                    mesh.bands.unwrap_or(trees::Bands::of(cpu)),
+                ))
+            }
+            _ => None,
+        };
+
         let cells = mesh.side / mesh.spacing;
         let steps = std::array::from_fn(|step| {
             let k = 1u32 << step;
@@ -1262,6 +1574,7 @@ impl Drawn {
                     low: t.solid_bounds.0,
                     high: t.solid_bounds.1,
                 }),
+                grove: t.grove,
             })
             .collect();
         Drawn {
@@ -1280,13 +1593,33 @@ impl Drawn {
             cell_pixels: CELL_PIXELS,
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
+            trees,
             seen: Seen::default(),
         }
+    }
+
+    /// Where the trees' bands end, units: the model's and the crown's.
+    pub fn tree_bands(&self) -> Option<(f32, f32)> {
+        self.trees.as_ref().map(|t| (t.bands.model, t.bands.crown))
     }
 
     /// The air an eye at `eye` sees the land through.
     pub fn air_at(&self, eye: Vec3) -> Air {
         self.airs.at(eye.x, eye.y)
+    }
+
+    /// How a piece is seen through `view_proj` (the land's): nothing when its bounds are
+    /// out of the view or past the far plane; else the view-projection of its own
+    /// coordinates, and the fog density with which a map's fog (`fog_at`, by the distance
+    /// alone) comes to the land's at the piece's distance, where the land's closes on its
+    /// colour before the far plane.
+    pub fn piece_view(
+        &self,
+        view_proj: Mat4,
+        place: &PiecePlace,
+        air: &Air,
+    ) -> Option<(Mat4, f32)> {
+        piece_view(view_proj, place, self.far, air.fog_density)
     }
 
     /// What the frame through `view_proj` (a land's, `Depth::Land`) draws: the tiles in
@@ -1325,6 +1658,9 @@ impl Drawn {
         self.solid_draws.clear();
         let mut seen = Seen::default();
         let far = self.far as f64;
+        if let Some(trees) = &mut self.trees {
+            trees.begin();
+        }
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -1354,10 +1690,26 @@ impl Drawn {
                     seen.triangles += solids.count / 3;
                 }
             }
+            // Its trees, where the tile comes within the crown band's end (a crown
+            // reaches over its tile's edge and over its ground by less than `TREE_REACH`).
+            if let Some(trees) = &mut self.trees
+                && !tile.grove.is_empty()
+                && distance <= trees.bands.crown as f64 + TREE_REACH
+            {
+                trees.take(&tile.grove, anchor, eye, &planes);
+            }
         }
         // By step, so that a step's indices are bound once.
         self.ground_draws.sort_by_key(|&(k, step)| (step, k));
         seen.draws = seen.tiles + seen.solid_meshes + 1;
+        if let Some(trees) = &mut self.trees {
+            trees.finish(gpu);
+            seen.trees = [trees.seen.models, trees.seen.crowns];
+            seen.trees_looked_at = trees.seen.looked_at;
+            seen.tree_draws = trees.seen.draws;
+            seen.triangles += trees.seen.triangles;
+            seen.draws += trees.seen.draws;
+        }
         self.seen = seen;
 
         let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
@@ -1434,6 +1786,9 @@ impl Drawn {
                     pass.draw_indexed(0..solids.count, 0, k..k + 1);
                 }
             }
+        }
+        if let Some(trees) = &self.trees {
+            trees.draw(pass, &self.bind);
         }
     }
 
@@ -1701,6 +2056,16 @@ mod tests {
                 paint("bo_roof", [170, 80, 60]),
                 paint("unseen", [255, 0, 255]),
             ],
+            // Two pines by rule, one on each tile.
+            instances: [300, 1600]
+                .map(|x| gm_land::file::Instance {
+                    model: 0,
+                    at: [x * 4, 300 * 4, 100 * 4],
+                    yaw: 450,
+                    scale: 2000,
+                })
+                .to_vec(),
+            models: vec!["bo_pine".into()],
             ..Default::default()
         };
         let dir =
@@ -1733,6 +2098,16 @@ mod tests {
             (mesh.tiles[0].solids_made, mesh.tiles[1].solids_made),
             (1, 1)
         );
+        // Each tile keeps the trees that stand on it, and the land's list of their models
+        // goes to the renderer with the meshes.
+        assert_eq!(land.opened.trees, 2);
+        assert_eq!(mesh.models, ["bo_pine"]);
+        for tile in &mesh.tiles {
+            assert_eq!(
+                (tile.grove.instances.len(), tile.grove.blocks.len()),
+                (1, 1)
+            );
+        }
         // A house: four walls, two roof planes, two gable ends, an underside.
         assert_eq!(mesh.tiles[0].solids.len(), 4 * 4 + 2 * 4 + 2 * 3 + 4);
         assert_eq!(
@@ -1796,6 +2171,231 @@ mod tests {
                 .contains("no tile of the land")
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn water_is_drawn_with_the_tiles_whose_ground_dips_under_it() {
+        // Two tiles: a channel 100 units deep along the west one, the east one level at
+        // the banks' height; a reach across both, 50 units over the channel's bed.
+        let ground = |x: i64, y: i64| {
+            if x < 1024 && (384..=640).contains(&y) {
+                0
+            } else {
+                400
+            }
+        };
+        let channel = Tile::from_fn([0, 0], 1024, 128, ground).unwrap();
+        let level = Tile::from_fn([1, 0], 1024, 128, ground).unwrap();
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(channel, TileData::default()), (level, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [2048, 0], [2048, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![gm_land::regions::Water {
+                key: "river.00".into(),
+                level: 200,
+                outline: vec![[100, 300], [1900, 300], [1900, 700], [100, 700]],
+            }],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 200\"\n}\n"
+                .into(),
+            palette: vec![Paint {
+                key: "bo_water".into(),
+                rgb: [64, 104, 132],
+            }],
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-client-land-water-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let mesh = land.mesh.as_ref().unwrap();
+        let (west, east) = (&mesh.tiles[0], &mesh.tiles[1]);
+        // The east tile's ground stands over the water everywhere: nothing of it there.
+        assert_eq!((east.water_triangles, east.solid_indices.len()), (0, 0));
+        // The west tile draws the reach as far as its own square: flat at the level, in
+        // the water's paint, facing up, its area the outline's within the tile.
+        assert!(west.water_triangles >= 2);
+        assert_eq!(west.solid_indices.len(), 3 * west.water_triangles);
+        assert_eq!(land.opened.water_triangles, west.water_triangles);
+        let mut area = 0.0;
+        for tri in west.solid_indices.chunks(3) {
+            let c = [0, 1, 2].map(|k| west.solids[tri[k] as usize]);
+            for v in &c {
+                assert_eq!(
+                    (v.pos[2], v.normal, v.paint),
+                    (50.0, [0, 0, 127, 0], [64, 104, 132, 0])
+                );
+                assert!(
+                    (100.0..=1024.0).contains(&v.pos[0]) && (300.0..=700.0).contains(&v.pos[1])
+                );
+            }
+            let (a, b, c) = (c[0].pos, c[1].pos, c[2].pos);
+            let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            assert!(
+                twice > 0.0,
+                "a triangle of water turns left seen from above"
+            );
+            area += twice * 0.5;
+        }
+        assert_eq!(area, (1024.0 - 100.0) * 400.0);
+        // What it reaches is in the tile's bounds, for the view's test.
+        assert_eq!(
+            west.solid_bounds,
+            ([100.0, 300.0, 50.0], [1024.0, 700.0, 50.0])
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// One level tile with the North Gate's own map standing on it as a piece.
+    fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
+        let maps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built");
+        let tile = Tile::flat([0, 0], 8192, 128, 1088 * 4).unwrap();
+        let source = gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            pieces: vec![gm_land::land::PieceSource {
+                name: "north_gate".into(),
+                offset: [4096, 4096, 1088],
+                mins: [-1024, -448, -128],
+                maxs: [1024, 576, 800],
+                bsp: std::fs::read(maps.join("north_gate.bsp")).unwrap(),
+                lit: Some(std::fs::read(maps.join("north_gate.lit")).unwrap()),
+            }],
+            zones: vec![zone(
+                "city",
+                &[[0, 0], [8192, 0], [8192, 8192], [0, 8192]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 6000 1112\"\n}\n"
+                .into(),
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 16_000.0).unwrap();
+        (dir, land)
+    }
+
+    #[test]
+    fn a_piece_is_its_maps_mesh_without_its_sky_and_its_props_stand_on_the_land() {
+        let (dir, land) = land_with_the_gate("piece");
+        let pieces = land.piece_meshes(&crate::world::palette_from_bytes(None));
+        assert_eq!(pieces.len(), 1);
+        let (place, mesh) = &pieces[0];
+        assert_eq!(
+            (place.offset, place.low, place.high),
+            (
+                [4096, 4096, 1088],
+                [-1024.0, -448.0, -128.0],
+                [1024.0, 576.0, 800.0]
+            )
+        );
+        // The gate's own faces, none of its sealing sky (64 units outside its bounds):
+        // every corner drawn lies within the bounds, and the floor reaches their edges.
+        assert_eq!(mesh.indices.len(), 3 * 1152);
+        let drawn: Vec<Vec3> = mesh
+            .indices
+            .iter()
+            .map(|&i| Vec3::from(mesh.vertices[i as usize].pos))
+            .collect();
+        for p in &drawn {
+            assert!(
+                (0..3).all(|a| p[a] >= place.low[a] && p[a] <= place.high[a]),
+                "{p}"
+            );
+        }
+        assert!(
+            mesh.indices
+                .iter()
+                .all(|&i| mesh.vertices[i as usize].layer & crate::world::SKY_FLAG == 0)
+        );
+        let reach = |a: usize| {
+            let on = drawn.iter().filter(|p| p.z == 0.0).map(|p| p[a]);
+            (
+                on.clone().fold(f32::MAX, f32::min),
+                on.fold(f32::MIN, f32::max),
+            )
+        };
+        assert_eq!((reach(0), reach(1)), ((-1024.0, 1024.0), (-448.0, 576.0)));
+        // Its lightmap came with it: an atlas of more than the two plain blocks.
+        assert!(mesh.lightmap.width * mesh.lightmap.height > 16);
+        // The map of nothing holds the land's start and the piece's props and flames where
+        // they stand on the land, and not the piece's own spawn.
+        let map = land.bare_map();
+        let props = map.props();
+        assert_eq!((props.len(), map.flames().len()), (12, 6));
+        let grille = props.iter().find(|p| p.model == "portcullis").unwrap();
+        assert_eq!(grille.origin.y, 4096.0 + 288.0);
+        assert_eq!(grille.origin.z, 1088.0 + 224.0);
+        assert_eq!(
+            map.player_start(),
+            Some((Vec3::new(4096.0, 6000.0, 1112.0), 0.0))
+        );
+        assert!(map.entities.iter().all(|e| e.classname() != "gm_spawn"));
+        // A body in the passage stands in the piece's shade; outside the bounds, and over
+        // the towers' tops where the map has no floor under it, in the land's sun.
+        let open = land.body_light();
+        let passage = land.body_light_at(Vec3::new(4096.0, 4096.0, 1088.0 + 24.0));
+        assert!(passage[0] < 0.7 * open[0], "{passage:?} {open:?}");
+        assert_eq!(land.body_light_at(Vec3::new(4096.0, 7000.0, 1112.0)), open);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_piece_is_seen_in_its_own_coordinates_through_the_lands_fog() {
+        let place = PiecePlace {
+            offset: [0, 47_552, 1088],
+            low: [-1024.0, -448.0, -128.0],
+            high: [1024.0, 576.0, 800.0],
+        };
+        let far = 160_000.0f32;
+        let view = |eye: Vec3, towards: Vec3| {
+            reversed_for_test(far) * glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z)
+        };
+        // From the road outside, looking south at it: seen, and a corner of the piece
+        // comes out where the land's own matrix puts that corner of the land.
+        let eye = Vec3::new(0.0, 50_432.0, 1272.0);
+        let vp = view(eye, -Vec3::Y);
+        let (own, density) = piece_view(vp, &place, far, 0.000_011).unwrap();
+        let corner = Vec3::new(512.0, 448.0, 704.0);
+        let (a, b) = (
+            own * corner.extend(1.0),
+            vp.as_dmat4() * DVec3::new(512.0, 47_552.0 + 448.0, 1088.0 + 704.0).extend(1.0),
+        );
+        for k in 0..4 {
+            assert!((a[k] as f64 - b[k]).abs() < 2e-3 * b.w.abs(), "{a} {b}");
+        }
+        // Near it the fog is the zone's own, to the bit.
+        assert_eq!(density, 0.000_011);
+        // Looking away from it, and from beyond the far plane: not drawn.
+        assert!(piece_view(view(eye, Vec3::Y), &place, far, 0.000_011).is_none());
+        let beyond = Vec3::new(0.0, 47_552.0 + 161_000.0, 1272.0);
+        assert!(piece_view(view(beyond, -Vec3::Y), &place, far, 0.000_011).is_none());
+        // In the last fifth before the far plane the land's fog closes on its colour: the
+        // density a map's fog needs for the same share there is the land's fog's.
+        for d in [100_000.0f32, 130_000.0, 144_000.0, 158_000.0] {
+            let eye = Vec3::new(0.0, 47_552.0 + 64.0 + d, 1088.0 + 336.0);
+            let (_, density) = piece_view(view(eye, -Vec3::Y), &place, far, 0.000_011).unwrap();
+            let map_fog = 1.0 - (-density * d).exp();
+            let t = ((d - far * CLOSING) / (far * (1.0 - CLOSING))).clamp(0.0, 1.0);
+            let land_fog = 1.0 - (-0.000_011 * d).exp() * (1.0 - t * t * (3.0 - 2.0 * t));
+            assert!(
+                (map_fog - land_fog).abs() < 1e-4,
+                "{d}: {map_fog} {land_fog}"
+            );
+        }
+    }
+
+    /// A land's projection (render.rs `reversed`): the depth 1 at the near plane.
+    fn reversed_for_test(far: f32) -> Mat4 {
+        glam::camera::rh::proj::directx::perspective(1.3, 16.0 / 9.0, far, 4.0)
     }
 
     #[test]

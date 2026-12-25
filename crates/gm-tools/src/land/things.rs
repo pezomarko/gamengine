@@ -43,6 +43,14 @@ pub struct Things {
     pub models: Vec<String>,
 }
 
+/// A barrier's rule (the architect's, 2026-12-24; docs/WORLD.md 15): its top at least 96
+/// units over the highest ground a body can walk within 12 m of it, on the zone's side and
+/// along it (so no joint leaves a step to its top). W5 1.3's 80 units over the ground under
+/// the wall forgot the crouch in a jump (gm-core's 57.5 units over the floor at 64 ticks a
+/// second), ground rising away from the wall, and the next stretch's ground where it climbs.
+const BARRIER_CLEAR_U: f64 = 96.0;
+const BARRIER_REACH_M: f64 = 12.0;
+
 /// The paint the colliders of models are given: a solid painted so is not drawn, its model
 /// is (a trunk under its tree, a sign post, a portcullis's bay).
 pub const UNSEEN: &str = "unseen";
@@ -337,7 +345,8 @@ impl Builder<'_> {
             if let Some(into) = to.into {
                 line.push(at(to.s - into));
             }
-            // Each stretch's foot and walk, as the reference's chord's.
+            // Each stretch's foot and walk, as the reference's chord's; its walk at least the
+            // barrier's rule over the ground either side of it.
             let heights: Vec<(f64, f64)> = line
                 .windows(2)
                 .map(|ab| {
@@ -346,7 +355,10 @@ impl Builder<'_> {
                     let yaw = (pb[1] - pa[1]).atan2(pb[0] - pa[0]);
                     let (lo, _) = self.surf.under(m[0], m[1], dist(pa, pb) + 2.0, 4.0, yaw);
                     let top = js_round(self.surf.quarters(m[0], m[1]) / 4.0) + walk;
-                    ((lo / 4.0).floor() - 32.0, top)
+                    (
+                        (lo / 4.0).floor() - 32.0,
+                        top.max(self.barrier_top_from(pa, pb, None, half / 32.0)),
+                    )
                 })
                 .collect();
             self.put_all(
@@ -385,9 +397,47 @@ impl Builder<'_> {
                 other => bail!("wall.csv: a box of kind {other}"),
             };
             let colour = r.get("colour")?.to_string();
-            self.put(kind, table_box(&r)?, &colour, &colour)?;
+            let mut b = table_box(&r)?;
+            // By the barrier's rule: the top over the ground a body walks within 12 m of the
+            // box, the foot 32 units under the ground under it (but the water gate's arch,
+            // which spans the river).
+            let (cx, cy, len, wid, yaw) = (
+                r.num("cx")? / 32.0,
+                r.num("cy")? / 32.0,
+                r.num("len")? / 32.0,
+                r.num("wid")? / 32.0,
+                r.num("yaw")?.to_radians(),
+            );
+            let (s, c) = yaw.sin_cos();
+            let (pa, pb) = (
+                [cx - c * len / 2.0, cy - s * len / 2.0],
+                [cx + c * len / 2.0, cy + s * len / 2.0],
+            );
+            let top = self.barrier_top_from(pa, pb, None, wid / 2.0);
+            let at = f64::from(b.at[2]);
+            if top > at + f64::from(b.top) / 4.0 {
+                b.top = ((top - at) * 4.0).round() as i32;
+            }
+            if r.get("kind")? != "water gate arch" {
+                let (lo, _) = self.surf.under(cx, cy, len, wid, yaw);
+                let foot = (lo / 4.0).floor() - 32.0;
+                if foot < at + f64::from(b.base) / 4.0 {
+                    b.base = ((foot - at) * 4.0).round() as i32;
+                }
+            }
+            b.check()?;
+            self.put(kind, b, &colour, &colour)?;
         }
         Ok(())
+    }
+
+    /// The barrier's rule for a stretch from `a` to `b` (metres) `half` metres thick either
+    /// side of its line: its top in units over the highest ground a body walks within 12 m of
+    /// its sides, on `side` (none: either side).
+    fn barrier_top_from(&self, a: P, b: P, side: Option<P>, half: f64) -> f64 {
+        self.surf
+            .walkable_high(a, b, side, BARRIER_REACH_M + half)
+            .map_or(f64::NEG_INFINITY, |h| h.ceil() + BARRIER_CLEAR_U)
     }
 
     /// The houses (W5 4.5): every row of the plan's, its parts as drawn on one lattice, a
@@ -801,11 +851,14 @@ impl Builder<'_> {
             pieces.push((from, s1));
             let pl = inp.pts(id)?;
             let ss = arcs(&pl);
+            let qh = inp.zone("qh")?;
             for (a, b) in pieces {
                 let n = ((b - a) / chord).ceil() as usize;
                 let line: Vec<P> = (0..=n)
                     .map(|k| point_at(&pl, &ss, a + (b - a) * k as f64 / n as f64))
                     .collect();
+                // W5 1.3's height over the ground under the stretch, and at least the
+                // barrier's rule on Quarry Hills' side.
                 let heights: Vec<(f64, f64)> = line
                     .windows(2)
                     .map(|ab| {
@@ -813,7 +866,19 @@ impl Builder<'_> {
                         let m = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                         let yaw = (pb[1] - pa[1]).atan2(pb[0] - pa[0]);
                         let (lo, hi) = self.surf.under(m[0], m[1], dist(pa, pb) + 1.0, 1.0, yaw);
-                        ((lo / 4.0).floor() - 32.0, (hi / 4.0).ceil() + over)
+                        let l = left(unit_dir(pa, pb));
+                        let side = if in_poly(qh, m[0] + l[0] * 2.0, m[1] + l[1] * 2.0) {
+                            l
+                        } else {
+                            [-l[0], -l[1]]
+                        };
+                        let top = ((hi / 4.0).ceil() + over).max(self.barrier_top_from(
+                            pa,
+                            pb,
+                            Some(side),
+                            half / 32.0,
+                        ));
+                        ((lo / 4.0).floor() - 32.0, top)
                     })
                     .collect();
                 self.put_all(
@@ -843,6 +908,10 @@ impl Builder<'_> {
             let (s, c) = yaw.sin_cos();
             let deg = js_round(yaw.to_degrees() * 100.0) / 100.0;
             let gz = js_round(self.surf.quarters(at[0], at[1]) / 4.0);
+            // By the barrier's rule against the road as it is formed: the posts' and the
+            // leaves' tops over the ground a body walks within 12 m of the gate, the leaves'
+            // feet 32 units under the ground under them.
+            let rule = self.barrier_top_from(pa, pb, None, 0.5);
             for side in [-1.0, 1.0] {
                 let post = [at[0] + side * 4.25 * c, at[1] + side * 4.25 * s];
                 let solid = make::block(
@@ -850,16 +919,17 @@ impl Builder<'_> {
                     [16.0, 16.0],
                     deg,
                     gz - 64.0,
-                    gz + 112.0,
+                    (gz + 112.0).max(rule),
                 )?;
                 self.put("edge gate", solid, "bo_timber", "bo_timber")?;
                 let leaf = [at[0] + side * 2.0 * c, at[1] + side * 2.0 * s];
+                let (lo, _) = self.surf.under(leaf[0], leaf[1], 4.0, 10.0 / 32.0, yaw);
                 let solid = make::block(
                     [leaf[0] * 32.0, leaf[1] * 32.0],
                     [64.0, 5.0],
                     deg,
-                    gz - 16.0,
-                    gz + 96.0,
+                    (gz - 16.0).min((lo / 4.0).floor() - 32.0),
+                    (gz + 96.0).max(rule),
                 )?;
                 self.put("edge gate", solid, "bo_timber", "bo_timber")?;
             }
@@ -1073,9 +1143,21 @@ impl Builder<'_> {
                     f64::from(at.x) + mid[0] * c - mid[1] * s,
                     f64::from(at.y) + mid[0] * s + mid[1] * c,
                 ];
-                let base = f64::from(at.z) + f(b.mins[2]);
-                let mut solid =
-                    make::block(centre, half, yaw, base, base + f(b.maxs[2]) - f(b.mins[2]))?;
+                let mut base = f64::from(at.z) + f(b.mins[2]);
+                let top = base + f(b.maxs[2]) - f(b.mins[2]);
+                // A grille's bay reaches 32 units under the lowest bed below it (the
+                // architect's rule, docs/WORLD.md 15): no crouched body walks under it.
+                if model == "portcullis" {
+                    let (lo, _) = self.surf.under(
+                        centre[0] / 32.0,
+                        centre[1] / 32.0,
+                        2.0 * half[0] / 32.0,
+                        2.0 * half[1] / 32.0,
+                        yaw.to_radians(),
+                    );
+                    base = base.min((lo / 4.0).floor() - 32.0);
+                }
+                let mut solid = make::block(centre, half, yaw, base, top)?;
                 solid.clip = b.solid == scenery::Solid::Clip;
                 self.put("prop", solid, UNSEEN, UNSEEN)?;
             }

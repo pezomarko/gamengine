@@ -73,6 +73,12 @@ pub struct Options {
     pub land_far: Option<f32>,
     #[cfg(not(target_arch = "wasm32"))]
     pub land_cell: Option<f32>,
+    /// `--land-trees MODEL,CROWN[,HEIGHTS]`: how far from the eye a tree is drawn as its
+    /// model and how far as its crown, units, and how many of its own heights the model
+    /// is drawn to at the most (without it: any), in place of the adapter's own
+    /// (WORLD.md 8).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_trees: Option<[f32; 3]>,
     pub palette: PathBuf,
     /// Zone address; `None` plays offline against the local simulation.
     pub connect: Option<std::net::SocketAddr>,
@@ -227,7 +233,7 @@ pub struct Options {
     pub sound_trace: Option<PathBuf>,
 }
 
-const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
+const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
@@ -248,6 +254,8 @@ impl Default for Options {
             land_far: None,
             #[cfg(not(target_arch = "wasm32"))]
             land_cell: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            land_trees: None,
             map_named: false,
             title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
@@ -353,6 +361,26 @@ fn parse_args() -> Result<Options, String> {
                         .parse()
                         .map_err(|e| format!("--land-cell: {e}"))?,
                 )
+            }
+            "--land-trees" => {
+                let text = value("--land-trees")?;
+                let ends: Vec<f32> = text
+                    .split(',')
+                    .filter_map(|p| p.trim().parse().ok())
+                    .collect();
+                o.land_trees = Some(match ends[..] {
+                    [model, crown] if model >= 0.0 && crown >= model => {
+                        [model, crown, f32::INFINITY]
+                    }
+                    [model, crown, heights] if model >= 0.0 && crown >= model && heights > 0.0 => {
+                        [model, crown, heights]
+                    }
+                    _ => {
+                        return Err(format!(
+                            "--land-trees {text}: the model's distance and the crown's in units, the second no less than the first, and after them, if at all, how many of its heights a model is drawn to"
+                        ));
+                    }
+                });
             }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {

@@ -73,7 +73,7 @@ empire's cisterns, and under those the Deep, which nobody in Pomer speaks of.
 Pomer's gate. The gentlest land, and the one that shows what is being lost.
 
 **Landmark.** The bell-gable of the monastery on the river island, beside the church of the
-old queen who is remembered as mother of the kingdom and keeper of widows and orphans.
+old queen who is remembered as mother of orphans and keeper of widows.
 
 **Who.** Farmers, monks, millers; wolves, boars, robbers; the first Faithless patrols; a
 kobold-ridden mine; a vila at the river's spring who asks strangers one question.

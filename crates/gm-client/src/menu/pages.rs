@@ -361,7 +361,10 @@ fn settings_body<C: Canvas>(
 ) -> bool {
     let s = ui.scale;
     let h = ui.button_height();
-    let mut col = Column::new(area, 5.0 * s);
+    // (Under fingers the rows are a finger tall, and the page keeps within 352 dots with the
+    // camera's jolt's box by a dot less between them.)
+    let gap = if ui.touch { 4.0 } else { 5.0 };
+    let mut col = Column::new(area, gap * s);
     let mut changed = false;
     let volume = settings.volume.min(100) as i32;
     let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
@@ -418,6 +421,13 @@ fn settings_body<C: Canvas>(
         }),
         &mut settings.invert,
     );
+    // The camera's jolt for heavy blows (FEEL.md 3.6): on unless turned off here.
+    changed |= ui.checkbox(
+        id!("settings.jolt"),
+        col.take(h),
+        w(W::UiSettingsJolt),
+        &mut settings.jolt,
+    );
     rule(ui, col.take(5.0 * s));
     // The size of everything drawn here: what the window gives, or one of three (a file
     // that says 4 is the largest of them).
@@ -470,4 +480,53 @@ fn settings_body<C: Canvas>(
         );
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::{Recorder, SIZES, tidy};
+    use crate::ui::{UiInput, UiState};
+
+    /// FEEL.md 3.6, CLIENT.md 4.6: the settings page shows the camera's jolt as a box at every
+    /// size it is drawn at, under a mouse and under fingers, whole and in its words, ticked
+    /// while it is on; a click turns it off and says the settings changed.
+    #[test]
+    fn the_settings_show_the_camera_s_jolt_at_every_size() {
+        for size in SIZES {
+            for touch in [false, true] {
+                let mut st = UiState::default();
+                let mut settings = Settings::default();
+                for on in [true, false] {
+                    settings.jolt = on;
+                    let mut canvas = Recorder::with_bundle(size.0, size.1);
+                    let input = UiInput::default();
+                    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "settings", 404.0);
+                    ui.touch = touch;
+                    let mut menu = GameMenu::default();
+                    let offers = Offers {
+                        character: true,
+                        people: true,
+                        gm: false,
+                        travel: true,
+                        leave: true,
+                        fullscreen: true,
+                        page_fullscreen: None,
+                        quit: true,
+                        style: keys::Style::Action,
+                        platform: keys::Platform::Native,
+                    };
+                    menu.settings(&mut ui, offers, &mut settings);
+                    ui.end();
+                    tidy(&canvas, &st, 404.0);
+                    let row = st
+                        .find_id("settings.jolt")
+                        .unwrap_or_else(|| panic!("no box at {size:?}, touch {touch}"));
+                    assert!(row.text.contains(w(W::UiSettingsJolt)), "at {size:?}");
+                    assert_eq!(row.picked, on, "ticked while on, at {size:?}");
+                    assert!(st.clipped.is_empty(), "{:?} at {size:?}", st.clipped);
+                }
+            }
+        }
+    }
 }
