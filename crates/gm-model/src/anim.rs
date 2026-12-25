@@ -760,6 +760,8 @@ impl Animator {
             self.from = self.current;
             self.fade = 0.0;
             self.fade_over = FADE_SECS;
+            // (A posture's fade is no strike's, whatever stance it is taken in: review RA3, S6.)
+            self.struck = false;
             self.crouched = crouched;
         }
         let dt = dt.clamp(0.0, 0.25);
@@ -822,7 +824,6 @@ mod tests {
     /// `ease_out` too. Two bodies in the same recovery for the same time, one from its
     /// wind-up and one from standing, crouch on the same frame: the same fade, by the rule.
     #[test]
-    #[ignore = "RA3 S6: until its cure"]
     fn ra3_a_crouch_after_a_strike_fades_as_any_crouch() {
         let frame = 1.0 / 144.0;
         let run = |from: u8| {
