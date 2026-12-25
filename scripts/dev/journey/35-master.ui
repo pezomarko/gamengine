@@ -130,9 +130,14 @@ wait frames 3
 shot 39-lesson-build
 key C
 wait screen character
-# (Long enough for the lesson to see it.)
-sleep 1
 key Escape
 wait screen game
+# (Its clock stands still while nobody does anything.)
+repeat 3
+hold W 0.3
+sleep 0.4
+hold S 0.3
+sleep 0.4
+end
 wait gone "You are unbound"
 quit
