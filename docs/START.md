@@ -423,12 +423,12 @@ After it the map points at what the world offers next: the arena, the smith, hir
     rounded up; `TrialDef::asks`), since each brings a squad to the same foes. The second way is the
     owner's rule kept ("Tank and healer should really not have to deal damage for 'pass'"): next
     to a tank and two who strike, an Elder who heals from the first second of the Warden's fight
-    to the last does @EM@ of its work.
+    to the last does 8% of its work.
   - **He is told how far he is**: the tracker's bar with the mark that makes the stage his, or
     "5 of 6"; and the card, in his own terms: "Your squad carried this one. Your part 4%. A tenth
     makes it yours.", "You healed 9 times. That makes it yours."
-  - **The Gate is a lesson for one.** The lent squad's harm there is @GH@ of what it is
-    elsewhere (`squad_harm`, until he has passed), and the Shield-bearer has the Warden's Quake in
+  - **The Gate is a lesson for one.** The lent squad's harm there is 0.6 of what it is
+    elsewhere (`squad_harm`, until he has passed; the Hall the same, the Antechamber 0.33), and the Shield-bearer has the Warden's Quake in
     small (`tremor`): a ring under whoever fights him that bursts a second and a half later.
   - **The Antechamber is the lesson of the shrine.** The venomers' thorn leaves **Venom**
     (MATRIX.md 8), which does not pass by itself: a shrine takes it off, or his own Purify; no
@@ -442,10 +442,36 @@ After it the map points at what the world offers next: the arena, the smith, hir
     death says so.
   - **What a First Person body earns at the Gate** is said as it is: its weapon has no skill, and
     the pass is the way to the Hall (`stage.gate.gives_none`).
-  - **Who passes** (offline, the real dungeon, the lent squad, a leader without orders, @N@ raids
-    a row; of the fights that were won):
+  - **Who passes** (offline, the real dungeon, the lent squad, a leader without orders, as a
+    player has none; of the fights that were won; then the fight's median length and his median
+    part):
 
-@TABLE@
+    | A new character | The Gate | The Hall | The Antechamber | The Warden |
+    |---|---|---|---|---|
+    | Soldier who fights | 100 of 100; 33 s; 51% | 84 of 84; 18 s; 50% | 100 of 100; 19 s; 44% | 99 of 99; 123 s; 35% |
+    | Huntress who fights | 100 of 100; 35 s; 32% | 74 of 75; 20 s; 29% | 99 of 100; 16 s; 44% | 94 of 94; 121 s; 9% |
+    | Elder who fights | 100 of 100; 39 s; 36% | 69 of 72; 22 s; 29% | 100 of 100; 21 s; 38% | 99 of 100; 115 s; 14% |
+    | Veteran who fights (a crossbow) | @V@ |
+    | Elder who only heals | 99 of 100; 40 s; 18% | 70 of 70; 30 s; 21% | 98 of 100; 29 s; 29% | 98 of 99; 137 s; 8% |
+    | Soldier who only guards | 87 of 87; 64 s; 38% | 61 of 61; 41 s; 27% | 87 of 87; 56 s; 16% | 68 of 68; 166 s; 11% |
+    | Veteran who only guards | 66 of 66; 64 s; 32% | 60 of 60; 52 s; 22% | 66 of 66; 67 s; 20% | 5 of 5; 161 s; 6% |
+    | Soldier who presses his guard once | 0 of 50 | 0 of 38 | 0 of 50 | 0 of 2 |
+    | Soldier who stands there | 0 of 49 | 0 of 27 | 0 of 45 | 0 of 1 |
+    | Soldier who stays out of sight | 0 of 42 | 0 of 42 | 0 of 42 | 0 of 34 |
+
+    On main that morning: the Gate 21 to 29 s for the first three, the Hall 14 to 18, the
+    Antechamber 9 to 11; a part of 17% at the Gate for the Huntress and the Elder. Everybody who
+    fought in the Antechamber had venom on him (97 to 100 of 100). The Yard has no squad: who fells
+    the master has the last blow and all of the work. Beside a second new Soldier with a squad of
+    his own (24 raids; each is asked half) all of them have 22 to 24 of 24, but for the Soldier who
+    only guards: 6 of 17 at the Gate and 13 of 16 in the Hall, because his friend has the enemy's
+    eye.
+  - **A commander who fights is worth more to his squad than one who hides** (B-24: ten fights of
+    one player had shown neither). First tries at the Warden won, 40 raids each: the Soldier 38
+    when he fights and 32 when he stays out of sight, the Huntress 35 and 25 of 39, the Elder 34 and
+    28 of 38, 38 when she only heals. On main the Soldier had 25 of 30 and 24 of 30: with him and
+    the tank at one foe the caster found no line of fire (COMPANIONS.md 9.2). His own blows are 4%
+    of what his squad loses, 8% when he swings at whatever stands there (B-48).
 
 - **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first
   text asked for "a quarter of the damage" at every step). The rule exists to stop the journey

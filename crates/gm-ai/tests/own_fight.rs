@@ -348,18 +348,7 @@ fn a_lent_squad_does_little_harm_in_a_room_that_is_his_to_win() {
 impl Scene {
     /// A venomer's thorn has met `who`: the content's own venom, and the zone's word of it.
     fn poison(&mut self, who: EntityId) {
-        let pack = content();
-        let thorn = pack.abilities.iter().find(|a| a.key == "venom_thorn");
-        let venom = thorn.unwrap().ability.steps.iter().find_map(|step| {
-            let gm_core::vocab::Verb::Projectile(p) = &step.verb else {
-                return None;
-            };
-            p.on_hit.iter().find_map(|t| match t {
-                gm_core::vocab::Trigger::Status(st) => Some(*st),
-                _ => None,
-            })
-        });
-        self.zone.apply_status(who, self.foe, &venom.unwrap());
+        common::poison(&mut self.zone, who, self.foe);
         let events: Vec<ZoneEvent> = self.zone.events.drain(..).collect();
         self.director
             .post_step(&mut self.zone, &self.world, &events);

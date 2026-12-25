@@ -108,7 +108,7 @@ name = "The dungeon's hall"
 map = "dungeon"
 encounter = "hall"
 own = 100
-acts = { struck = 3, guarded = 5, mended = 2 }
+acts = { struck = 2, guarded = 5, mended = 2 }
 hold_s = 30
 squad_harm = 600
 

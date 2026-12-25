@@ -622,3 +622,20 @@ pub fn report(label: &str, o: &Outcome) {
         o.minds_us
     );
 }
+
+/// A venomer's thorn in `who`, by the content's own row: one dose of what only a shrine takes off.
+pub fn poison(zone: &mut Zone, who: EntityId, by: EntityId) {
+    use gm_core::vocab::{Trigger, Verb};
+    let pack = content();
+    let thorn = pack.abilities.iter().find(|a| a.key == "venom_thorn");
+    let venom = thorn.unwrap().ability.steps.iter().find_map(|step| {
+        let Verb::Projectile(p) = &step.verb else {
+            return None;
+        };
+        p.on_hit.iter().find_map(|t| match t {
+            Trigger::Status(st) => Some(*st),
+            _ => None,
+        })
+    });
+    zone.apply_status(who, by, &venom.expect("the thorn's venom"));
+}

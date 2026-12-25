@@ -4253,7 +4253,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "" => Default::default(),
             "warden" => acts(15, 8, 3),
             "yard" | "gate" => acts(8, 5, 2),
-            "hall" => acts(3, 5, 2),
+            "hall" => acts(2, 5, 2),
             _ => acts(6, 6, 2),
         },
         // The Antechamber's lesson is the shrine; the sparring master rests, beaten.
