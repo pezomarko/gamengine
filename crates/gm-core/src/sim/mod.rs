@@ -17,10 +17,10 @@ mod tests;
 
 pub use mover::{
     Action, CAST_ANIM_NONE, CREEP_SPEED, CROUCH_DROP, CROUCH_TUCK, Company, DUCK_SECS, Dash,
-    GuardState, GunState, Input, ItemRefusal, Mover, Nearby, RUN_SPEED, SCOPED_CONE, Script, Seat,
-    anim, bar_cell, buttons, capsule_at, command_exit_ticks, cone_deg, cost_of, crouch_step,
-    duck_curve, item_refusal, kit_use_ticks, melee_hit_point, move_share, sees, step_mover,
-    view_dir, yaw_toward,
+    GuardState, GunState, Input, ItemRefusal, Mover, Nearby, Press, RUN_SPEED, SCOPED_CONE, Script,
+    Seat, anim, bar_cell, buttons, capsule_at, command_exit_ticks, cone_deg, cost_of, crouch_step,
+    duck_curve, item_refusal, kit_use_ticks, melee_hit_point, move_share, press_now, sees,
+    step_mover, view_dir, yaw_toward,
 };
 pub use spar::Sparring;
 pub use zone::{

@@ -1238,6 +1238,71 @@ fn turn_between(a: f32, b: f32) -> f32 {
     d
 }
 
+/// What a press of a slot would come to on a frame (`press_now`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    /// The ability begins.
+    Begins,
+    /// Its cooldown runs.
+    Cooling,
+    /// The purse it is paid from has too little in it.
+    NoStamina,
+    NoFocus,
+    /// The hands are at something else, or the body can do nothing now.
+    Busy,
+}
+
+/// What a press of `slot` would come to on the frame `now`: `step_mover`'s own answer, tried
+/// on a copy, for whoever presses in a player's place (MODES.md 5.3, the order to fight). An
+/// open chain's next stage is what the press plays.
+pub fn press_now<W: CollisionWorld + ?Sized>(
+    world: &W,
+    sheet: &Sheet,
+    m: &Mover,
+    slot: u8,
+    now: Tick,
+    dt: f32,
+) -> Press {
+    let kit = &sheet.kit;
+    let next = m
+        .chain
+        .filter(|(from, _, until)| *from == slot && tick_delta(now, *until) < 0);
+    let plays = next.map_or(slot, |(_, next, _)| next) as usize;
+    let Some(ab) = kit.abilities.get(plays).filter(|_| plays < MAX_ABILITIES) else {
+        return Press::Busy;
+    };
+    let helpless = m.statuses.staggered() || m.statuses.downed();
+    let free = !helpless && m.using_item(now).is_none() && !m.commanding(now) && !m.seated();
+    let mut tried = *m;
+    let input = Input::default();
+    if free
+        && try_activate(
+            world,
+            sheet,
+            &mut tried,
+            slot as usize,
+            now,
+            dt,
+            &input,
+            Company::NONE,
+        )
+    {
+        return Press::Begins;
+    }
+    let (stamina, focus) = cost_of(sheet, ab);
+    if tick_delta(now, m.cooldowns[plays]) < 0 {
+        Press::Cooling
+    } else if !free || m.script.is_some() {
+        Press::Busy
+    } else if m.stamina < stamina {
+        Press::NoStamina
+    } else if m.focus < focus {
+        Press::NoFocus
+    } else {
+        Press::Busy
+    }
+}
+
 /// Start the pressed slot's ability, or what its chain or its target make of it.
 #[allow(clippy::too_many_arguments)]
 fn try_activate<W: CollisionWorld + ?Sized>(

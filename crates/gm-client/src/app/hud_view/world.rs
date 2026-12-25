@@ -289,13 +289,16 @@ fn outlined<C: ui::Canvas>(
 /// The aim: a dot in the middle. The combo counter (MODES.md 4.6), right of the aim:
 /// two hits or more within two seconds of each other, fading over the two seconds
 /// after the last.
-pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32)) {
+/// (The Classic style aims with the pointer: no dot.)
+pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32), dot: bool) {
     let s = ui.scale;
     let (w, h) = ui.size();
-    ui.canvas
-        .rect(w * 0.5 - 2.0, h * 0.5 - 2.0, 4.0, 4.0, ui::PLATE);
-    ui.canvas
-        .rect(w * 0.5 - 1.0, h * 0.5 - 1.0, 2.0, 2.0, ui::TEXT);
+    if dot {
+        ui.canvas
+            .rect(w * 0.5 - 2.0, h * 0.5 - 2.0, 4.0, 4.0, ui::PLATE);
+        ui.canvas
+            .rect(w * 0.5 - 1.0, h * 0.5 - 1.0, 2.0, 2.0, ui::TEXT);
+    }
     if combo.0 >= 2 && combo.1 < COMBO_SECS {
         let fade = 1.0 - combo.1 / COMBO_SECS;
         let text = gm_words::count(gm_words::P::UiHudCombo, combo.0 as i64, &[]);
