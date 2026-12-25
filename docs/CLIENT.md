@@ -780,7 +780,8 @@ stuck out round the edges).
 
 `E` at a rack of the practice ground (`rack.rs`, `app/rack_view.rs`, screen name `rack`; START.md
 3.3): the prompt "Try a weapon" stands wherever the zone lends (`control::is_rack`, a stall's
-reach, inside a `gm_area` with `practice`). `E` asks the zone what hangs there (`PracticeAsk::Look`)
+reach less a step, 88 units of its 120, inside a `gm_area` with `practice`): whoever is offered the rack is still
+in its reach when the ask arrives. `E` asks the zone what hangs there (`PracticeAsk::Look`)
 and the window opens on the answer; in a fight, or too far off, the zone's sentence is a toast.
 
 **The shelf** (`rack.thing.<template>`): every weapon and off-hand piece the content has, six

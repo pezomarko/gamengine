@@ -121,17 +121,31 @@ impl Racks {
     }
 }
 
+/// How much nearer than the zone's own reach the prompt stands, in units: a runner's step while
+/// the ask is on its way (a tenth of a second), so that whoever is offered the rack is still in
+/// its reach when the zone reads the ask.
+const TO_SPARE: f32 = 32.0;
+
+/// A body whose feet are at `feet` is offered the rack at `rack`.
+fn offered(rack: Vec3, feet: Vec3) -> bool {
+    use gm_net::control::{STALL_REACH, stall_in_reach};
+    stall_in_reach(rack.into(), feet.into())
+        && (rack - feet).truncate().length() <= STALL_REACH - TO_SPARE
+}
+
 impl App {
     fn own_at(&self) -> Option<Vec3> {
         let c = self.online.as_ref()?.client.as_ref()?;
         c.own_alive.then_some(c.mover.mv.origin)
     }
 
-    /// The body stands at a rack that lends, by the zone's own rule: in its reach, inside a
-    /// practice ground (a rack elsewhere is furniture).
+    /// The body stands at a rack that lends, by the zone's own rule with a step to spare: in
+    /// its reach, inside a practice ground (a rack elsewhere is furniture).
     pub(super) fn rack_in_reach(&self) -> bool {
-        self.own_at().is_some_and(|at| self.racks.ground(at))
-            && self.in_reach(self.racks.racks.iter().copied())
+        self.own_at().is_some_and(|at| {
+            let feet = at + Vec3::Z * Hull::Player.mins().z;
+            self.racks.ground(at) && self.racks.racks.iter().any(|rack| offered(*rack, feet))
+        })
     }
 
     /// How far the nearest rack that lends is, for its lesson; `None` outside a practice
@@ -285,6 +299,32 @@ mod tests {
 
     fn says(after: &After) -> Option<(W, &str)> {
         after.say.as_ref().map(|(row, item)| (*row, item.as_str()))
+    }
+
+    /// Wherever the prompt stands the ask is granted, though the body runs on for a step in any
+    /// direction while it is on its way.
+    #[test]
+    fn who_is_offered_the_rack_is_in_reach_a_step_later() {
+        let rack = Vec3::new(288.0, -1328.0, 0.0);
+        let mut places = 0;
+        for (x, y) in (-15..=15).flat_map(|x| (-15..=15).map(move |y| (x, y))) {
+            let feet = rack + Vec3::new(x as f32, y as f32, 0.0) * 8.0;
+            if !offered(rack, feet) {
+                continue;
+            }
+            places += 1;
+            for way in 0..16 {
+                let (sin, cos) = (way as f32 * std::f32::consts::TAU / 16.0).sin_cos();
+                let later = feet + Vec3::new(cos, sin, 0.0) * (TO_SPARE - 0.01);
+                assert!(
+                    gm_net::control::stall_in_reach(rack.into(), later.into()),
+                    "offered at {feet}, out of reach at {later}"
+                );
+            }
+        }
+        assert!(places > 300, "{places} places are offered it");
+        assert!(!offered(rack, rack + Vec3::X * 100.0));
+        assert!(!offered(rack, rack + Vec3::Z * 500.0), "a floor up");
     }
 
     /// A weapon is taken: it is said once, its signature is asked for once, and the answer to
