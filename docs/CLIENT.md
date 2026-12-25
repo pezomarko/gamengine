@@ -402,13 +402,14 @@ notice the page shows is the same sentence of the same table.
 in the middle of the frame, in the open over the scene (the paperdoll of LOOK.md 5,
 `paperdoll_open`: the body as the zone draws it, idle, facing the viewer at three quarters
 and swaying a little until it is dragged, its back never shown before (2026-12-25), with a
-word about dragging on a plate at its feet until somebody has); left of it **a card on paper** that says who it is; right of it **a
-panel on wood** that says what it is made of; **a strip at the top** on a plate that says
-where one is; **a strip at the bottom** on a plate with the row of faces to pick from and
-the button that leads on. The card and the panel are as tall as what they say, measured by
-a dry run before they are drawn, and say as much as the frame has room for: second lines
-are the first to go (`stage::most_that_fits`), so a 640 by 360-dot frame holds every body.
-Every word stands on a plate, a panel or paper: none on the scene.
+word about dragging on a plate at its feet until somebody has); left of it **a card on
+paper** that says who it is; right of it **a panel on wood** that says what it is made of;
+**a strip at the top** on a plate that says where one is; **a strip at the bottom** on a
+plate with the row of faces to pick from and the button that leads on. The card and the
+panel are as tall as what they say, measured by a dry run before they are drawn, and say
+as much as the frame has room for: second lines are the first to go
+(`stage::most_that_fits`), so a 640 by 360-dot frame holds every body. Every word stands
+on a plate, a panel or paper: none on the scene.
 
 **The characters** (`front/roster.rs`; the screen is `characters`). The one picked stands on
 the stage with the model and the things the hub's list names (HUB.md 3.9).
