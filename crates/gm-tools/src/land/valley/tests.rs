@@ -641,3 +641,40 @@ fn a_wood_closes_at_eye_height() {
         "a wood is seen through at 60 m: {worst:.2} of its lines clear"
     );
 }
+
+#[test]
+fn the_valley_s_west_pass_wall_stands_in_place_of_the_test_edge_s() {
+    // W10 1.2 and 4.5: in the first build the valley's West Pass wall and gateway replace the
+    // test edge's 26 West Pass rows (22 stretches on border.qh_mv from s 1,084 to 1,437 m and
+    // the shut gate's two posts and two leaves); the beck's, the moor road gate's and the
+    // north-east corner's stay.
+    let near_pass = |b: &Built, kind: &str| {
+        b.things
+            .solids
+            .iter()
+            .filter(|p| p.kind == kind)
+            .filter(|p| {
+                let s = super::things::Stand::of(&p.solid);
+                super::super::geom::dist(s.fp.c, [1576.5, 3000.1]) < 250.0
+            })
+            .count()
+    };
+    let (pair, first) = (super::super::tests::pair(), first());
+    assert!(near_pass(pair, "field wall") > 0 && near_pass(pair, "edge gate") == 4);
+    assert_eq!(
+        (
+            near_pass(first, "field wall"),
+            near_pass(first, "edge gate")
+        ),
+        (0, 0)
+    );
+    assert!(near_pass(first, "pass wall") > 0);
+    let count = |b: &Built, kind: &str| b.things.solids.iter().filter(|p| p.kind == kind).count();
+    // The valley's own two field walls (the south-west tip's 20 stretches, the south-east
+    // slot's 9) are field walls too.
+    assert_eq!(
+        count(pair, "field wall") + 29 - count(first, "field wall"),
+        22
+    );
+    assert_eq!(count(pair, "edge gate") - count(first, "edge gate"), 4);
+}

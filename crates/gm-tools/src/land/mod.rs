@@ -409,7 +409,18 @@ fn assemble(
     b.houses().context("the houses")?;
     b.landmarks().context("the landmarks")?;
     b.rocks().context("the rocks")?;
-    b.test_edge().context("the test's edge")?;
+    // In the first build the valley's West Pass wall and gateway stand in place of the test
+    // edge's 26 West Pass rows (W10 1.2, 4.5): its stretch on the pass's line and its gate.
+    let west = match &valley {
+        Some(v) => Some((
+            v.str(&["passes", "west", "line"])?.to_string(),
+            v.f64(&["passes", "west", "from_s_m"])?,
+            v.f64(&["passes", "west", "to_s_m"])?,
+        )),
+        None => None,
+    };
+    b.test_edge(west.as_ref().map(|(l, a, c)| (l.as_str(), *a, *c)))
+        .context("the test's edge")?;
     b.trees(table).context("the trees")?;
     b.props(&places, table).context("the props' colliders")?;
     if let (Some(v), Some(vg)) = (&valley, &vground) {

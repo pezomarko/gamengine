@@ -813,8 +813,13 @@ impl Builder<'_> {
 
     /// The test's edge (W5 1.3): a field wall in stretches of at most 16 m along the border
     /// stretches a body can reach, 32 u thick, from 32 u under the lowest ground to 80 u
-    /// over the highest under each, mitred; and two shut gates where roads meet it.
-    pub fn test_edge(&mut self) -> Result<()> {
+    /// over the highest under each, mitred; and two shut gates where roads meet it. A
+    /// stretch or a gate on `skip`'s line within its lengths is left out (in the first build
+    /// the valley's West Pass wall and gateway stand in place of W5's: W10 1.2, 4.5).
+    pub fn test_edge(&mut self, skip: Option<(&str, f64, f64)>) -> Result<()> {
+        let skipped = |line: &str, a: f64, b: f64| {
+            skip.is_some_and(|(l, from, to)| l == line && a >= from && b <= to)
+        };
         let inp = self.inp;
         let chord = inp.f64(&["test_edge", "chord_m"])?;
         let half = inp.f64(&["test_edge", "thickness_u"])? / 2.0;
@@ -841,6 +846,9 @@ impl Builder<'_> {
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("a stretch's line"))?;
             let (s0, s1) = (num(st, "from_m")?, num(st, "to_m")?);
+            if skipped(id, s0, s1) {
+                continue;
+            }
             // The road gates on this stretch cut it, the gap's width either side.
             let mut cuts: Vec<f64> = gates
                 .iter()
@@ -908,6 +916,9 @@ impl Builder<'_> {
                 .and_then(|a| Some([f(a.first()?)?, f(a.get(1)?)?]))
                 .ok_or_else(|| anyhow!("a gate's at_m"))?;
             let sv = num(g, "line_s_m")?;
+            if skipped(id, sv, sv) {
+                continue;
+            }
             let pl = inp.pts(id)?;
             let ss = arcs(&pl);
             let (pa, pb) = (point_at(&pl, &ss, sv - gap), point_at(&pl, &ss, sv + gap));
