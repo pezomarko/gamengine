@@ -407,7 +407,7 @@ impl HudFacts {
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: tracker_facts(o, pack, stage, goal.as_ref()),
             goal,
-            sight: SightFacts::of(c, gun.as_ref(), seen.falls_short),
+            sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
             gun,
             commanding: c.mover.commanding(c.tick),
             waits: seen.waits.and_then(|act| {

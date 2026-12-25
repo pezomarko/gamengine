@@ -207,12 +207,15 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         None => Vec::new(),
     };
     hud_tags(ui, vp, view.tags, &marks, &still.all);
+    // The Classic style aims with the pointer: no sight, and no way's mark that fades under it.
+    let aims = facts.style != gm_core::vocab::Mode::Rpg;
+    let sight = facts.sight.as_ref().filter(|_| aims);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
-        hud_goal(ui, goal, way, facts.sight.is_some());
+        hud_goal(ui, goal, way, sight.is_some());
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
-    if let Some(sight) = &facts.sight {
+    if let Some(sight) = sight {
         hud_sight(ui, sight, view.zoom);
     }
     hud_touch(ui, &view.touch, facts);

@@ -1526,6 +1526,15 @@ impl Sheet {
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
         sheet.derived.scale = def.scale;
+        if def.still {
+            // What stands and does nothing takes a blow as the post it is, a colossus's way,
+            // however narrow its hull (the dummy's is its picture's: MODES.md 15.1).
+            let post = Derived::compute(def.build.attributes, ArchetypeFrame::Colossus);
+            sheet.derived.armour = post.armour;
+            sheet.derived.ward = post.ward;
+            sheet.derived.evasion = post.evasion;
+            sheet.derived.knockback_taken = post.knockback_taken;
+        }
         sheet
     }
 }

@@ -35,20 +35,13 @@ pub(crate) struct SightFacts {
 impl SightFacts {
     /// Of the own body in a style that aims with the middle of the frame; `gun` is the firearm
     /// in hand (its cone opens and closes, MODES.md 3.4).
-    pub(super) fn of(
-        c: &ClientState,
-        gun: Option<&GunFacts>,
-        falls_short: bool,
-    ) -> Option<SightFacts> {
+    pub(super) fn of(c: &ClientState, gun: Option<&GunFacts>, falls_short: bool) -> SightFacts {
         use gm_core::vocab::Mode;
         let style = c.sheet.kit.mode;
-        if style == Mode::Rpg {
-            return None;
-        }
         let bolt = first_person::sight_bolt(c);
         // (Seen over the shoulder a drop is no one place under the middle of the frame.)
         let drops = bolt.filter(|_| style == Mode::Fps);
-        Some(SightFacts {
+        SightFacts {
             cone: bolt.map_or(0.0, |p| p.spread_deg) + gun.map_or(0.0, |g| g.cone),
             falls: drops.map_or([0.0; 2], |p| {
                 MARKS.map(|far| {
@@ -58,7 +51,7 @@ impl SightFacts {
             }),
             fov: crate::render::fov_y_deg(),
             falls_short,
-        })
+        }
     }
 }
 

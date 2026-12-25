@@ -3096,6 +3096,20 @@ fn a_shot_whose_sight_is_blocked_hits_what_blocks_it() {
     }
 }
 
+/// The dummy's hull is its picture's; what a blow does to it is what it did when it had a
+/// colossus's (players count their damage on it, and it is no lighter to push).
+#[test]
+fn a_dummy_is_as_narrow_as_it_is_drawn_and_takes_a_blow_as_before() {
+    use crate::matrix::Derived;
+    let pack = test_content::pack(TickRate::TOWN);
+    let (_, def) = pack.creature("dummy").expect("a dummy");
+    let sheet = crate::build::Sheet::creature(def, &pack, crate::sim::TEAM_WILD);
+    assert_eq!(def.build.frame.capsule().0, 13.0);
+    let was = Derived::compute(def.build.attributes, ArchetypeFrame::Colossus);
+    let blow = |d: &Derived| (d.armour, d.ward, d.evasion, d.knockback_taken);
+    assert_eq!(blow(&sheet.derived), blow(&was));
+}
+
 #[test]
 fn a_first_person_shot_hits_nothing_beyond_a_line_that_is_shut() {
     // START.md 5: the sight is clear, and between the two stands the line of a room shut to

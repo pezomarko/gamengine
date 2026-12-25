@@ -422,7 +422,8 @@ fn the_numbers_say_weak_and_the_combo_counts() {
 }
 
 /// MODES.md 5.5: the Classic style aims with the pointer, so nothing stands in the middle of
-/// its frame; the other two have their dot, and the combo is counted in all three.
+/// its frame; the other two have their sight's dot on its dark edge, and the combo is counted
+/// in all three.
 #[test]
 fn the_dot_in_the_middle_is_not_the_classic_style_s() {
     use gm_core::vocab::Mode;
@@ -431,7 +432,7 @@ fn the_dot_in_the_middle_is_not_the_classic_style_s() {
     for (style, dots) in [(Mode::Rpg, 0), (Mode::Action, 2), (Mode::Fps, 2)] {
         facts.style = style;
         let (canvas, _, _) = draw_with(size, &facts, false, &[], (3, 0.5));
-        let middle = |r: &Rect| r.w <= 4.0 && r.h <= 4.0 && r.contains((960.0, 540.0));
+        let middle = |r: &Rect| r.w <= 8.0 && r.h <= 8.0 && r.contains((960.0, 540.0));
         let drawn = canvas.rects.iter().filter(|(r, _)| middle(r)).count();
         assert_eq!(drawn, dots, "{style:?}");
         assert!(canvas.texts.iter().any(|t| t.2 == "3 hits"), "{style:?}");
