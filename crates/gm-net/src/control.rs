@@ -2,6 +2,7 @@
 
 use bitcode::{Decode, Encode};
 use gm_core::build::{Build, ContentPack, Reward, Worn};
+use gm_core::scene::{Ending, Start};
 
 /// How near somebody of the town (the smith, ITEMS.md 6.6) a body must stand to deal
 /// with them: the zone enforces it, the client offers the key by it. (The trainer's
@@ -994,6 +995,17 @@ pub enum FromClient {
     Bind {
         item: Option<i64>,
     },
+    // v51 (docs/SCENES.md 5; START.md 5, "Doors").
+    /// The player leaves the watching of scene `id`: his eye is his again; his body keeps
+    /// its mark until the scene ends. Not answered.
+    SceneLeave {
+        id: u16,
+    },
+    /// `E` at a fixture: its place among the map's `gm_fixture`s, in entity order.
+    /// Answered by a line when it is refused.
+    Use {
+        fixture: u8,
+    },
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body
@@ -1294,6 +1306,39 @@ pub enum FromZone {
         by: u32,
         lesson: Lesson,
     },
+    // v51 (docs/SCENES.md 5).
+    /// A scene begins, to each player of its cast, at the zone's call: a lead before the
+    /// cast is put on its marks at `t0`. Again to one of them who comes back while it
+    /// plays. Nobody else is told of a scene.
+    Scene(Start),
+    /// The scene is over, to its cast's players: every body is free where it stands.
+    SceneEnd {
+        id: u16,
+        why: Ending,
+    },
+    // v51 (START.md 5, "Doors"; filled by the dungeon's packages).
+    /// Every fixture of the map as it is now, in entity order: to an arrival before its
+    /// first snapshot, and when the dungeon is made new.
+    Fixtures(Vec<FixtureNow>),
+    /// One fixture changed.
+    Fixture {
+        index: u8,
+        now: FixtureNow,
+    },
+    /// The dungeon closes in so many milliseconds; `None`: no clock runs.
+    Closing(Option<u32>),
+}
+
+/// One fixture of the map as everybody draws and collides with it (START.md 5, "Doors"):
+/// the state it is in or on its way to, by its place among its kind's states, the zone
+/// tick the change began at, how many ticks its parts take to get there, and how they
+/// ease (`gm_core::scene::Ease` as a number). A door is a wall until `since + over`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct FixtureNow {
+    pub state: u8,
+    pub since: u32,
+    pub over: u16,
+    pub ease: u8,
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;

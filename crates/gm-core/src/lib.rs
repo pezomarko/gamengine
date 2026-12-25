@@ -15,6 +15,8 @@
 //! - [`sim`]: the zone simulation (movers, abilities, projectiles, areas, guards, statuses).
 //! - [`loot`]: the boss loot split; [`encounter`]: the ledger an encounter keeps;
 //!   [`trial`]: role trials and their verdicts (`docs/COMPANIONS.md`).
+//! - [`scene`]: a scene's row and the arithmetic its runner and its player share
+//!   (`docs/SCENES.md`).
 //! - [`rng`]: a small deterministic generator.
 //!
 //! Coordinates are Quake's: Z is up, one world unit is 1/32 m by convention.
@@ -29,6 +31,7 @@ pub mod loot;
 pub mod matrix;
 pub mod movement;
 pub mod rng;
+pub mod scene;
 pub mod sim;
 pub mod status;
 pub mod tick;
