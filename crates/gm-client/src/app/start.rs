@@ -131,6 +131,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         view: View {
             sway: Default::default(),
             stride: 0.0,
+            quickened: 0.0,
+            hasted: false,
             model: None,
             viewport,
             aim: (0.0, 0.0),

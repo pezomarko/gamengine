@@ -896,6 +896,7 @@ impl App {
                 pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,
+                quickened: self.view.quickened,
                 chosen,
                 combo: (
                     self.scene.combo.0,

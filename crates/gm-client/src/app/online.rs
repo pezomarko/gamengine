@@ -3752,6 +3752,19 @@ impl App {
             let moves = self.own_moves(predicted, own_anim);
             self.view.sway.step(&moves, frame_dt, moving)
         };
+        // Quickened landing on the own body is seen at the frame's sides in the first person
+        // (FEEL.md 6): by the predicted statuses, whose bit comes on the cast's own tick.
+        let hasted = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_some_and(|c| {
+                c.mover.statuses.mask() & (1 << gm_core::vocab::Status::Haste.index()) != 0
+            });
+        let landed = seen.viewport == Viewport::First && hasted && !self.view.hasted;
+        self.view.quickened =
+            super::hud_view::quickened_edge(self.view.quickened, landed, frame_dt);
+        self.view.hasted = hasted;
         // The camera's jolt (FEEL.md 3.6): a knockdown's on its first frame drawn, then all
         // that is made by now, as angles turned after the camera's place is made; the frames
         // sent carry the aim made before it (`App::predict`).

@@ -168,6 +168,10 @@ struct View {
     /// blow's dip: FEEL.md 6) and the stride's phase (LOOK.md 6.4).
     sway: crate::avatars::Sway,
     stride: f32,
+    /// Quickened's pale edge in the first person (FEEL.md 6): 1 as the status lands on the
+    /// own body, running down to 0; and whether the own body was Quickened the frame before.
+    quickened: f32,
+    hasted: bool,
     model: Option<ViewModel>,
     viewport: Viewport,
     /// The aim resolved by the last third-person tick, for the HUD.

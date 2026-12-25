@@ -24,6 +24,7 @@ mod clear;
 use clear::*;
 mod world;
 pub(crate) use world::mark_tags;
+pub(crate) use world::quickened_edge;
 use world::*;
 mod own;
 use own::*;
@@ -83,6 +84,9 @@ pub(crate) struct HudView<'a> {
     pub first_person: bool,
     /// The own body was just hurt: 1 running down to 0, the frame's red edge.
     pub hurt: f32,
+    /// Quickened just landed on the own body in the first person: 1 running down to 0, the
+    /// frame's pale sides (FEEL.md 6).
+    pub quickened: f32,
     /// The scale somebody chose (0: by the frame's size), as the screens are told it.
     pub chosen: u8,
     /// The combo counter (MODES.md 4.6): hits in the chain, and seconds since the last.
@@ -174,7 +178,7 @@ pub(crate) fn build_hud<C: HudCanvas>(
     layout
 }
 
-/// Everything of the HUD, in the order it lies: the hurt edge, the names and the numbers
+/// Everything of the HUD, in the order it lies: the hurt edge and Quickened's, the names and the numbers
 /// over the bodies, the way to the goal, the aim, a finger's controls; then the plates:
 /// the own body, the squad, the one fought, the tracker, the statuses and the bar.
 pub(crate) fn draw_hud<C: HudCanvas>(
@@ -185,6 +189,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
 ) -> HudPlaces {
     let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
     hud_hurt(ui, view.hurt);
+    hud_quickened(ui, view.quickened);
     // What follows the world keeps clear of the plates that stand still: the way first (one
     // more plate where it is off the frame), then the names, of it too.
     let mut still = plates(ui, facts, &layout, view);
