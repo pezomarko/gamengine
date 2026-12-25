@@ -7,6 +7,7 @@
 //! | a stage passed alone whose pass opens a cell | the unlock banner (`unlock.rs`) |
 //! | the own death | the death card (`death.rs`); in the arena one line, a toast |
 //! | the altar | the rite's card (`rite.rs`), then a banner |
+//! | the first coming in with a lent squad | the squad's card (`squad.rs`) |
 //!
 //! A card is facts, made once from the zone's message (`app/moments.rs`), and a function
 //! that draws them; it decides nothing and computes no number the zone did not send. While
@@ -23,6 +24,7 @@ pub(crate) mod later;
 pub(crate) mod pay;
 pub(crate) mod result;
 pub(crate) mod rite;
+pub(crate) mod squad;
 #[cfg(test)]
 mod tests;
 pub(crate) mod unlock;
@@ -61,6 +63,7 @@ pub(crate) enum Body {
     Result(Box<result::Facts>),
     Death(Box<death::Facts>),
     Rite(Box<rite::Facts>),
+    Squad(squad::Facts),
 }
 
 impl Body {
@@ -70,6 +73,7 @@ impl Body {
             Body::Result(_) => "result",
             Body::Death(_) => "death",
             Body::Rite(_) => "rite",
+            Body::Squad(_) => "squad",
         }
     }
 }
@@ -128,7 +132,7 @@ impl Cards {
         let held = self.held.iter().find(|h| h.card == card)?;
         match &held.body {
             Body::Result(facts) => facts.unlock.as_ref().map(|u| u.cell),
-            Body::Death(_) | Body::Rite(_) => None,
+            Body::Death(_) | Body::Rite(_) | Body::Squad(_) => None,
         }
     }
 
@@ -194,6 +198,7 @@ impl Cards {
             Body::Result(facts) => result::draw(facts, ui, slot, f, armed),
             Body::Death(facts) => death::draw(facts, ui, slot, f, armed),
             Body::Rite(facts) => rite::draw(facts, ui, slot, f, armed),
+            Body::Squad(facts) => squad::draw(facts, ui, slot, f, armed),
         }
     }
 }

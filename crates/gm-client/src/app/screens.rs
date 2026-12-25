@@ -968,6 +968,10 @@ impl App {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Look(yaw, pitch) => {
+                    // (A script's hand is one.)
+                    let by = (yaw - self.sim.yaw + 540.0).rem_euclid(360.0) - 180.0;
+                    let up = pitch - self.sim.pitch;
+                    self.screens.lessons.turned(by.abs() + up.abs());
                     self.sim.yaw = yaw.rem_euclid(360.0);
                     self.sim.pitch = pitch.clamp(-89.0, 89.0);
                 }
