@@ -127,16 +127,20 @@ grade = "holds"
 key = "bridge_wood"
 height = 1.0
 motif = "a short arched wooden footbridge of thick planks with solid low side boards and thick corner posts."
+grade = "weak"
+note = "a pen of planks, not a bridge"
 
 [[piece]]
 key = "gate_dungeon"
 height = 3.2
 motif = "a dungeon entrance: a heavy stone arch with a carved horned skull on its top stone, a closed door of thick dark planks with iron bands inside it."
+grade = "holds"
 
 [[piece]]
 key = "portal_stone"
 height = 3.2
 motif = "a magic portal: a thick round ring of grey stones with glowing runes standing upright on a stone step, filled with a flat swirling light blue glow."
+grade = "holds"
 
 [[piece]]
 key = "cannon_ball_pile"

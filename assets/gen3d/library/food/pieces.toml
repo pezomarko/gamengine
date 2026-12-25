@@ -126,21 +126,25 @@ grade = "holds"
 key = "carrots"
 height = 0.20
 motif = "a bunch of five fat orange carrots tied together with string, short bushy green tops."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_stew"
 height = 0.16
 motif = "a thick wooden bowl full of brown stew with big pieces of carrot, meat and mushroom, a wooden spoon standing in it."
+grade = "holds"
 
 [[piece]]
 key = "soup_pot"
 height = 0.40
 motif = "a round-bellied black iron cooking pot on three short legs, full of orange soup, a wooden ladle in it."
+grade = "holds"
 
 [[piece]]
 key = "honey_jar"
 height = 0.20
 motif = "a round clay honey jar with golden honey dripping over its rim, a wooden honey dipper standing in it, a bee painted on its front."
+grade = "holds"
 
 [[piece]]
 key = "mug_ale"

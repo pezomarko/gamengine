@@ -124,16 +124,19 @@ grade = "holds"
 key = "ore_iron"
 height = 0.30
 motif = "a big lump of rough brown-grey rock with thick shiny dark grey metal veins."
+grade = "holds"
 
 [[piece]]
 key = "ore_gold"
 of = "ore_iron"
 change = "the metal veins of bright yellow gold"
+grade = "holds"
 
 [[piece]]
 key = "ore_copper"
 of = "ore_iron"
 change = "the metal veins of orange copper with green spots"
+grade = "holds"
 
 [[piece]]
 key = "coal_heap"

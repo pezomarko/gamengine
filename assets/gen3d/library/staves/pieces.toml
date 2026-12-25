@@ -138,6 +138,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a fairy's wand, short and very stout: a white stick as thick as a rolling pin, a big thick golden star as its head, a pink ribbon tied under the star."
+grade = "holds"
 
 [[piece]]
 key = "wand_nature"
@@ -146,6 +147,7 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short druid's wand: a thick knotty brown twig with a green vine wound round it, a big closed pink flower bud with two green leaves at the tip."
+grade = "holds"
 
 [[piece]]
 key = "wand_bone"
@@ -154,3 +156,4 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
 motif = "a short bone wand: a thick yellowed bone with dark carved rings, a glowing green stone set in its split tip, a handle wrapped with hide."
+grade = "holds"

@@ -131,11 +131,13 @@ grade = "holds"
 key = "totem_wood"
 height = 2.4
 motif = "a carved wooden totem pole of three big painted animal heads on each other: a bear, a wolf and an eagle with short thick wings on top; red, white and blue paint."
+grade = "holds"
 
 [[piece]]
 key = "obelisk"
 height = 2.6
 motif = "a thick four-sided sandstone obelisk with a golden point, simple carved picture signs down its faces, on a square step."
+grade = "holds"
 
 [[piece]]
 key = "pillar_broken"

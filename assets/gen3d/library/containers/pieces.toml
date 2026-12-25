@@ -133,16 +133,19 @@ grade = "holds"
 key = "basket_fruit"
 height = 0.35
 motif = "a shallow wicker basket heaped with fruit: red apples, yellow pears and one big bunch of purple grapes hanging over the rim."
+grade = "holds"
 
 [[piece]]
 key = "bucket_wood"
 height = 0.38
 motif = "a stout wooden bucket: brown staves, two iron hoops, a thick rope handle lying over the rim, filled with water."
+grade = "holds"
 
 [[piece]]
 key = "washtub"
 height = 0.45
 motif = "a wide low wooden washtub: pale staves, two iron hoops, soapy white foam and a red cloth hanging over its rim."
+grade = "holds"
 
 [[piece]]
 key = "amphora"

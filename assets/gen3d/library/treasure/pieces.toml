@@ -131,17 +131,20 @@ grade = "holds"
 key = "skull"
 height = 0.22
 motif = "a human skull, yellowed bone, big dark eye holes, a few teeth, a crack in the forehead."
+grade = "holds"
 
 [[piece]]
 key = "skull_horned"
 height = 0.60
 motif = "a big demon skull with two thick curved black horns, yellowed bone, big teeth."
+grade = "holds"
 
 [[piece]]
 key = "trophy_boar"
 height = 0.60
 pose = "seen from the front"
 motif = "a hunting trophy: the head of a brown wild boar with big white tusks on a round dark wooden board."
+grade = "holds"
 
 [[piece]]
 key = "dragon_egg"

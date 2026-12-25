@@ -141,16 +141,20 @@ grade = "holds"
 key = "spyglass"
 height = 0.16
 motif = "a short thick brass spyglass with three sections wrapped in dark red leather, lying on its side."
+grade = "holds"
 
 [[piece]]
 key = "rope_coil"
 height = 0.22
 motif = "a thick coil of tan rope lying flat with one loose end on top."
+grade = "holds"
 
 [[piece]]
 key = "fishing_net"
 height = 0.45
 motif = "a round pile of folded brown fishing net with round cork floats, a big silver fish lying on top."
+grade = "weak"
+note = "a nest with a fish on it, not a net"
 
 [[piece]]
 key = "bear_trap"

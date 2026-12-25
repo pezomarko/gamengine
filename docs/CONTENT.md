@@ -1465,6 +1465,48 @@ atlas sides, 153 models, pictured by the game from two metres and laid side by s
 A first-person view stands nearer than two metres to the weapon in one's own hand. Nothing of
 the library is a view model; one that becomes one takes its own `triangles` and `texture`.
 
+#### 7.9.6 What was found
+
+TABLE_FOUND
+
+`holds` means: at two metres in the game's renderer it is the thing its row names, from the
+front and from behind. `weak` pieces are in the repository with what is wrong with them; what
+`failed` has its row and its reason and no files.
+
+- **What the chain does well**: anything stout and closed. Chests, barrels, furniture, stones,
+  food, shields, swords, hammers, statues, signs come out right the first time, with a back.
+- **What it cannot do: thin things.** The shape model works in a cube that the whole thing must
+  fit; what is a fiftieth of the length across is a stub or a row of crumbs. Staves and spears
+  are got round it (`shaft`: pictured stout, drawn out after); a pitchfork's tines, a crossbow
+  and a bow's string are not. A tent's canvas is thin as well: it was torn until the surface was
+  taken at level 1 of the model's field (`--level` in `shape.py`), which also mended hafts.
+- **Heaps of small things run together** at what they may cost: grapes, scrolls in a pile, a
+  rack of bottles, shot and its horn. One of the thing, or a heap painted on a sack, holds.
+- **The word is not always the thing**: the painter's sickle was a trowel, its first finger ring
+  a bolt, its bandages a cake. A look at the picture before the shape costs nothing: the
+  picture is the cheap half (36 s against 60).
+- **Bright on the ground's grey is lost**: polished steel and white were cut out with the ground
+  until the rows said silver-grey and the cut learnt that a window has an edge all round it.
+- **Backs are the painter's weak half**: the turn that explains a side is a guess. A chest and a
+  barrel get theirs from their own sides, a board one colour (`back`); a thing with a different
+  back (a throne, a pile of logs) is smeared from behind.
+- **The time**: a picture 36 s, a repaint 50 to 60, a shape 45.6 s and 13 to carve, on the
+  GTX 1060; a finish 15 s of one processor core. A shape is dreamt with 3.0 GB of its memory.
+
+#### 7.9.7 Two proposals: icons from the models, and pictures
+
+**An item's icon drawn from its own model** (`icons.py`): the glb, no GPU, a second or two each,
+in the icon sheets' manner (section 8): lit from the upper left, a dark outline with a bright
+edge, a long thing from the lower left to the upper right. Beside ten painted icons at 128, 76
+and 38 pixels they are plainer (no sweep, no glow) and they are the thing itself: what is in the
+bag is what is in the hand. The proposal is to draw the **items** so (weapons, shields, potions,
+materials) once the game's items wear models of their own, and to keep the painted ones for
+**abilities**, where the sweep says what the thing does. Nothing is wired.
+
+**Ten pictures for their own sake** (`pictures.toml`, painted by the same queue): seven medallions
+for the stages on the map, an item, two for a loading screen, in the skin's style (section 8's
+prompts, without its Gemini references). They lie in the library's store, not in the repository.
+
 ## 8. Pictures: icons and the skin
 
 Same indifference: a PNG is a PNG. The baked icons (5.3) are the floor for items and

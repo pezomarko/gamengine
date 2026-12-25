@@ -134,12 +134,14 @@ grade = "holds"
 key = "desk_scribe"
 height = 1.1
 motif = "a scribe's desk with a slanted top and solid sides, an open book and an ink bottle with a feather on it, brown wood."
+grade = "holds"
 
 [[piece]]
 key = "desk_alchemy"
 back = "side"
 height = 1.2
 motif = "an alchemist's work table: a thick wooden top on solid sides, on it a round glass flask with green liquid, a stone mortar, a red bottle, an open book."
+grade = "holds"
 
 [[piece]]
 key = "rack_weapon"

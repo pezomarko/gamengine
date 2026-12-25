@@ -125,21 +125,25 @@ grade = "holds"
 key = "mushroom_giant"
 height = 2.8
 motif = "one giant fairy-tale mushroom as tall as a house: a very thick cream stem with a skirt ring, a huge wide purple domed cap with pale spots."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_shelf"
 height = 0.70
 motif = "a short thick piece of tree trunk standing upright with big orange shelf mushrooms growing in steps up its side."
+grade = "holds"
 
 [[piece]]
 key = "bush_berry"
 height = 0.70
 motif = "a dense round solid green bush like a ball of big chunky leaves with many large red berries."
+grade = "holds"
 
 [[piece]]
 key = "bush_flower"
 of = "bush_berry"
 change = "with large pink flowers in the place of the berries"
+grade = "holds"
 
 [[piece]]
 key = "flower_giant"
