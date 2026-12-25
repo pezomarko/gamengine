@@ -1078,6 +1078,8 @@ impl App {
     pub(super) fn hang_up(&mut self) {
         // (The map that is loaded is whatever `switch_map` last loaded: a zone that was
         // left while its map was still on the way has not changed it.)
+        self.rpg.halt();
+        self.rpg.clear_target();
         if let Some(mut o) = self.online.take() {
             o.net.hang_up();
             self.session.leaving.push((o.net, Instant::now()));
@@ -1260,7 +1262,7 @@ impl App {
         let own_anim = self.own_stance(&predicted, &seen);
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
-        self.marks(&predicted, &seen);
+        self.marks(frame_dt, &predicted, &seen);
         self.at_the_door();
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
@@ -1591,6 +1593,7 @@ impl App {
     /// A message of the zone's on the control stream, by what it is about.
     fn on_zone_message(&mut self, msg: FromZone) {
         self.lessons_heard(&msg);
+        self.order_heard(&msg);
         match msg {
             FromZone::Content {
                 pack,
@@ -2025,6 +2028,7 @@ impl App {
         };
         o.build_link.applied();
         let changed = o.client.as_ref().is_some_and(|c| c.sheet.build != build);
+        let (was, now) = (o.client.as_ref().map(|c| c.sheet.build.mode), build.mode);
         if changed && let Some(pack) = &o.pack {
             let name = o.build_name_of(pack, &build);
             let sheet = Sheet::wearing(build, o.worn.clone(), pack, o.team);
@@ -2035,6 +2039,23 @@ impl App {
             }
             o.build_name = name;
             log::info!("build applied: {}", o.build_name);
+        }
+        if let Some(was) = was.filter(|was| *was != now) {
+            self.style_taken(was, now);
+        }
+    }
+
+    /// Another control style was taken in the zone (MODES.md 1): nothing of the last one
+    /// stays. No order of the Classic one, and the view goes to where the new one has it, by
+    /// and by (`Rig::settled` takes the eye there).
+    fn style_taken(&mut self, was: Style, now: Style) {
+        self.rpg.halt();
+        self.rpg.clear_target();
+        self.rpg.dist = crate::rpg::DIST_DEFAULT;
+        self.input.scoped = false;
+        self.view.tilt_to = Some(first_look(now, self.sim.yaw, 0.0).1);
+        if !was.third_person() && now.third_person() {
+            self.view.rig.from_the_head();
         }
     }
 
@@ -2496,6 +2517,8 @@ impl App {
         };
         o.net.hang_up();
         o.backlog.clear();
+        self.rpg.halt();
+        self.rpg.clear_target();
         match NetClient::connect(to, self.opts.name.clone(), None, self.opts.team, token) {
             Ok(net) => {
                 let old = std::mem::replace(&mut o.net, net);
@@ -2535,6 +2558,17 @@ impl App {
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let bsp = &self.bsp;
+        // The other bodies, for the RPG mode's orders.
+        let o = self.online.as_ref()?;
+        let rpg = o.client.as_ref()?.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
+        let rpg_bodies = match &o.client {
+            Some(c) if rpg => rpg_bodies_of(c, o.team),
+            _ => Vec::new(),
+        };
+        self.rpg.keep_on(self.settings.keep_striking);
+        if rpg && self.rpg.keeps_on {
+            self.rpg.sides = rpg_sides_of(o);
+        }
         let o = self.online.as_mut()?;
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
@@ -2552,18 +2586,16 @@ impl App {
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
             .flatten();
         let gun = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
-        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
         // The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
-        // without one they press as the action mode does.
-        let rpg_bodies = if rpg {
-            rpg_bodies_of(c, o.team)
-        } else {
-            Vec::new()
-        };
+        // without one they wait for a click.
         if rpg {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
+            // Whoever gets up again does not go back at them by himself.
+            if self.rpg.fights() && !c.own_alive {
+                self.rpg.halt();
+            }
         }
-        let mut no_way = None;
+        let mut word = None;
         let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
@@ -2593,18 +2625,22 @@ impl App {
             };
             self.view.aim = (yaw, pitch);
             let rpg_frame = rpg.then(|| {
+                let hands = crate::rpg::Hands {
+                    axes: self.input.axes(),
+                    guard: self.input.holds(Style::Rpg, keys::Action::Guard),
+                };
                 self.rpg.frame(
                     bsp,
-                    &c.sheet.kit,
+                    &c.sheet,
                     &c.mover,
                     &rpg_bodies,
-                    self.input.axes(),
+                    hands,
                     yaw,
                     c.tick,
                     o.rate.hz(),
                 )
             });
-            no_way = no_way.or(rpg_frame.and_then(|f| f.no_way));
+            word = word.or(rpg_frame.and_then(|f| f.word));
             let input = if scripted {
                 let target = self
                     .scene
@@ -2710,17 +2746,8 @@ impl App {
         {
             self.scene.script_seen.reads += steps as u64;
         }
-        // An action let go because no path leads near enough is said, by its name.
-        let named = no_way
-            .and_then(|act| crate::rpg::Rpg::slot_of(&c.sheet.kit, act))
-            .and_then(|slot| {
-                let index = c.sheet.kit.abilities[slot as usize].id.0.checked_sub(1)?;
-                let def = o.pack.as_ref()?.abilities.get(index as usize)?;
-                Some(crate::words::ability_name(&def.key, &def.ability.name))
-            });
-        if let Some(name) = named {
-            let what = [("ability", name.as_str().into())];
-            self.toast("no_path", Tone::Bad, say(W::SaidCastNoPathText, &what));
+        if let Some(word) = word {
+            self.say_of_order(word);
         }
         Some(Predicted {
             own_actions,
@@ -2735,6 +2762,79 @@ impl App {
         })
     }
 
+    /// A bolt that met somebody else on its way to the target: said, once a pick.
+    fn order_heard(&mut self, msg: &FromZone) {
+        let FromZone::Hit {
+            attacker,
+            target,
+            at,
+            ..
+        } = *msg
+        else {
+            return;
+        };
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        if attacker != c.my_id || c.sheet.kit.mode != gm_core::vocab::Mode::Rpg {
+            return;
+        }
+        let eye = c.mover.eye();
+        if let Some(word) = self
+            .rpg
+            .met(eye, target, Vec3::from(at), &self.rpg_bodies())
+        {
+            self.say_of_order(word);
+        }
+    }
+
+    /// What the player is told of an order that was let go, or that waits (MODES.md 5.3).
+    fn say_of_order(&mut self, word: crate::rpg::Word) {
+        use crate::rpg::{Act, Word};
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        let ability = |act: Act| {
+            let slot = crate::rpg::Rpg::slot_of(&c.sheet.kit, act)?;
+            let index = c.sheet.kit.abilities[slot as usize].id.0.checked_sub(1)?;
+            let def = o.pack.as_ref()?.abilities.get(index as usize)?;
+            Some(crate::words::ability_name(&def.key, &def.ability.name))
+        };
+        let of = |row: W, act: Act| {
+            let name = ability(act).unwrap_or_default();
+            say(row, &[("ability", name.as_str().into())])
+        };
+        let who = |row: W, id: u32| say(row, &[("name", name_of(o, id).as_str().into())]);
+        let said = match word {
+            Word::NoWay(act) => of(W::SaidCastNoPathText, act),
+            Word::Shut(id) => {
+                let at = c
+                    .others_at(c.render_tick(0.0))
+                    .iter()
+                    .find(|e| e.id == id)
+                    .map(|e| e.pos);
+                let room = o
+                    .hud
+                    .order
+                    .shut
+                    .iter()
+                    .find(|r| at.is_some_and(|at| r.edge.contains(at)));
+                let Some(room) = room else { return };
+                gm_words::order::shut(&room.place, &room.opens)
+            }
+            Word::GotAway(id) => who(W::SaidFightGotAwayText, id),
+            Word::NoFoe(id) => who(W::SaidFightNoFoeText, id),
+            Word::InTheWay => w(W::SaidFightInTheWayText).to_string(),
+            Word::NoStamina(_, true) => w(W::SaidFightNoStaminaText).to_string(),
+            Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
+            Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
+            Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
+        };
+        log::info!("order: {word:?}");
+        self.toast("order", Tone::Bad, said);
+    }
+
     /// The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
     /// without one they wait for a click to say where (they pressed where the body faced
     /// until 2026-10-19).
@@ -2746,6 +2846,18 @@ impl App {
         use crate::rpg::Act;
         let present = |id: u32| rpg_bodies.iter().any(|b| b.id == id);
         rpg.lost(present);
+        // Beside a fight an item's key waits for the blow under way, and to sit down is
+        // another order.
+        if rpg.fights() {
+            for n in 1..=gm_core::sim::BAR_CELLS as u8 {
+                if input.take(Style::Rpg, keys::Action::Item(n)) {
+                    rpg.item = Some(n);
+                }
+            }
+            if input.pressed(Style::Rpg, keys::Action::Sit) {
+                rpg.halt();
+            }
+        }
         let asks = [
             (keys::Action::Attack, Act::Primary),
             (keys::Action::Second, Act::Secondary),
@@ -2828,7 +2940,11 @@ impl App {
             yaw: self.sim.yaw,
             pitch: self.sim.pitch,
             follow: if predicted.rpg {
-                Follow::Orbit(self.rpg.dist)
+                let hud = self.hud_kept.layout.as_ref();
+                Follow::Orbit(crate::camera::Orbit {
+                    dist: self.rpg.dist,
+                    feet: hud.map_or(crate::rpg::FEET, HudPlaces::feet),
+                })
             } else {
                 Follow::Shoulder
             },
@@ -3732,7 +3848,7 @@ impl App {
     /// The frame's effects drawn, the RPG mode's marks (MODES.md 5.5: where the body is
     /// going, and a glow round its target's feet in its side's colour), the numbers over the bodies, and the facings
     /// of the bodies no longer in sight forgotten.
-    fn marks(&mut self, predicted: &Predicted, seen: &Seen) {
+    fn marks(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
         if let Some(o) = self.online.as_mut() {
             // A blow on a body the frame did not find (gone, or never in sight) says nothing.
             o.heals.clear();
@@ -3740,6 +3856,7 @@ impl App {
         self.scene.effects.draw(seen.camera, &mut self.scene.fx);
         self.fires(seen.camera);
         if predicted.rpg {
+            let waits = self.rpg.waits_for_a_click(frame_dt);
             if let Some(goal) = self.rpg.walk {
                 let feet = goal + Vec3::Z * Hull::Player.mins().z;
                 self.scene.fx.wall(
@@ -3759,10 +3876,35 @@ impl App {
                     _ => 0,
                 };
                 let side = self.online.as_ref().map(|o| side_of(o, t, team));
-                let [r, g, b] = side.unwrap_or_default().glow();
+                let side = side.unwrap_or_default();
+                let [r, g, b] = side.glow();
                 self.scene
                     .fx
                     .wall(feet, 20.0, 4.0, [r, g, b, 0.7], [r, g, b, 0.0]);
+                // Picked, and the player waits: that the next click is the blow stands over
+                // its name (MODES.md 5.5).
+                let own = self
+                    .scene
+                    .tags
+                    .iter()
+                    .rev()
+                    .find(|tag| tag.at.truncate() == e.pos.truncate());
+                let over = own.map(|tag| (tag.at, tag.dist));
+                if let Some((at, dist)) = over.filter(|_| waits && side == BodySide::Foe) {
+                    let row = match self.pointer.fingers.seen {
+                        true => W::UiHudStrikeTouch,
+                        false => W::UiHudStrike,
+                    };
+                    self.scene.tags.push(Tag {
+                        at,
+                        name: w(row).to_string(),
+                        side: TagSide::Sign,
+                        dist: dist + 0.1,
+                        element: None,
+                        health: None,
+                        points: None,
+                    });
+                }
             }
         }
         self.scene.effects.end();
@@ -3917,7 +4059,7 @@ impl App {
         let camera = (
             seen.camera,
             self.sim.yaw + jolt.0,
-            (self.sim.pitch + jolt.1).clamp(-89.0, 89.0),
+            (self.view.pitch + jolt.1).clamp(-89.0, 89.0),
         );
         let Some(o) = self.online.as_ref() else {
             return camera;
@@ -3957,7 +4099,13 @@ impl App {
             key: OWN,
             origin: seen.centre,
             yaw,
-            pitch: self.sim.pitch,
+            // (The RPG body looks where its frames do, as everybody else sees it, and not
+            // down with the camera.)
+            pitch: if c.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
+                self.view.aim.1
+            } else {
+                self.sim.pitch
+            },
             anim: stance,
             body: build.body,
             named: None,
@@ -3991,16 +4139,13 @@ impl App {
         camera
     }
 
-    /// The other bodies as the RPG mode reads them (MODES.md 5): where they stand now,
-    /// their frame, and whether they are enemies (another team; in the wild, everyone).
+    /// The other bodies as the RPG mode reads them (`rpg_bodies_of`).
     pub(super) fn rpg_bodies(&self) -> Vec<crate::rpg::Body> {
         let Some(o) = &self.online else {
             return Vec::new();
         };
-        let Some(c) = &o.client else {
-            return Vec::new();
-        };
-        rpg_bodies_of(c, o.team)
+        let bodies = |c| rpg_bodies_of(c, o.team);
+        o.client.as_ref().map_or_else(Vec::new, bodies)
     }
 
     /// The item bar (LOOK.md 3.2): asked of the hub once the zone's content is here, and

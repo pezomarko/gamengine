@@ -11,6 +11,10 @@
 //!
 //! What is swept through the world is the lens, not a point: the eye and the corners of the
 //! near plane, so the frame never cuts a wall open.
+//!
+//! The RPG style looks at the body from above and keeps the whole of it in the picture, its
+//! feet on one line of the frame (over what the HUD has there). Its answer to a wall is to
+//! rise before it comes nearer (`Orbit`); the boom shortens only where it cannot rise.
 
 use glam::{Vec2, Vec3};
 use gm_core::movement::yaw_vectors;
@@ -50,6 +54,20 @@ const BACK_SECS: f32 = 0.25;
 const RATE_SECS: f32 = 0.05;
 /// Moved further than this between two frames, the body was put there: the eye goes along.
 const PUT: f32 = 96.0;
+/// How steep the orbit gets by itself before a wall, degrees: the way ahead still shows for
+/// some twelve metres. It tries every so many degrees.
+const STEEPEST: f32 = 72.0;
+const STEEPER: f32 = 6.0;
+const NEAREST: f32 = 60.0;
+/// The whole distance, but for what the sweeps are rough by.
+const FREE: f32 = 0.99;
+/// It rises, and comes nearer, at this pace (a time constant), for a wall that is so far
+/// ahead of the turn and the walk; and goes back at that one.
+const RISE_SECS: f32 = 0.15;
+const SOON_SECS: [f32; 4] = [0.0, 0.15, 0.3, 0.45];
+const SINK_SECS: f32 = 0.4;
+/// Another style's eye takes over in this long.
+const SETTLE_SECS: f32 = 0.45;
 /// The own body is seen through when the eye is nearer to it than `WHOLE`, all but gone
 /// at `GONE` (units from the eye to the line from its feet to its crown).
 const WHOLE: f32 = 46.0;
@@ -65,8 +83,16 @@ pub const DISSOLVE: f32 = 8.0;
 pub enum Follow {
     /// Over the shoulder, the action style.
     Shoulder,
-    /// Round the body at this distance, the RPG style (MODES.md 5.5).
-    Orbit(f32),
+    /// Round the body, the RPG style (MODES.md 5.5).
+    Orbit(Orbit),
+}
+
+/// The RPG style's place for the eye: this far from the body, the body's feet standing on
+/// this line of the frame, from its middle (0) to its lower edge (1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Orbit {
+    pub dist: f32,
+    pub feet: f32,
 }
 
 /// The eye as a thing with a size, its points from the eye's own.
@@ -94,10 +120,12 @@ pub struct Seat {
     pub lens: Vec2,
 }
 
-/// Where the eye is, and how much of the own body is drawn (1: all of it, 0: none).
+/// Where the eye is, how far down it looks (the seat's pitch, or steeper: the RPG style
+/// before a wall), and how much of the own body is drawn (1: all of it, 0: none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shot {
     pub eye: Vec3,
+    pub pitch: f32,
     pub body: f32,
 }
 
@@ -138,21 +166,32 @@ impl Follow {
 }
 
 impl Seat {
-    /// The boom from the post at `at`, whole: back along the view, and in the orbit up as
-    /// far as its distance raises it (`rpg::CAMERA_UP`), less the further the post is to a
-    /// side.
+    /// The boom from the post at `at`, whole: back along the view, and in the orbit to
+    /// where the body's feet stand on their line of the frame, less of that the further the
+    /// post is to a side.
     fn boom(&self, at: Vec3) -> Vec3 {
         let back = -view_dir(self.yaw, self.pitch);
         match self.follow {
             Follow::Shoulder => back * BACK,
-            Follow::Orbit(dist) => {
-                let up = crate::rpg::CAMERA_UP * (dist / crate::rpg::DIST_DEFAULT)
-                    - (self.head.z - self.centre.z)
-                    - Post::Over.at(self.crown).z;
+            Follow::Orbit(o) => {
+                let post = self.head + Vec3::Z * Post::Over.at(self.crown).z;
+                let rest = self.over_the_feet(o) - post - back * o.dist;
                 let over = 1.0 - (at.truncate().length() / SIDE).min(1.0);
-                back * dist + Vec3::Z * up * over
+                back * o.dist + rest * over
             }
         }
+    }
+
+    /// Where the orbit has its eye in the open: `dist` from the body's middle along the
+    /// view, and as far over that line as has the feet on theirs.
+    fn over_the_feet(&self, o: Orbit) -> Vec3 {
+        let ahead = view_dir(self.yaw, self.pitch);
+        let (_, right) = yaw_vectors(self.yaw);
+        let feet = Hull::Player.mins().z;
+        let (sin, cos) = self.pitch.to_radians().sin_cos();
+        let line = o.feet * self.lens.y / crate::render::NEAR;
+        let over = line * (o.dist - feet * sin) + feet * cos;
+        self.centre - ahead * o.dist + right.cross(ahead) * over
     }
 
     fn lens(&self) -> Lens {
@@ -255,6 +294,61 @@ fn slide(world: &dyn CollisionWorld, lens: &Lens, from: Vec3, by: Vec3) -> Vec3 
         return at;
     }
     at + along.normalize_or_zero() * sweep(world, lens, at, along).0
+}
+
+/// The share of the orbit's boom that is free for a seat, from over the crown.
+fn free_share(world: &dyn CollisionWorld, seat: &Seat) -> f32 {
+    let (post, lens) = (Post::Over.at(seat.crown), seat.lens());
+    let boom = seat.boom(post);
+    // (Under a low ceiling the post is lower, as in `Stand::new`.)
+    let foot = seat.head + Vec3::Z * sweep(world, &lens, seat.head, post).0;
+    let share = sweep(world, &lens, foot, boom).0 / boom.length().max(1.0);
+    if share < 1.0 {
+        return share;
+    }
+    // Free, and with both shoulders in sight from its end.
+    let stand = Stand::new(world, seat, post, (0.0, 0.0));
+    stand.map_or(0.0, |s| s.share()).min(1.0)
+}
+
+/// What the orbit does about the walls round a seat: how many degrees steeper it looks, and
+/// the share of its distance that it keeps. It rises as far as has the whole distance free;
+/// where no height has, it is where the most of it is. (Nearer than `NEAREST` it does not
+/// plan to be: what is missing then is the boom's to give.)
+fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
+    let least = (NEAREST / o.dist).min(1.0);
+    let up = |rise: f32| {
+        let pitch = seat.pitch + rise;
+        free_share(world, &Seat { pitch, ..*seat })
+    };
+    let level = up(0.0);
+    let room = (STEEPEST - seat.pitch).max(0.0);
+    if level >= FREE || room == 0.0 {
+        return (0.0, level.max(least));
+    }
+    let steps = (room / STEEPER).ceil();
+    let (mut below, mut best) = (0.0, (0.0, level));
+    for k in 1..=steps as u32 {
+        let rise = room * k as f32 / steps;
+        let share = up(rise);
+        if share >= FREE {
+            let (mut low, mut high) = (below, rise);
+            for _ in 0..4 {
+                let mid = (low + high) * 0.5;
+                if up(mid) >= FREE {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            return (high, 1.0);
+        }
+        if share > best.1 {
+            best = (rise, share);
+        }
+        below = rise;
+    }
+    (best.0, best.1.max(least))
 }
 
 fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {
@@ -412,6 +506,13 @@ pub struct Rig {
     room: f32,
     rates: Rates,
     last: Option<Seat>,
+    /// The orbit's answer to the walls as it is now (`answer`).
+    rise: f32,
+    near: f32,
+    /// The eye from the head (ahead, right, up) as the last frame had it; and where another
+    /// style had it, while the eye comes from there, and for how long it has.
+    held: Vec3,
+    settle: Option<(Vec3, f32)>,
 }
 
 impl Default for Rig {
@@ -423,6 +524,10 @@ impl Default for Rig {
             room: 0.0,
             rates: Rates::default(),
             last: None,
+            rise: 0.0,
+            near: 1.0,
+            held: Vec3::ZERO,
+            settle: None,
         }
     }
 }
@@ -435,24 +540,44 @@ impl Rig {
         Rig::default().frame(world, seat, 0.0)
     }
 
-    /// The view is taken up anew at the next frame (another style, another zone).
+    /// The view is taken up anew at the next frame (the first person, another zone).
     pub fn forget(&mut self) {
         self.last = None;
     }
 
+    /// The first person's style was left for this one: the eye comes out of the head.
+    pub fn from_the_head(&mut self) {
+        self.last = None;
+        self.settle = Some((Vec3::ZERO, 0.0));
+    }
+
     /// One frame: the eye's place for this seat, `dt` seconds after the last.
-    pub fn frame(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32) -> Shot {
-        let fresh = self.last.is_none_or(|l| {
-            l.centre.distance(seat.centre) > PUT
-                || std::mem::discriminant(&l.follow) != std::mem::discriminant(&seat.follow)
-        });
-        self.measure(seat, dt, fresh);
+    pub fn frame(&mut self, world: &dyn CollisionWorld, wish: &Seat, dt: f32) -> Shot {
+        let put = self
+            .last
+            .is_some_and(|l| l.centre.distance(wish.centre) > PUT);
+        let other =
+            |l: Seat| std::mem::discriminant(&l.follow) != std::mem::discriminant(&wish.follow);
+        if put {
+            self.settle = None;
+        } else if self.last.is_some_and(other) {
+            self.settle = Some((self.held, 0.0));
+        }
+        let fresh = put || self.last.is_none_or(other);
+        self.measure(wish, dt, fresh);
+        self.rise_before(world, wish, dt, fresh);
+        let seat = &self.risen(wish);
         self.choose(world, seat, dt, fresh);
         let stand = self.reach(world, seat, dt, fresh);
-        self.last = Some(*seat);
+        self.last = Some(*wish);
         let eye = self.place(world, seat, stand);
+        let eye = self.settled(world, seat, eye, dt);
+        let (ahead, right) = yaw_vectors(seat.yaw);
+        let by = eye - seat.head;
+        self.held = Vec3::new(by.dot(ahead), by.dot(right), by.z);
         Shot {
             eye,
+            pitch: seat.pitch,
             body: body_seen(seat, eye),
         }
     }
@@ -463,7 +588,68 @@ impl Rig {
         if self.last.is_none() {
             return Rig::still(world, seat).eye;
         }
+        let seat = &self.risen(seat);
         self.place(world, seat, self.stand(world, seat))
+    }
+
+    /// The seat with the orbit's answer to the walls in it.
+    fn risen(&self, seat: &Seat) -> Seat {
+        let Follow::Orbit(o) = seat.follow else {
+            return *seat;
+        };
+        Seat {
+            pitch: (seat.pitch + self.rise).min(seat.pitch.max(STEEPEST)),
+            follow: Follow::Orbit(Orbit {
+                dist: o.dist * self.near,
+                ..o
+            }),
+            ..*seat
+        }
+    }
+
+    /// The orbit's answer to the walls round this seat, and to those that the turn and the
+    /// walk are bringing.
+    fn rise_before(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32, fresh: bool) {
+        let Follow::Orbit(o) = seat.follow else {
+            (self.rise, self.near) = (0.0, 1.0);
+            return;
+        };
+        let (mut rise, mut near) = (0.0f32, 1.0f32);
+        let soon = if self.rates.still() {
+            1
+        } else {
+            SOON_SECS.len()
+        };
+        for secs in &SOON_SECS[..soon] {
+            let (r, n) = answer(world, &seat.then(world, &self.rates, *secs), o);
+            (rise, near) = (rise.max(r), near.min(n));
+        }
+        if fresh {
+            (self.rise, self.near) = (rise, near);
+            return;
+        }
+        let part = |quick: bool| 1.0 - (-dt / if quick { RISE_SECS } else { SINK_SECS }).exp();
+        self.rise += (rise - self.rise) * part(rise > self.rise);
+        self.near += (near - self.near) * part(near < self.near);
+    }
+
+    /// The eye on its way from where another style had it.
+    fn settled(&mut self, world: &dyn CollisionWorld, seat: &Seat, eye: Vec3, dt: f32) -> Vec3 {
+        let Some((from, secs)) = &mut self.settle else {
+            return eye;
+        };
+        *secs += dt;
+        let t = *secs / SETTLE_SECS;
+        if t >= 1.0 {
+            self.settle = None;
+            return eye;
+        }
+        let (ahead, right) = yaw_vectors(seat.yaw);
+        let from_head = *from == Vec3::ZERO;
+        let start = seat.head + ahead * from.x + right * from.y + Vec3::Z * from.z;
+        let at = start.lerp(eye, t * t * (3.0 - 2.0 * t));
+        let good = (from_head || !seat.in_body(at)) && sees(world, &seat.lens(), seat.head, at);
+        if good { at } else { eye }
     }
 
     /// The post as it is now, for a seat.

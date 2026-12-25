@@ -15,6 +15,10 @@ pub(crate) const NARROW_DOTS: f32 = 760.0;
 /// The log beside the bar is no narrower than this many dots: a line of it is then some 25
 /// characters.
 const CHAT_LEAST: f32 = 150.0;
+/// A lesson's strip with one line in it, and the room under the own body's feet, for the
+/// ring round them.
+const LESSON_H: f32 = 25.0;
+const FEET_ROOM: f32 = 10.0;
 /// The player's plate.
 const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;
@@ -141,6 +145,14 @@ impl HudPlaces {
 }
 
 impl HudPlaces {
+    /// The line of the frame, from its middle (0) to its lower edge (1), that the Classic
+    /// style's camera has the own body's feet on: just over the lane of the lessons, whether
+    /// one is up or not, so that nothing of the HUD lies on the body (MODES.md 14.5).
+    pub(crate) fn feet(&self) -> f32 {
+        let line = self.teaching.1 - (LESSON_H + FEET_ROOM) * self.scale;
+        (line / self.size.1.max(1.0) * 2.0 - 1.0).clamp(-0.2, 0.8)
+    }
+
     /// The lanes of what the game says (`notice.rs`), moved to where this frame's HUD
     /// leaves them room: the toasts hang under the tracker's foot, the lesson's strip
     /// stands over the statuses' row, the chat's plate keeps left of the bar, and the

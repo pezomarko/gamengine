@@ -362,6 +362,17 @@ guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: sectio
 centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a
 cell of the bar a tip stands over it, LOOK.md 3.2.)
 
+**That every click is a blow is told** (2026-12-25). Somebody new to the game picked a dummy,
+waited four seconds, clicked again, saw one blow and waited nine more: "thinks the game is
+stuck". What told him was a hand that turns into a thin cross 15 pixels wide, the ring, and on
+a phone the ring alone. Now, when an enemy was picked and nothing asked at it for 0.6 s,
+"Click again to attack" ("Tap again to attack" under a finger) stands over its name, until the
+first thing is asked (`Rpg::waits_for_a_click`); whoever clicks twice never sees it. **A bolt
+that meets somebody else** on its way to the target says "Something is in the way.", once a
+pick (`Rpg::met`), and an action that comes to nothing for want of stamina or mana says that:
+until then all three were silent. **No dot** stands in the middle of the frame in this style:
+it aims with the pointer.
+
 ### 5.6 On a phone (2026-10-08)
 
 The director opened the page on a phone and nothing answered a tap (WEB.md 3.5). A touch
@@ -402,6 +413,26 @@ of the width 45 %. The canvas's text fields (a new character's name, the stall's
 type from the phone's keyboard through a box of the page's (WEB.md 3.6); the page's
 strip to fullscreen and the menu's Fullscreen button are WEB.md 3.7; the chat line is
 not a field of the toolkit and has no keyboard on a phone yet (WEB.md 10).
+
+### 5.7 The switch: keep striking (2026-12-25)
+
+**Off for everybody.** On the settings page of who plays this style: "Classic: keep striking
+the picked enemy" (`Settings::keep_striking`, saved with the others). It is there for the
+owner to try both on one build. 5.1 stands: he took the repeating primary out on 2026-10-08,
+and asked for "first click highlights target and then cursor changes into attack cursor which
+activates normal attack".
+
+On, one click (or `1`) on an enemy is an order (`rpg/fight.rs`): the body walks up and strikes
+with the weapon's first move, its chain included, until the enemy is dead or another order
+comes: a click on the ground or on another enemy, a walking key, Escape, `Z`. `Tab` moves the
+fight on to the next. It strikes as often as a hand that clicks without rest (a test holds the
+two to one blow in thirty seconds). A skill's key is one use, then the striking goes on. What the
+player presses during a blow he did not time is not lost in it: `Shift` holds the next blow
+back and the guard comes up as this one ends, an item's key is used then. It strikes nobody who
+is no enemy (`BodySide::Foe`), shoots at nobody with somebody else in the line (it goes round
+the target to the nearest place with a clear one, as the companions do), and is let go with a
+word when no path leads there, when the enemy stands in a room that is shut, and when five
+seconds of walking brought it no nearer. Out of stamina it waits, says so once, and goes on.
 
 ## 6. What goes
 
@@ -629,7 +660,7 @@ Built as section 5 says, with these readings:
   mode (replay format 2).
 - **The camera** orbits the body's centre (`camera.rs`, 14: 240 u back and 90 up, the
   wheel from 120 to 400, pitched between 5° and 80° down, 20° at an entry since
-  2026-12-24), the pointer is free, the
+  2026-12-24 and 30° since the day after: 14.5), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
   turn holds it, and **between actions it stands as it was left**: facing the way it last
@@ -1278,6 +1309,33 @@ degrees a second:
 | frames in which the near plane cuts the own body, of 576 (a corner, action) | 94 | 0 |
 | the eye's largest step in the picture between two frames of that turn, in a corner, action / RPG | 35 u / 105 u | 13 u / 24 u |
 | the same, a pillar passing behind | 85 u / 253 u | 9 u / 24 u |
+
+### 14.5 The Classic eye: the whole body, over the bar (2026-12-25)
+
+Two who had never seen the game found their own body gone in this style: with the back to a
+wall, where every new character arrives, the frame was a head from behind and bare ground (14.1
+had kept the eye out of the body, and nothing more); and in the open her legs stood behind the
+bar and her chest behind the lesson, on a phone all but the hair. The action and the FPS styles
+are as 14.1 to 14.4 have them.
+
+- **The feet stand on a line of the frame** (`camera::Orbit::feet`), just over the lane of the
+  lessons, which is over the bar: `HudPlaces::feet`, from the HUD as it is laid out, so at every
+  size and under a finger. The eye is where the distance (120 to 400, as before) and that line
+  put it; until then it was 90 u over the body in every frame, and the feet at 82% of it.
+- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 72
+  degrees, until the whole distance is free; where no height has that (a low ceiling), it goes
+  where the most of the distance is, and what is still missing is the boom's to give (14.1). It
+  is up in time for a wall that the turn or the walk brings (0.3 s ahead), and sinks again at a
+  slower pace. The pitch the player gave is kept, and is what it sinks to.
+- **It starts 30 degrees down** (20 until then).
+- **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
+  style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
+  comes from the FPS style; a drag of the player's ends the first. The target and every order of
+  this style are let go.
+
+**Rejected.** The body in the middle of what the HUD leaves free: in a wide frame that is over the
+middle, and half of the picture is the ground behind it. A line that follows the lesson, up and
+down with it: the picture would move whenever a sentence comes.
 
 **Known limits.** Looking up more than 50 degrees the eye is at the body's knees, and a wall
 that closes in behind takes it over the head with the body in the way: up to 72 u in one

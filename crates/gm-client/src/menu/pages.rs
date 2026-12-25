@@ -428,6 +428,15 @@ fn settings_body<C: Canvas>(
         w(W::UiSettingsJolt),
         &mut settings.jolt,
     );
+    // The Classic style's own (MODES.md 5.7), for who plays it: off unless turned on here.
+    if offers.style == keys::Style::Rpg {
+        changed |= ui.checkbox(
+            id!("settings.keep_striking"),
+            col.take(h),
+            w(W::UiSettingsKeepStriking),
+            &mut settings.keep_striking,
+        );
+    }
     rule(ui, col.take(5.0 * s));
     // The size of everything drawn here: what the window gives, or one of three (a file
     // that says 4 is the largest of them).

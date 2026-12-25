@@ -205,7 +205,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         hud_goal(ui, goal, way);
     }
     hud_pops(ui, vp, view.pops, view.first_person);
-    hud_aim(ui, view.combo);
+    hud_aim(ui, view.combo, facts.style != gm_core::vocab::Mode::Rpg);
     hud_touch(ui, &view.touch, facts);
     if let Some(gun) = &facts.gun {
         hud_gun(ui, gun, view.zoom, &layout);

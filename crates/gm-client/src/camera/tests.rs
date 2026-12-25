@@ -25,6 +25,14 @@ const FRAMES: [ArchetypeFrame; 4] = [
 /// The pitches one plays at (more is a look at the sky or at one's feet).
 const LEVEL: std::ops::RangeInclusive<f32> = -46.0..=61.0;
 
+/// The RPG style's eye at this distance, the feet on the line a 1080p HUD gives them.
+fn orbit(dist: f32) -> Follow {
+    Follow::Orbit(Orbit {
+        dist,
+        feet: crate::rpg::FEET,
+    })
+}
+
 /// Boxes about a body at the origin, its feet on the floor.
 struct Scene {
     name: &'static str,
@@ -108,7 +116,9 @@ fn seat(frame: ArchetypeFrame, crouched: bool, yaw: f32, pitch: f32, follow: Fol
 }
 
 /// What is wrong with an eye there.
-fn wrong(world: &dyn CollisionWorld, seat: &Seat, eye: Vec3) -> Option<&'static str> {
+fn wrong(world: &dyn CollisionWorld, seat: &Seat, shot: Shot) -> Option<&'static str> {
+    let (eye, pitch) = (shot.eye, shot.pitch);
+    let seat = &Seat { pitch, ..*seat };
     if seat.in_body(eye) {
         return Some("in the body");
     }
@@ -138,6 +148,18 @@ fn in_view(seat: &Seat, eye: Vec3) -> Vec3 {
     let (ahead, right) = yaw_vectors(seat.yaw);
     let o = eye - seat.head;
     Vec3::new(o.dot(ahead), o.dot(right), o.z)
+}
+
+/// Where a point is in the frame, from its middle (0) to its right and lower edges (1).
+fn in_frame(seat: &Seat, shot: Shot, p: Vec3) -> (f32, f32) {
+    let ahead = view_dir(seat.yaw, shot.pitch);
+    let (_, right) = yaw_vectors(seat.yaw);
+    let by = p - shot.eye;
+    let part = crate::render::NEAR / by.dot(ahead);
+    (
+        by.dot(right) * part / seat.lens.x,
+        -by.dot(right.cross(ahead)) * part / seat.lens.y,
+    )
 }
 
 /// Pitches a style allows, `step` degrees apart.
@@ -174,18 +196,18 @@ fn sweep_of(s: &Scene, follow: Follow, frames: &[ArchetypeFrame], step: usize, r
             let turn = rate * DT;
             for i in 0..(400.0 / turn) as usize {
                 let k = seat(*frame, s.crouched, i as f32 * turn, pitch, follow);
-                let turning = rig.frame(&s.world, &k, DT).eye;
-                let still = Rig::still(&s.world, &k).eye;
-                for (how, eye) in [("turning", turning), ("at rest", still)] {
+                let turning = rig.frame(&s.world, &k, DT);
+                let still = Rig::still(&s.world, &k);
+                for (how, shot) in [("turning", turning), ("at rest", still)] {
                     found.eyes += 1;
-                    if let Some(what) = wrong(&s.world, &k, eye) {
+                    if let Some(what) = wrong(&s.world, &k, shot) {
                         *found.wrong.entry(what).or_insert(0) += 1;
                         found.first.get_or_insert_with(|| {
-                            format!("{how}, {frame:?}, yaw {}, pitch {pitch}: {eye}", k.yaw)
+                            format!("{how}, {frame:?}, yaw {}, pitch {pitch}: {shot:?}", k.yaw)
                         });
                     }
                 }
-                let now = in_view(&k, turning);
+                let now = in_view(&k, turning.eye);
                 // The rig's first moments know nothing of the turn yet.
                 if i > 20 {
                     let most = if LEVEL.contains(&pitch) {
@@ -230,10 +252,14 @@ fn in_the_open_the_eye_is_where_it_always_was() {
         );
         assert_eq!(shot.body, 1.0);
         for dist in [120.0, 240.0, 400.0] {
-            let k = seat(frame, false, 37.0, 20.0, Follow::Orbit(dist));
+            let k = seat(frame, false, 37.0, 20.0, orbit(dist));
             let shot = Rig::still(&world, &k);
-            let was = k.centre - view_dir(k.yaw, k.pitch) * dist + Vec3::Z * 90.0 * dist / 240.0;
-            assert!(shot.eye.distance(was) < 0.01, "{dist}: {} {was}", shot.eye);
+            // `dist` before the body's middle, and its feet on their line of the frame.
+            let ahead = view_dir(k.yaw, k.pitch);
+            assert_eq!(shot.pitch, k.pitch);
+            assert!(((k.centre - shot.eye).dot(ahead) - dist).abs() < 0.01);
+            let (_, y) = in_frame(&k, shot, k.centre - Vec3::Z * FEET);
+            assert!((y - crate::rpg::FEET).abs() < 1e-3, "{dist}: {y}");
             assert_eq!(shot.body, 1.0);
         }
     }
@@ -249,7 +275,7 @@ fn the_eye_is_outside_the_body_with_a_clear_line_to_the_head() {
     let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).collect();
     let frames = [ArchetypeFrame::Colossus, ArchetypeFrame::Infiltrator];
     let bad: Vec<String> = each(&scenes, |s| {
-        [Follow::Shoulder, Follow::Orbit(240.0)].map(|follow| {
+        [Follow::Shoulder, orbit(240.0)].map(|follow| {
             let f = sweep_of(s, follow, &frames, 25, 450.0);
             f.first
                 .map(|e| format!("{} {follow:?}: {:?} of {}, {e}", s.name, f.wrong, f.eyes))
@@ -268,7 +294,7 @@ fn the_eye_is_outside_the_body_with_a_clear_line_to_the_head() {
 #[test]
 fn a_turn_moves_the_eye_without_a_jump() {
     let steps = each(&rooms(), |s| {
-        [(Follow::Shoulder, BACK), (Follow::Orbit(240.0), 246.0)].map(|(follow, boom)| {
+        [(Follow::Shoulder, BACK), (orbit(240.0), 246.0)].map(|(follow, boom)| {
             let most = pitches(follow, 15)
                 .into_iter()
                 .filter(|p| LEVEL.contains(p))
@@ -309,7 +335,7 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
     let mut world = BoxWorld::floor();
     let (lo, hi) = beyond(0, -16.5);
     world.push(lo, hi);
-    for (follow, whole) in [(Follow::Shoulder, BACK), (Follow::Orbit(240.0), 246.0)] {
+    for (follow, whole) in [(Follow::Shoulder, BACK), (orbit(240.0), 242.0)] {
         let mut rig = Rig::default();
         let mut x = 300.0f32;
         let mut long: Vec<f32> = Vec::new();
@@ -324,7 +350,7 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
             k.centre.x += x;
             k.head.x += x;
             let shot = rig.frame(&world, &k, DT);
-            assert_eq!(wrong(&world, &k, shot.eye), None, "frame {i}");
+            assert_eq!(wrong(&world, &k, shot), None, "frame {i}");
             long.push(shot.eye.distance(k.head));
         }
         let step = long
@@ -332,15 +358,153 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
             .map(|w| (w[1] - w[0]).abs())
             .fold(0.0f32, f32::max);
         assert!(step < whole / 9.0, "{follow:?}: {step:.1} u in a frame");
-        assert!(long[80] < 35.0, "{follow:?}: at the wall {:.1}", long[80]);
+        // (The orbit rises there, and keeps its distance.)
+        let shoulder = follow == Follow::Shoulder;
+        let at_wall = if shoulder { 0.0..35.0 } else { 200.0..260.0 };
+        assert!(at_wall.contains(&long[80]), "{follow:?}: {:.1}", long[80]);
         assert!(
             long[239] > whole * 0.98,
             "{follow:?}: out again {:.1}",
             long[239]
         );
         // It never comes in again on its way out.
-        assert!(long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01));
+        let out = long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01);
+        assert!(out || !shoulder);
     }
+}
+
+/// The whole of the body in the frame, over the line `low`: its feet's and its crown's
+/// edges.
+fn whole(k: &Seat, shot: Shot, low: f32) -> Result<(), String> {
+    let (_, right) = yaw_vectors(k.yaw);
+    let crown = k.head + Vec3::Z * k.crown;
+    let feet = k.centre - Vec3::Z * FEET;
+    for (what, p) in [("feet", feet), ("crown", crown)] {
+        for side in [-12.0, 12.0] {
+            let (x, y) = in_frame(k, shot, p + right * side);
+            if x.abs() > 0.5 || !(-0.95..low).contains(&y) {
+                return Err(format!("the {what} at {x:.2}, {y:.2}: {shot:?}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The RPG style with its back to a wall (PLAY-A, A-25: the eye sat on her neck): it looks
+/// from higher up and keeps its distance, and the whole of the body is in the frame.
+#[test]
+fn before_a_wall_the_orbit_rises_and_shows_the_whole_body() {
+    for s in rooms() {
+        for frame in FRAMES {
+            for yaw in (0..24).map(|i| i as f32 * 15.0) {
+                for dist in [120.0, 240.0, 400.0] {
+                    let k = seat(frame, s.crouched, yaw, crate::rpg::PITCH_START, orbit(dist));
+                    let shot = Rig::still(&s.world, &k);
+                    let far = (k.centre - shot.eye).dot(view_dir(yaw, shot.pitch));
+                    let what = format!("{}, {frame:?}, yaw {yaw}, {dist}", s.name);
+                    assert_eq!(wrong(&s.world, &k, shot), None, "{what}");
+                    // (In a corner under a low ceiling it can neither rise nor go back: 14.1.)
+                    if s.name.contains("high") {
+                        continue;
+                    }
+                    // (What hides a shoulder is come before all the same: 14.1.)
+                    let beside = s.name.contains("pillar");
+                    let (room, keeps) = if beside { (0.1, 0.6) } else { (0.03, 0.85) };
+                    if let Err(why) = whole(&k, shot, crate::rpg::FEET + room) {
+                        panic!("{what}: {why}");
+                    }
+                    assert!(far > dist * keeps, "{what}: {far:.0} off, {shot:?}");
+                }
+            }
+        }
+    }
+    // The way ahead still shows for twelve metres at the steepest.
+    let k = seat(ArchetypeFrame::Striker, false, 0.0, 30.0, orbit(240.0));
+    let shot = Rig::still(&rooms()[1].world, &k);
+    assert!(shot.pitch > 50.0, "{shot:?}");
+    let (_, y) = in_frame(&k, shot, Vec3::new(384.0, 0.0, 0.0));
+    assert!(y > -1.0, "{y}");
+}
+
+/// The same at the places of the built maps, with their ceilings: how many views have the
+/// whole body in the frame, and how many over the bar.
+#[test]
+fn on_every_map_the_orbit_shows_the_whole_body() {
+    let (mut views, mut in_it, mut over) = (0, 0, 0);
+    for (name, bsp) in &built_maps() {
+        let (mut here, mut shown) = (0, 0);
+        for (i, at) in standing(bsp).into_iter().enumerate() {
+            for yaw in (0..8).map(|i| i as f32 * 45.0) {
+                let start = crate::rpg::PITCH_START;
+                let mut k = seat(FRAMES[i % 4], false, yaw, start, orbit(240.0));
+                k.head += at - k.centre;
+                k.centre = at;
+                let shot = Rig::still(bsp, &k);
+                here += 1;
+                shown += usize::from(whole(&k, shot, 0.98).is_ok());
+                over += usize::from(whole(&k, shot, crate::rpg::FEET + 0.03).is_ok());
+            }
+        }
+        println!("{name}: {here} views, the whole body in {shown}");
+        (views, in_it) = (views + here, in_it + shown);
+    }
+    println!("{views} views, the whole body in {in_it}, over the bar in {over}");
+    assert!(in_it * 100 >= views * 97, "{in_it} of {views}");
+}
+
+/// Away from the wall the eye goes back down, and a view that is turned past it has it up
+/// in time.
+#[test]
+fn the_orbit_sinks_again_in_the_open() {
+    let world = &rooms()[1].world;
+    let mut rig = Rig::default();
+    let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 30.0, orbit(240.0));
+    let mut last = rig.frame(world, &k, DT).pitch;
+    assert!(last > 50.0);
+    for i in 0..180 {
+        k.centre.x += 320.0 * DT;
+        k.head.x += 320.0 * DT;
+        let shot = rig.frame(world, &k, DT);
+        assert_eq!(wrong(world, &k, shot), None, "frame {i}");
+        assert!((shot.pitch - last).abs() < 4.0, "frame {i}");
+        last = shot.pitch;
+    }
+    assert!((last - 30.0).abs() < 1.0, "{last}");
+}
+
+/// Another control style takes the eye over (PLAY-A, A-17): it goes to its place, from the
+/// other's or out of the head, and is not there at once.
+#[test]
+fn another_style_s_eye_is_gone_to_and_not_jumped_to() {
+    let world = BoxWorld::floor();
+    let of = |follow, pitch| seat(ArchetypeFrame::Striker, false, 0.0, pitch, follow);
+    let styles = [(Follow::Shoulder, 0.0), (orbit(240.0), 30.0)];
+    for (from, to) in [(0, 1), (1, 0)] {
+        let mut rig = Rig::default();
+        let (was, is) = (of(styles[from].0, 0.0), of(styles[to].0, 0.0));
+        let mut last = Vec3::ZERO;
+        for _ in 0..30 {
+            last = rig.frame(&world, &was, DT).eye;
+        }
+        let mut most = 0.0f32;
+        for _ in 0..30 {
+            let shot = rig.frame(&world, &is, DT);
+            assert_eq!(wrong(&world, &is, shot), None);
+            most = most.max(shot.eye.distance(last));
+            last = shot.eye;
+        }
+        assert!(most < 12.0, "{from} to {to}: {most} in a frame");
+        assert!(last.distance(Rig::still(&world, &is).eye) < 0.5);
+    }
+    let mut rig = Rig::default();
+    let k = of(orbit(240.0), 30.0);
+    rig.forget();
+    rig.from_the_head();
+    let first = rig.frame(&world, &k, DT);
+    assert!(first.eye.distance(k.head) < 12.0, "{first:?}");
+    assert_eq!(first.body, 0.0, "nothing of the body from within it");
+    let there = (0..30).map(|_| rig.frame(&world, &k, DT)).last().unwrap();
+    assert_eq!(there, Rig::still(&world, &k));
 }
 
 /// A door's jamb behind the body and to its left: the eye comes in until it hides neither
@@ -353,9 +517,10 @@ fn a_jamb_hides_no_half_of_the_body() {
     let left = k.head + Vec3::new(0.0, SHOULDER, -NECK);
     let open = k.head + Vec3::new(-BACK, -SIDE, RISE);
     assert!(clear(&world, k.head, open) && !clear(&world, left, open));
-    let eye = Rig::still(&world, &k).eye;
+    let shot = Rig::still(&world, &k);
+    let eye = shot.eye;
     assert!(clear(&world, left, eye), "{eye}");
-    assert_eq!(wrong(&world, &k, eye), None);
+    assert_eq!(wrong(&world, &k, shot), None);
     // No nearer than that asks for.
     assert!((-60.0..-30.0).contains(&eye.x), "{eye}");
 }
@@ -430,7 +595,7 @@ fn on_map(bsp: &gm_bsp::Bsp, yaws: usize) -> (usize, Vec<String>) {
     for at in standing(bsp) {
         for (follow, pitches) in [
             (Follow::Shoulder, [-40.0, 0.0, 50.0]),
-            (Follow::Orbit(240.0), [5.0, 20.0, 80.0]),
+            (orbit(240.0), [5.0, 20.0, 80.0]),
         ] {
             for i in 0..yaws * pitches.len() {
                 let yaw = (i / pitches.len()) as f32 * 360.0 / yaws as f32;
@@ -443,10 +608,10 @@ fn on_map(bsp: &gm_bsp::Bsp, yaws: usize) -> (usize, Vec<String>) {
                 );
                 k.head += at - k.centre;
                 k.centre = at;
-                let eye = Rig::still(bsp, &k).eye;
+                let shot = Rig::still(bsp, &k);
                 eyes += 1;
-                if let Some(what) = wrong(bsp, &k, eye) {
-                    bad.push(format!("{what}: at {at}, yaw {yaw}, {follow:?}, {eye}"));
+                if let Some(what) = wrong(bsp, &k, shot) {
+                    bad.push(format!("{what}: at {at}, yaw {yaw}, {follow:?}, {shot:?}"));
                 }
             }
         }
@@ -496,7 +661,7 @@ fn on_every_map_the_eye_is_out_of_the_walls_and_the_body() {
 #[ignore = "a minute of sweeping, by hand"]
 fn the_dense_sweep() {
     let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).collect();
-    for follow in [Follow::Shoulder, Follow::Orbit(240.0), Follow::Orbit(120.0)] {
+    for follow in [Follow::Shoulder, orbit(240.0), orbit(120.0)] {
         for (s, f) in scenes
             .iter()
             .zip(each(&scenes, |s| sweep_of(s, follow, &FRAMES, 9, 180.0)))
