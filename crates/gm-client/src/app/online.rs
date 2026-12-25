@@ -3910,6 +3910,7 @@ impl App {
                         false => W::UiHudStrike,
                     };
                     self.scene.tags.push(Tag {
+                        of: Some(t),
                         at,
                         name: w(row).to_string(),
                         side: TagSide::Sign,

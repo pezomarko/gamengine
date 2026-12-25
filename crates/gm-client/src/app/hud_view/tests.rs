@@ -694,11 +694,24 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
         4,
         "and three beside it"
     );
+    // What is said over the one picked (that the next tap strikes) is not left out for its name.
+    let told = Tag {
+        side: TagSide::Sign,
+        element: None,
+        health: None,
+        ..tag(7, "Tap again to attack", 245.0, 460.1)
+    };
+    let yard: Vec<Tag> = yard.into_iter().chain([told]).collect();
+    assert_eq!(
+        names(few_tags(&yard, Some(7), stand))[3..],
+        ["Dummy 7", "Tap again to attack"]
+    );
     hud_tags(&mut ui, view_of(size), (&yard, Some(7), stand), &[], &[]);
     assert!(ui.touch, "a finger's frame as before");
     ui.end();
     let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
     assert!(drawn("Dummy 7") && drawn("Dummy 2") && !drawn("Dummy 3") && !drawn("Dummy 6"));
+    assert!(drawn("Tap again to attack"));
     // A card over a head: the name is not put under it, on the body.
     let mut state = ui::UiState::default();
     let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);

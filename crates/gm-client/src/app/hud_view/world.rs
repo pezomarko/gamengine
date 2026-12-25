@@ -72,9 +72,9 @@ pub(super) fn hud_tags<C: HudCanvas>(
 const FEW_UNITS: f32 = 256.0;
 const FEW: usize = 3;
 
-/// The names a phone's frame has room for: the one picked, wherever it is, and the few
-/// nearest to where the own body stands (`stand`; the Classic style's camera is as far
-/// behind it as these are before it). (Ten plates at once, each five times as wide as the dummy it named, were the
+/// The names a phone's frame has room for: the one picked, wherever it is, with what is said
+/// over it (that the next tap strikes), and the few nearest to where the own body stands
+/// (`stand`; the Classic style's camera is as far behind it as these are before it). (Ten plates at once, each five times as wide as the dummy it named, were the
 /// playtest's picture of the Yard, 2026-12-25.)
 pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&Tag> {
     let far = |t: &Tag| (t.at - stand).length();
@@ -85,7 +85,7 @@ pub(super) fn few_tags(tags: &[Tag], picked: Option<u32>, stand: Vec3) -> Vec<&T
         .collect();
     near.sort_by(|a, b| far(a).total_cmp(&far(b)));
     near.truncate(FEW);
-    near.extend(tags.iter().find(is_picked));
+    near.extend(tags.iter().filter(is_picked));
     near
 }
 
@@ -168,8 +168,11 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
         }
         // In a phone's frame a name that found no room over its head is left out: beside it
         // or under it, it lies on the body it names or on another's.
+        // (What is said over the one picked stands over its name, and that over the way's mark.)
+        let told = tag.side == TagSide::Sign && tag.of.is_some();
+        let lifted = if told { 2.0 * LIFTED } else { LIFTED };
         let off = plate.y - over_head.y;
-        if few && !(-LIFTED * s..=1.0).contains(&off) {
+        if few && !(-lifted * s..=1.0).contains(&off) {
             continue;
         }
         taken.push(plate);
