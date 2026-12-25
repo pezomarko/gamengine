@@ -1244,6 +1244,7 @@ impl App {
                 stance: e.anim,
                 statuses: e.status,
                 distance: (e.pos - seen.centre).length(),
+                health: e.health,
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -1282,6 +1283,7 @@ impl App {
                 stance: own_anim,
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
+                health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
             }),
             others,
             front,
