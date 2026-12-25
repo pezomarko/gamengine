@@ -2632,6 +2632,7 @@ impl App {
                 Some((yaw, t)) => SimInput {
                     buttons: crate::act::presses(t, c.mover.seated()),
                     yaw,
+                    held: input.held,
                     ..SimInput::default()
                 },
                 None => input,
