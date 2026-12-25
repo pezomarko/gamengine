@@ -780,6 +780,27 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
     Some((ability, elapsed))
 }
 
+/// The way the own body is drawn looking, yaw and pitch, and whether it is free of that look
+/// (MODES.md 5.1, 5.3; FEEL.md 6): the mover's facing while a turn holds it (a target-action's
+/// lock: the zone turns the body to its target) or while a cast placed on a point runs (the
+/// frames carry the aim at the point, `Rpg::aim_from`: `placed`, its yaw and pitch, which
+/// the mover's facing is), the camera's `view` otherwise; an RPG body is free of the camera
+/// between its actions, and turns to its look while it acts. (Until AP14 a placed cast's
+/// body turned to the camera's yaw while it acted, its staff away from where its bolt flew.)
+fn own_look(
+    rpg: bool,
+    locked: bool,
+    placed: Option<(f32, f32)>,
+    mover_yaw: f32,
+    view: (f32, f32),
+) -> (f32, f32, bool) {
+    match placed {
+        Some((_, pitch)) if !locked => (mover_yaw, pitch, rpg),
+        _ if locked => (mover_yaw, view.1, false),
+        _ => (view.0, view.1, rpg),
+    }
+}
+
 /// Whether the own body strikes with the hand empty in the first person (FEEL.md 6): it is
 /// drawn in a blow whose ability is the one in the hand (MODES.md 3.7) and names no prop (the
 /// Kick on key 2: a blow of the legs, which the view does not show). A blow pressed on another
@@ -3990,9 +4011,18 @@ impl App {
             return camera;
         };
         let build = &c.sheet.build;
-        let locked = c.mover.lock_yaw.is_some();
-        let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
+        let placed = self
+            .rpg
+            .aim_from(c.mover.eye())
+            .filter(|_| rpg && c.mover.script.is_some());
+        let (look, look_pitch, free) = own_look(
+            rpg,
+            c.mover.lock_yaw.is_some(),
+            placed,
+            c.mover.yaw,
+            (self.sim.yaw, self.sim.pitch),
+        );
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish
@@ -4021,7 +4051,7 @@ impl App {
             key: OWN,
             origin: seen.centre,
             yaw,
-            pitch: self.sim.pitch,
+            pitch: look_pitch,
             anim: stance,
             body: build.body,
             named: None,

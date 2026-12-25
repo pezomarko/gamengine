@@ -3997,3 +3997,37 @@ fn the_own_blow_stopped_before_its_strike_never_struck() {
     );
     assert!(wrong.is_empty(), "{} of {counted} cases wrong", wrong.len());
 }
+
+/// FEEL.md 6, MODES.md 5.3 (AP14): a cast placed on a point is drawn facing the point while its
+/// script runs (the frames carry that aim, and the zone shows it so to everybody else), as a
+/// target's lock turns the body; a lock wins over a placed point; between its actions an RPG
+/// body is free of the camera; in the Action style it looks along the camera. And the free body
+/// acting turns to its look within a few frames.
+#[test]
+fn a_placed_cast_is_drawn_facing_its_point() {
+    let view = (10.0, 20.0);
+    let placed = Some((95.0, 8.0));
+    assert_eq!(own_look(true, false, placed, 95.0, view), (95.0, 8.0, true));
+    assert_eq!(
+        own_look(true, true, placed, 120.0, view),
+        (120.0, 20.0, false)
+    );
+    assert_eq!(
+        own_look(true, true, None, 120.0, view),
+        (120.0, 20.0, false)
+    );
+    assert_eq!(own_look(true, false, None, 120.0, view), (10.0, 20.0, true));
+    assert_eq!(
+        own_look(false, false, None, 120.0, view),
+        (10.0, 20.0, false)
+    );
+    let mut facing = Facing::first(10.0, Vec3::ZERO, anim::IDLE, true);
+    let mut yaw = 10.0;
+    for _ in 0..12 {
+        yaw = facing.turn(95.0, Vec3::ZERO, anim::CAST, true, 1.0 / 60.0);
+    }
+    assert!(
+        (yaw - 95.0).abs() < 2.0,
+        "turned to the point in a fifth of a second: {yaw}"
+    );
+}
