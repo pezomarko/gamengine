@@ -677,6 +677,152 @@ reversed depth and the sky as a pass of its own; maps keep their 8,192 and their
 Scenery far away becomes cheaper before it disappears. A landmark that must be seen from
 another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette.
 
+**As built (2026-12-24, package WL4a: `crates/gm-client/src/land.rs`, `land.wgsl`,
+`render::Depth`; `gm_land::shape`).** The native client, started offline with `--land DIR`
+in place of `--map`, draws a land's ground and the solids standing on it under the eye's
+zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
+`scripts/dev/land.sh`). Not built yet, each a package of its own: the trees (the tiles'
+`inst`), the pieces' own meshes and lightmaps, water, baked shadows, loading and letting go
+of tiles as the eye moves, the browser builds, a zone server on land.
+
+- **What is read**: every tile whose square lies within the far plane of the start, once,
+  at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
+  that walks further than that from its start comes to the end of what is held. A start
+  given at the ground's own height (a view's eye less its height, a spawn) is in the
+  ground by a rounding wherever it slopes, and a body that starts in the ground neither
+  falls nor walks (the fork of the roads and North Street halfway were such): the start is
+  raised by quarter units until the standing body is clear (`Land::free_start`).
+- **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
+  at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
+  at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
+  96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
+  clears and the projection ask it; it is said once, before the renderer is made, as
+  `--air` is, so one run draws one kind of world.
+- **The ground** is one vertex buffer a tile holding four steps (every node, every second,
+  fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
+  tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a
+  coarse cell covers and the normals of the coarse surface, so that a road far off fades
+  and does not break into dashes. A cell's paint is its south-west corner's, taken by the
+  whole triangle. One index buffer a step is shared by every tile; a tile with holes has
+  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
+  fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
+  off the straight lines a coarser step draws there, so two tiles at different steps show
+  no sky between them.
+- **The solids** are one mesh a tile from `gm_land::shape::faces` (walls, roof, underside:
+  the collider's own planes, tested), walls and roof in the paints of the solid's look; a
+  solid painted `unseen` is not drawn; one in several tiles' files is drawn by the first
+  of them that is held.
+- **Coordinates**: a vertex is in its tile's own, and a tile is placed relative to the
+  corner of the tile the eye is in (section 3), in f64 on the processor: 147,000 units
+  out an f32 is a 64th of a unit, and nothing of the ground is added up there.
+- **The light** is the world's one sun and its dome, read from a zone's air, as `light`
+  bakes them on a piece's face that nothing shades: the sun by half its cosine and a half
+  on the faces turned to it, the dome by how much of it a face is open to, the least light
+  under both. Fitted to the gate piece's lightmaps: its floor in the sun is 113.8 109.4
+  102.5 of 255 and the formula gives 113.0 108.9 102.9; its walls turned from the sun are
+  at the least light, 10.9 12.1 15.3. Two things are the land's own. What lit ground gives
+  back to a face that looks down on it (half of the ground's light, by how much of the
+  ground the face is open to): on a piece `light` adds its bounce only beside ground in
+  the sun, and land has no shadow, so without it every wall turned from the sun stood at
+  9% of its paint. And the sun comes in over a few degrees where the ground turns from it,
+  where `light` has a hard line that ran along the cells as a saw's edge. A body is lit as
+  level ground in the sun is.
+- **The air** is the zones': each zone weighs by the eye's distance from its line, one
+  inside by 200 m, a half on the line, nothing 200 m outside (the band of 2.4 is 400 m),
+  and the fog, the sky's two colours and the sun's colour are their mean; outside every
+  zone the air is the nearest zone's. **The sky** is one triangle at the far depth, drawn
+  after what is solid and before what is seen through; below the horizon it is the fog's
+  colour and becomes the sky's own over the first 7 degrees, and the fog closes on its
+  colour over the last fifth before the far plane, counted from the eye and not along the
+  view: nothing drawn is cut by the far plane, and turning the head moves no edge.
+- **A map of nothing** (made from 296 bytes; gm-bsp makes a map from bytes only) stands
+  where the client expects a map and holds the land's places as its entities: the start,
+  the signs and the 66 props are read and drawn by the readers that read a map's (2.5).
+
+**Measured (2026-12-24, release build of b2835721 on main 673404b5, Ryzen 9 9950X; the
+load is said with each).** The pair opened at the fork of the roads to 160,000 units: 968
+of 1,482 tiles, 2,695 solids drawn, 73.9 MB of vertices; the first frame 0.18 to 0.28 s
+after the start (the tiles read in 8 ms on 16 threads, meshed in 79 ms, the world made in
+18 ms). 600 frames turning 200 degrees at each of three views, 1920x1080:
+
+| View | Tiles, triangles, draws (the last frame) | GTX 1070 Ti, median (99th) | Integrated GPU (RADV), median (99th) |
+|---|---|---|---|
+| a street (W5's T11) | 332, 159,400, 414 | 0.32 ms (0.42) at load 4.5; 0.33 (0.68) at 14.8 | 0.81 ms (1.04); 0.84 (1.14) |
+| the square (T12) | 387, 187,184, 498 | 0.31 (0.43); 0.32 (1.36) | 0.82 (1.09); 0.94 (1.34) |
+| the hills (T02) | 164, 114,628, 197 | 0.30 (0.41); 0.31 (0.68) | 0.77 (1.13); 0.81 (1.32) |
+
+Against 16 ms the integrated GPU has twelve times the room. Peak RSS 248 to 300 MB on the
+GTX and 228 to 253 MB on the integrated GPU (`max_rss_bytes_desktop` is 320 MiB; the
+town alone is 130 MB). The software GPU (llvmpipe, 1280x720, 120 frames, load 14 to 15):
+
+| Far plane | Street, square, hills: median (99th) | Tiles | Peak RSS |
+|---|---|---|---|
+| 48,000 units (1.5 km) | 5.0 (6.0), 5.2 (6.3), 4.9 (6.1) ms | 46 | 234 to 242 MB |
+| **96,000 (3 km)** | 7.3 (9.3), 7.0 (8.7), 7.4 (9.0) ms | 155 | 309 to 312 MB |
+| 160,000 (5 km) | 10.5 (11.4), 10.3 (11.2), 11.4 (16.6) ms | 400 | 359 to 405 MB |
+
+All three hold `max_software_frame_ms_720p` (40 ms) on this machine; at load 21 the 5 km
+plane's 99th percentile was 39 to 41 ms. The town's Square at the same hour (load 14.6,
+`--map town --start 0,-420,40,90`): 0.26 ms on the GTX, 0.95 ms on the integrated GPU and
+2.7 ms on llvmpipe (99th 4.4), peak RSS 165, 145 and 236 MB. So on a GPU land costs what
+the town costs, and on the software GPU 1.9 times the town to 1.5 km, 2.7 times to 3 km
+and 4 times to 5 km. The 40 ms line was set where the town took 9.7 ms on that GPU
+(`budgets.toml`), 3.6 times this machine's: by that ratio, which nobody measured, land
+would take about 26 ms there to 3 km and about 40 ms to 5 km. The software GPU's horizon
+is therefore 3 km: it has room under the frame's line where 5 km has none, and it stays
+under the memory line, which 5 km does not. Lost at 3 km: the Bell Tower from the corner
+zones and from the tunnel (4.1 km), and the mountains from the City. How fine the far
+ground is, at the hills and the street (integrated GPU 1080p; llvmpipe 720p to 160,000):
+
+| Pixels a cell | Triangles | Integrated GPU | llvmpipe |
+|---|---|---|---|
+| 2 | 566,084 / 722,776 | 1.19 / 1.21 ms | 29.7 / 27.0 ms |
+| 4 | 244,676 / 294,488 | 0.88 / 0.91 | 15.6 / 14.5 |
+| **8** | 114,628 / 159,400 | 0.80 / 0.83 | 11.9 / 11.5 |
+| 16 | 63,172 / 103,264 | 0.79 / 0.79 | 11.4 / 9.6 |
+| 32 | 52,932 / 91,824 | 0.75 / 0.81 | 9.6 / 9.2 |
+
+A GPU fills pixels and does not notice the triangles from 8 pixels on; the software GPU
+pays for them below 8. **The depth**: the same view from two eyes a unit apart (the street
+at 30 to 300 m, the wall 160 m off, the wall and the City at 1 to 2.5 km, the City at 3.4
+and 4.1 km): 221 to 957 of 2,073,600 pixels differ by more than 16 of 255, all on edges
+but 50 pixels of the City at 4.1 km; no patch changes. **The walk in the client** (a UI
+script on a stage's display, the software GPU, `--report`): from the fork down the North
+Road 615 m in 61 s at 320 u/s in every second, on the ground in every one, never more than
+3.1 m from the road's line; from the gate down North Street 120 m, 0.1 m from its line.
+**Today's maps are the same bytes** (15 captures, five views on three adapters, before and
+after; again on main f527c832 with the package rebased onto it). **Both browser builds**
+have the same functions, the same code size and fill the same memory with the same number
+of data segments (22 and 24 function bodies differ in a few bytes each, none in length:
+the line numbers of the files both builds share); each file is one byte smaller (2,069,792
+and 4,049,124 on f527c832), because the runs of zeros that `wasm-opt` leaves out of the
+data fall differently round those line numbers. A trial build with the land in the
+browser builds (every `cfg` taken off, a page's assets opening a land; not committed)
+adds 112,939 bytes to the WebGPU build and 118,981 to the WebGL2 build, 35,839 and 36,129
+packed: the WebGL2 build would stand at 4,157,461 of its 4,194,304 and at 1,289,162 of
+its 1,310,720 packed, before anything that fetches a tile. The native client grows by
+274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
+
+**What it lacks to the eye** (looked at on 19 captures at 1920x1080,
+`/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
+the ground without a foot and a street is as bright as a field; ground of one kind is one
+colour with no grain, and nothing on a level square says how far a thing is but the
+horizon; a kind's border is a cell's staircase, large beside the eye; the gatehouse is a
+gap in the wall with a hole in the pad (the piece is not drawn, and stops a body);
+the river is a dry dark trench; a wood is its floor's colour; at 4 km the City is nearly
+the fog's colour (W5's 21% of its contrast).
+
+Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
+the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
+tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
+must keep, and a blocked-out land needs neither); the steps sharing one set of vertices (a
+coarse cell would take one fine cell's paint: a road breaks into dashes); a cell's holes
+by `discard` (a test in every pixel of ground for two tiles of 1,482); the land's depth
+for maps too (their pictures are the same to the byte only with their own); the sky drawn
+first (the software GPU would shade every pixel of it twice); the fog by pixel on land
+(by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
+
 ## 9. Budgets (to be proposed with their measurements)
 
 A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
@@ -698,9 +844,9 @@ the machine and its load.
 
 | What | How | Result |
 |---|---|---|
-| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | |
-| The longest frame at a zone's line and through the gate | the same, walking | |
-| Memory: client, browser, zone | peak RSS, wasm linear memory | |
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; not yet turn about with the town, nor on a phone) |
+| The longest frame at a zone's line and through the gate | the same, walking | not measured: the line is crossed in a walk only once tiles load as the eye moves |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
@@ -829,6 +975,24 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+- 2026-12-24, package WL4a, the land drawn (team World, coder seat, the track "the land in
+  the client"). Built as 8 says, natively and offline; gm-land gains `shape` (one file, two
+  lines of `lib.rs`) and nothing of its collider changes. Chosen by the coder: the steps'
+  own vertices with mean paints; a step where a cell covers 8 pixels; skirts by the edges'
+  own deviation; the sky drawn after what is solid, the fog's colour below the horizon;
+  the air by every zone's signed distance; a map of nothing for the places; the depth said
+  once a run. Open, for the architect:
+  1. The software GPU's horizon, 3 km of 5 (8: by memory and by the town's own cost).
+  2. What lit ground gives back (8): a constant in place of a bounce nobody bakes yet; it
+     goes when land has its own baker.
+  3. The `[land]` lines of 9 this package can propose from its measurements: the far plane
+     a tier (160,000 and 96,000), a frame on land on the integrated GPU at 1080p (measured
+     0.77 to 0.94 ms), the software GPU at 720p (7.0 to 7.4 ms to 3 km), the client's peak
+     RSS on land (228 to 312 MB by adapter, against `[art]`'s 320 MiB; `[client]`'s 200 MiB
+     is the test room's and land is over it), the seconds to the first frame (0.3).
+  4. The native client is 12,149,376 of 12,582,912 bytes (on main f527c832): 433,536
+     left. The WebGL2 build has room for the land's 118,981 bytes today and for nothing
+     after it (8): its two caps move before land is drawn in a browser.
 
 ## 14. The land on disk
 
