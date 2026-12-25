@@ -1152,9 +1152,11 @@ that is not marked "by design, because".
      lines from the `RELOAD` stance (another's: its last acted gun; the own: the prediction's
      reload, of its last shot's gun), silent from where it is cut short; **the own dash** of a
      row that names a set is its `release` at its first tick.
-  7. Measured: the scripted fight (rows stripped) and the first kit's scene keep their hashes;
-     one test a rule (`sound::sets`): every word heard, the stagger beside a hit, the wind-up,
-     the miss, the guard, the knockdown, the gun's shot and reload, the own dash.
+  7. Measured: the scripted fight (rows stripped) and the first kit's scene keep their hashes
+     through the blow's cues and his sets (they move later, by the architect's answers to the
+     tester's fight: an area heard as it comes, the ceiling's levels; the next entry); one test
+     a rule (`sound::sets`): every word heard, the stagger beside a hit, the wind-up, the miss,
+     the guard, the knockdown, the gun's shot and reload, the own dash.
   8. **His sets live**: seventeen sets (fourteen rows', three statuses') from his designer's
      table, every line of it carried but the empty press's click (no cue makes it), a guard's
      element bolt's own impact (heard where the drawn bolt ends, by the bolt's set) and the
@@ -1163,6 +1165,47 @@ that is not marked "by design, because".
      Mighty Strike's and the Downcut's wind-ups stopped at their `cut` too (the brief's "stopped
      if the blow is cut"); the Kick keeps her set. No content version is taken here (the
      orchestrator takes one at the merge); the manifest 18,481 to 21,635 bytes.
+  9. **Proved for the ear** on a stage of its own, muted: his kit's file of three runs joined
+     (in Action at the middle dummy, at the Sparring Master, in First Person), 73 of the 94
+     lines of his designer's list heard at their patch and pitch, its trace rendering it again
+     to the bit; missing: the Shield Wall's blocks in the live run (the Master's Drills struck
+     as hurts with the guard raised, twice: not diagnosed; blocked and broken are heard in the
+     second pinned scene), the own musket (not in hand in the First Person run) and the Kick.
+     The second pinned scene (`sound/soldier.rs`) hears every beat of his kit by his sets.
+- 2026-12-25. The third review's rest and the tester's fight of sixteen (package AP6b, the
+  sound's coder seat; review RA3's S2, S5, N1 to N7 and the edges of the first review's cures,
+  as the architect put them in this package; report T5 and the architect's answers 1 to 7).
+  Each one's fate:
+  1. **Cured**: S2 (another body's cast is cut when nothing of it is made, the frame's end
+     deciding: 101 of 101 cuts heard, the far band's cast with its bolt never cut); S5 (a
+     browser's stop fades from the gain its voice's start set); N1 (a riposte is heard by its
+     parry's set); N2 (the pack's parry found once: a frame of sixteen casters 18.2 to 7.3 us);
+     N5 (an own area the zone never made is forgotten after 2 s); the edges of M3 (the gate
+     counts bolts and areas let go, `let_go`, not a dash's release; SOUND.md 7 names the beats),
+     F6 (an own blow after a reload or an item's use is drawn as heard: 168 of 504 blows wrong
+     before) and F2 (FEEL.md 8's sentence on the own body).
+  2. **Not changed, for their owners**: N3 (the own casts read before the own actions: no row
+     can make it, every cooldown is longer than its cast; a cure reads the frame's casts and
+     actions as one stream by tick); N4 (`App::predict`'s hand-over of casts has no test of
+     its own: one needs the real prediction's casts and their reconciliation, the strike
+     harness's client with a cast pressed); N6 (a bolt that ends on the own body is no
+     `impact_body`: the own body's blow is one moment, its word's, F2, and the bolt's end is
+     drawn a render delay after it; for the architect: whether the own body hears another's
+     bolt's impact with its hurt); N7 (the strike test at 240 frames a second and a capture of
+     the real client's strike: the tester's); the edge of F3 (a bolt seen in one sample only,
+     the eye asked every frame: the effects', `heard_own_bolts`); R2 (its test asserts what
+     the base asserted: a document's line, nothing to cure in code).
+  3. **The tester's fight (T5)**, each with a test: a death is heard once (F1: a record the
+     netcode carried forward is not read; the netcode's part proved through the real client
+     for its first owner, not changed); a Fireball's burst is the Fireball's while its maker
+     casts a Firebolt (M3, finished: its bolt found in flight, its slot learnt); an area is
+     heard on the frame its ring is drawn (the open item 2 below, closed); the ceiling (-10
+     LUFS momentary, -1 dBTP, SOUND.md 7: a death and the own hurt at 0.7, the master at full
+     volume 0.9); the cap's cuts counted and a screen's click one of the eight; a change of the
+     volume or the mute ramped over 5 ms. For the designer: a Firebolt's miss and a catch
+     measure the same sound. Not done: the tester's fight as the sound gate's fight (the
+     architect's answer 8): the gate's zone fields presets alone, and her kit has none; a
+     preset of it (`builds.toml`) would let the gate field her bots without a hub.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. (an area drawn from the snapshot that brings it, a render delay before its burst was
