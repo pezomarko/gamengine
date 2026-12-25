@@ -122,7 +122,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Cutthroat
 `cutthroat` · *nožar* · the Faithless, rank I · infiltrator · air · 60 · *exists*
-- **Post.** In threes: the Undercroft's Gate and Hall (built). In the Vale, at night, at the boundary stones, which they are paid to pull up.
+- **Post.** In threes: the Undercroft's Hall (built). In the Vale, at night, at the boundary stones, which they are paid to pull up.
 - **Fights.** `dagger`, `throwing_knife`, `dash`.
 - **Answer.** Three at once is too many for one. Put a wall behind you, or stay with the squad.
 - **Line.** "Fast and fragile. They come three at a time and throw knives."
@@ -144,7 +144,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Sentinel
 `sentinel` · *stražar* · the Faithless, rank II · striker · water · 120 · *exists*
-- **Post.** The doors of the Undercroft's Hall (built); the sluice of the Black Mill; every bridge where the Faithless take toll.
+- **Post.** The doors of the Undercroft's Hall, where the row is built and none is posted yet; the sluice of the Black Mill; every bridge where the Faithless take toll.
 - **Fights.** `sword`, `crossbow`, `parry`, `overhead`, `dash`.
 - **Answer.** It parries what it sees coming. Wait out its heavy blow and strike after.
 - **Line.** "A guard with a sword and a crossbow. It parries."
@@ -731,7 +731,7 @@ lucky and pays what is owed. The mud took most of them. The few that were left w
 caves, the people say, and their young are still there: the blind white newts of the cave
 pools. Six great ones lie in six lands, one for each element.
 
-### Dragon-spawn
+### Dragon's Young
 `dragon_spawn` · *zmajevo mlado* · Dragonkind, rank I · infiltrator · water · 40
 - **Post.** Every pool of the Dragon Pools in the Ponor, in fives; the holy-water stoup of the Hermit's Cave, once.
 - **Fights.** `bite`.

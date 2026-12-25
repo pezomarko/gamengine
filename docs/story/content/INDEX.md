@@ -1,20 +1,22 @@
 # Index (story content 5, v0)
 
 The counts, what has to be newly made, the smallest slice that plays, where the content
-departs from the chapters, and the questions left for the director. It indexes the six
-files beside it: BESTIARY.md, BOSSES.md, PEOPLE.md and QUESTS.md, and the second round's
-two, GRAPH.md and SLICE-QUEENS-VALE.md.
+departs from the chapters, and the questions left for the director. It indexes the fifteen
+files beside it: BESTIARY.md, BOSSES.md, PEOPLE.md and QUESTS.md, the second round's two,
+GRAPH.md and SLICE-QUEENS-VALE.md, and the third round's nine build sheets: one for each
+other land, and one more for Gvozd.
 
-Status (2026-12-25): v0, the content lead's, brought up to date after the second round
-(section 11). Nothing is built beyond the seven creatures, the Warden and the townspeople's
+Status (2026-12-25): v0, the content lead's, brought up to date after the third round
+(section 13). Nothing is built beyond the seven creatures, the Warden and the townspeople's
 stalls that the game already has. Counts were taken by script from the files as they
 stand; where a count is a reading and not a tally, it says so.
 
 How to read it: sections 1 and 2 are numbers. Section 3 is the build list. Section 4 is one
 land, end to end. Sections 5 to 9 are for the director. Section 10 is the echo names.
 Section 11 is what the second round changed. Section 12 is what is still unfinished.
+Section 13 is what the third round made: a build sheet for every land.
 
-## 1. The seven files
+## 1. The sixteen files
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
@@ -23,15 +25,25 @@ Section 11 is what the second round changed. Section 12 is what is still unfinis
 | PEOPLE.md | people to talk to, by place | 128 | 11,300 | 277 |
 | QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
-| SLICE-QUEENS-VALE.md | one land as rows to type | 59 rows, and 2 that can wait | 11,800 | 268, by key |
+| SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
+| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 77 rows | 15,300 | 358, by key |
+| SLICE-SALTMARSH.md | The Saltmarsh, whole, as rows to type | 59 rows | 12,100 | 289, by key |
+| SLICE-MIRINE.md | Mirine, whole, as rows to type | 56 rows | 12,200 | 257, by key |
+| SLICE-PERUNS-BROW.md | Perun's Brow, whole, as rows to type | 79 rows | 15,300 | 362, by key |
+| SLICE-UNSWORN-SHORE.md | The Unsworn Shore, whole, as rows to type | 58 rows | 12,600 | 276, by key |
+| SLICE-PONOR.md | The Ponor, whole, as rows to type | 67 rows | 14,600 | 326, by key |
+| SLICE-FIVE-CHURCHES.md | The Five Churches, whole, as rows to type | 48 rows | 10,900 | 250, by key |
+| SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
+| SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,800 | 86, by key |
 | INDEX.md | this | | | none |
 
 Every game string of the first four (1,418 of them) is in straight double quotes and has
 been checked against the words table's rules: printable ASCII, no exclamation mark, none of
 the banned words, 90 characters at most, objectives 64 at most. The longest is 90. Since
 the second round they are also held to the lint's eight shapes, by a port of the repo's own
-lint code. The sheet's 268 are checked under their keys, with each key's own limit
-(SLICE-QUEENS-VALE.md 12). Most of them are the same strings again, as rows.
+lint code. The ten sheets' 2,855 are checked under their keys, with each key's own limit
+(each sheet's section 12). Most of them are the same strings again, as rows. A sheet's
+entries are its creature, ability, people and quest rows; its places are among its strings.
 
 ## 2. Counts
 
@@ -184,6 +196,10 @@ lack the call itself, which wants a verb. `raise_dead` wants a verb and cannot b
 yet. `rise_again` is not an ability: it is a field of the creature's row. The Seal's
 flour is `murk`, which section 4 had left out.
 
+**What writing all of them found** (each sheet's section 6, and section 13 here). The
+ten sheets hold 68 ability rows, and all but `raise_dead` load today. `dragon_breath` is six
+rows, one for each element, since an elemental blow needs its element on the body.
+
 ### Rules the fights and quests lean on
 
 None exists today. Ordered roughly by how many entries need each. The last nine rows are
@@ -213,7 +229,7 @@ the second round's.
 | One thing carried by two | PM-B21 |
 | A bond between two characters for a year | YR-4 |
 | A name chosen out of a book for a grave that has none | PM-B27 |
-| What the first land's rows cannot say | eighteen things, in SLICE-QUEENS-VALE.md 10 |
+| What the lands' rows cannot say | 113 things on ten sheets, each in its section 10; section 13 lists them |
 
 ### Materials
 
@@ -260,6 +276,9 @@ into rooms. The count is of entries in the four files that name the place.
 The places most entries need, which should be built first in each land: the Black Mill
 (15), the Sleeper (15), the Maze (26), the School (23), the Ring (23), the Watch (21), the
 Arena (16), the Causeway (15), the High Street (14), the Sunken Court (13).
+
+Since the third round every place a quest, a person or a post stands at is a words row on
+its land's sheet: 162 rows, and the built places keep their keys (SLICE-POMER.md 3).
 
 ## 4. The smallest set that makes one land playable: Queen's Vale
 
@@ -464,14 +483,46 @@ section, and each chapter's status says so.
 16. The Tavern hires out other players' characters. Are Viseslav, Jakov, Miroslav and Dobra
     the house's own four, there when no player's character is offered?
 17. Is the Queen's Vale the atlas's Monastery Valley?
-18. A quest family in the words table: a name of 28, an objective of 64, two lines of 90.
-    Are those the limits?
+18. A quest family in the words table: a name of 34, an objective of 64, two lines of 90.
+    Are those the limits? (The name was 28 until the third round: four titles are longer.)
 19. One boss with two shapes is two rows on the sheet. Is that the way, or should a row be
     able to change its shape?
 20. Two of the chapter edits are in COSMOLOGY.md, as dated lines. Are they welcome there?
 21. PM-B27 lets a player choose a name for an unmarked grave, out of a book. The content
     assumes that is a list, and that a player never types a name into the world. Is that
     right?
+
+The third round's, from writing the sheets:
+
+22. The built maps have their own names: Town, City, Dungeon, Castle, North Gate. The story
+    has Pomer, the Undercroft, the king's hall. The sheets keep the built keys and say what
+    each is (SLICE-POMER.md 3, SLICE-QUARRY-HILLS.md 3). Do the built names give way, or
+    stand beside the story's?
+23. The Saltmarsh's posts stand at high water or at low. Is a tide a time of the server's
+    day, twice daily, or a state somebody sets?
+24. Hvalimir and Prvoslav each keep a land and have a hall in Pomer, and a row stands at one
+    post. Where is each, and when? The sheets put them in their lands, and at home for the
+    muster (PM-C2).
+25. The seven built townspeople are named for their trades. The Pomer sheet leaves that and
+    proposes a line that says who each is, and a greeting for the Storekeeper and the
+    Tavern, which have none. Should the name over the head be the person's instead?
+26. The lent squad and the four for hire are builds. The Pomer sheet gives each a row to
+    stand as a person where it waits, so that it can be asked something. Is a build let to
+    be a person too? (Question 16 asks whose the four are.)
+27. A body holds two elements, and an ability with an element needs it on the body: that is
+    the loader's rule, and twelve bestiary entries were changed to keep it. The Thirteenth
+    has six elements in BESTIARY.md and none on his row: his shadows carry them. Is that
+    right, or may a boss hold more?
+28. The six great dragons are one rig in four bodies and one table, with the land's own
+    catalyst. Is one table for six right?
+29. 48 rows on the sheets have no entry in BESTIARY.md. Most are second bodies of one
+    creature (a claw, a tail, a foot), a named one of a kind, or a person's body for one
+    fight. Should each have an entry, or is the sheet's row enough?
+30. The Ring of the Horde has nine banks, and the Causeway must have thirty-six stones for
+    US-F2 to be counted. Are those the map's numbers?
+31. The built row `sentinel` is posted on no built map, and the town map has four
+    `yard_master` where the story names three masters. The Pomer sheet posts two sentinels
+    at the Hall's doors and three masters. Is that the dungeon and the Yard as meant?
 
 ## 8. What was added for the Mudflood
 
@@ -662,19 +713,162 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
 ## 12. Unfinished
 
 - **Numbers.** Health and might are given for the 166 creatures. Bosses have ranks, bodies
-  and drops, and no numbers for their blows. The slice's numbers are first guesses.
+  and drops, and no numbers for their blows beyond the sheets' first guesses.
 - **The engine's own tools were not run.** The rows and strings were checked by a port of
   the loader's rules and of the lint, since no tool is built in this tree and nothing under
   `assets/` was to be changed. `gm-tools words check` on a copy would be the real test.
-- **The words table.** One land's strings are rows now, on the sheet: 268. The rest are
-  checked and are not rows.
-- **Seven lands have no sheet.** The Quarry Hills would be the next: it is on the map
-  already, and it needs the small body and the big one.
-- **Eighteen things rows cannot say** (the sheet's section 10). Until the first three exist
-  there is nobody to ask and nothing to prove.
+- **The words table.** Ten lands' strings are rows now, on the sheets: 2,855 of them. None
+  is in `assets/words/en.toml`.
+- **What has no sheet.** 16 of the 225 quests: the year (six feasts); the rest of Queen's
+  Vale (ten quests, of which four are bodies' steps).
+- **Five creatures have no row.** `plague_maiden`, `trnovita`, `evil_eye`, `ala`,
+  `bat_swarm`. Each is posted by BESTIARY.md and by no sheet: Trnovita is met to talk to on
+  the Vale's sheet, and her fight is not there.
+- **Five people have no row.** Krsevan, Budimir, Vojislav, Silvan, Zrna.
+- **113 things rows cannot say** (the sheets' section 10; section 13 has the list). Until
+  the first three exist there is nobody to ask and nothing to prove. Many of the rest are
+  one field on a row.
 - **Thirty-five ends.** Each leaves something in the world (GRAPH.md 17). Some of them
   could lead on, and nobody has asked which should.
 - **STORY.md and the dossier** were not mine to touch. STORY.md 8 has no row for the
   Buried. The dossier still has the legend's good Zvonimir in its chapters 01 and 07.
 - **The next book.** Jelena, the terms of the twelve, and the crown going north are set
   down as ends and not begun.
+
+## 13. The third round (2026-12-25)
+
+Eight build sheets, one for each land after the Vale, in the director's order and in the
+Vale sheet's format. Then one more, which the order did not ask for and the unfinished list
+did: Gvozd. One generator wrote them from one registry: a row is written once, on the first
+sheet that needs it, and every later sheet names it by its key. Each sheet has the land's
+walk, its places, where each body stands, the creature rows, each boss blow by blow, the new
+abilities, the people, the quests with their graph, the materials, what rows cannot say, the
+new looks, how it was checked and what it changed elsewhere.
+
+### The sheets
+
+| Sheet | Places | Kinds posted | Creature rows | Bosses | Ability rows | People rows | Quests | New rules | Strings | Bodies at posts |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SLICE-QUEENS-VALE.md | 10 | 12 | 13 | 2 | 11 | 18 | 18 | 18 | 268 | 56 at 17 |
+| SLICE-QUARRY-HILLS.md | 20 | 36 | 33 | 5 | 11 | 12 | 21 | 20 | 358 | 106 at 35 |
+| SLICE-SALTMARSH.md | 16 | 27 | 25 | 5 | 4 | 11 | 19 | 12 | 289 | 121 at 31 |
+| SLICE-MIRINE.md | 14 | 29 | 23 | 6 | 9 | 9 | 15 | 14 | 257 | 134 at 36 |
+| SLICE-PERUNS-BROW.md | 16 | 51 | 37 | 8 | 7 | 12 | 23 | 8 | 362 | 157 at 44 |
+| SLICE-UNSWORN-SHORE.md | 19 | 27 | 18 | 6 | 11 | 9 | 20 | 11 | 276 | 70 at 25 |
+| SLICE-PONOR.md | 21 | 35 | 28 | 11 | 8 | 11 | 20 | 7 | 326 | 202 at 37 |
+| SLICE-FIVE-CHURCHES.md | 19 | 18 | 15 | 7 | 4 | 9 | 20 | 9 | 250 | 77 at 11 |
+| SLICE-POMER.md | 20 | 11 | 2 | 2 | 3 | 28 | 40 | 8 | 383 | 24 at 12 |
+| SLICE-GVOZD.md | 7 | 8 | 2 | 1 | 0 | 1 | 13 | 6 | 86 | 51 at 4 |
+| **All** | **162** | | **196** | **53** | **68** | **120** | **209** | **113** | **2,855** | **998 at 252** |
+
+A kind posted on two sheets counts on both, and its row is on the first. The Vale's line is
+the second round's sheet, which is its smallest set. Of BESTIARY.md's 166 creatures, 161 are
+on a sheet: as a row, as a built row, or under other keys (the three tuduns by name, the
+drake by element, a vila as Ildina, the Dead Host and the Ninety-nine as posts of other
+kinds). 48 rows more have no entry there. Of PEOPLE.md's 128, 123 have a row or are built.
+Of the 225 quests, 209 are on a sheet. Of the 55 fights, 53.
+
+### What the round changed in the other files
+
+| File | What | Which sheet found it |
+|---|---|---|
+| BESTIARY.md | twelve entries, for the loader's rule that a body must have the element of every ability it holds. A second element for four: `goblin_slinger`, `imp`, `gnome`, `pale_archer`. `homunculus` is fire or water by its flask, and `lizard_skulker` grass and air. One ability changed in six: `scraper`, `barrow_dead`, `cave_stalker`, `lizard_spear`, `marsh_wyvern`, `sea_witch` | SLICE-QUARRY-HILLS.md |
+| BESTIARY.md | one heading: the dragon's young are named Dragon's Young, since the lint bans a word that was in the old name | SLICE-PONOR.md |
+| BESTIARY.md | the Post lines of the cutthroat and the sentinel: the built Undercroft as its map has it | SLICE-POMER.md |
+| QUESTS.md | QV-T5: the old queen's epitaph reads mother of orphans, keeper of widows, as the research verified | the director's correction |
+| SLICE-QUEENS-VALE.md | the proposed limit of a quest's name is 34, not 28 | SLICE-QUARRY-HILLS.md |
+| GRAPH.md | made again, and identical | SLICE-QUARRY-HILLS.md |
+| BOSSES.md, PEOPLE.md | nothing |  |
+
+### What writing the rows found
+
+- **The element rule.** The loader refuses a body that holds an ability of an element it has
+  not got. The second round's check did not look, and twelve entries broke it.
+- **One element to a dragon.** Six great dragons, six elements, one to a land: Trnovita
+  grass, Kamenjar ground, Zeravac fire, Grmalj electric, Vihor air, Studen water. A drake
+  takes its land's dragon's element, so `drake` is three rows.
+- **Names the tree has.** Three ability names were already those of built rows under other
+  keys (Hook, Frost Breath, Sweep), and one creature's name held a word the lint bans. They
+  are Flaying Hook, Rime Breath, Table Sweep and Dragon's Young now.
+- **One creature, several bodies.** A great dragon is a head, two claws and a tail; the
+  Titan a foot, a head and three hoops; the Kraken eight arms of two kinds; the Bone Dragon
+  a skull and two wings. Each body is a row of 6,000 at most, and the first carries the
+  table.
+- **A table that is the fight's.** Where no one body is the boss (the Kraken, the Dead
+  Host), the table is paid by the fight and is written as a comment on a row.
+- **Rooms that are not kills.** The five doors of the Five Churches, the Vila's test and the
+  Firebird have no body to put down. Each is a rule, or three.
+- **The built town.** Its maps were counted: six dummies, four masters, one shield-bearer,
+  three cutthroats, two venomers, the Warden. BESTIARY.md's posts were brought in step.
+- **The city is talk.** Thirty-six of Pomer's forty quests have no fight. A word carried and
+  a choice kept are most of what it needs.
+
+### The rules, by the sheet that first needs each
+
+113 things a row cannot say, each with the smallest form that would do and what the land is
+without it, in its sheet's section 10. A later sheet that needs one says where.
+
+- **SLICE-QUEENS-VALE.md** (18). The quest table; A deed on the books; People who talk; A
+  reading; `rises`; A choice kept; A thing carried; Night, or a step; `call`; A way that
+  opens on a clear; Lamps; `raise`; Enemies that yield; One who does not strike first; Fire
+  that bursts a cloud; One that follows a light; A louse that holds on; One ability taken.
+- **SLICE-QUARRY-HILLS.md** (20). A bout to falls; A spot a boss walks to; A hand on a
+  staggered body; `mends`; Blows that do not count; A count to hold through; A cart that is
+  walked; A blow that leaves a body; Two bodies that part; A perch; A taking that wakes; One
+  that sleeps; Ground that does something; A trap; A mark that a blow breaks; A thing kicked
+  back; A room that turns; A nest; A bare face; A line said before a blow.
+- **SLICE-SALTMARSH.md** (12). Water that rises and falls; A haul by several hands; A table
+  paid without a death; Men who stand with you; Captives; A hand unseen; One that scatters;
+  One that keeps off fire; Rafts; A stake; Breath; A thing that ends a watch.
+- **SLICE-MIRINE.md** (14). A word to an enemy; A warning for a reader; A sentence on who
+  strikes; A rank; A blow that is shared; A boss one climbs; A count the server keeps;
+  Ground that can be cooled; A carrier; A weak side; A fixed round of blows; A light that
+  weakens; Under a roof; A ride.
+- **SLICE-PERUNS-BROW.md** (8). A walk that fails on turning; A hand that may not strike; A
+  third side; Weather; Strength set before the fight; One that is followed; Chains that are
+  cut; A pull.
+- **SLICE-UNSWORN-SHORE.md** (11). Guest-right; A rule named and kept; A coat an element
+  puts out; A blow turned back; One that runs; A body carried off; A hold; A table that is
+  the fight's; An engine worked by hand; A lure; A slow turn.
+- **SLICE-PONOR.md** (7). A third layer; Cover that crumbles; One that roams; Staggered
+  together; A gift that is a debt; A thread laid; A sense.
+- **SLICE-FIVE-CHURCHES.md** (9). A question; Said back; Hidden names; A shade of your own;
+  A blow taught first; An oath under the guard; Twelve at once; Heard by all; Fog.
+- **SLICE-POMER.md** (8). A word carried; A quest come back to; A lesson asked for; A thing
+  set right; A day of the year; A promise; A face for a build; What the wall shows.
+- **SLICE-GVOZD.md** (6). Once on a server; A dream that replays; A charge; A quest nobody
+  gives; A neighbour covered; The line read.
+
+### The ability rows, by sheet
+
+- **SLICE-QUEENS-VALE.md** (11). `bite`, `claw`, `claw_2`, `claw_3`, `howl`, `horn_call`,
+  `grasp`, `unsaying`, `murk`, `blood_drink`, `raise_dead`.
+- **SLICE-QUARRY-HILLS.md** (11). `swoop`, `trample`, `thunderbolt`, `great_blow`, `roar`,
+  `burrow`, `rockfall`, `breath_ground`, `tail_sweep`, `stone_gaze`, `keg`.
+- **SLICE-SALTMARSH.md** (4). `midges`, `snare`, `spit`, `night_weight`.
+- **SLICE-MIRINE.md** (9). `screech`, `sea_fire`, `forfeit`, `exile`, `javelins`,
+  `the_tenth`, `breath_fire`, `vent`, `ember_rain`.
+- **SLICE-PERUNS-BROW.md** (7). `fairy_ring`, `hail`, `great_wind`, `breath_electric`,
+  `toss`, `flaying_hook`, `tribute`.
+- **SLICE-UNSWORN-SHORE.md** (11). `siren_song`, `three_knots`, `twin_blades`, `hood`,
+  `brand`, `furnace`, `hot_coin`, `golden_hand`, `anchor`, `breath_air`, `downdraft`.
+- **SLICE-PONOR.md** (8). `spines`, `three_rows`, `breath_water`, `ice_fall`, `hot_chain`,
+  `burning_seal`, `ill_look`, `crown_cold`.
+- **SLICE-FIVE-CHURCHES.md** (4). `rake`, `binding_word`, `foreign_sword`, `the_name`.
+- **SLICE-POMER.md** (3). `carry`, `table_sweep`, `lamp_light`.
+
+`core/giantbone` is a row on the Vale's sheet and `gem/pearl` on the Saltmarsh's. No other
+material is new.
+
+### Rows with no entry in BESTIARY.md
+
+`hand_seal_miller`, `tall_son`, `kamenjar_claw`, `outcast_leader`, `outcast_shot`,
+`outcast_cutter`, `levy_man`, `hydra_old_head`, `bukavac_hind`, `titan_foot`, `titan_hoops`,
+`zeravac_claw`, `zeravac_tail`, `black_dog`, `white_dog`, `cutter`, `white_hind`,
+`oak_root`, `drake_electric`, `grmalj_claw`, `grmalj_tail`, `behemoth_foot`, `tudun_goras`,
+`tudun_kilgar`, `tudun_kraghak`, `rangaros`, `sea_serpent_coil`, `kraken_hold`, `drake_air`,
+`vihor_claw`, `vihor_tail`, `drake_water`, `studen_claw`, `studen_tail`, `ice_dam`,
+`chained`, `witness_face`, `host_captain`, `bone_wing`, `keltuzar`, `shadow_fire`,
+`shadow_water`, `shadow_grass`, `shadow_electric`, `shadow_ground`, `shadow_air`,
+`amik_bout`, `stripper`.
+

@@ -877,7 +877,9 @@ coin = 3
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `tall_son`, `kamenjar_claw`, `outcast_leader`, `outcast_shot`,
+`outcast_cutter`.
 
 ```toml
 [creature.stone_elemental]
