@@ -1259,6 +1259,16 @@ impl App {
         let on_land = self.land_zone();
         #[cfg(not(target_arch = "wasm32"))]
         let here = on_land.as_deref().unwrap_or(here);
+        // The air's sound is the zone's too, as a map's is its worldspawn's (SOUND.md 3):
+        // heard from the frame the body is in the zone.
+        #[cfg(not(target_arch = "wasm32"))]
+        if playing
+            && here != self.screens.notices.here()
+            && let Some(land) = self.land.as_ref()
+            && let Some(air) = crate::land::zone_ambience(land.world.zones(), here)
+        {
+            self.sound.air_named(air);
+        }
         if playing {
             self.screens.notices.arrive(here);
             #[cfg(not(target_arch = "wasm32"))]

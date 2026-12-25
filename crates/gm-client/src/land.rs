@@ -259,6 +259,15 @@ fn blend(parts: &[(f64, &Air)]) -> Air {
     }
 }
 
+/// The air's sound of the zone `key` (SOUND.md 3), as the zone's air names it: the
+/// `gm_ambience` a map's worldspawn has (`wind`, `murmur,wind`). What is heard while a body
+/// stands in that zone; `None` where the zone names none, or is none of these.
+pub fn zone_ambience<'a>(zones: &'a [gm_land::regions::Zone], key: &str) -> Option<&'a str> {
+    let zone = zones.iter().find(|z| z.key == key)?;
+    let named = zone.air.iter().find(|(k, _)| k == "gm_ambience")?;
+    Some(named.1.as_str())
+}
+
 /// A corner of a tile's ground at one step (land.wgsl `GroundIn`): 12 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -2094,6 +2103,14 @@ mod tests {
         assert_eq!(said(-70000.0, "quarry_hills"), Some("quarry_hills"));
         assert_eq!(said(-70000.0, ""), None);
         assert_eq!(zone_said(&[], 0.0, 0.0, "city"), None);
+        // A zone's air names what is heard in it, as a map's worldspawn does.
+        let mut zones = zones;
+        zones[1]
+            .air
+            .push(("gm_ambience".to_string(), "murmur,wind".to_string()));
+        assert_eq!(zone_ambience(&zones, "city"), Some("murmur,wind"));
+        assert_eq!(zone_ambience(&zones, "quarry_hills"), None);
+        assert_eq!(zone_ambience(&zones, "town"), None);
     }
 
     #[test]
