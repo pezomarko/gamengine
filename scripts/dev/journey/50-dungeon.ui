@@ -28,6 +28,8 @@ expect #game.zone says "Dungeon"
 step the entry, with the squad
 sleep 2
 shot 51-dungeon-entry
+# (Who they are was said at the first coming in, by a card that waits for its answer: part 49,
+# which a character has to have walked before this one.)
 # The lent squad is three rows under the own plate, in words.
 expect #hud.squad.1 says "at your side"
 expect #hud.squad.3
