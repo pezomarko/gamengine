@@ -876,6 +876,23 @@ pose = [
     { at = 0.70, upper_arm_l = "rz(22.4) ry(-27.6) rx(-101.9)", forearm_l = "rz(-33.1) ry(55.2) rx(-20)", hand_l = "rz(-3) ry(32) rx(-19.9)", upper_arm_r = "rz(-57) ry(31.7) rx(79.6)", forearm_r = "rz(29.4) ry(-11.2) rx(6)", hand_r = "rz(43.9) ry(-3.4) rx(7.6)" },
 ]
 
+# Briar Patch: the wand raised over her right shoulder and brought down at the strike to point at
+# the ground ahead, her chest leaning in; the book kept at her hip.
+[[clip]]
+key = "field_plant"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.17]
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(13) ry(-28.8) rx(-95.1)", forearm_l = "rz(-29.5) ry(48) rx(-17)", hand_l = "rz(-2.7) ry(27) rx(-15.5)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.20, spine = "rx(0)", chest = "rz(14.1) ry(12.9) rx(5.2)", upper_arm_l = "rz(-2.7) ry(-24.2) rx(-85)", forearm_l = "rz(-29) ry(37.3) rx(-13.5)", hand_l = "rz(1.1) ry(23.7) rx(-14.2)", upper_arm_r = "rz(-101.6) ry(-32.7) rx(-18.2)", forearm_r = "rz(41.6) ry(-60.6) rx(38.3)", hand_r = "rz(-28.6) ry(-16.4) rx(64.4)" },
+    { at = 0.3333, spine = "rx(0)", chest = "rz(3.9) ry(22.7) rx(3.5)", upper_arm_l = "rz(1.8) ry(-29.6) rx(-83.1)", forearm_l = "rz(-28.1) ry(32.8) rx(-12.5)", hand_l = "rz(-4.2) ry(22.9) rx(-14.6)", upper_arm_r = "rz(-57.5) ry(30.8) rx(-53.9)", forearm_r = "rz(57.9) ry(-82.3) rx(23.9)", hand_r = "rz(-49.3) ry(-23.4) rx(67.1)" },
+    { at = 0.40, spine = "ry(4)", chest = "rz(6.4) ry(26.3) rx(4)", upper_arm_l = "rz(-17.1) ry(-23) rx(-70.9)", forearm_l = "rz(-42) ry(23.1) rx(-10.7)", hand_l = "rz(0.7) ry(17.3) rx(-12)", upper_arm_r = "rz(-35.4) ry(64.7) rx(-45.7)", forearm_r = "rz(2.8) ry(-84.7) rx(76)", hand_r = "rz(-61.3) ry(-16.8) rx(55)" },
+    { at = 0.60, spine = "ry(4)", chest = "rz(16.2) ry(24.7) rx(5.8)", upper_arm_l = "rz(5.8) ry(-33.3) rx(-95.6)", forearm_l = "rz(-22.8) ry(40.4) rx(-5.6)", hand_l = "rz(-9) ry(30.7) rx(-17)", upper_arm_r = "rz(-0.6) ry(61.4) rx(15.1)", forearm_r = "rz(13.1) ry(-63.2) rx(41.4)", hand_r = "rz(-34.5) ry(-11.9) rx(61.6)" },
+    { at = 0.80, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(6.8) ry(-31.2) rx(-90.5)", forearm_l = "rz(-26.7) ry(42.5) rx(-18.9)", hand_l = "rz(-0.4) ry(27.7) rx(-11.8)", upper_arm_r = "rz(-53.5) ry(28.5) rx(74.3)", forearm_r = "rz(23.3) ry(-9.3) rx(13.9)", hand_r = "rz(48.5) ry(-1.7) rx(10.4)" },
+]
+
 # ---- the end of the Elder's kit ----
 
 # The shield arm's guard, standing.
@@ -1405,6 +1422,11 @@ clip = "mend_lift"
 state = "cast"
 ability = "purify"
 clip = "purify_wash"
+
+[[play]]
+state = "cast"
+ability = "briar"
+clip = "field_plant"
 
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
