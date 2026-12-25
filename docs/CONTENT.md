@@ -877,27 +877,65 @@ One `[[source]]` row a third-party file: `key` (its directory in the cache), `na
 `file`, `bytes`, `sha256`, `licence` (an SPDX id: CC0-1.0 or CC-BY only, CONTENT.md 2),
 `unpack` (`"zip"`, or `""` for a file used as it is), and how it is got: `itch = <upload
 id>` when `url` is an itch.io page (the free download is walked without a browser), `hand
-= "<how a person gets it>"` when no script can, neither when `url` is the file. Rows are sorted by key;
+= "<how a person gets it>"` when no script can, neither when `url` is the file; and `mirror`
+when this repository keeps a copy (below). Rows are sorted by key;
 the scenery's kits and the animation libraries are rows of the same file.
 
 `scripts/art/fetch-sources.sh [KEY ...]` puts each in the cache, **outside the
 repository**: `$GM_ART_CACHE/<key>/<file>`, unpacked to `<key>/unpacked/` (default
 `~/.cache/gamengine/art`; a machine whose home is small sets the variable). A file already
-there with the right size and hash is not fetched again; any other bytes are refused, with
+there with the right size and hash is not fetched again. One that is not there is asked of
+the row's `mirror`, then of its origin, and is filed only when it has the pinned size and
+hash, wherever it came from. What neither gives, the script asks a person for, with
 the page, the file's name and the hash it must have, where to put it, and for a `hand` row
 its line: **a download
 that cannot be automated is done once by hand** and the script takes it from there.
 `--list` says what is present.
 
-Two sources are by hand today. *RPG Characters* (the sword's `Warrior.gltf`) is a shared
-folder. *Modular Character Outfits - Fantasy* is the hard one: the publisher replaced the
-upload on 2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under
-`Legacy/` without their textures), so **the file every committed body, robe and patch was
-cut from can no longer be downloaded from its page**. It exists where the campaign's cache
-is; until it is mirrored (a release asset of this repository: the owner's decision), a new
-machine can rebuild the props and no person (every body wears the pack's trousers). When the mirror exists its address becomes the row's `url` and `hand` goes. The
-alternative, repinning to the new upload, changes every body, robe and patch and is the
-dressed bodies' package to take (it also brings belts, bracers and kneepads as parts).
+**The mirror** (2026-12-25; the owner: "archives we can mirror yes"). The release
+[`art-sources-1`](https://github.com/pezomarko/gamengine/releases/tag/art-sources-1) of this
+repository, a pre-release and no version of the game, keeps six archives as their author
+published them, 470,182,165 bytes: the base characters, the fantasy outfits, the knight, the
+medieval weapons and the two animation libraries, which with KayKit's pack (it has a stable
+link) is everything the people and the clips are made of. It is why a new machine can make a
+person at all: the publisher replaced the upload of *Modular Character Outfits - Fantasy* on
+2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under `Legacy/`
+without their textures), so **the file every committed body, robe and patch was cut from is no
+longer on its page**. (Repinning to the new upload instead changes every body, robe and patch;
+it also brings belts, bracers and kneepads as parts.) The row keeps its origin (`url`), for the
+credit and for the day the mirror does not answer.
+
+What is not in it, and why:
+
+| Source | Why it is not mirrored |
+|---|---|
+| the three MegaKits (fantasy props, medieval village, stylized nature: 415,305,360 bytes) | CC0 like the six, and itch.io's too, but the owner was asked about 470 MB: they wait for his own yes. Fetched from their pages |
+| *RPG Characters*' `Warrior.gltf` (the sword) | one file out of a shared folder, with no licence inside it: **by hand**, the one source that still is |
+| KayKit's Adventurers, Poly Haven's photographs | their origins have stable links |
+
+**A licence is read again at every repin.** Quaternius has had a second licence since
+2026-08-28, the [Quaternius Asset License](https://quaternius.com/license.html): free to use
+in a game, but the files themselves may not be passed on, for payment or for nothing. Every
+pack above was marked CC0 on his own pages on 2026-12-25 (and in a file of its own archive,
+but for the knight's and the weapons', which have none), and CC0 given is not taken back;
+a *newer upload* of the same pack may not be CC0. So before a row is repinned to another
+file, and before any file is mirrored, whoever does it opens the new archive's licence file
+and the pack's page (the "License" line at its right) and writes what they say in the pull
+request. A file under the QAL is not mirrored; whether a model made from one may stand in this
+open repository, where anybody can take it, is a question for the owner before it is made.
+
+**To mirror another archive** (its licence read, the owner's word had): name the asset by the
+row's key, add its row to the release's notes, and give the row its line.
+
+```sh
+ln -s "$GM_ART_CACHE/KEY/THE FILE.zip" KEY.zip && gh release upload art-sources-1 KEY.zip
+gh release edit art-sources-1 --notes-file NOTES.md     # the notes as they are, with the new row
+# sources.toml, in KEY's row:
+# mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/KEY.zip"
+```
+
+An asset is never replaced: a repinned file is an asset of a new release, `art-sources-2`,
+so that an older commit still finds the bytes its table names.
 
 ### 7.3 The command: `scripts/art/build.py`
 
@@ -1051,18 +1089,36 @@ What is proven, and where (2026-12-23):
 | The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
 | The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
-| The people on any other machine | nowhere | **not proven** |
+| 47 tiles and 22 props (all but the sword and the two generated) (2026-12-25) | a hosted GitHub runner, an empty cache (`art.yml`, run 51747397862) | **47 of 47** (their pixels) and **22 of 22** |
+| All 21 people (the eight, the cast, the dummy): 80 files (2026-12-25) | the same run, the outfits from the mirror (7.2): the first time a machine other than ours made a person | **every one made** and accepted by the ingest; **32 of 80** byte for byte as committed; on two more runners the same hour 16 of 80 (run 51750578124) and 32 of 80 (run 51752465262) |
+| The same 80, the same day | the reference machine (an AMD Ryzen 7 4800U) | **80 of 80** (`build.py people --verify`) |
 
-The last row is the one that matters and it is open for one reason: the outfits' archive
-cannot be downloaded any more (7.2), so no machine but the one that holds a copy can build
-a person, and a hosted run skips all eight. It is the people that use Cycles (the patches)
-and numpy's linear algebra, which choose code by the processor, so the props' result on
-another CPU says nothing about them. **What closes it is the mirror**: the source archives
-as release assets of this repository (the owner's decision, pending). The day it exists,
-the outfits' row gets the asset's address as `url` and loses `hand`, `--skip-by-hand`
-skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended; its
-first run is then the test of another CPU, and a difference there is a finding about that
-machine before it is one about the change.
+**Another processor makes the same people with other last bits** (found 2026-12-25, the day
+the mirror let another machine try). The first runner's 48 other files have, every one, the
+committed one's number of vertices and triangles, and the models' atlases are the same to the
+pixel. Two of them differ only in how their header spells a number; in the others positions
+are off, mostly by less than a thousandth of a millimetre, and normals with them; in twelve
+models and one cut a few edges were also collapsed in another order, so some vertices stand
+elsewhere on the same surface. The baked patches differ in 1 to 224 of their 1,048,576 pixels.
+It is Blender's own step that parts: its first files (`head.glb`, `body.glb`) differ already,
+from the same image by digest and the same sources by hash. It is no chance: the first and the
+third runner made the same 80 files, and the second made others (GitHub's runners are not all
+one processor; the third was an AMD EPYC 9V45, the other two are not in their logs, and since
+that day `art.yml` writes it down). Which instruction it is was not looked for. The ingest's
+preview pictures of the 21 bodies, made on the reference machine and on the first runner, are
+the same in 13 of them and differ in 1 to 34 of 131,072 pixels in the other eight. So:
+
+- anybody can rebuild the people, the props and the tiles from a fresh clone (BUILDING.md,
+  "The art, from a fresh clone"; not the sword without its file by hand, nor the generated
+  pieces, 7.8), and gets the same people to the eye;
+- **the committed bytes are the reference machine's**, so a person's committed files are made
+  there: `people --verify` on another machine reports differences that nobody made;
+- `art.yml` holds the tiles and the props to their bytes, and the people to being made: how
+  many of their files are the committed ones it says in a warning (7.6).
+
+Not done, and what would close it: a comparison of people that forgives what a processor
+does, as `gm-tools map same --light-drift` does for a map's light. Rejected: committing the
+runner's files instead (the next runner may be another processor).
 
 (The table is October's bare bodies as the pipeline first reproduced them. The dressed
 bodies of BODIES.md 6.8 are this pipeline's own files: a second run, in an empty work
@@ -1101,20 +1157,19 @@ pipeline adds to `sources.toml` is credited by running the script.
   (a `.glb` dropped into `models/` without a source fails), `avatars.toml` and
   `people.toml` name the same models with the same frames, the licences' section is what
   the tables give, and the Blender image is named by digest. `--self-test` breaks each in
-  memory and proves the check fails.
-- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; 4 min 15 s the one time it
-  ran): the props and the people rebuilt with `--verify`; one differing byte fails.
-  `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
-  only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves every
-  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
-  change that touches no art) and not in the nightly gates (it downloads from itch.io's
-  pages, which change without notice: a red night that is nobody's bug). With the mirror
-  it can have a weekly schedule.
-- **By hand, after a change to a step or to a person's row**, on a machine with the
-  outfits' archive in its cache: `scripts/art/build.py people --verify`. Until the mirror
-  exists nothing else rebuilds a person, and the pull request that changes one says where
-  it was run and shows the table.
+  memory and proves the check fails, and runs `fetch-sources.sh` on a table and files of its
+  own: a mirror that is gone or gives other bytes, an origin that does, a wrong file in the cache.
+- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; seven to eleven minutes): the
+  tiles and the props rebuilt with `--verify`, where one differing byte fails; and every
+  person made, where one that cannot be made fails and the number of files that are the
+  committed bytes is a warning (7.4: another processor). `--skip-by-hand` leaves out, and says
+  so in a warning on the run, what needs a source only a hand can put in the cache (7.2): the
+  sword. It is not in every pull request (ten minutes and 900 MB of downloads for a
+  change that touches no art) and not in the nightly gates (the tiles' three kits still come
+  from itch.io's pages, which change without notice: a red night that is nobody's bug).
+- **By hand, after a change to a step or to a person's row**, on the reference machine:
+  `scripts/art/build.py people --verify`. Nothing else compares a person's bytes, and the pull
+  request that changes one says where it was run and shows the table.
 
 ### 7.7 Decided and rejected (2026-12-23)
 
@@ -1126,8 +1181,8 @@ pipeline adds to `sources.toml` is credited by running the script.
 - Rejected: keeping a `parts/` staging directory (it was the step nobody could repeat;
   the importer gives the same bytes reading each part in place, measured with and without
   the textures beside it); a mutable image tag; fetching inside the build without a hash;
-  committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
-  is the owner's to decide); making the soldier by the bodies' script now (he would
+  committing the sources (450 MB beside a bundle of megabytes; since 2026-12-25 six of them
+  are assets of a release, 7.2); making the soldier by the bodies' script now (he would
   come out different, and the dressed bodies' package replaces him anyway).
 
 ### 7.8 Generated models: `scripts/art/gen3d/` (2026-12-24)
