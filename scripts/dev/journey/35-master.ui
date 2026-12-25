@@ -70,13 +70,14 @@ expect "Round 2 of 3"
 wait frames 2
 shot 361-yard-knee
 
-# Any body can step back out of the shape: S is held while he swings, six times over. (A
-# shield does it standing: the Soldier's X.)
+# Any body can step back out of the shape while he swings. (A shield does it standing: the
+# Soldier's X.) He goes on swinging till the skill is used, so three swings are waited for.
 step the second round
 @action hold X 6
-repeat 6
-hold S 0.9
-sleep 1.2
+repeat 3
+wait stance "Sparring Master" windup
+hold S 0.8
+sleep 0.4
 end
 expect "Round 3 of 3"
 wait frames 2
