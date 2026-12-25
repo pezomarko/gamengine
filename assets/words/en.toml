@@ -1559,7 +1559,7 @@ line = "Where you train, trade and prepare."
 name = "Dungeon"
 the = "the Dungeon"
 line = "Four rooms down to the Warden. Your journey runs through it."
-line_bound = "The Warden stands again, and drops what the smith forges with."      # for one whose journey is done (menu/travel.rs)
+line_bound = "The Warden stands again, and drops parts for the forge."      # for one whose journey is done (menu/travel.rs)
 
 [place.arena]
 name = "Arena"
