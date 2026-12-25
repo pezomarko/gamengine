@@ -91,6 +91,7 @@ grade = "holds"
 key = "trunk"
 height = 0.60
 motif = "a traveller's big leather trunk with a flat lid: brown stitched leather over a wooden box, two broad tan straps with big brass buckles over the lid and front, brass corner caps, a leather handle on the side."
+grade = "holds"
 
 [[piece]]
 key = "sea_chest"

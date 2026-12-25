@@ -95,11 +95,13 @@ note = "it lies aslant and its sheet is torn"
 key = "letter_sealed"
 height = 0.10
 motif = "a thick folded cream letter with a big round red wax seal, a white feather quill lying across it."
+grade = "holds"
 
 [[piece]]
 key = "ink_quill"
 height = 0.28
 motif = "a round black glass ink bottle with a big white feather quill standing in it, a small splash of ink at its foot."
+grade = "holds"
 
 [[piece]]
 key = "tablet_stone"

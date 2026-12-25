@@ -83,11 +83,13 @@ grade = "holds"
 key = "wooden_sword"
 height = 0.90
 motif = "a child's wooden training sword: one thick rounded blade of pale wood with a blunt tip, a short crosspiece tied on with rope, a cloth-wrapped grip."
+grade = "holds"
 
 [[piece]]
 key = "ember_sword"
 height = 1.05
 motif = "a fire sword: a broad black iron blade with glowing orange cracks and a bright orange edge, a guard shaped like flames of dark bronze, a red leather grip, a glowing orange stone pommel."
+grade = "holds"
 
 [[piece]]
 key = "rime_sword"

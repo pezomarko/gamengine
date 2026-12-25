@@ -97,11 +97,13 @@ note = "a scrap of the picture's ground is left between its jaws"
 key = "bellows"
 height = 0.28
 motif = "a forge bellows lying flat: two thick teardrop-shaped wooden boards with folded brown leather between them, a brass nozzle, two handles."
+grade = "holds"
 
 [[piece]]
 key = "tool_box"
 height = 0.34
 motif = "a carpenter's open wooden tool box with a round bar handle over it, a hammer, a chisel and a saw sticking out."
+grade = "holds"
 
 [[piece]]
 key = "lute"

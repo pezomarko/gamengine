@@ -89,6 +89,7 @@ grade = "holds"
 key = "rock_group"
 height = 0.80
 motif = "a group of four grey boulders of different sizes with flat facets lying close together, grass tufts and moss between them."
+grade = "holds"
 
 [[piece]]
 key = "rock_flat"

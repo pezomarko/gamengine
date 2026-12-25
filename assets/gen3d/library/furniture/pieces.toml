@@ -88,11 +88,14 @@ key = "bookcase"
 back = "side"
 height = 1.9
 motif = "a tall solid dark wooden bookcase with a closed back and four shelves packed full of thick red, blue, green and brown books, a few scrolls."
+grade = "holds"
 
 [[piece]]
 key = "bookcase_empty"
 of = "bookcase"
 change = "old and dusty: grey cracked wood, only a few torn grey and brown books, cobwebs"
+grade = "holds"
+note = "grey and old, but not empty"
 
 [[piece]]
 key = "shelf_potion"

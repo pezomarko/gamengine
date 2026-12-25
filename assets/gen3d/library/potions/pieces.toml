@@ -86,7 +86,7 @@ note = "the bottles' colours run into each other"
 [[piece]]
 key = "bandage_kit"
 height = 0.22
-motif = "a healer's kit: an open brown leather bag with a white patch with a red cross on its front, white bandage rolls and a small red bottle standing in it."
+motif = "a healer's kit: an open brown leather bag with a white patch with a red heart on its front, white bandage rolls and a small red bottle standing in it."
 
 [[piece]]
 key = "bandage_roll"

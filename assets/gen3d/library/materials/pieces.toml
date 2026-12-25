@@ -88,6 +88,7 @@ grade = "holds"
 key = "stone_umbra"
 height = 0.20
 motif = "a fist-sized jagged black glass stone with a deep purple glow inside and sharp points."
+grade = "holds"
 
 [[piece]]
 key = "stone_basalt"

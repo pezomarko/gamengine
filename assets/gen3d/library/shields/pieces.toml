@@ -87,11 +87,13 @@ grade = "holds"
 key = "shield_dragon"
 height = 1.05
 motif = "a dragon scale shield: a tall pointed shield covered with big overlapping dark red scales, a black iron rim, a golden dragon eye in the middle."
+grade = "holds"
 
 [[piece]]
 key = "shield_skull"
 height = 0.95
 motif = "a dark knight's shield: black iron with a big white horned skull in the middle and a spiked rim."
+grade = "holds"
 
 [[piece]]
 key = "shield_bone"

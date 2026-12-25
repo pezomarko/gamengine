@@ -92,6 +92,7 @@ grade = "holds"
 key = "crystal_violet"
 height = 1.6
 motif = "a giant cluster of thick tall pointed violet crystals, one much taller than the others, growing from a rough dark rock."
+grade = "holds"
 
 [[piece]]
 key = "crown_gold"

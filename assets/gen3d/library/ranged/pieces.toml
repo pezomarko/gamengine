@@ -101,6 +101,7 @@ height = 0.70
 kind = "scenery"
 beside = "crate"
 motif = "a thick bundle of twelve arrows tied together with rope at the middle, standing on their steel points, big white feather ends at the top."
+grade = "holds"
 
 [[piece]]
 key = "bolt_box"
@@ -108,6 +109,7 @@ height = 0.22
 kind = "scenery"
 beside = "crate"
 motif = "a small open wooden box full of short thick crossbow bolts with grey steel points lying side by side."
+grade = "holds"
 
 [[piece]]
 key = "shot_pouch"

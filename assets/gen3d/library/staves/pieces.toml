@@ -83,6 +83,7 @@ grade = "holds"
 key = "staff_elven"
 height = 1.75
 motif = "an elven staff: a thick smooth pale birch shaft, its top divided into two leaf-shaped golden-green arms round a big teardrop green gem."
+grade = "holds"
 
 [[piece]]
 key = "wand_oak"
@@ -91,6 +92,8 @@ pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
 motif = "a short wizard's wand: a thick smooth brown wooden stick, thicker at the handle, with a carved spiral groove, a brass ring and a small round amber stone at the tip."
+grade = "weak"
+note = "the ball at its tip came out a peg"
 
 [[piece]]
 key = "wand_ember"

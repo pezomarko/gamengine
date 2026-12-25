@@ -82,11 +82,13 @@ grade = "holds"
 key = "fountain_small"
 height = 1.3
 motif = "a small round stone fountain: a wide basin full of light blue water, a thick pillar in the middle with a smaller bowl on top."
+grade = "holds"
 
 [[piece]]
 key = "font_holy"
 height = 1.0
 motif = "a stone font: a wide carved white stone bowl full of glowing light blue water on a thick round foot with a golden band."
+grade = "holds"
 
 [[piece]]
 key = "gravestone"

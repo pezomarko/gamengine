@@ -90,6 +90,7 @@ grade = "holds"
 key = "sack_grain"
 height = 0.62
 motif = "a full burlap sack standing upright, plump and heavy, its neck tied with thick rope: coarse tan cloth with soft folds and one patch sewn on."
+grade = "holds"
 
 [[piece]]
 key = "sack_flour"

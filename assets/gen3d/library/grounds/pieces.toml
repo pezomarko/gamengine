@@ -88,6 +88,7 @@ grade = "holds"
 key = "target_archery"
 height = 1.5
 motif = "an archery target: a very thick round straw disc with red, white and blue rings and a yellow middle on a thick wooden stand, two arrows stuck in it."
+seed = 2
 
 [[piece]]
 key = "hay_bale"

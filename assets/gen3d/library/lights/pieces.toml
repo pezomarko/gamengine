@@ -88,6 +88,7 @@ grade = "holds"
 key = "candle_stand"
 height = 1.3
 motif = "a tall floor candle stand: a thick black iron post on three feet, a wide round plate on top with five thick cream candles with small yellow flames."
+grade = "holds"
 
 [[piece]]
 key = "candelabra_gold"
