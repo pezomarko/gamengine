@@ -720,7 +720,11 @@ fn a_character_played_in_another_window_is_taken_over_and_never_said_to_be_leavi
             break;
         }
         assert!(!run.reads("still leaving"), "{:?}", run.said());
-        assert!(run.says("The other window is letting go..."), "{:?}", run.said());
+        assert!(
+            run.says("The other window is letting go..."),
+            "{:?}",
+            run.said()
+        );
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert!(
