@@ -48,8 +48,19 @@ pub const HEADER_BYTES: usize = 28;
 pub const FLAG_HALF: u16 = 1;
 /// Every flag this build knows.
 const FLAGS_KNOWN: u16 = FLAG_HALF;
-/// The most bytes a tile's sections may inflate to.
-pub const MAX_BODY_BYTES: u32 = 16 << 20;
+/// The most bytes what stands on a tile may add to its sections: its solids, their paints,
+/// its scenery, and any section this build does not know. 1 MiB, 21 times what the pair's
+/// densest tile holds (48,564 bytes for 666 trunks: docs/WORLD.md 14).
+pub const MAX_EXTRA_BYTES: u32 = 1 << 20;
+
+/// The most bytes the sections of a tile of `cells` cells a side may inflate to, and so the
+/// most a damaged tile can make a reader hold: what its grid's own sections are (its
+/// heights, holes and kinds: 13,062 bytes at 64 cells a side, 3.3 MB at the 1,024 a tile may
+/// have) and [`MAX_EXTRA_BYTES`]. A tile that would hold more is not written.
+pub fn max_body_bytes(cells: u32) -> u32 {
+    let grid = 4 + 2 * samples(cells) + hole_bytes(cells) + (cells as usize).pow(2);
+    grid as u32 + MAX_EXTRA_BYTES
+}
 /// The heights (needed).
 pub const HEIGHTS: [u8; 4] = *b"HGHT";
 /// The hole mask (needed: the collider leaves holes out).
@@ -78,10 +89,10 @@ pub enum FileError {
     #[error("The tile's header sets flags {0:#06x}, which this build does not know.")]
     Flags(u16),
     #[error(
-        "The tile's header says its sections are {0} bytes; this build reads at most \
-         16,777,216."
+        "The tile's sections are {said} bytes; a tile of {cells} cells a side holds at most \
+         {most}: its heights, holes and kinds, and 1,048,576 for what stands on it."
     )]
-    BodyLength(u32),
+    BodyLength { said: u32, cells: u32, most: u32 },
     #[error("The tile's sections do not inflate: the file is cut short or damaged.")]
     Inflate,
     #[error("The tile's sections inflate to {got} bytes where its header says {said}.")]
@@ -238,6 +249,14 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
         }
         section(&mut body, INSTANCES, &bytes);
     }
+    // What no reader would read is not written.
+    let (said, most) = (
+        u32::try_from(body.len()).unwrap_or(u32::MAX),
+        max_body_bytes(cells),
+    );
+    if said > most {
+        return Err(FileError::BodyLength { said, cells, most });
+    }
     let mut out = Vec::with_capacity(HEADER_BYTES + body.len() / 2);
     let flags = match tile.scale() {
         Scale::Quarter => 0,
@@ -250,7 +269,7 @@ pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
     out.extend_from_slice(&tile.at()[1].to_le_bytes());
     out.extend_from_slice(&tile.side().to_le_bytes());
     out.extend_from_slice(&tile.spacing().to_le_bytes());
-    out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    out.extend_from_slice(&said.to_le_bytes());
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&body, LEVEL));
     Ok(out)
 }
@@ -314,8 +333,9 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     let (side, spacing) = (u32_at(16), u32_at(20));
     let cells = check_grid(at, side, spacing)?;
     let said = u32_at(24);
-    if said > MAX_BODY_BYTES {
-        return Err(FileError::BodyLength(said));
+    let most = max_body_bytes(cells);
+    if said > most {
+        return Err(FileError::BodyLength { said, cells, most });
     }
     let body = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(
         &file[HEADER_BYTES..],
@@ -705,7 +725,7 @@ mod tests {
         // Flag 1 is half units (FLAG_HALF); flag 2 is nothing this build knows.
         assert_eq!(with(6, 2), Err(FileError::Flags(2)));
         assert!(matches!(with(19, 0x7f), Err(FileError::Tile(_))));
-        assert!(matches!(with(27, 0x7f), Err(FileError::BodyLength(_))));
+        assert!(matches!(with(27, 0x7f), Err(FileError::BodyLength { .. })));
         // A damaged stream fails its checksum.
         for k in [HEADER_BYTES + 10, file.len() / 2, file.len() - 1] {
             let mut f = file.clone();

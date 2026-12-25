@@ -15,3 +15,6 @@ glam = { workspace = true }
 [dev-dependencies]
 gm-bsp = { workspace = true }
 gm-content = { workspace = true }
+# A mind on the land's tiles (tests/land.rs): a small land of its own, and a built one when
+# GM_LAND names it.
+gm-land = { workspace = true }

@@ -26,8 +26,8 @@ use crate::regions::{InZone, Water, WaterAt, Zone, water_at, zone_at};
 use crate::solid::{Brush, Solid, SolidError};
 use crate::tile::Tile;
 use crate::trace::{
-    Contact, Found, Hit, PAD, Reach, backed_up, floor, inside_planes, started_inside, stopped, sub,
-    sweep_planes,
+    Contact, Found, Hit, PAD, Reach, Unheld, backed_up, floor, inside_planes, started_inside,
+    stopped, sub, sweep_planes,
 };
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -70,6 +70,9 @@ pub struct LandWorld {
     grid: Grid,
     /// In their order: by name.
     pieces: Vec<Piece>,
+    /// Each piece's inner bounds in the land's frame, the lowest x and y and the highest: a
+    /// piece is asked only when a sweep's or a point's own bounds reach them.
+    piece_bounds: Vec<[f32; 4]>,
     /// Each ground tile's kinds, in the ground's order (empty where a tile has none).
     kinds: Vec<Vec<u8>>,
     zones: Vec<Zone>,
@@ -125,12 +128,20 @@ impl LandWorld {
             return Err(WorldError::Piece(w[0].name.clone()));
         }
         let kinds = vec![Vec::new(); ground.tiles().len()];
+        let piece_bounds = pieces
+            .iter()
+            .map(|p| {
+                let (lo, hi) = p.bounds();
+                [lo[0], lo[1], hi[0], hi[1]]
+            })
+            .collect();
         Ok(LandWorld {
             ground,
             solids,
             brushes,
             grid,
             pieces,
+            piece_bounds,
             kinds,
             zones: Vec::new(),
             waters: Vec::new(),
@@ -157,6 +168,16 @@ impl LandWorld {
         world.waters = parts.waters;
         world.places = parts.places;
         Ok(world)
+    }
+
+    /// The same world, told the tiles its land lists (a manifest's `tiles`): those of them
+    /// it does not hold have not come yet, and a sweep that reaches one is stopped at its
+    /// side, as by a wall; a start in one is a start in solid ([`Ground::with_listed`];
+    /// docs/WORLD.md 4). A world of some of a land's tiles, a client's about a body, is told;
+    /// a world that holds every tile its land lists, or was told nothing, answers as before.
+    pub fn with_listed(mut self, listed: impl IntoIterator<Item = [i32; 2]>) -> LandWorld {
+        self.ground = self.ground.with_listed(listed);
+        self
     }
 
     /// The zones, in the land's order.
@@ -217,13 +238,15 @@ impl LandWorld {
 
     /// Whether the box of `hull` at `p` is in the ground, a solid or a piece.
     fn inside(&self, hull: Hull, reach: &Reach, p: Vec3) -> bool {
-        if self.ground.inside(reach, p) || self.pieces.iter().any(|q| q.contains(hull, p)) {
-            return true;
-        }
         let (lo, hi) = (
             [p.x + reach.mins[0] - PAD, p.y + reach.mins[1] - PAD],
             [p.x + reach.maxs[0] + PAD, p.y + reach.maxs[1] + PAD],
         );
+        if self.ground.inside(reach, p)
+            || self.pieces_near(lo, hi).any(|(_, q)| q.contains(hull, p))
+        {
+            return true;
+        }
         let mut found = false;
         self.grid.each(lo, hi, |k| {
             let b = &self.brushes[k];
@@ -300,9 +323,12 @@ impl CollisionWorld for LandWorld {
             }
         });
         let first_piece = 1 + self.brushes.len() as u64;
-        for (k, piece) in self.pieces.iter().enumerate() {
-            if start_inside || !piece.near(lo, hi) {
-                continue;
+        // Whether any piece's bounds are near the sweep: if none is, none holds its end.
+        let mut pieces_near = false;
+        for (k, piece) in self.pieces_near(lo, hi) {
+            pieces_near = true;
+            if start_inside {
+                break;
             }
             match piece.sweep(hull, start, end) {
                 PieceContact::Miss => {}
@@ -310,14 +336,25 @@ impl CollisionWorld for LandWorld {
                 PieceContact::Hit(t) => keep(Best::Piece(t, first_piece + k as u64), &mut best),
             }
         }
+        // Last in the order, the tiles the land lists that have not come, if there is any
+        // (asked here: a world that holds every tile pays one comparison and no call).
+        if !self.ground.unheld().is_empty() {
+            let first_unheld = first_piece + self.pieces.len() as u64;
+            match self.ground.unheld_contact(&reach, start, end, first_unheld) {
+                Unheld::Clear => {}
+                Unheld::StartInside => start_inside = true,
+                Unheld::Hit(hit) => keep(Best::Hit(hit), &mut best),
+            }
+        }
         if start_inside {
             return started_inside(start, end, self.inside(hull, &reach, end));
         }
         match best {
-            None => Trace {
+            None if pieces_near => Trace {
                 contents: self.liquid(hull, end),
                 ..Trace::clear(start, end)
             },
+            None => Trace::clear(start, end),
             Some(Best::Hit(hit)) => stopped(start, end, &hit, |p| self.inside(hull, &reach, p)),
             Some(Best::Piece(t, _)) => {
                 if !self.inside(hull, &reach, t.end) {
@@ -355,10 +392,21 @@ impl CollisionWorld for LandWorld {
 impl LandWorld {
     /// What a piece holds at `p` that is not solid (its water, slime or lava), or empty.
     fn liquid(&self, hull: Hull, p: Vec3) -> Contents {
-        self.pieces
-            .iter()
-            .find_map(|q| q.contents(hull, p).filter(|c| c.is_liquid()))
+        self.pieces_near([p.x - PAD, p.y - PAD], [p.x + PAD, p.y + PAD])
+            .find_map(|(_, q)| q.contents(hull, p).filter(|c| c.is_liquid()))
             .unwrap_or(Contents::Empty)
+    }
+
+    /// The pieces whose inner bounds the box `lo..hi` (x and y, a hull's reach and a unit
+    /// wider than what is asked about) can meet, with their places in the order. The bounds
+    /// are kept as numbers side by side and asked first, so that a piece far from a sweep
+    /// costs it four comparisons and not a look into the piece (review RW1, F4).
+    fn pieces_near(&self, lo: [f32; 2], hi: [f32; 2]) -> impl Iterator<Item = (usize, &Piece)> {
+        self.piece_bounds
+            .iter()
+            .enumerate()
+            .filter(move |(_, b)| lo[0] <= b[2] && hi[0] >= b[0] && lo[1] <= b[3] && hi[1] >= b[1])
+            .map(|(k, _)| (k, &self.pieces[k]))
     }
 }
 

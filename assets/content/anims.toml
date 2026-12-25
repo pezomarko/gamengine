@@ -174,6 +174,25 @@ source = "ual1:Sword_Attack"
 cut = [0.13, 1.53]
 strike = 0.27
 rest = 0.37
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-54.3) ry(-9.7) rx(-17.6)", forearm_l = "rz(-62.3) ry(-58.8) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.0333, upper_arm_l = "rz(-55) ry(-9.9) rx(-17.7)", forearm_l = "rz(-62.8) ry(-58.5) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.3667, upper_arm_l = "rz(-55) ry(-9.9) rx(-17.7)", forearm_l = "rz(-62.8) ry(-58.5) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.40, upper_arm_l = "rz(-54.3) ry(-9.7) rx(-17.6)", forearm_l = "rz(-62.3) ry(-58.8) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
 
 # The spear's thrust: the cross punch (the spear lies along the arm, so the punch is the
 # thrust), the left hand on the shaft behind the right. The free tiers have no spear.
@@ -329,6 +348,458 @@ pose = [
     { at = 0.24, upper_arm_r = "ry(-83) rx(40)", forearm_r = "rz(59)", hand_r = "ry(1) rz(-60)", upper_arm_l = "ry(-165) rx(-75)", forearm_l = "rz(0)", thigh_l = "rz(-1.8) ry(-14.7) rx(13.4)", shin_l = "rz(13) ry(19.1) rx(0.1)", foot_l = "rz(-7.6) ry(12.7) rx(-9.7)", thigh_r = "rz(-1.4) ry(11.7) rx(-14.4)", shin_r = "rz(-42.2) ry(12.6) rx(-0.3)", foot_r = "rz(12.6) ry(-1) rx(15.2)", offset = [0.0, 0.0, 0.023] },
     { at = 0.45, upper_arm_r = "rz(-7.9) ry(4) rx(81.6)", forearm_r = "rz(43.2) ry(13.1) rx(12.4)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)", upper_arm_l = "rz(2.7) ry(0.5) rx(-81.9)", forearm_l = "rz(-26.5) ry(1) rx(0.4)", thigh_l = "rz(-2.2) ry(-17) rx(14)", shin_l = "rz(12.9) ry(21.9) rx(0.1)", foot_l = "rz(-7.4) ry(1.5) rx(-8.4)", thigh_r = "rz(-1.2) ry(9.3) rx(-15.7)", shin_r = "rz(-41.9) ry(16.7) rx(-0.3)", foot_r = "rz(12.8) ry(-12.7) rx(12.5)", offset = [0.0, 0.0, 0.0] },
 ]
+
+# ---- The Soldier's kit (2026-12-24): sword and shield, keyed on his own skeleton ----
+# His kit's blows, the shield's moves, the struck body's (SOLDIER-KIT.md 1, 2.4; MODELS.md 9.1). Keyed
+# on his own skeleton (the bundle's striker.gmm) and looked at on his body in the client with the
+# sword and the shield in hand. The library's mannequin holds nothing in its left hand, so in every
+# clip his shield arm is keyed (the shield carried before him and kept out of the blade's way, never
+# flat, never through him); where a clip begins or ends on his armed idle, its arm is the idle's own.
+
+# The Sword: the slash, his shield arm keyed.
+[[clip]]
+key = "sword_cut"
+source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
+strike = 0.20
+rest = 0.33
+pose = [
+    { at = 0.00, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-4.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1333, upper_arm_l = "rz(-54.7) ry(-10.6) rx(7.9)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1667, upper_arm_l = "rz(-54.7) ry(-9.6) rx(7.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-3.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.30, upper_arm_l = "rz(-53.5) ry(-6.1) rx(-20.9)", forearm_l = "rz(-57.3) ry(-58.7) rx(-17.2)", hand_l = "rz(-12.4) ry(-0.3) rx(-3)" },
+    { at = 0.40, upper_arm_l = "rz(-53.5) ry(-6.1) rx(-20.9)", forearm_l = "rz(-56.4) ry(-57.8) rx(-18)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-55.2) ry(-8.2) rx(-20)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-53.9) ry(-9.4) rx(-19.4)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.8333, upper_arm_l = "rz(-53.4) ry(-8.2) rx(-26)", forearm_l = "rz(-62) ry(-58.2) rx(-12.7)", hand_l = "rz(-13.2) ry(0.4) rx(-3.4)" },
+    { at = 0.8667, upper_arm_l = "rz(-65.1) ry(-5.8) rx(-16.9)", forearm_l = "rz(-81.9) ry(-62.1) rx(-29.1)", hand_l = "rz(-13.2) ry(0.4) rx(7.9)" },
+    { at = 0.90, upper_arm_l = "rz(-69.3) ry(-3.1) rx(-16.2)", forearm_l = "rz(-69.6) ry(-58.5) rx(-30)", hand_l = "rz(-13.2) ry(0.4) rx(-4.5)" },
+    { at = 0.9333, upper_arm_l = "rz(-65.8) ry(-3.9) rx(-16.4)", forearm_l = "rz(-69.5) ry(-51.2) rx(-23.9)", hand_l = "rz(-13.2) ry(0.4) rx(-20.1)" },
+    { at = 0.9667, upper_arm_l = "rz(-46.1) ry(-7.1) rx(-18.9)", forearm_l = "rz(-63.9) ry(-58.5) rx(-3.1)", hand_l = "rz(-13.2) ry(0.4) rx(-3.4)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.40, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# The Backcut (sword_2): the library's backhand.
+[[clip]]
+key = "backcut"
+source = ["ual2:Sword_Regular_B", "ual2:Sword_Regular_B_Rec"]
+cut = [[0.00, 0.3667], [0.40, 0.4333], [0.4667, 0.50], [0.5333, 0.5667], [0.60, 0.6333], [0.6667, 0.70], [0.7333, 0.7667], [0.80, 0.8333], [0.8667, 0.90], [0.9333, 0.9667], [1.00, 1.0333], [1.0667, 1.10], [1.1333, 1.1667], [1.20, 1.2333], [1.2667, 1.30], [1.3333, 1.3667], [1.40, 1.4333], [1.4667, 1.50], [1.5333, 1.5667]]
+strike = 0.20
+rest = 0.30
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-51.8) ry(-8.7) rx(-18.2)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(86.4) ry(6.8) rx(-7)", forearm_r = "rz(43.6) ry(-36) rx(-30)", hand_r = "rz(-12.2) ry(-23.8) rx(10.6)" },
+    { at = 0.0333, upper_arm_r = "rz(83.6) ry(7.9) rx(-8.6)", forearm_r = "rz(45.3) ry(-31.3) rx(-28.5)", hand_r = "rz(-9.7) ry(-20.4) rx(8.2)" },
+    { at = 0.0667, upper_arm_r = "rz(75.9) ry(10) rx(-15.3)", forearm_r = "rz(49.1) ry(-22.8) rx(-24.9)", hand_r = "rz(-5.1) ry(-12.3) rx(4)" },
+    { at = 0.10, upper_arm_l = "rz(-43.2) ry(-5.8) rx(-19.3)", forearm_l = "rz(-61.4) ry(-54) rx(-0.2)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(68.3) ry(15.1) rx(-28.4)", forearm_r = "rz(53.8) ry(-16.1) rx(-21.5)", hand_r = "rz(-1.4) ry(-3.9) rx(1)" },
+    { at = 0.1333, upper_arm_l = "rz(-49.1) ry(-15.5) rx(0.7)", forearm_l = "rz(-63.3) ry(-58.2) rx(-2)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(56) ry(36.2) rx(-47.3)", forearm_r = "rz(48.4) ry(-14) rx(-1.4)", hand_r = "rz(-4)" },
+    { at = 0.1667, upper_arm_l = "rz(-66.2) ry(-27.8) rx(-25)", forearm_l = "rz(-73.2) ry(-66.6) rx(-5.3)", hand_l = "rz(-15.4) ry(-0.4) rx(22)", upper_arm_r = "rz(75.3) ry(30.1) rx(-53.3)", forearm_r = "rz(49.4) ry(-25.8) rx(-14.7)", hand_r = "rz(-6.6)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-2)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(82.1) ry(41) rx(-69.8)", forearm_r = "rz(45.2) ry(-20.5) rx(-10.7)", hand_r = "rz(-16.1) ry(-1) rx(1)" },
+    { at = 0.2333, upper_arm_r = "rz(22.1) ry(13.2) rx(-93.9)", forearm_r = "rz(50.7) ry(-42.2) rx(-36.8)", hand_r = "rz(-31.2) ry(-0.5) rx(0.5)" },
+    { at = 0.2667, upper_arm_r = "rz(-2.3) ry(-0.1) rx(-32.3)", forearm_r = "rz(28.9) ry(-57.4) rx(-25.8)", hand_r = "rz(-44.4)" },
+    { at = 0.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-5)", forearm_l = "rz(-63.5) ry(-54.1) rx(-9.8)", hand_l = "rz(-13.3) ry(3.4) rx(-2.3)", upper_arm_r = "rz(-1.6) rx(8.1)", forearm_r = "rz(1) ry(-60) rx(-1.7)", hand_r = "rz(-50.1)" },
+    { at = 0.3333, upper_arm_r = "rz(-1.6) rx(12.7)", forearm_r = "rz(1) ry(-59.9) rx(-1.7)", hand_r = "rz(-50.1)" },
+    { at = 0.3667, upper_arm_r = "rz(-1.7) rx(14.3)", forearm_r = "rz(1) ry(-59.7) rx(-1.7)", hand_r = "rz(-49.9)" },
+    { at = 0.40, upper_arm_l = "rz(-54.1) ry(-8.7) rx(-11.1)", forearm_l = "rz(-63.9) ry(-52.7) rx(-8.7)", hand_l = "rz(-13.4) ry(5.7) rx(-2.3)" },
+    { at = 0.4667, upper_arm_r = "rz(-2.1) rx(15.9)", forearm_r = "rz(3.1) ry(-54.4) rx(-3.3)", hand_r = "rz(-45.4) ry(0.3) rx(0.2)" },
+    { at = 0.50, upper_arm_l = "rz(-53.9) ry(-9.4) rx(-11.2)", forearm_l = "rz(-62.9) ry(-55.6) rx(-9.4)", hand_l = "rz(-13.3) ry(3.4) rx(-2.3)" },
+    { at = 0.5333, upper_arm_r = "rz(-2.3) ry(0.1) rx(16.7)", forearm_r = "rz(4.8) ry(-52.2) rx(-4.6)", hand_r = "rz(-43.5) ry(0.4) rx(0.4)" },
+    { at = 0.5667, upper_arm_r = "rz(-2.6) ry(0.1) rx(18.3)", forearm_r = "rz(7.5) ry(-49.3) rx(-6.4)", hand_r = "rz(-41.2) ry(0.5) rx(0.5)" },
+    { at = 0.60, upper_arm_l = "rz(-53.9) ry(-9.4) rx(-15.7)", forearm_l = "rz(-62.9) ry(-55.6) rx(-9.4)", hand_l = "rz(-13.3) ry(2.7) rx(-2.3)", upper_arm_r = "rz(-3) ry(0.2) rx(20.9)", forearm_r = "rz(11.8) ry(-44.8) rx(-9.1)", hand_r = "rz(-37.7) ry(0.7) rx(0.7)" },
+    { at = 0.6333, upper_arm_r = "rz(-3.7) ry(0.4) rx(25)", forearm_r = "rz(19.3) ry(-38) rx(-12.8)", hand_r = "rz(-32.8) ry(0.8) rx(1.1)" },
+    { at = 0.6667, upper_arm_r = "rz(-4.4) ry(0.7) rx(30.4)", forearm_r = "rz(29.2) ry(-29) rx(-15.7)", hand_r = "rz(-26.9) ry(0.9) rx(1.6)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-16.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.7333, upper_arm_l = "rz(-54.5) ry(-10.6) rx(-10.7)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-6.3) ry(1.7) rx(43)", forearm_r = "rz(48.6) ry(-10.5) rx(-12.1)", hand_r = "rz(-13.3) ry(0.9) rx(2.8)" },
+    { at = 0.7667, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-6.4)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-7.2) ry(2.4) rx(49.3)", forearm_r = "rz(55.7) ry(-4.1) rx(-6.2)", hand_r = "rz(-6.4) ry(0.6) rx(3.4)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-7.9) ry(3.1) rx(55.2)", forearm_r = "rz(58.6) ry(0.4) rx(0.7)", hand_r = "rz(0.1) ry(0.3) rx(4)" },
+    { at = 0.8333, upper_arm_r = "rz(-8.5) ry(3.8) rx(60.2)", forearm_r = "rz(56.3) ry(4.4) rx(6.8)", hand_r = "rz(5.8) ry(-0.1) rx(4.5)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.9333, upper_arm_r = "rz(-9.1) ry(4.8) rx(67.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.9667, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-9.1) ry(4.8) rx(67.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# Break Armor: the library's Sword_Regular_C without its first low sweep.
+[[clip]]
+key = "round_cut"
+source = "ual2:Sword_Regular_C"
+cut = [0.23, 2.00]
+strike = 0.37
+rest = 0.47
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-54.9) ry(-8.9) rx(-19.2)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-4.8) ry(0.7) rx(29.2)", forearm_r = "rz(53.5) ry(-58) rx(-37.7)", hand_r = "rz(-13.9) ry(-72.1) rx(9.6)" },
+    { at = 0.0333, upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(86) ry(-65.8) rx(-72.7)", hand_r = "rz(25.2) ry(-73.9) rx(-29.8)" },
+    { at = 0.0667, upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(87.1) ry(-64.3) rx(-73.6)", hand_r = "rz(32.2) ry(-70.9) rx(-36.4)" },
+    { at = 0.10, upper_arm_l = "rz(-52.2) ry(-0.2) rx(-18)", forearm_l = "rz(-50.8) ry(-57.2) rx(-27.2)", hand_l = "rz(-11.7) ry(0.5) rx(-3.7)" },
+    { at = 0.1333, upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(90.4) ry(-58.4) rx(-76.5)", hand_r = "rz(36.7) ry(-59.6) rx(-37.5)" },
+    { at = 0.20, upper_arm_l = "rz(-53.9) ry(-5.3) rx(-23.1)", forearm_l = "rz(-60.5) ry(-58.4) rx(-13.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(93.7) ry(-49.2) rx(-79.2)", hand_r = "rz(40.3) ry(-48.8) rx(-32.8)" },
+    { at = 0.2333, upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(95.2) ry(-43.6) rx(-80.3)", hand_r = "rz(42.3) ry(-45.7) rx(-30.8)" },
+    { at = 0.2667, upper_arm_r = "rz(-6.8) ry(1.2) rx(28.1)", forearm_r = "rz(96.5) ry(-37.6) rx(-81.1)", hand_r = "rz(43.2) ry(-44.6) rx(-30)" },
+    { at = 0.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-5.9) ry(1) rx(28.4)", forearm_r = "rz(107.4) ry(-33.8) rx(-89.5)", hand_r = "rz(42.2) ry(-45.7) rx(-31.1)" },
+    { at = 0.3333, upper_arm_r = "rz(-3.7) ry(0.4) rx(27.4)", forearm_r = "rz(125.7) ry(-29.7) rx(-104.7)", hand_r = "rz(33.2) ry(-50.9) rx(-33.5)" },
+    { at = 0.3667, upper_arm_r = "rz(-1.6) ry(-0.1) rx(22.8)", forearm_r = "rz(135.4) ry(-26.1) rx(-114.3)", hand_r = "rz(13.5) ry(-70.6) rx(-32.4)" },
+    { at = 0.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-14.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(18.3) ry(3.8) rx(-20.8)", forearm_r = "rz(123.1) ry(-61.8) rx(-109.5)", hand_r = "rz(140.7) ry(-85.6) rx(-157.2)" },
+    { at = 0.4333, upper_arm_r = "rz(66.7) ry(18.4) rx(-26.7)", forearm_r = "rz(0.5) ry(-68.8) rx(-0.2)", hand_r = "rz(-58.5) ry(-73.6) rx(57.4)" },
+    { at = 0.4667, upper_arm_r = "rz(83) ry(1.3) rx(-1.4)", forearm_r = "rz(-0.2) ry(-43.9) rx(0.7)", hand_r = "rz(-56.2) ry(-71.6) rx(54.6)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-14)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(83) ry(-13.4) rx(14.7)", forearm_r = "rz(-0.4) ry(-27.5) rx(0.9)", hand_r = "rz(-53.2) ry(-66.7) rx(49.8)" },
+    { at = 0.5333, upper_arm_r = "rz(78.6) ry(-21.2) rx(25)", forearm_r = "rz(-0.4) ry(-18.1) rx(1)", hand_r = "rz(-53) ry(-60.8) rx(46.1)" },
+    { at = 0.5667, upper_arm_r = "rz(75.5) ry(-24.3) rx(30)", forearm_r = "rz(-0.4) ry(-13.9) rx(1.1)", hand_r = "rz(-55.9) ry(-55.9) rx(44.5)" },
+    { at = 0.60, upper_arm_l = "rz(-55.6) ry(-9.2) rx(-18.4)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(74.6) ry(-24.9) rx(31.2)", forearm_r = "rz(-0.4) ry(-13) rx(1.1)", hand_r = "rz(-60.9) ry(-53.3) rx(45.7)" },
+    { at = 0.6667, upper_arm_r = "rz(74.6) ry(-24.9) rx(31.2)", forearm_r = "rz(-0.4) ry(-13) rx(1.1)", hand_r = "rz(-68.7) ry(-53) rx(49.5)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-18.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(74.6) ry(-24.9) rx(31.2)", forearm_r = "rz(-0.4) ry(-13) rx(1.1)", hand_r = "rz(-71.6) ry(-57.8) rx(49.7)" },
+    { at = 0.8667, upper_arm_r = "rz(74.2) ry(-24.6) rx(31)", forearm_r = "ry(-13.3) rx(1)", hand_r = "rz(-70.3) ry(-58.2) rx(47.9)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.9333, upper_arm_r = "rz(81.3) ry(-27.6) rx(25.8)", forearm_r = "rz(2.8) ry(-14.9) rx(0.2)", hand_r = "rz(-52.7) ry(-50.4) rx(28.7)" },
+    { at = 0.9667, upper_arm_r = "rz(83.5) ry(-28.5) rx(23.5)", forearm_r = "rz(5.2) ry(-15.7) rx(-0.6)", hand_r = "rz(-45.2) ry(-44.5) rx(19.8)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(63.5) ry(-20) rx(14.6)", forearm_r = "rz(7.9) ry(-16.2) rx(-1.5)", hand_r = "rz(-38.7) ry(-48.2) rx(10.1)" },
+    { at = 1.0333, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(58.2) ry(-18.9) rx(18)", forearm_r = "rz(11.1) ry(-16.1) rx(-2.4)", hand_r = "rz(-37.9) ry(-47.8) rx(10.3)" },
+    { at = 1.0667, upper_arm_r = "rz(52) ry(-17.9) rx(30.3)", forearm_r = "rz(14.4) ry(-15.3) rx(-3.3)", hand_r = "rz(-33.4) ry(-47) rx(6.3)" },
+    { at = 1.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(45.1) ry(-16.8) rx(32.9)", forearm_r = "rz(17.8) ry(-13.6) rx(-3.8)", hand_r = "rz(-26.4) ry(-40.2) rx(0.2)" },
+    { at = 1.1667, upper_arm_r = "rz(30.1) ry(-14) rx(46.3)", forearm_r = "rz(24.5) ry(-8.2) rx(-3.3)", hand_r = "rz(-15.5) ry(-28.8) rx(-4.8)" },
+    { at = 1.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.2333, upper_arm_r = "rz(15.3) ry(-9.1) rx(55.7)", forearm_r = "rz(30.9) ry(-0.9) rx(-0.2)", hand_r = "rz(-5.3) ry(-16.7) rx(-4.7)" },
+    { at = 1.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(2.8) ry(-2.9) rx(62.9)", forearm_r = "rz(36.8) ry(6.4) rx(5.1)", hand_r = "rz(4.1) ry(-7.6) rx(-1)" },
+    { at = 1.3667, upper_arm_r = "rz(-5.8) ry(2.5) rx(66.8)", forearm_r = "rz(41.4) ry(11.8) rx(10.7)", hand_r = "rz(11.4) ry(-2.5) rx(3.2)" },
+    { at = 1.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.4333, upper_arm_r = "rz(-9.1) ry(4.8) rx(67.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 1.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.7667, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-9.1) ry(4.8) rx(67.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# Illusion Slash: the Sword's cut, its strike where the blade crosses his front.
+[[clip]]
+key = "wave_cut"
+source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
+strike = 0.27
+pose = [
+    { at = 0.00, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-4.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1333, upper_arm_l = "rz(-54.7) ry(-10.6) rx(7.9)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1667, upper_arm_l = "rz(-54.7) ry(-9.6) rx(7.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-3.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.30, upper_arm_l = "rz(-53.5) ry(-6.1) rx(-20.9)", forearm_l = "rz(-57.3) ry(-58.7) rx(-17.2)", hand_l = "rz(-12.4) ry(-0.3) rx(-3)" },
+    { at = 0.40, upper_arm_l = "rz(-53.5) ry(-6.1) rx(-20.9)", forearm_l = "rz(-56.4) ry(-57.8) rx(-18)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-55.2) ry(-8.2) rx(-20)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-23.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.8333, upper_arm_l = "rz(-54.5) ry(-9.5) rx(-31.3)", forearm_l = "rz(-62) ry(-58.2) rx(-12.7)", hand_l = "rz(-13.2) ry(0.4) rx(-3.4)" },
+    { at = 0.8667, upper_arm_l = "rz(-63.8) ry(-7.5) rx(-16.2)", forearm_l = "rz(-81.1) ry(-63) rx(-29.7)", hand_l = "rz(-13.2) ry(2.4) rx(3.9)" },
+    { at = 0.90, upper_arm_l = "rz(-69.3) ry(-3.1) rx(-16.2)", forearm_l = "rz(-69.6) ry(-58.5) rx(-30)", hand_l = "rz(-13.2) ry(0.4) rx(-4.5)" },
+    { at = 0.9333, upper_arm_l = "rz(-65.8) ry(-3.9) rx(-16.4)", forearm_l = "rz(-69.5) ry(-51.2) rx(-23.9)", hand_l = "rz(-13.2) ry(0.4) rx(-20.1)" },
+    { at = 0.9667, upper_arm_l = "rz(-46.1) ry(-7.1) rx(-18.9)", forearm_l = "rz(-63.9) ry(-58.5) rx(-3.1)", hand_l = "rz(-13.2) ry(0.4) rx(-3.4)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.40, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# Mighty Strike: the smash.
+[[clip]]
+key = "mighty"
+source = "ual2:Sword_Heavy_Combo"
+cut = [[2.10, 2.73], [3.40, 4.33]]
+strike = 0.47
+rest = 0.57
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-53.2) ry(-9.2) rx(-15.8)", forearm_l = "rz(-62.7) ry(-56.4) rx(-10.4)", hand_l = "rz(-13.3) ry(2.7) rx(-1.5)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-19.3)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.30, upper_arm_l = "rz(-52.3) ry(-7.3) rx(-18.1)", forearm_l = "rz(-60.2) ry(-59.1) rx(-13.3)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.40, upper_arm_l = "rz(-56.6) ry(-5.6) rx(-32.5)", forearm_l = "rz(-61.6) ry(-59.3) rx(-12.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.6667, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-7.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-11)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-6.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.5667, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# The Thrust: the cross punch, keyed.
+[[clip]]
+key = "lunge"
+source = "ual1:Punch_Cross"
+strike = 0.20
+rest = 0.30
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(2.8) ry(45.7) rx(6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.0667, spine = "rz(-9)", chest = "rz(-10.1) ry(45.9) rx(-3.3)", upper_arm_r = "rz(-26) ry(-2.3) rx(88)", forearm_r = "rz(92.5) ry(29.5) rx(-16)", hand_r = "rz(-21.3) ry(34.2) rx(-53.9)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-29.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-0.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1333, spine = "rz(-9)", chest = "rz(-10.1) ry(45.9) rx(-3.3)", upper_arm_l = "rz(-44.5) ry(-5.3) rx(-19)", forearm_l = "rz(-61.9) ry(-58.6) rx(-11.7)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-34.7) ry(-0.5) rx(88.8)", forearm_r = "rz(96.6) ry(31.7) rx(-14.3)", hand_r = "rz(-17.8) ry(33.3) rx(-55.8)" },
+    { at = 0.20, spine = "rz(-3)", chest = "rz(21.8) ry(47.8) rx(12.1)", upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-35.4) ry(-27.7) rx(147.1)", forearm_r = "rz(48.6) ry(89.1) rx(-50.5)", hand_r = "rz(-55.9) ry(20.7) rx(-68.2)" },
+    { at = 0.2667, upper_arm_r = "rz(-112.5) ry(-37.4) rx(-159.6)", forearm_r = "rz(-64.5) ry(74.6) rx(-112.1)", hand_r = "rz(-71.8) ry(18.6) rx(-52.3)" },
+    { at = 0.30, spine = "rx(0)", chest = "rz(53.9) ry(46.4) rx(24.8)", upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-125.4) ry(-54.6) rx(-164.7)", forearm_r = "rz(-56.4) ry(67.6) rx(-101.4)", hand_r = "rz(-72.9) ry(18.1) rx(-48.7)" },
+    { at = 0.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(-76) ry(-29.3) rx(160.8)", forearm_r = "rz(-24.9) ry(71.9) rx(-116.1)", hand_r = "rz(-57.3) ry(7.7) rx(-38.4)" },
+    { at = 0.60, spine = "rx(0)", chest = "rz(47) ry(46.9) rx(22.8)", upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.7333, upper_arm_r = "rz(-58.1) ry(2.8) rx(131.5)", forearm_r = "rz(84.1) ry(47.6) rx(-22.4)", hand_r = "rz(-16.7) ry(-7.1) rx(-28.7)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.00, spine = "rx(0)", chest = "rz(2.8) ry(45.7) rx(6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# The Shield Bash: the shield cocked and driven.
+[[clip]]
+key = "bash_drawn"
+source = "ual2:Shield_OneShot"
+strike = 0.13
+rest = 0.27
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(0.1) ry(21.3) rx(0.1)", upper_arm_l = "rz(6.5) ry(3.2) rx(-69.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.0667, spine = "rz(12)", chest = "rz(-8.7) ry(19.9) rx(3.5)", upper_arm_l = "rz(88.9) ry(42.8) rx(16.4)", forearm_l = "rz(-121.2) ry(13.1) rx(10.3)", hand_l = "rz(-14.4) ry(-37.7) rx(-27.5)" },
+    { at = 0.10, spine = "rz(12)", chest = "rz(-23.1) ry(19.4) rx(2.8)", upper_arm_l = "rz(129.8) ry(34.7) rx(54)", forearm_l = "rz(-121.2) ry(14.9) rx(8.3)", hand_l = "rz(-11.7) ry(-35.3) rx(-27.3)" },
+    { at = 0.1333, spine = "rz(8)", chest = "rz(-33) ry(19.3) rx(1.1)", upper_arm_l = "rz(131.1) ry(26.1) rx(51.8)", forearm_l = "rz(-143) ry(14.2) rx(6.1)", hand_l = "rz(-19.3) ry(-34) rx(-20.8)" },
+    { at = 0.20, spine = "rz(-5)", chest = "rz(-44.7) ry(19.2) rx(-3.4)", upper_arm_l = "rz(-6.6) ry(31.4) rx(34.1)", forearm_l = "rz(-18.6) ry(-75.9) rx(-63.6)", hand_l = "rz(-24.6) ry(-19.6) rx(-14.8)" },
+    { at = 0.2667, spine = "rx(0)", chest = "rz(-36.5) ry(19.5) rx(-1.5)", upper_arm_l = "rz(-66.8) ry(4) rx(5.9)", forearm_l = "rz(-5.1) ry(-74.6) rx(-62.4)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.3667, upper_arm_l = "rz(-65.5) ry(1.4) rx(2.1)", forearm_l = "rz(-25) ry(-73.1) rx(-45.2)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, spine = "rx(0)", chest = "rz(-18.5) ry(20.3) rx(-0.6)", upper_arm_l = "rz(-58.5) ry(-6.9) rx(-11.9)", forearm_l = "rz(-51.3) ry(-71.5) rx(-22.7)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.6333, upper_arm_l = "rz(-34.4) ry(-15.9) rx(-46.1)", forearm_l = "rz(-59.8) ry(-20) rx(31.5)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.8333, spine = "rx(0)", chest = "rz(0.1) ry(21.3) rx(0.1)", upper_arm_l = "rz(6.5) ry(3.2) rx(-69.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# A blow blocked on the Shield Wall.
+[[clip]]
+key = "shield_jolt"
+source = "ual2:Idle_Shield_Loop"
+cut = [0.00, 0.20]
+pose = [
+    { at = 0.00, chest = "rz(-19.6) ry(21.3) rx(0.1)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.0333, chest = "rz(-19.6) ry(17.9) rx(0.1)", forearm_l = "rz(-49.5) ry(-56.4) rx(-23.1)", hand_l = "rz(-12.8) ry(-7.6) rx(-3)" },
+    { at = 0.20, chest = "rz(-19.6) ry(19.5) rx(0.1)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# A guard broken: the library's own.
+[[clip]]
+key = "guard_broken"
+source = "ual2:Idle_Shield_Break"
+pose = [
+    { at = 0.00, upper_arm_r = "rz(-9.4) ry(5.2) rx(69.8)", forearm_r = "rz(41.9) ry(4.3) rx(3.9)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.0333, upper_arm_r = "rz(-6.9) ry(3.2) rx(65.3)", forearm_r = "rz(41.8) ry(2.7) rx(2.5)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.0667, upper_arm_r = "rz(-4.5) ry(1.5) rx(60.6)", forearm_r = "rz(29.1) ry(-0.4) rx(2.6)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.10, upper_arm_r = "rz(-4.5) ry(1.5) rx(60.6)", forearm_r = "rz(16.5) ry(-1.4) rx(4.6)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.1333, upper_arm_r = "rz(-8) ry(5.6) rx(60.4)", forearm_r = "rz(28.6) ry(0.1) rx(2.2)", hand_r = "rz(16.7) ry(-1.4) rx(3.9)" },
+    { at = 0.1667, upper_arm_r = "rz(-12) ry(10.1) rx(60)", forearm_r = "rz(50.8) ry(5.5) rx(0.6)", hand_r = "rz(22.3) ry(-2.3) rx(1.2)" },
+    { at = 0.20, upper_arm_r = "rz(-17) ry(15) rx(59.2)", forearm_r = "rz(62.8) ry(9) rx(2.4)", hand_r = "rz(29.1) ry(-2.7) rx(-2.3)" },
+    { at = 0.2333, upper_arm_r = "rz(-15) ry(6.4) rx(72.5)", forearm_r = "rz(62.7) ry(6.4) rx(7.2)", hand_r = "rz(34.9) ry(-2.4) rx(-4.2)" },
+    { at = 0.2667, upper_arm_r = "rz(2.7) ry(26.9) rx(42.5)", forearm_r = "rz(69.3) ry(40.5) rx(7.3)", hand_r = "rz(52.8) ry(2) rx(-7.8)" },
+    { at = 0.30, upper_arm_r = "rz(-14) ry(7.2) rx(61.3)", forearm_r = "rz(62) ry(3.8) rx(16.6)", hand_r = "rz(36.6) ry(-2.4) rx(-6.5)" },
+    { at = 0.3333, upper_arm_r = "rz(-28.7) ry(16.7) rx(60.6)", forearm_r = "rz(63.6) ry(10.4) rx(9.3)", hand_r = "rz(34.5) ry(-2.8) rx(-6.4)" },
+    { at = 0.3667, upper_arm_r = "rz(-22.2) ry(11.6) rx(69.6)", forearm_r = "rz(62.8) ry(13.1) rx(8)", hand_r = "rz(31.5) ry(-3.4) rx(-6.1)" },
+    { at = 0.40, upper_arm_r = "rz(-25.2) ry(13.4) rx(66.2)", forearm_r = "rz(59.3) ry(14.1) rx(9.3)", hand_r = "rz(27.7) ry(-4) rx(-5.6)" },
+    { at = 0.4333, upper_arm_r = "rz(-28) ry(15) rx(62.6)", forearm_r = "rz(54.1) ry(15.3) rx(10.3)", hand_r = "rz(23.5) ry(-4.6) rx(-4.9)" },
+    { at = 0.50, upper_arm_r = "rz(-32.9) ry(17.6) rx(58.5)", forearm_r = "rz(41.1) ry(18.5) rx(11.1)", hand_r = "rz(14.8) ry(-5.5) rx(-3.3)" },
+    { at = 0.5333, upper_arm_r = "rz(-34.5) ry(18.4) rx(58.1)", forearm_r = "rz(34.6) ry(20.1) rx(10.7)", hand_r = "rz(11) ry(-5.9) rx(-2.5)" },
+    { at = 0.5667, upper_arm_r = "rz(-35.1) ry(18.8) rx(58.2)", forearm_r = "rz(29) ry(21.2) rx(10.1)", hand_r = "rz(7.9) ry(-6.1) rx(-1.6)" },
+    { at = 0.60, upper_arm_r = "rz(-34.8) ry(18.8) rx(58.7)", forearm_r = "rz(25.1) ry(21.7) rx(9.4)", hand_r = "rz(5.7) ry(-6.2) rx(-0.8)" },
+    { at = 0.6333, upper_arm_r = "rz(-33.8) ry(18.5) rx(59.5)", forearm_r = "rz(23.5) ry(21.6) rx(9)", hand_r = "rz(4.9) ry(-6.2) rx(-0.2)" },
+    { at = 0.70, upper_arm_r = "rz(-30.4) ry(17.2) rx(61.7)", forearm_r = "rz(24.6) ry(19.7) rx(8.8)", hand_r = "rz(5.4) ry(-5.9) rx(0.9)" },
+    { at = 0.7667, upper_arm_r = "rz(-25.6) ry(15) rx(64.3)", forearm_r = "rz(27.5) ry(16.3) rx(8.4)", hand_r = "rz(6.9) ry(-5) rx(1.9)" },
+    { at = 0.8333, upper_arm_r = "rz(-20.5) ry(12.2) rx(66.5)", forearm_r = "rz(31.5) ry(12.5) rx(7.6)", hand_r = "rz(8.9) ry(-3.8) rx(2.9)" },
+    { at = 0.90, upper_arm_r = "rz(-15.7) ry(9.3) rx(68.2)", forearm_r = "rz(35.7) ry(8.8) rx(6.4)", hand_r = "rz(11.1) ry(-2.6) rx(3.8)" },
+    { at = 0.9667, upper_arm_r = "rz(-11.9) ry(6.9) rx(69.3)", forearm_r = "rz(39.3) ry(6) rx(5.1)", hand_r = "rz(13) ry(-1.6) rx(4.5)" },
+    { at = 1.0333, upper_arm_r = "rz(-9.7) ry(5.4) rx(69.7)", forearm_r = "rz(41.6) ry(4.5) rx(4.1)", hand_r = "rz(14.2) ry(-1) rx(5)" },
+    { at = 1.0667, upper_arm_r = "rz(-9.4) ry(5.2) rx(69.8)", forearm_r = "rz(41.9) ry(4.3) rx(3.9)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# The Fists: the cross punch with a draw-back.
+[[clip]]
+key = "punch_drawn"
+source = "ual1:Punch_Cross"
+strike = 0.20
+rest = 0.30
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(2.8) ry(45.7) rx(6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(45.7) ry(-18.4) rx(40.3)", forearm_r = "rz(118.8) ry(15.8) rx(-25.5)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.10, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.1333, spine = "rz(-6)", chest = "rz(-5.8) ry(46) rx(-0.2)", upper_arm_r = "rz(23.8) ry(-51) rx(24.1)", forearm_r = "rz(109.6) ry(1.4) rx(-13.2)", hand_r = "rz(35.3) ry(-2.1) rx(-10.6)" },
+    { at = 0.20, spine = "rx(0)", chest = "rz(26.1) ry(47.1) rx(15.3)", upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(69.7) ry(-13.2) rx(18.2)", forearm_r = "rz(69.1) ry(-4.5) rx(-65.8)", hand_r = "rz(14.1) ry(-0.2) rx(2.9)" },
+    { at = 0.2333, upper_arm_r = "rz(54.3) ry(4.7) rx(-8.7)", forearm_r = "rz(7.9) ry(-33.9) rx(-51.1)", hand_r = "rz(13.3) ry(1.2) rx(-1.2)" },
+    { at = 0.2667, upper_arm_r = "rz(42.8) ry(10.1) rx(-24.2)", forearm_r = "rz(-4.2) ry(-32.7) rx(1.6)", hand_r = "rz(12.3) ry(1.8) rx(-3.4)" },
+    { at = 0.30, spine = "rx(0)", chest = "rz(53.9) ry(46.4) rx(24.8)", upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(42.8) ry(11) rx(-26.4)", forearm_r = "rz(-4.2) ry(-32) rx(1.5)", hand_r = "rz(11.5) ry(1.6) rx(-2.3)" },
+    { at = 0.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(43) ry(12.4) rx(-29.4)", forearm_r = "rz(-4.2) ry(-32.7) rx(1.6)", hand_r = "rz(9.8) ry(-2.1) rx(4.2)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.5333, upper_arm_r = "rz(43.8) ry(8.6) rx(-20.2)", forearm_r = "rz(14.5) ry(-31.3) rx(-8.3)", hand_r = "rz(10.4) ry(-2) rx(4.5)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.6667, upper_arm_r = "rz(45) ry(-0.2) rx(0.6)", forearm_r = "rz(53.2) ry(-19.5) rx(-25)", hand_r = "rz(11.7) ry(-1.7) rx(4.8)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(45.6) ry(-10.2) rx(22.9)", forearm_r = "rz(89.6) ry(0.4) rx(-30.3)", hand_r = "rz(13.2) ry(-1.3) rx(5)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.00, spine = "rx(0)", chest = "rz(2.8) ry(45.7) rx(6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(45.7) ry(-18.4) rx(40.3)", forearm_r = "rz(118.8) ry(15.8) rx(-25.5)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# The Hook: the library's hook.
+[[clip]]
+key = "hook"
+source = ["ual2:Melee_Hook", "ual2:Melee_Hook_Rec"]
+strike = 0.23
+rest = 0.30
+pose = [
+    { at = 0.00, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.10, upper_arm_l = "rz(-56.6) ry(-8.7) rx(-19)", forearm_l = "rz(-61.9) ry(-58.6) rx(-14.1)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.20, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.2333, upper_arm_l = "rz(-33.5) ry(-19.1) rx(-23.1)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.30, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.40, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.50, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.60, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.6333, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-8.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.70, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.7333, upper_arm_l = "rz(-54.7) ry(-9.8) rx(-0.6)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.7667, upper_arm_l = "rz(-54.6) ry(-10.2) rx(-2.5)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.80, upper_arm_l = "rz(-54.5) ry(-10.4) rx(-11.1)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.90, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.00, upper_arm_l = "rz(-54.7) ry(-9.6) rx(-17.8)", forearm_l = "rz(-61.9) ry(-58.6) rx(-12.6)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 1.0667, upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+]
+
+# The heavy flinch.
+[[clip]]
+key = "hit_heavy"
+source = "ual1:Idle_Loop"
+cut = [0.00, 0.42]
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(0.1) ry(21.3) rx(0.1)", head = "rz(11.2) ry(8.7) rx(1.8)", upper_arm_l = "rz(6.5) ry(3.2) rx(-69.8)", upper_arm_r = "rz(-9.1) ry(4.8) rx(67.8)", offset = [0.00, 0.00, 0.00] },
+    { at = 0.0667, spine = "ry(-6)", chest = "rz(0.1) ry(12.6) rx(0.1)", head = "rz(10.7) ry(-5.5) rx(1.8)", upper_arm_l = "rz(6.3) ry(3.1) rx(-44.8)", upper_arm_r = "rz(-9.4) ry(5) rx(42.6)", offset = [0.00, 0.00, -0.033] },
+    { at = 0.1333, spine = "ry(-6)", chest = "rz(0.1) ry(12) rx(0.1)", head = "rz(10.7) ry(-5.9) rx(1.9)", upper_arm_l = "rz(6) ry(2.8) rx(-44.7)", upper_arm_r = "rz(-9.5) ry(5.1) rx(42.6)", offset = [0.00, 0.00, -0.033] },
+    { at = 0.4333, spine = "rx(0)", chest = "rz(0.1) ry(19.7) rx(0.1)", head = "rz(11) ry(5.4) rx(1.9)", upper_arm_l = "rz(2.9) ry(0.6) rx(-69)", upper_arm_r = "rz(-8) ry(4.1) rx(68.5)", offset = [0.00, 0.00, 0.00] },
+]
+
+# The knockdown's fall.
+[[clip]]
+key = "fall"
+source = "ual2:Hit_Knockback"
+cut = [0.07, 0.83]
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-48.4) ry(9.3) rx(19.6)", forearm_l = "rz(-71) ry(-62.1) rx(67.1)", hand_l = "rz(-4.9) ry(-8.1) rx(7)", upper_arm_r = "rz(69.4) ry(-8.6) rx(11.9)", forearm_r = "rz(70) ry(-52.7) rx(-64.7)", hand_r = "rz(14.4) ry(-9.6) rx(-12.7)" },
+    { at = 0.0333, upper_arm_l = "rz(-44.3) ry(11.5) rx(26.6)", forearm_l = "rz(-70.5) ry(-71.6) rx(61.2)", hand_l = "rz(-4.9) ry(-8.1) rx(7)", upper_arm_r = "rz(73.5) ry(0.5) rx(-0.6)", forearm_r = "rz(68) ry(-71.7) rx(-66.1)", hand_r = "rz(13) ry(-9.9) rx(-12.8)" },
+    { at = 0.0667, upper_arm_l = "rz(-38.4) ry(12.5) rx(33.2)", forearm_l = "rz(-92.3) ry(-75) rx(81.8)", hand_l = "rz(-4.9) ry(-8.1) rx(7)", upper_arm_r = "rz(65.5) ry(16.3) rx(-24.2)", forearm_r = "rz(145.1) ry(-70.1) rx(-145.5)", hand_r = "rz(11.7) ry(-10.1) rx(-12.8)" },
+    { at = 0.10, upper_arm_r = "rz(53.7) ry(21.4) rx(-39.4)", forearm_r = "rz(151.2) ry(-53.7) rx(-155)", hand_r = "rz(10.6) ry(-10.3) rx(-12.7)" },
+    { at = 0.1333, upper_arm_l = "rz(-44.8) ry(10.9) rx(24.9)", forearm_l = "rz(-95.2) ry(-60.6) rx(85.2)", hand_l = "rz(-4.9) ry(-8.1) rx(7)", upper_arm_r = "rz(50.4) ry(22.1) rx(-43.4)", forearm_r = "rz(138.6) ry(-42.1) rx(-148.9)", hand_r = "rz(9.5) ry(-10.4) rx(-12.7)" },
+    { at = 0.1667, upper_arm_l = "rz(-42.7) ry(2.2) rx(5.2)", forearm_l = "rz(-91.1) ry(-57.8) rx(82.1)", hand_l = "rz(-3.9) ry(-8.2) rx(7.9)", upper_arm_r = "rz(59) ry(19.2) rx(-32)", forearm_r = "rz(116.1) ry(-36.9) rx(-130.4)", hand_r = "rz(8.5) ry(-10.5) rx(-12.6)" },
+    { at = 0.20, upper_arm_l = "rz(-36.8) ry(-3.5) rx(-26.3)", forearm_l = "rz(-77.8) ry(-53.7) rx(67.5)", hand_l = "rz(-2.9) ry(-8.4) rx(8.7)", upper_arm_r = "rz(72.7) ry(-0.1) rx(0.1)", forearm_r = "rz(88.1) ry(-27.9) rx(-91.2)", hand_r = "rz(7.6) ry(-10.5) rx(-12.6)" },
+    { at = 0.2333, upper_arm_l = "rz(-24.9) ry(1.9) rx(-68.8)", forearm_l = "rz(-51.5) ry(-41.8) rx(34.5)", hand_l = "rz(-2) ry(-8.3) rx(9.4)", upper_arm_r = "rz(40.6) ry(-19.3) rx(47.3)", forearm_r = "rz(76.3) ry(-8.6) rx(-46.6)", hand_r = "rz(6.8) ry(-10.4) rx(-12.5)" },
+    { at = 0.2667, upper_arm_l = "rz(-16.2) ry(-4.3) rx(-70.6)", forearm_l = "rz(-63) ry(-17.3) rx(22.5)", hand_l = "rz(-3.6) ry(-9.6) rx(8.1)", upper_arm_r = "rz(12.5) ry(-8.9) rx(62.8)", forearm_r = "rz(77.7) rx(-29)", hand_r = "rz(6.1) ry(-10.2) rx(-12.4)" },
+    { at = 0.30, upper_arm_l = "rz(-10.5) ry(-2.7) rx(-69.3)", forearm_l = "rz(-38.5) ry(-11.4) rx(7.9)", hand_l = "rz(-5) ry(-6.7) rx(6.5)", upper_arm_r = "rz(15) ry(-10.3) rx(62.1)", forearm_r = "rz(42.5) ry(-9.8) rx(-19.4)", hand_r = "rz(5.5) ry(-9.8) rx(-12.3)" },
+    { at = 0.3333, upper_arm_l = "rz(-10) ry(-4.8) rx(-59.2)", forearm_l = "rz(-18.8) ry(-5.5) rx(3.4)", hand_l = "rz(-6.1) ry(-6.3) rx(5.3)", upper_arm_r = "rz(21) ry(-13.4) rx(60.1)", forearm_r = "rz(5.2) ry(-13.4) rx(-9.6)", hand_r = "rz(5) ry(-9.3) rx(-12.2)" },
+    { at = 0.3667, upper_arm_l = "rz(-13.5) ry(-8) rx(-54.4)", forearm_l = "rz(-23.8) ry(-1.1) rx(2.3)", hand_l = "rz(-7.6) ry(-4.5) rx(3.5)" },
+    { at = 0.40, upper_arm_r = "rz(35.2) ry(-19) rx(53)", forearm_r = "rz(12) ry(-23.6) rx(-12.4)", hand_r = "rz(4.2) ry(-7.9) rx(-12)" },
+    { at = 0.4333, upper_arm_l = "rz(-12.2) ry(-7.6) rx(-56.1)", forearm_l = "rz(-25.2) ry(1.4) rx(2)", hand_l = "rz(-9.7) ry(-2.4) rx(1.1)", upper_arm_r = "rz(38.3) ry(-19.9) rx(51.2)", forearm_r = "rz(14.8) ry(-25.7) rx(-13.2)", hand_r = "rz(3.9) ry(-7) rx(-11.9)" },
+    { at = 0.4667, upper_arm_r = "rz(36.6) ry(-19.6) rx(52.5)", forearm_r = "rz(14.4) ry(-23.8) rx(-11.7)", hand_r = "rz(4.7) ry(-5.4) rx(-10.2)" },
+    { at = 0.50, upper_arm_l = "rz(-6) ry(-4.6) rx(-60.3)", forearm_l = "rz(-25.3) ry(7.3) rx(-1.5)", hand_l = "rz(-11.7) ry(-0.7) rx(-1.3)" },
+    { at = 0.5333, upper_arm_r = "rz(25.2) ry(-15.2) rx(57.8)", forearm_r = "rz(10.4) ry(-13.5) rx(-6.5)", hand_r = "rz(10.2) ry(-1.8) rx(-1.1)" },
+    { at = 0.60, upper_arm_l = "rz(8) ry(3.6) rx(-62.4)", forearm_l = "rz(-23.4) ry(25.5) rx(-15.7)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(12) ry(-8) rx(59.5)", forearm_r = "rz(5) ry(-2.8) rx(-3.1)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.6333, upper_arm_r = "rz(7.6) ry(-5.4) rx(59)", forearm_r = "rz(2.2) ry(0.6) rx(-2.5)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.6667, upper_arm_l = "rz(12) ry(5.9) rx(-61.2)", forearm_l = "rz(-21.9) ry(33.5) rx(-23.2)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(5.9) ry(-4.4) rx(58.7)", forearm_r = "rz(-0.3) ry(2) rx(-2.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.7333, upper_arm_r = "rz(5.9) ry(-4.4) rx(58.7)", forearm_r = "rz(-3.9) ry(2.4) rx(-2.1)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.7667, upper_arm_l = "rz(12) ry(5.9) rx(-61.2)", forearm_l = "rz(-20.1) ry(35.8) rx(-27.1)", hand_l = "rz(-13.2) ry(0.4) rx(-3)", upper_arm_r = "rz(5.9) ry(-4.4) rx(58.7)", forearm_r = "rz(-4.4) ry(2.5) rx(-2.1)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+]
+
+# Getting up.
+[[clip]]
+key = "get_up"
+source = "ual2:LayToIdle"
+cut = [0.00, 1.53]
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-12.8) ry(-9.2) rx(-63.6)", forearm_l = "rz(-0.2) ry(-12.9) rx(0.3)", hand_l = "rz(-9.5) ry(-4.4) rx(-4.6)", upper_arm_r = "rz(16) ry(-13.3) rx(72.7)", forearm_r = "rz(-2) ry(-26.3) rx(0.5)", hand_r = "rz(1.1) ry(-38.6) rx(-5.2)" },
+    { at = 0.0333, upper_arm_r = "rz(16) ry(-13.1) rx(72.2)", forearm_r = "rz(-1.1) ry(-13.4)", hand_r = "rz(2) ry(-48.9) rx(-5.7)" },
+    { at = 0.0667, upper_arm_l = "rz(-6.9) ry(-5.2) rx(-60.3)", forearm_l = "rz(-18.3) ry(11.7) rx(-4.1)", hand_l = "rz(-1.1) ry(-19) rx(-2.2)", upper_arm_r = "ry(-1.3) rx(65.8)", forearm_r = "rz(38.7) ry(20.2) rx(16)", hand_r = "rz(-8.5) ry(-69.5) rx(-12.3)" },
+    { at = 0.10, upper_arm_l = "rz(-4.6) ry(-3.1) rx(-51.2)", forearm_l = "rz(-38.3) ry(25.1) rx(-19.1)", hand_l = "rz(5.9) ry(-29.5)", upper_arm_r = "rz(-3.6) ry(0.7) rx(44.2)", forearm_r = "rz(75) ry(17.5) rx(50.3)", hand_r = "rz(29.5) ry(-81.6) rx(-64.9)" },
+    { at = 0.1333, upper_arm_l = "rz(-6.5) ry(-3) rx(-39.1)", forearm_l = "rz(-57.4) ry(26.9) rx(-36.3)", hand_l = "rz(11.5) ry(-35) rx(2.2)", upper_arm_r = "rz(-5.9) ry(0.9) rx(26.2)", forearm_r = "rz(90.3) ry(-2.4) rx(62.6)", hand_r = "rz(17.6) ry(-74.2) rx(-64.8)" },
+    { at = 0.1667, upper_arm_r = "rz(-20.6) ry(2.7) rx(16.4)", forearm_r = "rz(100.4) ry(-21.9) rx(52.7)", hand_r = "rz(-16.9) ry(-50.4) rx(-36.7)" },
+    { at = 0.20, upper_arm_l = "rz(-6.1) ry(-5.2) rx(-21.7)", forearm_l = "rz(-73.4) ry(11.1) rx(-34.8)", hand_l = "rz(22) ry(-24.4) rx(4.5)", upper_arm_r = "rz(-41.4) ry(4.6) rx(12.7)", forearm_r = "rz(109) ry(-32.1) rx(39.1)", hand_r = "rz(-26.8) ry(-18.5) rx(-27.7)" },
+    { at = 0.2333, upper_arm_r = "rz(-57) ry(8.3) rx(15.8)", forearm_r = "rz(113.9) ry(-32.5) rx(25.4)", hand_r = "rz(-29.5) ry(8.7) rx(-25.3)" },
+    { at = 0.2667, upper_arm_l = "rz(1.6) ry(-7.9) rx(-11.6)", forearm_l = "rz(-83.3) ry(-4.6) rx(-17.3)", hand_l = "rz(29.1) ry(-1.6) rx(8.1)", upper_arm_r = "rz(-64.5) ry(14.5) rx(23.6)", forearm_r = "rz(116) ry(-27.3) rx(11.9)", hand_r = "rz(-31) ry(27.8) rx(-26.8)" },
+    { at = 0.30, upper_arm_l = "rz(9.9) ry(-3.2) rx(-18)", forearm_l = "rz(-95.4) ry(-20.3) rx(-15.3)", hand_l = "rz(30.6) ry(13.7) rx(7.5)", upper_arm_r = "rz(-67.9) ry(21.2) rx(32.2)", forearm_r = "rz(102.3) ry(-12.7) rx(13.9)", hand_r = "rz(-29.3) ry(40.1) rx(-29.1)" },
+    { at = 0.3333, upper_arm_l = "rz(26.9) ry(7.1) rx(-26.5)", forearm_l = "rz(-95.1) ry(-14) rx(-9.6)", hand_l = "rz(29.7) ry(33.6) rx(-4.4)", upper_arm_r = "rz(-55.9) ry(16.4) rx(52.2)", forearm_r = "rz(88.2) ry(-18.5) rx(5.6)", hand_r = "rz(-21.2) ry(45.7) rx(-28.4)" },
+    { at = 0.3667, upper_arm_l = "rz(26.1) ry(7.1) rx(-33.5)", forearm_l = "rz(-100.8) ry(-7.6) rx(1.1)", hand_l = "rz(28.6) ry(36.4) rx(-9.6)", upper_arm_r = "rz(-62) ry(32.2) rx(53)", forearm_r = "rz(92.1) ry(-8.5) rx(15.4)", hand_r = "rz(-7.7) ry(45.8) rx(-23.8)" },
+    { at = 0.40, upper_arm_l = "rz(27) ry(10.8) rx(-30.2)", forearm_l = "rz(-99.5) ry(-7.8) rx(0.4)", hand_l = "rz(28.9) ry(36.8) rx(-4)", upper_arm_r = "rz(-43) ry(59.2) rx(69.4)", forearm_r = "rz(80.2) ry(11.6) rx(27.4)", hand_r = "rz(32.3) ry(40.2) rx(15.5)" },
+    { at = 0.4333, upper_arm_l = "rz(16.7) ry(3.5) rx(-26.3)", forearm_l = "rz(-97.7) ry(-15.7) rx(7.2)", hand_l = "rz(27.1) ry(28.7) rx(1.1)", upper_arm_r = "rz(5.2) ry(42.3) rx(124.3)", forearm_r = "rz(64.3) ry(1.4) rx(7.3)", hand_r = "rz(42.8) ry(50.8) rx(43.3)" },
+    { at = 0.4667, upper_arm_l = "rz(19.5) ry(4.9) rx(-36.2)", forearm_l = "rz(-80.3) ry(-10.5) rx(0.9)", hand_l = "rz(20.3) ry(32) rx(13.9)", upper_arm_r = "rz(-24.3) ry(5.5) rx(115.2)", forearm_r = "rz(43) ry(6.9) rx(14.1)", hand_r = "rz(-28.9) ry(26.8) rx(-29.3)" },
+    { at = 0.50, upper_arm_l = "rz(20.3) ry(5.5) rx(-34.1)", forearm_l = "rz(-85.7) ry(-28.5) rx(-6.6)", hand_l = "rz(20.3) ry(34) rx(8.1)", upper_arm_r = "rz(-21.5) ry(21) rx(87.4)", forearm_r = "rz(36.5) ry(-13.1) rx(-24.7)", hand_r = "rz(-7.8) ry(50.2) rx(-44.1)" },
+    { at = 0.5333, upper_arm_l = "rz(24.4) ry(8.9) rx(-38.4)", forearm_l = "rz(-79.3) ry(-0.5) rx(-2.9)", hand_l = "rz(23.7) ry(34) rx(15.9)", upper_arm_r = "rz(-23.3) ry(22.7) rx(91.6)", forearm_r = "rz(29.8) ry(1.9) rx(-17.2)", hand_r = "rz(-15.9) ry(51.3) rx(-64.9)" },
+    { at = 0.5667, upper_arm_l = "rz(23) ry(9) rx(-44)", forearm_l = "rz(-68.9) ry(-1) rx(-3.6)", hand_l = "rz(17.4) ry(32.9) rx(25.2)", upper_arm_r = "rz(-31.4) ry(25.6) rx(68.4)", forearm_r = "rz(62.6) ry(8.6) rx(-11.7)", hand_r = "rz(89.1) ry(59.4) rx(31.8)" },
+    { at = 0.60, upper_arm_l = "rz(28) ry(18.9) rx(-41.1)", forearm_l = "rz(-69.3) ry(-1.6) rx(-2.9)", hand_l = "rz(11.6) ry(31.6) rx(29.5)", upper_arm_r = "rz(-31.5) ry(26.6) rx(83.9)", forearm_r = "rz(81.6) ry(-1.6) rx(-12.1)", hand_r = "rz(20.9) ry(45.3) rx(37.7)" },
+    { at = 0.6333, upper_arm_l = "rz(14.8) ry(15.2) rx(-44.9)", forearm_l = "rz(-46.8) ry(-4.8) rx(-1.2)", hand_l = "rz(-6.3) ry(36.8) rx(31.7)", upper_arm_r = "rz(-30.9) ry(22.6) rx(76.7)", forearm_r = "rz(92.9) ry(1.1) rx(-14.8)", hand_r = "rz(12) ry(33) rx(37.3)" },
+    { at = 0.6667, upper_arm_l = "rz(9.6) ry(3.6) rx(-47.4)", forearm_l = "rz(-39.1) ry(-5.7) rx(-2.9)", hand_l = "rz(-10) ry(37.5) rx(29)", upper_arm_r = "rz(-26.8) ry(16.2) rx(63)", forearm_r = "rz(96.2) ry(6.6) rx(-21.8)", hand_r = "rz(1.7) ry(8.6) rx(17.2)" },
+    { at = 0.70, upper_arm_l = "rz(-0.6) ry(-0.7) rx(-45.4)", forearm_l = "rz(-16.9) ry(-10.5) rx(-1.6)", hand_l = "rz(-20.2) ry(41.5) rx(41.3)", upper_arm_r = "rz(-21.2) ry(10.9) rx(58.8)", forearm_r = "rz(97.4) ry(4.3) rx(-27)", hand_r = "rz(-12.9) ry(-14.6) rx(24.3)" },
+    { at = 0.7333, upper_arm_l = "rz(-11) ry(-4.6) rx(-41.2)", forearm_l = "rz(2.7) ry(-14.4) rx(-3.4)", hand_l = "rz(-26.1) ry(43.6) rx(54.6)", upper_arm_r = "rz(-18.3) ry(7.8) rx(51)", forearm_r = "rz(97.1) ry(4.6) rx(-28.6)", hand_r = "rz(-15.2) ry(-28.1) rx(16.8)" },
+    { at = 0.7667, upper_arm_r = "rz(-17.7) ry(6.9) rx(49.6)", forearm_r = "rz(99.9) ry(5.6) rx(-27)", hand_r = "rz(-11.7) ry(-36.4) rx(4.8)" },
+    { at = 0.80, upper_arm_l = "rz(-17.1) ry(-6.1) rx(-35.3)", forearm_l = "rz(2) ry(-13.4) rx(-0.2)", hand_l = "rz(-16.7) ry(41.9) rx(65.8)", upper_arm_r = "rz(-14.5) ry(15.5) rx(46.4)", forearm_r = "rz(107.5) ry(11.5) rx(-16.9)", hand_r = "rz(-0.1) ry(-31.1) rx(-2.7)" },
+    { at = 0.8333, upper_arm_l = "rz(-20.9) ry(-6.8) rx(-32.6)", forearm_l = "rz(2) ry(-13.4) rx(-0.2)", hand_l = "rz(-18.4) ry(35) rx(49.4)", upper_arm_r = "rz(-12.7) ry(4) rx(43)", forearm_r = "rz(108.5) ry(5.8) rx(-12.2)", hand_r = "rz(0.4) ry(-28.3) rx(-19.3)" },
+    { at = 0.8667, upper_arm_l = "rz(-24.7) ry(-7.3) rx(-30)", forearm_l = "rz(2) ry(-13.3) rx(-0.2)", hand_l = "rz(-17.2) ry(28.1) rx(31.7)", upper_arm_r = "rz(-6.1) ry(1.5) rx(48.9)", forearm_r = "rz(109) ry(3.8) rx(-10.4)", hand_r = "rz(1.1) ry(-18.5) rx(-23.3)" },
+    { at = 0.90, upper_arm_l = "rz(-28.1) ry(-7.6) rx(-27.9)", forearm_l = "rz(2) ry(-13.3) rx(-0.2)", hand_l = "rz(-13.8) ry(22.9) rx(14.9)", upper_arm_r = "rz(4.6) ry(36.7) rx(36.4)", forearm_r = "rz(122.2) ry(17.5) rx(11.9)", hand_r = "rz(14.4) ry(7.2) rx(13.5)" },
+    { at = 0.9333, upper_arm_l = "rz(-30) ry(-7.8) rx(-26.8)", forearm_l = "rz(1.5) ry(-13.1) rx(-0.1)", hand_l = "rz(-9.9) ry(19.8) rx(0.9)", upper_arm_r = "rz(13.3) ry(-3.9) rx(28.6)", forearm_r = "rz(85.5) ry(-0.3) rx(-5.1)", hand_r = "rz(-1.1) ry(-3.8) rx(-19.5)" },
+    { at = 0.9667, upper_arm_l = "rz(-27.7) ry(-7.5) rx(-27.8)", forearm_l = "rz(-4.9) ry(-12) rx(1.2)", hand_l = "rz(-4.4) ry(18.5) rx(-8.9)", upper_arm_r = "rz(7.9) ry(1.4) rx(24.8)", forearm_r = "rz(93.6) ry(0.2) rx(-3)", hand_r = "rz(-2.4) ry(-0.3) rx(-16.7)" },
+    { at = 1.00, upper_arm_l = "rz(-19.9) ry(-6.1) rx(-31)", forearm_l = "rz(-19.4) ry(-9.1) rx(3.4)", hand_l = "rz(3.1) ry(18) rx(-13.4)", upper_arm_r = "rz(16) ry(-0.8) rx(23.1)", forearm_r = "rz(90.7) rx(-0.6)", hand_r = "rz(-5.7) ry(1.6) rx(-16.7)" },
+    { at = 1.0333, upper_arm_r = "rz(25.1) ry(-3.5) rx(23.2)", forearm_r = "rz(89.7) rx(2.1)", hand_r = "rz(-10.7) ry(3.2) rx(-18.5)" },
+    { at = 1.0667, upper_arm_r = "rz(39.4) ry(-11.3) rx(24.4)", forearm_r = "rz(87.5) ry(0.1) rx(4.1)", hand_r = "rz(-15) ry(5.5) rx(-20.1)" },
+    { at = 1.10, upper_arm_l = "rz(-3.9) ry(-2.2) rx(-42.2)", forearm_l = "rz(-40.1) ry(-3.4) rx(3)", hand_l = "rz(8.8) ry(18.2) rx(-15.6)" },
+    { at = 1.1333, upper_arm_r = "rz(43.5) ry(-20.8) rx(37.3)", forearm_r = "rz(79.3) ry(2.2) rx(12.4)", hand_r = "rz(-17.8) ry(14.1) rx(-22.7)" },
+    { at = 1.1667, upper_arm_r = "rz(38.9) ry(-24.4) rx(48)", forearm_r = "rz(74.2) ry(4.4) rx(16.1)", hand_r = "rz(-14.8) ry(20) rx(-22.9)" },
+    { at = 1.20, upper_arm_r = "rz(35.1) ry(-22.6) rx(57.3)", forearm_r = "rz(68.9) ry(7.1) rx(10.8)", hand_r = "rz(-8.2) ry(25.8) rx(-20.8)" },
+    { at = 1.2333, upper_arm_l = "rz(8.4) ry(3.6) rx(-58.3)", forearm_l = "rz(-46.9) ry(0.8) rx(-0.9)", hand_l = "rz(2.5) ry(18.5) rx(-13.5)", upper_arm_r = "rz(16.8) ry(-26.2) rx(69.8)", forearm_r = "rz(63.3) ry(9.9) rx(19.6)", hand_r = "rz(1) ry(29.4) rx(-16.1)" },
+    { at = 1.2667, upper_arm_r = "rz(7.8) ry(-24.7) rx(74.3)", forearm_r = "rz(57.2) ry(12.1) rx(18.7)", hand_r = "rz(10.7) ry(29.6) rx(-9.9)" },
+    { at = 1.30, upper_arm_r = "rz(9.3) ry(-18.3) rx(74.5)", forearm_r = "rz(49.9) ry(13.8) rx(8.4)", hand_r = "rz(18.6) ry(26.6) rx(-3.9)" },
+    { at = 1.3333, upper_arm_l = "rz(10.7) ry(5.7) rx(-66.2)", forearm_l = "rz(-43.7) ry(2) rx(-2)", hand_l = "rz(-4.8) ry(16.5) rx(-10.5)", upper_arm_r = "rz(4.1) ry(-16.5) rx(75.1)", forearm_r = "rz(45.3) ry(14.2) rx(14.4)", hand_r = "rz(23) ry(21.4) rx(0.6)" },
+    { at = 1.3667, upper_arm_r = "rz(7.2) ry(-11.7) rx(72.8)", forearm_r = "rz(41.9) ry(14.5) rx(9.1)", hand_r = "rz(23.2) ry(15.2) rx(3.4)" },
+    { at = 1.40, upper_arm_r = "rz(0.5) ry(-7.8) rx(72)", forearm_r = "rz(43.5) ry(14.5) rx(13.8)", hand_r = "rz(19.8) ry(9.2) rx(4.8)" },
+    { at = 1.4333, upper_arm_r = "rz(-3.2) ry(-2.1) rx(70)", forearm_r = "rz(46.2) ry(14.5) rx(15.2)", hand_r = "rz(15.4) ry(4) rx(5.8)" },
+    { at = 1.4667, upper_arm_r = "rz(-6.5) ry(3.1) rx(67.9)", forearm_r = "rz(48.7) ry(14.4) rx(16.3)", hand_r = "rz(11.8) ry(0.2) rx(6.7)" },
+    { at = 1.50, upper_arm_r = "rz(-10.9) ry(5.8) rx(66.1)", forearm_r = "rz(50.2) ry(14.2) rx(17)", hand_r = "rz(9.7) ry(-2) rx(7.6)" },
+    { at = 1.5333, upper_arm_l = "rz(7) ry(3.6) rx(-70.8)", forearm_l = "rz(-30.7) ry(-0.3) rx(0.2)", hand_l = "rz(-15.9) ry(12.3) rx(-6.9)", upper_arm_r = "rz(-12.6) ry(6.8) rx(65.3)", forearm_r = "rz(50.7) ry(14.1) rx(17.2)", hand_r = "rz(9.1) ry(-2.8) rx(7.9)" },
+]
+
+# The musket's kick.
+[[clip]]
+key = "shot_kick"
+source = "ual1:Pistol_Idle_Loop"
+cut = [0.00, 0.25]
+pose = [
+    { at = 0.00, head = "rz(24.4) ry(4.7) rx(5.1)", upper_arm_r = "rz(99.4) ry(8.8) rx(-7.2)", forearm_r = "rz(21.1) ry(-54.3) rx(-18.2)", hand_r = "rz(-4.6) ry(-38.3) rx(-3.4)" },
+    { at = 0.0333, head = "rz(24.2) ry(2.5) rx(5.1)", upper_arm_r = "rz(99) ry(4.3) rx(-2)", forearm_r = "rz(33.5) ry(-43) rx(-31.3)", hand_r = "rz(0.3) ry(-39.4) rx(-8.8)" },
+    { at = 0.2667, head = "rz(24.2) ry(3.1) rx(4.8)", upper_arm_r = "rz(98.6) ry(8.8) rx(-7.3)", forearm_r = "rz(25.4) ry(-52) rx(-21.3)", hand_r = "rz(-6.7) ry(-39.1) rx(-3.4)" },
+]
+point = { on = "along", at = 0.00 }
+
+# The musket's reload.
+[[clip]]
+key = "reload_musket"
+source = ["ual1:Pistol_Idle_Loop", "ual1:Pistol_Idle_Loop"]
+cut = [0.00, 2.80]
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-91) ry(-14.3) rx(-13.6)", forearm_l = "rz(-50.4) ry(-20.5) rx(23.6)", hand_l = "rz(-51.3) ry(-66.8) rx(74.4)", upper_arm_r = "rz(99.4) ry(8.8) rx(-7.2)", forearm_r = "rz(21.1) ry(-54.3) rx(-18.2)", hand_r = "rz(-4.6) ry(-38.3) rx(-3.4)" },
+    { at = 0.30, upper_arm_l = "rz(-85.5) ry(-7) rx(3.5)", forearm_l = "rz(-69.8) ry(-42.5) rx(31.7)", hand_l = "rz(-19.2) ry(-31.8) rx(40.9)", upper_arm_r = "rz(112.9) ry(12) rx(25.4)", forearm_r = "rz(11.2) ry(-19.3) rx(-29.9)", hand_r = "rz(35.3) ry(-4.7) rx(-70.7)" },
+    { at = 0.50, upper_arm_l = "rz(-74.3) ry(28.5) rx(-45.2)", forearm_l = "rz(-20.1) ry(-43) rx(-24)", hand_l = "rz(-6.3) ry(-33.9) rx(29.5)" },
+    { at = 0.70, upper_arm_l = "rz(-85.3) ry(-17) rx(12.3)", forearm_l = "rz(-57.6) ry(-64.8) rx(7.6)", hand_l = "rz(-30.1) ry(-32.8) rx(16.6)" },
+    { at = 0.90, upper_arm_l = "rz(-90) ry(2.1) rx(41.8)", forearm_l = "rz(-85.4) ry(-78.8) rx(73.2)", hand_l = "rz(-2.2) ry(-35.1) rx(11.5)" },
+    { at = 1.10, upper_arm_l = "rz(-96.6) ry(-10.1) rx(16.6)", forearm_l = "rz(-61.6) ry(-74.4) rx(44.3)", hand_l = "rz(23.9) ry(-28.7) rx(-42.4)" },
+    { at = 1.30, upper_arm_l = "rz(-91.1) ry(5.5) rx(41.7)", forearm_l = "rz(-59.9) ry(-82.5) rx(54.3)", hand_l = "rz(8.8) ry(-35.3) rx(-3.7)" },
+    { at = 1.50, upper_arm_l = "rz(-89.4) ry(5.3) rx(15.3)", forearm_l = "rz(-101.8) ry(-82.1) rx(75.2)", hand_l = "rz(-5.2) ry(-38.1) rx(-20.8)" },
+    { at = 1.70, upper_arm_l = "rz(-87.3) ry(10.5) rx(39.4)", forearm_l = "rz(-71.8) ry(-81.5) rx(65.5)", hand_l = "rz(4.4) ry(-35.8) rx(0.7)" },
+    { at = 2.10, upper_arm_l = "rz(-82.3) ry(7.8) rx(41.2)", forearm_l = "rz(54.4) ry(-66.2) rx(-87.8)", hand_l = "rz(21.5) ry(-31.6) rx(-38.7)" },
+    { at = 2.30, upper_arm_r = "rz(112.9) ry(12) rx(25.4)", forearm_r = "rz(11.2) ry(-19.3) rx(-29.9)", hand_r = "rz(35.3) ry(-4.7) rx(-70.7)" },
+    { at = 2.60, upper_arm_l = "rz(-88.6) ry(-11.8) rx(-11.7)", forearm_l = "rz(-55.9) ry(-17.6) rx(24.9)", hand_l = "rz(-59.6) ry(-66.4) rx(85.2)", upper_arm_r = "rz(97.7) ry(9.4) rx(-8)", forearm_r = "rz(30.9) ry(-48.7) rx(-25.1)", hand_r = "rz(-8.4) ry(-39.5) rx(-4.4)" },
+    { at = 2.80, upper_arm_l = "rz(-89.4) ry(-12.7) rx(-12.4)", forearm_l = "rz(-53.9) ry(-18.6) rx(24.5)", hand_l = "rz(-57) ry(-66.4) rx(81.5)", upper_arm_r = "rz(98.4) ry(9.1) rx(-7.6)", forearm_r = "rz(27.9) ry(-50.6) rx(-23)", hand_r = "rz(-6.8) ry(-38.9) rx(-4.3)" },
+]
+point = { on = "along", at = 0.00 }
+
+# ---- the end of the Soldier's kit ----
 
 # The shield arm's guard, standing.
 [[clip]]
@@ -506,17 +977,17 @@ clip = "punch"
 [[play]]
 state = "blow"
 ability = "sword_2"
-clip = "cut"
+clip = "backcut"
 
 [[play]]
 state = "blow"
 ability = "sword_3"
-clip = "smash"
+clip = "cut"
 
 [[play]]
 state = "blow"
 ability = "overhead"
-clip = "smash"
+clip = "mighty"
 
 # The sparring master's drill, the first blow a newcomer must read and parry: the long
 # rise of the smash over its 0.7 s of wind-up, slower than the clip's own.
@@ -534,7 +1005,7 @@ clip = "smash_two"
 [[play]]
 state = "blow"
 ability = "thrust"
-clip = "stab"
+clip = "lunge"
 
 [[play]]
 state = "blow"
@@ -554,7 +1025,7 @@ clip = "kick"
 [[play]]
 state = "blow"
 ability = "shield_bash"
-clip = "bash"
+clip = "bash_drawn"
 
 # The pommel and a gun build's fists strike with the hand that holds the weapon.
 [[play]]
@@ -565,12 +1036,12 @@ clip = "punch"
 [[play]]
 state = "blow"
 ability = "fists"
-clip = "punch"
+clip = "punch_drawn"
 
 [[play]]
 state = "blow"
 ability = "fists_2"
-clip = "punch"
+clip = "hook"
 
 # ---- the casts: the long raise or the quick bolt, whichever is nearer the spell's time ----
 
@@ -815,6 +1286,29 @@ over = true
 state = "use"
 clip = "drink"
 
+# ---- the Soldier's own rows (2026-12-24) ----
+# The Soldier's abilities' own clips that are not the hold's (SOLDIER-KIT.md 1).
+
+[[play]]
+state = "blow"
+ability = "sword"
+clip = "sword_cut"
+
+[[play]]
+state = "blow"
+ability = "break_armor"
+clip = "round_cut"
+
+[[play]]
+state = "cast"
+ability = "illusion_slash"
+clip = "wave_cut"
+
+# Knocked down: the library's knockback fall, played once and held lying; the getting up waits for an
+# exit clip of the stance (the coder's), until then the fade into the next stance.
+[[play]]
+state = "down"
+clip = "fall"
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]

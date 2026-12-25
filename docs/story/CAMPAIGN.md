@@ -7,6 +7,8 @@ contradicts it is wrong; one that is merely not in it is welcome.
 Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
 instruction (STORY.md 1). Personal names are provisional until the lexicon
 (`research/06-lexicon.md`) has checked them. Nothing here is built but act I.
+Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each change is a
+dated line or a Rejected entry.
 
 ## 1. What a book is
 
@@ -58,13 +60,17 @@ And against them:
 
 Five men set their hands to the king's bargain, each for a price.
 
-| Hand | What his hand did | Where he ran | What he became |
-|---|---|---|---|
-| **The Seal** | Pressed the kingdom's seal on the bargain | Queen's Vale, the Black Mill | A vukodlak, miller by day |
-| **The Ford** | Showed the foreign host where to cross | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
-| **The Pen** | Wrote the bargain in Latin | Mirine, the Prefect's House | Steward to a dead governor |
-| **The Purse** | Counted the gold | The Unsworn Shore, the Brass Caves | A genie's property |
-| **The Witness** | Stood witness, and took the crown in 1089 | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
+| Hand | The man | What his hand did | Where he ran | What he became |
+|---|---|---|---|---|
+| **The Seal** | Stanimir of the Lasničići | Pressed the kingdom's seal on the bargain | Queen's Vale, the Black Mill | A vukodlak, miller by day |
+| **The Ford** | Drživoj of the Polečići | Showed the foreign host where to cross | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
+| **The Pen** | Sudislav of the Kukari | Wrote the bargain in Latin | Mirine, the Prefect's House | Steward to a dead governor |
+| **The Purse** | Pribigoj of the Kačići | Counted the gold | The Unsworn Shore, the Brass Caves | A genie's property |
+| **The Witness** | Vitomisl of the Lapčani | Stood witness, and took the crown in 1089 | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
+
+The men and their kindreds are the content's (2026-12-25: `content/BOSSES.md`). Each leaves
+a proof: the seal, the sceptre, the charter, the banner and the crown's cross. The
+chamberlain gives their names one at a time (`content/GRAPH.md` 14).
 
 ## 3. Act I: the Yard and the Stone (built)
 
@@ -153,6 +159,9 @@ Lady when winter ends; the Green Rider's day, when the wolves' mouths are shut; 
 midsummer, when the vilas dance and may be watched for once; the Thunderer's day in the heat;
 the night the dead are fed; the turn of the year, when masked singers go from door to door
 and not all of them are people.
+
+(2026-12-25: the content keeps the six as a ring, begun with the masked singers, since the
+turn of the year is the game's first night: `content/QUESTS.md` 11.)
 
 ## 8. The books beyond the five ways
 

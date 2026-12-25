@@ -575,6 +575,22 @@ mod tests {
                 "staff_cast",
                 "bolt_r",
                 "quicken",
+                "sword_cut",
+                "backcut",
+                "round_cut",
+                "wave_cut",
+                "mighty",
+                "lunge",
+                "bash_drawn",
+                "shield_jolt",
+                "guard_broken",
+                "punch_drawn",
+                "hook",
+                "hit_heavy",
+                "fall",
+                "get_up",
+                "shot_kick",
+                "reload_musket",
                 "shield_up",
                 "bash",
                 "throw",
@@ -631,9 +647,12 @@ mod tests {
         for (prop, ability, clip) in [
             (Some("greataxe"), "greataxe", "smash_two"),
             (Some("crossbow"), "crossbow", "shoot"),
-            (Some("sword"), "sword", "slash"),
-            (Some("sword"), "sword_2", "cut"),
-            (Some("sword"), "sword_3", "smash"),
+            (Some("sword"), "sword", "sword_cut"),
+            (Some("sword"), "sword_2", "backcut"),
+            (Some("sword"), "sword_3", "cut"),
+            (Some("sword"), "thrust", "lunge"),
+            (Some("sword"), "break_armor", "round_cut"),
+            (Some("sword"), "illusion_slash", "wave_cut"),
             (Some("bow"), "bow", "draw"),
             (Some("staff"), "firebolt", "staff_bolt"),
             (Some("staff"), "flame_burst", "staff_burst"),
@@ -652,11 +671,13 @@ mod tests {
             (Some("musket"), "musket", "shoot"),
             (Some("greataxe"), "kick", "kick"),
             (Some("bow"), "kick", "kick"),
-            (Some("sword"), "shield_bash", "bash"),
-            (Some("sword"), "overhead", "smash"),
+            (Some("sword"), "shield_bash", "bash_drawn"),
+            (Some("sword"), "overhead", "mighty"),
             (Some("sword"), "drill", "smash"),
             (None, "maul", "smash_two"),
-            (None, "fists", "punch"),
+            (None, "fists", "punch_drawn"),
+            (None, "fists_2", "hook"),
+            (None, "pommel", "punch"),
         ] {
             assert_eq!(
                 played(&set, &pack, prop, ability),
@@ -836,7 +857,19 @@ mod tests {
     fn the_clips_keep_every_frame_of_body_on_the_ground() {
         let (set, _, _) = official();
         // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
-        let off_the_floor = ["walk", "jog", "sprint", "air", "death", "hit", "punch"];
+        // (The knockdown's `fall` throws the body up and back before it lands; Break Armor's
+        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus.)
+        let off_the_floor = [
+            "walk",
+            "jog",
+            "sprint",
+            "air",
+            "death",
+            "hit",
+            "punch",
+            "fall",
+            "round_cut",
+        ];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;
             let top = rig::rest_pivots(frame)[bone::HEAD].z;

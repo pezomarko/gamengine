@@ -70,8 +70,8 @@ pub enum SolidError {
     #[error("A solid has {0} corners; it needs 3 to 16.")]
     Corners(usize),
     #[error(
-        "A solid's corner lies {0} quarter units from its origin along an axis; at most \
-         32,768."
+        "A solid's corner or apex lies {0} quarter units from its origin along an axis; at \
+         most 32,768."
     )]
     Far(i64),
     #[error(
@@ -110,9 +110,16 @@ impl Solid {
         if !(3..=MAX_CORNERS).contains(&n) {
             return Err(SolidError::Corners(n));
         }
+        // An apex is held as the corners are: it must stand inside them, and what is checked
+        // below is then within whole numbers that cannot overflow.
+        let apex = match self.roof {
+            Roof::Apex { at, .. } => at,
+            Roof::Flat | Roof::Gable { .. } => [0, 0],
+        };
         if let Some(v) = c
             .iter()
             .flat_map(|p| p.iter())
+            .chain(&apex)
             .map(|&v| i64::from(v))
             .find(|v| v.abs() > i64::from(MAX_OFFSET))
         {
@@ -576,6 +583,20 @@ mod tests {
             (
                 block(&[[0, 0], [MAX_OFFSET + 1, 0], [0, 4]], 0, 8, Roof::Flat),
                 SolidError::Far(i64::from(MAX_OFFSET) + 1),
+            ),
+            // An apex as far as an i32 goes: refused as a corner is, before any arithmetic
+            // on it (review RW1, F2: the subtraction overflowed).
+            (
+                block(
+                    &SQUARE,
+                    0,
+                    8,
+                    Roof::Apex {
+                        at: [0, i32::MIN],
+                        rise: 8,
+                    },
+                ),
+                SolidError::Far(i64::from(i32::MIN)),
             ),
         ];
         for (solid, want) in cases {
