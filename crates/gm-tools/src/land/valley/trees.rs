@@ -718,3 +718,214 @@ pub fn counts(t: &Trees) -> std::collections::BTreeMap<(String, String), usize> 
     }
     by
 }
+
+/// The far canopy shells' paint, a colour of the first build's palette after the valley's:
+/// the mean of the valley's real trees' crown paint (W13 5.1).
+pub const SHELL_PAINT: &str = "bo_shell";
+pub const SHELL_RGB: [u8; 3] = [44, 53, 30];
+
+/// The models whose crowns make a wood's far canopy shell (W13 5: the trees, not the bushes
+/// or the ferns).
+const CROWNS: [&str; 7] = [
+    "oak",
+    "oak_b",
+    "broadleaf",
+    "broadleaf_b",
+    "pine_c",
+    "alder",
+    "orchard_tree",
+];
+
+/// What a wood's shell is, for the counts: its cells of 8 m, the edges of their outline, its
+/// trees' mean height (m).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShellCount {
+    pub wood: String,
+    pub trees: usize,
+    pub cells: usize,
+    pub edges: usize,
+    pub mean_height_m: f64,
+}
+
+/// Shells by the tile they are written into.
+pub type ShellsByTile = std::collections::BTreeMap<[i32; 2], Vec<gm_land::file::Shell>>;
+
+/// Every wood's far canopy shell (W13 5.1, the reference's `canopy13.mjs`): on the land's
+/// lattice at 8 m (every second node), the cells within reach of the wood's trees' crowns (a
+/// cell whose middle lies within a crown's half width + 4 m of its tree); at each corner of
+/// them the top of the highest crown dome over it, z + H (0.7 + 0.3 sqrt(1 - (d/R)^2)) (z the
+/// ground at the tree, H its height, R its crown's half width, at least 2 m), a corner no
+/// crown reaches the mean of its neighbours', every corner a metre over the ground at the
+/// least (a dome's foot is the ground at its tree, and a corner of its crown on a slope may lie
+/// higher); cut into the tiles' blocks of 64 m, by tile.
+pub fn shells(
+    inp: &Inputs,
+    t: &Trees,
+    g: &Ground,
+    h: &Heights,
+    paint: u8,
+) -> Result<(ShellsByTile, Vec<ShellCount>)> {
+    use gm_land::file::{SHELL_CELLS, SHELL_CORNERS, Shell};
+    use std::collections::{BTreeMap, BTreeSet};
+    const CELL: f64 = 8.0;
+    let s = &g.sheet;
+    let gz = |x: f64, y: f64| {
+        let i = ((x - s.x0) / s.step).round() as usize;
+        let j = ((y - s.y0) / s.step).round() as usize;
+        f64::from(h.q[s.idx(i, j)]) / 128.0
+    };
+    let mut by_tile: BTreeMap<[i32; 2], Vec<Shell>> = BTreeMap::new();
+    let mut counts = Vec::new();
+    for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
+        let poly = inp.pts(w)?;
+        let list: Vec<&Tree> = t
+            .trees
+            .iter()
+            .filter(|tr| {
+                tr.rule != "understorey"
+                    && CROWNS.contains(&t.models[tr.model].key.as_str())
+                    && in_poly(&poly, tr.at[0], tr.at[1])
+            })
+            .collect();
+        let mut cells: BTreeSet<(i64, i64)> = BTreeSet::new();
+        let mut verts: BTreeMap<(i64, i64), f64> = BTreeMap::new();
+        let mut heights = 0.0;
+        for tr in &list {
+            let m = &t.models[tr.model];
+            let hh = m.height_m * tr.scale;
+            heights += hh;
+            let r = (m.crown_m / 2.0 * tr.scale).max(2.0);
+            let z0 = gz(tr.at[0], tr.at[1]);
+            let (x, y) = (tr.at[0], tr.at[1]);
+            for i in ((x - r) / CELL).floor() as i64..=((x + r) / CELL).floor() as i64 {
+                for j in ((y - r) / CELL).floor() as i64..=((y + r) / CELL).floor() as i64 {
+                    let (cx, cy) = (i as f64 * CELL + CELL / 2.0, j as f64 * CELL + CELL / 2.0);
+                    if dist([cx, cy], [x, y]) <= r + CELL / 2.0 {
+                        cells.insert((i, j));
+                    }
+                }
+            }
+            for i in ((x - r) / CELL).ceil() as i64..=((x + r) / CELL).floor() as i64 {
+                for j in ((y - r) / CELL).ceil() as i64..=((y + r) / CELL).floor() as i64 {
+                    let dd = dist([i as f64 * CELL, j as f64 * CELL], [x, y]);
+                    if dd > r {
+                        continue;
+                    }
+                    let z = z0 + hh * (0.7 + 0.3 * (1.0 - (dd / r).powi(2)).sqrt());
+                    let e = verts.entry((i, j)).or_insert(f64::NEG_INFINITY);
+                    *e = e.max(z);
+                }
+            }
+        }
+        // Every corner of a covered cell its top: a corner no crown reaches takes the mean
+        // of its neighbours' that have one, pass by pass.
+        let corners: BTreeSet<(i64, i64)> = cells
+            .iter()
+            .flat_map(|&(i, j)| [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)])
+            .collect();
+        let over = |(i, j): (i64, i64), z: f64| z.max(gz(i as f64 * CELL, j as f64 * CELL) + 1.0);
+        let mut top: BTreeMap<(i64, i64), f64> = corners
+            .iter()
+            .filter_map(|c| verts.get(c).map(|z| (*c, over(*c, *z))))
+            .collect();
+        for _ in 0..64 {
+            let missing: Vec<(i64, i64)> = corners
+                .iter()
+                .filter(|c| !top.contains_key(c))
+                .copied()
+                .collect();
+            if missing.is_empty() {
+                break;
+            }
+            let mut found = Vec::new();
+            for (i, j) in missing {
+                let near: Vec<f64> = [
+                    (-1, -1),
+                    (0, -1),
+                    (1, -1),
+                    (-1, 0),
+                    (1, 0),
+                    (-1, 1),
+                    (0, 1),
+                    (1, 1),
+                ]
+                .iter()
+                .filter_map(|(a, b)| top.get(&(i + a, j + b)).copied())
+                .collect();
+                if !near.is_empty() {
+                    // Never under the ground there (a corner between crowns on a slope):
+                    // a metre over it at the least.
+                    let mean = near.iter().sum::<f64>() / near.len() as f64;
+                    found.push(((i, j), over((i, j), mean)));
+                }
+            }
+            if found.is_empty() {
+                break;
+            }
+            top.extend(found);
+        }
+        // A corner of a lone cell that no crown and no neighbour reaches: the wood's mean
+        // height over the ground there.
+        let mean_h = heights / list.len().max(1) as f64;
+        for &c in &corners {
+            top.entry(c)
+                .or_insert_with(|| gz(c.0 as f64 * CELL, c.1 as f64 * CELL) + mean_h);
+        }
+        let edges = cells
+            .iter()
+            .map(|&(i, j)| {
+                [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .filter(|(a, b)| !cells.contains(&(i + a, j + b)))
+                    .count()
+            })
+            .sum();
+        // By block: 8 cells of 8 m a side, 4 blocks a tile of 256 m.
+        let per_block = SHELL_CELLS as i64;
+        let blocks_a_tile = (s.tile / (CELL * per_block as f64)).round() as i64;
+        let mut by_block: BTreeMap<(i64, i64), Vec<(i64, i64)>> = BTreeMap::new();
+        for &(i, j) in &cells {
+            by_block
+                .entry((i.div_euclid(per_block), j.div_euclid(per_block)))
+                .or_default()
+                .push((i, j));
+        }
+        for ((bi, bj), list) in by_block {
+            let mut mask = 0u64;
+            for (i, j) in &list {
+                let (a, b) = (i.rem_euclid(per_block), j.rem_euclid(per_block));
+                mask |= 1 << (b * per_block + a);
+            }
+            let mut tops = vec![0i32; SHELL_CORNERS];
+            for b in 0..=per_block {
+                for a in 0..=per_block {
+                    let c = (bi * per_block + a, bj * per_block + b);
+                    if let Some(z) = top.get(&c) {
+                        tops[(b * (per_block + 1) + a) as usize] = (z * 128.0).round() as i32;
+                    }
+                }
+            }
+            let tile = [
+                bi.div_euclid(blocks_a_tile) as i32,
+                bj.div_euclid(blocks_a_tile) as i32,
+            ];
+            by_tile.entry(tile).or_default().push(Shell {
+                block: [
+                    bi.rem_euclid(blocks_a_tile) as u8,
+                    bj.rem_euclid(blocks_a_tile) as u8,
+                ],
+                paint,
+                cells: mask,
+                top: tops,
+            });
+        }
+        counts.push(ShellCount {
+            wood: w.to_string(),
+            trees: list.len(),
+            cells: cells.len(),
+            edges,
+            mean_height_m: heights / list.len().max(1) as f64,
+        });
+    }
+    Ok((by_tile, counts))
+}

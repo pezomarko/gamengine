@@ -324,6 +324,12 @@ fn assemble(
                 inputs.palette.push(c.clone());
             }
         }
+        // The woods' far canopy shells' one colour (W13 5.1: the mean of the valley's real
+        // trees' crown paint).
+        inputs.palette.push(inputs::Colour {
+            key: valley::trees::SHELL_PAINT.to_string(),
+            rgb: valley::trees::SHELL_RGB,
+        });
     }
     let mut ground = Ground::build(&inputs).context("the ground")?;
     let vground = match &valley {
@@ -444,6 +450,26 @@ fn assemble(
         b.out
             .models
             .extend(trees.models.iter().map(|m| m.key.clone()));
+        let paint = b.paints.of(valley::trees::SHELL_PAINT)?;
+        let (by_tile, counts) = valley::trees::shells(&inputs, &trees, &ground, &heights, paint)?;
+        for (tile, data) in &mut tiles {
+            if let Some(list) = by_tile.get(&tile.at()) {
+                data.shells = list.clone();
+            }
+        }
+        let blocks: usize = by_tile.values().map(Vec::len).sum();
+        b.out.notes.push(format!(
+            "the woods' far canopy shells: {blocks} blocks of 64 m in {} tiles; {}",
+            by_tile.len(),
+            counts
+                .iter()
+                .map(|c| format!(
+                    "{} {} trees, {} cells, {} edges, {:.1} m",
+                    c.wood, c.trees, c.cells, c.edges, c.mean_height_m
+                ))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ));
         let (inst, trunks) = valley::trees::place(&trees, &b.surf, base)?;
         let n = (inst.len(), trunks.len());
         b.out.instances.extend(inst);

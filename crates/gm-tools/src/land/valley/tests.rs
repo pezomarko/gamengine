@@ -1052,3 +1052,81 @@ fn the_first_build_s_bytes_by_zone() {
     // (the pair's rule, WORLD.md 15) finds 134.
     assert_eq!(by[2].0, 134);
 }
+
+#[test]
+fn every_wood_has_its_far_canopy_shell() {
+    // W13 5.2's shells, from the woods' placed trees (not the understorey, not the bushes):
+    // the cells of 8 m within reach of their crowns, the outline's edges, the trees' mean
+    // height, against the designer's table; every shell's block in its tile's file, of the
+    // shells' paint, its every covered cell's corners topped over the ground.
+    let b = first();
+    let want = [
+        ("wood.04", 1950, 3465, 1196, 13.5),
+        ("wood.05", 2138, 4004, 1168, 14.0),
+        ("wood.06", 2150, 4042, 1188, 13.9),
+        ("wood.07", 2902, 5200, 1818, 13.5),
+        ("wood.08", 2040, 3673, 986, 13.7),
+    ];
+    let (mut blocks, mut corners, mut under) = (0, 0, 0);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let paint = b
+        .source
+        .palette
+        .iter()
+        .position(|p| p.key == super::trees::SHELL_PAINT)
+        .unwrap() as u8;
+    for (tile, data) in &b.source.tiles {
+        let [cx, cy] = tile.corner();
+        for sh in &data.shells {
+            blocks += 1;
+            assert_eq!(sh.paint, paint);
+            for k in 0..64 {
+                if sh.cells & (1 << k) == 0 {
+                    continue;
+                }
+                let (a, c) = (k % 8, k / 8);
+                for (da, dc) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let v = sh.top[(c + dc) * 9 + a + da];
+                    corners += 1;
+                    let x = (cx + i64::from(sh.block[0]) * 2048 + (a + da) as i64 * 256) as f64;
+                    let y = (cy + i64::from(sh.block[1]) * 2048 + (c + dc) as i64 * 256) as f64;
+                    if f64::from(v) <= surf.quarters(x / 32.0, y / 32.0) {
+                        under += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("{blocks} blocks, {corners} corners of covered cells, {under} not over the ground");
+    assert_eq!(under, 0);
+    // The counts, as the build says them (the notes).
+    let note = b
+        .things
+        .notes
+        .iter()
+        .find(|n| n.starts_with("the woods' far canopy shells"))
+        .unwrap();
+    println!("{note}");
+    for (w, trees, cells, edges, mean) in want {
+        let part = note
+            .split("; ")
+            .find(|p| p.starts_with(w) || p.contains(&format!(" {w} ")))
+            .unwrap();
+        let n: Vec<f64> = part
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .filter_map(|t| t.parse().ok())
+            .collect();
+        let (gt, gc, ge, gm) = (
+            n[n.len() - 4],
+            n[n.len() - 3],
+            n[n.len() - 2],
+            n[n.len() - 1],
+        );
+        // Within 0.2% of the designer's counts (two trees of the 21,433 differ, 1.2 m of
+        // rounding in the reference's stored places), the mean height to the decimetre.
+        assert!((gt - f64::from(trees)).abs() <= 2.0, "{w}: {gt} trees");
+        assert!((gc - f64::from(cells)).abs() <= 10.0, "{w}: {gc} cells");
+        assert!((ge - f64::from(edges)).abs() <= 10.0, "{w}: {ge} edges");
+        assert!((gm - mean).abs() < 0.051, "{w}: {gm} m");
+    }
+}

@@ -1658,6 +1658,18 @@ Measured (`cargo test -p gm-land --test disk`): a solid across four tiles' corne
 four files and one solid in the world; instances on a tile's east edge go to the tile east
 of it; a solid off every tile, an instance off every tile and paints for one solid of two are
 refused with a sentence; a land without them is written to the same bytes as before.
+
+**The far canopy shells (2026-12-25, package WV1; 16).** A wood's far shell is a tile's
+section `shel` of its own (not needed: the drawing; an older reader passes over it, as it does
+every section in small letters): for each block of 64 m of the tile that the shell covers,
+the blocks the drawing's trees go by, the block's column and row in the tile, its paint, which
+of its 8 by 8 cells of 8 m it covers (a bit a cell) and its top at the 9 by 9 corners of those
+cells in quarter units in the land's frame, 335 bytes a block; along the covered cells'
+outline the drawing makes a skirt down to the ground less 1 m. A block's shell is meant to be
+drawn exactly when the block's trees are not. A tile without shells is written to the bytes it
+always was (`land build pair --check` holds), and a shell of a block outside its tile or of
+other than 81 corners is refused with a sentence (`FileError::Shell`; a section cut short,
+`ShellsCut`).
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
@@ -2173,6 +2185,23 @@ units, a bush 1.2 m off a trunk the reference measures from its trees' rounded p
 designer's eye-height test leaves 6 to 11% of the level lines of sight clear at 60 m in each
 wood (W13: 6 to 11%): the woods close.
 
+**The far canopy shells** (W13 5, the architect's answer 7 of 2026-12-25: a height grid on
+the land's 8 m lattice; 14 has the section): every wood of the valley's from its placed trees
+(not the understorey, not the bushes), the cells of 8 m within reach of their crowns, at each
+corner of them the top of the highest crown dome over it, a corner no crown reaches the mean of
+its neighbours', every corner a metre over the ground at the least (a dome's foot is the ground
+at its tree, and the corner of a crown on a slope can lie higher: 25 corners of the 81,536 did
+before this floor), in the paint `bo_shell` (44 53 30, the first build's palette's last colour
+before `unseen`). Measured: 463 blocks in 55 tiles, 65,173 bytes packed; by wood, against W13
+5.2's table: wood.04 1,950 trees, 3,465 cells, 1,196 outline edges, 13.5 m (its table's); wood.05
+2,138, 4,004, 1,168, 14.0 m (its table's); wood.06 2,151, 4,043, 1,186, 13.9 m (2,150, 4,042,
+1,188); wood.07 2,902, 5,201, 1,814, 13.5 m (2,902, 5,200, 1,818); wood.08 2,040, 3,671, 990,
+13.7 m (2,040, 3,673, 986): the differences are two trees and the reference's places rounded to
+the centimetre. The pair's three woods' shells (W13 5.2: their placeholder pines, 44 68 48) are not
+written yet: in the first build they would be new sections of the pair's tiles, and they
+wait for the package of the pair's corrected tables. The
+client does not draw the shells yet: its drawing's package.
+
 **Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
 a zone the first build does not have, waits for the package that builds Lake Country. A rest
 place's spawn whose body meets a solid as the land is built (six by the campfires' benches)
@@ -2203,8 +2232,8 @@ files: 1,927 m in 192.8 s at 64 and at 20 ticks a second, its slowest half secon
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
 
-**Measured** (release, load 32, 2026-12-25 03:00): the build 4.1 s; 1,491 files, 7,192,258
-bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
+**Measured** (release, load 32, 2026-12-25 03:00; the shells came after, 65,173 bytes more,
+the pin 0xe1ca12ab8a48134e): the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
 tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
 bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
