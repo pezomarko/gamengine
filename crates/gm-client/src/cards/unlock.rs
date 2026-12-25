@@ -152,7 +152,7 @@ impl Facts {
         );
         if let Some(cap) = cap {
             let cy = (r.y + (side - 16.0 * s) * 0.5).round();
-            ui.keycap(r.x + r.w - cap_w, cy, cap);
+            ui.keycap_told(r.x + r.w - cap_w, cy, cap);
         }
         high
     }

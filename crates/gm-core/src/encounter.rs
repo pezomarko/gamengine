@@ -136,6 +136,17 @@ impl Entry {
         self.damage() + self.healing + self.held + self.support
     }
 
+    /// The same as its four kinds, which add up to it.
+    pub fn did(&self) -> Did {
+        let points = |v: u64| v.min(u32::MAX as u64) as u32;
+        Did {
+            damage: points(self.damage()),
+            guarded: points(self.held),
+            healed: points(self.healing),
+            helped: points(self.support),
+        }
+    }
+
     /// Whether the body was in the fight itself, and is not on the ledger by its
     /// companions alone: it acted, or a creature aimed at it.
     pub fn there(&self) -> bool {
@@ -155,16 +166,37 @@ impl Entry {
     }
 }
 
-/// One who fought beside a trial's candidate (`Ledger::helpers`).
+/// What a body did in a fight, in points of health (`Entry::work` is their sum).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Did {
+    pub damage: u32,
+    /// The blows aimed at it while it held the fight.
+    pub guarded: u32,
+    pub healed: u32,
+    pub helped: u32,
+}
+
+impl Did {
+    pub fn work(&self) -> u32 {
+        let Did {
+            damage,
+            guarded,
+            healed,
+            helped,
+        } = *self;
+        [guarded, healed, helped]
+            .into_iter()
+            .fold(damage, u32::saturating_add)
+    }
+}
+
+/// One of a trial's candidate's side, itself among them (`Ledger::side`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Helper {
+pub struct OfSide {
     pub id: EntityId,
     /// A player; else a companion.
     pub human: bool,
-    /// Per mille of the damage its party dealt to the encounter, and of the party's
-    /// credited healing.
-    pub damage: u32,
-    pub healing: u32,
+    pub did: Did,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -460,30 +492,24 @@ impl Ledger {
             .collect()
     }
 
-    /// Who fought beside `candidate` (START.md 5: a result names them): the other bodies
-    /// of its party on the ledger, each with its share of the damage the party dealt to
-    /// the encounter and of the party's credited healing, per mille (with the candidate's
-    /// `Standing::own` they are the whole); by damage, the most first.
-    pub fn helpers(&self, candidate: EntityId) -> Vec<Helper> {
+    /// The side of `candidate` in the fight (START.md 5: a result names it): itself first, then
+    /// the other bodies of its party on the ledger by what they did, the most first; each with
+    /// its work in points of health. Empty for one who is not on the ledger.
+    pub fn side(&self, candidate: EntityId) -> Vec<OfSide> {
         let Some(me) = self.entries.get(&candidate) else {
             return Vec::new();
         };
-        let pm = |num: u64, den: u64| -> u32 { (num * 1000).checked_div(den).unwrap_or(0) as u32 };
-        let party = || self.entries.values().filter(|e| e.party == me.party);
-        let damage: u64 = party().map(|e| e.damage()).sum();
-        let healing: u64 = party().map(|e| e.healing).sum();
-        let mut out: Vec<Helper> = self
+        let mut out: Vec<OfSide> = self
             .entries
             .iter()
-            .filter(|(id, e)| **id != candidate && e.party == me.party)
-            .map(|(id, e)| Helper {
+            .filter(|(_, e)| e.party == me.party)
+            .map(|(id, e)| OfSide {
                 id: *id,
                 human: e.human,
-                damage: pm(e.damage(), damage),
-                healing: pm(e.healing, healing),
+                did: e.did(),
             })
             .collect();
-        out.sort_by(|a, b| b.damage.cmp(&a.damage).then(a.id.cmp(&b.id)));
+        out.sort_by_key(|of| (of.id != candidate, std::cmp::Reverse(of.did.work()), of.id));
         out
     }
 
@@ -720,18 +746,20 @@ mod tests {
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
         assert_eq!((r.damage, r.own), (90, 90));
-        // Who fought beside it: its companion, by its share of the party's damage; the
-        // rival is another party.
-        assert_eq!(
-            l.helpers(1),
-            vec![Helper {
-                id: 2,
-                human: false,
-                damage: 989,
-                healing: 0
-            }]
-        );
-        assert!(l.helpers(9).is_empty() && l.helpers(77).is_empty());
+        // Its side: itself first, whatever it did, then its companion; the rival is another
+        // party, and has nobody beside it.
+        let did = |damage| Did {
+            damage,
+            ..Did::default()
+        };
+        let of = |id, human, damage| OfSide {
+            id,
+            human,
+            did: did(damage),
+        };
+        assert_eq!(l.side(1), vec![of(1, true, 10), of(2, false, 900)]);
+        assert_eq!(l.side(9), vec![of(9, true, 90)]);
+        assert!(l.side(77).is_empty());
         // A blow from nobody on the ledger (the world, a party gone out) is nobody's.
         l.felled(BOSS, 77);
         assert_eq!(l.last_blow(), None);
