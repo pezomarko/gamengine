@@ -586,7 +586,10 @@ in `scripts/build-web.sh`:
   page names and the absence of any other sentence.
 - **Its ids** are the native login's (CLIENT.md 4.1): `login.tab.log_in`,
   `login.tab.new_account`, `login.account`, `login.password`, `login.password_again`,
-  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server.
+  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server
+  (2026-12-25: hidden wherever the page can play the game; the walk's menu leads back to the
+  form, `gmStatus("title")`, and the walk, before the title scene's gate as natively, says what
+  it is: CLIENT.md 2).
   `scripts/web-run.mjs --login` fills the form by them.
 
 **What went wrong is said in the table's words**, on a paper card, and is of two kinds
@@ -605,7 +608,7 @@ name, a short password, two passwords that differ): the browser's own bubbles ar
 worded it.
 
 **The fullscreen control keeps off the game's corner hint** (2026-12-24: it stood on it,
-bottom right). With a mouse it is a button beside "Walk around offline", in the corner of
+bottom right). With a mouse it is a button in the corner of
 the title, and goes with the form: in the game the Esc menu has Fullscreen (3.7), and every
 edge of the frame is the HUD's. Under a finger it is the strip beside the picture until
 fullscreen is on (3.7). A refusal of the browser's ("This browser refused fullscreen.")
