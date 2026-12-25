@@ -433,7 +433,7 @@ fn the_dot_in_the_middle_is_not_the_classic_style_s() {
 
 /// MODES.md 5.3 (PLAY-B, B-42): a cast that waits for its click says over the bar what to
 /// click, at every size, and hangs its picture at the pointer, which a dark room hides; under
-/// a finger there is the line alone. The lesson's lane makes room for it.
+/// a finger there is the line alone. The lesson's lane is where it was.
 #[test]
 fn a_cast_that_waits_says_what_to_click() {
     for size in SIZES {
@@ -452,7 +452,7 @@ fn a_cast_that_waits_says_what_to_click() {
             let line = state.find_id("hud.cast").expect("the line");
             assert_eq!(line.text, "Mend: click whom to heal");
             assert!(line.rect.y + line.rect.h <= layout.cells[0].y);
-            assert!(layout.teaching.1 <= line.rect.y);
+            assert_eq!(layout.teaching, before.teaching, "the lesson stays");
             assert_eq!(layout.feet(), before.feet(), "the camera stays");
             let near = |r: &Rect| (r.x - pointer.0).abs() < 60.0 && (r.y - pointer.1).abs() < 60.0;
             let plates = |c: &Recorder| c.rects.iter().filter(|(r, _)| near(r)).count();

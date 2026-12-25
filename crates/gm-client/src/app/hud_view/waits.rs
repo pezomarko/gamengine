@@ -65,13 +65,13 @@ fn asks(ab: &Ability, finger: bool) -> W {
 pub(super) fn hud_waits<C: HudCanvas>(ui: &mut Ui<'_, C>, f: &WaitFacts, layout: &mut HudPlaces) {
     let s = ui.scale;
     let style = Style::Text;
-    let h = 24.0 * s;
+    // In the statuses' row, before them: the lesson over it stays where it is.
+    let h = 22.0 * s;
     let (x, y) = layout.statuses;
-    let up = h - 22.0 * s;
     let words = ui.measure(style, &f.line);
-    let plate = Rect::new(x.round(), (y - up).round(), words + h + 8.0 * s, h);
+    let plate = Rect::new(x.round(), y.round(), words + h + 8.0 * s, h);
     ui.plate(plate);
-    let side = 18.0 * s;
+    let side = 16.0 * s;
     let icon = |ui: &mut Ui<'_, C>, x: f32, y: f32| {
         let at = Rect::new(x.round(), y.round(), side, side);
         ui.icon(at, f.icon.as_deref(), f.kind, ui::IconState::Ready);
@@ -80,8 +80,7 @@ pub(super) fn hud_waits<C: HudCanvas>(ui: &mut Ui<'_, C>, f: &WaitFacts, layout:
     let at = plate.x + h + 2.0 * s;
     text_mid(ui, style, Ink::Gold, at, (plate.y, plate.h), &f.line);
     saw(ui, Id::lit("hud.cast"), &f.line, plate);
-    layout.statuses.1 -= h + 3.0 * s;
-    layout.teaching.1 -= h + 3.0 * s;
+    layout.statuses.0 += plate.w + 6.0 * s;
     let (fw, fh) = ui.size();
     let Some((px, py)) = f.pointer else { return };
     let r = h.round();

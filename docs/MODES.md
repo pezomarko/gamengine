@@ -665,7 +665,7 @@ Built as section 5 says, with these readings:
   mode (replay format 2).
 - **The camera** orbits the body's centre (`camera.rs`, 14: 240 u back and 90 up, the
   wheel from 120 to 400, pitched between 5° and 80° down, 20° at an entry since
-  2026-12-24 and 30° since the day after: 14.5), the pointer is free, the
+  2026-12-24, by itself steeper before a wall: 14.5), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
   turn holds it, and **between actions it stands as it was left**: facing the way it last
@@ -1331,14 +1331,15 @@ are as 14.1 to 14.4 have them.
   lessons, which is over the bar: `HudPlaces::feet`, from the HUD as it is laid out, so at every
   size and under a finger. The eye is where the distance (120 to 400, as before) and that line
   put it; until then it was 90 u over the body in every frame, and the feet at 82% of it.
-- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 72
-  degrees, until the whole distance is free; where no height has that (a low ceiling), it goes
-  where the most of the distance is, and what is still missing is the boom's to give (14.1). It
+- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 42
+  degrees, where the way ahead is still in the frame, until the whole distance is free; then it
+  comes nearer, to half of its distance and no nearer than 110 u, where the body is still small;
+  then it rises again, up to 72. Where none of these has room (a low ceiling), it goes where the
+  most of the boom is, and what is still missing is the boom's to give (14.1). It
   is up in time for a wall that the turn or the walk brings (0.45 s ahead), and sinks again
   slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
   pitch the player gave is kept, and is what it sinks to. The yaw is the player's alone: no walk
   turns it (what looked so, in the dungeon, was the eye jumping before the walls).
-- **It starts 30 degrees down** (20 until then).
 - **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
   style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
   comes from the FPS style; a drag of the player's ends the first. The target and every order of
@@ -1351,13 +1352,18 @@ eight fixed directions (240 u off, a caster):
 
 | | until now | now |
 |---|---|---|
-| the whole body in the frame | 80% (11,000) | 99.7% (13,713) |
-| and over the lesson's lane and the bar | 0 | 99.1% (13,632) |
+| the whole body in the frame | 80% (11,000) | 99.7% (13,706) |
+| and over the lesson's lane and the bar | 0 | 99.4% (13,673) |
 | the walk: the whole body in the frame | 93.6% | 100% |
-| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 6.2% |
-| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 110 / 74 u |
+| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 7.3% |
+| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 59 / 111 u |
 
-**Rejected.** The body in the middle of what the HUD leaves free: in a wide frame that is over the
+The steps that are left are what 14.2 holds "whatever the pace": a door's jamb or a lintel that
+comes between the eye and the head from one frame to the next.
+
+**Rejected.** To rise only, up to 72 degrees, with the whole distance kept (built and looked at):
+before the Yard's wall a new character saw the ground around her from above, and neither the gate
+nor the sky. The body in the middle of what the HUD leaves free: in a wide frame that is over the
 middle, and half of the picture is the ground behind it. A line that follows the lesson, up and
 down with it: the picture would move whenever a sentence comes.
 

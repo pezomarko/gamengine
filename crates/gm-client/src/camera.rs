@@ -55,10 +55,14 @@ const BACK_SECS: f32 = 0.25;
 const RATE_SECS: f32 = 0.05;
 /// Moved further than this between two frames, the body was put there: the eye goes along.
 const PUT: f32 = 96.0;
-/// How steep the orbit gets by itself before a wall, degrees: the way ahead still shows for
-/// some twelve metres. It tries every so many degrees.
+/// How steep the orbit gets by itself before a wall, degrees: at first, with the way ahead in
+/// the frame for some thirty metres; and at the most, for some twelve. Between the two it
+/// comes nearer, to half of its distance and no nearer than this. (`answer`: a way of three
+/// parts, each tried in so many steps.)
+const STEEP: f32 = 42.0;
 const STEEPEST: f32 = 72.0;
-const STEEPER: f32 = 6.0;
+const CLOSE: f32 = 110.0;
+const STEPS: u32 = 5;
 const NEAREST: f32 = 60.0;
 /// The whole distance, but for what the sweeps are rough by.
 const FREE: f32 = 0.99;
@@ -317,43 +321,61 @@ fn free_share(world: &dyn CollisionWorld, seat: &Seat) -> f32 {
 }
 
 /// What the orbit does about the walls round a seat: how many degrees steeper it looks, and
-/// the share of its distance that it keeps. It rises as far as has the whole distance free;
-/// where no height has, it is where the most of it is. (Nearer than `NEAREST` it does not
-/// plan to be: what is missing then is the boom's to give.)
+/// the share of its distance that it keeps. It goes a way of three parts until its whole boom
+/// is free: up to `STEEP`, where the way ahead is still in the frame; nearer, to where the
+/// body is still small; and up again to `STEEPEST`. Where no part of the way has room it is
+/// where the most of the boom is. (Nearer than `NEAREST` it does not plan to be: what is
+/// missing then is the boom's to give.)
 fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
     let least = (NEAREST / o.dist).min(1.0);
-    let up = |rise: f32| {
-        let pitch = seat.pitch + rise;
-        free_share(world, &Seat { pitch, ..*seat })
+    let free = |(rise, near): (f32, f32)| {
+        let (pitch, dist) = (seat.pitch + rise, o.dist * near);
+        let follow = Follow::Orbit(Orbit { dist, ..o });
+        let seat = Seat {
+            pitch,
+            follow,
+            ..*seat
+        };
+        free_share(world, &seat)
     };
-    let level = up(0.0);
-    let room = (STEEPEST - seat.pitch).max(0.0);
-    if level >= FREE || room == 0.0 {
-        return (0.0, level.max(least));
+    let level = free((0.0, 1.0));
+    if level >= FREE {
+        return (0.0, 1.0);
     }
-    let steps = (room / STEEPER).ceil();
-    let (mut below, mut best) = (0.0, (0.0, level));
-    for k in 1..=steps as u32 {
-        let rise = room * k as f32 / steps;
-        let share = up(rise);
+    let (steep, top) = (
+        (STEEP - seat.pitch).max(0.0),
+        (STEEPEST - seat.pitch).max(0.0),
+    );
+    let close = (CLOSE / o.dist).max(0.5).min(1.0);
+    let way = |t: f32| match t {
+        ..1.0 => (steep * t, 1.0),
+        1.0..2.0 => (steep, 1.0 + (close - 1.0) * (t - 1.0)),
+        _ => (steep + (top - steep) * (t - 2.0), close),
+    };
+    let mut best = ((0.0, 1.0), level);
+    let mut below = 0.0;
+    for k in 1..=3 * STEPS {
+        let t = k as f32 / STEPS as f32;
+        let share = free(way(t));
         if share >= FREE {
-            let (mut low, mut high) = (below, rise);
-            for _ in 0..4 {
+            let (mut low, mut high) = (below, t);
+            for _ in 0..3 {
                 let mid = (low + high) * 0.5;
-                if up(mid) >= FREE {
+                if free(way(mid)) >= FREE {
                     high = mid;
                 } else {
                     low = mid;
                 }
             }
-            return (high, 1.0);
+            return way(high);
         }
-        if share > best.1 {
-            best = (rise, share);
+        if share * way(t).1 > best.1 * best.0.1 {
+            best = (way(t), share);
         }
-        below = rise;
+        below = t;
     }
-    (best.0, best.1.max(least))
+    let ((rise, near), share) = best;
+    (rise, (near * share).max(least))
 }
 
 fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {

@@ -77,11 +77,11 @@ pub fn frame_of(index: u8) -> ArchetypeFrame {
 pub const DIST_DEFAULT: f32 = 240.0;
 pub const DIST_MIN: f32 = 120.0;
 pub const DIST_MAX: f32 = 400.0;
-/// How far down the orbit may look, degrees, and where it starts: from above, so that the
-/// way ahead shows over the body (START.md 8.3; 20 until 2026-12-25).
+/// How far down the orbit may look, degrees, and where it starts: at 20 the way ahead shows
+/// over the body, which hides it when the camera is level (START.md 8.3).
 pub const PITCH_MIN: f32 = 5.0;
 pub const PITCH_MAX: f32 = 80.0;
-pub const PITCH_START: f32 = 30.0;
+pub const PITCH_START: f32 = 20.0;
 /// The line of the frame the body's feet stand on, from its middle (0) to its lower edge
 /// (1), where no HUD was drawn yet (`hud_view::HudPlaces::feet`).
 pub const FEET: f32 = 0.40;

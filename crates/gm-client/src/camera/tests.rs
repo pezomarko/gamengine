@@ -357,13 +357,13 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
             .windows(2)
             .map(|w| (w[1] - w[0]).abs())
             .fold(0.0f32, f32::max);
-        assert!(step < whole / 9.0, "{follow:?}: {step:.1} u in a frame");
-        // (The orbit rises there, and keeps its distance.)
+        assert!(step < whole / 8.0, "{follow:?}: {step:.1} u in a frame");
+        // (The orbit rises there, and keeps half of its distance.)
         let shoulder = follow == Follow::Shoulder;
-        let at_wall = if shoulder { 0.0..35.0 } else { 200.0..260.0 };
+        let at_wall = if shoulder { 0.0..35.0 } else { 100.0..260.0 };
         assert!(at_wall.contains(&long[80]), "{follow:?}: {:.1}", long[80]);
         // (Still sinking, the orbit is a little nearer to the head than when it is down.)
-        let all = whole * if shoulder { 0.98 } else { 0.92 };
+        let all = whole * if shoulder { 0.98 } else { 0.8 };
         assert!(long[239] > all, "{follow:?}: out again {:.1}", long[239]);
         // It never comes in again on its way out.
         let out = long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01);
@@ -389,7 +389,8 @@ fn whole(k: &Seat, shot: Shot, low: f32) -> Result<(), String> {
 }
 
 /// The RPG style with its back to a wall (PLAY-A, A-25: the eye sat on her neck): it looks
-/// from higher up and keeps its distance, and the whole of the body is in the frame.
+/// from higher up, comes no nearer than to where the body is small, and the whole of the body
+/// is in the frame.
 #[test]
 fn before_a_wall_the_orbit_rises_and_shows_the_whole_body() {
     for s in rooms() {
@@ -411,17 +412,21 @@ fn before_a_wall_the_orbit_rises_and_shows_the_whole_body() {
                     if let Err(why) = whole(&k, shot, crate::rpg::FEET + room) {
                         panic!("{what}: {why}");
                     }
-                    assert!(far > dist * keeps, "{what}: {far:.0} off, {shot:?}");
+                    let least = (dist * 0.5).max(CLOSE).min(dist);
+                    assert!(far > least * keeps, "{what}: {far:.0} off, {shot:?}");
                 }
             }
         }
     }
-    // The way ahead still shows for twelve metres at the steepest.
-    let k = seat(ArchetypeFrame::Striker, false, 0.0, 30.0, orbit(240.0));
+    // Where a new character arrives, two or three metres before the Yard's wall, the way
+    // ahead shows for fifteen.
+    let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 20.0, orbit(240.0));
+    k.centre.x += 64.0;
+    k.head.x += 64.0;
     let shot = Rig::still(&rooms()[1].world, &k);
-    assert!(shot.pitch > 50.0, "{shot:?}");
-    let (_, y) = in_frame(&k, shot, Vec3::new(384.0, 0.0, 0.0));
-    assert!(y > -1.0, "{y}");
+    assert!((20.0..=STEEP).contains(&shot.pitch), "{shot:?}");
+    let (_, y) = in_frame(&k, shot, k.centre + Vec3::new(480.0, 0.0, 0.0));
+    assert!(y > -0.95, "{y}, {shot:?}");
 }
 
 /// The same at the places of the built maps, with their ceilings: how many views have the
@@ -458,7 +463,7 @@ fn the_orbit_sinks_again_in_the_open() {
     let mut rig = Rig::default();
     let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 30.0, orbit(240.0));
     let mut last = rig.frame(world, &k, DT).pitch;
-    assert!(last > 50.0);
+    assert!(last > STEEP);
     for i in 0..300 {
         k.centre.x += 320.0 * DT;
         k.head.x += 320.0 * DT;
