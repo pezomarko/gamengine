@@ -13,8 +13,9 @@ use std::time::{Duration, Instant};
 use glam::Vec3;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_ai::view::ZoneView;
-use gm_ai::{BodyKind, Doing, Mate, Raider, Request, objectives};
+use gm_ai::{BodyKind, Doing, Mate, Raider, Request, encounter_base, objectives};
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
+use gm_core::fixture::{FixtureIs, FixtureWorld, Fixtures, Motion, chest};
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
@@ -40,6 +41,8 @@ pub struct Outcome {
     pub humans: Vec<EntityId>,
     /// Parties on the ledger of the last encounter while it was engaged, at most.
     pub parties: usize,
+    /// The fixtures opened, in order, by their keys, with the second each was pressed at.
+    pub opened: Vec<(String, f32)>,
     /// Encounters cleared, in order, with the seconds each took.
     pub cleared: Vec<(String, u32)>,
     pub resets: u32,
@@ -93,6 +96,8 @@ impl Outcome {
 
 pub struct Setup<'a> {
     pub world: &'a dyn CollisionWorld,
+    /// The map's doors and chests (START.md 5, "Doors"); none: a map without them.
+    pub fixtures: &'a [gm_bsp::FixturePost],
     /// The map's name: trials name the map they belong to.
     pub map: &'a str,
     pub spawn: Vec3,
@@ -273,6 +278,28 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             &[Some("kit".to_string())],
         );
     }
+    // The map's doors and chests, as the zone keeps them (gm-server `zone/fixtures.rs`): a
+    // chest is ready when its room is cleared (at once where nobody guards it), `E` opens
+    // it, and then the door its key is for. The ways are planned with every door open.
+    let kinds = pack.fixtures.clone();
+    let mut doors = Fixtures::new(gm_bsp::fixtures::placed(setup.fixtures, &kinds), &kinds);
+    for i in 0..doors.len() {
+        let fight = &doors.placed()[i].encounter;
+        let guarded = setup
+            .posts
+            .iter()
+            .any(|p| encounter_base(&p.encounter) == fight);
+        if doors.is(i) == Some(FixtureIs::Chest) && !guarded {
+            doors.set(i, chest::READY, Motion::NONE, 0);
+        }
+    }
+    let (base, open) = (world, doors.solids_open());
+    let ways = FixtureWorld {
+        base,
+        solids: &open,
+    };
+    let world: &dyn CollisionWorld = &ways;
+    let (mut pressed, mut won): (Vec<usize>, Vec<String>) = (Vec::new(), Vec::new());
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
     // The measure of the holding rule tries other windows (COMPANIONS.md 11).
     let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
@@ -400,8 +427,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             _ => None,
         };
         view.refresh(&zone, &kind);
+        // What is solid of the fixtures now is in everybody's world this tick.
+        let walled = doors.world(base);
+        let world: &dyn CollisionWorld = &walled;
         for (leader, raider) in leaders.iter_mut() {
             let leader = *leader;
+            raider.errand = gm_ai::raider::errand(&doors, zone.tick);
             let alive = zone.player(leader).is_some_and(|p| p.alive);
             let input = if !alive {
                 Input::default()
@@ -438,6 +469,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                             println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
                         }
                     }
+                    Some(Request::Use(fixture)) => pressed.push(fixture),
                     None => {}
                 }
                 input
@@ -543,7 +575,10 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         println!("[{now:6.1}s] encounter {name}: {state:?}");
                     }
                     match state {
-                        EncounterState::Cleared { secs } => out.cleared.push((name, secs)),
+                        EncounterState::Cleared { secs } => {
+                            won.push(name.clone());
+                            out.cleared.push((name, secs));
+                        }
                         EncounterState::Reset => {
                             out.resets += 1;
                             if name == last.encounter {
@@ -661,6 +696,39 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 squad_hp.join(" ")
             );
         }
+        // The fixtures: a room that was won makes its chest ready; a press opens a ready
+        // chest, and a door the raid holds the key of, by the kind's own motion.
+        for name in won.drain(..) {
+            let chest = (0..doors.len()).find(|i| {
+                doors.is(*i) == Some(FixtureIs::Chest)
+                    && doors.placed()[*i].encounter == encounter_base(&name)
+            });
+            if let Some(chest) = chest {
+                doors.set(chest, chest::READY, Motion::NONE, zone.tick);
+            }
+        }
+        for fixture in pressed.drain(..) {
+            let ready = match doors.is(fixture) {
+                Some(FixtureIs::Chest) => doors.state(fixture) == Some(chest::READY),
+                Some(FixtureIs::Door) => doors.key_held(fixture, zone.tick),
+                None => false,
+            };
+            let (Some(is), true) = (doors.is(fixture), ready) else {
+                continue;
+            };
+            let into = kinds.get(doors.placed()[fixture].kind);
+            let into = into.and_then(|k| k.states.get(is.open() as usize));
+            let motion = into.map_or(Motion::NONE, |s| Motion {
+                ticks: (s.secs * hz as f32) as u16,
+                ease: s.ease,
+            });
+            doors.set(fixture, is.open(), motion, zone.tick);
+            out.opened.push((doors.placed()[fixture].key.clone(), now));
+            if verbose {
+                println!("[{now:6.1}s] {} opens", doors.placed()[fixture].key);
+            }
+        }
+        doors.step(zone.tick);
         let boss_lives = zone.player(boss).is_some_and(|p| p.alive);
         for (leader, raider) in &leaders {
             if raider.done() && boss_lives && !out.left_early.iter().any(|(id, _)| id == leader) {
