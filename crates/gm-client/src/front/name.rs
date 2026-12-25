@@ -175,8 +175,9 @@ impl Front {
         let mut go = ui.button_lead(&id!("create.begin"), lead_at, begin, off);
         go |= off.is_none() && ui.key(Key::Enter);
         y += lh + 5.0 * s;
-        let good = w(W::BodycardPermanent);
-        stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, good);
+        // What "Unbound" will be, before it first stands beside this name.
+        let unbound = w(W::UiCreateNameUnbound);
+        stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, unbound);
         (go, leave)
     }
 

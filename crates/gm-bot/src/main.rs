@@ -138,7 +138,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
 }
 
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips|lure|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
@@ -548,6 +548,19 @@ async fn main() -> anyhow::Result<()> {
             .filter(|r| r.squad_max > 0 || !r.cleared.is_empty())
         {
             println!("{}", raid_line(rep));
+        }
+        for (rep, l) in reports.iter().filter_map(|r| r.lure.map(|l| (r, l))) {
+            println!(
+                "lure {}: held_at=[{}] stood={:.1} came={:.0} out={:.0} over={:.0} at_the_door={} deaths={}",
+                rep.name,
+                rep.held_at.join(","),
+                l.stood,
+                l.came,
+                l.out,
+                l.over,
+                l.at_the_door,
+                rep.own_deaths
+            );
         }
         for f in flows.iter().filter(|_| !swarm || args.hire > 0) {
             println!(

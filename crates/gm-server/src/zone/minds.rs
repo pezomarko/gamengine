@@ -234,13 +234,34 @@ impl Run {
         if state != EncounterState::Engaged {
             self.practised.over(&name);
         }
+        let base = encounter_base(&name);
         for id in tell {
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::Encounter {
-                    name: encounter_base(&name).to_string(),
+                    name: base.to_string(),
                     state: wire,
                 });
             }
+            if state == EncounterState::Reset {
+                self.say_again(id, base, false);
+            }
+        }
+    }
+
+    /// The fight a human was in is thrown away, and it is told so in a sentence (B-19: the
+    /// Warden was whole again, and nobody had said it). Not of a room that is behind it, when
+    /// it ran past those who stand there again; a boss is worth the word every time.
+    fn say_again(&self, human: EntityId, encounter: &str, goes_on: bool) {
+        let passed = |slot: &HubSlot| self.order.passed(&self.pack, encounter, &slot.journey);
+        if self.hub_slots.get(&human).is_some_and(passed) && !self.director.has_boss(encounter) {
+            return;
+        }
+        let squad = !self.director.squad(human).is_empty();
+        let said = self
+            .order
+            .again_words(&self.pack, encounter, squad, goes_on);
+        if let (Some(s), Some(said)) = (self.sessions.get(&human), said) {
+            zone_line(s, said);
         }
     }
 
@@ -259,6 +280,10 @@ impl Run {
                 EncounterState::Cleared { secs } => control::EncounterState::Cleared { secs },
             },
         });
+        if state == EncounterState::Reset {
+            self.say_again(human, base, true);
+            return;
+        }
         // One that came back before its time carries nothing (START.md 5, "In order"): said
         // to whoever begins the fight, who may not have been there when it was called.
         if state == EncounterState::Engaged && self.director.bare(&self.zone, &name) {
@@ -279,10 +304,7 @@ impl Run {
             .get(&human)
             .is_some_and(|slot| self.parties.of(slot.character).is_some());
         if trials && of_a_party {
-            zone_line(
-                s,
-                "a party of people passes no role trial: those are for one player and a squad",
-            );
+            zone_line(s, words::w(words::W::SaidTrialsForOneText));
         }
     }
 

@@ -363,6 +363,7 @@ three (`--cases`, and `--bodies none --cases pair` plays one alone), each for so
 
 | Who | What it asks |
 |---|---|
+| `runner` | somebody who runs from the Gate's fight to the Hall's line: the Shield-bearer turns where his room ends, nobody of the fight is past the line, and the stairs take it to the town (COMPANIONS.md 9.4, CLIENT.md 4.7) |
 | `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
 | `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody else fights beside each and has the Gate; it is not theirs, and the zone says why |
 | `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
@@ -910,7 +911,8 @@ edits with it: `10-arrive.ui` (login, new account, the creation screens by the l
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
 menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
-master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
+master), `40-market.ui` (a stall), `49-doors.ui` (in at the Dungeon's door and out by its stairs),
+`50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
 (after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
 rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
@@ -1264,7 +1266,7 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
-| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
+| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::doors()`) | a door: the prompt at it, and `E` goes through (CLIENT.md 4.7). A `gm_goal` `to:<zone>` is one too where no `gm_travel` leads to that zone |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
 | `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |

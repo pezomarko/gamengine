@@ -125,18 +125,13 @@ impl App {
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
     }
 
-    /// A way out of the zone within the body's reach (CLIENT.md 4.6): a door of the map
-    /// (a `gm_travel`, with the zone it leads to) or a signpost (the place its `gm_sign`
-    /// boards hang on, with no zone of its own).
+    /// A way out of the zone within the body's reach (CLIENT.md 4.7): a door of the map
+    /// (with the zone it leads to) or a signpost (the place its `gm_sign` boards hang on,
+    /// with no zone of its own).
     fn way_in_reach(&self) -> Option<Option<String>> {
         let c = self.online.as_ref()?.client.as_ref()?;
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
-        let door = self
-            .bsp
-            .travels()
-            .into_iter()
-            .find(|t| (t.origin - feet).truncate().length() <= t.radius);
-        match door {
+        match self.bsp.door_at(feet) {
             Some(door) => Some(Some(door.to)),
             None => self
                 .in_reach(self.bsp.signs().into_iter().map(|sign| sign.origin))
@@ -160,8 +155,16 @@ impl App {
         }
     }
 
-    /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
-    /// `want` is the zone a door leads to.
+    /// `E` at a door (CLIENT.md 4.7): through it, and no list first. When the zone lets
+    /// nobody through it says why (`FromZone::TravelRefused`).
+    fn go_through(&mut self, to: String) {
+        if let Some(o) = &mut self.online {
+            o.net.send_control(FromClient::Travel(to));
+        }
+    }
+
+    /// The card of the ways out (CLIENT.md 4.7), as `E` at a signpost opens it; `want` is the
+    /// zone the journey's card asked for.
     pub(super) fn open_ways(&mut self, want: Option<String>) {
         if let Some((hub, session, _)) = self.owner() {
             self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
@@ -192,7 +195,10 @@ impl App {
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy(smith);
         } else if let Some(way) = self.way_in_reach() {
-            self.open_ways(way);
+            match way {
+                Some(door) => self.go_through(door),
+                None => self.open_ways(None),
+            }
         } else {
             self.open_stall();
         }
@@ -1217,6 +1223,16 @@ impl App {
         Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
+    /// The place of the journey's the own body stands at, by its key; `None` at no such
+    /// place. What the sign says of a zone newly come to: a new character stands in the
+    /// Yard, and the Town is what lies round it.
+    fn place_arrived_at(&self) -> Option<&str> {
+        let o = self.online.as_ref()?;
+        let at = o.client.as_ref()?.mover.mv.origin;
+        let stages = &o.pack.as_ref()?.stages;
+        self.hud_kept.marks.place_of(at, &o.zone_name, stages)
+    }
+
     /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
     /// where its plates really are (the tracker's foot, the bar).
     fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
@@ -1251,7 +1267,9 @@ impl App {
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         if playing {
-            self.screens.notices.arrive(here);
+            let place = self.place_arrived_at().unwrap_or(here).to_string();
+            let here = here.to_string();
+            self.screens.notices.arrive(&here, &place);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }
@@ -1500,6 +1518,14 @@ impl App {
         } else {
             self.input.platform()
         };
+        let dash = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let dash = dash.is_some_and(|c| {
+            let kit = &c.sheet.kit;
+            let moves = kit.actives.iter().flatten();
+            moves
+                .filter_map(|slot| kit.abilities.get(*slot as usize))
+                .any(crate::keys::dodges)
+        });
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1527,6 +1553,7 @@ impl App {
                     quit: cfg!(not(target_arch = "wasm32")),
                     style,
                     platform,
+                    dash,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),
