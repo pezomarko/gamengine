@@ -73,8 +73,11 @@ pub mod flags {
     /// In the RPG mode (MODES.md 5.1, v15): the body does not turn with its camera, so a
     /// client draws it standing the way it last went or was turned, not the frame's yaw.
     pub const RPG: u16 = 1 << 9;
+    /// SCN-0's probe: flips each time the zone puts the body somewhere else; a client does
+    /// not glide between two samples whose bits differ.
+    pub const PLACED: u16 = 1 << 10;
     /// How many bits of flags the wire carries.
-    pub const BITS: u32 = 10;
+    pub const BITS: u32 = 11;
 }
 
 mod mask {

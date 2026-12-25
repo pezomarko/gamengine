@@ -42,6 +42,8 @@ mod playback;
 mod rack;
 mod render;
 mod rpg;
+#[cfg(feature = "scene-probe")]
+mod scene_probe;
 mod scenery;
 mod script;
 mod settings;

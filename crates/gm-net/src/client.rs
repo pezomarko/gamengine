@@ -922,10 +922,14 @@ impl ClientState {
             let mut vel = Vec3::ZERO;
             let (pos, yaw, pitch, state) = match (a, b) {
                 (Some(&(ta, sa)), Some(&(tb, sb))) => {
-                    let alpha = share(ta, tb, t);
+                    // SCN-0's probe: a body that was put is not glided to its new place.
+                    let placed = (sa.flags ^ sb.flags) & crate::snapshot::flags::PLACED != 0;
+                    let alpha = if placed { 0.0 } else { share(ta, tb, t) };
                     let pa = Vec3::from(quant::dequantize_pos3(sa.pos));
                     let pb = Vec3::from(quant::dequantize_pos3(sb.pos));
-                    vel = (pb - pa) / ((tb as f32 - ta as f32).max(1.0) * self.rate.dt());
+                    if !placed {
+                        vel = (pb - pa) / ((tb as f32 - ta as f32).max(1.0) * self.rate.dt());
+                    }
                     (
                         pa.lerp(pb, alpha),
                         lerp_angle(
@@ -1378,6 +1382,52 @@ mod tests {
             assert!((101.0..=103.0).contains(&t), "shown at {t}, at {x}");
             let flown = 360.0 + (t - 101.0) * 60.0;
             assert!((x - flown).abs() < 1.0, "at {t}: {x}, not {flown}");
+        }
+    }
+
+    /// SCN-0's probe (never merged): a body the zone put 300 units away. Without the bit it
+    /// is drawn half way there between the two samples; with the bit flipped it stands where
+    /// it stood until the shown tick reaches the put, and is there from then on.
+    #[test]
+    fn scn0_a_put_body_is_not_glided() {
+        let world = BoxWorld::floor();
+        for flip in [false, true] {
+            let mut c = client(1);
+            let mk = |tick: u32, x: f32, placed: bool| {
+                let mut other = own_state(Vec3::new(x, 0.0, 24.0), Vec3::ZERO, true, true);
+                other.id = 2;
+                other.vel = None;
+                other.health = None;
+                if placed {
+                    other.flags |= crate::snapshot::flags::PLACED;
+                }
+                snap(
+                    tick,
+                    0,
+                    0,
+                    vec![own_state(Vec3::ZERO, Vec3::ZERO, true, true), other],
+                )
+            };
+            let mut feed = |tick: u32, x: f32, placed: bool| {
+                c.on_snapshot(&world, &mk(tick, x, placed).encode(None)).unwrap();
+            };
+            for t in 100..110 {
+                feed(t, 100.0, false);
+            }
+            feed(110, 400.0, flip);
+            feed(111, 400.0, flip);
+            let at = |t: f64| c.others_at(t).iter().find(|e| e.id == 2).unwrap().pos.x;
+            let samples: Vec<u32> = c.tracks()[&2].samples.iter().map(|s| s.0).collect();
+            println!(
+                "SCN0 put, bit flipped {flip}: samples {samples:?}, x at 109.0 {:.1}, 109.5 {:.1}, 109.9 {:.1}, 110.0 {:.1}, 110.5 {:.1}",
+                at(109.0), at(109.5), at(109.9), at(110.0), at(110.5)
+            );
+            if flip {
+                assert!((at(109.5) - 100.0).abs() < 0.1 && (at(109.9) - 100.0).abs() < 0.1);
+            } else {
+                assert!((at(109.5) - 250.0).abs() < 1.0, "it glides: {}", at(109.5));
+            }
+            assert!((at(110.0) - 400.0).abs() < 0.1 && (at(110.5) - 400.0).abs() < 0.1);
         }
     }
 

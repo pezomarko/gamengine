@@ -5377,3 +5377,61 @@ fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
         );
     }
 }
+
+/// SCN-0's probe (never merged): a body a scene holds. Its frames are consumed and not run
+/// (it does not walk, its yaw is not its frames'), its frame clock runs, a blow lands for
+/// nothing; let go, it walks and is hurt as before.
+#[test]
+fn scn0_a_staged_body_stands_unhurt_and_its_clock_runs() {
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(48.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    zone.set_staged(b, true);
+    let before = zone.player(b).unwrap().clone();
+    run(
+        &mut zone,
+        &world,
+        &[
+            (a, input(0.0, 0.0, buttons::PRIMARY)),
+            (b, input(90.0, 1.0, buttons::PRIMARY)),
+        ],
+        20,
+    );
+    let held = zone.player(b).unwrap();
+    assert_eq!(held.mover.mv.origin, before.mover.mv.origin, "it did not walk");
+    assert_eq!(held.mover.yaw, before.mover.yaw, "its yaw is the zone's");
+    assert_eq!(held.health, before.health, "nothing hurt it");
+    assert!(held.last_input_tick >= before.last_input_tick + 15, "its clock ran");
+    assert_eq!(hits(&zone, HitKind::Melee), 0, "and it struck nobody");
+    println!(
+        "SCN0 staged: frames consumed {}, moved 0, health {}",
+        held.last_input_tick - before.last_input_tick,
+        held.health
+    );
+    zone.set_staged(b, false);
+    zone.events.clear();
+    run(
+        &mut zone,
+        &world,
+        &[
+            (a, input(0.0, 0.0, 0)),
+            (b, input(90.0, 1.0, 0)),
+        ],
+        2,
+    );
+    run(
+        &mut zone,
+        &world,
+        &[
+            (a, input(0.0, 0.0, buttons::PRIMARY)),
+            (b, input(90.0, 1.0, 0)),
+        ],
+        6,
+    );
+    let free = zone.player(b).unwrap();
+    assert!((free.mover.mv.origin - before.mover.mv.origin).length() > 8.0, "it walks again");
+    assert_eq!(free.mover.yaw, 90.0);
+    println!("SCN0 free: moved {:.1}", (free.mover.mv.origin - before.mover.mv.origin).length());
+}

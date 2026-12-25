@@ -142,6 +142,31 @@ impl App {
     /// The altar's light, among the fires of the map.
     pub(in crate::app) fn act_light(&mut self, eye: Vec3) {
         let now = self.seconds();
+        #[cfg(feature = "scene-probe")]
+        {
+            use crate::scene_probe as sp;
+            let scenes = sp::decode(self.opts.assets.as_bytes());
+            let anchor = sp::Anchor { at: eye, yaw: now * 10.0, scale: 1.0 };
+            let cast = [eye, eye + Vec3::X * now];
+            for scene in &scenes {
+                let world = solid!(self);
+                let f = sp::frame(world, scene, &anchor, &cast, now % scene.lasts.max(0.1), &mut self.scene.fx);
+                let m = sp::marks(scene, &anchor, 5, &[3, 1]);
+                if let Some((e, yaw, pitch, lens)) = f.eye {
+                    self.view.zoom = lens + yaw * 0.0 + pitch * 0.0 + e.x * 0.0;
+                }
+                for (_, mat) in &f.parts {
+                    let a = mat.transform_point3(Vec3::ZERO);
+                    self.scene.fx.line(a, a + mat.transform_vector3(Vec3::X) * 8.0, 1.0, [1.0, 1.0, 1.0, f.veil + f.bars]);
+                }
+                for (at, yaw) in m {
+                    self.scene.fx.glint(at, yaw, eye, [1.0; 4]);
+                }
+                for (cue, at) in &f.cues {
+                    log::info!("cue {cue} {at:?} {:?} {:?} {:?} {}", f.words, f.state, f.poses.first(), scene.key);
+                }
+            }
+        }
         let Some(act) = &self.screens.moments.act else {
             return;
         };

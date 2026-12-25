@@ -118,6 +118,9 @@ pub struct Player {
     /// In transit to another zone (HUB.md 3.3): the body stays, visible and hittable, but no
     /// frames run.
     pub ghost: bool,
+    /// SCN-0's probe: held by a scene. Frames consumed and not run, nothing hurts it, the
+    /// yaw is the zone's.
+    pub staged: bool,
     pub driver: Driver,
     /// What it wears, as the damage pipeline reads it (ITEMS.md 3): nothing, until the zone
     /// is told otherwise. It stays through a respawn and a change of build.
@@ -683,6 +686,7 @@ impl Zone {
             fought_at: None,
             hurt_since: self.tick,
             ghost: false,
+            staged: false,
             driver,
             gear: Gear::NONE,
             harm: 1.0,
@@ -927,6 +931,17 @@ impl Zone {
             }
         }
         near
+    }
+
+    /// SCN-0's probe: hold a body for a scene, or let it go.
+    pub fn set_staged(&mut self, id: EntityId, staged: bool) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.staged = staged;
+            if staged {
+                p.mover.reset_actions();
+                p.mover.mv.velocity = Vec3::ZERO;
+            }
+        }
     }
 
     /// Mark a player as a ghost (or back); a ghost's frames are consumed but never run.
@@ -1227,7 +1242,9 @@ impl Zone {
                 executed += 1;
                 p.last_input_tick = t;
                 p.executed_frames += 1;
-                if p.alive && !p.ghost {
+                if p.staged {
+                    p.mover.buttons_prev = input.buttons;
+                } else if p.alive && !p.ghost {
                     let sheet = &p.sheet;
                     let composite = EntityWorld {
                         world,
@@ -2385,7 +2402,7 @@ impl Zone {
         let Some(t) = self.players.get_mut(&target) else {
             return false;
         };
-        if !t.alive || t.unhurt {
+        if !t.alive || t.unhurt || t.staged {
             return false;
         }
         let frame_now = t.last_input_tick;
