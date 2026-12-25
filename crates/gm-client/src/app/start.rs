@@ -99,6 +99,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             mesh: Some(mesh),
             palette,
             pending_map: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pending_land: None,
             faces_total,
             map_hash: start.map_hash,
         },

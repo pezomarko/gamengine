@@ -265,6 +265,10 @@ struct World {
     palette: world::Palette,
     /// A map to switch to before the next frame (a zone change), with its hash.
     pending_map: Option<(Bsp, u64)>,
+    /// A land to switch to before the next frame (a zone that runs on one took the
+    /// character: WORLD.md 8), opened whole and checked against the zone's hash.
+    #[cfg(not(target_arch = "wasm32"))]
+    pending_land: Option<crate::land::Land>,
     faces_total: usize,
     /// The hash of the map that is loaded: what a zone's `Welcome` is compared with.
     map_hash: u64,

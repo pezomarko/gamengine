@@ -225,6 +225,83 @@ fn block_buffer(
     (buf, bind)
 }
 
+/// The two pipelines of the bodies, made for the depth of the world that is drawn
+/// (`render::Depth::of_world`): with the characters, and again when that depth turns
+/// (`Characters::set_depth`).
+fn pipelines(
+    gpu: &Gpu,
+    color_format: wgpu::TextureFormat,
+    globals_layout: &wgpu::BindGroupLayout,
+    block_layout: &wgpu::BindGroupLayout,
+    texture_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 2] {
+    let device = &gpu.device;
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("characters"),
+        source: wgpu::ShaderSource::Wgsl(format!("{}{SHADER}", crate::render::GLOBALS_WGSL).into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("characters"),
+        bind_group_layouts: &[
+            Some(globals_layout),
+            Some(block_layout),
+            Some(texture_layout),
+        ],
+        immediate_size: 0,
+    });
+    let pipeline = |cull: Option<wgpu::Face>, label: &str| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2, 3 => Uint8x4, 4 => Unorm8x4
+                    ],
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: cull,
+                unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(crate::render::Depth::of_world().nearer()),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: color_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    [
+        pipeline(Some(wgpu::Face::Back), "characters"),
+        pipeline(None, "characters two-sided"),
+    ]
+}
+
 impl Characters {
     pub fn new(
         gpu: &Gpu,
@@ -232,12 +309,6 @@ impl Characters {
         globals_layout: &wgpu::BindGroupLayout,
     ) -> Characters {
         let device = &gpu.device;
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("characters"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!("{}{SHADER}", crate::render::GLOBALS_WGSL).into(),
-            ),
-        });
         let block_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("character block"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -272,62 +343,13 @@ impl Characters {
                 },
             ],
         });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("characters"),
-            bind_group_layouts: &[
-                Some(globals_layout),
-                Some(&block_layout),
-                Some(&texture_layout),
-            ],
-            immediate_size: 0,
-        });
-        let pipeline = |cull: Option<wgpu::Face>, label: &str| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2, 3 => Uint8x4, 4 => Unorm8x4
-                        ],
-                    })],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: cull,
-                    unclipped_depth: false,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    conservative: false,
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(crate::render::Depth::of_world().nearer()),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let [pipeline, pipeline_two_sided] = pipelines(
+            gpu,
+            color_format,
+            globals_layout,
+            &block_layout,
+            &texture_layout,
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("character atlas"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -347,8 +369,8 @@ impl Characters {
         let capacity = 64;
         let (blocks, blocks_bind) = block_buffer(device, &block_layout, stride, capacity);
         Characters {
-            pipeline: pipeline(Some(wgpu::Face::Back), "characters"),
-            pipeline_two_sided: pipeline(None, "characters two-sided"),
+            pipeline,
+            pipeline_two_sided,
             block_layout,
             texture_layout,
             sampler,
@@ -365,6 +387,24 @@ impl Characters {
             drawn: 0,
             triangles: 0,
         }
+    }
+
+    /// The world's depth turned (a land in a map's place, or back: `Renderer::set_depth`):
+    /// the pipelines are made again for it. The models stay as they are.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_depth(
+        &mut self,
+        gpu: &Gpu,
+        color_format: wgpu::TextureFormat,
+        globals_layout: &wgpu::BindGroupLayout,
+    ) {
+        [self.pipeline, self.pipeline_two_sided] = pipelines(
+            gpu,
+            color_format,
+            globals_layout,
+            &self.block_layout,
+            &self.texture_layout,
+        );
     }
 
     fn insert(&mut self, model: GpuModel) -> usize {

@@ -57,6 +57,13 @@ impl Depth {
         );
     }
 
+    /// The world is a map again, as at the start: said when a zone on a map is entered
+    /// from one on land, before the renderer is told (`Renderer::set_depth`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn map() {
+        LAND_FAR.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// What passes the test in front of what is there.
     pub const fn nearer(self) -> wgpu::CompareFunction {
         match self {
@@ -1274,6 +1281,176 @@ fn world_gpu(
     }
 }
 
+/// The renderer's own pipelines that write or test a frame's depth, made for `depth`: the
+/// world's (a map's faces, a land's pieces), the entities' boxes and the effects. They are
+/// made with the renderer, and again when the world's depth turns (`Renderer::set_depth`:
+/// a zone on land entered from a map, or the other way).
+fn depth_pipelines(
+    gpu: &Gpu,
+    color_format: wgpu::TextureFormat,
+    depth: Depth,
+    plain_air: bool,
+    globals_layout: &wgpu::BindGroupLayout,
+    textures_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 3] {
+    let device = &gpu.device;
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("world"),
+        source: wgpu::ShaderSource::Wgsl(
+            format!("{GLOBALS_WGSL}{}", include_str!("shader.wgsl")).into(),
+        ),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("world"),
+        bind_group_layouts: &[Some(globals_layout), Some(textures_layout)],
+        immediate_size: 0,
+    });
+    let vertex_layout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<Vertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x2, 3 => Uint32],
+    };
+    let (world_vs, world_fs) = if plain_air {
+        ("vs_plain", "fs_plain")
+    } else {
+        ("vs_main", "fs_main")
+    };
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("world"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some(world_vs),
+            compilation_options: Default::default(),
+            buffers: &[Some(vertex_layout)],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: Some(wgpu::Face::Back),
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(depth.nearer()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some(world_fs),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+
+    let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("entities"),
+        source: wgpu::ShaderSource::Wgsl(format!("{GLOBALS_WGSL}{ENTITY_SHADER}").into()),
+    });
+    let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("entities"),
+        bind_group_layouts: &[Some(globals_layout)],
+        immediate_size: 0,
+    });
+    let entity_vertex_layout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<EntityVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
+    };
+    let entity_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("entities"),
+        layout: Some(&entity_layout),
+        vertex: wgpu::VertexState {
+            module: &entity_shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(entity_vertex_layout)],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: Some(wgpu::Face::Back),
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(depth.nearer()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &entity_shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    // The effects: the entities' shader and vertex, blended over what is there.
+    let fx_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("effects"),
+        layout: Some(&entity_layout),
+        vertex: wgpu::VertexState {
+            module: &entity_shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<crate::fx::FxVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
+            })],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(depth.nearer_or_same()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &entity_shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    [pipeline, entity_pipeline, fx_pipeline]
+}
+
 impl Renderer {
     pub fn new(
         gpu: &Gpu,
@@ -1284,12 +1461,6 @@ impl Renderer {
         let device = &gpu.device;
         // Which way the depth of this renderer's frames runs: the world's (WORLD.md 8).
         let depth = Depth::of_world();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("world"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!("{GLOBALS_WGSL}{}", include_str!("shader.wgsl")).into(),
-            ),
-        });
         // Anisotropy keeps a floor seen at a low angle sharp. Not on a CPU adapter: on the
         // software GPU of the gates it doubled the town's frame (measured 2026-12-23).
         let anisotropy = if gpu.info.device_type == wgpu::DeviceType::Cpu {
@@ -1394,16 +1565,6 @@ impl Renderer {
             }],
         });
 
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("world"),
-            bind_group_layouts: &[Some(&globals_layout), Some(&textures_layout)],
-            immediate_size: 0,
-        });
-        let vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Vertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x2, 3 => Uint32],
-        };
         // The air by pixel, or by vertex where the adapter is a CPU (LOOK.md 14.6).
         let plain_air = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
         log::info!(
@@ -1414,144 +1575,14 @@ impl Renderer {
                 "full (by pixel)"
             }
         );
-        let (world_vs, world_fs) = if plain_air {
-            ("vs_plain", "fs_plain")
-        } else {
-            ("vs_main", "fs_main")
-        };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("world"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some(world_vs),
-                compilation_options: Default::default(),
-                buffers: &[Some(vertex_layout)],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                unclipped_depth: false,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(depth.nearer()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some(world_fs),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("entities"),
-            source: wgpu::ShaderSource::Wgsl(format!("{GLOBALS_WGSL}{ENTITY_SHADER}").into()),
-        });
-        let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("entities"),
-            bind_group_layouts: &[Some(&globals_layout)],
-            immediate_size: 0,
-        });
-        let entity_vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<EntityVertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
-        };
-        let entity_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("entities"),
-            layout: Some(&entity_layout),
-            vertex: wgpu::VertexState {
-                module: &entity_shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(entity_vertex_layout)],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                unclipped_depth: false,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(depth.nearer()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &entity_shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-        // The effects: the entities' shader and vertex, blended over what is there.
-        let fx_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("effects"),
-            layout: Some(&entity_layout),
-            vertex: wgpu::VertexState {
-                module: &entity_shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<crate::fx::FxVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(depth.nearer_or_same()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &entity_shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let [pipeline, entity_pipeline, fx_pipeline] = depth_pipelines(
+            gpu,
+            color_format,
+            depth,
+            plain_air,
+            &globals_layout,
+            &textures_layout,
+        );
         let fx_capacity = 3 * 2048;
         let fx_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("effect vertices"),
@@ -1664,8 +1695,39 @@ impl Renderer {
         }
     }
 
+    /// The world's depth turned since this renderer's pipelines were made (`Depth::land`
+    /// for a zone on land, `Depth::map` for a map again; WORLD.md 8): every pipeline that
+    /// writes or tests a frame's depth is made again for it, and the passes are cleared
+    /// to its far plane. What is on the GPU stays: the bodies' models, the props, the
+    /// HUD's atlas. A land that was drawn is let go; the next is told with `set_land`.
+    /// Nothing is done when the depth is what it was.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_depth(&mut self, gpu: &Gpu, color_format: wgpu::TextureFormat) {
+        self.land = None;
+        self.pieces.clear();
+        let depth = Depth::of_world();
+        if depth == self.depth {
+            return;
+        }
+        self.depth = depth;
+        let globals_layout = self.pipeline.get_bind_group_layout(0);
+        let plain_air = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
+        [self.pipeline, self.entity_pipeline, self.fx_pipeline] = depth_pipelines(
+            gpu,
+            color_format,
+            depth,
+            plain_air,
+            &globals_layout,
+            &self.textures_layout,
+        );
+        self.characters
+            .set_depth(gpu, color_format, &globals_layout);
+        self.scenery.set_depth(gpu, color_format, &globals_layout);
+    }
+
     /// Draw `land` in place of a map's faces from here on: its meshes go on the GPU. The
-    /// renderer was made for a land's depth (`Depth::land`, said before it was made).
+    /// renderer is one for a land's depth: made after `Depth::land` was said, or told
+    /// since (`set_depth`).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_land(
         &mut self,

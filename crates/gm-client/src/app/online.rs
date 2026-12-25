@@ -695,6 +695,10 @@ impl App {
     /// so is the zone's map. Until then no frame is sent: the zone turns the body by the
     /// frames, and one sent early would lose the way it was placed (CLIENT.md 4.4).
     pub(super) fn in_zone(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.world.pending_land.is_some() {
+            return false;
+        }
         self.world.pending_map.is_none()
             && self
                 .online
@@ -892,14 +896,36 @@ impl App {
                     o.map_hash = map_hash;
                     Ok(())
                 }
-                None => {
-                    let why = format!(
-                        "zone runs map {map} with hash {map_hash:016x}; ours is {:016x} and {} does not match (wrong map build)",
-                        o.map_hash,
-                        path.display()
-                    );
-                    Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
-                }
+                None => match crate::land::Land::named(&self.opts.lands_dir, &map) {
+                    // A land of that name (WORLD.md 8): the zone runs on it, if it is the
+                    // zone's. It is opened whole, here, before the zone's first frame.
+                    Some(dir) => {
+                        let cpu = self.active.as_ref().map_or(self.opts.software, |a| {
+                            a.gpu.info.device_type == wgpu::DeviceType::Cpu
+                        });
+                        match crate::land::Land::open_whole(&dir, map_hash, &self.opts, cpu) {
+                            Ok(land) => {
+                                log::info!("zone runs the land {map}; opened {}", dir.display());
+                                self.world.pending_land = Some(land);
+                                o.map_hash = map_hash;
+                                Ok(())
+                            }
+                            Err(e) => {
+                                let why = format!("zone runs the land {map}: {e}");
+                                Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
+                            }
+                        }
+                    }
+                    None => {
+                        let why = format!(
+                            "zone runs map {map} with hash {map_hash:016x}; ours is {:016x}, {} does not match (wrong map build) and {} holds no land of that name",
+                            o.map_hash,
+                            path.display(),
+                            self.opts.lands_dir.display()
+                        );
+                        Err(self.zone_over(&why, w(crate::front::OLD_COPY), event_loop))
+                    }
+                },
             }
         }
         #[cfg(target_arch = "wasm32")]

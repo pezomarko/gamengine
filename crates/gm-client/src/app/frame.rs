@@ -192,6 +192,10 @@ impl App {
         if let Some((bsp, hash)) = self.world.pending_map.take() {
             self.switch_map(bsp, hash);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = self.world.pending_land.take() {
+            self.switch_land(land);
+        }
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;

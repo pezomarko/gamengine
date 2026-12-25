@@ -509,6 +509,91 @@ fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
     })
 }
 
+/// The two pipelines of the props, made for the depth of the world that is drawn
+/// (`render::Depth::of_world`): with the scenery, and again when that depth turns
+/// (`Scenery::set_depth`).
+fn pipelines(
+    gpu: &Gpu,
+    color_format: wgpu::TextureFormat,
+    globals_layout: &wgpu::BindGroupLayout,
+    texture_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 2] {
+    let device = &gpu.device;
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("scenery"),
+        source: wgpu::ShaderSource::Wgsl(
+            format!("{GLOBALS_WGSL}{}", include_str!("scenery.wgsl")).into(),
+        ),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("scenery"),
+        bind_group_layouts: &[Some(globals_layout), Some(texture_layout)],
+        immediate_size: 0,
+    });
+    let pipeline = |cull: Option<wgpu::Face>, label: &str| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    // A .gmm vertex; its bones (the last eight bytes) are not read.
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
+                        ],
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: INSTANCE_BYTES,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+                            7 => Float32x4
+                        ],
+                    }),
+                ],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: cull,
+                unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(crate::render::Depth::of_world().nearer()),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: color_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    [
+        pipeline(Some(wgpu::Face::Back), "scenery"),
+        pipeline(None, "scenery two-sided"),
+    ]
+}
+
 impl Scenery {
     pub fn new(
         gpu: &Gpu,
@@ -516,12 +601,6 @@ impl Scenery {
         globals_layout: &wgpu::BindGroupLayout,
     ) -> Scenery {
         let device = &gpu.device;
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("scenery"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!("{GLOBALS_WGSL}{}", include_str!("scenery.wgsl")).into(),
-            ),
-        });
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scenery atlas"),
             entries: &[
@@ -543,73 +622,12 @@ impl Scenery {
                 },
             ],
         });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("scenery"),
-            bind_group_layouts: &[Some(globals_layout), Some(&texture_layout)],
-            immediate_size: 0,
-        });
-        let pipeline = |cull: Option<wgpu::Face>, label: &str| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[
-                        // A .gmm vertex; its bones (the last eight bytes) are not read.
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: std::mem::size_of::<Vertex>() as u64,
-                            step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![
-                                0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
-                            ],
-                        }),
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: INSTANCE_BYTES,
-                            step_mode: wgpu::VertexStepMode::Instance,
-                            attributes: &wgpu::vertex_attr_array![
-                                3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
-                                7 => Float32x4
-                            ],
-                        }),
-                    ],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: cull,
-                    unclipped_depth: false,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    conservative: false,
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(crate::render::Depth::of_world().nearer()),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let [pipeline, pipeline_two_sided] =
+            pipelines(gpu, color_format, globals_layout, &texture_layout);
         let capacity = 64;
         Scenery {
-            pipeline: pipeline(Some(wgpu::Face::Back), "scenery"),
-            pipeline_two_sided: pipeline(None, "scenery two-sided"),
+            pipeline,
+            pipeline_two_sided,
             texture_layout,
             sampler: device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("scenery atlas"),
@@ -644,6 +662,19 @@ impl Scenery {
             open: Vec::new(),
             drawn: Drawn::default(),
         }
+    }
+
+    /// The world's depth turned (a land in a map's place, or back: `Renderer::set_depth`):
+    /// the pipelines are made again for it. The models that were read stay.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_depth(
+        &mut self,
+        gpu: &Gpu,
+        color_format: wgpu::TextureFormat,
+        globals_layout: &wgpu::BindGroupLayout,
+    ) {
+        [self.pipeline, self.pipeline_two_sided] =
+            pipelines(gpu, color_format, globals_layout, &self.texture_layout);
     }
 
     /// The props of `bsp` are what is drawn from here on, their models read from the pack

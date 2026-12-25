@@ -331,6 +331,9 @@ pub struct Land {
     pub world: LandWorld,
     /// The land's hash, as a map's (WORLD.md 14).
     pub hash: u64,
+    /// How far it is drawn, units: the far plane of its frames (`Depth::land`). A land
+    /// opened about a start holds its tiles as far as this; one opened whole holds all.
+    pub far: f32,
     places: Vec<Entity>,
     pub airs: Airs,
     pub mesh: Option<Mesh>,
@@ -341,8 +344,14 @@ impl Land {
     /// The land in `dir`, as far as `far` units about where the body starts: at `start`,
     /// else at the land's first spawn.
     pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
-        let began = web_time::Instant::now();
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        Land::read(&land, dir, start, far)
+    }
+
+    /// The tiles of `land` (the directory `dir`, its manifest read) whose squares come
+    /// within `far` units of where the body starts, read and meshed, and the world made.
+    fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
+        let began = web_time::Instant::now();
         if land.manifest.side / land.manifest.spacing.max(1) > 255 {
             return Err(format!(
                 "--land {}: a tile of {} cells a side cannot be drawn (255 at most).",
@@ -392,7 +401,6 @@ impl Land {
                 let jobs: Vec<_> = wanted
                     .chunks(share)
                     .map(|chunk| {
-                        let land = &land;
                         scope.spawn(move || {
                             chunk
                                 .iter()
@@ -484,6 +492,7 @@ impl Land {
             airs: Airs::of(world.zones()),
             world,
             hash: land.hash,
+            far,
             places,
             mesh: Some(mesh),
             opened,
@@ -497,6 +506,53 @@ impl Land {
         let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(far);
         let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
+        land.dress(opts);
+        Ok(land)
+    }
+
+    /// Where the land a zone names is, if this machine has one of that name: the
+    /// directory `<lands>/<name>`, found as a map's file is found under the maps'
+    /// directory (WORLD.md 8).
+    pub fn named(lands: &Path, name: &str) -> Option<std::path::PathBuf> {
+        let dir = lands.join(name);
+        dir.join(gm_land::land::MANIFEST).is_file().then_some(dir)
+    }
+
+    /// The land a zone runs on, whole (WORLD.md 5 and 8): every tile read and meshed,
+    /// wherever the zone puts the body, and drawn as far as the adapter draws a land
+    /// (`--land-far` in its place). `hash` is the zone's, from its `Welcome`: a directory
+    /// whose land is another is refused, with a sentence that names both, before a tile
+    /// is read. The world's depth is not touched here: the frame that takes the land
+    /// says it (`App::switch_land`).
+    pub fn open_whole(
+        dir: &Path,
+        hash: u64,
+        opts: &crate::Options,
+        cpu: bool,
+    ) -> Result<Land, Error> {
+        let found =
+            LandDir::open(dir).map_err(|e| format!("the land in {}: {e}", dir.display()))?;
+        if found.hash != hash {
+            return Err(format!(
+                "the zone's land has the hash {hash:016x} and the land in {} has {:016x}: another build of the land",
+                dir.display(),
+                found.hash
+            )
+            .into());
+        }
+        let mut land = Land::read(&found, dir, None, f32::INFINITY)?;
+        land.far = opts
+            .land_far
+            .unwrap_or(if cpu { FAR_CPU } else { FAR })
+            .max(crate::render::NEAR * 2.0);
+        land.dress(opts);
+        Ok(land)
+    }
+
+    /// What the command line says of how a land is drawn: where its trees' models are,
+    /// and their bands.
+    fn dress(&mut self, opts: &crate::Options) {
+        let land = self;
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
             // draws none of them, as it draws no prop.
@@ -512,7 +568,6 @@ impl Land {
                 heights,
             });
         }
-        Ok(land)
     }
 
     /// What a run on the land says of it at its end: what was opened, and what the last
@@ -2212,6 +2267,45 @@ mod tests {
         // West, where the land lists no tile, is the land's end, as it was: no wall.
         let west = walk(&land.world, Vec3::new(300.0, 512.0, 100.0), 180.0);
         assert!(west.origin.x < -16.0, "{west:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_zones_land_is_found_by_its_name_and_opened_whole_if_it_is_the_zones() {
+        let (dir, about) = small_land("zones");
+        let lands = dir.parent().unwrap();
+        let name = dir.file_name().unwrap().to_str().unwrap();
+        // Found by its name under the lands' directory, as a map's file is under the
+        // maps'; a name with no land there is not.
+        assert_eq!(Land::named(lands, name).as_deref(), Some(dir.as_path()));
+        assert_eq!(Land::named(lands, "no-such-land"), None);
+        // The zone's hash is this land's: it is opened whole, wherever its start is, and
+        // drawn as far as the adapter draws a land.
+        let opts = crate::Options::default();
+        let land = Land::open_whole(&dir, about.hash, &opts, false).unwrap();
+        assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (2, 2));
+        assert_eq!((land.hash, land.far), (about.hash, FAR));
+        assert!(land.mesh.as_ref().is_some_and(|m| m.tiles.len() == 2));
+        let cpu = Land::open_whole(&dir, about.hash, &opts, true).unwrap();
+        assert_eq!(cpu.far, FAR_CPU);
+        let asked = crate::Options {
+            land_far: Some(20_000.0),
+            ..crate::Options::default()
+        };
+        let near = Land::open_whole(&dir, about.hash, &asked, false).unwrap();
+        assert_eq!((near.far, near.opened.tiles), (20_000.0, 2));
+        // A land of that name that is another build is refused before a tile is read,
+        // in a sentence that names both hashes.
+        let other = Land::open_whole(&dir, about.hash ^ 1, &opts, false)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            other.contains("another build of the land")
+                && other.contains(&format!("{:016x}", about.hash))
+                && other.contains(&format!("{:016x}", about.hash ^ 1)),
+            "{other}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
