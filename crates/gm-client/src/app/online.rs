@@ -169,7 +169,14 @@ impl Impulse {
 /// more than once in twenty blows where the zone's word never comes, on the word for a
 /// heavy blow and not at all for a light one. What the strike test measured at 150 ms and 3%
 /// loss is in FEEL.md 9.
-pub(super) const OWN_HOLD_ON_TEST: bool = true;
+///
+/// Decided `false` by the architect on RA2's O1 (2026-12-25): a hold with no hit came in 8% of
+/// the own blows on a plain 100 ms link with nobody dodging, and in 44% against a body that
+/// dodges (the zone refuses a dodged blow after its geometric test, which a client cannot
+/// know); the hold says "it landed", and a dodge is when a player must see that it did not.
+/// So one's own heavy blow holds on the zone's word of it, once, with the camera's nod, and a
+/// light one does not hold.
+pub(super) const OWN_HOLD_ON_TEST: bool = false;
 
 /// A wind-up this long or longer, as drawn, makes a blow heavy; a knockback this large or
 /// larger makes it a shove (FEEL.md 3.6; SOLDIER-KIT.md 0.5 as the architect took it).
@@ -241,6 +248,9 @@ pub(super) struct OwnBlow {
     pub(super) runs: Option<u32>,
     /// The tick the test found a body on, and the body.
     pub(super) contact: Option<(u32, u32)>,
+    /// Its striker's hold and the camera's nod made on its word (once a blow: a cleave's
+    /// three words nod once).
+    pub(super) felt: bool,
 }
 
 impl OwnBlow {
@@ -351,6 +361,7 @@ pub(super) fn own_test(
             view,
             runs,
             contact: None,
+            felt: false,
         });
     }
     let b = blow.as_mut()?;
@@ -2856,11 +2867,26 @@ impl App {
                 if key == OWN && mine {
                     continue;
                 }
+                // One's own heavy blow, on its word (`OWN_HOLD_ON_TEST`): once a blow, while
+                // the own body is drawn in that blow's swing or its recovery (the word comes a
+                // round trip after the strike), with the camera's nod.
+                if key == OWN && w.by == me {
+                    let unfelt = o.own_blow.as_ref().is_some_and(|b| !b.felt);
+                    let drawn = own_anim_of(c);
+                    let striking = matches!(
+                        drawn,
+                        gm_core::sim::anim::SWING | gm_core::sim::anim::RECOVER
+                    );
+                    if !(unfelt && striking) {
+                        continue;
+                    }
+                    if let Some(b) = o.own_blow.as_mut() {
+                        b.felt = true;
+                    }
+                    o.impulse.add(JOLT_GIVEN);
+                }
                 if key == OWN {
                     o.view_hold.tell(secs);
-                }
-                if key == OWN && w.by == me {
-                    o.impulse.add(JOLT_GIVEN);
                 }
                 if let Some(a) = self.active.as_mut() {
                     a.avatars.hold(key, secs);

@@ -104,13 +104,15 @@ A picture and a sound belong together when they are made from the same moment. T
    its own tick (a hold eats drawn motion, never timing; a swing's hold never reaches into
    its recovery). A body is held at most 100 ms in any half second (RA2's G2: holds that
    would take more are cut). A blow a guard took part of holds its striker alone; the own parry holds
-   the parrier and the striker it turned, 60 ms. One's own striker is held from its drawn
-   strike, on the frame whose ticks found the blow's contact by the client's own test of it,
-   which is the zone's: the predicted eye and facing of each active tick against the bodies
-   where the zone will have them (at the view tick the press went out with, as the zone
-   clamps that rewind, `MAX_REWIND_TICKS` behind the tick the frame comes on, and as far
-   back as its history still reaches then, `HISTORY_TICKS`); everything that says the blow
-   landed (the number, the spark, the sound, the struck body's hold) waits for the word. In
+   the parrier and the striker it turned, 60 ms. **One's own striker holds on the zone's
+   word** (the architect's decision on RA2's O1, 2026-12-25, `OWN_HOLD_ON_TEST` false): a
+   heavy blow of one's own is held, once, when its word is shown, while the own body is drawn
+   in that blow's swing or its recovery (the word comes a round trip after the strike, so its
+   hold falls in the recovery), and the camera's nod comes with it; a light one does not hold.
+   (The client's own test of the blow, which is the zone's geometric test, held with no hit
+   in 8% of the blows on a link of 100 ms and 44% against a body that dodges: the zone refuses
+   a dodged blow after its test.) Everything else that says the blow landed (the number, the
+   spark, the sound, the struck body's hold) waits for the word, as before. In
    the first person the view model is held with the own body. A heavy blow (the row's
    `heavy`, or a wind-up of 250 ms or more in the zone's ticks) and a shove (a knockback of
    200 or more) are told apart by their numbers alone. The body struck **flinches** after its
@@ -757,6 +759,16 @@ that is not marked "by design, because".
   strike test's `the_jolt_under_many_blows_is_bounded`; gm-model's
   `a_body_is_held_at_most_a_tenth_of_any_half_second` holds the first. The kit's knockdown
   jolt (2.5 up) and a heavy blow taken (1.4 up, 0.8 aside) are held to 1.5 by it.
+- 2026-12-25. One's own striker holds on the zone's word (RA2's O1, decided by the architect
+  by the rule set before the measurement): a heavy blow of one's own holds on its word, once,
+  while the own body is drawn in its swing or recovery, with the camera's nod; a light one
+  does not. The reviewer's scenes (a body that dodges, five links with and without loss) are
+  the strike test's `the_own_hold_comes_only_with_the_word`, which asserts no hold without a
+  word in every scene (log of the run: 0 in all); `the_own_hold_and_the_zone_s_word` holds the
+  same on the scenes of before. The other side of the constant (the reviewer's N6) is made
+  right: the own hold and nod come once a blow (a cleave's three words nod once) and only while
+  the own body is drawn in that blow. Rejected by the architect: keeping the hold on the
+  client's test with the nod on the word; an exemption in this contract.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

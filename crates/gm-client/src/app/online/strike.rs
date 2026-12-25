@@ -878,6 +878,23 @@ const ONE_WAY: f32 = 0.075;
 const JITTER: f32 = 0.010;
 const LOSS: f32 = 0.03;
 
+/// RA2: a link, each way: the seconds a datagram is on its way, the jitter either side, the
+/// share lost. `Net::GAME` is the network the PR measured on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Net {
+    one_way: f32,
+    jitter: f32,
+    loss: f32,
+}
+
+impl Net {
+    const GAME: Net = Net {
+        one_way: ONE_WAY,
+        jitter: JITTER,
+        loss: LOSS,
+    };
+}
+
 /// How the body the own blows are aimed at moves in a scene of the zone's own.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Moves {
@@ -887,6 +904,10 @@ enum Moves {
     /// and now the other, now standing, closing in and backing off to a distance it changes,
     /// all at moments of its own.
     Fighter,
+    /// RA2: it stands 50 units in front and dodges: so many seconds after it sees the
+    /// striker begin a wind-up it presses its dash (the kit's dodge: untouchable for 150
+    /// ms), sideways, and walks back to its place.
+    Dodger(f32),
 }
 
 /// A blow of the own hand in a scene of the zone's own: when it was pressed (seconds), what
@@ -900,8 +921,8 @@ struct Swung {
 }
 
 /// A datagram on its way: when it arrives, or never.
-fn sent(rng: &mut gm_core::rng::Rng, now: f32) -> Option<f32> {
-    (rng.next_f32() >= LOSS).then(|| now + ONE_WAY + rng.range_f32(-JITTER, JITTER))
+fn sent(rng: &mut gm_core::rng::Rng, now: f32, net: Net) -> Option<f32> {
+    (rng.next_f32() >= net.loss).then(|| now + net.one_way + rng.range_f32(-net.jitter, net.jitter))
 }
 
 /// The own blows of one scene (FEEL.md 3.6, the architect's measurement of 2026-12-24): a
@@ -921,6 +942,7 @@ fn zone_case(
     moves: Moves,
     secs: f32,
     holds: bool,
+    net: Net,
 ) -> (Vec<Swung>, Vec<String>, f32) {
     use gm_core::rng::Rng;
     use gm_core::sim::{HitKind, Zone, ZoneEvent};
@@ -935,12 +957,14 @@ fn zone_case(
     let me = zone.add_player_at(build.clone(), 0, Vec3::new(0.0, 0.0, 24.0), 0.0);
     assert_eq!(me, OWN_ID);
     let start = match moves {
-        Moves::Still => Vec3::new(50.0, 0.0, 24.0),
+        Moves::Still | Moves::Dodger(_) => Vec3::new(50.0, 0.0, 24.0),
         Moves::Fighter => Vec3::new(70.0, 0.0, 24.0),
     };
+    // RA2: when the dodger saw the wind-up begin, and whether it has dodged it.
+    let (mut wound_at, mut dodged) = (None::<f32>, false);
     let other = zone.add_player_at(test_content::phase2_build(&pack), 2, start, 180.0);
     // The striker's latency as the zone server tells it (`step.rs`: half the round trip).
-    zone.set_half_rtt_ticks(me, (ONE_WAY / dt).ceil() as u32);
+    zone.set_half_rtt_ticks(me, (net.one_way / dt).ceil() as u32);
     let reach = match blow_arc(&pack.abilities[pack.find(blow).unwrap() as usize].ability) {
         Some((arc, _)) => arc.reach,
         None => panic!("{blow} is no blow"),
@@ -1006,6 +1030,10 @@ fn zone_case(
     )
     .heavy;
     let mut swung: Vec<Swung> = Vec::new();
+    // The zone's words of the own blows' hits on their way (the reliable stream: a word lost
+    // comes a round trip later), by when they come and which blow (`App::told`).
+    let mut words: Vec<(f32, usize)> = Vec::new();
+    let mut felt: Option<usize> = None;
     let mut sent_bits: Vec<String> = Vec::new();
     let mut last_press = -10.0f32;
     let mut pressed = false;
@@ -1027,6 +1055,41 @@ fn zone_case(
             // The other body's own frame.
             let input = match moves {
                 Moves::Still => Input::default(),
+                Moves::Dodger(react) => {
+                    let (striker, from) = (
+                        zone.player(me).unwrap(),
+                        zone.player(other).unwrap().mover.mv.origin,
+                    );
+                    let winding = striker.anim == anim::WINDUP;
+                    if winding && wound_at.is_none() {
+                        (wound_at, dodged) = (Some(now), false);
+                    } else if !winding && striker.anim != anim::SWING {
+                        wound_at = None;
+                    }
+                    let facing = (striker.mover.mv.origin - from).truncate();
+                    let facing = facing.y.atan2(facing.x).to_degrees().rem_euclid(360.0);
+                    let home = (start - from).truncate();
+                    if wound_at.is_some_and(|at| now >= at + react) && !dodged {
+                        dodged = true;
+                        Input {
+                            yaw: facing,
+                            side: 1.0,
+                            ability: 1,
+                            ..Input::default()
+                        }
+                    } else if home.length() > 4.0 && wound_at.is_none() {
+                        Input {
+                            yaw: home.y.atan2(home.x).to_degrees().rem_euclid(360.0),
+                            forward: 1.0,
+                            ..Input::default()
+                        }
+                    } else {
+                        Input {
+                            yaw: facing,
+                            ..Input::default()
+                        }
+                    }
+                }
                 Moves::Fighter => {
                     if now >= side_until {
                         side = [1.0, -1.0, 0.0, 1.0, -1.0][moves_rng.below(5) as usize];
@@ -1070,9 +1133,12 @@ fn zone_case(
                 } = e
                     && attacker == me
                     && target == other
-                    && let Some(s) = swung.iter_mut().rev().find(|s| s.at <= now)
+                    && let Some(i) = swung.iter().rposition(|s| s.at <= now)
                 {
+                    let s = &mut swung[i];
                     s.hit = true;
+                    let at = sent(&mut rng, now, net).unwrap_or(now + 3.0 * net.one_way);
+                    words.push((at, i));
                 }
             }
             sent_bits.push(format!("{:?}", zone.players().collect::<Vec<_>>()));
@@ -1086,7 +1152,7 @@ fn zone_case(
             // The last of the own frames the zone ran, as every snapshot says it.
             s.last_input_tick = zone.player(me).map_or(0, |p| p.last_input_tick);
             s.normalize(None);
-            if let Some(at) = sent(&mut rng, now) {
+            if let Some(at) = sent(&mut rng, now, net) {
                 to_client.push((at, s.encode(None)));
             }
         } else {
@@ -1146,23 +1212,45 @@ fn zone_case(
                     datagram.encode(),
                     (c.mover.mv.origin, c.mover.yaw, c.mover.script)
                 ));
-                if let Some(at) = sent(&mut rng, now) {
+                if let Some(at) = sent(&mut rng, now, net) {
                     to_zone.push((at, datagram));
                 }
                 accumulator -= dt;
                 steps += 1;
             }
-            if contact.is_some()
-                && let Some(s) = swung.last_mut()
-            {
-                s.held = true;
-            }
-            // `App::own_held`, and the own body drawn.
             let own_anim = own_anim_of(&c);
-            if holds && contact.is_some() && own_anim == anim::SWING {
-                animator.hold(0.05);
-                if heavy {
-                    impulse.add(JOLT_GIVEN);
+            if OWN_HOLD_ON_TEST {
+                if contact.is_some()
+                    && let Some(s) = swung.last_mut()
+                {
+                    s.held = true;
+                }
+                // `App::own_held`, and the own body drawn.
+                if holds && contact.is_some() && own_anim == anim::SWING {
+                    animator.hold(0.05);
+                    if heavy {
+                        impulse.add(JOLT_GIVEN);
+                    }
+                }
+            } else {
+                // `App::told`: a heavy blow's word, once a blow, while the own body is drawn in
+                // its swing or its recovery, holds it and nods the camera; a light one never.
+                let due: Vec<usize> = words
+                    .iter()
+                    .filter(|(at, _)| *at <= now)
+                    .map(|(_, i)| *i)
+                    .collect();
+                words.retain(|(at, _)| *at > now);
+                for i in due {
+                    let striking = matches!(own_anim, anim::SWING | anim::RECOVER);
+                    if heavy && striking && felt != Some(i) && i + 1 == swung.len() {
+                        felt = Some(i);
+                        swung[i].held = true;
+                        if holds {
+                            animator.hold(0.05);
+                            impulse.add(JOLT_GIVEN);
+                        }
+                    }
                 }
             }
             // The camera of the frame: the aim turned by the jolt, after the frame's ticks
@@ -1802,7 +1890,7 @@ fn the_own_hold_and_the_zone_s_word() {
         ] {
             let mut all = Vec::new();
             for seed in 0..seeds {
-                let (swung, _, _) = zone_case(rate, 11 + seed, blow, moves, secs, true);
+                let (swung, _, _) = zone_case(rate, 11 + seed, blow, moves, secs, true, Net::GAME);
                 all.extend(swung);
             }
             let n = all.len();
@@ -1811,7 +1899,7 @@ fn the_own_hold_and_the_zone_s_word() {
             let hold_no_hit = all.iter().filter(|s| s.held && !s.hit).count();
             let hit_no_hold = all.iter().filter(|s| s.hit && !s.held).count();
             lines.push(format!(
-                "{} Hz, {blow}, {moves:?}: {n} blows, {held} held by the own test, {hit} hit \
+                "{} Hz, {blow}, {moves:?}: {n} blows, {held} held on the word, {hit} hit \
                  by the zone; held and no word {hold_no_hit} ({:.1}%), a word and no hold \
                  {hit_no_hold} ({:.1}%)",
                 rate.hz(),
@@ -1819,12 +1907,13 @@ fn the_own_hold_and_the_zone_s_word() {
                 100.0 * hit_no_hold as f32 / n.max(1) as f32,
             ));
             assert!(n >= 15, "{blow} {moves:?}: only {n} blows");
+            // On the word (the architect's O1): never a hold without it; a light blow holds
+            // never, a heavy one on a body standing in front always.
+            assert_eq!(hold_no_hit, 0, "{blow} {moves:?}: a hold with no word");
             if moves == Moves::Still {
-                assert_eq!(
-                    (hold_no_hit, hit_no_hold, hit),
-                    (0, 0, n),
-                    "a body standing in front: every blow held and hit"
-                );
+                let light = blow == "sword";
+                assert_eq!(hit, n, "a body standing in front: every blow hit");
+                assert_eq!(held, if light { 0 } else { n }, "{blow}: held");
             }
             blows += n;
             false_holds += hold_no_hit;
@@ -1840,18 +1929,21 @@ fn the_own_hold_and_the_zone_s_word() {
         100.0 * false_holds as f32 / blows as f32,
         worst * 100.0
     );
-    assert_eq!(
-        OWN_HOLD_ON_TEST,
-        worst <= 1.0 / 20.0,
-        "the own hold's constant stands against what the scenes measure, scene by scene"
-    );
+    // (The constant is the architect's since RA2's O1, not this measurement's: the own test
+    // held with no hit in 44% of the blows on a body that dodges, `the_own_hold_comes_only_
+    // with_the_word`.)
+    assert!(!OWN_HOLD_ON_TEST && worst == 0.0, "{worst}");
     // The same bits with holds and the camera's jolts and without them: the frames carry
     // the aim made before the jolt (FEEL.md 3.6).
     for rate in [TickRate::COMBAT, TickRate::TOWN] {
         for (blow, moves) in [("sword", Moves::Fighter), ("overhead", Moves::Still)] {
-            let (a, bits_held, jolted) = zone_case(rate, 3, blow, moves, 10.0, true);
-            let (b, bits_free, none) = zone_case(rate, 3, blow, moves, 10.0, false);
-            assert!(a.iter().any(|s| s.held), "{blow}: some blow held");
+            let (a, bits_held, jolted) = zone_case(rate, 3, blow, moves, 10.0, true, Net::GAME);
+            let (b, bits_free, none) = zone_case(rate, 3, blow, moves, 10.0, false, Net::GAME);
+            // (A light blow of the own hand holds never, on the word.)
+            assert!(
+                blow == "sword" || a.iter().any(|s| s.held),
+                "{blow}: some blow held"
+            );
             assert_eq!(a.len(), b.len());
             assert!(
                 bits_held == bits_free,
@@ -2856,6 +2948,81 @@ fn the_jolt_under_many_blows_is_bounded() {
                 turns as f32 / 2.0 / 60.0,
                 100.0 * over_one as f32 / frames as f32
             );
+        }
+    }
+}
+
+/// RA2 (review of PR 224), finding O1: the PR's own measurement (`zone_case`, FEEL.md 9's
+/// table: how often the own client holds its striker and the zone's word never comes, and
+/// how often the word comes with no hold), run again where the PR did not run it: against a
+/// body that dodges (the kit's dash: untouchable for 150 ms; the zone tests the blow where
+/// the body stood at the press's view tick and then refuses it, `apply_damage`'s
+/// `invulnerable`), and on links faster and slower than the game's 150 ms (the zone's clamp
+/// of the rewind is `min(13, half_rtt + 8)` ticks, the client's test takes 13). The
+/// architect's rule: a hold with no hit in more than one blow in twenty puts the own hold on
+/// the word. No assertion: the numbers are for him.
+#[test]
+fn the_own_hold_comes_only_with_the_word() {
+    let line = |what: &str, all: &[Swung]| {
+        let n = all.len().max(1);
+        let held = all.iter().filter(|s| s.held).count();
+        let hit = all.iter().filter(|s| s.hit).count();
+        let hold_no_hit = all.iter().filter(|s| s.held && !s.hit).count();
+        let hit_no_hold = all.iter().filter(|s| s.hit && !s.held).count();
+        println!(
+            "own hold: {what}: {} blows, {held} held, {hit} hit; held and no word {hold_no_hit} \
+             ({:.1}%), a word and no hold {hit_no_hold} ({:.1}%)",
+            all.len(),
+            100.0 * hold_no_hit as f32 / n as f32,
+            100.0 * hit_no_hold as f32 / n as f32
+        );
+        assert_eq!(hold_no_hit, 0, "{what}: a hold with no word");
+    };
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        // A body that dodges: a tenth of a second after the sword's wind-up begins (a bot's
+        // answer, or a guess), a quarter of a second after Mighty Strike's (a person's).
+        for (blow, react) in [("sword", 0.10f32), ("overhead", 0.25), ("overhead", 0.30)] {
+            let mut all = Vec::new();
+            for seed in 0..12 {
+                let moves = Moves::Dodger(react);
+                let (swung, _, _) = zone_case(rate, 11 + seed, blow, moves, 40.0, true, Net::GAME);
+                all.extend(swung);
+            }
+            let what = format!(
+                "{hz} Hz, 150 ms, {blow}, a body that dodges {:.0} ms into the wind-up",
+                react * 1000.0
+            );
+            line(&what, &all);
+        }
+        // Other links, the scenes of the PR's table (a body fighting on its feet).
+        for (ms, one_way) in [
+            (20, 0.010f32),
+            (60, 0.030),
+            (100, 0.050),
+            (150, 0.075),
+            (250, 0.125),
+        ] {
+            for loss in [0.0f32, 0.03] {
+                let net = Net {
+                    one_way,
+                    jitter: (one_way * 0.13).max(0.002),
+                    loss,
+                };
+                for (blow, seeds) in [("sword", 24u64), ("overhead", 6)] {
+                    let mut all = Vec::new();
+                    for seed in 0..seeds {
+                        let (swung, _, _) =
+                            zone_case(rate, 11 + seed, blow, Moves::Fighter, 40.0, true, net);
+                        all.extend(swung);
+                    }
+                    let what = format!(
+                        "{hz} Hz, {ms} ms round trip, {:.0}% lost, {blow}, a body fighting",
+                        loss * 100.0
+                    );
+                    line(&what, &all);
+                }
+            }
         }
     }
 }
