@@ -1250,12 +1250,15 @@ async fn a_practising_body_passes_no_trial() {
     // over the ground's edge. `the_first_blow_counts_while_practising` holds that rule.)
 
     // For real: the practice over, the master up from his knee (five seconds), the same bow,
-    // from the same place (the lesson led her down the lane, where a dummy stands between).
-    // (The mark went with the fight it was of.)
+    // from the same place. (His blows had moved her, over the fence's end at times: she leaves,
+    // and comes back to where she stood.) The mark went with the fight it was of.
     assert_eq!(hand.practise(PracticeAsk::End).await, Ok(None));
     assert_eq!(hand.kit().locked, locked::SECOND | locked::SPELL);
-    hand.go(IN_THE_LANE).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    hand.leave().await;
+    tokio::time::sleep(LOCK + Duration::from_secs(5)).await;
+    let back = (hana.character, "town", IN_THE_LANE.into(), WEST);
+    assert!(town.db.place(back.0, back.1, back.2, back.3).await.unwrap());
+    let hand = town.join(&hana, "Hana", WEST).await;
     let mark = hand.mark();
     let result = verdict(&hand, master, mark, "yard").await;
     assert!(result.passed && result.first, "{result:?}");

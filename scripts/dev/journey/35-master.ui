@@ -31,16 +31,41 @@ expect "Round 1 of 3"
 wait frames 2
 shot 36-yard-master
 
-# Eight blows, and some that miss: he comes after whoever strikes him.
+# Eight blows, and some that miss. In Classic he is picked and the hand finds him. In the
+# other styles he walks round who stands still, and a script cannot turn to him: a step back
+# brings him to the front again (in First Person with the knife: a bow would have to be
+# aimed). The last blows are struck standing, so that none of his is stepped out of yet.
 step the first round
-repeat 12
+@fps hold 3 0.2
+@fps sleep 0.6
+@rpg repeat 12
+@rpg hold 1 0.12
+@rpg sleep 0.7
+@rpg end
+@action repeat 4
+@fps repeat 4
+@action hold S 0.4
+@fps hold S 0.4
+@action sleep 0.45
+@fps sleep 0.45
 @action hold Mouse1 0.12
 @fps hold Mouse1 0.12
-@rpg hold 1 0.12
-@fps sleep 3.2
+@action sleep 0.6
+@fps sleep 0.6
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@action sleep 0.4
+@fps sleep 0.4
+@action end
+@fps end
+@action repeat 6
+@fps repeat 6
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
 @action sleep 0.7
-@rpg sleep 0.7
-end
+@fps sleep 0.7
+@action end
+@fps end
 expect "Round 2 of 3"
 wait frames 2
 shot 361-yard-knee
@@ -90,7 +115,14 @@ shot 38-lesson-second
 # (She walks to where it was clicked and does it there; a key of walking would call it off.)
 @rpg wait gone "your second move"
 
-# (One who is hurt is told first how to rest.)
+# (One who is hurt is told first how to rest, and he leaves nobody whole: so it sits down.)
+step rest after the lesson
+sleep 3
+hold Z 0.3
+sleep 6
+wait gone "to sit down"
+hold W 0.2
+
 step the lesson of the free build
 expect #notice.teach says "You are unbound"
 wait frames 3
