@@ -9,6 +9,7 @@
 //! nothing here touches the GPU or the network.
 #![forbid(unsafe_code)]
 
+pub mod air;
 pub mod areas;
 pub mod entity;
 mod forges;
@@ -29,6 +30,7 @@ use std::path::Path;
 
 use glam::Vec3;
 
+pub use air::{AirArea, MapAir};
 pub use areas::{Area, Goal, Rack};
 pub use atmosphere::{Atmosphere, RoomFog};
 pub use entity::Entity;

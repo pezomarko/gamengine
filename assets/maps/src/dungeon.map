@@ -12,6 +12,7 @@
 "gm_fog_density" "0.0007"
 "gm_fog_color" "5 5 8"
 "gm_music" "dungeon"
+"gm_ambience" "drone"
 {
 ( 1504 -2176 -480 ) ( 1504 -2208 -480 ) ( 1504 -2208 320 ) dng_wall_damp 0 0 0 1 1
 ( 800 -2208 320 ) ( 800 -2208 -480 ) ( 800 -2176 -480 ) dng_wall_damp 0 0 0 1 1

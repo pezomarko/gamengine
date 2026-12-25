@@ -1521,11 +1521,6 @@ impl App {
         // switched to (`switch_map`).
         let same = map_hash == o.map_hash;
         self.sound.music.zone(&map, same.then_some(&self.bsp));
-        if map_hash == o.map_hash
-            && let Some(air) = ambience_of(&self.bsp)
-        {
-            self.sound.air_named(air);
-        }
         if same {
             self.sound.air.place_map(&self.bsp);
         }

@@ -541,6 +541,33 @@ flames and forges.
   again only once it has gone quiet.
 - **Muting the game mutes the air** (it is under the master); it has no setting of its own.
 
+**What a place names** (`gm-bsp/src/air.rs`; BUILDING.md's vocabulary):
+
+| Where | Key | Values |
+|---|---|---|
+| a map's worldspawn | `gm_ambience` | a kind, `none`, or kinds with commas, each whole; a map that says nothing goes by its name (`town` is `murmur,wind`, `dungeon` `drone`, any other `wind`: v1's rule) |
+| a `gm_area` | `ambience`, `ambience_band` | the kind inside its box; the units of depth inside it over which it comes in (512, 16 m, when left out) |
+| a `gm_flame` of `size` 1.5 or more | (none) | sounds as a fire (a torch's is 1) |
+| a `gm_forge` | (none) | sounds as a forge |
+
+**A place's air changes with the place, not at a line** (AIR.md 5): the map's kinds, each
+whole; then each `gm_area` that holds the listener and names an air, the larger box first:
+with weight `w = clamp(depth inside the box / its band, 0, 1)`, its depth the distance to the
+nearest of its four sides (its floor and ceiling bound it and do not fade it), everything
+under it is multiplied by `1 - w` and its own kind added at `w`. Because the weights come from
+where the body stands, a body that stops on a line hears the mixture hold. The kinds and
+weights make one bed, so a loop two kinds share never stops and starts: its gain and pitch
+slide. **Today's three maps** name today's three kinds (2026-12-25): the town `murmur,wind`,
+the dungeon `drone`, the arena `wind`; so they sound as places of their kind, at v1's levels,
+without the pumping; the test room says nothing and is `wind` by its name. No area of them
+names an air yet (the composer's design names places of the land: AIR.md 4). A kind's name no
+row has is silent and logged (a map check that refuses it is proposed, not built). **The
+kinds are a table in code** (`gm_model::sound::air::KIND`, eighteen rows), not content: moving
+them to content would want a section of the manifest (CONTENT.md 5.2) for the kinds, the beds
+and the things with their numbers, its format number taken, `gm-tools content check` refusing
+a kind's loop that is no loop patch and a gain or pitch out of range, and the client reading
+the kinds from the manifest it already resolves the sound sets from (2.1).
+
 Rejected (the composer's, AIR.md 13): a filter a voice (a pitch does what was needed); one
 voice a loop in each ear (each ear would hear one voice alone, 0.95 to 1.00 like itself); a
 gust of three slow sines (its longest wave came round every 11.3 s); the surf, a fire or a

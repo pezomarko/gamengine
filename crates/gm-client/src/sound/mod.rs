@@ -492,12 +492,6 @@ impl Sound {
         self.air.by_name(map);
     }
 
-    /// The air as the map's worldspawn names it (`gm_ambience`): a kind of air, `none`, or
-    /// kinds with commas (today's `wind`, `murmur` and `drone` are kinds).
-    pub fn air_named(&mut self, names: &str) {
-        self.air.named(names);
-    }
-
     /// A zone left: every voice stops, the air fades, nothing is read from the next
     /// frame.
     pub fn quiet(&mut self) {

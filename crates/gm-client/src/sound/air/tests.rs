@@ -439,3 +439,68 @@ fn the_callback_allocates_nothing_with_the_air_and_its_block_is_measured() {
         rows.join("; ")
     );
 }
+
+/// AIR.md 5.2: a place's box lays its air over what is under it by its depth inside it over
+/// its band (to the nearest of its four sides: its floor and ceiling bound it and do not fade
+/// it), the larger box first, a smaller one inside it over both; outside, the map's kinds.
+#[test]
+fn a_place_s_box_comes_in_over_its_depth() {
+    let k = |n: &str| table::kind_named(n).unwrap();
+    let mut air = Air::new(false);
+    air.named("vale");
+    let hall = room(
+        "hall",
+        Some(192.0),
+        Vec3::new(-512.0, -256.0, -64.0),
+        Vec3::new(512.0, 256.0, 192.0),
+    )
+    .unwrap();
+    let court = room(
+        "court",
+        None,
+        Vec3::new(-128.0, -128.0, -64.0),
+        Vec3::new(128.0, 128.0, 192.0),
+    )
+    .unwrap();
+    assert_eq!(court.band, AREA_BAND, "16 m when it says none");
+    assert!(room("no_such_kind", None, Vec3::ZERO, Vec3::ONE).is_none());
+    // Given the smaller first: the larger is laid down first all the same.
+    air.place(&[], &[], vec![court, hall]);
+    let near = |a: &[(usize, f32)], b: &[(usize, f32)]| {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(x, y)| x.0 == y.0 && (x.1 - y.1).abs() < 1e-5)
+    };
+    let at = |x: f32, y: f32, z: f32| air.here(Vec3::new(x, y, z));
+    assert!(
+        near(&at(-600.0, 0.0, 0.0), &[(k("vale"), 1.0)]),
+        "outside: the map's"
+    );
+    assert!(near(
+        &at(-512.0 + 96.0, 0.0, 0.0),
+        &[(k("vale"), 0.5), (k("hall"), 0.5)]
+    ));
+    // Near its floor, deep from its sides: the floor does not fade it.
+    assert!(near(&at(-300.0, 0.0, -60.0), &[(k("hall"), 1.0)]));
+    // In the court inside the hall: the court over the hall, by the court's own depth.
+    assert!(near(
+        &at(-128.0 + 64.0, 0.0, 0.0),
+        &[(k("hall"), 0.875), (k("court"), 0.125)]
+    ));
+    // The weights of a crossing make the bed of 9.2: the wind of both, the drone of the hall's.
+    air.frame(
+        0.016,
+        Listener {
+            pos: Vec3::new(-416.0, 0.0, 0.0),
+            yaw: 0.0,
+        },
+        32,
+    );
+    let rows: Vec<Key> = air.holds.iter().flatten().copied().collect();
+    assert!(
+        rows.contains(&Key::Bed(0, 0))
+            && rows.contains(&Key::Bed(3, 0))
+            && rows.contains(&Key::Bed(1, 2))
+    );
+}

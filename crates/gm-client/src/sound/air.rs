@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use glam::Vec3;
 use gm_model::sound::air::{
-    self as table, BED, CUE_RESERVE, CUES_A_FRAME, FIRE_SIZE, KIND, RAMP_SECS, SLOTS, Shots, Thing,
-    UNITS_PER_M,
+    self as table, AREA_BAND, BED, CUE_RESERVE, CUES_A_FRAME, FIRE_SIZE, KIND, RAMP_SECS, SLOTS,
+    Shots, Thing, UNITS_PER_M,
 };
 
 use super::Listener;
@@ -323,8 +323,25 @@ impl Air {
         self.rooms = rooms;
     }
 
-    /// The things of a map as it says them: its flames of size 1.5 and over, its forges.
+    /// The air of a map as it says it (SOUND.md 3.3): its worldspawn's kinds, believed over its
+    /// name; its places' boxes with an air of their own; its flames of size 1.5 and over and
+    /// its forges.
     pub fn place_map(&mut self, bsp: &gm_bsp::Bsp) {
+        let said = bsp.air();
+        if let Some(kinds) = &said.kinds {
+            self.named(kinds);
+        }
+        let rooms = said
+            .areas
+            .iter()
+            .filter_map(|a| {
+                let r = room(&a.kind, a.band, a.min, a.max);
+                if r.is_none() {
+                    log::warn!("sound: the air knows no kind {:?} (a place's)", a.kind);
+                }
+                r
+            })
+            .collect();
         let fires: Vec<Vec3> = bsp
             .flames()
             .iter()
@@ -332,7 +349,6 @@ impl Air {
             .map(|f| f.origin)
             .collect();
         let forges: Vec<Vec3> = bsp.forge_posts().iter().map(|f| f.origin).collect();
-        let rooms = self.rooms.clone();
         self.place(&fires, &forges, rooms);
     }
 
@@ -655,6 +671,17 @@ fn pan(l: Listener, at: Vec3) -> (f32, f32) {
     };
     let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
     (angle.cos(), angle.sin())
+}
+
+/// A place's box with an air of its own, as the map says it: its kind by name (`None` when no
+/// kind has that name), its band in units (16 m when it says none).
+pub fn room(kind: &str, band: Option<f32>, min: Vec3, max: Vec3) -> Option<Room> {
+    Some(Room {
+        kind: table::kind_named(kind)?,
+        band: band.filter(|b| *b > 0.0).unwrap_or(AREA_BAND),
+        min,
+        max,
+    })
 }
 
 /// The frame of the air in the sound (`Sound::end_frame`): told the listener and the free
