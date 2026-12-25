@@ -29,6 +29,10 @@ pub struct Order {
 }
 
 impl Order {
+    pub fn needs(&self) -> Option<&str> {
+        self.needs.as_deref()
+    }
+
     pub fn of(world: &Bsp, map: &str, pack: &ContentPack, journey: &Journey) -> Order {
         let rooms = world.rooms(pack, map);
         let shut = gm_bsp::shut_rooms(&rooms, pack, &journey.passed, journey.bound);
@@ -115,17 +119,35 @@ impl Raid {
         Raid::of(world, seed, None)
     }
 
-    /// A raid on the posts of one encounter alone (`only`: its name before any `#`, as a
-    /// trial names it): the Yard's masters, say, among a town's dummies and people.
-    pub fn of(world: &Bsp, seed: u64, only: Option<&str>) -> Raid {
+    /// The posts of one encounter alone (`only`: its name before any `#`, as a trial names
+    /// it), or all, and the creatures on them where it is one alone.
+    fn posts_of(world: &Bsp, only: Option<&str>) -> (Vec<(String, Vec3)>, Option<Vec<String>>) {
         let of_it: Vec<_> = world
             .creature_posts()
             .into_iter()
             .filter(|p| only.is_none_or(|name| gm_ai::encounter_base(&p.encounter) == name))
             .collect();
         let only = only.map(|_| of_it.iter().map(|p| p.creature.clone()).collect());
-        let posts: Vec<(String, Vec3)> =
-            of_it.into_iter().map(|p| (p.encounter, p.origin)).collect();
+        (
+            of_it.into_iter().map(|p| (p.encounter, p.origin)).collect(),
+            only,
+        )
+    }
+
+    /// From here on it is on one encounter alone.
+    pub(crate) fn turn_to(&mut self, world: &Bsp, encounter: &str) {
+        (self.posts, self.only) = Raid::posts_of(world, Some(encounter));
+        self.raider = None;
+    }
+
+    pub(crate) fn nav(&self) -> &NavGrid {
+        &self.nav
+    }
+
+    /// A raid on the posts of one encounter alone: the Yard's masters, say, among a town's
+    /// dummies and people.
+    pub fn of(world: &Bsp, seed: u64, only: Option<&str>) -> Raid {
+        let (posts, only) = Raid::posts_of(world, only);
         Raid {
             order: Order::default(),
             stays: None,

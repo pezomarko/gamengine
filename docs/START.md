@@ -161,8 +161,9 @@ as a toast). SKILLS.md 4 is updated by J5.
 CLIENT.md 4.8 the card).**
 
 - **The card is the hub's.** `Altar` at a `gm_altar` (the stall's rule of reach; alive, in
-  person, out of the fight lock, neither the character nor its squad in an engaged
-  encounter, and no weapon of the practice rack in its hands) is answered with `RiteCard`:
+  person, out of the fight lock, in no fight it has joined itself (until 2026-12-25 its squad's
+  refused it too: a winner's squad had fallen upon the Warden he walked past), and no weapon of
+  the practice rack in its hands) is answered with `RiteCard`:
   whether the rite may be performed, the build as the
   hub holds it, the weapons that may be chosen with the form each would wake, whether the one
   in hand takes none, and the Essence that is awake already. Looking writes nothing.
@@ -603,8 +604,14 @@ After it the map points at what the world offers next: the arena, the smith, hir
     he stands, alone, and beside one who needs him and never strikes): with a fight of 1 s 30 kills
     and 30 drops against 173 and 29; of 45 s, 22 and 22 against 55 and 19; of 150 s, 13 and 13
     against 21 and 11. The price, said when he is called and again as the fight with him begins: a
-    newcomer who comes within two minutes of the Warden's last fall passes his stage on a Warden
-    without a drop.
+    newcomer who comes within ten minutes of the Warden's last fall (two, until 2026-12-25) passes his
+    stage on a Warden without a drop.
+  - **A line holds the whole fight, and the winner has peace** (2026-12-25; COMPANIONS.md 9.4, 9.5):
+    the creatures a held player fights and his squad turn back at his line, and nothing lands across
+    it; a creature of a stage's room stays in it; a fight is not begun again over somebody who stands
+    in it, and says so when it is; whoever has beaten the Warden walks to the altar and stands there
+    for as long as he likes without the Warden rising over him, unless somebody who needs him comes,
+    and then that fight is not his.
   - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
     behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
     say whose pass it is.

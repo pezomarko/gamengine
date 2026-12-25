@@ -38,6 +38,11 @@ struct Stand {
 /// of the fights). `squads`: it lends its three companions. `None` without
 /// `GM_TEST_DATABASE_URL`.
 async fn stand_up(squads: bool, change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
+    stand_against(20, squads, change).await
+}
+
+/// The same, with creatures of a `weak`th part of their health.
+async fn stand_against(weak: u16, squads: bool, change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
     let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -45,7 +50,7 @@ async fn stand_up(squads: bool, change: impl Fn(&mut ZoneWorld)) -> Option<Stand
     let mut content: ContentPack =
         gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
     for c in &mut content.creatures {
-        c.health = (c.health / 20).max(5);
+        c.health = (c.health / weak).max(5);
         c.might *= 0.2;
     }
     let looks = || gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
@@ -292,6 +297,97 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
         b.heard
             .iter()
             .any(|(from, text)| *from == 0 && *text == said)
+    );
+}
+
+/// What a new player met on 2026-12-25 (B-18): he runs from the Warden to the altar's mouth,
+/// which is shut to him, and waits. The Warden comes after him as far as his own chamber
+/// goes and turns there, his squad stays with him, and nobody of them all is ever seen in
+/// the room he may not enter. Then he walks back to the stairs he came in by, and the door
+/// there is one (B-20): it answers him, though no other zone is up to let him in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_against(1, true, |_| {}).await else {
+        return;
+    };
+    let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
+    stand.made("Runner", &whole).await;
+    let ran = stand.play("Runner", Behaviour::Lure, 90).await;
+    let b = &ran.reports[0];
+    let saw = b
+        .lure
+        .expect("the map gives it a fight, a line and a way out");
+    println!(
+        "{:.1} s, held at {:?}, {saw:?}, heard {:?}",
+        b.secs, b.held_at, b.heard
+    );
+    assert_eq!(b.held_at, ["altar_room"]);
+    assert!(saw.stood > 14.0);
+    assert!(saw.over <= 1.5, "{} units over the line", saw.over);
+    assert!(saw.out <= 1.5, "he left his chamber by {} units", saw.out);
+    assert!(saw.came > 100.0, "he came after him: {}", saw.came);
+    assert!(saw.at_the_door);
+    let town = gm_content::words::place("town");
+    let args = [("place", town.as_str().into())];
+    let closed = gm_words::say(gm_words::W::SaidTravelClosedText, &args);
+    let answer = b
+        .heard
+        .iter()
+        .any(|(from, text)| *from == 0 && *text == closed);
+    assert!(answer, "the door answers: {:?}", b.heard);
+}
+
+/// B-29: whoever has beaten the Warden comes back to the dungeon, whether he died or left, and
+/// finds him standing. He walks past him to the altar behind him and binds there, while
+/// somebody who still needs the Warden fights him: the Warden has no eyes for him, his squad
+/// keeps out of it, and that others fight is no reason to refuse him the rite. (Until
+/// 2026-12-25 his squad fell upon the Warden, the altar refused him for it, and the Warden
+/// killed him before it.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_has_beaten_the_warden_binds_while_another_fights_him() {
+    let _database = DATABASE.lock().await;
+    let others = ["gate", "hall", "antechamber"];
+    let only_the_warden = |world: &mut ZoneWorld| {
+        let posts = &mut world.creature_posts;
+        posts.retain(|p| !others.contains(&p.encounter.as_str()));
+    };
+    let Some(stand) = stand_against(1, true, only_the_warden).await else {
+        return;
+    };
+    let whole = ["arrival", "yard", "gate", "hall", "antechamber", "warden"];
+    let winner = stand.made("Winner", &whole).await;
+    stand.made("Needy", &whole[..5]).await;
+    // (She is in her fight before he comes by.)
+    let late = async {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        stand.play("Winner", Behaviour::Journey, 70).await
+    };
+    let (needy, won) = tokio::join!(stand.play("Needy", Behaviour::Dash, 100), late);
+    let (n, b) = (&needy.reports[0], &won.reports[0]);
+    let j = b.journey.as_ref().expect("a newcomer's report");
+    println!(
+        "she: {:.1} s, cleared {:?}, resets {}, deaths {}; he: {:.1} s, rite {:?}, deaths {}, health {}, squad {}, cleared {:?}, heard {:?}",
+        n.secs,
+        n.cleared,
+        n.resets,
+        n.own_deaths,
+        b.secs,
+        j.rite,
+        b.own_deaths,
+        b.final_health,
+        b.squad_max,
+        b.cleared,
+        b.heard
+    );
+    assert!(won.trials.contains(&"rite".to_string()), "{:?}", won.trials);
+    assert!(stand.essence(winner).await.is_some());
+    assert_eq!((b.own_deaths, b.squad_max), (0, 3));
+    // Nothing of her fight was his: he was told of none, and no verdict.
+    assert!(
+        b.results.iter().all(|r| r.key != "warden"),
+        "{:?}",
+        b.results
     );
 }
 

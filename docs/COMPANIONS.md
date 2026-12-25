@@ -462,8 +462,9 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   While it waits, a companion that has one of them in sight within 20 m says so in its row of
   the HUD: "waits for your first blow" (`Squad::held`, `Doing::Wait`, LOOK.md 3.1).
 
-  Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
-  human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
+  Then it fights as before. In a fight that is no stage's, for a
+  human whose journey nobody told the director (a zone without a hub) nothing waits. (Since
+  2026-12-25 it waits in a room he has passed as well: a second walk down is his to open too.) **Each
   commander opens for his own squad**: another person of the party, or his squad, is nobody's
   lent help and waits for nobody.
 - **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
@@ -471,8 +472,8 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   beat him, or at that one's companions, while they stay in the zone; struck, he fights as
   ever. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
   somebody practised in (`Director::spoil`) is no pass: he is back after the 5 s.
-- **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s,
-  or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
+- **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s
+  while nobody of the fight stands in its room (9.4), or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
   cooldowns, threat); the ledger is discarded; the dead are released.
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
@@ -502,6 +503,59 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
     and nobody fights them, they are the ordinary ones.
   - Bots do as a player has to: the raider turns back to the stage that opens the room before it,
     and stays in a room that is coming back for one of its party (`gm-bot/src/raid.rs`).
+
+- **A line holds everybody in the fight** (9.4, 2026-12-25; the director's decision 8 of that
+  morning; `order.rs`). Who found it: a new player (B-18) stood at the altar room's edge, which is
+  shut until the Warden is beaten, while the Warden and all three of his squad had gone past him
+  into that room, fought on there, and struck him through the haze. A room that is shut to a player
+  is now shut to whoever is in his fight, by the map's own boxes:
+  - *His squad* carries his walls (`Zone::set_wards`): it does not follow a fight into a room he may
+    not enter, and one that is beyond the line all the same (thrown, or there before it was one)
+    drops what it is at and walks back to him.
+  - *The creatures he fights* have as walls every room that is shut to somebody present who is on
+    their table or on their fight's ledger (his squad's names count as his), but for their own.
+    One that stands beyond such a line walks out of it and is then held.
+  - *Nothing lands across it*, in either direction: two bodies with a shut line of either of them
+    between them are nothing to each other (`Player::apart`): no blow, no shape on the ground, no
+    ring, nothing thrown, no sight, no healing. A blow that lands for nothing says which room is
+    shut (`ZoneEvent::Shut`), as in 9.3.
+  - *Two players at different stages*: the line stands for the creature as long as the one it is shut
+    to is in the fight. The other may walk through it, and is then out of the fight, both ways,
+    until he comes back. Rejected: a line that opens for the creature when the one ahead crosses it
+    (he would drag the fight away from the one behind, which is the fault itself).
+  - *A creature pulled to the line by one who then steps back* follows him on its own side.
+- **A room keeps its own** (9.4). A creature of a stage's room fights in it: it stops at the room's
+  mouth, 24 units inside, and turns to whoever is in there with it; somebody outside, whom it hates
+  the most, counts for nothing while another of the fight is inside; pushed out, it walks back.
+  Creatures of no room (a camp, a land's) are leashed as before. It keeps the player in his fight:
+  the other way, a Warden who runs out after a healer and is whole again when he is back, is how a
+  new player's third try was thrown away without a word (B-19: 15 s without a blow while the Warden
+  chased her up the stairs; he began again, whole, 0.12 s later).
+- **A fight is not thrown away over somebody who stands in it** (9.4). The quiet of 15 s counts from
+  when nobody of the fight was left alive in its room. And when a stage's fight does begin again,
+  whoever was in it is told at that moment: in the chat and a toast ("The Warden is back in the
+  chamber and whole again. Your squad is on its feet."; the words are the stage's `again`; "You were
+  gone too long..." to a party that went out of a fight others carry on), and for 15 s under the
+  tracker's task ("The fight begins again from nothing.").
+- **Whoever has beaten a boss walks on in peace** (9.5, 2026-12-25, B-29; `peace.rs`): the Warden had
+  stood up two minutes after his fall and killed the winner on his way to the altar; and one who had
+  died or left in between found him standing, was refused the rite because his own squad had fallen
+  upon him, and was killed at the altar. For a human who has passed the stage a boss's fight is, by
+  the hub's reading and so on every later visit too, and for his squad:
+  - In his own time (now ten minutes, as his men's: `respawn_s`) the boss does not stand up while
+    such a human whose next step is behind him (the rite) is in his room, in a room behind it, or on
+    the way between. Who has nothing left to do there waits for him like anybody else: a bound
+    character who comes for his drop is not kept from it by standing in the chamber.
+  - Standing, he has no eyes for him or his squad, whatever they do for somebody else.
+  - Somebody who still needs him calls him back all the same (9.3), whoever stands there: nobody
+    keeps another from his stage by standing at the altar. That fight is then not the victor's, though
+    it may be his party's: his squad does not join it and mends nobody in it, his healing puts nobody
+    on its ledger, and a blow that was meant for another does not draw him in.
+  - All that ends when he strikes the boss by his own hand or sends his squad at him, until that fight
+    is over (or his party out of it).
+  - **The altar** asks whether *he* is in a fight he has joined (`Director::in_a_fight_of_its_own`), and
+    not what his squad or his party is at.
+  - The other rooms' creatures know no such peace: a second walk down is a walk through fights.
 
 Clients are told `Encounter { name, state }` (engaged, reset, cleared with the time) so the
 HUD can say so; only participants and bodies in sight of a creature of the encounter are told.

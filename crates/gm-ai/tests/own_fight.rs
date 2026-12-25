@@ -208,15 +208,23 @@ fn a_squad_waits_for_its_commander_to_open_a_stage_he_has_not_passed() {
     assert!(s.struck(s.mate, s.foe), "and then his squad fights");
 }
 
-/// The stage is behind him, or the zone knows of no journey: the squad fights at sight, as
-/// it always did.
+/// In a room that is behind him his squad holds its hands as well (2026-12-25: a winner's
+/// squad fell upon the Warden he was walking past), and fights when he is in a fight there.
 #[test]
-fn a_squad_does_not_wait_in_a_room_its_commander_has_passed() {
+fn a_squad_waits_in_a_room_its_commander_has_passed_too() {
     let passed = ["yard", "gate", "hall"];
     let mut s = Scene::new("dungeon", "cutthroat", "hall", &passed, true);
     s.put(s.mate, BEFORE);
     s.run(4000, 0);
-    assert!(s.struck(s.mate, s.foe));
+    assert!(!s.struck(s.mate, s.foe) && !s.struck(s.foe, s.mate));
+    s.put(s.me, BEFORE + Vec3::Y * 60.0);
+    s.run(6000, 0);
+    assert!(s.struck(s.foe, s.me) && s.struck(s.mate, s.foe));
+}
+
+/// A fight that is no stage's: the squad fights at sight, as it always did.
+#[test]
+fn a_squad_does_not_wait_in_a_fight_that_is_no_stages() {
     let mut s = Scene::new("dungeon", "cutthroat", "nobodys", &["yard"], true);
     s.put(s.mate, BEFORE);
     s.run(4000, 0);

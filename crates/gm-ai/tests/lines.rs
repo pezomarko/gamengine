@@ -7,7 +7,10 @@
 
 mod common;
 
-use common::rooms::{CAMP, G, GATE, H, HALL, K, KEEP, Scene, at, forward, room};
+use std::path::Path;
+
+use common::rooms::{CAMP, G, GATE, H, HALL, K, KEEP, Scene, at, room};
+use common::{MAPS, content, rooms_of, set_order, set_rooms, starter};
 use glam::Vec3;
 use gm_ai::director::{DirectorEvent, QUIET_MS};
 use gm_ai::{EncounterState, Room};
@@ -110,6 +113,23 @@ fn a_creature_keeps_to_its_room_and_the_fight_goes_on() {
     s.stand(warden, 1080.0);
     s.run(1.5, &[]);
     assert!(s.x(warden) < GATE.1, "still out: {}", s.x(warden));
+}
+
+/// One that is posted outside the room its stage is named after keeps to none: the Yard's
+/// masters stand beside the practice ground, and were pinned to their posts by an earlier
+/// draft of this.
+#[test]
+fn a_creature_posted_outside_its_stages_room_goes_where_its_fight_is() {
+    let mut s = Scene::new(TickRate::COMBAT, &[("cutthroat", "gate", GATE.1 + 100.0)]);
+    let thug = foe(&s, "gate");
+    let he = s.human(GATE.1 + 400.0, 0, 0);
+    for id in [thug, he] {
+        s.zone.set_unhurt(id, true);
+    }
+    s.strike(he, "gate");
+    s.run(3.0, &[]);
+    let gap = (s.x(thug) - s.x(he)).abs();
+    assert!(gap < 200.0, "{gap} units from him, 300 at first");
 }
 
 /// B-19: fifteen seconds without a blow threw the fight away, with the player in the room.
@@ -267,6 +287,7 @@ fn a_wardens_end(rate: TickRate) -> (Scene, u32, u32) {
             Vec3::new(3300.0, -400.0, 0.0),
             Vec3::new(3900.0, 400.0, 256.0),
         )],
+        stage: "rite".into(),
     };
     let rooms = vec![room("gate", GATE), room("warden", KEEP), altar];
     s.director.set_rooms(&mut s.zone, rooms);
@@ -284,7 +305,7 @@ fn passed(upto: &str) -> Vec<String> {
 /// leaves the victor, his squad and what he does alone until he strikes him.
 #[test]
 fn who_has_beaten_the_warden_walks_to_the_altar_in_peace() {
-    let (mut s, chamber, altar) = a_wardens_end(TickRate::new(20));
+    let mut s = a_wardens_end(TickRate::new(20)).0;
     let victor = s.human(2300.0, 0, 0);
     s.fell(victor, "warden");
     s.director.set_passed(victor, &passed("warden"));
@@ -298,8 +319,11 @@ fn who_has_beaten_the_warden_walks_to_the_altar_in_peace() {
             "he stood up with him at {x}"
         );
     }
-    // Gone back to the camp, he leaves him to his own time, which has come.
-    s.stand(victor, CAMP.x);
+    // Bound, he has nothing left to do there, and waits for him like anybody else; or gone
+    // back to the camp: the Warden's own time has come long ago.
+    let mut bound = passed("warden");
+    bound.push("rite".into());
+    s.director.set_passed(victor, &bound);
     assert!(s.back_after("warden", 5.0).is_some());
     // He comes back: the Warden sees him and his, and lets them pass.
     let warden = foe(&s, "warden");
@@ -309,11 +333,29 @@ fn who_has_beaten_the_warden_walks_to_the_altar_in_peace() {
     s.run(10.0, &[]);
     assert_eq!(s.director.creature_target(warden), None);
     assert!(!s.director.encounter_engaged("warden"));
+    // He dies on another way down and gets up at the camp: it is the same to the Warden. So it
+    // is when he has left and comes back, as the hub reads his journey then.
+    s.zone.player_mut(victor).unwrap().alive = false;
+    s.run(1.0, &[]);
+    s.zone.revive(victor, at(CAMP.x), 0.0, false);
+    s.stand(victor, 2400.0);
+    s.run(6.0, &[]);
+    assert_eq!(s.director.creature_target(warden), None);
+    s.director.human_left(&mut s.zone, victor);
+    s.zone.remove_player(victor);
+    let victor = s.human(2400.0, 0, 0);
+    s.director.set_passed(victor, &passed("warden"));
+    let squad = s.squad(victor);
+    s.run(6.0, &[]);
+    assert_eq!(s.director.creature_target(warden), None);
+    assert!(!s.director.encounter_engaged("warden"));
+    for id in squad {
+        assert!(s.zone.player(id).unwrap().alive);
+    }
     // He strikes him: then he has a fight, and his squad with him.
     s.strike(victor, "warden");
     s.run(1.0, &[]);
     assert_eq!(s.director.creature_target(warden), Some(victor));
-    let _ = (chamber, altar);
 }
 
 /// The same with a second one who still needs the Warden, of his party: he comes in while
@@ -347,8 +389,30 @@ fn a_victor_is_not_drawn_into_the_fight_of_one_who_needs_it() {
             if squad.contains(source) && *target == needs)
     };
     assert!(!s.events.iter().any(mended), "his healer is in it");
+    // It is not his by what he does for the other, nor by a blow that was meant for her: he
+    // may begin the rite beside it.
+    let mended = ZoneEvent::Healed {
+        source: victor,
+        target: needs,
+        amount: 20,
+    };
+    let stray = ZoneEvent::Hit {
+        attacker: warden,
+        target: victor,
+        amount: 3,
+        kind: gm_core::sim::HitKind::Area,
+        absorbed: 0,
+        at: Vec3::ZERO,
+        matchup: None,
+    };
+    s.settle(vec![mended, stray]);
+    s.run(3.0, &[]);
+    assert_eq!(s.director.creature_target(warden), Some(needs));
+    assert!(!s.director.in_a_fight_of_its_own(victor));
+    assert!(s.director.in_a_fight_of_its_own(needs));
     // He joins it.
     s.strike(victor, "warden");
+    assert!(s.director.in_a_fight_of_its_own(victor));
     s.run(8.0, &[]);
     let helps = |e: &ZoneEvent| {
         matches!(e, ZoneEvent::Hit { attacker, target, .. }
@@ -362,5 +426,173 @@ fn a_victor_is_not_drawn_into_the_fight_of_one_who_needs_it() {
         sent || s.events.iter().any(helps),
         "his squad goes with him"
     );
-    let _ = (forward, at, G, HALL);
+}
+
+/// What was seen of the Warden's fight by one who ran from it to the altar room's edge.
+#[derive(Debug, Default)]
+struct Seen {
+    /// Seconds (summed over them) that he and the squad's living ones stood beyond the line.
+    warden_beyond: f32,
+    squad_beyond: f32,
+    /// Blows that landed across it, either way.
+    across: u32,
+    resets: u32,
+    /// Seconds a second blow or none was taken by anybody: how long the fight stood still.
+    still: f32,
+    alive: bool,
+}
+
+/// B-18 on the dungeon itself: a new character of `body` with the lent squad, whose stage is
+/// the Warden, strikes him, runs to the altar room's edge and waits there for 45 s.
+fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
+    let world = gm_bsp::Bsp::load(&Path::new(MAPS).join("dungeon.bsp")).expect("dungeon built");
+    let (rate, pack) = (TickRate::COMBAT, content());
+    let rooms = rooms_of("dungeon", &pack);
+    let of = |place: &str| {
+        rooms
+            .iter()
+            .find(|r| r.place == place)
+            .expect("a room")
+            .boxes[0]
+    };
+    let altar = of("altar_room");
+    let goals = world.goals();
+    let goal = |key: &str| goals.iter().find(|g| g.key == key).expect("a goal").origin;
+    let posts: Vec<gm_ai::director::CreatureSpawn> = world
+        .creature_posts()
+        .into_iter()
+        .filter(|p| p.encounter == "warden")
+        .map(|p| gm_ai::director::CreatureSpawn {
+            creature: p.creature,
+            encounter: p.encounter,
+            origin: p.origin,
+            yaw: p.yaw,
+        })
+        .collect();
+    let spawn = goal("antechamber") + Vec3::Z * 32.0;
+    let spawns = vec![gm_core::sim::Spawn {
+        origin: spawn,
+        yaw: 270.0,
+        team: 1,
+    }];
+    let mut zone = gm_core::sim::Zone::new(rate, seed, spawns, pack.clone());
+    let trials = ["arrival", "yard", "gate", "hall", "antechamber"].map(String::from);
+    let (build, worn) = starter(&pack, body, &trials);
+    let sheet = gm_core::build::Sheet::wearing(build, worn.clone(), &pack, 1);
+    let he = zone.add_body(sheet, spawn, 270.0, gm_core::sim::Driver::Mind);
+    zone.set_worn(he, worn);
+    let mut director =
+        gm_ai::director::Director::new(&mut zone, &world, "dungeon", &[spawn], &posts, seed);
+    set_rooms(&mut director, &mut zone, &rooms);
+    director.set_passed(he, &trials);
+    set_order(&mut director, &mut zone, &rooms, he, &trials);
+    for preset in ["ironclad", "mender", "frostweaver"] {
+        let spec = gm_ai::director::CompanionSpec {
+            name: preset.into(),
+            build: pack.build(preset).unwrap().clone(),
+            recruit: true,
+            hire: None,
+        };
+        director.add_companion(&mut zone, &world, he, spec).unwrap();
+    }
+    let warden = director.creatures_of(&zone, "warden")[0].0;
+    let near = zone.player(warden).unwrap().mover.mv.origin + Vec3::Y * 260.0;
+    let near = zone.spot_near(&world, near, gm_core::trace::Hull::Player);
+    let ids: Vec<EntityId> = director.squad(he).iter().map(|m| m.id).collect();
+    for (i, id) in ids.iter().copied().chain([he]).enumerate() {
+        let at = near + Vec3::X * (i as f32 * 48.0 - 72.0);
+        zone.player_mut(id).unwrap().mover.mv.origin = at;
+    }
+    // The first blow is his; then he runs.
+    let opens = [ZoneEvent::Hit {
+        attacker: he,
+        target: warden,
+        amount: 5,
+        kind: gm_core::sim::HitKind::Melee,
+        absorbed: 0,
+        at: Vec3::ZERO,
+        matchup: None,
+    }];
+    director.post_step(&mut zone, &world, &opens);
+    let mut way = gm_ai::Navigator::default();
+    let (mut seen, hz) = (Seen::default(), rate.hz());
+    let dt = 1.0 / hz as f32;
+    let mut last_blow = 0;
+    for t in 0..50 * hz {
+        let me = zone.player(he).unwrap().mover.mv.origin;
+        let to = goal("rite");
+        let steer = way.steer(&director.nav, &world, me, to, 12.0, zone.tick, hz);
+        let to = steer.toward - me;
+        let run = Input {
+            yaw: to.y.atan2(to.x).to_degrees(),
+            forward: 1.0,
+            ..Input::default()
+        };
+        zone.drive(he, run);
+        director.pre_step(&mut zone, &world);
+        zone.step(&world);
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        let beyond = |zone: &gm_core::sim::Zone, id: EntityId| {
+            let p = zone.player(id).filter(|p| p.alive);
+            p.is_some_and(|p| p.aabb().gap(&altar) < -1.0)
+        };
+        for e in &events {
+            if let ZoneEvent::Hit {
+                attacker,
+                target,
+                amount,
+                ..
+            } = e
+            {
+                last_blow = if *amount > 0 { t } else { last_blow };
+                let side = beyond(&zone, *attacker) != beyond(&zone, *target);
+                seen.across += u32::from(side && *amount > 0);
+            }
+        }
+        director.post_step(&mut zone, &world, &events);
+        let again = director.events.drain(..).filter(|e| {
+            matches!(
+                e,
+                DirectorEvent::Encounter {
+                    state: EncounterState::Reset,
+                    ..
+                }
+            )
+        });
+        seen.resets += again.count() as u32;
+        seen.warden_beyond += if beyond(&zone, warden) { dt } else { 0.0 };
+        let of_them = ids.iter().filter(|id| beyond(&zone, **id)).count();
+        seen.squad_beyond += of_them as f32 * dt;
+        seen.still = seen.still.max((t - last_blow) as f32 * dt);
+    }
+    seen.alive = zone.player(he).unwrap().alive;
+    seen
+}
+
+/// The same, many times: nobody of the fight beyond the line, and no blow across it.
+/// (`GM_SEEDS`: how many runs a body; the table is the proof before and after.)
+#[test]
+fn at_the_altars_mouth_the_wardens_fight_stays_on_this_side() {
+    let seeds = std::env::var("GM_SEEDS").map_or(2, |v| v.parse().unwrap());
+    let mut wrong = Vec::new();
+    for body in ["soldier", "huntress", "elder"] {
+        let runs: Vec<Seen> = (1..=seeds).map(|s| at_the_altars_mouth(body, s)).collect();
+        let with = |f: &dyn Fn(&Seen) -> bool| runs.iter().filter(|r| f(r)).count();
+        let sum = |f: &dyn Fn(&Seen) -> f32| runs.iter().map(f).sum::<f32>();
+        println!(
+            "{body}: {} runs | the Warden beyond the line in {} ({:.0} s) | the squad in {} ({:.0} s) | blows across {} | begun again {} | he lives {}",
+            runs.len(),
+            with(&|r| r.warden_beyond > 0.0),
+            sum(&|r| r.warden_beyond),
+            with(&|r| r.squad_beyond > 0.0),
+            sum(&|r| r.squad_beyond),
+            sum(&|r| r.across as f32),
+            sum(&|r| r.resets as f32),
+            with(&|r| r.alive),
+        );
+        if with(&|r| r.warden_beyond + r.squad_beyond + r.across as f32 > 0.0) > 0 {
+            wrong.push(body);
+        }
+    }
+    assert!(wrong.is_empty(), "past the line: {wrong:?}");
 }

@@ -34,6 +34,7 @@ pub fn room(encounter: &str, (from, to): (f32, f32)) -> Room {
             Vec3::new(from, -400.0, 0.0),
             Vec3::new(to, 400.0, 256.0),
         )],
+        stage: encounter.into(),
     }
 }
 

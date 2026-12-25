@@ -31,7 +31,7 @@ use glam::Vec3;
 use gm_core::collide::{Aabb, WARD_SKIN};
 use gm_core::sim::{Player, Zone, tick_delta};
 use gm_core::tick::Tick;
-use gm_core::trace::CollisionWorld;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::EntityId;
 
 use super::{Director, DirectorEvent, Encounter, Phase, encounter_base};
@@ -58,6 +58,8 @@ pub struct Room {
     /// The encounter fought in it (every post of that name before a `#`); empty: none.
     pub encounter: String,
     pub boxes: Vec<Aabb>,
+    /// What passes the stage it is the room of (a trial's key; the altar's is `rite`).
+    pub stage: String,
 }
 
 /// Where one human stands in the order.
@@ -72,7 +74,7 @@ struct Stand {
 
 #[derive(Default)]
 pub(super) struct InOrder {
-    rooms: Vec<Room>,
+    pub(super) rooms: Vec<Room>,
     humans: BTreeMap<EntityId, Stand>,
     /// Some creature has a line of somebody it fights.
     drawn: bool,
@@ -121,7 +123,12 @@ impl Director {
             let base = encounter_base(&self.encounters[c.encounter].name);
             let at = rooms.iter().position(|r| r.encounter == base);
             c.room = at.map_or(0, |i| 1 << i);
-            c.mind.room = at.map_or_else(Vec::new, |i| rooms[i].boxes.clone());
+            // (One that is posted outside keeps to no room: the Yard's masters stand beside the
+            // ground the Yard's stage is named after.)
+            let post = Aabb::around(c.home, Hull::Player);
+            let posted = |boxes: &&Vec<Aabb>| boxes.iter().any(|b| post.gap(b) < 0.0);
+            let boxes = at.map(|i| &rooms[i].boxes).filter(posted);
+            c.mind.room = boxes.cloned().unwrap_or_default();
             self.encounters[c.encounter].room = c.room;
             zone.set_room(c.id, c.room);
         }
@@ -195,7 +202,8 @@ impl Director {
     /// a fight of no room, start again after a while with no blow.)
     pub(super) fn somebody_is_in_there(&self, zone: &Zone, enc: usize) -> bool {
         let e = &self.encounters[enc];
-        if e.room == 0 {
+        let mut minds = e.creatures.iter().map(|&c| &self.creatures[c].mind);
+        if minds.all(|m| m.room.is_empty()) {
             return false;
         }
         let known = e

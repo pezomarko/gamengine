@@ -102,6 +102,10 @@ pub fn travels_in(entities: &[Entity]) -> Vec<Travel> {
     })
 }
 
+/// The way out behind a mark: up the stairs that lead to it, say. A body in none of the
+/// map's places and this near to the mark is on it.
+const BEHIND_THE_MARK: f32 = 320.0;
+
 /// The doors of a map, where `E` takes one straight to another zone: its `gm_travel`s, and a
 /// way out that is only marked (a `gm_goal` `to:<zone>`) where no `gm_travel` leads to that
 /// zone. (The dungeon's way back to the town was a mark for the arrow on the ground and
@@ -173,6 +177,24 @@ impl Bsp {
     /// The map's doors to other zones ([`doors_in`]).
     pub fn doors(&self) -> Vec<Travel> {
         doors_in(&self.entities)
+    }
+
+    /// The door a body with its feet here stands at: within its radius, or on the way that
+    /// leads out behind one that is only marked. (The Dungeon's mark stands at the foot of the
+    /// stairs, and who wants to go out goes up them, to the bars at the top.)
+    pub fn door_at(&self, feet: Vec3) -> Option<Travel> {
+        let off = |d: &Travel| (d.origin - feet).truncate().length();
+        let doors = self.doors();
+        if let Some(near) = doors.iter().position(|d| off(d) <= d.radius) {
+            return doors.into_iter().nth(near);
+        }
+        let body = feet + Vec3::Z * 8.0;
+        let ways = self.travels();
+        let behind = |d: &Travel| off(d) <= BEHIND_THE_MARK && !ways.contains(d);
+        doors
+            .into_iter()
+            .find(behind)
+            .filter(|_| !self.areas().iter().any(|a| a.contains(body)))
     }
 
     /// The map's `gm_camera`s ([`cameras_in`]).

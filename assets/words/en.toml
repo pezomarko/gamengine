@@ -3184,6 +3184,8 @@ text = "This character's build no longer works. Open your build and save it agai
 # A change of build in the world (MATRIX.md 25.1, 25.2): the zone's sentences of 2026-12-24,
 # said today from gm-server/src/zone/words.rs in the zone's old voice; these are theirs
 # for the servers' sweep.
+[said.rite_your_fight]
+text = "Not while your fight goes on. Finish it, or walk away from it."   # zone/rite.rs: its own fight, not its squad's
 [said.build_fight_goes_on]
 text = "Not while the fight goes on. You or your companions are in it."   # zone/words.rs ENGAGED
 [said.build_late]

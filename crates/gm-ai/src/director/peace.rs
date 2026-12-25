@@ -1,18 +1,25 @@
 //! Whoever has beaten a boss walks on in peace (START.md 5, COMPANIONS.md 9.5; decided
 //! 2026-12-25: the Warden had stood up two minutes after his fall and killed the player who
-//! was reading what he had won, on his way to the altar).
+//! was reading what he had won; and one who had died or left in between found him standing,
+//! was refused the rite because his squad had fallen upon him, and was killed at the altar).
 //!
-//! A character has beaten a boss when it has passed the stage of the journey his fight is.
-//! For it, and for its squad:
+//! A character has beaten a boss when it has passed the stage of the journey his fight is: for
+//! good, whatever visit it is on. For it, and for its squad:
 //!
-//! - in his own time the boss does not stand up again while it is in his room, in one of the
-//!   rooms behind it, or on the way between them. Somebody who still needs him calls him back
-//!   all the same (`order`): nobody can stand in another's way by standing there;
-//! - standing, he does not notice it (`Creature::overlooks`): he strikes whoever strikes him;
-//! - somebody else's fight with him is not its own, his party's neither: its squad does not
-//!   join it and mends nobody in it, until it strikes him itself or sends the squad at him.
+//! - in his own time the boss does not stand up again while it is on its way to what comes
+//!   after him (the altar, until the rite is done): in his room, in one of the rooms behind it,
+//!   or between them. Somebody who still needs him calls him back all the same (`order`):
+//!   nobody can stand in another's way by standing there. Who has nothing left to do behind
+//!   him waits for him as for anybody else: it has come for what he carries;
+//! - standing, he has no eyes for it: he goes for none of them, whatever they do for others;
+//! - his fight with somebody else is not its own, his party's neither: its squad does not
+//!   join it and mends nobody in it, and a blow that was meant for another does not make it so.
 //!
-//! The other rooms' keepers know no such peace: a second walk down is a walk through fights.
+//! All that ends when it strikes him by its own hand, or sends its squad at him: then the fight
+//! is its own until it is over ([`super::Encounter::join`]).
+//!
+//! The other rooms' keepers know no such peace: a second walk down is a walk through fights,
+//! which its commander opens for his squad as the first time (`Director::held_back`).
 
 use gm_core::sim::Zone;
 use gm_core::vocab::EntityId;
@@ -31,17 +38,23 @@ impl Director {
         e.boss.is_some() && both.is_some_and(|(stage, passed)| passed.contains(stage))
     }
 
-    /// Everybody who has beaten a boss of this map, with his encounter.
-    pub(super) fn victors(&self) -> Vec<(EntityId, usize)> {
+    /// Whether a fight with a boss is none of this human's: he has beaten him before, and has
+    /// not struck him since.
+    pub(super) fn stays_out(&self, enc: usize, human: EntityId) -> bool {
+        self.has_beaten(enc, human) && !self.encounters[enc].joined.contains(&human)
+    }
+
+    /// Everybody of whom that is so, with the boss's encounter.
+    pub(super) fn out_of_it(&self) -> Vec<(EntityId, usize)> {
         let bosses = (0..self.encounters.len()).filter(|&e| self.encounters[e].boss.is_some());
         bosses
             .flat_map(|enc| self.passed.keys().map(move |&human| (human, enc)))
-            .filter(|&(human, enc)| self.has_beaten(enc, human))
+            .filter(|&(human, enc)| self.stays_out(enc, human))
             .collect()
     }
 
-    /// Whether somebody who has beaten the boss of a cleared encounter still walks in his
-    /// room or past it.
+    /// Whether somebody who has beaten the boss of a cleared encounter, and has the next step
+    /// of its journey behind him, is in his room or past it.
     pub(super) fn a_victor_walks(&self, zone: &Zone, enc: usize) -> bool {
         let e = &self.encounters[enc];
         if e.room == 0 || e.boss.is_none() {
@@ -49,18 +62,12 @@ impl Director {
         }
         // (The rooms stand in the journey's order: his own bit and every one after it.)
         let onwards = !(e.room - 1);
-        let mut victors = self.passed.keys().filter(|&&h| self.has_beaten(enc, h));
-        victors.any(|&h| self.within(zone, h, onwards, BETWEEN))
-    }
-
-    /// Whether an engaged fight is none of this commander's, though it may be his party's:
-    /// he has beaten its boss, and has not struck him since.
-    pub(super) fn stays_out(&self, enc: usize, commander: EntityId) -> bool {
-        let e = &self.encounters[enc];
-        let mut minds = e.creatures.iter().map(|&c| &self.creatures[c].mind);
-        self.has_beaten(enc, commander)
-            && !e.opened.contains(&commander)
-            && !minds.any(|m| m.knows(commander))
+        let behind = &self.in_order.rooms[e.room.trailing_zeros() as usize + 1..];
+        self.passed.iter().any(|(&human, passed)| {
+            self.has_beaten(enc, human)
+                && behind.iter().any(|r| !passed.contains(&r.stage))
+                && self.within(zone, human, onwards, BETWEEN)
+        })
     }
 
     /// Whom a commander's squad leaves to their own fight: everybody else in one that is none

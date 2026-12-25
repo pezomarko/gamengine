@@ -1,8 +1,10 @@
 //! The rite as an act (START.md 3.2): `E` at a `gm_altar` asks the hub for the rite's
 //! card; the bind fixes the build, wakes the Essence in the weapon chosen and opens the
 //! arena. The zone vouches for the place and the moment (a hub's character, alive, in
-//! person, at an altar, out of a fight, its own and its squad's); the hub does the rest
-//! in one transaction (`gm-hub/src/rite.rs`).
+//! person, at an altar, in no fight of its own); the hub does the rest in one transaction
+//! (`gm-hub/src/rite.rs`). What its squad or others are at beside it is no hindrance: until
+//! 2026-12-25 a winner was refused at the altar because his squad had fallen upon the Warden
+//! he had long beaten.
 //!
 //! **The card and the bind are tied.** The hub sends, with the card, the number of the
 //! build it shows; the zone keeps it for the body and the bind carries it back, so the
@@ -31,8 +33,8 @@ use crate::hub_link::BindAnswer;
 
 impl Run {
     /// Who may ask an altar for anything, and as whom: a hub's character, alive and in
-    /// person, within reach of a `gm_altar` (the stall's rule), out of the fight lock,
-    /// neither it nor its squad on an engaged encounter's ledger, and with its own things
+    /// person, within reach of a `gm_altar` (the stall's rule), out of the fight lock, not
+    /// itself in a fight it has joined, and with its own things
     /// in its hands (a map may put an altar on its practice ground, and the card is of the
     /// weapon it carries). `Err`: the words for the player.
     fn at_altar(&self, id: EntityId) -> Result<CharacterId, &'static str> {
@@ -58,8 +60,8 @@ impl Run {
         if p.fought_within(self.zone.tick, fight) {
             return Err(w(W::SaidNotInFightText));
         }
-        if self.director.engaged(id) {
-            return Err(w(W::SaidBuildFightGoesOnText));
+        if self.director.in_a_fight_of_its_own(id) {
+            return Err(w(W::SaidRiteYourFightText));
         }
         if slot.lent() {
             return Err(w(W::SaidPracticeWearText));
@@ -369,6 +371,6 @@ mod tests {
         run.director
             .post_step(&mut run.zone, run.world.collision(), &[hit]);
         assert!(run.director.engaged(id));
-        wrong(&run, W::SaidBuildFightGoesOnText);
+        wrong(&run, W::SaidRiteYourFightText);
     }
 }

@@ -50,6 +50,7 @@ impl Order {
         let of_it = rooms.iter().map(|r| gm_ai::Room {
             encounter: r.encounter.clone(),
             boxes: r.boxes.clone(),
+            stage: pack.stages[r.stage].trial.clone(),
         });
         director.set_rooms(zone, of_it.collect());
         Order {

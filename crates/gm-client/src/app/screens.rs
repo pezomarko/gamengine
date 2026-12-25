@@ -131,12 +131,7 @@ impl App {
     fn way_in_reach(&self) -> Option<Option<String>> {
         let c = self.online.as_ref()?.client.as_ref()?;
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
-        let door = self
-            .bsp
-            .doors()
-            .into_iter()
-            .find(|t| (t.origin - feet).truncate().length() <= t.radius);
-        match door {
+        match self.bsp.door_at(feet) {
             Some(door) => Some(Some(door.to)),
             None => self
                 .in_reach(self.bsp.signs().into_iter().map(|sign| sign.origin))

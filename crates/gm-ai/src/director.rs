@@ -324,6 +324,9 @@ struct Encounter {
     /// The commanders whose squads may fight it: they opened it, or it fell upon one of
     /// theirs (COMPANIONS.md 9.2).
     opened: Vec<EntityId>,
+    /// Those of them who have beaten its boss before and have struck him again by their own
+    /// hand, or sent their squad at him: the fight is theirs again (`peace`).
+    joined: Vec<EntityId>,
     /// The commanders a creature of it has noticed whose squads still wait, and since when.
     noticed: Vec<(EntityId, Tick)>,
     /// Who beat this sparring partner (`TrialDef::rest_s`): he does not strike first at
@@ -340,6 +343,14 @@ impl Encounter {
     fn open(&mut self, commander: EntityId) {
         if !self.opened.contains(&commander) {
             self.opened.push(commander);
+        }
+    }
+
+    /// A human did something to its creatures by its own hand, or sent its squad at one.
+    fn join(&mut self, human: EntityId) {
+        self.open(human);
+        if !self.joined.contains(&human) {
+            self.joined.push(human);
         }
     }
 }
@@ -502,6 +513,7 @@ impl Director {
                         lent: None,
                         stage: stage_trial(zone, map, &sp.encounter),
                         opened: Vec::new(),
+                        joined: Vec::new(),
                         noticed: Vec::new(),
                         beaten_by: Vec::new(),
                         owed: Vec::new(),
@@ -705,6 +717,18 @@ impl Director {
         on(human) || self.squad(human).iter().any(|m| on(m.id))
     }
 
+    /// Whether a human is itself in a fight, and in one that is its own: on the ledger of an
+    /// engaged encounter by what it did or took, not by its squad alone; and not one with a
+    /// boss it has beaten before and has not struck again (`peace`). The altar asks this.
+    pub fn in_a_fight_of_its_own(&self, human: EntityId) -> bool {
+        let mut fights = self.encounters.iter().enumerate();
+        fights.any(|(enc, e)| {
+            e.phase == Phase::Engaged
+                && e.ledger.is_participant(human)
+                && !self.stays_out(enc, human)
+        })
+    }
+
     /// The encounter a creature belongs to, by its post's own name (`yard#2`).
     pub fn encounter_of(&self, creature: EntityId) -> Option<&str> {
         let slot = *self.creature_ids.get(&creature)?;
@@ -745,18 +769,13 @@ impl Director {
     }
 
     /// Whether a commander's squad waits for it in this encounter (COMPANIONS.md 9.2): it
-    /// is a stage's fight, the commander has not passed that stage, and neither it nor one
-    /// of its squad has struck or been struck there yet, nobody was sent in by an order, and
-    /// no creature has been after the commander for long (`HEAD_START_MS`).
+    /// is a stage's fight, passed already or not, and neither it nor one of its squad has
+    /// struck or been struck there yet, nobody was sent in by an order, and no creature has
+    /// been after the commander for long (`HEAD_START_MS`).
     fn held_back(&self, enc: usize, commander: EntityId) -> bool {
         let e = &self.encounters[enc];
-        let passed = self.passed.get(&commander);
-        match (&e.stage, passed) {
-            (Some(stage), Some(passed)) => {
-                !passed.contains(stage) && !e.opened.contains(&commander)
-            }
-            _ => false,
-        }
+        let known = self.passed.contains_key(&commander);
+        e.stage.is_some() && known && !e.opened.contains(&commander)
     }
 
     /// Seconds until the creatures of a cleared encounter stand on their posts again;
@@ -834,6 +853,7 @@ impl Director {
         for e in &mut self.encounters {
             e.held.retain(|h| *h != human);
             e.opened.retain(|h| *h != human);
+            e.joined.retain(|h| *h != human);
             e.noticed.retain(|(h, _)| *h != human);
             e.beaten_by.retain(|h| *h != human);
             e.owed.retain(|o| o.human != human);
@@ -912,7 +932,7 @@ impl Director {
                 }
                 // Who sends his squad at a creature has opened that fight (9.2).
                 if let Some(&slot) = self.creature_ids.get(&target) {
-                    self.encounters[self.creatures[slot].encounter].open(commander);
+                    self.encounters[self.creatures[slot].encounter].join(commander);
                 }
             }
             Order::Follow | Order::Hold => {}
@@ -984,12 +1004,7 @@ impl Director {
             .filter(|&(c, enc)| self.held_back(enc, c))
             .collect();
         // Who has beaten a boss, and whose fight with him is none of theirs (`peace`).
-        let victors = self.victors();
-        let out_of_it: Vec<(EntityId, usize)> = victors
-            .iter()
-            .copied()
-            .filter(|&(c, enc)| self.stays_out(enc, c))
-            .collect();
+        let out_of_it = self.out_of_it();
         let theirs: BTreeMap<EntityId, Vec<EntityId>> = out_of_it
             .iter()
             .map(|&(c, _)| (c, self.left_alone(c)))
@@ -1132,8 +1147,6 @@ impl Director {
                 .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss);
             let beaten_by = &encounters[c.encounter].beaten_by;
             c.mind.overlooks.extend(beaten_by);
-            let of_him = victors.iter().filter(|(_, enc)| *enc == c.encounter);
-            c.mind.overlooks.extend(of_him.map(|(human, _)| *human));
             for (&commander, members) in squads.iter() {
                 let unfaced = |b: &Body| {
                     let leader = view.bodies.iter().find(|x| x.id == commander);
@@ -1141,7 +1154,6 @@ impl Director {
                     !led_against(world, view, &c.mind, b, party, leader)
                 };
                 if beaten_by.contains(&commander)
-                    || victors.contains(&(commander, c.encounter))
                     || waiting.contains(&(commander, c.encounter))
                     || boss.is_some_and(unfaced)
                 {
@@ -1150,8 +1162,13 @@ impl Director {
                     c.mind.overlooks.extend(quiet);
                 }
             }
-            // Whom its room is shut to, and who stands beyond a line, it is not shown.
+            // Whom its room is shut to, and who stands beyond a line, it is not shown; nor
+            // whoever has beaten it before, and has not struck it since, with his squad.
             c.mind.shut_out.clear();
+            for (human, _) in out_of_it.iter().filter(|(_, enc)| *enc == c.encounter) {
+                let squad = squads.get(human).into_iter().flatten().map(|m| m.id);
+                c.mind.shut_out.extend(squad.chain([*human]));
+            }
             if any_line && let Some(me) = zone.player(c.id) {
                 let apart = |b: &&Body| {
                     b.creature.is_none() && zone.player(b.id).is_some_and(|p| p.apart(me))
@@ -1209,6 +1226,9 @@ impl Director {
                             self.engage(zone, enc);
                             let e = &mut self.encounters[enc];
                             e.open(who.owner);
+                            if who.human {
+                                e.join(attacker);
+                            }
                             e.ledger.dealt(&who, target, amount.max(0) as u32, ordered);
                             // A blow of its own is an act (a poison's pulse is not), and
                             // whoever was given a boon has now fought with it.
@@ -1224,6 +1244,10 @@ impl Director {
                                 continue;
                             };
                             let enc = self.creatures[slot].encounter;
+                            // (A blow meant for somebody else, in a fight that is none of his.)
+                            if self.stays_out(enc, who.owner) {
+                                continue;
+                            }
                             if absorbed > 0 {
                                 self.creatures[slot]
                                     .mind
@@ -1280,6 +1304,9 @@ impl Director {
                         continue;
                     };
                     let enc = self.creatures[slot].encounter;
+                    if self.stays_out(enc, who.owner) {
+                        continue;
+                    }
                     self.engage(zone, enc);
                     let e = &mut self.encounters[enc];
                     e.open(who.owner);
@@ -1308,8 +1335,8 @@ impl Director {
                     };
                     for enc in 0..self.encounters.len() {
                         // (Whoever mends into a room that is shut to it is no part of the
-                        // fight in there.)
-                        if self.shut_out(enc, who.owner) {
+                        // fight in there, nor is who has beaten its boss.)
+                        if self.shut_out(enc, who.owner) || self.stays_out(enc, who.owner) {
                             continue;
                         }
                         let e = &mut self.encounters[enc];
@@ -1461,6 +1488,7 @@ impl Director {
         if let Some(enc) = encounter_of(self, source) {
             if washes_off(status)
                 && let Some(who) = self.who(zone, target)
+                && !self.stays_out(enc, who.owner)
             {
                 self.engage(zone, enc);
                 let e = &mut self.encounters[enc];
@@ -1472,6 +1500,9 @@ impl Director {
         } else if let Some(enc) = encounter_of(self, target) {
             if let Some(who) = self.who(zone, source) {
                 self.encounters[enc].open(who.owner);
+                if who.human {
+                    self.encounters[enc].join(source);
+                }
             }
         } else if status == Status::Cleanse && fresh && !self.owners.contains_key(&target) {
             self.washed(zone, target, true);
@@ -1513,7 +1544,9 @@ impl Director {
             e.phase == Phase::Engaged
                 && (e.ledger.is_participant(target) || e.ledger.is_participant(source))
         });
-        let Some(enc) = fight.filter(|&enc| !self.shut_out(enc, who.owner)) else {
+        let none_of_his =
+            |enc: &usize| self.shut_out(*enc, who.owner) || self.stays_out(*enc, who.owner);
+        let Some(enc) = fight.filter(|enc| !none_of_his(enc)) else {
             return;
         };
         let e = &mut self.encounters[enc];
@@ -1532,7 +1565,8 @@ impl Director {
     /// encounter is for the parties that fight it, wherever their people stand, and for
     /// nobody who merely stands near (START.md 5).
     fn tell_participants(&mut self, zone: &Zone) {
-        for e in &mut self.encounters {
+        let out_of_it = self.out_of_it();
+        for (enc, e) in self.encounters.iter_mut().enumerate() {
             if e.quiet || e.phase != Phase::Engaged || e.ledger.is_empty() {
                 continue;
             }
@@ -1541,6 +1575,7 @@ impl Director {
                 if !parties.contains(&p.party)
                     || e.told.contains(&p.id)
                     || p.shut & e.room != 0
+                    || out_of_it.contains(&(p.id, enc))
                     || self.creature_ids.contains_key(&p.id)
                     || self.owners.contains_key(&p.id)
                 {
@@ -1779,6 +1814,7 @@ impl Director {
             .map(|(id, _)| id)
             .collect();
         let back = self.encounters[enc].ledger.remove_party(party);
+        self.encounters[enc].joined.retain(|h| !members.contains(h));
         // Its people are out of the fight: when others carry it on, for them it is reset
         // (when nobody does, the encounter's own reset tells them).
         if !self.encounters[enc].ledger.is_empty() {
@@ -1828,6 +1864,7 @@ impl Director {
         e.ledger = Ledger::new(now);
         e.out_since.clear();
         e.opened.clear();
+        e.joined.clear();
         e.noticed.clear();
         e.spoiled = false;
         self.events.push(DirectorEvent::Encounter {
@@ -1977,6 +2014,7 @@ impl Director {
         e.phase = Phase::Cleared;
         e.out_since.clear();
         e.opened.clear();
+        e.joined.clear();
         e.noticed.clear();
         e.spoiled = false;
         e.owed.retain(|o| !humans.contains(&o.human));

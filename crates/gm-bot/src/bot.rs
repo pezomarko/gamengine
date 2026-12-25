@@ -23,6 +23,7 @@ use tracing::{debug, info};
 
 use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects};
 use crate::journey::Newcomer;
+use crate::lure::Lure;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
 use crate::walk::{Walker, Wanderer, Way};
@@ -152,6 +153,8 @@ pub struct BotReport {
     /// once; and every word of the zone's about creatures on their way back.
     pub held_at: Vec<String>,
     pub returning: Vec<Option<gm_net::control::Returning>>,
+    /// What one that ran from its fight saw (`Behaviour::Lure`).
+    pub lure: Option<crate::lure::LureReport>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -329,6 +332,8 @@ struct BotRun {
     reported: bool,
     /// A raid leader thinks with `gm_ai` instead: the nav grid is flooded here, once.
     raid: Option<Raid>,
+    /// One that runs from its fight: beside the raid, from its first word of its journey on.
+    lure: Option<Lure>,
     /// The places of the rooms shut to it, in the order of the prediction's walls; and the
     /// ticks it has stood before one of them on end.
     wards: Vec<String>,
@@ -425,6 +430,7 @@ impl BotRun {
                         | Behaviour::First
                         | Behaviour::Stands
                         | Behaviour::Sips
+                        | Behaviour::Lure
                 ))
         {
             anyhow::bail!(
@@ -473,7 +479,7 @@ impl BotRun {
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
         let raid = match (cfg.behaviour, map) {
-            (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
+            (Behaviour::Raid | Behaviour::Lure, Some(map)) => Some(Raid::new(map, cfg.seed)),
             (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
             (
                 Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
@@ -558,6 +564,7 @@ impl BotRun {
             aimer,
             reported: false,
             raid,
+            lure: None,
             wards: Vec::new(),
             held: 0,
             raid_done_at: None,
@@ -629,6 +636,17 @@ impl BotRun {
         if self.newcomer.as_ref().is_some_and(|n| n.done()) {
             return self.move_on().await;
         }
+        let arrived = self.ticks >= 3 * self.rate.hz();
+        if self.cfg.behaviour == Behaviour::Lure && self.lure.is_none() && arrived {
+            return Flow::Stop;
+        }
+        // At a door it asks as a player's `E` does; the ticket ends the run here.
+        if let Some(to) = self.lure.as_ref().and_then(Lure::asks)
+            && self.ticks.is_multiple_of(3 * self.rate.hz())
+        {
+            info!(name = %self.cfg.name, %to, "at the door, asking to travel");
+            let _ = control::send(&mut self.send, &FromClient::Travel(to.to_string())).await;
+        }
         Flow::Go
     }
 
@@ -696,6 +714,17 @@ impl BotRun {
                 .count(),
         );
         let map = self.world.map().expect("a raid is on a map");
+        if self.cfg.behaviour == Behaviour::Lure {
+            // (Where nothing is shut to it, or nothing left to fight, it only stands.)
+            let Some(lure) = self.lure.as_mut() else {
+                return Input::default();
+            };
+            let own = lure.think(&self.client, others, map, raid);
+            self.report.lure = Some(lure.report);
+            if let Some(input) = own {
+                return input;
+            }
+        }
         let (input, order) = raid.think(&self.client, others, map, &self.pack, self.team);
         if let Some(order) = order {
             // (A raid also washes: that is a word to the zone, and no order.)
@@ -1024,6 +1053,12 @@ impl BotRun {
                 if let Some(raid) = self.raid_mut() {
                     raid.order = order;
                 }
+                if self.cfg.behaviour == Behaviour::Lure
+                    && self.lure.is_none()
+                    && let (Some(raid), Some(map)) = (self.raid.as_mut(), self.world.map())
+                {
+                    self.lure = Lure::new(map, &self.map_name, &self.pack, raid);
+                }
             }
             FromZone::Returning(news) => {
                 // For itself, or for one of its party: it stays and fights them again.
@@ -1067,6 +1102,13 @@ impl BotRun {
             } => return self.on_travel_ticket(zone, addr, cert_der, token, web),
             FromZone::TravelRefused(reason) => {
                 info!(name = %self.cfg.name, "travel refused: {reason}");
+                // (Who stood at a door has its answer.)
+                if self.lure.is_some() {
+                    self.raid_done_at.get_or_insert(self.ticks);
+                }
+                if self.report.heard.len() < 32 {
+                    self.report.heard.push((0, reason));
+                }
             }
             FromZone::Kick(reason) => {
                 info!(name = %self.cfg.name, "kicked: {reason}");
@@ -1160,6 +1202,9 @@ impl BotRun {
                 info!(name = %self.cfg.name, encounter = %name, ?state, "encounter");
                 if let Some(raid) = self.raid_mut() {
                     raid.news(&name, state);
+                }
+                if let (Some(lure), EncounterState::Engaged) = (self.lure.as_mut(), state) {
+                    lure.engaged(self.client.tick);
                 }
                 match state {
                     EncounterState::Cleared { secs } => self.report.cleared.push((name, secs)),

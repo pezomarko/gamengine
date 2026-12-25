@@ -556,8 +556,14 @@ impl Newcomer {
     }
 
     /// One that comes back to the town goes on where it stands: past the Yard there is
-    /// nothing left here but, with the Warden felled, the altar under the bell.
+    /// nothing left here but, with the Warden felled, the altar under the bell. One that
+    /// comes back to the dungeon with the Warden felled walks to the altar behind him, past
+    /// whoever stands there again.
     fn pick_up(&mut self) {
+        let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
+        if self.raid.is_some() && asks {
+            self.step = Step::Altar;
+        }
         if self.raid.is_some() || !self.booked(YARD) {
             return;
         }
@@ -565,7 +571,6 @@ impl Newcomer {
             self.step = Step::Change;
             return;
         }
-        let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
         self.step = if asks { Step::Altar } else { Step::Done };
     }
 
