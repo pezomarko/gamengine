@@ -512,7 +512,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(75),
+        play: Duration::from_secs(150),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,
@@ -525,6 +525,11 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         "newcomer: {:.1} s, cleared {:?}, results {:?}, unlocked {:?}; left with {} silver, trials {:?}",
         b.secs, b.cleared, b.results, b.unlocked, report.coin, report.trials
     );
+    let lesson = b.journey.as_ref().expect("a newcomer's report");
+    lesson
+        .lines("Novak")
+        .iter()
+        .for_each(|line| println!("{line}"));
     // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
     assert_eq!(report.trials, [ARRIVAL, "yard"]);
     assert_eq!(report.coin, 1);
@@ -553,8 +558,8 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
     }
-    // Nearly all of it fought (a blow that staggers the master is a little help too).
-    assert!(first.mix.fought >= 900, "{first:?}");
+    // All of it blows, landed and turned (one that staggers him is a little help too).
+    assert!(first.mix.fought + first.mix.guarded >= 900, "{first:?}");
     let mix = first.mix;
     assert_eq!(mix.fought + mix.guarded + mix.mended + mix.helped, 1000);
     // While it fought the master it was told its own part, by the zone's measure: the
@@ -567,9 +572,18 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         "{told:?}"
     );
     assert!(
-        told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        told.iter().any(|p| p.part == 1000 && p.mix.fought > 0),
         "{told:?}"
     );
+    // His three rounds, each asked for once, and which of them it is told with the part.
+    assert_eq!(lesson.rounds, ["strike", "turn", "skill"]);
+    assert!(lesson.yielded && lesson.struck_first == 0, "{lesson:?}");
+    let rounds: Vec<u8> = told.iter().filter_map(|p| p.round).map(|r| r.n).collect();
+    assert!(
+        rounds.is_sorted() && rounds.first() == Some(&1),
+        "{rounds:?}"
+    );
+    assert_eq!(rounds.last(), Some(&3), "{rounds:?}");
     // (What counts for him is said by what his kit makes him; no wash is asked here.)
     assert!(
         told.iter()
@@ -590,15 +604,10 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         ("yard", gm_core::build::opens::SECOND)
     );
     assert!(ability.is_some());
-    // A client is never told a post's number, and never of the dummies' encounters (the
-    // partner in the practice ground is a master too, and falls to who strikes him).
-    assert!(
-        b.cleared
-            .iter()
-            .all(|(name, _)| name == "yard" || name == "spar"),
-        "{:?}",
-        b.cleared
-    );
+    // A client is never told a post's number or its name in the map (every master is the
+    // Yard's), and never of the dummies' encounters.
+    let yard = |(name, _): &(String, _)| name == "yard";
+    assert!(b.cleared.iter().all(yard), "{:?}", b.cleared);
     assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
 }
 
@@ -988,7 +997,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         .unwrap();
     assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
 
-    let report = run_hub_flow(flow("Vesna", false, 60))
+    let report = run_hub_flow(flow("Vesna", false, 150))
         .await
         .expect("it plays");
     let b = &report.reports[0];
@@ -1466,7 +1475,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
             say: None,
             social: Default::default(),
         },
-        play: Duration::from_secs(100),
+        play: Duration::from_secs(180),
         list_for_hire: None,
         sell_at: None,
         trade_for: None,

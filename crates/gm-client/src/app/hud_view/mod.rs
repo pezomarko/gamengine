@@ -36,6 +36,8 @@ mod foe;
 use foe::*;
 mod tracker;
 use tracker::*;
+mod teacher;
+pub(crate) use teacher::*;
 mod fingers;
 use fingers::*;
 mod sight;
@@ -209,7 +211,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         .goal
         .as_ref()
         .and_then(|goal| way_of(ui, vp, goal, &still.all));
-    let marks = match &way {
+    let mut marks = match &way {
         Some(Way::There { mark, words, .. }) => vec![*mark, *words],
         Some(Way::Edge { plate, .. }) => {
             still.all.push(*plate);
@@ -217,6 +219,10 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         }
         None => Vec::new(),
     };
+    // What the Yard's teacher says stands over his head, and the names keep off it.
+    let speech = facts.speech.as_ref();
+    let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
+    marks.extend(said);
     hud_tags(
         ui,
         vp,

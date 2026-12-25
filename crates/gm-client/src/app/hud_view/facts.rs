@@ -21,6 +21,8 @@ pub(crate) struct HudFacts {
     pub target: Option<TargetFacts>,
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
+    /// What the Yard's teacher says, over his head.
+    pub speech: Option<SpeechFacts>,
     pub gun: Option<GunFacts>,
     /// The sight of a style that aims with the middle of the frame.
     pub sight: Option<SightFacts>,
@@ -45,6 +47,7 @@ impl Default for HudFacts {
             target: None,
             tracker: None,
             goal: None,
+            speech: None,
             gun: None,
             sight: None,
             commanding: false,
@@ -431,6 +434,11 @@ impl HudFacts {
             .hovered
             .and_then(|i| cells.get(i).map(|cell| (i, cell_tip(o, c, pack, cell))));
         let stage = stage_now(o, pack);
+        let platform = if seen.fingers {
+            Platform::Touch
+        } else {
+            Platform::HERE
+        };
         // The journey is walked: the way goes on by the steps after it.
         let on = match stage {
             Some(_) => None,
@@ -446,11 +454,8 @@ impl HudFacts {
         let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
-            platform: if seen.fingers {
-                Platform::Touch
-            } else {
-                Platform::HERE
-            },
+            platform,
+            speech: o.speech(platform),
             own: Some(own_facts(o, c, pack, seen)),
             squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
@@ -459,7 +464,7 @@ impl HudFacts {
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: match on {
                 Some(on) => after::tracker(o, pack, on, goal.as_ref()),
-                None => tracker_facts(o, pack, stage, goal.as_ref()),
+                None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
             }
             .map(|mut t| {
                 // (An ability's picture is asked for by its key, as a cell's is.)
@@ -709,6 +714,14 @@ pub(crate) fn goal_of(
             dist: far(&at),
         });
     }
+    // A stage that is one creature's fight, wherever it stands: over its head.
+    if let Some((id, at)) = o.stage_s_own(o.pack.as_ref()?, &stage.trial) {
+        return Some(GoalFacts {
+            at,
+            name: name_of(o, id),
+            dist: far(&at),
+        });
+    }
     let way = format!("to:{}", stage.zone);
     let own = marks.goals.iter().find(|g| g.key == stage.key);
     let (goal, place) = match own {
@@ -751,6 +764,7 @@ fn tracker_facts(
     pack: &ContentPack,
     stage: Option<(usize, &gm_core::build::StageDef)>,
     goal: Option<&GoalFacts>,
+    platform: Platform,
 ) -> Option<TrackerFacts> {
     if pack.stages.is_empty() {
         return None;
@@ -769,17 +783,24 @@ fn tracker_facts(
     let washing = part
         .filter(|part| part.over)
         .and_then(|_| find("stage", &stage.key, "do_2"));
+    // A teacher's round says what it wants, and which it is (his fight is one's own alone:
+    // there is no part of it to tell).
+    let round = part.and_then(|part| o.round_task(part, platform));
+    let (asked, which) = round.unzip();
     Some(TrackerFacts {
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
         count: Some((index + 1, pack.stages.len())),
-        task: washing
-            .map(str::to_string)
+        task: asked
+            .or_else(|| washing.map(str::to_string))
             .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
         notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
-        share: part.filter(|part| !part.over).map(ShareFacts::of),
+        share: match which {
+            Some(line) => Some(ShareFacts { line, bar: None }),
+            None => part.filter(|part| !part.over).map(ShareFacts::of),
+        },
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
     })

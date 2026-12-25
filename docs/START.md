@@ -254,7 +254,7 @@ bound now, so that would take the presets out of the game); a preset that stays 
 Inside the practice ground a character tries what it has not earned: every weapon family from a
 rack, every cell of the kit that weapon and body would have after the ladder, the weapon's
 Signature form, every element, every spread, all three control styles. There are dummies, a firing
-range, and a sparring partner who hits back.
+range, and a Sparring Master who hits back.
 
 - **Practice is a state of the zone, not items.** The rack swaps a weapon in virtually. No loaner
   exists at the hub, so none can be carried out, sold, traded, stored or broken down. Leaving the
@@ -262,7 +262,7 @@ range, and a sparring partner who hits back.
 - The area is a `gm_area` with `practice "1"`. Outside it the ladder's locks hold.
 - A practice weapon has no make: the gear's edge is zero. Shot is free inside the area.
 - **Practising proves nothing.** A fight with a trial's creature that a practising body took part
-  in passes no trial. The sparring master, whose trial is the Yard's, stands outside the practice
+  in passes no trial. Three of the Sparring Masters, whose trial is the Yard's, stand outside the practice
   ground; the partner inside has no trial.
 - A bound character may practise weapons and forms. Its build no longer changes.
 
@@ -324,11 +324,11 @@ turns it on and one turns it off.
   long as it carries an effect a practising body put on it. When the encounter is cleared the
   verdict of **every** candidate is `Practised`: no pass, nothing reported to the hub, whatever
   anyone's part was. The mark goes when the encounter is cleared or resets. `arrival` is not
-  judged this way: the first blow counts wherever it lands. (The mark was the practising body's
+  judged this way: the first blow on a dummy counts there too. (The mark was the practising body's
   alone until the review of 2026-12-24, S-13: its friend then passed the Yard beside a kit
-  nobody had earned.) The price, known: a stranger practising in the range's lane can spoil the
-  fight at the third master, whose ring is across the lane's fence; the other two masters
-  cannot be reached from a practice ground, and the master is back in five seconds. Rejected:
+  nobody had earned.) A stranger who practises in the range's lane cannot spoil the lesson of the
+  third master's pupil any more, whose ring is across the lane's fence: since 2026-12-25 a master
+  takes no blow but his pupil's (section 5). Rejected:
   taking the practising body's work off the ledger (the ledger is being rebuilt by another
   package, and a blow that fells the creature cannot be taken back).
 - **A kit costs nothing there either**: one used while practising heals and is not spent at the
@@ -343,8 +343,16 @@ turns it on and one turns it off.
   is lent, and the end is said in a sentence with its reason. The client keeps no practice with
   nothing in hand: the zone's `Begin` alone, or what a change of style leaves, opens every cell
   and makes the next fight prove nothing, and nobody would see why.
-- **Not built**: the sparring partner as a creature of its own (300 health). The encounter
-  `spar` is a sparring master still: 30 health, back after five seconds, and no trial.
+- **The man inside the practice ground is a Sparring Master like the others** (2026-12-25; until
+  then this said "not built: the sparring partner as a creature of its own"). The map posts him
+  as the encounter `spar`, three steps from the dummies, and no trial named that: he was the first
+  man every new player met, he had the name and the face of the ones who count, he struck first,
+  and beating him was nothing (three players of three that morning beat him twice). He counts now
+  (section 5, "The Sparring Master teaches": a trial is of a creature, not of an encounter's name),
+  and whoever fights him with something of the rack is told at once that it does not. Rejected:
+  a partner under a name of his own, to be fought freely (the first man one meets had better be
+  the one who teaches; a master may be fought again after he is beaten; and the map would have
+  to say which of two men who look the same he is).
 
 Tests: `gm-server/tests/practice.rs` (twelve, over the real protocol against a hub and the
 town) and `zone::practice::tests` (five: death and travel, a map without a ground, the gear's
@@ -404,7 +412,7 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | Stage | What to do | Opens | Pays once |
 |---|---|---|---|
 | Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
-| The Yard | beat the sparring master | the Second move | 1 silver |
+| The Yard | the Sparring Master's three rounds: land blows on him, turn one of his, use the body skill | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | kill the venomers **and** wash their venom off at the shrine | – (the lesson of the shrine) | – |
@@ -662,16 +670,79 @@ arriving (somebody was struck in his first).
   of 15 (their Warden is won once in 16 runs, before and after: a squad a fighter short); one who stands in the
   swings and one who stays out of sight pass nothing, before and after. **With orders** (the
   raid bot of the gates) nothing changes, run for run: an order opens the fight.
+- **The Sparring Master teaches** (2026-12-25, package YARD-2; the acting director's word after
+  three people who had never seen the game played its start: "The Sparring Master is dead before he
+  has taught anything"; four left clicks, five seconds). `gm-ai/src/director/teacher.rs`; the
+  numbers are rows of `trials.toml` (`creature`, `rounds`, `blows`, `knee_s`, `rest_s`) and of
+  `creatures.toml` (`sight`, `spares`).
+  - **Nobody in the Yard strikes first**: his `sight` is 0. He fights who strikes him, or who
+    stands before him with a guard raised at him for half a second. So it is for a character and
+    not for a visit: also after a return, a travel, a death.
+  - **Every man of that name is the Yard**: a trial may name its `creature`, and then every post of
+    it on the map is that trial's fight, whatever the map calls the encounter
+    (`gm_ai::post_name`).
+  - **First things first**: before the first blow on a dummy he sends one there and takes no
+    blow; and the first blow is one on a dummy, where the map posts one.
+  - **Rounds, not health.** Each asks for one thing, in his own voice, over his head and on the
+    tracker: *land eight blows on him* (one of his turned counts as two); *turn one of his shown
+    blows* (block it, parry it, or be out of its shape when it lands: the sentence says which, by
+    what the hands hold); *use the body's own skill*, on whatever it is for (once in the fight is
+    enough, whenever that was: a Sorceress's comes back after twenty seconds). When it is done he
+    goes down on a knee, says so and what he wants next, and gets up whole after four seconds.
+    After the third he yields: the pass, and the rest. No blow fells him and no blow of his kills:
+    they always leave a body three tenths of its health.
+  - **One pupil at a time.** Whoever else strikes him is told so and does nothing to him; there are
+    four of them. So nobody passes the Yard for another, and nobody spoils it for one.
+  - **His ground is the Yard**: the `gm_area`s that hang together with the one he is posted in.
+    He comes to whoever fights him anywhere on it, and not a step off it; a blow from outside does
+    nothing. When his pupil leaves it for five seconds, or does nothing for twenty, he says that
+    it is over, and is whole.
+  - **A guard that failed is told why** by a word over the own head: "Early", "Late", "Mid-swing"
+    (no guard comes up in an own swing), "Face him".
+  - **His blow lands on who stands in its shape when it lands.** Every other creature's still lands
+    on where the body stood up to half a second before (COMPANIONS.md 2.1), so that it cannot be
+    left late.
+  - **A tank and a healer** (the owner's word of 2026-12-24): a guard raised at him begins the
+    fight, his blows turned are the first round, the second is a turned blow, and the third is the
+    skill, a cleanse as much as a charge. An Elder who never lands a blow passes, in the two
+    styles that have a guard.
+  - **Measured** (2026-12-25; offline, 16 seeds for each body and style: `gm-ai/tests/yard.rs`,
+    `table_of_the_master`). The hands are a **script's, not a person's**: it does what he asks at
+    once, one shot in four goes wide, and its guard comes 0.25 to 0.9 s after the wind-up is
+    seen. A person who reads his sentence first takes longer. Seconds to the pass (median) and
+    the least health on the way, before and since:
+
+    | Body | Action, Classic: before | since | First Person: before | since |
+    |---|---|---|---|---|
+    | Brute | 3 s, 129 of 130 | 27 s, 109 | 3 s, 129 | 29 s, 106 |
+    | Veteran | 6 s, 91 of 94 | 43 s, 42 | 6 s, 91 | 38 s, 46 |
+    | Soldier | 3 s, 113 of 114 | 16 s, 107 | 6 s, 112 | 29 s, 90 |
+    | Huntress | 4 s, 92 of 94 | 24 s, 70 | 4 s, 92 | 20 s, 78 |
+    | Sorceress | 3 s, 73 of 74 | 26 s, 50 | 3 s, 73 | 22 s, 54 |
+    | Elder | 15 s, 81 of 86 | 16 s, 72 | 15 s, 81 | 17 s, 74 |
+    | Whelp | 5 s, 96 of 98 | 20 s, 78 | 6 s, 96 | 29 s, 66 |
+    | Thief | 4 s, 72 of 74 | 17 s, 62 | 5 s, 72 | 15 s, 62 |
+
+    All 384 passed; the longest took 58 s (the Veteran, whose crossbow is slow), and no health
+    fell under the three tenths he leaves. **Who only strikes passes with no body** (a minute, 384 of
+    384 still at the second round) and does not die of it. **Who never strikes**, the guard alone:
+    the Elder and the Soldier 18 s, those who parry a median of 68 s. In First Person nobody has a
+    guard (MODES.md), so there the fight begins with a blow and with nothing else.
+  - Rejected: more health (of eight new bodies one deals six times what another does: the health
+    that keeps a Brute for ten seconds keeps a Veteran for a minute); "he does not fall until one
+    blow is turned" alone (the first form of the decision: he stood at his last point of health
+    before somebody who had not read it, and the skill was not asked for); a master who falls to
+    his pupil's friend; a leash round his ring (an archer stood outside it and shot him to
+    death while he watched).
 - **The sparring master rests** (2026-12-24, package J17; `rest_s` of the trial `yard`).
   Beaten, he stays down 30 seconds, which the zone says ("The Sparring Master rests for 30 s.
   Then he waits for your first blow."), says again when he is up, and he never strikes first at
   who beat him, for as long as that one stays in the zone. Until then he stood again after five
   seconds and struck the winner while he read: a Soldier who stood still lost 35 of his 109
   health in a minute and a half. Thirty (the director's
-  number, kept): the banner and the lines under it stand five seconds each, and with three
-  masters nobody waits for one. The partner inside the practice
-  ground has no trial and is back after his five seconds, as is a master in whose fight
-  somebody practised.
+  number, kept): the banner and the lines under it stand five seconds each, and with four
+  masters nobody waits for one. A master in whose fight somebody practised is up after his five
+  seconds. (Since 2026-12-25 he strikes nobody first, whoever it is, and rests on his knee.)
 - **Nothing is earned at the arrival** (2026-12-24): what the first blow finds in his hands was
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
@@ -764,7 +835,9 @@ arriving (somebody was struck in his first).
 - **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can
   post three masters. The dungeon's creatures stay shared; nobody waits ten minutes for them since
   2026-12-24 ("In order", above). Giving each party its own (ARCH-14) is left for later.
-- `arrival` is passed by the first blow landed. Its time against the character's creation measures
+- `arrival` is passed by the first blow landed on a training dummy (on anybody, where the map
+  posts none; until 2026-12-25 on anybody anywhere, and a new player was told "now find the
+  Sparring Master" for having struck him). Its time against the character's creation measures
   goal 3, and the trials table shows where newcomers stop.
 
 J1 brings every shape on the wire at once, so the version bytes move once: protocol 38, hub 25,

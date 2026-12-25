@@ -1700,6 +1700,7 @@ impl App {
                 self.on_unlocked(&stage, cell, ability)
             }
             FromZone::Part(part) => self.hud_part(part),
+            FromZone::Teaches { by, lesson } => self.hud_lesson(by, lesson),
             FromZone::TrialResult(result) => self.on_trial_result(result),
             FromZone::Returning(news) => self.on_returning(news),
             FromZone::Loot {

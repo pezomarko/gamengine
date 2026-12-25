@@ -129,6 +129,7 @@ fn fight() -> HudFacts {
             place: Some(("Gate".to_string(), None)),
         }),
         goal: None,
+        speech: None,
         gun: None,
         // (A bow's.)
         sight: Some(SightFacts {
@@ -161,7 +162,7 @@ fn arrival() -> HudFacts {
     facts.tracker = Some(TrackerFacts {
         title: "The Yard".to_string(),
         count: Some((2, 7)),
-        task: "Beat the Sparring Master.".to_string(),
+        task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
@@ -185,6 +186,28 @@ fn held() -> HudFacts {
     tracker.title = "The Hall".to_string();
     tracker.task = "Kill the cutthroats in the Hall.".to_string();
     tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
+    facts
+}
+
+/// The Sparring Master's second round (START.md 5): he stands before one and says what he
+/// wants, and the tracker says it too.
+fn lesson() -> HudFacts {
+    use gm_words::{W, say};
+    let mut facts = arrival();
+    let key = [("guard", "Shift".into())];
+    let tracker = facts.tracker.as_mut().expect("a tracker");
+    tracker.task = say(W::MasterTaskTurnHold, &key);
+    tracker.share = Some(ShareFacts {
+        line: say(
+            W::MasterRound,
+            &[("n", 2_u32.into()), ("max", 3_u32.into())],
+        ),
+        bar: None,
+    });
+    facts.speech = Some(SpeechFacts {
+        at: Vec3::new(0.0, 300.0, 60.0),
+        words: say(W::MasterTurnHold, &key),
+    });
     facts
 }
 
@@ -221,6 +244,19 @@ fn after_the_rite(which: usize) -> HudFacts {
         place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
         ..TrackerFacts::default()
     });
+    facts
+}
+
+/// The same from some way off: the way's mark stands on his head, under what he says.
+fn lesson_from_afar() -> HudFacts {
+    let mut facts = lesson();
+    let at = Vec3::new(0.0, 330.0, 24.0);
+    facts.goal = Some(GoalFacts {
+        at,
+        name: "Sparring Master".to_string(),
+        dist: 330.0,
+    });
+    facts.speech.as_mut().expect("he speaks").at = at + Vec3::Z * 40.0;
     facts
 }
 
@@ -357,6 +393,8 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("fight", fight()),
             ("arrival", arrival()),
             ("held", held()),
+            ("lesson", lesson()),
+            ("lesson from afar", lesson_from_afar()),
             ("to the smith", after_the_rite(0)),
             ("to the smith, poor", after_the_rite(1)),
             ("in the arena", after_the_rite(2)),
@@ -381,6 +419,9 @@ fn the_hud_is_whole_and_legible_at_every_size() {
                 plates.push(("hud.status.slow", rect_of(&state, "hud.status.slow")));
             } else {
                 plates.push(("hud.goal", rect_of(&state, "hud.goal")));
+            }
+            if name.starts_with("lesson") {
+                plates.push(("hud.speech", rect_of(&state, "hud.speech")));
             }
             for (i, (a, ra)) in plates.iter().enumerate() {
                 for (b, rb) in &plates[..i] {
@@ -958,6 +999,7 @@ fn the_own_part_is_the_zones_word() {
         role,
         wash: Wash::NotAsked,
         over: false,
+        round: None,
     };
     let mut hud = HudState::default();
     assert_eq!(hud.part_of("gate"), None);

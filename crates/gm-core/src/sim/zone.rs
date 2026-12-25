@@ -137,6 +137,8 @@ pub struct Player {
     /// Nothing hurts it (COMPANIONS.md 8.1 `npc`): a packet lands for nothing, not even
     /// its triggers. The town's smith.
     pub unhurt: bool,
+    /// A sparring partner's manners (START.md 5, the Yard); `None` for everybody else.
+    pub sparring: Option<crate::sim::Sparring>,
     /// The lines this body may not cross (START.md 5, "In order"): the boxes of the rooms
     /// that are shut to it, walls to it alone (`collide::sweep_ward`). A companion has its
     /// commander's, a creature those of whoever it fights (COMPANIONS.md 9.3).
@@ -485,6 +487,17 @@ pub enum ZoneEvent {
         attacker: EntityId,
         target: EntityId,
     },
+    /// A blow that did nothing: the sparring partner it struck takes none of that body's now
+    /// (`Sparring::takes`).
+    Refused {
+        attacker: EntityId,
+        target: EntityId,
+    },
+    /// A sparring partner's swing is over and touched nobody (one that a stagger broke off
+    /// is not told: it never landed).
+    Missed {
+        attacker: EntityId,
+    },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
         defender: EntityId,
@@ -678,6 +691,7 @@ impl Zone {
             commander: 0,
             hold: false,
             unhurt: false,
+            sparring: None,
             wards: Vec::new(),
             shut: 0,
             room: 0,
@@ -1458,12 +1472,20 @@ impl Zone {
                 if target.id == s.attacker || !target.alive || s.hit.contains(&target.id) {
                     continue;
                 }
+                // (A sparring partner's blow touches only its pupil.)
+                let spars = attacker.sparring.as_ref();
+                if spars.is_some_and(|m| !m.pupil.contains(&target.id)) {
+                    continue;
+                }
                 if s.hit.len() >= s.arc.max_targets as usize {
                     break;
                 }
+                // (Its blow is one to step out of: it lands on who stands in it now, and not
+                // where he stood as it began.)
+                let view_tick = if spars.is_some() { now } else { s.view_tick };
                 let (origin, crouched) = self
                     .history
-                    .body_at(s.view_tick, target.id)
+                    .body_at(view_tick, target.id)
                     .unwrap_or((target.mover.mv.origin, target.mover.crouched));
                 let cap = target.capsule_then(origin, crouched);
                 let Some(point) = melee_hit_point(eye, yaw, &s.arc, &cap) else {
@@ -1511,10 +1533,30 @@ impl Zone {
                 }
             }
         }
+        self.tell_misses();
         // Keep finished swings around briefly so late diagnostics can see them.
         self.swings.retain(|s| {
             tick_delta(now, s.active_until) < 8 && self.players.contains_key(&s.attacker)
         });
+    }
+
+    /// `Missed`: the sparring partners' swings that end this tick and touched nobody.
+    fn tell_misses(&mut self) {
+        let over = |s: &&Swing| {
+            tick_delta(self.tick, s.active_until) == 0 && !s.riposte && s.hit.is_empty()
+        };
+        let landed = |s: &&Swing| {
+            self.players.get(&s.attacker).is_some_and(|a| {
+                let runs = a.mover.script.is_some_and(|sc| sc.ability == s.ability);
+                a.alive && a.sparring.is_some() && runs
+            })
+        };
+        let missed = self.swings.iter().filter(over).filter(landed);
+        let missed: Vec<EntityId> = missed.map(|s| s.attacker).collect();
+        let told = missed
+            .iter()
+            .map(|&attacker| ZoneEvent::Missed { attacker });
+        self.events.extend(told);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2185,7 +2227,7 @@ impl Zone {
                 return;
             }
         }
-        if self.apart(source, target) {
+        if self.apart(source, target) || self.refused(source, target) {
             return;
         }
         // The worn things (GEAR.md 6): the source's weapon gems lengthen its element's
@@ -2329,6 +2371,16 @@ impl Zone {
             }
             return false;
         }
+        if self.refused(attacker, target) {
+            if packet.amount != 0 {
+                self.events.push(ZoneEvent::Refused { attacker, target });
+            }
+            return false;
+        }
+        // The least health the blow leaves, where a sparring partner is in it.
+        let floor = self.floor_of(attacker, target);
+        let striker = self.players.get(&attacker);
+        let spared = striker.is_some_and(|a| a.sparring.is_some());
         let attacker_origin = self.players.get(&attacker).map(|a| a.mover.mv.origin);
         let Some(t) = self.players.get_mut(&target) else {
             return false;
@@ -2484,7 +2536,14 @@ impl Zone {
         if t.health >= t.max_health() {
             t.hurt_since = now;
         }
-        t.health -= amount;
+        let left = t.health - amount;
+        // (What a sparring partner's blow spares it did not take.)
+        let amount = if spared {
+            amount.min((t.health - floor).max(0))
+        } else {
+            amount
+        };
+        t.health = left.max(floor.min(t.health));
         t.last_hit_tick = now;
         t.fought_at = Some(now);
         let knock = dir * packet.knockback * stats.knockback_dealt * d.knockback_taken;
