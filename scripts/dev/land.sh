@@ -18,8 +18,10 @@
 #                 --land-far UNITS (how far the land is drawn; 160000 on a GPU),
 #                 --land-cell PIXELS (how fine the far ground is; 8), --report ...
 #
-# W, A, S, D walk, the mouse looks, Space jumps, Esc gives the pointer back. Offline the land
-# is read once, about the start: 5 km from the fork is all of the pair.
+# W, A, S, D walk, the mouse looks, Space jumps, Esc opens the menu with Quit (the script
+# says so before it starts the client, and says what it builds while it builds: the first
+# start compiles for some minutes). Offline the world a body walks on is the whole land;
+# what is drawn is read once, about the start: 5 km from the fork is all of the pair.
 #
 # online: a zone on the pair and the client on it, one command (WORLD.md 5 and 8). The zone
 # runs alone on 127.0.0.1:PORT (--port, 24541), a character arrives at the North Gate
@@ -34,8 +36,9 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$R"
 LAND="$R/target/land/pair"
-# The fork of the roads, looking down the North Road to the gate (W5's view T02).
-AT="-2208,82880,3882,271.5"
+# The fork of the roads, on the North Road, looking down it to the gate (W5's view T02
+# stands 11 m east of the road, on the grass).
+AT="-2545,82880,3909,276.4"
 ONLINE=0
 SOUND=0
 BUILD=0
@@ -54,15 +57,19 @@ while [[ $# -gt 0 ]]; do
     --arrive-at) ARRIVE="${2:?--arrive-at needs places}"; shift ;;
     --bots) BOTS="${2:?--bots needs a number}"; shift ;;
     --) shift; EXTRA=("$@"); break ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo pipefail$/{/^set -euo pipefail$/!p}' "$0"; exit 0 ;;
     *) echo "land: unknown argument $1 (client arguments go after --)" >&2; exit 2 ;;
   esac
   shift
 done
+say() { echo "land: $*" >&2; }
+KEYS="W, A, S, D walk, the mouse looks, Space jumps, Esc opens the menu with Quit."
 if [[ "$BUILD" == 1 || ! -f "$LAND/land.gmlm" ]]; then
-  cargo run --release -q -p gm-tools --locked -- land build pair --out "$LAND"
+  say "building the land's generator, then the pair into target/land/pair (the first time some minutes; cargo names what it compiles)"
+  cargo run --release -p gm-tools --locked -- land build pair --out "$LAND"
 fi
-cargo build --release -q -p gm-client --locked
+say "building the client (the first time some minutes)"
+cargo build --release -p gm-client --locked
 SETTINGS="$R/target/land/settings.toml"
 if [[ "$SOUND" == 1 ]]; then
   : >"$SETTINGS"
@@ -70,6 +77,7 @@ else
   echo 'mute = true' >"$SETTINGS"
 fi
 if [[ "$ONLINE" == 0 ]]; then
+  say "starting the client on the land, offline. $KEYS"
   exec "$R/target/release/gm-client" --offline --land "$LAND" --start "$AT" --third-person \
     --settings "$SETTINGS" "${EXTRA[@]}"
 fi
@@ -81,12 +89,14 @@ if [[ -x "$R/scripts/dev/land-stack.sh" ]]; then
   "$R/scripts/dev/land-stack.sh" start --land "$LAND" --arrive-at "$ARRIVE" --people "$BOTS"
   STACK="${GM_PLAY_DIR:-$HOME/.local/share/gamengine/land}"
   /usr/bin/grep -v -E '^[[:space:]]*mute[[:space:]]*=' "$STACK/settings.toml" >>"$SETTINGS"
+  say "starting the client on the stack's hub. $KEYS"
   exec "$R/target/release/gm-client" --settings "$SETTINGS" --lands-dir "$(dirname "$LAND")" \
     --third-person "${EXTRA[@]}"
 fi
 
 # A zone alone on the land, as its bots' check starts one (scripts/check-land-swarm.sh).
-cargo build --release -q -p gm-server -p gm-bot --locked
+say "building the zone's server and the bots (the first time some minutes)"
+cargo build --release -p gm-server -p gm-bot --locked
 RUN="$R/target/land/online"
 mkdir -p "$RUN"
 rm -f "$RUN/cert.der"
@@ -114,6 +124,6 @@ if [[ "$BOTS" -gt 0 ]]; then
     --bots "$BOTS" --behaviour wander --leash 1500 --pace 0.5 --secs 86400 >"$RUN/bots.log" 2>&1 &
   BOTS_PID=$!
 fi
-echo "land: a zone on $(basename "$LAND") at 127.0.0.1:$PORT with $BOTS bots (logs in $RUN)"
+say "a zone on $(basename "$LAND") at 127.0.0.1:$PORT with $BOTS bots (logs in $RUN); starting the client on it. $KEYS"
 "$R/target/release/gm-client" --connect "127.0.0.1:$PORT" --cert "$RUN/cert.der" \
   --lands-dir "$(dirname "$LAND")" --third-person --settings "$SETTINGS" "${EXTRA[@]}"
