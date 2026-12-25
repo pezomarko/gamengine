@@ -162,7 +162,7 @@ bots_rx="$(for f in "$OUT"/bots-*.log; do
     /bytes\/s per bot/ { for (i = 1; i <= NF; i++) if ($i == "rx") rx = $(i + 2) }
     END { print n * secs * rx }'
 done | awk '{ s += $1 } END { print s + 0 }')"
-got="$(awk -v r="$bots_rx" -v t="$zone_tx" 'BEGIN { printf "%.3f", t > 0 ? r / t : 0 }')"
+got="$(awk -v r="$bots_rx" -v t="$zone_tx" 'BEGIN { printf "%.3f", (t > 0 ? r / t : 0) }')"
 corr="$(for f in "$OUT"/bots-*.log; do clean "$f" | sed -n 's/^land: .*corrections a bot a minute \([0-9.]*\) unexplained \([0-9.]*\) .*/\1 \2/p' | tail -1; done \
   | awk '{ c += $1; u += $2; k++ } END { if (k) printf "%.3f %.3f", c / k, u / k }')"
 # (A map's bots print no line of their own: their corrections over the run, a minute.)
