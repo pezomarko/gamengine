@@ -26,6 +26,16 @@ const ALIASES: &[(&str, &str)] = &[
     ("inventory", "bag"),
 ];
 
+/// The own part of a stage's fight as the zone sent it, for the one place that words it.
+pub fn own(part: u16, need: u16, acts: &gm_net::control::Acts) -> gm_words::part::Own {
+    gm_words::part::Own {
+        part,
+        need,
+        acts: acts.did(),
+        asked: acts.need(),
+    }
+}
+
 /// The browser's words: the blob `web/boot.js` fetched beside the wasm and left in
 /// `globalThis.gmWords` (WORDS.md 5.3). Nothing is drawn before this has succeeded.
 #[cfg(target_arch = "wasm32")]

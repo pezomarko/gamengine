@@ -451,7 +451,7 @@ pub(super) fn a_pulse(w: &crate::fx::Word, status: u32, rate: TickRate) -> bool 
         return false;
     }
     let every = (rate.hz() / gm_core::matrix::DOT_PULSES_PER_S).max(1);
-    let harmed = [Status::Bleed, Status::Burn]
+    let harmed = [Status::Bleed, Status::Burn, Status::Venom]
         .iter()
         .any(|s| status & (1 << s.index()) != 0);
     harmed
@@ -3739,6 +3739,7 @@ impl App {
         }
         self.scene.effects.draw(seen.camera, &mut self.scene.fx);
         self.fires(seen.camera);
+        self.waters(seen.camera);
         if predicted.rpg {
             if let Some(goal) = self.rpg.walk {
                 let feet = goal + Vec3::Z * Hull::Player.mins().z;

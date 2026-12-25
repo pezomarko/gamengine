@@ -1301,6 +1301,7 @@ mod moments {
                 heavy: false,
                 advice: Advice::Guard,
                 kits_left: 0,
+                bandages: false,
             }
         );
         attacker.hold(0);
@@ -1416,6 +1417,7 @@ mod moments {
             heavy: true,
             advice: Advice::Cleanse,
             kits_left: 255,
+            bandages: true,
         }))
         .unwrap()
         .len();

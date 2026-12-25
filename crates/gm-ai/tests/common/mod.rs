@@ -21,8 +21,10 @@ pub const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/con
 pub const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 pub const RATE: TickRate = TickRate::COMBAT;
 
+/// The game's content; `GM_CONTENT_DIR`: another directory's, to measure other numbers by.
 pub fn content() -> ContentPack {
-    gm_content::load_dir(Path::new(CONTENT), RATE).expect("content")
+    let dir = std::env::var("GM_CONTENT_DIR").unwrap_or_else(|_| CONTENT.into());
+    gm_content::load_dir(Path::new(&dir), RATE).expect("content")
 }
 
 #[derive(Clone, Debug, Default)]
@@ -277,6 +279,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.split = setup.split;
     raider.shrines = setup.shrines.clone();
     raider.silent = setup.silent;
+    raider.careless = std::env::var("GM_CARELESS").is_ok();
     raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
@@ -366,7 +369,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     Some(Request::Wash) => {
                         let body = zone.player_mut(leader).expect("the leader");
                         let took = body.mover.statuses.cleanse();
-                        let waited = director.washed(&zone, leader, took);
+                        let waited = director.washed(&mut zone, leader);
                         if verbose {
                             println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
                         }

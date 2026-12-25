@@ -217,9 +217,9 @@ pub enum TrialFailure {
     },
 }
 
-/// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
-/// harmful washed or cleansed off the body while it lasts, or a wash at a shrine once it is
-/// won. v41.
+/// What only a shrine takes off, in the fight of a stage that waits for a clean body
+/// (START.md 5, the Antechamber): not on it, on it and to be washed off, or washed off.
+/// v41; since v45 `Owed` stands only while the venom is on the body.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub enum Wash {
     #[default]
@@ -229,12 +229,12 @@ pub enum Wash {
 }
 
 impl Wash {
-    /// Of a trial that asks (`TrialDef::wash`) and what the ledger says of its candidate.
-    pub fn of(asked: bool, washed: bool) -> Wash {
-        match (asked, washed) {
-            (false, _) => Wash::NotAsked,
-            (true, false) => Wash::Owed,
-            (true, true) => Wash::Done,
+    /// Of a trial that asks (`TrialDef::wash`) and how its candidate stands.
+    pub fn of(asked: bool, standing: &gm_core::trial::Standing) -> Wash {
+        match (asked, standing.venom, standing.washed) {
+            (true, true, _) => Wash::Owed,
+            (true, false, true) => Wash::Done,
+            _ => Wash::NotAsked,
         }
     }
 }
@@ -317,6 +317,43 @@ impl From<[u32; 4]> for PartMix {
     }
 }
 
+/// The own acts that told in a fight (`gm_core::encounter::Entry::acts`), and how many of a kind
+/// make its stage one's own whatever the share (`TrialDef::acts`; 0: no number will). v45.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Acts {
+    /// Blows of its own that landed.
+    pub struck: u16,
+    /// Blows it took while it held the fight.
+    pub guarded: u16,
+    /// Heals that were needed.
+    pub mended: u16,
+    pub need_struck: u16,
+    pub need_guarded: u16,
+    pub need_mended: u16,
+}
+
+impl Acts {
+    pub fn of(did: [u32; 4], need: gm_core::trial::Acts) -> Acts {
+        let [struck, guarded, mended, _] = did.map(|n| n.min(u16::MAX as u32) as u16);
+        Acts {
+            struck,
+            guarded,
+            mended,
+            need_struck: need.struck,
+            need_guarded: need.guarded,
+            need_mended: need.mended,
+        }
+    }
+
+    pub fn did(&self) -> [u16; 3] {
+        [self.struck, self.guarded, self.mended]
+    }
+
+    pub fn need(&self) -> [u16; 3] {
+        [self.need_struck, self.need_guarded, self.need_mended]
+    }
+}
+
 /// The own part in the fight this body is in, while a trial of that fight asks for one
 /// (START.md 5): the zone's measure, which a client cannot make from `Hit` and `Healed`
 /// (it does not see which blows counted, nor support). v40.
@@ -326,9 +363,11 @@ pub struct TakingPart {
     pub key: String,
     /// Its own work, per mille of its party's work, now.
     pub part: u16,
-    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too).
+    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too, and
+    /// `acts`).
     pub need: u16,
     pub mix: PartMix,
+    pub acts: Acts,
     /// The blows aimed at this body count for it right now: it holds the fight.
     pub holding: bool,
     /// What its kit makes it (`SquadEntry::role`): which sentence says what counts. v41.
@@ -355,16 +394,20 @@ pub struct TrialResult {
     pub own_part: u16,
     /// What that work was made of. v40.
     pub mix: PartMix,
+    pub acts: Acts,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
+    /// Health its own blows took off its own side in the fight (friendly fire is always on): a
+    /// number of its own, never work. v45.
+    pub own_side: u16,
     /// Who fought beside it, by damage, at most `MAX_HELPERS`.
     pub helpers: Vec<Helper>,
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
-    /// What the candidate's kit makes it (`SquadEntry::role`): which sentence says what
-    /// would have counted. v41.
+    /// What the candidate's kit makes it (`SquadEntry::role`; 4: a tank without a guard, v45):
+    /// which sentence says what would have counted. v41.
     pub role: u8,
     pub wash: Wash,
     /// Seconds until the creatures stand there again, as the zone knows it; `None`: they
@@ -415,6 +458,8 @@ pub struct Death {
     pub advice: Advice,
     /// Kits left on the item bar.
     pub kits_left: u8,
+    /// The bandages it has used are given back where it gets up (START.md 5). v45.
+    pub bandages: bool,
 }
 
 /// A moment of a fight worth a word the first time (START.md 5): told to the two
@@ -545,6 +590,13 @@ pub enum Doing {
     Heal(u32),
     /// It holds back from this body until its commander has opened the fight.
     Wait(u32),
+    /// The fight with this body is on, and it holds the line in it for its commander: it
+    /// guards and heals and does no harm until he has taken part. v45.
+    Holds(u32),
+    /// Somebody of its party is hurt and it has no MP left to mend with, in a fight. v45.
+    Spent,
+    /// The same with the fight over: it sits until it can. v45.
+    Rests,
 }
 
 /// What an encounter did (COMPANIONS.md 9).
@@ -1432,8 +1484,17 @@ mod tests {
                     mended: 250,
                     helped: 50,
                 },
+                acts: Acts {
+                    struck: 3,
+                    guarded: 14,
+                    mended: 2,
+                    need_struck: 25,
+                    need_guarded: 12,
+                    need_mended: 6,
+                },
                 last_blow: false,
                 party_deaths: 0,
+                own_side: 27,
                 helpers: vec![Helper {
                     name: "Ironclad".into(),
                     companion: true,
@@ -1463,6 +1524,7 @@ mod tests {
                 heavy: false,
                 advice: Advice::Cleanse,
                 kits_left: 2,
+                bandages: true,
             }),
             FromZone::Moment {
                 kind: MomentKind::Parried,
@@ -1496,6 +1558,7 @@ mod tests {
                 part: 131,
                 need: 10,
                 mix: PartMix::from([0, 1000, 0, 0]),
+                acts: Acts::default(),
                 holding: true,
                 role: 1,
                 wash: Wash::Owed,

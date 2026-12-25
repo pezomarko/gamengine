@@ -59,6 +59,13 @@ pub enum Doing {
     Heal(EntityId),
     /// It holds back from this body until its commander has opened the fight.
     Wait(EntityId),
+    /// The fight with this body is on, and it holds the line in it for its commander: it
+    /// guards and heals and does no harm until he has taken part.
+    Holds(EntityId),
+    /// Somebody of its party is hurt and it has no MP left to mend with, in a fight.
+    Spent,
+    /// The same with the fight over: it sits until it can.
+    Rests,
 }
 
 /// A companion is said to hold back from a body this near it, in units (20 m): one across
@@ -78,6 +85,8 @@ pub struct Squad<'a> {
     /// Bodies the squad would fight and holds back from: their fight is the commander's
     /// to open ([`Doing::Wait`]).
     pub held: &'a [EntityId],
+    /// Those of them that are in a fight with its commander already ([`Doing::Holds`]).
+    pub on_him: &'a [EntityId],
     /// The places by the commander the others of the squad have taken ([`Companion::place`]).
     pub taken: &'a [u8],
 }
@@ -204,6 +213,12 @@ fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
     })
 }
 
+/// A healer without MP sits for it no farther from her commander than this.
+const RESTS_BY: f32 = 400.0;
+/// A commander faces a foe that is this near the middle of his picture (the cosine: 18
+/// degrees either way): his line is the way to the nearest of those.
+const FACES: f32 = 0.95;
+
 /// Whether a body that rests at `at` shuts a narrow way ([`NARROW`]) to others: it is in it,
 /// or before its mouth.
 fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
@@ -215,6 +230,14 @@ fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
                 world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, NARROW)
             })
         })
+}
+
+/// The nearest living body of `ids`, within a companion's sight.
+fn nearest<'a>(s: &Senses<'a>, ids: &[EntityId]) -> Option<&'a Body> {
+    let known = s.bodies.iter().filter(|b| b.alive && ids.contains(&b.id));
+    known
+        .filter(|b| s.dist(b) <= SIGHT)
+        .min_by(|a, b| s.dist(a).total_cmp(&s.dist(b)))
 }
 
 pub struct Companion {
@@ -246,6 +269,8 @@ pub struct Companion {
     /// What the last frame did ([`Companion::doing`]), and whom it last healed and when.
     doing: Doing,
     healed: Option<(EntityId, Tick)>,
+    /// It ran out of MP and has not half of it back.
+    spent: bool,
     /// Whom it waited for when that fight was opened, until it next chooses its target.
     opened: Option<EntityId>,
 }
@@ -264,13 +289,20 @@ impl Companion {
             going: false,
             beside: false,
             looks: yaw,
-            fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
+            fighter: {
+                let mut fighter = Fighter::new(seed, KitPlan::of(&sheet.kit), yaw);
+                // One that shoots finds a clear line past its commander in the fray, rather
+                // than wait behind him for one.
+                fighter.lanes = true;
+                fighter
+            },
             target: None,
             target_seen: 0,
             next_pick: 0,
             waited: 0,
             doing: Doing::Follow,
             healed: None,
+            spent: false,
             opened: None,
         }
     }
@@ -298,6 +330,9 @@ impl Companion {
             return Doing::Fight(id);
         }
         let held = squad.held;
+        if let Some(b) = nearest(s, squad.on_him) {
+            return Doing::Holds(b.id);
+        }
         match (self.order, self.post) {
             (Order::MoveTo(_), None) => Doing::Move,
             (Order::Hold | Order::MoveTo(_), _) => Doing::Hold,
@@ -618,9 +653,26 @@ impl Companion {
                 self.heals(my_id, s.tick);
                 return input;
             }
+            // It heals while it can, and says so while it does (B-12: "heals Frostweaver", with
+            // no MP left, for a minute and a half). Without MP it sits as soon as no fight is
+            // on, and gets up with enough for the rest of them.
+            let able = self.fighter.can_mend(s);
+            self.spent = !able || self.spent && s.me.focus < s.sheet.derived.focus * 0.5;
+            // (And only while he stays: who follows him does not sit down behind him.)
+            let stays = |c: &Body| (c.pos - me).truncate().length() < RESTS_BY;
+            let peace = squad.foes.is_empty()
+                && squad.on_him.is_empty()
+                && squad.commander.is_none_or(stays);
             if let Some((_, patient)) = patient {
-                self.heals(patient.id, s.tick);
-                return self.fighter.mend(s, patient, &hostile);
+                if self.spent && peace {
+                    self.doing = Doing::Rests;
+                    return self.fighter.sit(s);
+                }
+                if able {
+                    self.heals(patient.id, s.tick);
+                    return self.fighter.mend(s, patient, &hostile);
+                }
+                self.doing = Doing::Spent;
             }
         }
 
@@ -682,6 +734,17 @@ impl Companion {
             return self.fighter.stay_back(s, &hostile, place, 300.0);
         }
 
+        // The fight is on and is its commander's to win: a tank goes up to the foe with its
+        // guard up, beside the way between the two, and the others stay by him.
+        if target.is_none()
+            && self.role == Role::Tank
+            && let (Order::Follow, Some(c)) = (self.order, squad.commander)
+            && let Some(foe) = nearest(s, squad.on_him)
+        {
+            self.place = None;
+            return self.fighter.hold_the_line(s, foe, c);
+        }
+
         match (target, self.order, self.post) {
             (Some(t), order, post) => {
                 self.place = None;
@@ -697,6 +760,20 @@ impl Companion {
                     Role::Scout if shoots => RANGE * 0.85,
                     _ => 0.0,
                 };
+                // The foe he faces, and the way to it.
+                let lane = squad.commander.filter(|c| c.alive).and_then(|c| {
+                    let faced = |b: &&Body| {
+                        let to = (b.pos - c.pos).truncate().normalize_or_zero();
+                        c.facing().truncate().dot(to) > FACES
+                    };
+                    let foes = s.bodies.iter().filter(|b| b.alive && hostile(b));
+                    let foe = foes.filter(faced).min_by(|a, b| {
+                        (a.pos - c.pos)
+                            .length()
+                            .total_cmp(&(b.pos - c.pos).length())
+                    });
+                    foe.map(|foe| (c.pos, foe.pos))
+                });
                 self.fighter.fight(
                     s,
                     &Engage {
@@ -705,6 +782,7 @@ impl Companion {
                         flank: self.role != Role::Tank,
                         range,
                         artillery: None,
+                        lane,
                         ally: &ally,
                         hostile: &hostile,
                     },
@@ -801,6 +879,7 @@ mod tests {
                         commander: commander.as_ref(),
                         foes: &[],
                         held: &[],
+                        on_him: &[],
                         taken: &taken,
                     },
                 );
@@ -1002,6 +1081,7 @@ mod tests {
                     commander: commander.as_ref(),
                     foes: &[],
                     held: &[],
+                    on_him: &[],
                     taken: &taken,
                 };
                 let input = mind.think(&s, &squad);
@@ -1102,6 +1182,7 @@ mod tests {
                 commander: commander.as_ref(),
                 foes: &[],
                 held: &[],
+                on_him: &[],
                 taken: &[],
             };
             let input = mind.think(&s, &squad);
@@ -1168,6 +1249,7 @@ mod tests {
                 commander: commander.as_ref(),
                 foes,
                 held,
+                on_him: &[],
                 taken,
             };
             mind.think(&s, &squad);
@@ -1191,20 +1273,31 @@ mod tests {
         // A healer beside a wounded commander, whatever else is about; and for a moment
         // after he is whole again.
         zone.player_mut(leader).unwrap().health = 10;
-        let healer = |mind: &mut Companion| {
-            mind.role = Role::Heal;
-            mind.set_order(Order::Follow, at(-90.0), 0);
+        let build = zone.content.build("mender").unwrap().clone();
+        let me = zone.add_player_at(build, 0, at(-90.0), 0.0);
+        zone.set_commander(me, leader);
+        zone.set_party(me, leader);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut mind = Companion::new(1, &sheet, 0.0);
+        assert_eq!(mind.role, Role::Heal);
+        let healer = |zone: &Zone, mind: &mut Companion, foes: &[EntityId]| {
+            let view = ZoneView::of(zone, &|_| None);
+            let s = view.senses(zone, me, &world, &nav).unwrap();
+            let squad = Squad {
+                commander: None,
+                foes,
+                held: &[],
+                on_him: &[],
+                taken: &[],
+            };
+            mind.think(&s, &squad);
+            mind.doing()
         };
-        healer(&mut mind);
-        let view = ZoneView::of(&zone, &|_| None);
-        let s = view.senses(&zone, me, &world, &nav).unwrap();
-        let squad = Squad {
-            commander: None,
-            foes: &[foe],
-            held: &[],
-            taken: &[],
-        };
-        mind.think(&s, &squad);
-        assert_eq!(mind.doing(), Doing::Heal(leader));
+        assert_eq!(healer(&zone, &mut mind, &[foe]), Doing::Heal(leader));
+        // With no MP left for it nothing heals, and she does not say so (B-12): she fights,
+        // or sits for it once the fight is over.
+        zone.player_mut(me).unwrap().mover.focus = 0.0;
+        assert_eq!(healer(&zone, &mut mind, &[foe]), Doing::Spent);
+        assert_eq!(healer(&zone, &mut mind, &[]), Doing::Rests);
     }
 }

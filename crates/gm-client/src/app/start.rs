@@ -118,6 +118,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         backdrop: Backdrop::of(&bsp),
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
+        waters: super::shrine::Shrines::of(&bsp),
         campfires: bsp.points("gm_campfire"),
         altars: bsp.points("gm_altar"),
         hud_kept: HudKept {

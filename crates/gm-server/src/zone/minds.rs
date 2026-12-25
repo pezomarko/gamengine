@@ -133,9 +133,10 @@ impl Run {
                     part: pm(standing.own),
                     need: trial.own,
                     mix: standing.mix.into(),
+                    acts: control::Acts::of(standing.acts, trial.acts),
                     holding: part.holding,
                     role: role_of(&self.zone, part.human),
-                    wash: control::Wash::of(trial.wash, standing.washed),
+                    wash: control::Wash::of(trial.wash, &standing),
                     over: part.over,
                 };
                 // (Who goes on to the next fight with the wash still owed is told of the
@@ -389,8 +390,10 @@ impl Run {
             secs,
             own_part: pm(standing.own),
             mix: standing.mix.into(),
+            acts: control::Acts::of(standing.acts, trial.map(|t| t.acts).unwrap_or_default()),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
+            own_side: standing.wounded.min(u16::MAX as u32) as u16,
             helpers,
             reward: Default::default(),
             failure: match (practised, verdict) {
@@ -401,7 +404,7 @@ impl Run {
                 _ => verdict.err().map(Into::into),
             },
             role: role_of(&self.zone, human),
-            wash: control::Wash::of(trial.is_some_and(|t| t.wash), standing.washed),
+            wash: control::Wash::of(trial.is_some_and(|t| t.wash), &standing),
             back: back.map(|secs| secs.min(u16::MAX as u32) as u16),
         };
         // Why not, in a player's words; or, for a pass, what the ledger said.
@@ -412,8 +415,14 @@ impl Run {
             Some(_) => words::w(words::W::SaidPracticeHelpedText).to_string(),
             None => match verdict {
                 Ok(()) => standing.to_string(),
-                Err(Failure::OwnShare { .. }) => {
-                    gm_words::part::not_passed(standing.there, result.role, back)
+                Err(Failure::OwnShare { need, .. }) => {
+                    let own = gm_words::part::Own {
+                        part: result.own_part,
+                        need: pm(need),
+                        acts: result.acts.did(),
+                        asked: result.acts.need(),
+                    };
+                    gm_words::part::not_passed(standing.there, &own, result.role, back)
                 }
                 Err(f) => f.to_string(),
             },
@@ -599,8 +608,14 @@ pub(super) struct Judged {
     pub encounter: String,
 }
 
-/// What a body's kit makes it (`gm_ai::Role`), as `SquadEntry::role` says it.
+/// What a body's kit makes it (`gm_ai::Role`), as `SquadEntry::role` says it; a tank that has
+/// no guard to take a blow on (a Veteran with a crossbow) is one of its own.
 fn role_of(zone: &Zone, body: EntityId) -> u8 {
-    zone.player(body)
-        .map_or(gm_ai::Role::Dps, |p| gm_ai::Role::of(&p.sheet)) as u8
+    let Some(p) = zone.player(body) else {
+        return gm_ai::Role::Dps as u8;
+    };
+    match gm_ai::Role::of(&p.sheet) {
+        gm_ai::Role::Tank if p.sheet.kit.guard.is_none() => gm_words::part::UNGUARDED,
+        role => role as u8,
+    }
 }

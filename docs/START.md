@@ -368,7 +368,7 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | The Yard | beat the sparring master | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
-| The Antechamber | kill the venomers **and** wash at the shrine (or be cleansed): the pass asks for both | – (the cleanse lesson) | – |
+| The Antechamber | kill the venomers **and** wash their venom off at the shrine | – (the lesson of the shrine) | – |
 | The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
@@ -404,31 +404,55 @@ After it the map points at what the world offers next: the arena, the smith, hir
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
   Hall it would arrive after the fight it is for.
+- **The stairs teach what the Warden asks** (decided 2026-12-25 by the director on what three
+  blind players met, package J18; it replaces what the bullets under it say of numbers, of who
+  opens a fight and of the wash, where the two differ). A new player had one fight before the
+  last one: the Shield-bearer struck first and the squad never waited; one raised shield, 1% of
+  the work, made the Gate his; the venomers died in nine seconds without him; then the Warden
+  killed him in 47.
+  - **The squad holds the line** (COMPANIONS.md 9.2). In a room its commander has not passed the
+    lent squad guards and heals and does no harm, whoever struck first, until he has struck,
+    turned a blow on his guard, healed somebody or put something on a foe. Each row of the panel
+    says so ("holds the line for you"). `hold_s` seconds (30) of doing nothing end it, and so
+    does his fall or his going away: nobody's idleness freezes a fight.
+  - **A stage is his by one of two ways** (`trials.toml`: `own` and `acts`; "The player's own
+    part", below, has the measure of a share). A tenth of his party's work, 5% at the Warden; or
+    so many of his own acts that told, of one kind: blows that landed, blows he took while he
+    held the fight, heals that were needed. Or the last blow, as before. The second way is the
+    owner's rule kept ("Tank and healer should really not have to deal damage for 'pass'"): next
+    to a tank and two who strike, an Elder who heals from the first second of the Warden's fight
+    to the last does @EM@ of its work.
+  - **He is told how far he is**: the tracker's bar with the mark that makes the stage his, or
+    "5 of 6"; and the card, in his own terms: "Your squad carried this one. Your part 4%. A tenth
+    makes it yours.", "You healed 9 times. That makes it yours."
+  - **The Gate is a lesson for one.** The lent squad's harm there is @GH@ of what it is
+    elsewhere (`squad_harm`, until he has passed), and the Shield-bearer has the Warden's Quake in
+    small (`tremor`): a ring under whoever fights him that bursts a second and a half later.
+  - **The Antechamber is the lesson of the shrine.** The venomers' thorn leaves **Venom**
+    (MATRIX.md 8), which does not pass by itself: a shrine takes it off, or his own Purify; no
+    companion's. Two are one chip with a number, and the chip says where to: "to the shrine".
+    The verdict waits for whoever has venom on him when the last of them falls; the order to
+    wash is given while there is venom on him and not otherwise; at the shrine the water in the
+    bowl shines and the venom is seen to leave him, for a second, and then the card comes. The
+    venomers throw the Warden's stone in small (`hurled_stone`): slow to leave the hand, stopped
+    by a guard.
+  - **The bandages he used are his again at the dungeon's door** (HUB.md 3.9), and the card of his
+    death says so.
+  - **What a First Person body earns at the Gate** is said as it is: its weapon has no skill, and
+    the pass is the way to the Hall (`stage.gate.gives_none`).
+  - **Who passes** (offline, the real dungeon, the lent squad, a leader without orders, @N@ raids
+    a row; of the fights that were won):
+
+@TABLE@
+
 - **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first
   text asked for "a quarter of the damage" at every step). The rule exists to stop the journey
   being cleared **for** someone (the lent squad used to clear the ladder for a player who stood
   still: UX-18, SD-14, PM-11). It is not a damage check.
-  - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
-    fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
-    Hall and the Antechamber ask for any work at all** (`own` 1; work above nothing is never
-    told as less): beside the lent squad their fights last 6 to 30 seconds, and a newcomer with
-    a bow who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
-    are already dead. Somebody who was elsewhere while a squad or a friend cleared the room, or
-    stood in it and did nothing, passes nothing and is paid nothing (decided 2026-12-24 on the
-    reviews' S-06 and E-07; until then these two rooms asked nothing and passed everybody on the
-    ledger).
-  - **The Antechamber asks for its lesson too** (`wash` in `trials.toml`, 2026-12-24, package
-    J17). It passes for who took part (as above) **and** had something harmful washed or
-    cleansed off him while the fight was on (the shrine's `E`, his own Purify, a friend's), or
-    who washes at the shrine once the venomers are dead, whether anything is on him then or
-    not. Being poisoned there and washing it off is itself taking part: the newcomer who was
-    hit, did nothing in time and then goes to the shrine has learned what the room is for.
-    Who has won and not washed is told so at once and by the tracker ("The venomers are dead.
-    Wash off their venom at the shrine."), the way leads to the shrine, and the verdict comes
-    there; the debt lasts until he leaves the zone or fights there anew. Who was neither
-    poisoned nor took part gains nothing by washing. The lent healer has no cleanse, so with
-    the lent squad it is his to do. Rejected: the wash alone (his squad would clear the room for
-    him); a verdict of "not passed" at the clearing and a pass after it.
+  - **Where it is asked**: at every fought step (since 2026-12-25; for a day the Hall and the
+    Antechamber asked for any work at all, and before that for nothing). Somebody who was elsewhere
+    while a squad or a friend cleared the room, or stood in it and did nothing, passes nothing and
+    is paid nothing (the reviews' S-06 and E-07).
   - **What is asked**: that the character took part, or struck the last blow. Taking part is one
     measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
     rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
@@ -453,18 +477,19 @@ After it the map points at what the world offers next: the arena, the smith, hir
   - **What a player is told**: its own part, live, while a stage asks for one
     (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
     guard counts right now), and what the part was made of on the result. A client does not
-    work it out from the hits it sees. **What is asked is never said as a number** (2026-12-24:
-    "0% of your party's work, or the last blow, makes it yours" stood on the review build's
-    tracker): until something counts, a sentence of what would, for the body he is (a tank
-    guards, a healer heals, the others strike); then that it counts, and his part (LOOK.md
+    work it out from the hits it sees. Until something counts it is a sentence of what would, for
+    the body he is (a tank guards, or draws them onto itself where its weapon leaves it no guard; a
+    healer heals; the others strike), and never "0%"; then how much, and how much makes it his
+    (for a day the number that is asked was kept from him: B-7); then that it counts, by the one or
+    two things most of his part is made of ("you healed your side and took their blows"; LOOK.md
     3.5).
   - **A stage fought and not passed says why and what now** (2026-12-24; the review build said
     "The Antechamber: not this time" and nothing more). The verdict carries it as facts
     (`TrialFailure::NotThere`: his squad had won it before he was in it; `OwnShare`: he was
-    there and did too little; `role`: which sentence says what would have counted; `back`: the
-    seconds until the foes stand there again), and the words are one place's
-    (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take their
-    blows on your guard, and the fight is yours. They stand again in 10 min."
+    there and did too little; `Acts`: what he did and what is asked; `role`: which sentence says
+    what would have counted; `back`: the seconds until the foes stand there again), and the words
+    are one place's (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take
+    their blows on your guard, and the fight is yours. They stand again in 10 min."
   - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
     COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
     of 8 at the Gate and at the Warden:
@@ -486,14 +511,11 @@ After it the map points at what the world offers next: the arena, the smith, hir
     Antechamber ("any work"): the eight bodies fighting pass 64 and 63 of 64; nobody idle
     passes; a pure healer beside a second person has nothing to mend in 2 Halls of 8 and 2
     Antechambers of 6, and the Soldier who only guards is not swung at in 3 and 2 of 8.
-  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
-    at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
-    "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
-    above nothing keeps it out, and a higher one only walls the bodies that do least beside the
-    lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
-    fraction of its own: the tracker and the result card take the number from the data, and show
-    no part and no rule for a trial that asks nothing (since J15 every stage of the dungeon asks
-    something; a role trial does not).
+  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille, and `acts`; 0: not
+    asked). The tables from here to the end of this bullet are of 2026-12-24, when it was 10 at the
+    Yard, the Gate and the Warden: they decided what counts, and what is asked now is measured
+    above. What a player reads takes the number from the data, and there is no part and no rule for
+    a trial that asks nothing (a role trial).
   - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
     body, a new character with the weapon it was given beside the three lent companions;
     COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:
@@ -513,17 +535,15 @@ After it the map points at what the world offers next: the arena, the smith, hir
     with a part of exactly 0.
   - Rejected: a quarter of the damage (an equal share among four, when the lent companions are
     stronger than a new character: half the bodies could not reach it, and an Elder whose work is
-    mending earned nothing); one number for every stage (none keeps an idle body out and lets a
-    ranged newcomer through the short rooms); counting the blows an idle body takes (standing in
+    mending earned nothing); counting the blows an idle body takes (standing in
     the shield-bearer's swings was worth more than a bow's work at the Gate); lowering the number
     for the Warden alone (the gap was at every step).
 - **The fight is the player's: a lent squad lets its commander open it** (2026-12-24, package
   J17, on the owner's review build: the squad killed the venomers in 12 to 22 seconds and the
   player who arrived a few seconds late had passed nothing). In the fight of a stage he has not
-  passed, his squad waits until he has struck or been struck, until one of them is struck, or
-  until a creature has been after him for 4 seconds, and the creatures turn on him and not on
-  companions he has not brought into the fight. Then it fights as before. COMPANIONS.md 9.2 has
-  the rule to the letter. Another person of the party is no lent squad: he waits for nobody,
+  passed his squad waits for him; since 2026-12-25 until he has taken part himself ("The stairs
+  teach", above; COMPANIONS.md 9.2 has the rule to the letter), and on the day of the numbers
+  below only until anybody had struck, or a creature had been after him for 4 seconds. Another person of the party is no lent squad: he waits for nobody,
   and nobody's squad waits for him.
 
   **Measured** (2026-12-24; offline, the real dungeon, `own_part` of `gm-ai/tests/dungeon.rs`

@@ -101,6 +101,7 @@ mod online;
 mod report;
 mod screens;
 mod sheet_view;
+mod shrine;
 mod start;
 mod view;
 mod window;
@@ -466,6 +467,8 @@ struct App {
     /// map whenever it changes.
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
+    /// What is seen at them.
+    waters: shrine::Shrines,
     campfires: Vec<Vec3>,
     /// The map's altars (START.md 3.2).
     altars: Vec<Vec3>,

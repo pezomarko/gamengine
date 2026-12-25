@@ -2,7 +2,7 @@
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
 use gm_core::vocab::{DamageType, Mode, Status};
-use gm_net::control::{Advice, Helper, PartMix, TrialFailure, TrialResult, Wash};
+use gm_net::control::{Acts, Advice, Helper, PartMix, TrialFailure, TrialResult, Wash};
 use gm_words::{W, lint, part, w};
 
 use super::death::{Blows, By, Rise, Row, Who};
@@ -74,20 +74,29 @@ fn result(key: &str, passed: bool) -> TrialResult {
         } else {
             PartMix::default()
         },
+        acts: Acts::of(if passed { [9, 4, 0, 0] } else { [0; 4] }, ASKED),
         last_blow: false,
         party_deaths: 0,
+        own_side: 0,
         helpers: vec![
             helper("Ironclad", 260, 0),
             helper("Frostweaver", 220, 0),
             helper("Mender", 110, 1000),
         ],
         reward: Reward::default(),
-        failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 10 }),
+        failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 100 }),
         role: 3,
         wash: Wash::NotAsked,
         back: None,
     }
 }
+
+/// How many of a kind of act make a stage one's own, here.
+const ASKED: gm_core::trial::Acts = gm_core::trial::Acts {
+    struck: 8,
+    guarded: 8,
+    mended: 8,
+};
 
 fn passed_before(pack: &ContentPack, key: &str) -> Vec<String> {
     pack.stages
@@ -184,6 +193,7 @@ fn death_facts() -> death::Facts {
         zone: "dungeon".to_string(),
         rise: Rise::In(2.4),
         unbound: true,
+        bandages: true,
     }
 }
 
@@ -595,19 +605,46 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let pack = pack();
     let f = facts(&pack, &result("gate", false), Some(600));
     assert_eq!(f.title, "The Gate: not yet");
-    assert_eq!(f.why, part::why_not(true));
+    let nothing = part::Own::default();
+    assert_eq!(f.why, nothing.why_not(true));
     assert_eq!(f.how, [part::what_counts(3)]);
     // Nothing of one's own is no "0%".
     assert_eq!(f.tiles.len(), 2, "{:?}", f.tiles);
-    // The trial's threshold is a rule's number and no sentence to a player.
-    assert!(!f.how.iter().any(|line| line.contains('%')), "{:?}", f.how);
+    // He did something, and less than is asked: how much, and how much makes it his.
+    let mut some = result("gate", false);
+    some.own_part = 42;
+    some.failure = Some(TrialFailure::OwnShare {
+        have: 42,
+        need: 100,
+    });
+    let f2 = facts(&pack, &some, Some(600));
+    assert_eq!(
+        f2.why,
+        "Your squad carried this one. Your part 4%. A tenth makes it yours."
+    );
+    assert_eq!(f2.tiles[2].0, "4%");
+    // Or how often, and how often is enough, where he is nearer to that; and once it is
+    // enough the card says that this is what made it his.
+    some.own_part = 31;
+    some.acts = Acts::of([0, 0, 5, 0], ASKED);
+    assert_eq!(
+        facts(&pack, &some, None).why,
+        "Your squad carried this one. You healed 5 times. 8 make it yours."
+    );
+    let mut heals = result("gate", true);
+    heals.own_part = 77;
+    heals.acts = Acts::of([0, 0, 9, 0], ASKED);
+    assert_eq!(
+        facts(&pack, &heals, None).why,
+        "You healed 9 times. That makes it yours."
+    );
     assert!(f.next.is_none() && f.pay == pay::Pay::default());
     // His squad had won it before he was in it; a healer reads what a healer does.
     let mut late = result("hall", false);
     late.failure = Some(TrialFailure::NotThere);
     late.role = 0;
     let f = facts(&pack, &late, None);
-    assert_eq!(f.why, part::why_not(false));
+    assert_eq!(f.why, nothing.why_not(false));
     assert_eq!(f.how, [part::what_counts(0)]);
     // A pass the hub has not written, because an earlier stage comes first (START.md 5, "In
     // order"): the card names that stage.
@@ -776,7 +813,10 @@ fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
     let (_, lost) = news(later.step(Now::Busy));
     assert_eq!(
         (lost.name.as_str(), lost.line.as_str()),
-        ("The Gate: not yet", part::why_not(true))
+        (
+            "The Gate: not yet",
+            part::Own::default().why_not(true).as_str()
+        )
     );
 }
 

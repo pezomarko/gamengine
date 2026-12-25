@@ -204,6 +204,38 @@ async fn top_up(
     Ok(added)
 }
 
+/// `quantity` of the stack `template` was used out of the inventory `inv`, which the caller
+/// holds: a bandage is counted, for the dungeon's door to give back
+/// (`Economy::risen_at_the_door`).
+pub(crate) async fn bandage_used(
+    tx: &mut Tx<'_>,
+    inv: i64,
+    template: &str,
+    quantity: u32,
+) -> Result<(), EconError> {
+    if template != KIT {
+        return Ok(());
+    }
+    sqlx::query("update holders set bandages_used = bandages_used + $2 where id = $1")
+        .bind(inv)
+        .bind(quantity.min(i32::MAX as u32 / 2) as i32)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
+/// `given` bandages came back to the inventory `inv` for those used out of it.
+async fn bandages_back(tx: &mut Tx<'_>, inv: i64, given: u32) -> Result<(), EconError> {
+    sqlx::query("update holders set bandages_used = greatest(bandages_used - $2, 0) where id = $1")
+        .bind(inv)
+        .bind(given.min(i32::MAX as u32) as i32)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
 /// The coin of a stage is an account's, once (ECONOMY.md 9.2): claimed here for `character`
 /// at its first pass of the stage's trial, by a row of `journey_paid` that lives or dies with
 /// this transaction, as the row of `trials` does. `None`: it is `character`'s. Else the name
@@ -273,6 +305,43 @@ fn read_paid(paid: Option<serde_json::Value>) -> Reward {
 }
 
 impl Economy {
+    /// A character got up at the dungeon's door (START.md 5, 2026-12-25): the bandages it has
+    /// used since it was last given any are given back, up to what it started with
+    /// (`bandages`), and no coin. Not to a bound one: the lent squad and the refills are the
+    /// start's. Returns how many.
+    pub async fn risen_at_the_door(&self, character: i64, bandages: u32) -> Result<u32, EconError> {
+        let mut tx = self.begin().await?;
+        if passes_of(&mut tx, character)
+            .await?
+            .iter()
+            .any(|t| t == RITE)
+        {
+            return Ok(0);
+        }
+        let inv = character_holder(&mut tx, character).await?;
+        lock_holders(&mut tx, &[inv]).await?;
+        let used: i32 =
+            sqlx::query_scalar("select bandages_used from holders where id = $1 for update")
+                .bind(inv)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(internal)?;
+        let have: Option<i32> = sqlx::query_scalar(
+            "select sum(quantity)::int from items where holder_id = $1 and template = $2",
+        )
+        .bind(inv)
+        .bind(KIT)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        let have = have.unwrap_or(0).max(0) as u32;
+        let to = bandages.min(have + used.max(0) as u32);
+        let added = top_up(&mut tx, self, inv, KIT, to, character).await?;
+        bandages_back(&mut tx, inv, added).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(added)
+    }
+
     /// Learn the journey's stages from the content (START.md 5).
     pub fn with_ladder(mut self, pack: &ContentPack) -> Economy {
         self.ladder = ladder_of(pack);
@@ -388,6 +457,7 @@ impl Economy {
             if reward.kits > 0 {
                 paid.kits =
                     top_up(&mut tx, self, inv, KIT, reward.kits as u32, reference).await? as u8;
+                bandages_back(&mut tx, inv, paid.kits.into()).await?;
             }
             if reward.ammo
                 && let Some((_, weapon)) = weapon_in(&mut tx, character).await?

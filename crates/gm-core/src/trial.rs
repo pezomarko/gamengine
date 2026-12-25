@@ -36,14 +36,47 @@ pub struct TrialDef {
     /// last blow, so that a step is not cleared for somebody who does nothing; 0 = not
     /// asked. The same number of each of a party's people.
     pub own: u16,
-    /// The pass asks for the lesson's act too (START.md 5, the Antechamber): a harmful
-    /// effect of the fight washed or cleansed off the candidate, or a wash at a shrine once
-    /// the creatures are dead (`Standing::washed`).
+    /// Or so many of its own acts that told: any one of the kinds.
+    pub acts: Acts,
+    /// The pass waits while the candidate carries what only a shrine takes off (START.md 5,
+    /// the Antechamber: `Standing::venom`): the part and a clean body make it his.
     pub wash: bool,
     /// A sparring partner's trial (START.md 5, the Yard): beaten, he stays down this many
     /// seconds, and he does not strike first at who beat him. 0: his creature's own
     /// `respawn_s`, and no such courtesy.
     pub rest_s: u16,
+    /// For how many seconds of the fight a lent squad holds back for a commander who has not
+    /// passed this stage and has not taken part in it yet (START.md 5): it guards and heals
+    /// him and does no harm. 0: it does not wait.
+    pub hold_s: u16,
+    /// What such a squad's harm to the stage's creatures is then, per mille of what it would
+    /// be: the room is there to be won by its commander. 1000: all of it.
+    pub squad_harm: u16,
+}
+
+/// How many of one kind of act make a stage one's own whatever they were worth beside the
+/// squad's (START.md 5): a healer who heals through the Warden's whole fight does 8% of its
+/// work, next to a tank and two who strike, and has played her part (the owner, 2026-12-24:
+/// "Tank and healer should really not have to deal damage for 'pass'"). 0: no number will do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct Acts {
+    /// Blows of its own that landed.
+    pub struck: u16,
+    /// Blows it took while it held the fight.
+    pub guarded: u16,
+    /// Heals that were needed.
+    pub mended: u16,
+}
+
+impl Acts {
+    /// `did`: `Standing::acts`.
+    pub fn done(&self, did: &[u32; 4]) -> bool {
+        [self.struck, self.guarded, self.mended]
+            .iter()
+            .zip(did)
+            .any(|(need, did)| *need > 0 && *did >= *need as u32)
+    }
 }
 
 /// What a trial sees of one candidate (`gm_core::encounter::Ledger::standing`).
@@ -74,10 +107,16 @@ pub struct Standing {
     /// It was in the fight itself: it acted there, or a creature aimed at it. False: it is
     /// on the ledger by its companions alone.
     pub there: bool,
-    /// A creature of the fight put a harmful effect on it.
+    /// Health its own blows took off its own side in the fight (`Entry::wounded`).
+    pub wounded: u32,
+    /// Its own acts that told, by kind as `mix` has them (`Entry::acts`).
+    pub acts: [u32; 4],
+    /// A creature of the fight put on it what only a shrine takes off.
     pub afflicted: bool,
-    /// The lesson's act is done (`TrialDef::wash`).
+    /// It was washed off it.
     pub washed: bool,
+    /// It is on it now (the zone's to say, not the ledger's).
+    pub venom: bool,
 }
 
 impl core::fmt::Display for Standing {
@@ -132,7 +171,7 @@ pub enum Failure {
         have: u32,
         need: u32,
     },
-    /// All but the lesson's act (`TrialDef::wash`): the stage waits for it.
+    /// All but a clean body (`TrialDef::wash`): the stage waits for the wash.
     Unwashed,
 }
 
@@ -177,7 +216,7 @@ impl core::fmt::Display for Failure {
                 pc(have),
                 pc(need)
             ),
-            Failure::Unwashed => write!(f, "nothing was washed or cleansed off you"),
+            Failure::Unwashed => write!(f, "their venom is still on you"),
         }
     }
 }
@@ -204,10 +243,7 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             limit: def.max_humans as u32,
         });
     }
-    // Where the lesson is the wash, doing it is a part of the stage as much as a blow is:
-    // who was poisoned and washed it off has done what the room is for.
-    let lesson = def.wash && s.afflicted && s.washed;
-    if def.own > 0 && s.own < def.own as u32 && !s.last_blow && !lesson {
+    if def.own > 0 && s.own < def.own as u32 && !s.last_blow && !def.acts.done(&s.acts) {
         return Err(Failure::OwnShare {
             have: s.own,
             need: def.own as u32,
@@ -238,7 +274,7 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             need: l.command as u32,
         });
     }
-    if def.wash && !s.washed {
+    if def.wash && s.venom {
         return Err(Failure::Unwashed);
     }
     Ok(())
@@ -247,8 +283,8 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
 /// Whether a candidate whose fight is won lacks nothing but the wash: its stage is not
 /// failed, it waits.
 pub fn owes_the_wash(def: &TrialDef, s: &Standing) -> bool {
-    let washed = Standing { washed: true, ..*s };
-    def.wash && !s.washed && judge(def, &washed).is_ok()
+    let clean = Standing { venom: false, ..*s };
+    def.wash && s.venom && judge(def, &clean).is_ok()
 }
 
 #[cfg(test)]
@@ -268,6 +304,9 @@ mod tests {
             own: 0,
             wash: false,
             rest_s: 0,
+            hold_s: 0,
+            squad_harm: 1000,
+            acts: Acts::default(),
         }
     }
 
@@ -453,43 +492,57 @@ mod tests {
         assert_eq!(judge(&open, &bystander), Ok(()));
     }
 
-    /// START.md 5, the Antechamber: the pass asks for the wash. Who took part waits for it;
-    /// who was poisoned and did nothing else may still learn the lesson; who was neither
-    /// has no part and nothing to wash.
+    /// START.md 5, the Antechamber: the pass waits for the wash of who took part and carries
+    /// the venom, and of nobody else: a wash gives no part in a fight, and who was never
+    /// poisoned has nothing to wash off.
     #[test]
-    fn the_cleanse_lesson_asks_for_the_wash() {
+    fn the_shrine_s_lesson_waits_for_who_carries_venom() {
         let def = TrialDef {
             time_limit_s: 0,
             max_party_deaths: None,
             max_humans: 0,
-            own: 1,
+            own: 100,
             wash: true,
             ..trial(Lens::default())
         };
-        let none = Standing::default();
-        let share = Err(Failure::OwnShare { have: 0, need: 1 });
-        assert_eq!(judge(&def, &none), share);
-        assert!(
-            !owes_the_wash(&def, &none),
-            "a wash gives no part in the fight"
-        );
-        let fought = Standing { own: 40, ..none };
-        assert_eq!(judge(&def, &fought), Err(Failure::Unwashed));
-        assert!(owes_the_wash(&def, &fought));
-        let washed = |s: Standing| Standing { washed: true, ..s };
-        assert_eq!(judge(&def, &washed(fought)), Ok(()));
-        assert!(!owes_the_wash(&def, &washed(fought)));
+        let little = Standing {
+            own: 40,
+            ..Standing::default()
+        };
+        let share = Err(Failure::OwnShare {
+            have: 40,
+            need: 100,
+        });
+        assert_eq!(judge(&def, &little), share);
+        // Poisoned and washed, with too small a part: still not his.
         let poisoned = Standing {
             afflicted: true,
-            ..none
+            venom: true,
+            ..little
         };
         assert_eq!(judge(&def, &poisoned), share);
-        assert!(owes_the_wash(&def, &poisoned));
-        assert_eq!(judge(&def, &washed(poisoned)), Ok(()));
-        // A stage without the lesson: as before.
+        assert!(!owes_the_wash(&def, &poisoned));
+        let washed = |s: Standing| Standing {
+            washed: true,
+            venom: false,
+            ..s
+        };
+        assert_eq!(judge(&def, &washed(poisoned)), share);
+        // His part, and the venom on him: it waits, and the wash makes it his.
+        let fought = Standing {
+            own: 100,
+            ..poisoned
+        };
+        assert_eq!(judge(&def, &fought), Err(Failure::Unwashed));
+        assert!(owes_the_wash(&def, &fought));
+        assert_eq!(judge(&def, &washed(fought)), Ok(()));
+        // Never touched by it: nothing to wait for.
+        let untouched = Standing { own: 100, ..little };
+        assert_eq!(judge(&def, &untouched), Ok(()));
+        assert!(!owes_the_wash(&def, &untouched));
+        // A stage without the lesson does not look.
         let plain = TrialDef { wash: false, ..def };
         assert_eq!(judge(&plain, &fought), Ok(()));
-        assert_eq!(judge(&plain, &washed(poisoned)), share);
         assert!(!owes_the_wash(&plain, &fought));
     }
 }

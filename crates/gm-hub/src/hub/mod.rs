@@ -2123,6 +2123,20 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 .map(|r| EconReply::Gear(reading(r)))
                 .map_err(econ_err)
         }
+        ZoneEconOp::Risen { character } => {
+            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
+                return Err(HubError::Unauthorized);
+            }
+            let bandages = u32::from(hub.cfg.content.start.kits);
+            let given = e.risen_at_the_door(character, bandages).await;
+            if let Err(why) = given {
+                tracing::warn!(character, %why, "the bandages of the dungeon's door");
+            }
+            e.gear(character, &hub.cfg.items)
+                .await
+                .map(|r| EconReply::Gear(reading(r)))
+                .map_err(econ_err)
+        }
         // That the character plays in this zone is checked inside the transaction, with
         // its row held: a claim elsewhere sees the change or comes first (ITEMS.md 3.3).
         ZoneEconOp::Wear { character, item } => {

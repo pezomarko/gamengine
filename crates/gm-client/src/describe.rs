@@ -86,6 +86,13 @@ fn effect(rate: TickRate, st: &ApplyStatus) -> String {
     let secs = seconds(rate, st.duration);
     let args = [("effect", Arg::Text(name)), ("secs", Arg::Text(&secs))];
     match st.status {
+        Status::Venom => {
+            let args = [
+                ("effect", name.into()),
+                ("n", Arg::Int(st.magnitude.round() as i64)),
+            ];
+            say(W::RulesEffectRateWhile, &args)
+        }
         Status::Cleanse | Status::Dispel => say(W::RulesEffectNow, &args),
         // A tick or two: it interrupts and is gone.
         _ if rate.ticks_to_ms(st.duration) < 100 => say(W::RulesEffectNow, &args),

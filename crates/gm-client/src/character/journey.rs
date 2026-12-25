@@ -107,11 +107,10 @@ impl MyCharacter {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }
-        // What makes it one's own, in words: what the trial asks is no number of the
-        // player's (START.md 5).
+        // What makes it one's own (START.md 5).
         let said = match walk.now() {
-            None => w(W::JourneyNothingLeft),
-            Some(_) => walk.part_rule(stage).unwrap_or(""),
+            None => w(W::JourneyNothingLeft).to_string(),
+            Some(_) => walk.part_rule(stage).unwrap_or_default(),
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
@@ -130,7 +129,7 @@ impl MyCharacter {
             Ink::Dim,
             rest.x,
             y + ui.line_of(Style::Small),
-            said,
+            &said,
         );
         action
     }

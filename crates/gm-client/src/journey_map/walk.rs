@@ -6,7 +6,7 @@
 use gm_core::build::{AbilityDef, Build, ContentPack, StageDef, Worn, opens};
 use gm_core::trial::TrialDef;
 use gm_net::control::Journey;
-use gm_words::{W, find, say, w};
+use gm_words::{W, find, say};
 
 /// How a stage stands to the character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +103,11 @@ impl<'a> Walk<'a> {
                     &[("cell", cell.into()), ("unlock", name.as_str().into())],
                 )
             }
+            None if find("stage", &stage.key, "gives_none").is_some() => {
+                find("stage", &stage.key, "gives_none")
+                    .unwrap_or("")
+                    .to_string()
+            }
             None => gm_words::fill(&line.replace(": {unlock}", ""), &[("cell", cell.into())]),
         }
     }
@@ -112,15 +117,12 @@ impl<'a> Walk<'a> {
         self.pack.trials.iter().find(|t| t.key == stage.trial)
     }
 
-    /// What makes a stage's fight one's own, in words (START.md 5: what the trial asks is no
-    /// number of the player's); `None` where it asks for no part.
-    pub fn part_rule(&self, stage: &StageDef) -> Option<&'static str> {
+    /// What makes a stage's fight one's own, in words (START.md 5); `None` where it asks for
+    /// no part.
+    pub fn part_rule(&self, stage: &StageDef) -> Option<String> {
         let trial = self.trial(stage)?;
-        match (trial.wash, trial.own) {
-            (true, _) => Some(w(W::StagecardWash)),
-            (false, 0) => None,
-            (false, _) => Some(w(W::StagecardPartHow)),
-        }
+        let acts = [trial.acts.struck, trial.acts.guarded, trial.acts.mended];
+        (trial.own > 0).then(|| gm_words::part::rule(trial.own, acts, trial.wash))
     }
 
     /// Why the way to a stage is not shown: it is done, or another comes first (a room

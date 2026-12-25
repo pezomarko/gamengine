@@ -232,6 +232,13 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         "X {body} {how} {step} {seed} {} {} {} {} {}",
                         s.mix[0], s.mix[1], s.mix[2], s.mix[3], s.held
                     );
+                    // Its acts that told: blows landed, blows taken holding, heals, support; the
+                    // wounds it gave its own side; and whether it had venom.
+                    let a = s.acts;
+                    println!(
+                        "A {body} {how} {step} {seed} {} {} {} {} {} {}",
+                        a[0], a[1], a[2], a[3], s.wounded, s.afflicted as u8
+                    );
                     line.push_str(&format!(
                         " {step} {:.1}%{} {}s",
                         s.own as f32 / 10.0,

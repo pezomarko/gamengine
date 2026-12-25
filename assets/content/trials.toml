@@ -48,7 +48,9 @@ key = "warden"
 name = "The Warden"
 map = "dungeon"
 encounter = "warden"
-own = 10
+own = 50
+acts = { struck = 20, guarded = 8, mended = 5 }
+hold_s = 30
 
 # The ladder (SKILLS.md 5): each step's pass opens a cell of the kit or pays (START.md 5,
 # journey.toml). `own` is what a step asks of the player itself, per mille: its own part of
@@ -56,23 +58,27 @@ own = 10
 # what it mended and what it helped: COMPANIONS.md 11, "Taking part, the measure"; a tank
 # and a healer need deal no damage; its squad's work is not its own), or the blow that
 # felled the encounter's last creature. The same number of each of a
-# party's people; 0: not asked. It is there to stop the journey being cleared for somebody
-# who does nothing, not to check damage: the number's only job is to say "you took part".
+# party's people; 0: not asked.
 # A candidate who is a party of one is measured against everybody who fought the encounter.
-# Decided 2026-12-24 on the measure of COMPANIONS.md 11: 10 at the Yard, the Gate (the
-# first room) and the Warden (the long fight), which nobody finishes the journey without
-# (a body that never acts is at exactly 0 wherever it stands, so any number above nothing
-# keeps it out; at 20 a new Elder passed the Gate in 5 of 8); 1 at the Hall and the
-# Antechamber, which is "any work at all" (work above nothing is never told as less than
-# 1): their fights last 6 to 30 seconds beside the lent squad, and a newcomer with a bow
-# who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
-# are already dead; one who was elsewhere, or stood and did nothing, passes nothing and is
-# paid nothing (the reviews of 2026-12-24, S-06, E-07).
-# `wash = true` (2026-12-24, the Antechamber: its lesson is the cleanse): the pass asks for
-# the wash as well: something harmful washed or cleansed off the candidate while the fight is
-# on, or a wash at the shrine once it is won; being poisoned there and washing it off is a
-# part by itself. `rest_s` (the Yard): beaten, the sparring master stays down this many
-# seconds in place of his `respawn_s`, and does not strike first at who beat him.
+# Decided 2026-12-25 (START.md 5, "The stairs teach what the Warden asks"): a tenth, at every
+# step but the Warden, where it is 5%: of 100 Wardens won a Huntress who shoots from first to
+# last had a tenth in 23 and an Elder who only heals in 12, and a healer need deal no damage
+# (the owner, 2026-12-24). Until then it was 10 per mille ("you took part") and 1 at the Hall and the
+# Antechamber, and a new player passed the Gate with one raised shield, 1% of the work.
+# `acts`: or so many of its own acts that told in that fight, of any one kind: blows of its own
+# that landed, blows it took while it held the fight, heals that were needed. Somebody who
+# plays his part to the end has it at every stage, whatever his squad is worth (the owner's
+# rule for a tank and a healer): START.md 5 has the hundred raids a body the numbers are of.
+# `hold_s`: in a room its commander has yet to pass a lent squad guards and heals and does no
+# harm until he has struck, turned a blow on his guard or healed somebody in it; this many
+# seconds of doing nothing in the fight end the hold (0: it never holds).
+# `squad_harm`: what a lent squad's blows do there as long as the stage is its commander's to
+# win, per mille of what they would: the Gate and the Antechamber are lessons for one, and
+# their enemies fell in 9 seconds to three companions.
+# `wash = true` (the Antechamber: its lesson is the shrine): who has venom on him when the fight
+# is won has his verdict once it is washed off. `rest_s` (the Yard): beaten, the sparring
+# master stays down this many seconds in place of his `respawn_s`, and does not strike first at
+# who beat him.
 # A role trial asks for its lens instead and has none. An
 # encounter posted more than once (`yard#2`, `yard#3`: three masters, so that newcomers do
 # not queue) counts for the trial of the name before the `#`.
@@ -81,7 +87,8 @@ key = "yard"
 name = "The sparring master"
 map = "town"
 encounter = "yard"
-own = 10
+own = 100
+acts = { struck = 8, guarded = 5, mended = 2 }
 rest_s = 30
 
 [[trial]]
@@ -89,22 +96,30 @@ key = "gate"
 name = "The dungeon's gate"
 map = "dungeon"
 encounter = "gate"
-own = 10
+own = 100
+acts = { struck = 8, guarded = 5, mended = 2 }
+hold_s = 30
+squad_harm = 600
 
 [[trial]]
 key = "hall"
 name = "The dungeon's hall"
 map = "dungeon"
 encounter = "hall"
-own = 1
+own = 100
+acts = { struck = 6, guarded = 6, mended = 2 }
+hold_s = 30
 
 [[trial]]
 key = "antechamber"
 name = "The dungeon's antechamber"
 map = "dungeon"
 encounter = "antechamber"
-own = 1
+own = 100
+acts = { struck = 6, guarded = 6, mended = 2 }
 wash = true
+hold_s = 30
+squad_harm = 330
 
 # Acts (START.md 5): steps of the journey that no encounter's clearing passes. `arrival`
 # is the first blow a new character lands (the zone reports it); `rite` is the rite

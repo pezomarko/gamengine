@@ -561,6 +561,19 @@ shapes = [
   ["fill", "M9 17c1.400 1.700 2 2.700 2 3.700a2 2 0 0 1-4 0c0-1 .600-2 2-3.700z"],
 ]
 
+# The venomers' (START.md 5, the Antechamber): one drop, green, with a face in it.
+[[icon]]
+key = "status_venom"
+kind = "status"
+harm = true
+mark = "grass"
+shapes = [
+  ["fill", "M12 1.500c4.800 5.700 7.500 9 7.500 13a7.500 7.500 0 0 1-15 0c0-4 2.700-7.300 7.500-13z"],
+  ["cut", "M7.600 13.400a1.900 1.900 0 0 1 3.800 0a1.900 1.900 0 0 1-3.800 0z"],
+  ["cut", "M12.600 13.400a1.900 1.900 0 0 1 3.800 0a1.900 1.900 0 0 1-3.800 0z"],
+  ["cut", "M9.500 17.800h5v1.600h-5z"],
+]
+
 [[icon]]
 key = "status_burn"
 kind = "status"

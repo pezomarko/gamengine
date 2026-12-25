@@ -55,11 +55,7 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
     if let Some(share) = &t.share {
-        let row = if share.part.is_some() {
-            12.0 + 1.0
-        } else {
-            0.0
-        };
+        let row = if share.bar.is_some() { 12.0 + 1.0 } else { 0.0 };
         y += (3.0 + row) * s + lines_of(ui, Style::Small, room, &share.line) * small - 2.0 * s;
     }
     if let Some((_, _, words)) = &t.earns {
@@ -181,25 +177,16 @@ fn tracker_share<C: ui::Canvas>(
     share: &ShareFacts,
 ) -> f32 {
     let s = ui.scale;
-    let Some(part) = share.part else {
+    let Some((words, full, mark)) = &share.bar else {
         return lines(ui, Style::Small, Ink::Bone, (x, y), room, &share.line);
     };
-    // (A part that counts is never told as nothing, however small.)
-    let pct = num::pct((part.max(10)) as f32 / 1000.0);
-    let words = say(W::UiHudShare, &[("pct", pct.as_str().into())]);
     let row_h = 12.0 * s;
-    let lw = text_mid(ui, Style::Small, Ink::Bone, x, (y, row_h), &words);
-    // The bar is of the whole of the party's work.
+    let lw = text_mid(ui, Style::Small, Ink::Bone, x, (y, row_h), words);
+    // The bar is of the whole of the party's work, with a mark where the stage is his; or of
+    // the acts that make it his.
     let bar = Rect::new(x + lw + 6.0 * s, y, room - lw - 6.0 * s, row_h);
     if bar.w >= 30.0 * s {
-        ui.meter(
-            bar,
-            "",
-            part as f32 / 1000.0,
-            "",
-            ui::palette::INK_RED,
-            None,
-        );
+        ui.meter(bar, "", *full, "", ui::palette::INK_RED, *mark);
     }
     let y = y + row_h + s;
     lines(ui, Style::Small, Ink::Dim, (x, y), room, &share.line)

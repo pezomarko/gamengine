@@ -287,11 +287,12 @@ def flat(row, k):
     for cut, shapes in runs:
         alpha = glyph(shapes, ICON, k, (255, 255, 255, 255), 5.0).getchannel("A")
         mark = Image.composite(Image.new("L", mark.size, 0 if cut else 255), mark, alpha)
-    # A soft shadow under and to the right, then the mark in bone.
+    # A soft shadow under and to the right, then the mark in bone (or in the palette's colour
+    # the row names as `mark`: venom is a green drop beside bleeding's).
     shadow = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     shadow.paste((10, 7, 5, 150), (k, k), mark)
     img.alpha_composite(shadow)
-    bone = Image.new("RGBA", (side, side), palette("bone") + (255,))
+    bone = Image.new("RGBA", (side, side), palette(row.get("mark", "bone")) + (255,))
     img.paste(bone, (0, 0), mark)
     return img.convert("RGB")
 

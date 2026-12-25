@@ -41,6 +41,8 @@ pub struct Rules {
     pub support_most: u64,
     /// How long a boon put on an ally waits for that ally to deal or take a blow.
     pub boon_wait: Tick,
+    /// How long an area's hits are one act (`AREA_ACT_MS`).
+    pub area_act: Tick,
 }
 
 /// The gap of `Rules::gap`, in milliseconds. Set by measurement (COMPANIONS.md 11): a
@@ -50,6 +52,9 @@ pub const HOLD_GAP_MS: u32 = 4000;
 /// `Rules::sustain`, in milliseconds: longer than one parry's window or one skill's
 /// script, so that a single press earns nothing.
 pub const HOLD_SUSTAIN_MS: u32 = 2000;
+/// The pulses of an area on the ground are one act for this long, in milliseconds: a patch of
+/// briars that lies for ten seconds is not ten blows.
+pub const AREA_ACT_MS: u32 = 3000;
 /// `Rules::boon_wait`, in milliseconds.
 pub const BOON_WAIT_MS: u32 = 10_000;
 /// One application of support is worth the health of the fight's creatures over this
@@ -76,6 +81,7 @@ impl Rules {
             support,
             support_most: support * SUPPORT_MOST,
             boon_wait: ticks(BOON_WAIT_MS),
+            area_act: ticks(AREA_ACT_MS),
         }
     }
 }
@@ -87,6 +93,8 @@ struct Streak {
     from: Tick,
     last: Tick,
     pending: u64,
+    /// How many blows `pending` is.
+    blows: u32,
 }
 
 /// One body's line.
@@ -115,9 +123,20 @@ pub struct Entry {
     /// Healing others were credited for on this body; never more than `taken`.
     pub mended: u64,
     pub deaths: u32,
-    /// A creature put a harmful effect on this body.
+    /// Health its own blows took off the bodies of its own party in this fight (friendly fire
+    /// is always on, VOCABULARY.md 8): told, and never work.
+    pub wounded: u64,
+    /// Its own acts that told in this fight, by kind as `mix` has them: blows of its own that
+    /// landed, blows it took while it held the fight, heals that were needed, support that
+    /// mattered. The second way to a stage (`TrialDef::acts`): a healer beside a tank is a small
+    /// part of a long fight's work however well she heals.
+    pub acts: [u32; 4],
+    /// When its last blow landed, and its last area's (`Rules::area_act`).
+    landed: Option<Tick>,
+    area: Option<Tick>,
+    /// A creature put on this body what only a shrine takes off (`TrialDef::wash`).
     pub afflicted: bool,
-    /// Something harmful was washed or cleansed off it (`TrialDef::wash`).
+    /// It was washed off it.
     pub washed: bool,
 }
 
@@ -178,6 +197,8 @@ pub struct Ledger {
     rules: Rules,
     /// Boons put on an ally that wait for the ally to fight: who gave it, to whom, when.
     boons: Vec<(Who, EntityId, Tick)>,
+    /// Heals put on an ally that have mended nothing yet: by whom, on whom.
+    mends: Vec<(EntityId, EntityId)>,
 }
 
 impl Ledger {
@@ -193,6 +214,7 @@ impl Ledger {
             felled: Vec::new(),
             rules,
             boons: Vec::new(),
+            mends: Vec::new(),
         }
     }
 
@@ -229,6 +251,38 @@ impl Ledger {
         }
     }
 
+    /// A blow of `who`'s own landed on a creature at `now` (no poison's pulse): one act a
+    /// moment, however many it met; an area's (`area`) one for as long as `Rules::area_act`.
+    pub fn landed(&mut self, who: &Who, area: bool, now: Tick) {
+        let apart = self.rules.area_act;
+        let e = self.entry(who);
+        let last = if area { &mut e.area } else { &mut e.landed };
+        let same = match (*last, area) {
+            (Some(at), true) => now.wrapping_sub(at) < apart,
+            (Some(at), false) => at == now,
+            (None, _) => false,
+        };
+        if !same {
+            *last = Some(now);
+            e.acts[0] += 1;
+        }
+    }
+
+    /// `who` put a heal on its ally `target`: an act once it mends what the fight did to him.
+    pub fn mends(&mut self, who: EntityId, target: EntityId) {
+        if who != target && !self.mends.contains(&(who, target)) {
+            self.mends.push((who, target));
+        }
+    }
+
+    /// `who` struck a body of its own party for `amount`. Only for one that is on the ledger:
+    /// a wound given to one's own is no way into a fight.
+    pub fn wounded(&mut self, who: EntityId, amount: u32) {
+        if let Some(e) = self.entries.get_mut(&who) {
+            e.wounded += amount as u64;
+        }
+    }
+
     /// A creature damaged `who` at `now`: `amount` is what landed, `raw` what was aimed
     /// (before the block), `blow` whether it was a swing or a projectile (not an area, not
     /// a status). A blow counts for the body while it holds the fight (`Rules`): at once
@@ -247,8 +301,10 @@ impl Ledger {
         {
             if s.last.wrapping_sub(s.from) >= rules.sustain {
                 e.held += raw as u64;
+                e.acts[1] += 1;
             } else {
                 s.pending += raw as u64;
+                s.blows += 1;
             }
         }
     }
@@ -267,6 +323,7 @@ impl Ledger {
                     from: now,
                     last: now,
                     pending: 0,
+                    blows: 0,
                 })
             }
         }
@@ -274,6 +331,7 @@ impl Ledger {
             && s.last.wrapping_sub(s.from) >= rules.sustain
         {
             e.held += std::mem::take(&mut s.pending);
+            e.acts[1] += std::mem::take(&mut s.blows);
         }
     }
 
@@ -300,6 +358,7 @@ impl Ledger {
             .support
             .min(rules.support_most.saturating_sub(e.support));
         e.support += credit;
+        e.acts[3] += (credit > 0) as u32;
         credit
     }
 
@@ -341,21 +400,27 @@ impl Ledger {
         }
         t.mended += credit;
         if healer.id != target {
-            self.entry(healer).healing += credit;
+            let due = self.mends.iter().position(|m| *m == (healer.id, target));
+            let e = self.entry(healer);
+            e.healing += credit;
+            if let Some(i) = due {
+                e.acts[2] += 1;
+                self.mends.swap_remove(i);
+            }
         }
         credit as u32
     }
 
-    /// A creature put a harmful effect on `who`.
+    /// A creature put on `who` what only a shrine takes off.
     pub fn afflicted(&mut self, who: &Who) {
         self.entry(who).afflicted = true;
     }
 
-    /// Something harmful was washed or cleansed off a participant, or it washed at a
-    /// shrine after the fight: the lesson's act (`TrialDef::wash`).
+    /// What it had of that was washed off a participant while the fight is on
+    /// (`TrialDef::wash`).
     pub fn washed(&mut self, id: EntityId) {
         if let Some(e) = self.entries.get_mut(&id) {
-            e.washed = true;
+            e.washed |= e.afflicted;
         }
     }
 
@@ -516,8 +581,11 @@ impl Ledger {
             held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
             there: me.there(),
+            wounded: me.wounded.min(u32::MAX as u64) as u32,
+            acts: me.acts,
             afflicted: me.afflicted,
             washed: me.washed,
+            venom: false,
         })
     }
 }
