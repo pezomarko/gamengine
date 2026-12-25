@@ -130,6 +130,8 @@ wait frames 3
 shot 39-lesson-build
 key C
 wait screen character
+# (Long enough for the lesson to see it.)
+sleep 1
 key Escape
 wait screen game
 wait gone "You are unbound"
