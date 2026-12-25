@@ -1870,6 +1870,30 @@ that every zone's inputs share.
   the honest number); the map's condition of who is sent, written anew, hides a body whose
   distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
   one).
+- 2026-12-25, package WS2, the stack on land (team World, coder seat). Built as 5 says (where a
+  body gets up on land, a return to land, arrivals spread: review RW2's F3) and HUB.md 3.11 (the
+  hub's part, which needed no change of the hub's); the stack is `scripts/dev/land-stack.sh` and
+  its check `scripts/check-land-stack.sh` (BUILDING.md). Checked: a bot through the hub walked
+  200 m on the pair, left, came back and stood 0.12 units from where it had stood, facing as it
+  had faced (the hub's record, before and after, in the check's output); killed at three named
+  places of the pair it got up at the nearest rest place, 27 m, 846 m and 36 m away (42 m, 867 m
+  and 84 m with a fighter standing at that one); killed in the Town it got up at gm-core's
+  spawn, as before. The full band by rank cuts nothing (6, 11). Open, for the architect:
+  1. **The pair has no rest places**: no `rest` key, no campfire, no shrine, so every spawn is
+     one, and a death on a road is walked back up to some 1.5 km (the worst on the City's south,
+     east and west streets 1,460 to 1,476 m, on Quarry Hills' road 1,064 m). A land's designer
+     names them, as the valley's `r1` to `r11` do.
+  2. **The fight's reach and "as near"**: 1,536 units each (the farthest bolt 1,500, a
+     companion's sight 1,400), to confirm.
+  3. **An arrival at the door one came through** (W6's E4, the `from:` keys, read and kept out
+     of the rest places): the hub hands a position on a claim only when the character's record
+     names the claiming zone, and blanks the zone otherwise (HUB.md 3.2), so a zone cannot tell
+     where a traveller came from. The hub's claim must keep it: a change of HUB.md 3.2's
+     meaning.
+  4. **Peace between players** on land needs a rule of gm-core's: its `set_unhurt` stops every
+     blow, a creature's too.
+  5. **The zone's id** on the stack is `country`, which names no place: a client names where a
+     body is by the land's zones (5), not by the zone's id.
 
 ## 14. The land on disk
 
