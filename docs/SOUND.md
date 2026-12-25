@@ -272,15 +272,22 @@ Which ability a beat is of:
 - a body's stance: its sample's `acting` (the pack's id, on the wire with a script's
   stance: PROTOCOL.md 5), exact; a dash and a parry carry none, and are heard by the move's
   and the guard's sets;
-- another body's bolt or area: what its owner last acted (its last non-zero `acting`: the
-  cast it came from), read when its first sample is; the own body's: its kit's slot (`def`),
-  and an area a bolt made (`def` 0) the own body's last shot's;
+- another body's bolt: what its owner last acted (its last non-zero `acting`: the cast it
+  came from), read when its first sample is; another body's area (since 2026-12-25, review
+  RA3's M3, AP5's decision 4 taken back for areas by the architect): the ability of its
+  maker's bolt that bursts and went within two far bands' intervals of it, else what its maker
+  acted on the area's own tick (a body keeps its last two acted abilities with the ticks they
+  began); the own body's: its kit's slot (`def`), and an area a bolt made (`def` 0) the ability
+  of the own drawn bolt that ended where it is made (within 160 units), else the own body's
+  last shot's;
 - the own body's actions: their kit's slot, exact; its drawn bolt's end, its own shot's,
   exact (`Effects::fly` hands each end with the client tick that let its bolt go; until
   2026-12-24, AP7a, it was the last shot's, wrong when two bolts of two abilities were in
   the air); its parry's word, its kit's guard;
 - the zone's word of a hit: the striker's, the own hand's last action or another's last
-  `acting` (`Hit` names no ability: A1 3.3's W1, not taken).
+  `acting` (`Hit` names no ability: A1 3.3's W1, not taken); a word an area caught is its
+  area's ability (since 2026-12-25), held for it while its maker's bolt of a row that names a
+  set and bursts flies (the own shot's, until its area comes).
 
 An area is a spell's `release` where it lands, and the `impact` of the bolt that made it
 when its ability's first step is a bolt (the Fireball's).

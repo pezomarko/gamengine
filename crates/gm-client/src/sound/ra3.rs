@@ -89,6 +89,8 @@ fn area(id: u32, tick: u32, owner: u32, pos: Vec3) -> Sample {
         kind: Kind::Area,
         owner,
         harmful: true,
+        // (Its largest extent, as the wire says it since the cure of M2: a Fireball's sphere.)
+        radius: 96.0,
         ..body(id, tick, pos, 0, 0)
     }
 }
@@ -304,7 +306,6 @@ fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
 /// the Firebolt's small `impact` (at 1.25, gain 0.55) where the Fireball burst, and the roar
 /// not stopped.
 #[test]
-#[ignore = "RA3 M3: until its cure"]
 fn ra3_k1_another_s_fireball_bursts_as_the_firebolt_cast_while_it_flew() {
     let mut found = Vec::new();
     for firebolt_between in [false, true] {
@@ -381,7 +382,6 @@ fn ra3_k1_another_s_fireball_bursts_as_the_firebolt_cast_while_it_flew() {
 /// the Burn's pulse that is today's only `caught` of a Fireball is: K10. Once the area's
 /// own blows are heard, this is what silences them.)
 #[test]
-#[ignore = "RA3 M3: until its cure"]
 fn ra3_k1_the_own_fireball_s_catch_is_heard_by_the_firebolt_let_go_while_it_flew() {
     let mut found = Vec::new();
     for firebolt_between in [false, true] {
@@ -926,7 +926,6 @@ fn ra3_k7_a_hit_three_tenths_of_a_second_on_is_never_heard_at_20_hz() {
 /// Firebolt on 114, as a bot or a quick hand does; the cone's area is then heard by the
 /// Firebolt: its small `impact` for the cone's `release`, its charge not stopped.
 #[test]
-#[ignore = "RA3 M3: until its cure"]
 fn ra3_k1_an_area_read_in_the_frame_of_its_maker_s_next_cast() {
     let mut found = Vec::new();
     for two_ticks_a_frame in [false, true] {
@@ -1047,7 +1046,6 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
 /// heard once: ... the zone's copy ... of an own bolt's area whose drawn flight ended, not
 /// again".
 #[test]
-#[ignore = "RA3 M3: until its cure"]
 fn ra3_k1_the_own_fireball_bursts_twice_after_a_wand_s_bolt() {
     let rate = TickRate::COMBAT;
     let pack = test_content::pack(rate);

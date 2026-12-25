@@ -63,6 +63,15 @@ const CAUGHT_SECS: f32 = 0.1;
 /// Past an area's largest extent, a body's centre may be this far and be in it (a body's
 /// radius, and its sample's place a band old).
 const CAUGHT_REACH: f32 = 64.0;
+/// A word whose place is this near where a bolt burst is that bolt's own hit (the zone's `at`
+/// of a bolt's hit is its point on the body; of an area's blow, the body's middle).
+const BOLT_POINT: f32 = 8.0;
+/// The own area's copy is the ability of an own drawn bolt that ended this near where it is
+/// made (the zone's bolt and the drawn one end apart by a band's travel at most).
+const OWN_END_REACH: f32 = 160.0;
+/// The own body's words wait for a bursting shot's area this long after it was let go at
+/// most (a Fireball flies up to 3 s).
+const OWN_BURST_SECS: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -306,6 +315,10 @@ struct Seen {
     /// A body's ability last acted (its last non-zero `acting`): what its bolts, its areas
     /// and its blows' words are heard by. A projectile's or an area's ability.
     acting: u16,
+    /// A body's last two acted abilities with the tick each began on, the older first: what
+    /// it acted on a tick of its past (an area of its made on a tick its next cast has passed
+    /// by the time the area's sample is read: review RA3, M3).
+    acted_at: [(u32, u16); 2],
     of: Of,
     /// A projectile's or an area's maker: whose its beats are.
     owner: u32,
@@ -330,8 +343,18 @@ impl Seen {
             kind: s.kind,
             predicted,
             acting: s.acting,
+            acted_at: [(0, 0), (s.tick, s.acting)],
             of,
             owner: s.owner,
+        }
+    }
+
+    /// The ability this body acted on `tick` (its last non-zero `acting` then).
+    fn acting_at(&self, tick: u32) -> u16 {
+        if gm_core::sim::tick_delta(tick, self.acted_at[1].0) >= 0 {
+            self.acted_at[1].1
+        } else {
+            self.acted_at[0].1
         }
     }
 }
@@ -386,6 +409,15 @@ pub struct Scene {
     /// area caught (`CAUGHT_SECS`); later, a pulse of what it left (a Burn's, which is P12's:
     /// heard by the row's `hit`, and none of her sets has one).
     areas: HashMap<u32, Landed>,
+    /// Each body's bolt last gone that bursts into an area (its ability, its last sample's
+    /// tick): the area of its maker made within a far band's interval of it is that bolt's
+    /// (review RA3, M3: by what its maker last acted it was a Firebolt cast while it flew).
+    burst_bolts: HashMap<u32, (Of, u32)>,
+    /// The own drawn bolts' ends lately (where, the ability of the shot), and the own shots
+    /// of a row that names a set and bursts whose area has not come yet: the own area's copy
+    /// is the ability of the end it is made at, and a word of the own hand is held for it.
+    own_ends: Vec<(Vec3, u8)>,
+    own_bursts: Vec<(f32, u8)>,
     /// Another body's words of a catching ability's hits that came before its area was read
     /// (a word is stamped a tick or a band before its tick's sample): held until the area
     /// lands within `CAUGHT_SECS` (`caught`) or that time is past (`hit`); and the newest
@@ -422,6 +454,8 @@ struct Landed {
     tick: u32,
     pos: Vec3,
     radius: f32,
+    /// Its ability (`area_of`): what its words are heard by.
+    of: Of,
     caught: Vec<u32>,
     bolt_hit: bool,
 }
@@ -450,6 +484,9 @@ impl Scene {
             now: 0.0,
             own_mask: None,
             areas: HashMap::new(),
+            burst_bolts: HashMap::new(),
+            own_ends: Vec::new(),
+            own_bursts: Vec::new(),
             held_words: Vec::new(),
             newest: 0,
             heard: Vec::new(),
@@ -476,6 +513,9 @@ impl Scene {
         self.own_areas.clear();
         self.own_mask = None;
         self.areas.clear();
+        self.burst_bolts.clear();
+        self.own_ends.clear();
+        self.own_bursts.clear();
         self.held_words.clear();
         self.heard.clear();
         self.kept.clear();
@@ -626,7 +666,7 @@ impl Scene {
             let of = match s.kind {
                 Kind::Body => Of::Unknown,
                 Kind::Projectile => self.thing_of(s.owner, s.def),
-                Kind::Area => self.area_of(s.owner, s.def),
+                Kind::Area => self.area_of(&s),
             };
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
             let copy = s.kind == Kind::Area && self.own_copy(&s, of);
@@ -635,6 +675,7 @@ impl Scene {
                     tick: s.tick,
                     pos: s.pos,
                     radius: s.radius,
+                    of,
                     caught: Vec::new(),
                     bolt_hit: false,
                 };
@@ -687,24 +728,68 @@ impl Scene {
         seen.pos = s.pos;
         seen.anim = s.anim;
         if s.acting != 0 {
+            if s.acting != seen.acting {
+                seen.acted_at = [seen.acted_at[1], (s.tick, s.acting)];
+            }
             seen.acting = s.acting;
         }
         self.seen.insert(s.id, seen);
         false
     }
 
-    /// Whose ability an area is: the own body's by its kit's slot when that slot's ability is
-    /// an area (an area a bolt makes names slot 0, PROTOCOL.md 5: it is the own body's last
-    /// shot's), another's by what its owner last acted.
-    fn area_of(&self, owner: u32, def: u32) -> Of {
+    /// Whose ability an area is (review RA3, M3; AP5's decision 4 taken back for areas, by
+    /// the architect: what its maker last acted names a cast begun while its bolt flew). The
+    /// own body's by its kit's slot when that slot's ability is an area, else (an area a bolt
+    /// made names slot 0, PROTOCOL.md 5) the ability of the own drawn bolt that ended where it
+    /// is made, else the own last shot's; another body's the bursting bolt of its maker gone
+    /// within two far bands' intervals of it, else what its maker acted on the area's own tick.
+    fn area_of(&mut self, s: &Sample) -> Of {
+        let (owner, def) = (s.owner, s.def);
         if self.own_id == Some(owner) {
             let slot = Of::Kit(def.min(u8::MAX as u32) as u8);
             if self.book.verb(slot) == Some(AREA) {
                 return slot;
             }
+            let end = self
+                .own_ends
+                .iter()
+                .filter(|(at, a)| {
+                    self.book.bursts(Of::Kit(*a)) && at.distance(s.pos) <= OWN_END_REACH
+                })
+                .min_by(|a, b| a.0.distance(s.pos).total_cmp(&b.0.distance(s.pos)));
+            if let Some(&(_, a)) = end {
+                if let Some(i) = self.own_bursts.iter().position(|&(_, b)| b == a) {
+                    self.own_bursts.remove(i);
+                }
+                return Of::Kit(a);
+            }
             return self.shot.map_or(Of::Unknown, Of::Kit);
         }
-        self.thing_of(owner, def)
+        let window = 2 * (CAUGHT_SECS / self.dt) as i32;
+        if let Some(&(of, gone)) = self.burst_bolts.get(&owner)
+            && gm_core::sim::tick_delta(s.tick, gone).abs() <= window
+        {
+            self.burst_bolts.remove(&owner);
+            return of;
+        }
+        self.seen
+            .get(&owner)
+            .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)))
+    }
+
+    /// Whether a word of `by`'s is held for an area to come though its ability catches nothing
+    /// (review RA3, M3): another body with a bolt in flight of a row that names a set and
+    /// bursts, the own body with such a shot let go whose area has not come.
+    fn bursting(&self, by: u32) -> bool {
+        if self.own_id == Some(by) {
+            return !self.own_bursts.is_empty();
+        }
+        self.seen.values().any(|o| {
+            o.kind == Kind::Projectile
+                && o.owner == by
+                && self.book.named(o.of)
+                && self.book.bursts(o.of)
+        })
     }
 
     /// The zone's copy of an own area whose row names a set (SOUND.md 3, FEEL.md 3.4): heard
@@ -905,6 +990,9 @@ impl Scene {
         if seen.kind != Kind::Projectile || seen.predicted {
             return;
         }
+        if self.book.bursts(seen.of) {
+            self.burst_bolts.insert(seen.owner, (seen.of, seen.tick));
+        }
         // A bolt that bursts into an area is heard once, by its area's beat, where its row
         // names a set (the verbs' sets hear the bolt and its area each, as before).
         if self.book.named(seen.of) && self.book.bursts(seen.of) {
@@ -938,6 +1026,7 @@ impl Scene {
     pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.own_id = Some(o.id);
         self.now = now;
+        self.own_bursts.retain(|&(t, _)| now - t < OWN_BURST_SECS);
         let Some(mut own) = self.own else {
             let anim = anims.last().map_or(anim::IDLE, |&(_, a)| a);
             self.own = Some(OwnSeen {
@@ -976,6 +1065,14 @@ impl Scene {
                         self.shots.remove(0);
                     }
                     self.shots.push((tick, ability));
+                    // A bolt of a row that names a set and bursts: its area's words are held
+                    // for it (`bursting`), until its area comes or `OWN_BURST_SECS` pass.
+                    if self.book.named(Of::Kit(ability)) && self.book.bursts(Of::Kit(ability)) {
+                        if self.own_bursts.len() == SHOTS_KEPT {
+                            self.own_bursts.remove(0);
+                        }
+                        self.own_bursts.push((now, ability));
+                    }
                     (self.acted, self.shot) = (Some(ability), Some(ability));
                     let beat = self.own_release(ability);
                     let maker = Maker::Verb(PROJECTILE);
@@ -1174,6 +1271,12 @@ impl Scene {
     /// which `Effects::fly` hands with each end); by the last shot's when that tick is no
     /// longer remembered.
     pub fn landed(&mut self, (at, shot): (Vec3, u32)) {
+        if let Some(slot) = self.shot_of(shot).or(self.shot) {
+            if self.own_ends.len() == SHOTS_KEPT {
+                self.own_ends.remove(0);
+            }
+            self.own_ends.push((at, slot));
+        }
         let beat = if self.beside_a_body(at) {
             Beat::ImpactBody
         } else {
@@ -1235,7 +1338,7 @@ impl Scene {
         // A body an area caught (a row that names a set): its `caught`, at most as many as its
         // line says, the nearest (SOUND.md 3).
         let catches = self.book.named(of) && self.book.catches(of);
-        if catches {
+        if catches || self.bursting(by) {
             // Held until its area's sample is read (a word is stamped a tick or a band before
             // its tick's sample; the own hand's comes as it comes, its area's copy a render
             // delay later): `caught_by`, or a `hit` once that time is past.
@@ -1283,20 +1386,19 @@ impl Scene {
                 && w.3
                     .is_some_and(|at| at.distance(area.pos) <= area.radius + CAUGHT_REACH)
         };
-        // The bolt's own hit: of the words near, the one nearest where it burst.
-        let bolt = (!area.bolt_hit)
+        // The bolt's own hit (the zone tells it first, then the area's blow on the same
+        // body): of the words near, one at the point it burst at (a bolt's `at`), else the
+        // first of a body told twice.
+        let bolt = (!area.bolt_hit && self.book.bursts(area.of))
             .then(|| {
-                words
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, w)| near(w) && self.book.bursts(w.1))
-                    .min_by(|a, b| {
-                        let d = |w: &(u32, Of, u32, Option<Vec3>, u32)| {
-                            w.3.map_or(f32::INFINITY, |at| at.distance(area.pos))
-                        };
-                        d(a.1).total_cmp(&d(b.1))
+                let at_point = words.iter().position(|w| {
+                    near(w) && w.3.is_some_and(|at| at.distance(area.pos) <= BOLT_POINT)
+                });
+                at_point.or_else(|| {
+                    words.iter().enumerate().position(|(i, w)| {
+                        near(w) && words[i + 1..].iter().any(|o| near(o) && o.2 == w.2)
                     })
-                    .map(|(i, _)| i)
+                })
             })
             .flatten();
         let mut kept = Vec::new();
@@ -1312,12 +1414,13 @@ impl Scene {
             if area.caught.contains(&w.2) {
                 continue;
             }
+            // (Heard by the area's ability, not by what its maker acted as the word came.)
             area.caught.push(w.2);
-            self.gap_taken(w.1, Beat::Caught, w.2, w.4);
+            self.gap_taken(area.of, Beat::Caught, w.2, w.4);
             self.beat(
                 Rule::WordHit,
                 Beat::Caught,
-                w.1,
+                area.of,
                 Maker::First(MELEE),
                 w.3,
                 w.2,
