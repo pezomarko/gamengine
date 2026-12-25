@@ -567,8 +567,8 @@ impl Analyser {
             cap.map_or(lag, |cap| lag.min(cap))
         };
         let (view, eye) = (owner_trace.view(tick)?, self.eye(owner, tick)?);
-        // The projectile leaves the muzzle parallel to the view: the aim that hits is the
-        // direction from there, not from the eye.
+        // The aim that hits is the direction from where the projectile left: the weapon beside
+        // the eye, or in the First Person style the eye itself (MODES.md 15).
         let muzzle = f.origin - eye;
         let seen = tick.wrapping_sub(lag_at(tick));
         let range = f.speed * f.lifetime as f32 / self.hz;

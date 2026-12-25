@@ -898,6 +898,7 @@ impl App {
                     target: self.scene.target_view,
                     own_name: &self.opts.character,
                     scoped: self.input.scoped,
+                    falls_short: self.scene.falls_short,
                     fingers,
                     hovered,
                     waits: self.rpg.cast,
