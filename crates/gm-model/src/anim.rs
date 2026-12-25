@@ -523,7 +523,8 @@ pub struct Animator {
     fade: f32,
     /// Seconds the fade into the present state takes (`fade_secs`).
     fade_over: f32,
-    /// The fade is a blow's strike, out of its wind-up: it eases out (`ease_out`).
+    /// The fade is a blow's strike (into its swing, or out of its wind-up straight into its
+    /// recovery): it eases out (`ease_out`).
     struck: bool,
     current: Pose,
     /// Where in a stride's loop the body is, 0 to 1: advanced by the ground covered over
@@ -751,8 +752,9 @@ impl Animator {
             self.from = self.current;
             self.fade = 0.0;
             self.fade_over = fade_secs(state);
+            // (Into a swing from whatever came before it, its wind-up's samples lost too.)
             self.struck =
-                self.state == anim::WINDUP && matches!(state, anim::SWING | anim::RECOVER);
+                state == anim::SWING || (self.state == anim::WINDUP && state == anim::RECOVER);
             self.t = 0.0;
             self.state = state;
             self.crouched = crouched;

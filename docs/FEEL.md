@@ -597,8 +597,12 @@ that is not marked "by design, because".
      now in the strike test: 0 vertices at chest height in that frame, 72 the next, at 30
      frames a second; now 72, 36 and 18 at 30, 60 and 144). Its timings stand in its age;
      it goes a frame sooner (the online frame's pin of `fx.rs`, 229,620 vertices, is 229,182).
-  2. The fade of the drawn pose out of a wind-up, into the swing (0.05 s) or straight into the
-     recovery (0.16 s, the unseen swing), eases out (`ease_out`, `Animator::struck`): on the
+  2. The fade of the drawn pose into the swing (0.05 s), from its wind-up or from whatever came
+     before it when the wind-up's samples were lost, or out of a wind-up straight into the
+     recovery (0.16 s, the unseen swing), eases out (`ease_out`, `Animator::struck`; the swing
+     from any stance since review RA3's edge of F5, on 2026-12-25: with the first review's
+     weathers, where a fade from idle left the arm under a degree on the strike's frame at 144
+     frames a second in 14 and 140 cases): on the
      strike's frame the pose has come 25.8 % of the way to the swing's at 144 frames a second
      (5.3 % before), 39.5 % at 90 (12.6 %), 55.6 % at 60 (25.9 %); into the recovery 8.5 %
      at 144 (0.5 %). Every other fade eases in and out as before.
