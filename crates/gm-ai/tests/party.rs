@@ -38,6 +38,7 @@ fn run(together: bool, seed: u64) -> Outcome {
     let world = hall();
     play(&Setup {
         world: &world,
+        fixtures: &[],
         map: "dungeon",
         spawn: Vec3::new(-900.0, 0.0, 24.0),
         yaw: 0.0,

@@ -75,8 +75,10 @@ fn run_tuned(
 ) -> Outcome {
     let (bsp, spawn, yaw, posts) = dungeon();
     let beside = std::env::var("GM_BESIDE").ok();
+    let fixtures = bsp.fixtures();
     play(&Setup {
         world: &bsp,
+        fixtures: &fixtures,
         map: "dungeon",
         spawn,
         yaw,
@@ -464,6 +466,7 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
     for seed in 1..=seeds {
         let o = play(&Setup {
             world: &bsp,
+            fixtures: &bsp.fixtures(),
             map: "dungeon",
             spawn,
             yaw,
