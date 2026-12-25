@@ -51,6 +51,9 @@ pub(super) struct Run {
     pub(super) left_fights: HashMap<CharacterId, EntityId>,
     /// The fights a practising body took part in (START.md 3.3): they pass it no trial.
     pub(super) practised: practice::Marks,
+    /// Who pressed `E` a few steps before the body was there for the zone, and until which
+    /// tick the press waits for them (`press.rs`).
+    pub(super) early_presses: BTreeMap<(EntityId, press::Press), gm_core::tick::Tick>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
@@ -64,6 +67,11 @@ pub(super) struct Run {
     pub(super) squads_dirty: Vec<EntityId>,
     pub(super) started_unix: u64,
     pub(super) sessions: BTreeMap<EntityId, Session>,
+    /// On land: whom each body struck or was struck by, and the tick of the last blow
+    /// between the two; the open sky sends them first while the fight lock holds (WORLD.md 6).
+    pub(super) fights: HashMap<EntityId, Vec<(EntityId, u64)>>,
+    /// The sky's probe: the bodies looked at, and those no line of sight reached.
+    pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
     pub(super) table: TickTable,
     pub(super) scheduler: TickScheduler,
@@ -152,6 +160,7 @@ impl Run {
             invites_kept: Vec::new(),
             left_fights: HashMap::new(),
             practised: Default::default(),
+            early_presses: BTreeMap::new(),
             order,
             tuning,
             pack,
@@ -162,6 +171,8 @@ impl Run {
             squads_dirty: Vec::new(),
             started_unix: now_secs(),
             sessions: BTreeMap::new(),
+            fights: HashMap::new(),
+            probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
             scheduler: TickScheduler::new(rate, now),
@@ -384,7 +395,7 @@ fn minds(cfg: &ZoneConfig, world: &ZoneWorld, zone: &mut Zone) -> Director {
     let nav_started = std::time::Instant::now();
     let mut director = Director::new(
         zone,
-        &world.bsp,
+        world.collision(),
         &world.name,
         if minded { &seeds } else { &[] },
         &posts,

@@ -877,7 +877,9 @@ coin = 3
 
 ### 4.3 Their words
 
-The lines and tips are BESTIARY.md's, but where section 13 says otherwise.
+The lines and tips are BESTIARY.md's. Five are written here, since the row has no entry there
+or is one body of several: `tall_son`, `kamenjar_claw`, `outcast_leader`, `outcast_shot`,
+`outcast_cutter`.
 
 ```toml
 [creature.stone_elemental]
@@ -1836,8 +1838,8 @@ an opening in another land is named with its land.
 | QH-F3 Courses | `gvozden` | QH-F2 | QV-F4 (Queen's Vale) |
 
 PM-B6 is a Brute's second step and is done here (GRAPH.md 3). QH-S3 and QH-S4 are given in
-Pomer. QH-F3 ends in the Vale, with brother Krsevan, who is on no sheet yet: the Vale's
-sheet is its smallest set (section 13).
+Pomer. QH-F3 ends in the Vale, with brother Krsevan, whose row is on
+SLICE-QUEENS-VALE-REST.md.
 
 ### 8.2 The rows
 
@@ -2277,4 +2279,4 @@ The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
 The Vale's own sheet is its smallest set. Six of its quests (QV-T2, QV-T4, QV-T5, QV-T6,
 QV-F2, QV-F4), four body steps done there (PM-B2, PM-B7, PM-B8, PM-B10) and five of its
-people are on no sheet yet. INDEX.md 12 names that.
+people are on SLICE-QUEENS-VALE-REST.md.

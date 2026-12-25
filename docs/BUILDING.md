@@ -349,12 +349,38 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 side (`--bodies all`: the eight), and as a player does: they give their squads no orders
 (nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
 Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
-and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
-minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
-then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+and the first that broke is named. A character may visit the dungeon twice (`TRIES`), fifteen
+minutes and a fresh dungeon each: what it passed stays passed, as a person's would. A stage that
+took more than two goes (verdicts heard, and one at least for a visit that ended before it) is a
+failure with its number (`max_goes`). **A step whose package
 is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
-top of the script lists them, and whoever merges one takes its word out. A budget missed on a
-machine with more than two runnable threads a core is printed as LATE and fails nothing.
+top of the script lists them, and whoever merges one takes its word out. A budget missed at a
+desk with more than two runnable threads a core is printed as LATE and fails nothing; on
+GitHub's runners (`GITHUB_ACTIONS` says so), or with `STRICT=1`, nothing excuses it.
+
+Since 2026-12-24 (GATE-2, after a review of what the gate could not see) others play beside the
+three (`--cases`, and `--bodies none --cases pair` plays one alone), each for something that three who play alone and pass never show:
+
+| Who | What it asks |
+|---|---|
+| `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
+| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody else fights beside each and has the Gate; it is not theirs, and the zone says why |
+| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
+| `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
+
+And of each of the three: the Warden's fall binds nobody (the reading that first has it says
+unbound), no `rite` is on the books that it did not ask an altar for, and once it is bound the
+tester's changes are refused. A body that wrote no steps, or stopped before its last one, is a
+failure. The bot's `build` line has what these read: `came_as` and `left_as` (the style, the five
+attributes, the elements' bits), `changed`, `not_changed`, `warden_bound`, `bound_unasked`,
+`called_back` (the stages whose creatures came back for it).
+
+**A script asks no question through a pipe that ends early.** Under `set -o pipefail`,
+`log | grep -q LINE` says no for a line that is there: `grep` leaves at the first match, the
+writer is ended by SIGPIPE, and the pipe's status is the writer's. On a zone's log of 56 KB
+with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it further down.
+Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
+does not.
 
 ## Avatar models and the town (Phase 6)
 
@@ -1456,6 +1482,16 @@ cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gat
 cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```
 
+The valley's three pieces, the church, the cloister and the smithy (WORLD.md 2.2), are maps
+of their own too, each written from the designer's table of it by one generator; a map's
+first lines say what the generator read into its table:
+
+```sh
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv   # assets/maps/src/church.map
+cargo run -p gm-tools -- map build assets/maps/src/church.map           # 18 s; the cloister 16 s, the smithy 1 s
+cargo run -p gm-tools -- map gen-piece assets/land/valley/church.csv --check
+```
+
 ```sh
 # the land as a plan, from its files alone, at 2 m a pixel over W5's window
 cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
@@ -1520,6 +1556,21 @@ test of gm-ai's that reads a built land:
 cargo run --release -p gm-tools -- land nav target/land/pair
 cargo run --release -p gm-tools -- land nav target/land/pair --ways 0 --tiles=4,10,-3,-6
 GM_LAND=target/land/pair cargo test --release -p gm-ai --test land -- --ignored
+```
+
+A zone runs on a land in place of a map (WORLD.md 5), and bots stand on it, walk its ways and
+wander it:
+
+```sh
+cargo build --release -p gm-server -p gm-bot
+# arrivals at the West Pass's spawns (a zone of the land or a gm_area, by its key)
+target/release/gm-server --land target/land/pair --wild --arrive-at west_pass \
+  --listen 127.0.0.1:4433 --cert-out zone-cert.der --max-players 208
+# a way is a file of `x y` lines in units; a walker takes the one nearest where it arrives (the
+# designer's walk from the West Pass to the Great Square: scripts/check-land-swarm.sh writes it),
+# and four walkers set out two seconds apart
+target/release/gm-bot --land target/land/pair --connect 127.0.0.1:4433 --cert zone-cert.der \
+  --bots 4 --behaviour walk --ways walk.txt --walk-gap 2 --secs 450
 ```
 
 ## Music (2026-12-24)

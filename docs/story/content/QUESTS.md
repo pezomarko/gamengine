@@ -572,7 +572,7 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 
 ### QV-T5 · The queen's grant
 *find, read* · a widow of Mlini, the Queen's Island · objective "Find the boundary stone with the old queen's mark"
-- **Steps.** A widow holds a field by the old queen's gift, and the estate's steward says there is no such gift. Read the queen's epitaph on the island: mother of the kingdom, keeper of widows. Then find her mark on a stone sunk in the field's hedge.
+- **Steps.** A widow holds a field by the old queen's gift, and the estate's steward says there is no such gift. Read the queen's epitaph on the island: mother of orphans, keeper of widows. Then find her mark on a stone sunk in the field's hedge.
 - **Teaches.** What a boundary stone is for. Why the Faithless pull them. **Proves.** The widow keeps her field. **Reward.** Standing: the Latin Church, whose monks keep the tomb. **Next.** None.
 - **Said.** "The queen gave it to my husband's mother's mother. He says show me. Show him." · "There. Her mark. A hundred years in a hedge and it still holds."
 

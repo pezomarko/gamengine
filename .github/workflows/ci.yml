@@ -36,6 +36,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
       - name: Format
         run: cargo fmt --all -- --check
+      - name: The scripts ask no question through a pipe that ends early (it misses lines)
+        run: scripts/check-scripts.sh --self-test && scripts/check-scripts.sh
       # (And a test that is ignored says why, and which lane runs it: BUILDING.md.)
       - name: Clippy, native (warnings are errors)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::ignore_without_reason

@@ -636,7 +636,7 @@ async fn stand_up_with(
     // The town, whose fight lock is short enough to wait out.
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
     let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
-    let map = Arc::new(world.bsp.clone());
+    let map = Arc::new(world.bsp().clone());
     let grid = world.stall_grids[0];
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
@@ -734,7 +734,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         ) * 52.0,
     ] {
         assert_eq!(
-            world.bsp.point_contents(Hull::Player, at + up),
+            world.bsp().point_contents(Hull::Player, at + up),
             gm_core::trace::Contents::Empty,
             "{at:?} is a place to stand"
         );
@@ -1547,7 +1547,7 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
     let _arena = add_zone(&town, "arena", ARENA, false).await;
     let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
     let world = ZoneWorld::load(Path::new(ARENA)).expect("arena.bsp is built");
-    let arena_map = Arc::new(world.bsp.clone());
+    let arena_map = Arc::new(world.bsp().clone());
     let (student, _) = newcomer(&town, "Student", "soldier").await;
     let own = student.stored_build(&town.db).await;
     let ironclad = FromClient::Respec(BuildChoice::Preset("ironclad".into()));
@@ -1563,7 +1563,7 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
             let (sin, cos) = spawn.yaw.to_radians().sin_cos();
             let before = spawn.origin + Vec3::new(cos, sin, 0.0) * 52.0;
             let open = |at: Vec3| {
-                world.bsp.point_contents(Hull::Player, at) == gm_core::trace::Contents::Empty
+                world.bsp().point_contents(Hull::Player, at) == gm_core::trace::Contents::Empty
             };
             (open(spawn.origin) && open(before)).then_some((spawn.origin, spawn.yaw, before))
         })

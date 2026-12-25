@@ -32,14 +32,16 @@ fn raid(seed: u64, recruits: &[&str], seconds: u64) -> common::Outcome {
 // Nightly (the `gates` workflow's dungeon gate), not every pull request: a real-time raid
 // of 420 s on a shared runner wiped at the Warden on four of five runs on 2026-10-16
 // while it stood 4 of 4 on an idle machine, so it was the one thing that kept green
-// pull requests out of main. Four encounters and the rests between them take it to 720 s
-// (SKILLS.md 5). `cargo test -p gm-server --test dungeon -- --ignored`.
+// pull requests out of main. Four encounters, the rests between them (SKILLS.md 5) and the
+// tries the Warden may win take it to 1200 s. `cargo test -p gm-server --test dungeon -- --ignored`.
 #[test]
-#[ignore = "a 12-minute real-time raid: the nightly dungeon gate runs it"]
+#[ignore = "a raid of up to twenty minutes: the nightly dungeon gate runs it"]
 fn a_lone_player_with_three_companions_clears_the_dungeon_over_the_protocol() {
     // A gate that wipes the squad once or twice costs half a minute each time: the run has
-    // time for that (24 runs of 24 finished inside 230 s when this was written).
-    let o = raid(3, &["ironclad", "mender", "frostweaver"], 720);
+    // time for that (24 runs of 24 finished inside 230 s when this was written). One raid in
+    // nine loses a try at the Warden, one in twenty two or three (400 offline, 2026-12-25);
+    // with 720 s three of 200 over the protocol were not done, all of them such.
+    let o = raid(3, &["ironclad", "mender", "frostweaver"], 1200);
     println!("{}", summarize(&o));
     assert_eq!(o.bots.len(), 1, "the bot finished");
     let b = &o.bots[0];
