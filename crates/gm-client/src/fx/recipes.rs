@@ -79,12 +79,21 @@ struct Drawn {
 /// Which of a beat's layers a call draws: those that stand on the body itself or on a
 /// place (drawn when the frame hands the thing over), or those that stand on its pose
 /// (drawn once the bodies are posed: the points as the drawn pose has them, in
-/// `Book::points`' order; none: at rest).
+/// `Book::points`' order; none: at rest). The second says the pose is the own body's in
+/// the first person, where there is no body and the points are of what the view shows:
+/// those layers take the first person's form (`FIRST_SCALE`, `FIRST_MOST`).
 #[derive(Clone, Copy, Debug)]
 pub enum Pass<'a> {
     Unposed,
-    Posed(Option<&'a [Vec3]>),
+    Posed(Option<&'a [Vec3]>, bool),
 }
+
+/// The first person's form of what stands on the own pose (SORCERESS-KIT.md 4.1): a third
+/// of its size, about its anchor, and no larger than 60 pixels of a 1080-line frame, which
+/// at the frame's 75 degrees is this share of its distance from the eye. The free hand's
+/// glow is not drawn: the view shows no free hand.
+const FIRST_SCALE: f32 = 1.0 / 3.0;
+const FIRST_MOST: f32 = 60.0 / 704.0;
 
 /// Where the area a body casts will land (`fx::aim`): not told, where the body's feet
 /// stand in; nowhere now, where nothing is drawn at the aim; or a place.
@@ -487,6 +496,7 @@ impl Book {
         let Some(look) = self.looks.get(look as usize) else {
             return;
         };
+        let first = matches!(pass, Pass::Posed(_, true));
         for d in &look.layers {
             let l = &d.layer;
             if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(..)) {
@@ -494,6 +504,10 @@ impl Book {
             }
             // (A release is made at a place or by a body: each draws the layers it has.)
             if (l.at.subject() == gm_model::fx::Subject::Body) != place.body {
+                continue;
+            }
+            // (The first person shows no free hand.)
+            if first && l.at == Anchor::PalmL {
                 continue;
             }
             let fade = l.fade.map(|f| f.at(row, t, own));
@@ -517,7 +531,7 @@ impl Book {
             let (fwd, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
             let framed = |v: Vec3| place.feet + fwd * v.x + left * v.y + Vec3::Z * v.z;
             let anchor = match (&l.at, d.pose, pass) {
-                (_, Some(i), Pass::Posed(Some(points))) if (i as usize) < points.len() => {
+                (_, Some(i), Pass::Posed(Some(points), _)) if (i as usize) < points.len() => {
                     points[i as usize]
                 }
                 (_, Some(i), _) => framed(self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2)),
@@ -548,6 +562,7 @@ impl Book {
             } else {
                 at
             };
+            let begun = mesh.verts.len();
             let value = |term: &Term| term.at(row, t, own);
             let half = row.arc_deg * 0.5;
             // The arc's two ends: the row's own or so many degrees, about the facing; all
@@ -878,6 +893,21 @@ impl Book {
                     }
                 }
                 Shape::Disc => mesh.disc(centre, place.normal, value(&l.r), ink(0, whole)),
+            }
+            // The first person's form: what the layer drew, a third of its size about its
+            // anchor and no larger on the frame than `FIRST_MOST` of its distance.
+            if first {
+                let most = mesh.verts[begun..]
+                    .iter()
+                    .map(|v| (Vec3::from(v.pos) - centre).length())
+                    .fold(0.0, f32::max);
+                if most > 0.0 {
+                    let far = (centre - eye).length();
+                    let by = FIRST_SCALE.min(FIRST_MOST * far / most);
+                    for v in &mut mesh.verts[begun..] {
+                        v.pos = (centre + (Vec3::from(v.pos) - centre) * by).to_array();
+                    }
+                }
             }
         }
     }
@@ -1598,10 +1628,10 @@ pub(crate) mod tests {
             Vec3::new(4.0, 5.0, 6.0),
             Vec3::new(7.0, 8.0, 9.0),
         ];
-        let posed = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points)));
+        let posed = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points), false));
         assert_eq!(middles(&posed), [points[2], points[0]]);
         // No pose: at rest in the body's frame (it faces +Y: forward +Y, left -X).
-        let rest = drawn(&book, look, 0.0, 0.4, Pass::Posed(None));
+        let rest = drawn(&book, look, 0.0, 0.4, Pass::Posed(None, false));
         let feet = place().feet;
         let want = [
             feet + Vec3::new(4.2, 15.8, 44.0),
@@ -1636,7 +1666,7 @@ pub(crate) mod tests {
         fx.draw(EYE, &mut mesh);
         fx.end();
         assert!(mesh.verts.is_empty() && fx.posing() == [4]);
-        fx.posed(4, Some(&points), EYE, &mut mesh);
+        fx.posed(4, Some(&points), false, EYE, &mut mesh);
         assert_eq!(middles(&mesh.verts), [points[2]]);
         // A moment (its strike) is made on the pose of its frame, and stays there.
         fx.begin(DT);
@@ -1648,13 +1678,13 @@ pub(crate) mod tests {
         fx.fighter(&body(4, anim::SWING, Some(SWORD)), &mut mesh);
         fx.end();
         let mut made = FxMesh::default();
-        fx.posed(4, Some(&points), EYE, &mut made);
+        fx.posed(4, Some(&points), false, EYE, &mut made);
         assert_eq!(middles(&made.verts), [points[2]]);
         fx.begin(DT);
         let elsewhere = [Vec3::ZERO; 3];
         let mut later = FxMesh::default();
         assert_eq!(fx.posing(), [4]);
-        fx.posed(4, Some(&elsewhere), EYE, &mut later);
+        fx.posed(4, Some(&elsewhere), false, EYE, &mut later);
         assert_eq!(middles(&later.verts), [points[2]], "where it was made");
     }
 
@@ -1990,6 +2020,41 @@ pub(crate) mod tests {
             let off = bearing(*p, place().feet, 90.0 - 24.0);
             assert!((off - k as f32 * 12.0).abs() < 0.01, "{off}");
             assert!(((*p - place().feet).length() - 60.0).abs() < 1e-3);
+        }
+    }
+
+    /// FEEL.md 6, SORCERESS-KIT.md 4.1: the first person's form of what stands on the own
+    /// pose: a third of its size about its anchor, never larger on the frame than 60
+    /// pixels of 1080 lines, and no glow of the free hand, which the view does not show.
+    #[test]
+    fn the_first_person_s_form_is_a_third_and_at_most_sixty_pixels() {
+        let head: &[(&str, &str)] = &[
+            ("shape", "glint"),
+            ("at", "staff_head"),
+            ("r", "12"),
+            ("ink", "fire"),
+        ];
+        let palm: &[(&str, &str)] = &[
+            ("shape", "glint"),
+            ("at", "palm_l"),
+            ("r", "3"),
+            ("ink", "fire"),
+        ];
+        let (book, look) = book_of("cast", None, &[head, palm]);
+        let size = |v: &[FxVertex], about: Vec3| {
+            let d = v.iter().map(|v| (at(v) - about).length());
+            d.fold(0.0, f32::max)
+        };
+        for (far, want) in [(51.0, 4.0), (16.5, 60.0 / 704.0 * 16.5)] {
+            let p = EYE + Vec3::X * far;
+            let points = [Vec3::ZERO, Vec3::ZERO, p];
+            let first = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points), true));
+            assert_eq!(first.len(), 12, "the head's glow alone");
+            assert!((size(&first, p) - want).abs() < 1e-3, "{}", size(&first, p));
+            assert_eq!(at(&first[0]), p, "about its anchor");
+            let third = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points), false));
+            assert_eq!(third.len(), 24);
+            assert!((size(&third[..12], p) - 12.0).abs() < 1e-3);
         }
     }
 

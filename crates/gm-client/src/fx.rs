@@ -1168,11 +1168,20 @@ impl Effects {
     /// The body `key` is posed: the layers of its beats that stand on its pose are drawn,
     /// on `points` (as `points` lists them) or at rest where no pose was drawn (the own
     /// body in the first person, a body out of the models' reach). A moment keeps the
-    /// points it was made on.
-    pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
+    /// points it was made on. `first`: the pose is the own body's in the first person,
+    /// where the layers take the first person's form (a third of their size, no larger than
+    /// 60 pixels of 1080 lines; FEEL.md 6).
+    pub fn posed(
+        &mut self,
+        key: u32,
+        points: Option<&[Vec3]>,
+        first: bool,
+        eye: Vec3,
+        mesh: &mut FxMesh,
+    ) {
         let book = &self.book;
         for p in self.pending.iter().filter(|p| p.key == key) {
-            let pass = Pass::Posed(points);
+            let pass = Pass::Posed(points, first);
             book.draw(
                 p.look, &p.place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh,
             );
@@ -1180,7 +1189,7 @@ impl Effects {
         let moments = self.moments.iter_mut().flatten();
         for m in moments.filter(|m| m.owner == Some(key)) {
             let made = m.points.get_or_insert_with(|| points.map(<[Vec3]>::to_vec));
-            let pass = Pass::Posed(made.as_deref());
+            let pass = Pass::Posed(made.as_deref(), first);
             book.draw(
                 m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );

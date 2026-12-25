@@ -748,7 +748,10 @@ impl App {
             for key in posing {
                 let points = a.avatars.points(key, &a.renderer.characters, &defs);
                 let fx = &mut self.scene.fx;
-                self.scene.effects.posed(key, points.as_deref(), camera, fx);
+                // (The own body in the first person is no body: the first person's form.)
+                let first = key == OWN && self.view.viewport == Viewport::First;
+                let points = points.as_deref();
+                self.scene.effects.posed(key, points, first, camera, fx);
             }
         }
         // The frame's effects go to the renderer, which draws them after the bodies.

@@ -1974,6 +1974,20 @@ has no `release`: the stance is the only sign of it. Another body's bolt and are
 by what their owner last acted (13.14), so a body that casts two kinds of bolt within one
 flight's time has the second's impact on the first's bolt.
 
+**The first person's form** (FEEL.md 6; SORCERESS-KIT.md 4.1). In the first person the own
+body is not drawn, and what its beats draw on its pose (a glow at a staff's head, at a palm)
+would stand a hand's width before the eye at the size meant for a body seen from behind: a
+halo of 12 units at 16 from the eye is half the frame. The posed pass says when the pose is
+the own body's in the first person (`Pass::Posed(.., true)`), and those layers are then drawn
+at a third of their size about their anchor and never larger on the frame than 60 pixels of
+1080 lines (`FIRST_SCALE`, `FIRST_MOST`: at the frame's 75 degrees, 60/704 of the anchor's
+distance from the eye); a layer on the left palm is not drawn (the view shows no free hand).
+Where the anchor lies in the first person is not the effects' to say: `Avatars::points`
+gives the points of the pose, and gives none for a body that is not drawn, so until it
+gives the view model's points (the feel's package) the layers stand at the points' rest in
+the body's frame, before the eye and a little right of it. What stands on the floor (a
+telegraph at the feet or at the aim) is drawn as in the third person.
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that
