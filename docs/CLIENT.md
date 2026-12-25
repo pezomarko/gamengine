@@ -787,8 +787,9 @@ and the window opens on the answer; in a fight, or too far off, the zone's sente
 across, its picture in a slot and its name under it, all of it in sight at once: a list that has
 to be scrolled is no use to a finger, which has no wheel. What the hands cannot take now hangs
 last and dim. The arrows go from thing to thing, a press picks, Enter or a second press takes.
-**The picked one**: its picture and name, one hand, both hands or the off hand, its line, and
-every move it puts on the bar with the move's picture, name, cell and sentence. For a thing of
+**The picked one**: its picture and name, which hand it takes, its line, and every move it puts
+on the bar with the move's picture (its own, else the weapon's: `goods::ability_picture`), name,
+cell and sentence; the panel is as high as the wordiest thing needs, whichever is picked. For a thing of
 another control style the inventory's sentence stands there instead ("First Person has no use for
 Greataxe. It takes bows and guns.") and the way to it: *Change control style* (`rack.style`, `C`),
 my character's window. **Take it** (`rack.take`, the lead button) lends it and the window goes: the
@@ -800,7 +801,8 @@ window and changes nothing.
 "Bound" (`hud.mark`). **It is said once each**, as a toast: when a thing is taken ("What you try stays
 here."), when it is put back, and when the practice ends by itself, with why: one walked out of
 the ground, died or travels, or changed to a control style that does not hold it
-(`Practice::told`, tested). The lesson `teach.rack` says it once beside a rack (4.10).
+(`Practice::told`, tested); the hands' own "In hand now" is not said beside it. My character's gear
+says whose moves the bar has then ("What the rack's Bow brings"). The lesson `teach.rack` says it once beside a rack (4.10).
 
 **A rack reads as a thing to use from across the ground** (playtest C-36: walked past three times
 and taken for scenery): its name stands over it from 30 metres as a signpost's does over its
