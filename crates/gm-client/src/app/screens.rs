@@ -1007,6 +1007,7 @@ impl App {
                 crate::script::Event::Hold(held, down) => self.script_hold(held, down),
                 // The frame being made now is the one kept (`App::present`).
                 #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Fixture(key, state) => self.script_fixture(&key, &state),
                 crate::script::Event::Shot(name) => {
                     if self.opts.shots.is_none() {
                         self.fail(

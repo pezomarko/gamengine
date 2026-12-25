@@ -188,6 +188,25 @@ impl App {
         Some((i as u8, prompt))
     }
 
+    /// A script's `fixture KEY STATE`: a game master's word to the zone.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn script_fixture(&mut self, key: &str, state: &str) {
+        let all = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let op = all.and_then(|c| {
+            let all = c.fixtures();
+            let fixture = all.named(key)?;
+            let state = all.is(fixture)?.state(state)?;
+            Some(gm_net::control::GmOp::Fixture {
+                fixture: fixture as u8,
+                state,
+            })
+        });
+        match op {
+            Some(op) => self.gm_act(GmAction::Send(op)),
+            None => log::error!("ui-script: no fixture {key} here that can be {state}"),
+        }
+    }
+
     /// `E` at a door or a chest: the zone's to answer, a refusal too.
     pub(super) fn use_fixture(&mut self, fixture: u8) {
         if let Some(o) = &mut self.online {

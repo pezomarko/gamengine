@@ -113,8 +113,10 @@ const SHEETS: [(f32, f32, f32); 2] = [(2.6, 1.0, 0.42), (5.0, 0.7, 0.24)];
 /// A chest that may be opened: a light stands over its lid, breathing over two seconds, and
 /// three slow glints rise in it (STORYBOARDS 6.1).
 pub fn beckon(fx: &mut FxMesh, at: &Placed, ink: [f32; 3], (time, eye): (f32, Vec3)) {
-    let of = |a: f32| [ink[0], ink[1], ink[2], a];
     let foot = at.to_map(Vec3::Z * 26.0);
+    // To an eye right before it the light is a veil, not a pillar over the chest.
+    let near = ((eye - foot).length() / 256.0).clamp(0.3, 1.0);
+    let of = |a: f32| [ink[0], ink[1], ink[2], a * near];
     let breath = 0.75 + 0.25 * (time * std::f32::consts::PI).sin();
     for (r, high, a) in SHEETS {
         fx.wall(foot, r, BECKON * high, of(a * breath), of(0.0));

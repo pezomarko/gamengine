@@ -890,6 +890,13 @@ switch for the Signature (START.md 3.3).
 A press on the prompt of the thing in reach, by a finger or by the Classic style's free pointer,
 does what the prompt says (`App::on_prompt`): at a rack, a stall, a shrine, a door.
 
+**A prompt that would be refused says so** (2026-12-26; `Prompt::why_not`). At a chest or a door
+(START.md 5, "Doors") what `E` would be answered is known here from the fixture's state: the key
+and the words are dim, and the zone's own sentence stands under them on the same plate ("Its
+guards still stand.", "Locked. Its key lies in the Gate's chest."; one function each,
+`gm_words::fixture`). `E` is sent all the same and the zone answers. What only the zone knows (a
+blow two seconds ago, a mate who is not at the door) is its line in a toast.
+
 ### 4.6 Settings
 
 A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,
@@ -1569,8 +1576,11 @@ wait gone "entering"          until nothing on the screen says it (gives up like
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
 look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
 look at "Training Dummy" 20   the view turned to the nearest body of that name (`front`), and a pitch
+fixture chest_gate ready      a door or a chest of the map put into a state by its key: a game master's
+                              word (GM.md), which the zone takes from nobody else
 go to gm_rack 70              a walk straight at the nearest thing of that class of the map, or at a body
-                              by its name, until it is 70 units away: round nothing, gives up after 30 s
+                              by its name, until it is 70 units away: round nothing, gives up after 30 s;
+                              `gm_fixture:door_hall`: the one of that key (`look at` takes both too)
 hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
                               and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,

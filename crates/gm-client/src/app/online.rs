@@ -1356,11 +1356,11 @@ impl App {
         });
         // The thing of the map a script walks to: the nearest of its class.
         let sought = self.screens.ui_script.as_ref().and_then(|script| {
-            let class = script.seeks()?;
+            let (class, key) = script.seeks()?;
             let way = |e: &gm_bsp::Entity| Some((e.origin()? - seen.centre).truncate());
             let things = self.bsp.entities.iter();
             things
-                .filter(|e| e.classname() == class)
+                .filter(|e| e.classname() == class && (key.is_none() || e.get("key") == key))
                 .filter_map(way)
                 .min_by(|a, b| a.length().total_cmp(&b.length()))
                 .map(|to| (to.y.atan2(to.x).to_degrees(), to.length()))
