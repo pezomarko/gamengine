@@ -358,12 +358,12 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
             .map(|w| (w[1] - w[0]).abs())
             .fold(0.0f32, f32::max);
         assert!(step < whole / 8.0, "{follow:?}: {step:.1} u in a frame");
-        // (The orbit rises there, and keeps half of its distance.)
+        // (The orbit rises there, and comes nearer, but not into the neck.)
         let shoulder = follow == Follow::Shoulder;
-        let at_wall = if shoulder { 0.0..35.0 } else { 100.0..260.0 };
+        let at_wall = if shoulder { 0.0..35.0 } else { 50.0..260.0 };
         assert!(at_wall.contains(&long[80]), "{follow:?}: {:.1}", long[80]);
         // (Still sinking, the orbit is a little nearer to the head than when it is down.)
-        let all = whole * if shoulder { 0.98 } else { 0.8 };
+        let all = whole * if shoulder { 0.98 } else { 0.75 };
         assert!(long[239] > all, "{follow:?}: out again {:.1}", long[239]);
         // It never comes in again on its way out.
         let out = long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01);
@@ -412,20 +412,20 @@ fn before_a_wall_the_orbit_rises_and_shows_the_whole_body() {
                     if let Err(why) = whole(&k, shot, crate::rpg::FEET + room) {
                         panic!("{what}: {why}");
                     }
-                    let least = (dist * 0.5).max(CLOSE).min(dist);
+                    let least = (dist * CLOSE_SHARE).max(CLOSE).min(dist);
                     assert!(far > least * keeps, "{what}: {far:.0} off, {shot:?}");
                 }
             }
         }
     }
-    // Where a new character arrives, two or three metres before the Yard's wall, the way
-    // ahead shows for fifteen.
+    // Where a new character arrives, two or three metres before the Yard's wall, the horizon
+    // is in the frame.
     let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 20.0, orbit(240.0));
     k.centre.x += 64.0;
     k.head.x += 64.0;
     let shot = Rig::still(&rooms()[1].world, &k);
     assert!((20.0..=STEEP).contains(&shot.pitch), "{shot:?}");
-    let (_, y) = in_frame(&k, shot, k.centre + Vec3::new(480.0, 0.0, 0.0));
+    let (_, y) = in_frame(&k, shot, shot.eye + Vec3::X * 1.0e5);
     assert!(y > -0.95, "{y}, {shot:?}");
 }
 

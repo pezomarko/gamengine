@@ -55,13 +55,15 @@ const BACK_SECS: f32 = 0.25;
 const RATE_SECS: f32 = 0.05;
 /// Moved further than this between two frames, the body was put there: the eye goes along.
 const PUT: f32 = 96.0;
-/// How steep the orbit gets by itself before a wall, degrees: at first, with the way ahead in
-/// the frame for some thirty metres; and at the most, for some twelve. Between the two it
-/// comes nearer, to half of its distance and no nearer than this. (`answer`: a way of three
-/// parts, each tried in so many steps.)
-const STEEP: f32 = 42.0;
+/// How steep the orbit gets by itself before a wall, degrees: at first, with the horizon
+/// still in the frame; and at the most, with some twelve metres of the way ahead. Between the
+/// two it comes nearer, to this share of its distance and no nearer than this, where the body
+/// is two fifths of the frame high. (`answer`: a way of three parts, each tried in so many
+/// steps.)
+const STEEP: f32 = 34.0;
 const STEEPEST: f32 = 72.0;
-const CLOSE: f32 = 110.0;
+const CLOSE_SHARE: f32 = 0.3;
+const CLOSE: f32 = 80.0;
 const STEPS: u32 = 5;
 const NEAREST: f32 = 60.0;
 /// The whole distance, but for what the sweeps are rough by.
@@ -322,8 +324,7 @@ fn free_share(world: &dyn CollisionWorld, seat: &Seat) -> f32 {
 
 /// What the orbit does about the walls round a seat: how many degrees steeper it looks, and
 /// the share of its distance that it keeps. It goes a way of three parts until its whole boom
-/// is free: up to `STEEP`, where the way ahead is still in the frame; nearer, to where the
-/// body is still small; and up again to `STEEPEST`. Where no part of the way has room it is
+/// is free: up to `STEEP`; nearer, to `CLOSE`; and up again to `STEEPEST`. Where no part of the way has room it is
 /// where the most of the boom is. (Nearer than `NEAREST` it does not plan to be: what is
 /// missing then is the boom's to give.)
 fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
@@ -346,7 +347,7 @@ fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
         (STEEP - seat.pitch).max(0.0),
         (STEEPEST - seat.pitch).max(0.0),
     );
-    let close = (CLOSE / o.dist).max(0.5).min(1.0);
+    let close = (CLOSE / o.dist).max(CLOSE_SHARE).min(1.0);
     let way = |t: f32| match t {
         ..1.0 => (steep * t, 1.0),
         1.0..2.0 => (steep, 1.0 + (close - 1.0) * (t - 1.0)),

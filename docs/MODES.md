@@ -1331,10 +1331,10 @@ are as 14.1 to 14.4 have them.
   lessons, which is over the bar: `HudPlaces::feet`, from the HUD as it is laid out, so at every
   size and under a finger. The eye is where the distance (120 to 400, as before) and that line
   put it; until then it was 90 u over the body in every frame, and the feet at 82% of it.
-- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 42
-  degrees, where the way ahead is still in the frame, until the whole distance is free; then it
-  comes nearer, to half of its distance and no nearer than 110 u, where the body is still small;
-  then it rises again, up to 72. Where none of these has room (a low ceiling), it goes where the
+- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 34
+  degrees, where the horizon is still in the frame, until the whole distance is free; then it
+  comes nearer, no nearer than 80 u, where the body is two fifths of the frame high; then it
+  rises again, up to 72. Where none of these has room (a low ceiling), it goes where the
   most of the boom is, and what is still missing is the boom's to give (14.1). It
   is up in time for a wall that the turn or the walk brings (0.45 s ahead), and sinks again
   slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
@@ -1352,11 +1352,11 @@ eight fixed directions (240 u off, a caster):
 
 | | until now | now |
 |---|---|---|
-| the whole body in the frame | 80% (11,000) | 99.7% (13,706) |
-| and over the lesson's lane and the bar | 0 | 99.4% (13,673) |
+| the whole body in the frame | 80% (11,000) | 99.8% (13,724) |
+| and over the lesson's lane and the bar | 0 | 99.7% (13,710) |
 | the walk: the whole body in the frame | 93.6% | 100% |
-| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 7.3% |
-| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 59 / 111 u |
+| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 7.0% |
+| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 55 / 111 u |
 
 The steps that are left are what 14.2 holds "whatever the pace": a door's jamb or a lintel that
 comes between the eye and the head from one frame to the next.
