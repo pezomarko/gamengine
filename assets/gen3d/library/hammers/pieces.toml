@@ -79,11 +79,14 @@ grade = "holds"
 key = "mace_bone"
 height = 0.80
 motif = "a savage's club made of one giant leg bone, its knobbly end set with four black iron spikes, a grip wrapped in hide."
+grade = "weak"
+note = "its head is ragged"
 
 [[piece]]
 key = "club_wood"
 height = 0.80
 motif = "a crude wooden club: a thick knotted piece of brown tree trunk, much thicker at the top, with big iron nails driven through it, a cloth-wrapped grip."
+grade = "holds"
 
 [[piece]]
 key = "mace_crystal"

@@ -93,6 +93,7 @@ height = 0.62
 kind = "scenery"
 beside = "crate"
 motif = "a leather quiver standing upright, full of thick arrows with big red and white feather ends: brown stitched leather with a brass rim and a broad strap."
+grade = "holds"
 
 [[piece]]
 key = "arrow_bundle"

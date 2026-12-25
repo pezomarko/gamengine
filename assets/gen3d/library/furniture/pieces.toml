@@ -81,6 +81,7 @@ grade = "holds"
 key = "bench_log"
 height = 0.50
 motif = "a bench made of half a thick log, flat side up, lying on two short round logs, brown bark below, pale wood on top."
+grade = "holds"
 
 [[piece]]
 key = "bookcase"

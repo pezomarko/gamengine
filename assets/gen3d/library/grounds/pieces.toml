@@ -76,11 +76,13 @@ grade = "holds"
 key = "grindstone"
 height = 1.1
 motif = "a big round grey grindstone wheel in a thick wooden stand with an iron crank and a small water trough."
+grade = "holds"
 
 [[piece]]
 key = "training_dummy"
 height = 1.8
 motif = "a training dummy: a thick wooden post with a stuffed burlap body and head, a wooden crossbar for arms, an old iron helmet, a red target painted on its chest."
+grade = "holds"
 
 [[piece]]
 key = "target_archery"

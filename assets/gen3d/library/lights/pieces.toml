@@ -76,11 +76,13 @@ grade = "holds"
 key = "candle_single"
 height = 0.22
 motif = "one thick cream candle with melted wax running down its sides in a small round brass dish with a ring handle, a small yellow flame."
+grade = "holds"
 
 [[piece]]
 key = "candle_group"
 height = 0.26
 motif = "a group of five thick cream candles of different heights standing close together in a pool of melted wax, small yellow flames."
+grade = "holds"
 
 [[piece]]
 key = "candle_stand"

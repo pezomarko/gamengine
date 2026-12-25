@@ -76,11 +76,13 @@ grade = "holds"
 key = "stone_rime"
 height = 0.20
 motif = "a rough fist-sized block of light blue ice with sharp facets and white frost on its top."
+grade = "holds"
 
 [[piece]]
 key = "stone_thunder"
 height = 0.20
 motif = "a rough fist-sized dark violet stone with a thick bright yellow zigzag vein like a lightning bolt round it."
+grade = "holds"
 
 [[piece]]
 key = "stone_umbra"

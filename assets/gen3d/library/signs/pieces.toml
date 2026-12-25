@@ -81,16 +81,19 @@ key = "banner_stand_red"
 back = ""
 height = 2.2
 motif = "a standing banner: a thick wooden pole on a stone foot with a crossbar and a long thick deep red cloth with a golden lion, its foot cut in two points."
+grade = "holds"
 
 [[piece]]
 key = "banner_stand_blue"
 of = "banner_stand_red"
 change = "the cloth royal blue with a white eagle in the place of the lion"
+grade = "holds"
 
 [[piece]]
 key = "banner_stand_green"
 of = "banner_stand_red"
 change = "the cloth forest green with a golden tree in the place of the lion, the pole pale wood"
+grade = "holds"
 
 [[piece]]
 key = "banner_dungeon"

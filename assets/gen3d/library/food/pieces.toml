@@ -83,11 +83,13 @@ note = "the eggs are faceted like stones"
 key = "apple"
 height = 0.12
 motif = "one big shiny red apple with a short thick stem and one green leaf."
+grade = "holds"
 
 [[piece]]
 key = "apple_green"
 of = "apple"
 change = "the apple bright green with a faint yellow side"
+grade = "holds"
 
 [[piece]]
 key = "pear"

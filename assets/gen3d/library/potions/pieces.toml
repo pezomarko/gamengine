@@ -74,11 +74,14 @@ grade = "holds"
 key = "bottle_rum"
 height = 0.28
 motif = "a squat brown glass rum bottle with a rope net round its belly and a cork."
+grade = "holds"
 
 [[piece]]
 key = "potion_rack"
 height = 0.35
 motif = "a small wooden rack holding six round potion bottles in two rows: red, blue, green, yellow, purple and orange liquids, big corks."
+grade = "weak"
+note = "the bottles' colours run into each other"
 
 [[piece]]
 key = "bandage_kit"

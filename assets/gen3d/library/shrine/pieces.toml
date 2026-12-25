@@ -76,6 +76,7 @@ grade = "holds"
 key = "statue_broken"
 height = 1.2
 motif = "a broken old stone statue: only the legs and foot stand on a square cracked block, the bearded stone head lies beside it, moss."
+grade = "holds"
 
 [[piece]]
 key = "fountain_small"

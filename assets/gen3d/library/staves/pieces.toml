@@ -77,6 +77,7 @@ grade = "holds"
 key = "staff_shaman"
 height = 1.7
 motif = "a shaman's staff: a thick crooked brown branch, at the top a round hide drum with a red hand painted on it, three big feathers and bone beads tied below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_elven"

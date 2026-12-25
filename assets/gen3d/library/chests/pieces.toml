@@ -85,6 +85,7 @@ grade = "holds"
 key = "coffer_blue"
 of = "coffer"
 change = "painted deep blue with white and gold flower shapes, all metal parts silver"
+grade = "holds"
 
 [[piece]]
 key = "trunk"

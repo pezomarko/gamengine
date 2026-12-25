@@ -84,6 +84,7 @@ grade = "holds"
 key = "crate_cabbage"
 height = 0.45
 motif = "a shallow open wooden crate of pale planks full of big round green cabbages and orange carrots."
+grade = "holds"
 
 [[piece]]
 key = "sack_grain"

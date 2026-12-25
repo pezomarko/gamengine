@@ -81,6 +81,7 @@ note = "as thick as a drum"
 key = "shield_elven"
 height = 1.0
 motif = "an elven shield shaped like one big broad leaf: silver-green metal with raised golden veins and a green gem in the middle."
+grade = "holds"
 
 [[piece]]
 key = "shield_dragon"

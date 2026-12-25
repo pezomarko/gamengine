@@ -84,3 +84,5 @@ grade = "holds"
 key = "sickle"
 height = 0.50
 motif = "a farmer's sickle: a thick strongly curved steel blade shaped like a crescent moon, a chunky wooden handle."
+grade = "weak"
+note = "a good trowel, but no sickle"

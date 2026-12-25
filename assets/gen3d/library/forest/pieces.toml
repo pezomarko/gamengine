@@ -83,6 +83,7 @@ grade = "holds"
 key = "rock_sharp_moss"
 of = "rock_sharp"
 change = "covered with thick bright green moss on its top and shoulders, the stone brownish"
+grade = "holds"
 
 [[piece]]
 key = "rock_group"

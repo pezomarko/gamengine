@@ -88,6 +88,8 @@ note = "the rolls run together"
 key = "map_table"
 height = 0.12
 motif = "a treasure map lying flat with curled edges: old brown parchment with green land, blue sea and a big red cross, a brass compass lying on it."
+grade = "weak"
+note = "it lies aslant and its sheet is torn"
 
 [[piece]]
 key = "letter_sealed"

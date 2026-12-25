@@ -90,6 +90,8 @@ kind = "prop"
 grip = 0.25
 pose = "standing upright, its jaws at the top, seen flat from the front"
 motif = "a blacksmith's tongs of thick black iron, a glowing orange piece of metal held in the jaws."
+grade = "weak"
+note = "a scrap of the picture's ground is left between its jaws"
 
 [[piece]]
 key = "bellows"
