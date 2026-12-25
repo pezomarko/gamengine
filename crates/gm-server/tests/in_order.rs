@@ -308,7 +308,12 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_against(1, true, |_| {}).await else {
+    // (The rooms before the Warden's are empty: this is about his, and the way back is long.)
+    let only_the_warden = |world: &mut ZoneWorld| {
+        let others = |e: &str| ["gate", "hall", "antechamber"].contains(&e);
+        world.creature_posts.retain(|p| !others(&p.encounter));
+    };
+    let Some(stand) = stand_against(1, true, only_the_warden).await else {
         return;
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber"];

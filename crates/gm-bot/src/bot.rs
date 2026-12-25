@@ -1204,7 +1204,7 @@ impl BotRun {
                     raid.news(&name, state);
                 }
                 if let (Some(lure), EncounterState::Engaged) = (self.lure.as_mut(), state) {
-                    lure.engaged(self.client.tick);
+                    lure.engaged(&name, self.client.tick);
                 }
                 match state {
                     EncounterState::Cleared { secs } => self.report.cleared.push((name, secs)),

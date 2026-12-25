@@ -56,7 +56,8 @@ pub struct Lure {
     doing: Doing,
     since: Option<Tick>,
     navigator: Navigator,
-    /// The room of its fight.
+    /// Its fight, and the room of it.
+    fight: String,
     room: Vec<Aabb>,
     /// A place inside the room that is shut to it, by the map's mark for it.
     ahead: Vec3,
@@ -79,6 +80,7 @@ impl Lure {
         Some(Lure {
             doing: Doing::Fights,
             since: None,
+            fight,
             navigator: Navigator::default(),
             room,
             ahead,
@@ -88,9 +90,12 @@ impl Lure {
         })
     }
 
-    /// Its fight is on (the zone's word).
-    pub fn engaged(&mut self, tick: Tick) {
-        self.since.get_or_insert(tick);
+    /// A fight is on (the zone's word); its own is what it runs from, and not one it passes on
+    /// the way.
+    pub fn engaged(&mut self, encounter: &str, tick: Tick) {
+        if encounter == self.fight {
+            self.since.get_or_insert(tick);
+        }
     }
 
     /// The zone it asks for, standing at that zone's door.
