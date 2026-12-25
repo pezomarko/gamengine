@@ -2,8 +2,10 @@
 //! ground and the solids standing on it drawn under the eye's zone's sky and fog, and the
 //! world a body walks on. `--land DIR` in place of `--map`; a browser build holds none of it.
 //!
-//! - **What is read**: every tile whose square lies within the far plane of the start,
-//!   once, at the start (WORLD.md 8: loading by the eye's place is a package of its own).
+//! - **What is read**: every tile, once, at the start, for the world a body walks on;
+//!   those whose squares lie within the far plane of the start are meshed and drawn
+//!   (WORLD.md 8: loading by the eye's place is a package of its own). A zone's land is
+//!   meshed whole.
 //! - **The ground** is a mesh a tile, at four steps: every node, every second, fourth and
 //!   eighth, each step with vertices of its own (the mean paint of the cells a coarse cell
 //!   covers, the normals of the coarse surface) and an index buffer all tiles share. A step
@@ -460,15 +462,16 @@ pub struct Land {
 }
 
 impl Land {
-    /// The land in `dir`, as far as `far` units about where the body starts: at `start`,
-    /// else at the land's first spawn.
+    /// The land in `dir`: its world whole, and its meshes as far as `far` units about
+    /// where the body starts: at `start`, else at the land's first spawn.
     pub fn open(dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
         let land = LandDir::open(dir).map_err(|e| format!("--land {}: {e}", dir.display()))?;
         Land::read(&land, dir, start, far)
     }
 
-    /// The tiles of `land` (the directory `dir`, its manifest read) whose squares come
-    /// within `far` units of where the body starts, read and meshed, and the world made.
+    /// The tiles of `land` (the directory `dir`, its manifest read) read and the world
+    /// made of them all; those whose squares come within `far` units of where the body
+    /// starts meshed.
     fn read(land: &LandDir, dir: &Path, start: Option<[f32; 4]>, far: f32) -> Result<Land, Error> {
         let began = web_time::Instant::now();
         if land.manifest.side / land.manifest.spacing.max(1) > 255 {
@@ -487,24 +490,21 @@ impl Land {
             Some([x, y, ..]) => [x, y],
             None => gm_bsp::player_start_in(&places).map_or([0.0; 2], |(at, _)| [at.x, at.y]),
         };
-        // Every tile whose square comes within the far plane of the start.
+        // Every tile is read, for the world a body walks on: where the land ends is the
+        // land's to say and not the far plane's (WORLD.md 4). The tiles that are drawn are
+        // those whose squares come within the far plane of the start.
         let side = land.manifest.side as f64;
-        let wanted: Vec<[i32; 2]> = land
-            .manifest
-            .tiles
-            .iter()
-            .map(|t| t.at)
-            .filter(|at| {
-                let gap = |a: usize| {
-                    let low = at[a] as f64 * side;
-                    (low - from[a] as f64)
-                        .max(from[a] as f64 - (low + side))
-                        .max(0.0)
-                };
-                gap(0).hypot(gap(1)) <= far as f64
-            })
-            .collect();
-        if wanted.is_empty() {
+        let within = |at: [i32; 2]| {
+            let gap = |a: usize| {
+                let low = at[a] as f64 * side;
+                (low - from[a] as f64)
+                    .max(from[a] as f64 - (low + side))
+                    .max(0.0)
+            };
+            gap(0).hypot(gap(1)) <= far as f64
+        };
+        let wanted: Vec<[i32; 2]> = land.manifest.tiles.iter().map(|t| t.at).collect();
+        if !wanted.iter().any(|&at| within(at)) {
             return Err(format!(
                 "--land {}: no tile of the land lies within {far} units of the start {from:?}",
                 dir.display()
@@ -548,8 +548,16 @@ impl Land {
             .iter()
             .map(|p| (p.key.clone(), p.rgb))
             .collect();
+        // (Where all of the land is drawn nothing is copied.)
+        let drawn: Vec<(Tile, TileData)> = if tiles.iter().all(|(t, _)| within(t.at())) {
+            Vec::new()
+        } else {
+            let near = tiles.iter().filter(|(t, _)| within(t.at()));
+            near.cloned().collect()
+        };
+        let drawn = if drawn.is_empty() { &tiles } else { &drawn };
         let mut mesh = Mesh::build(
-            &tiles,
+            drawn,
             &palette,
             unseen,
             (&land.manifest.waters, &paints),
@@ -567,7 +575,7 @@ impl Land {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("--land {}: {e}", dir.display()))?;
         let opened = Opened {
-            tiles: tiles.len(),
+            tiles: drawn.len(),
             tiles_of_land: land.manifest.tiles.len(),
             solids_drawn: mesh.solids_drawn(),
             water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
@@ -586,15 +594,16 @@ impl Land {
             places: places.clone(),
         })
         .map_err(|e| format!("--land {}: {e}", dir.display()))?
-        // The tiles the land lists and this world does not hold have not come: a body
-        // that walks to one meets its side as a wall, not the land's end (WORLD.md 4).
+        // The world is told the tiles the land lists (WORLD.md 4): it holds them all
+        // today, and a world that one day holds fewer stops a body at the side of a tile
+        // that has not come, as at a wall, where it would walk off the land's end.
         .with_listed(land.manifest.tiles.iter().map(|t| t.at));
         let opened = Opened {
             world_ms: making.elapsed().as_secs_f32() * 1000.0,
             ..opened
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start are drawn (the world a body walks on holds them all), {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
@@ -2473,14 +2482,15 @@ mod tests {
     }
 
     #[test]
-    fn a_body_that_walks_past_what_is_held_meets_a_wall_and_not_the_lands_end() {
+    fn a_body_walks_past_what_is_drawn_on_a_world_that_is_whole() {
         use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
-        let (dir, whole) = small_land("listed");
+        let (dir, whole) = small_land("past");
         assert_eq!(whole.opened.tiles, 2);
-        // Opened 300 units about a start in the west tile: the east tile is listed by the
-        // land and not held.
+        // Opened 300 units about a start in the west tile: the west tile alone is meshed
+        // and drawn; the world a body walks on holds both, whatever is drawn.
         let land = Land::open(&dir, Some([100.0, 512.0, 200.0, 0.0]), 300.0).unwrap();
         assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (1, 2));
+        assert_eq!(land.mesh.as_ref().map(|m| m.tiles.len()), Some(1));
         let walk = |world: &LandWorld, from: Vec3, yaw: f32| {
             let mut body = PlayerState::new(from);
             let input = MoveInput {
@@ -2488,26 +2498,22 @@ mod tests {
                 forward: 1.0,
                 ..Default::default()
             };
-            // Six seconds at 320 units a second: 1,920 units if nothing stops it.
-            for _ in 0..64 * 6 {
+            // Four seconds at 320 units a second: 1,280 units if nothing stops it.
+            for _ in 0..64 * 4 {
                 player_move(world, &MoveVars::QUAKE, &mut body, &input, 1.0 / 64.0);
             }
             body
         };
-        // East, towards the tile that has not come: the body stops half its width from
-        // the tile's side and stands there on the ground.
+        // East, past the far plane and over the tile that is not drawn: the body walks on,
+        // on the ground, to the bit where it walks on the land opened whole. (It fell for
+        // ever there while the world held only what was drawn.)
         let from = Vec3::new(700.0, 512.0, 100.0);
-        let east = walk(&land.world, from, 0.0);
-        assert!(
-            (east.origin.x - (1024.0 - 16.0)).abs() < 0.2 && east.on_ground,
-            "{east:?}"
-        );
-        // The same walk on the land held whole goes on over the east tile.
-        let on = walk(&whole.world, from, 0.0);
-        assert!(on.origin.x > 2000.0, "{on:?}");
-        // West, where the land lists no tile, is the land's end, as it was: no wall.
+        let (east, on) = (walk(&land.world, from, 0.0), walk(&whole.world, from, 0.0));
+        assert!(east.origin.x > 1800.0 && east.on_ground, "{east:?}");
+        assert_eq!(east.origin.to_array(), on.origin.to_array());
+        // West, where the land lists no tile, is the land's end, as it was.
         let west = walk(&land.world, Vec3::new(300.0, 512.0, 100.0), 180.0);
-        assert!(west.origin.x < -16.0, "{west:?}");
+        assert!(west.origin.x < -16.0 && !west.on_ground, "{west:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
