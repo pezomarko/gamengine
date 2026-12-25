@@ -100,7 +100,7 @@ The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a soun
 by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
 bane lifting), written part for part, field for field, from their designers' tables (the
 team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). The Sorceress's sets name hers (since
-AP6a); the Soldier's come with his kit's cues. A kit's sets come
+AP6a), the Soldier's his (since AP6b, with the blow's cues). A kit's sets come
 with the cues that play them.
 
 | Patch | Level | Made of | Length |
@@ -529,8 +529,11 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 - Sound for abilities by name (every cast sounds alike; every swing; every hit): since
   2026-12-24 a row may name a sound set (2.1); the first kit's nine rows (the Sorceress's:
   Firebolt, Flame Burst, the Parry, Quickening, the Fireball, the Seal of Silence, Ember
-  Flick, the staff's blow, the Kick) name theirs since AP6a, and every other row is heard
-  alike by its verbs' sets as before.
+  Flick, the staff's blow, the Kick) name theirs since AP6a, the second kit's fourteen (the
+  Soldier's: the Sword's chain, the Thrust, the Shield Bash and the Shield Wall, Mighty
+  Strike, Illusion Slash, Break Armor, the Fists and the Hook, the knife, the musket, the
+  Carbine) theirs since AP6b, and every other row is heard alike by its verbs' sets as
+  before.
 - Blocks, for a guard whose row names no set: a hit that lands on a raised guard is heard as
   the hit it is, a blow all blocked not at all. A parry is. Since 2026-12-25 (AP6b) the zone's
   word says what a guard took (`absorbed`), and a guard whose row names a set (the Shield

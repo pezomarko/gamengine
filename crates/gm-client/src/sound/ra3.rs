@@ -985,11 +985,11 @@ fn ra3_k1_an_area_read_in_the_frame_of_its_maker_s_next_cast() {
 /// hit is its `impact_body`; a Burn's pulse is silent until P12): a body burning from her
 /// Firebolt is told a pulse a second, each silent, and a blow of anybody else that lands on
 /// it within 0.3 s after one is not heard either. Before the branch the pulse was the `hit`
-/// heard there. A swordsman (a row without a set) strikes the burning body at every tick of
-/// a second.
+/// heard there. An axeman (a row without a set; the sword's names the Soldier's set since his
+/// kit is heard, package AP6b) strikes the burning body at every tick of a second.
 #[test]
 fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
-    let (firebolt, sword) = (id("firebolt"), id("sword"));
+    let (firebolt, axe) = (id("firebolt"), id("axe"));
     let her = Vec3::new(600.0, 0.0, 24.0);
     let dummy = Vec3::new(100.0, 0.0, 24.0);
     let mut unheard = Vec::new();
@@ -997,7 +997,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
         let (mut s, _) = scene(TickRate::COMBAT);
         let o = Vec3::ZERO;
         let mut hits = 0;
-        // The swordsman's blow lands `after` ticks after the Burn's pulse of tick 640.
+        // The axeman's blow lands `after` ticks after the Burn's pulse of tick 640.
         let lands = 640 + after;
         for k in 500..=720u32 {
             let cast = (510..=522).contains(&k);
@@ -1008,7 +1008,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                 _ if k >= lands && k < lands + 4 => anim::SWING,
                 _ => anim::IDLE,
             };
-            s.sample(body(5, k, dummy + Vec3::X * 50.0, blow, sword));
+            s.sample(body(5, k, dummy + Vec3::X * 50.0, blow, axe));
             s.sample(body(9, k, dummy, anim::IDLE, 0));
             if k % 64 == 0 {
                 // The Burn's pulse, by her.
@@ -1041,7 +1041,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
     }
     assert!(
         unheard.is_empty(),
-        "a sword's blow on a body burning from her Firebolt is not heard to land when it \
+        "an axe's blow on a body burning from her Firebolt is not heard to land when it \
          comes {:?} ticks after the Burn's (silent) pulse: {} of the 64 ticks of a second",
         unheard,
         unheard.len()

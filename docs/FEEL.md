@@ -1149,6 +1149,14 @@ that is not marked "by design, because".
   7. Measured: the scripted fight (rows stripped) and the first kit's scene keep their hashes;
      one test a rule (`sound::sets`): every word heard, the stagger beside a hit, the wind-up,
      the miss, the guard, the knockdown, the gun's shot and reload, the own dash.
+  8. **His sets live**: seventeen sets (fourteen rows', three statuses') from his designer's
+     table, every line of it carried but the empty press's click (no cue makes it), a guard's
+     element bolt's own impact (heard where the drawn bolt ends, by the bolt's set) and the
+     riposte's slash family (the Parry's set is the Sorceress's, shared); the chain's three
+     stages spread by the body (`vary_by`, the coder's: so that a whole tone stays one);
+     Mighty Strike's and the Downcut's wind-ups stopped at their `cut` too (the brief's "stopped
+     if the blow is cut"); the Kick keeps her set. No content version is taken here (the
+     orchestrator takes one at the merge); the manifest 18,481 to 21,635 bytes.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

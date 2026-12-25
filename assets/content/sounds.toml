@@ -6,9 +6,12 @@
 # row sounded like before the table existed, to the bit: they are today's sound, as data.
 #
 # A line:  <beat> = { patch = "...", pitch = 1.0, vary = 0.0, gain = 1.0, at = "...",
-#                     stop = ["..."], most = N, layer = { patch = "...", pitch = 1.0, gain = 1.0 } }
+#                     stop = ["..."], most = N, layer = { patch = "...", pitch = 1.0, gain = 1.0 },
+#                     after_ms = 0, reach = { half = 256, far = 2048 }, kind = "...", vary_by = "count" }
+#          or a list of them: <beat> = [ { ... }, { ... } ] (each of the blow's kind plays, after its delay)
 #   beat   windup strike recovery | cast release travel impact impact_body | hit caught |
-#          mark pulse ends | cut refused | open parried whiff (gm_model::sound::Beat)
+#          mark pulse ends | cut refused | open parried whiff | blocked broken miss reload
+#          (gm_model::sound::Beat)
 #   patch  one of the synthesiser's (docs/SOUND.md 2), never a loop
 #   pitch  the playback step, 0.25 to 4 (2: an octave up, half as long); or "charge": the
 #          patch's length over the cast's, so that it ends on the release
@@ -19,6 +22,11 @@
 #   stop   the beats that stop it with a short fade (read now; heard with the mixer's stop)
 #   most   at most this many of it start in one frame, the nearest
 #   layer  a second patch started with it, from its place
+#   after_ms  it starts this long after its beat (0 to 10,000)
+#   reach  the units at which it is at half its gain, and the farthest it is heard (every
+#          other line: 256 and 2,048)
+#   kind   the kind of blow it is for: slash pierce blunt bolt element heavy (none: every blow)
+#   vary_by  "count" (whose it is and how many have started) or "body" (whose it is alone)
 # A beat a set has no line for is silent.
 
 [[set]]
@@ -180,3 +188,158 @@ ends = { patch = "fire_out", pitch = 1.20, gain = 0.40, at = "body", most = 2 }
 key = "kick"
 strike = { patch = "blunt_swing", pitch = 0.95, gain = 0.60, at = "listener" }
 hit = { patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "hit" }
+
+# ---------- The Soldier's kit (2026-12-25, AP6b): his designer's sets (the team's
+# SOLDIER-KIT.md 1, 2.6 and 3.5, soldier/sounds.toml and sound_sets.toml), carried line by line
+# and named by his rows. The Sword's chain, the Thrust, the Fists and the Hook, the knife, the
+# shield's two, the musket and the Carbine are shared rows: every body's sword, bare hands,
+# knife, shield and gun sound so. The Kick keeps the Sorceress's set (his designer's "the
+# same"). His statuses' sets are heard by their bits, whoever laid them.
+#
+# `vary_by = "body"` on the chain's three stages: a body's Sword, Backcut and Downcut keep their
+# intervals (a whole tone, a fifth) whoever plays them; by the cue's count too, 0.03 either way
+# would still blur the whole tone by about a semitone between two stages.
+
+# ---- Sword (SOLDIER-KIT.md 1.1) ----
+[[set]]
+key = "sword"
+# the strike tick (own: the predicted active_from; another's: the swing sample).
+strike = { patch = "slash_swing", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.75, at = "palm_r" }
+# every word of the hit, on the drawn blow: a blade's bite.
+hit = { patch = "slash_hit", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit" }
+
+# ---- Backcut (1.2): a whole tone over the Sword ----
+[[set]]
+key = "sword_2"
+strike = { patch = "slash_swing", pitch = 1.12, vary = 0.03, vary_by = "body", gain = 0.70, at = "palm_r" }
+hit = { patch = "slash_hit", pitch = 1.06, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit" }
+
+# ---- Downcut (1.3): heavy; the heave from the wind-up's first tick ----
+[[set]]
+key = "sword_3"
+windup = { patch = "dash", pitch = 0.62, gain = 0.25, at = "feet", stop = ["strike", "cut"] }
+strike = { patch = "slash_swing", pitch = 0.70, vary = 0.03, vary_by = "body", gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.80, gain = 0.45 } }
+hit = { patch = "slash_hit", pitch = 0.62, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.70, gain = 0.70 } }
+
+# ---- Thrust (1.4) ----
+[[set]]
+key = "thrust"
+strike = { patch = "slash_swing", pitch = 1.55, vary = 0.08, gain = 0.55, at = "palm_r", layer = { patch = "blunt_swing", pitch = 1.70, gain = 0.20 } }
+hit = { patch = "pierce_hit", pitch = 1.00, vary = 0.08, gain = 0.90, at = "hit" }
+
+# ---- Shield Bash (1.5): the shield's planks on the body ----
+[[set]]
+key = "shield_bash"
+strike = { patch = "blunt_swing", pitch = 0.85, vary = 0.08, gain = 0.65, at = "palm_l" }
+hit = { patch = "blunt_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "shield_wood", pitch = 1.00, gain = 0.70 } }
+
+# ---- Shield Wall (1.6, 2.6): raised; a blow blocked by its kind; broken ----
+[[set]]
+key = "shield_wall"
+open = { patch = "blunt_swing", pitch = 0.70, gain = 0.25, at = "palm_l" }
+# The shield by the blow's kind, never the bite: the wood and the iron; a heavy blow's thump
+# under them; a bolt of no element (a bullet, an arrow); an element's bolt (its own impact is
+# heard where the drawn bolt ends, by the bolt's set).
+blocked = [
+  { kind = "slash", patch = "shield_wood", pitch = 1.10, gain = 0.70, at = "palm_l", layer = { patch = "shield_iron", pitch = 1.00, gain = 0.55 } },
+  { kind = "pierce", patch = "shield_wood", pitch = 1.30, gain = 0.75, at = "palm_l", layer = { patch = "shield_iron", pitch = 1.20, gain = 0.25 } },
+  { kind = "blunt", patch = "shield_wood", pitch = 0.85, gain = 0.90, at = "palm_l", layer = { patch = "shield_iron", pitch = 0.80, gain = 0.30 } },
+  { kind = "heavy", patch = "blunt_hit", pitch = 0.60, gain = 0.50, at = "palm_l" },
+  { kind = "bolt", patch = "shield_wood", pitch = 1.40, gain = 0.70, at = "palm_l", layer = { patch = "shield_iron", pitch = 1.50, gain = 0.35 } },
+  { kind = "element", patch = "shield_wood", pitch = 1.20, gain = 0.50, at = "palm_l" },
+]
+# the guard staggered out of it: the boss's clank over a thump; the zone's stagger follows.
+broken = { patch = "shield_iron", pitch = 0.70, gain = 1.00, at = "palm_l", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.90 } }
+
+# ---- Mighty Strike (1.7): heavy; the heave; its front meets the floor 0.10 s after the strike ----
+[[set]]
+key = "overhead"
+windup = { patch = "dash", pitch = 0.55, gain = 0.30, at = "feet", stop = ["strike", "cut"] }
+strike = [
+  { patch = "slash_swing", pitch = 0.62, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.70, gain = 0.55 } },
+  { patch = "land", pitch = 0.75, gain = 0.50, at = "aim", after_ms = 100 },
+]
+hit = { patch = "slash_hit", pitch = 0.55, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.85 } }
+
+# ---- Illusion Slash (1.8): the whistle from the cast's first tick, the wave through bodies ----
+[[set]]
+key = "illusion_slash"
+cast = { patch = "launch", pitch = 0.80, gain = 0.35, at = "palm_r", stop = ["release", "cut"] }
+release = { patch = "slash_swing", pitch = 0.95, vary = 0.08, gain = 0.80, at = "spawn", layer = { patch = "launch", pitch = 1.20, gain = 0.35 } }
+hit = { patch = "slash_hit", pitch = 1.15, vary = 0.08, gain = 0.80, at = "hit", most = 3 }
+impact = { patch = "slash_hit", pitch = 1.60, vary = 0.08, gain = 0.40, at = "impact" }
+
+# ---- Break Armor (1.9): the bite and the armour cracking (Exposed's sound) ----
+[[set]]
+key = "break_armor"
+strike = { patch = "slash_swing", pitch = 0.85, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.90, gain = 0.35 } }
+hit = { patch = "slash_hit", pitch = 0.80, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "crack", pitch = 1.00, gain = 0.75 } }
+
+# ---- Fists and Hook (1.10) ----
+[[set]]
+key = "fists"
+strike = { patch = "blunt_swing", pitch = 1.30, vary = 0.08, gain = 0.45, at = "palm_r" }
+hit = { patch = "blunt_hit", pitch = 1.30, vary = 0.08, gain = 0.75, at = "hit" }
+
+[[set]]
+key = "fists_2"
+strike = { patch = "blunt_swing", pitch = 1.15, vary = 0.08, gain = 0.50, at = "palm_r" }
+hit = { patch = "blunt_hit", pitch = 1.15, vary = 0.08, gain = 0.80, at = "hit" }
+
+# ---- The knife (1.12): every gun build's, quiet ----
+[[set]]
+key = "knife"
+strike = { patch = "slash_swing", pitch = 1.40, vary = 0.08, gain = 0.40, at = "palm_r" }
+hit = { patch = "slash_hit", pitch = 1.30, vary = 0.08, gain = 0.70, at = "hit" }
+
+# ---- The musket (1.13): its shot heard far, its reload's five sounds heard near ----
+[[set]]
+key = "musket"
+# a gun has no charge: no cast line. The shot is its release (own: the predicted Fire;
+# another's: the one-tick CAST), heard to 4,096 units.
+release = { patch = "gunshot", pitch = 1.00, vary = 0.03, gain = 1.00, at = "spawn", reach = { half = 768, far = 4096 } }
+hit = { patch = "pierce_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit" }
+impact = { patch = "pierce_hit", pitch = 1.40, vary = 0.08, gain = 0.35, at = "impact" }
+# an empty press (no cue makes it yet: SOUND.md 3's refusal is a Silenced cast's).
+refused = { patch = "click", pitch = 0.70, gain = 0.40, at = "listener" }
+# from the RELOAD stance's first tick: the pan, a cartridge torn, three strokes of the
+# ramrod, the lock cocked (click and clack); heard to 400 units.
+reload = [
+  { patch = "click", pitch = 0.80, gain = 0.40, at = "spawn", after_ms = 50, reach = { half = 128, far = 400 } },
+  { patch = "dash", pitch = 2.20, gain = 0.15, at = "spawn", after_ms = 450, reach = { half = 128, far = 400 } },
+  { patch = "ram", pitch = 1.00, gain = 0.45, at = "spawn", after_ms = 950, reach = { half = 128, far = 400 } },
+  { patch = "ram", pitch = 1.00, gain = 0.45, at = "spawn", after_ms = 1350, reach = { half = 128, far = 400 } },
+  { patch = "ram", pitch = 1.00, gain = 0.45, at = "spawn", after_ms = 1750, reach = { half = 128, far = 400 } },
+  { patch = "click", pitch = 0.60, gain = 0.50, at = "spawn", after_ms = 2500, reach = { half = 128, far = 400 } },
+  { patch = "click", pitch = 0.90, gain = 0.50, at = "spawn", after_ms = 2580, reach = { half = 128, far = 400 } },
+]
+
+# ---- The Carbine (1.14): each shot stops the one before it ----
+[[set]]
+key = "carbine"
+release = { patch = "gunshot", pitch = 1.60, vary = 0.03, gain = 0.55, at = "spawn", stop = ["release"], reach = { half = 768, far = 4096 } }
+hit = { patch = "pierce_hit", pitch = 1.10, vary = 0.08, gain = 0.70, at = "hit" }
+# the magazine out, in (with its click), the bolt drawn and let go; heard to 400 units.
+reload = [
+  { patch = "shield_iron", pitch = 2.40, gain = 0.30, at = "spawn", after_ms = 300, reach = { half = 128, far = 400 } },
+  { patch = "shield_iron", pitch = 2.00, gain = 0.35, at = "spawn", after_ms = 1600, reach = { half = 128, far = 400 }, layer = { patch = "click", pitch = 1.00, gain = 0.40 } },
+  { patch = "click", pitch = 0.80, gain = 0.45, at = "spawn", after_ms = 2200, reach = { half = 128, far = 400 } },
+  { patch = "click", pitch = 1.10, gain = 0.45, at = "spawn", after_ms = 2270, reach = { half = 128, far = 400 } },
+]
+
+# ---- What stays on a body (1.15): a status's beats are its own set's, whoever put it on ----
+[[set]]
+key = "status/expose"
+# the armour back: a rising chime.
+ends = { patch = "boon_land", pitch = 1.60, gain = 0.40, at = "body" }
+
+[[set]]
+key = "status/weaken"
+# Weakened lands with Break Armor's bite: a sinking tone.
+mark = { patch = "boon_end", pitch = 0.62, gain = 0.45, at = "body" }
+
+[[set]]
+key = "status/knockdown"
+# the fall's thud when its hips reach the floor, 0.26 s after the bit; the getting up as it goes.
+mark = { patch = "land", pitch = 0.70, gain = 0.60, at = "body", after_ms = 260, layer = { patch = "blunt_hit", pitch = 0.55, gain = 0.40 } }
+ends = { patch = "dash", pitch = 1.60, gain = 0.30, at = "body" }
