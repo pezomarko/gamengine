@@ -334,7 +334,7 @@ strong = "{element} spells hit harder on {list}."
 takes = "You take more from {a}, less from {b}."
 # what it is to the hands of the build that holds it: the names on its bar, or nothing
 on_bar = "On your bar: {list}."
-off_bar = "Nothing on your bar uses it. It only changes which spells hurt you more, and which less."
+off_bar = "Nothing on your bar uses it: it only changes what hurts you."
 hover = "An element is what your spells are made of, and it changes what spells do to you. Point at one."
 
 # ---------- statuses (gm-core Status::name; hud_view.rs:1000-1006 prints the enum's name) ----------
@@ -2521,7 +2521,7 @@ rows_fps = ["Walk, look and aim", "Shoot, scope", "{item}, second move, knife", 
 no_scope = "Shoot"                              # a weapon with no scope: a bow, a crossbow, a staff
 # under fingers there is no cap to draw: a row is a sentence that says what a finger does
 touch_action = ["Drag on the left to walk, on the right to look.", "Tap on the right to attack.", "The bar at the bottom holds your skills. Tap one.", "Hold your guard on the bar while a blow comes."]
-touch_rpg = ["Tap the ground to walk there.", "Tap an enemy to pick it, again to strike it.", "The bar at the bottom holds your skills. Tap one.", "Drag to turn the camera. Pinch to zoom."]
+touch_rpg = ["Tap the ground to walk there.", "Hold a finger on an enemy for your second move.", "The bar at the bottom holds your skills. Tap one.", "Drag to turn the camera. Pinch to zoom."]
 touch_fps = ["Drag on the left to walk, on the right to look.", "Tap on the right to shoot.", "The bar at the bottom holds your weapons and skills. Tap one."]
 suggested = "Suggested for this body"
 in_hand = "In hand: {item}."
