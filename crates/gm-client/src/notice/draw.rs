@@ -162,6 +162,12 @@ impl Notices {
     }
 }
 
+/// What an offline walk is and the way back from it (CLIENT.md 2), where a lesson stands in
+/// the game. It stays: there is nothing else here to be told.
+pub(crate) fn walk<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
+    lesson(ui, at, &pieces(w(W::UiOfflineWalk), f.keys, f.platform));
+}
+
 /// How far the top of a line of `style` lies under the top of a row `h` high for its
 /// letters to stand in the row's middle.
 pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {

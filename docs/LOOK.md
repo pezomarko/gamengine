@@ -646,17 +646,19 @@ whose arms close round what they hold, and the screen picks among them by the pr
 | spear, musket | `arms_folded` | cradled, the point or the muzzle over the left shoulder |
 | swords of every size, one-handed axe, mace, hammer, dagger, staff, wand | `talk`, its still part (0.8 to 1.15 s, there and back in 5 s) | upright in the right hand beside the head; the shield or the book before the chest |
 | bow | the same, seen from its string's side (-36 to 0 degrees) | upright beside her |
-| crossbow, pistol, and whatever goes with a tower shield | `idle` | hanging from the hand, muzzle down |
+| crossbow, pistol; what the folded arms would hold when the left has a shield (the Soldier's musket); anything beside a tower shield | `idle` | hanging from the hand, muzzle down |
 
-It sways between 28 and -20 degrees once in 14 s (`SWAY`, `SWAY_S`) and never turns its back
-unless it is dragged; a drag takes over and stays, as before. The camera stands 168 u off at
-34.7 u up (`STAGE_DISTANCE`): 90 u of height in view for a musket's muzzle (78 u), the feet
-where they stood on the scene's ground, the body a tenth smaller. A test draws every body
-with what it arrives holding in every style through its whole sway and counts the face: no
-weapon hides 2% of it, none leaves the frame. *Rejected:* a pose or a grip of the screen's
-own (the set is shared, and its poses are made in one place); the weapon on the back (it
-is what the card beside the body speaks of). *Not cured:* the hands are still flat; it
-wants a closed hand in the bodies' models, or fingers in the rig.
+It sways between 28 and -20 degrees once in 14 s (`SWAY`, `SWAY_S`) and never turns its
+back unless it is dragged; a drag takes over and stays, as before. The camera stands 168 u
+off at 34.7 u up (`STAGE_DISTANCE`): 90 u of height in view for a musket's muzzle (78 u),
+the feet where they stood on the scene's ground, the body a tenth smaller. A test draws
+every body with what it arrives holding in every style through its whole sway and counts
+the face: no weapon hides 2% of it, none leaves the frame. Until a body's own model is
+here (a browser fetches it) nobody stands on the stage: what stands in for its frame is
+somebody else ("my huntress is a man with a bow"). *Rejected:* a pose or a grip of the
+screen's own (the set is shared, and its poses are made in one place); the weapon on the
+back (it is what the card beside the body speaks of). *Not cured:* the hands are still
+flat; it wants a closed hand in the bodies' models, or fingers in the rig.
 
 ## 6. Props in hands
 

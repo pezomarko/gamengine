@@ -45,6 +45,9 @@ const SWAY_S: f32 = 14.0;
 /// back: the widest body with its arms at its sides, whichever way it is turned.
 const DOLL_WIDTH: f32 = 52.0;
 
+/// The same before the game: a great axe's head stands 28 units off the body's middle.
+const STAGE_WIDTH: f32 = 60.0;
+
 /// The paperdoll of a frame (LOOK.md 5): the panel's rectangle, its camera, its bodies.
 pub(super) struct Doll {
     pub(super) rect: ui::Rect,
@@ -110,12 +113,12 @@ impl DollSpin {
 /// equipment window's.
 pub(super) fn doll_view(aspect: f32, stage: bool) -> Mat4 {
     let high = 2.0 * (fov_y_deg() / DOLL_ZOOM * 0.5).to_radians().tan();
-    let (distance, eye) = if stage {
-        (STAGE_DISTANCE, STAGE_EYE)
+    let (distance, eye, width) = if stage {
+        (STAGE_DISTANCE, STAGE_EYE, STAGE_WIDTH)
     } else {
-        (DOLL_DISTANCE, DOLL_EYE)
+        (DOLL_DISTANCE, DOLL_EYE, DOLL_WIDTH)
     };
-    let back = distance.max(DOLL_WIDTH / (high * aspect.max(0.1)));
+    let back = distance.max(width / (high * aspect.max(0.1)));
     view_proj_zoomed(Vec3::new(back, 0.0, eye), 180.0, 0.0, aspect, DOLL_ZOOM)
 }
 
@@ -193,6 +196,10 @@ impl App {
             self.screens.front.as_ref().and_then(|f| f.pack()),
             build.body,
         );
+        // Nobody for the moment in which only another's model is here (a browser fetches them).
+        if model.is_none() && self.content.look_to_come(key, frame) {
+            return Vec::new();
+        }
         let (overlay, hide, patches) =
             template_overlay(&mut self.content, Some(a), worn, key, frame);
         let body = Body {

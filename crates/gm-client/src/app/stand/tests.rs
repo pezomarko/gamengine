@@ -56,8 +56,8 @@ const FRAME: Frame = Frame {
     x1: 1.0,
     z0: -1.0,
     z1: 1.0,
-    width: 320,
-    height: 320,
+    width: 240,
+    height: 240,
 };
 
 impl Bundle {
@@ -121,9 +121,10 @@ impl Bundle {
     }
 }
 
-/// Where the doll's camera sees the points: across and up in half frames, and how near.
-fn seen(points: &[Vec3], yaw: f32) -> Vec<Vec3> {
-    let vp = doll_view(1.0, true) * Mat4::from_rotation_z(yaw.to_radians());
+/// Where the doll's camera sees the points in a rectangle of this shape: across and up in
+/// half frames, and how near.
+fn seen(points: &[Vec3], yaw: f32, aspect: f32) -> Vec<Vec3> {
+    let vp = doll_view(aspect, true) * Mat4::from_rotation_z(yaw.to_radians());
     let point = |p: &Vec3| {
         let clip = vp * p.extend(1.0);
         Vec3::new(-clip.w, clip.x / clip.w, clip.y / clip.w)
@@ -147,28 +148,29 @@ fn draw(points: &[Vec3], soup: &ModelSoup, indices: &[u32], two_sided: bool) -> 
 impl Figure {
     /// The share of the face that what is held hides, of what the body itself leaves to see.
     fn face_hidden(&self, yaw: f32) -> f32 {
-        let body = seen(&self.body.points, yaw);
+        let body = seen(&self.body.points, yaw, 1.0);
         let soup = &self.body.soup;
         let all = draw(&body, soup, &soup.indices, soup.two_sided);
         let face = draw(&body, soup, &self.face, soup.two_sided);
         let held: Vec<Raster> = self
             .held
             .iter()
-            .map(|h| draw(&seen(&h.points, yaw), &h.soup, &h.soup.indices, true))
+            .map(|h| draw(&seen(&h.points, yaw, 1.0), &h.soup, &h.soup.indices, true))
             .collect();
         let shows = |i: &usize| face.depth[*i] > f32::MIN && face.depth[*i] >= all.depth[*i];
         let of: Vec<usize> = (0..face.depth.len()).filter(shows).collect();
-        assert!(of.len() > 200, "a face is seen at {yaw}: {}", of.len());
+        assert!(of.len() > 100, "a face is seen at {yaw}: {}", of.len());
         let hidden = |i: &&usize| held.iter().any(|h| h.depth[**i] > face.depth[**i]);
         of.iter().filter(hidden).count() as f32 / of.len() as f32
     }
 
     /// The farthest any point of the body or of what it holds stands from the middle of
-    /// the frame, in half frames: over 1 is cut off.
+    /// the frame, in half frames: over 1 is cut off. In a wide rectangle and in a narrow one.
     fn reach(&self, yaw: f32) -> f32 {
         let drawn = std::iter::once(&self.body).chain(&self.held);
         drawn
-            .flat_map(|d| seen(&d.points, yaw))
+            .flat_map(|d| [0.5, 1.0].map(|aspect| seen(&d.points, yaw, aspect)))
+            .flatten()
             .map(|p| p.y.abs().max(p.z.abs()))
             .fold(0.0, f32::max)
     }

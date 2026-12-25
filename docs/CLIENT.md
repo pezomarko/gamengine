@@ -51,7 +51,7 @@ browser, from the page's `config.json` (WEB.md 5).
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
 | `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS`, `--land-cell PIXELS` and `--land-trees MODEL,CROWN[,HEIGHTS]` are for measuring; a land's pieces, water and trees are drawn (WORLD.md 8), `--no-scenery` leaves the trees out with the props; headless, the body falls from its start until it stands |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
-| no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
+| no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit**. No other first page offers the walk (2026-12-25: a page that had a hub did, and a visitor stood in a dark room without a word). The walk says what it is for as long as it lasts, where a lesson stands in the game (`ui.offline.walk`, `notice::walk`), and its menu has **Back to the title** (`menu.title`); a run of a command line's or a script's has neither |
 
 The window opens at once in every case, and what is behind the screens while no zone is
 played is the **backdrop** (`app/backdrop.rs`, 2026-12-24). A person's screens (the login, or
@@ -1553,7 +1553,7 @@ empty there, compiled and checked all the same.
    **By real input** (`xdotool`): the email is filled in from the settings, the password
    is pasted from the clipboard with Ctrl+V, Enter logs in, a click plays, Escape opens the
    menu, a click on Quit ends the program. Then a client with no hub named anywhere: the
-   screen that says so, the offline walk, the menu, Quit.
+   screen that says so, the offline walk with its sentence, the menu, back to the title, Quit.
 3. **`--browser`**: both builds in headless Chromium: the page's form filled by the
    browser's own input events (a click into the field, text, Tab, text, Enter), then the
    canvas screens by UI script: a character, the town, chat both ways with a bot, the
