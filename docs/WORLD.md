@@ -1289,9 +1289,8 @@ that every zone's inputs share.
      left. The WebGL2 build has room for the land's 118,981 bytes today and for nothing
      after it (8): its two caps move before land is drawn in a browser.
 - 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
-  coder's). The land was read cold on `main` and attacked; the review is
-  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
-  crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
+  coder's). The land was read cold on `main` and attacked; the review is its working
+  document RW1 `REVIEW.md` (kept outside the repository), its tests are the crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
   the first review"; 15, the pin). Here, what belongs to no other section:
   1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
      exactly one of them whichever way their outlines turn: the zone east of the line, or
@@ -1473,8 +1472,8 @@ in the suite, the whole count as ignored tests) and found one fault in the two r
 
 **As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
 `gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
-study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
-its reference implementation), as a land's directory (14). The same inputs give the same
+study W5 (the designer's specification `W5-test-pair-spec.md`, kept outside the repository,
+and its reference implementation), as a land's directory (14). The same inputs give the same
 bytes on every run. The land itself is not committed (the architect's decision of
 2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
 pin are.
@@ -1487,7 +1486,7 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | `params.toml` | `drafts/world/test-pair/` | every constant, seed and rule of W5 | `e2efa5ad…3024486` |
 | `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…4dd6f38` |
 | `check-heights.csv` | `drafts/world/test-pair/` | 1,374 heights of the reference, for the test | `c48693b6…74d6` |
-| `world-plan.json` | `drafts/world/plan/` | the plan (12) | `0bf5f09b…9600` |
+| `world-plan.json` | `drafts/world/plan/` | the plan (12); its source's `file` a bare file name since 2026-12-25 (no path of the machine it was made on; the generator reads no such field, so no land's pin moves) | `6da760cc…21a3bf1b` |
 | `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…fa378f79` |
 | `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
 | `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
@@ -1520,8 +1519,8 @@ a byte a cell, but for the river's bed: under the water by its reach's level, as
 specification's table says, where the reference paints bed below its designed surface less
 1.5 m.
 
-Measured against the reference (`cargo test -p gm-tools land`, logs in
-`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+Measured against the reference (`cargo test -p gm-tools land`, the package's logs 05 to
+09): the natural ground and the relief are
 the reference's to the bit at every node probed. Of the 1,374 heights of
 `check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
 each listed in the test with its reason: the reference read the plan's lines at their
