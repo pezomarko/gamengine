@@ -770,7 +770,6 @@ fn the_magazine_keeps_clear_of_a_fingers_buttons() {
         facts.statuses.clear();
         facts.gun = Some(GunFacts {
             cone: 1.0,
-            fov: 60.0,
             magazine: 1,
             reserve: 28,
             low: false,
