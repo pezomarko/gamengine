@@ -839,10 +839,11 @@ saved position (the hub's, where it is a place to stand), else at a `first` spaw
 spawn of the places named by `--arrive-at PLACE,...` in turn (a place is a zone of the land,
 whose outline holds the spawn, or a `gm_area`, whose box does), else at the first spawn: never
 at a random spawn of the country, as a map's arrival is. The arrival is put at the first free
-spot within 160 units of the spawn, as a journey's first arrival is. Not yet: the hub's record
-of a place on land, where a body gets up after dying (a random spawn of the land, as on a map),
-creatures and their minds (`--squads` is refused on land: WORLD.md 7). A bot cannot ask for its
-place: `Hello` has no field for one (section 13). (The first two came with package WS2, below.)
+spot within 160 units of the spawn, as a journey's first arrival is (spread over the place since
+package WS2: below). Not yet: the hub's record of a place on land, where a body gets up after
+dying (a random spawn of the land, as on a map), creatures and their minds (`--squads` is
+refused on land: WORLD.md 7). A bot cannot ask for its place: `Hello` has no field for one
+(section 13). (The first two and the spreading came with package WS2, below.)
 
 **Where a body gets up on land (2026-12-25, package WS2; study W6 5.1 and its E3).** On a map
 nothing changes: a body gets up 3 s after it fell (`RESPAWN_MS`; in an encounter when its party
@@ -856,20 +857,20 @@ same wait at **the rest place nearest to where it fell**, by the distance on the
   `first` is a newcomer's alone: neither is a rest place. **A land none of whose spawns names a
   rest place** (the test pair: 32 spawns, no `rest` key, no campfire, no shrine) has each of its
   other spawns as a rest place of its own.
-- **Never inside a fight's reach if another is as near.** A rest place is in a fight's reach when
-  a living body that dealt or took damage within the fight lock (the ten seconds of
-  `gear_after_fight`) stands within 1,536 units (48 m) of its middle: a little beyond the longest
-  reach of the content's abilities (1,500, the farthest bolt) and a companion's sight (1,400).
-  When the nearest is in one, the nearest of the rest places no more than 1,536 units farther
-  that none reaches is taken instead; when every one of those is in one too, the nearest. "As
-  near" is a distance and not a share: a share would forbid the step aside where it matters
-  most, a body killed beside a rest place by somebody standing on it; the distance bounds the
-  longer walk back at five seconds.
+- **Never inside a fight's reach if another is as near.** A rest place is in a fight's reach
+  when a living body that dealt or took damage within the fight lock (the ten seconds of
+  `gear_after_fight`) stands within 1,536 units (48 m) of its middle: a little beyond the
+  longest reach of the content's abilities (1,500, the farthest bolt) and a companion's sight
+  (1,400). When the nearest is in one, the nearest of the rest places no more than 1,536 units
+  farther that none reaches is taken instead; when every one of those is in one too, the
+  nearest. "As near" is a distance and not a share: a share would forbid the step aside where it
+  matters most, a body killed beside a rest place by somebody standing on it; the distance
+  bounds the longer walk back at five seconds.
 - **Where in it**: the first of its spawns where a body can stand (open space, ground within 96
-  units under it, nobody there: what gm-core's `spot_near` asks); when every one is taken, the
-  first free spot within 160 units of the first.
-- **The rest of the respawn is gm-core's**: the pools, a pending build, the cooldowns, what is in
-  the guns and on the bar. The zone stands the body at its rest place in the tick it gets up,
+  units under it, nobody there: what gm-core's `spot_near` asks); when every one is taken, a
+  free spot round them, as an arrival's (below, "Arrivals spread").
+- **The rest of the respawn is gm-core's**: the pools, a pending build, the cooldowns, what is
+  in the guns and on the bar. The zone stands the body at its rest place in the tick it gets up,
   before any snapshot shows it and before any rewind can find it (gm-core's history holds the
   living only and is written before the respawns). Creatures and companions get up where their
   minds put them, as before.
@@ -882,12 +883,27 @@ that place, by the rule above. A newcomer's first arrival is at the land's `firs
 pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
 changes: a saved position is resumed when it is open space, whoever stands there.
 
+**Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
+of its own is put at the first free spot near each spawn of its place in turn (gm-core's
+`spot_near`'s 33 spots, the point and rings to 160 units), from the spawn after the last
+arrival's there, then on rings farther out round each, every 48 units to 640: a free spot is
+open space, reached from the spawn in a straight line, with ground within 96 units under it and
+nobody in it. With no place named it is the spawns within 1,024 units of the land's first spawn
+(on the pair, the West Pass's three), from the first of them every time: the stack's newcomers
+stand round the first spawn, 48 units apart. Only when all of that is taken is it put on the
+spawn itself, inside whoever stands there, as before. A newcomer's `first` spawns and a rest
+place (above) are spread the same way. Until then an arrival looked round one spawn only, and
+once its 33 spots were taken it was put on the spawn's own point: of 600 arriving at once in the
+Great Square, 136 stood inside an earlier one (the review's test; at the review's commit 150 had
+not come 64 units from it ten seconds later, held by the body they stood in, which gm-core lets
+go since main's 70fc45bd).
+
 Rejected: the rest place last sat at (W6 5.1: state to keep, and a "set your home" chore); the
-nearest by path (a cost for nothing on open land); a share of the distance for "as near" (above);
-holding a land's dead in gm-core and raising them with `Zone::revive` (it makes a new body, whose
-guns would come back loaded and whose bar would come back empty: MODES.md 11.2 says a respawn
-refills nothing); a place on land saved by the zone and not by the hub, and an arrival point the
-client chooses (the architect's, 2026-12-25).
+nearest by path (a cost for nothing on open land); a share of the distance for "as near"
+(above); holding a land's dead in gm-core and raising them with `Zone::revive` (it makes a new
+body, whose guns would come back loaded and whose bar would come back empty: MODES.md 11.2 says
+a respawn refills nothing); a place on land saved by the zone and not by the hub, and an arrival
+point the client chooses (the architect's, 2026-12-25).
 
 Rejected: one geometry trait object for the zone's world (`Box<dyn ...>`): the PVS and the
 leaves are a map's alone, and an enum says which one the zone has where it matters; a random

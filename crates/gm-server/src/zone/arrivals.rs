@@ -204,7 +204,16 @@ impl Run {
             .filter(|h| resume.is_none() && rest.is_none() && h.gear.journey.passed.is_empty())
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
-                let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
+                let n = self.report.joins as usize % spawns.len().max(1);
+                let s = spawns.get(n)?;
+                // On land spread over the first spawns and the ground round them (review
+                // RW2, F3); on a map round the one spawn, as before.
+                if on_land
+                    && let Some(spot) =
+                        crate::world::free_spot(&self.zone, self.world.collision(), spawns, n)
+                {
+                    return Some(spot);
+                }
                 let at = self
                     .zone
                     .spot_near(self.world.collision(), s.origin, Hull::Player);
@@ -214,11 +223,8 @@ impl Run {
         // (WORLD.md 5); on a map nothing, and a free spawn of the team below.
         let land = || {
             let n = self.report.joins as usize;
-            let s = self.world.land_arrival(&self.cfg.arrive_at, n)?;
-            let at = self
-                .zone
-                .spot_near(self.world.collision(), s.origin, Hull::Player);
-            Some((at, s.yaw))
+            self.world
+                .land_arrival_spot(&self.zone, &self.cfg.arrive_at, n)
         };
         // (Keys for the log: where it left, the rest place nearest to that, a first spawn, a
         // spawn of the land's.)

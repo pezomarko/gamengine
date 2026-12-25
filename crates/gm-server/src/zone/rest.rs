@@ -72,8 +72,8 @@ pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> boo
 }
 
 /// Where in a rest place a body stands, and which way it faces: the first of its spawns it
-/// can stand on, facing as that spawn faces; when every one is taken, the first free spot
-/// within 160 units of the first (gm-core's `spot_near`), facing as the first faces.
+/// can stand on, facing as that spawn faces; when every one is taken, a free spot round them
+/// ([`crate::world::free_spot`]), facing as the spawn it is found at faces.
 pub fn spot_in(zone: &Zone, world: &dyn CollisionWorld, place: &RestPlace) -> (Vec3, f32) {
     if let Some(s) = place
         .spawns
@@ -82,8 +82,9 @@ pub fn spot_in(zone: &Zone, world: &dyn CollisionWorld, place: &RestPlace) -> (V
     {
         return (s.origin, s.yaw);
     }
+    // All taken: the ground round them (review RW2, F3), and only then the first spawn.
     let first = place.spawns[0];
-    (zone.spot_near(world, first.origin, Hull::Player), first.yaw)
+    crate::world::free_spot(zone, world, &place.spawns, 0).unwrap_or((first.origin, first.yaw))
 }
 
 impl Run {

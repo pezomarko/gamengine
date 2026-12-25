@@ -10,8 +10,9 @@ use std::time::Instant;
 
 use glam::{Vec2, Vec3};
 use gm_bsp::{Area, Bsp, CreaturePost, Entity, ForgePost, Goal, Rack, StallGrid};
-use gm_core::sim::Spawn;
-use gm_core::trace::CollisionWorld;
+use gm_core::collide::Aabb;
+use gm_core::sim::{Spawn, Zone};
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::{LandDir, LandWorld};
 use gm_net::transport::fnv1a64;
 
@@ -122,6 +123,117 @@ fn spawn_of(e: &Entity) -> Option<Spawn> {
         yaw: e.f32("angle").unwrap_or(0.0),
         team: e.f32("team").unwrap_or(0.0) as u8,
     })
+}
+
+/// How far under a spot the ground may be for a body to stand there (gm-core's `spot_near`
+/// asks the same).
+pub const GROUND_BELOW: f32 = 96.0;
+
+/// The rings a free spot is looked for on, round a spawn: gm-core's `spot_near`'s first (the
+/// point, then 48 to 160 units out, eight a ring), round every spawn in turn; then farther,
+/// every 48 units to 640, sixteen a ring, round every spawn in turn.
+const NEAR_RINGS: [f32; 5] = [0.0, 48.0, 80.0, 112.0, 160.0];
+const FAR_RINGS: usize = 10;
+
+/// A spot among `spawns`, from the `start`th on, where a body can stand, and the way it faces
+/// there (as the spawn it was found at faces): the first free spot near each spawn in turn,
+/// then farther out round each (docs/WORLD.md 5; review RW2, F3: an arrival looked round one
+/// spawn only and, its 33 spots taken, was put inside whoever stood there). Free: open space,
+/// reached from the spawn in a straight line, ground within 96 units under it, no living body
+/// in it. `None` when every spot to 640 units round every spawn is taken.
+pub fn free_spot(
+    zone: &Zone,
+    world: &dyn CollisionWorld,
+    spawns: &[Spawn],
+    start: usize,
+) -> Option<(Vec3, f32)> {
+    let n = spawns.len();
+    if n == 0 {
+        return None;
+    }
+    let hull = Hull::Player;
+    // The bodies that can be in the way: those near the spawns (a land holds hundreds).
+    let reach = NEAR_RINGS[4] + 48.0 * FAR_RINGS as f32 + 64.0;
+    let near: Vec<Aabb> = zone
+        .players()
+        .filter(|p| p.alive)
+        .filter(|p| {
+            let at = p.mover.mv.origin.truncate();
+            spawns
+                .iter()
+                .any(|s| s.origin.truncate().distance(at) <= reach)
+        })
+        .map(|p| p.aabb())
+        .collect();
+    let free = |from: Vec3, p: Vec3| -> Option<Vec3> {
+        if world.point_contents(hull, p) != Contents::Empty
+            || world.trace(Hull::Point, from, p).fraction < 1.0
+        {
+            return None;
+        }
+        let down = world.trace(hull, p, p - Vec3::Z * GROUND_BELOW);
+        if down.start_solid || down.fraction >= 1.0 {
+            return None;
+        }
+        let bb = Aabb::around(down.end, hull);
+        (!near.iter().any(|b| b.overlaps(&bb))).then_some(down.end)
+    };
+    let ring = |r: f32, k: usize| {
+        let k = if r == 0.0 { 1 } else { k };
+        (0..k).map(move |i| {
+            let a = i as f32 * std::f32::consts::TAU / k as f32;
+            Vec3::new(a.cos(), a.sin(), 0.0) * r
+        })
+    };
+    let turn = || (0..n).map(|i| spawns[(start + i) % n]);
+    for s in turn() {
+        for r in NEAR_RINGS {
+            if let Some(at) = ring(r, 8).find_map(|off| free(s.origin, s.origin + off)) {
+                return Some((at, s.yaw));
+            }
+        }
+    }
+    for k in 1..=FAR_RINGS {
+        let r = NEAR_RINGS[4] + 48.0 * k as f32;
+        for s in turn() {
+            if let Some(at) = ring(r, 16).find_map(|off| free(s.origin, s.origin + off)) {
+                return Some((at, s.yaw));
+            }
+        }
+    }
+    None
+}
+
+impl ZoneWorld {
+    /// Where the `n`th arrival on a land is put when nothing else says (WORLD.md 5): a free
+    /// spot of the places named, in turn (arrival `n` at the place `n` modulo their number,
+    /// from its spawn after the last one's), else of the spawns round the first spawn (within
+    /// 1,024 units of it: on the pair, the West Pass's three); see [`free_spot`]. When the
+    /// place is full, its spawn (as before: the body stands inside another). `None` on a map.
+    pub fn land_arrival_spot(
+        &self,
+        zone: &Zone,
+        places: &[String],
+        n: usize,
+    ) -> Option<(Vec3, f32)> {
+        self.land()?;
+        let (spawns, start) = if places.is_empty() {
+            let first = self.spawns.first()?;
+            let round: Vec<Spawn> = self
+                .spawns
+                .iter()
+                .filter(|s| s.origin.truncate().distance(first.origin.truncate()) <= 1024.0)
+                .copied()
+                .collect();
+            (round, 0)
+        } else {
+            let spawns = self.spawns_of(&places[n % places.len()]);
+            let start = (n / places.len()) % spawns.len().max(1);
+            (spawns, start)
+        };
+        let s = *spawns.get(start)?;
+        Some(free_spot(zone, self.collision(), &spawns, start).unwrap_or((s.origin, s.yaw)))
+    }
 }
 
 impl ZoneWorld {
