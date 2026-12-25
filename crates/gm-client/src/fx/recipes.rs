@@ -187,6 +187,9 @@ pub struct Book {
     /// The pack's parry (its first ability whose first step is one): what a body's guard
     /// is drawn by, since the stance names no ability.
     parry: Option<u16>,
+    /// The area a cast of a recipe by its key makes (the offline crowd's, which acts
+    /// recipes of no row): what its telegraph is drawn from.
+    bench: Option<(f32, f32, f32)>,
 }
 
 const WHITE: Tones = [[1.0; 3]; 3];
@@ -347,7 +350,16 @@ impl Book {
 
     /// The area the ability's cast makes: a cone's length and whole angle, a disc's radius.
     pub fn area(&self, of: Of) -> Option<(f32, f32, f32)> {
-        self.known(of).and_then(|k| k.area)
+        match of {
+            Of::Recipe(_) => self.bench,
+            _ => self.known(of).and_then(|k| k.area),
+        }
+    }
+
+    /// The area a cast of a recipe by its key makes: the offline crowd's own.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn bench_area(&mut self, area: (f32, f32, f32)) {
+        self.bench = Some(area);
     }
 
     /// Whether the ability catches bodies in an area: its first step is one, or its bolt

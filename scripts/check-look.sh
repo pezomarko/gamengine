@@ -209,14 +209,24 @@ fi
 # The same crowd in a fight against it with none of the fight's effects (LOOK.md 13.6): each
 # body's round of a blow, a cast and its bolt, an area and a blow landing on it, by the frame's
 # number (`--crowd-fx`), the bodies the same in both halves; at the size a frame is looked at.
+# The fight acts the recipes of the heaviest kit that ships (LOOK.md 13.15, the architect,
+# 2026-12-25), so that the line prices what ships: the Sorceress's, the heaviest of each kind
+# (the staff's blow and its hit, the Fireball's flight, the Seal's cast with its telegraph and
+# its strike). FX_FIGHT=all is the verbs' recipes, the look of before the kits.
 FX_SIZE="${FX_SIZE:-1920x1080}"; fx_costs=()
+FX_FIGHT="${FX_FIGHT:-all,slash=staff,hit=staff,bolt=fireball,cast=seal_of_silence,area=seal_of_silence}"
 # On a GPU a frame of the town is 2 or 3 ms: 1,200 of them give the difference the steadiness 240
 # give it on the software GPU, whose frames are ten times as long (the last --bench is the one read).
 fx_more=(); (( GATE_FPS )) && fx_more=(--bench 1200)
 calm=""; fight=""
 for _ in $(seq 1 "$PAIRS"); do
   run calm calm --crowd-fx none --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"} || break
-  run fight fight --crowd-fx all --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"} || break
+  run fight fight --crowd-fx "$FX_FIGHT" --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"} || break
+  # (A recipe the bundle has not is drawn by its verb's: the line would price another fight.)
+  if /usr/bin/grep -aq 'is no recipe of the bundle' "$tmp/bench-fight.log"; then
+    fail "the fight's recipes ($FX_FIGHT): $(/usr/bin/grep -a 'is no recipe of the bundle' "$tmp/bench-fight.log" | head -1)"
+    break
+  fi
   fx_costs+=("$(awk -v a="$(field "$calm" frame_ms_avg)" -v b="$(field "$fight" frame_ms_avg)" 'BEGIN { printf "%.3f", b - a }')")
 done
 if (( ${#fx_costs[@]} != PAIRS )); then
@@ -225,7 +235,7 @@ else
   fx_cost="$(printf '%s\n' "${fx_costs[@]}" | LC_ALL=C sort -g | sed -n "$(( (${#fx_costs[@]} + 1) / 2 ))p")"
   drawn() { /usr/bin/grep -a '^bench: fx_' "$tmp/bench-$1.log" | tail -1 || true; }
   fx="$(drawn fight)"
-  echo "look: crowd=$COUNT size=$FX_SIZE calm_frame_ms=$(field "$calm" frame_ms_avg) fight_frame_ms=$(field "$fight" frame_ms_avg) fx_cost_ms=$fx_cost (the middle of: ${fx_costs[*]}) fx_tris_avg=$(field "$fx" fx_tris_avg) fx_tris_max=$(field "$fx" fx_tris_max) fx_bytes_avg=$(field "$fx" fx_bytes_avg) fx_bytes_max=$(field "$fx" fx_bytes_max)"
+  echo "look: crowd=$COUNT size=$FX_SIZE fight=$FX_FIGHT calm_frame_ms=$(field "$calm" frame_ms_avg) fight_frame_ms=$(field "$fight" frame_ms_avg) fx_cost_ms=$fx_cost (the middle of: ${fx_costs[*]}) fx_tris_avg=$(field "$fx" fx_tris_avg) fx_tris_max=$(field "$fx" fx_tris_max) fx_bytes_avg=$(field "$fx" fx_bytes_avg) fx_bytes_max=$(field "$fx" fx_bytes_max)"
   # The fight was drawn, and none of it in the calm half: a pair that measures nothing fails.
   equal "$(field "$(drawn calm)" fx_tris_max)" 0 "the calm crowd's effects, triangles at most"
   atleast "$(field "$fx" fx_tris_avg)" 1000 "the fight's effects, triangles a frame"

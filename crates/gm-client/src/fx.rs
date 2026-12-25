@@ -2106,7 +2106,8 @@ pub mod crowd {
     /// One kind of what a body in a fight draws, as the offline crowd draws it: what every
     /// body has (the rings at its feet, its shadow), a wind-up's wedge, a blow's slash, a bolt
     /// in flight, an area and its burst, a hit's spark and light (its number is the HUD's,
-    /// which no bench draws).
+    /// which no bench draws), and a cast with the telegraph of the area it will make (drawn
+    /// by a recipe the flag names: the verbs' recipes draw no cast).
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Kind {
         Rings,
@@ -2116,10 +2117,11 @@ pub mod crowd {
         Bolt,
         Area,
         Hit,
+        Cast,
     }
 
     impl Kind {
-        pub const EVERY: [Kind; 7] = [
+        pub const EVERY: [Kind; 8] = [
             Kind::Rings,
             Kind::Shadow,
             Kind::Wedge,
@@ -2127,6 +2129,7 @@ pub mod crowd {
             Kind::Bolt,
             Kind::Area,
             Kind::Hit,
+            Kind::Cast,
         ];
 
         pub fn name(self) -> &'static str {
@@ -2138,6 +2141,7 @@ pub mod crowd {
                 Kind::Bolt => "bolt",
                 Kind::Area => "area",
                 Kind::Hit => "hit",
+                Kind::Cast => "cast",
             }
         }
     }
@@ -2148,7 +2152,7 @@ pub mod crowd {
     /// without one it is under way from before the first frame.
     ///
     /// A kind may name the recipe it is drawn by (`slash=KEY`, `bolt=KEY`, `area=KEY`,
-    /// `hit=KEY`: a key of the bundle's `fx.toml`; `wedge` and `slash` are one blow's, and
+    /// `hit=KEY`, `cast=KEY`: a key of the bundle's `fx.toml`; `wedge` and `slash` are one blow's, and
     /// share theirs): the crowd then acts that recipe's beats in place of its verb's, so
     /// that a kit's recipes are priced by the same bench (LOOK.md 13.14).
     #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -2291,6 +2295,12 @@ pub mod crowd {
     pub const CAST: f32 = 0.2;
     const BOLT_SPEED: f32 = 1200.0;
     const AREA_RADIUS: f32 = 128.0;
+    /// The crowd's cast: its 0.2 s, how far before the member its area will land, and the
+    /// area it will make, as a telegraph draws one (the largest of the first kit: a cone of
+    /// 220 units and 60 degrees, a disc of 128).
+    const CAST_SECS: f32 = 0.2;
+    const CAST_AHEAD: f32 = 160.0;
+    const CAST_AREA: (f32, f32, f32) = (220.0, 60.0, 128.0);
 
     /// A member of the offline crowd as its fight needs it: its key (its index in the crowd),
     /// where its feet are, which way it faces, and its elements.
@@ -2313,9 +2323,9 @@ pub mod crowd {
         /// The recipes its beats are drawn by (LOOK.md 13.14): the bundle's, so that what
         /// the bench prices is what the interpreter draws.
         book: Book,
-        /// Whose the crowd's blow, bolt, area and hit are: the recipes the flag names, else
-        /// nobody's known (their verbs' recipes).
-        acts: [Of; 4],
+        /// Whose the crowd's blow, bolt, area, hit and cast are: the recipes the flag names,
+        /// else nobody's known (their verbs' recipes).
+        acts: [Of; 5],
         effects: Effects,
         mesh: FxMesh,
         /// The frame `mesh` is of.
@@ -2323,7 +2333,9 @@ pub mod crowd {
     }
 
     impl CrowdFight {
-        pub fn new(kinds: Kinds, book: Book) -> CrowdFight {
+        pub fn new(kinds: Kinds, mut book: Book) -> CrowdFight {
+            // (A recipe by its key is of no row: the crowd's cast has an area of its own.)
+            book.bench_area(CAST_AREA);
             let of = |kind: Kind| match kinds.recipe(kind) {
                 None => Of::Unknown,
                 Some(key) => {
@@ -2341,7 +2353,13 @@ pub mod crowd {
                 named => named,
             };
             CrowdFight {
-                acts: [blow, of(Kind::Bolt), of(Kind::Area), of(Kind::Hit)],
+                acts: [
+                    blow,
+                    of(Kind::Bolt),
+                    of(Kind::Area),
+                    of(Kind::Hit),
+                    of(Kind::Cast),
+                ],
                 kinds,
                 effects: Effects::with(book.clone()),
                 book,
@@ -2405,7 +2423,7 @@ pub mod crowd {
             // is the bench's frame 0, under way for the kinds that begin at none.)
             let (kinds, bench) = (&self.kinds, n.saturating_sub(ROUND));
             let has = |k: Kind| kinds.at(k, bench);
-            let [blow, bolt, area, hit] = self.acts;
+            let [blow, bolt, area, hit, cast] = self.acts;
             let (fx, mesh) = (&mut self.effects, &mut self.mesh);
             fx.begin(1.0 / FIGHT_HZ);
             for (i, m) in members.iter().enumerate() {
@@ -2429,13 +2447,15 @@ pub mod crowd {
                     }
                     aspect_ring(mesh, m.feet, m.yaw, m.aspects);
                 }
-                if has(Kind::Wedge) || has(Kind::Slash) {
+                if has(Kind::Wedge) || has(Kind::Slash) || has(Kind::Cast) {
                     // What the body is told it does: the wind-up only where its wedge is
-                    // drawn, the swing only where its slash is.
+                    // drawn, the swing only where its slash is, the cast where its cast is.
+                    let casting = has(Kind::Cast) && CASTING.contains(&q);
                     let anim = match q {
                         q if WINDING.contains(&q) && has(Kind::Wedge) => anim::WINDUP,
                         q if STRIKING.contains(&q) && has(Kind::Slash) => anim::SWING,
                         q if RECOVERING.contains(&q) && has(Kind::Slash) => anim::RECOVER,
+                        _ if casting => anim::CAST,
                         _ => anim::IDLE,
                     };
                     let side = if friend { Side::Friend } else { Side::Foe };
@@ -2449,7 +2469,13 @@ pub mod crowd {
                         side,
                         health: None,
                     };
-                    fx.acting(m.key, blow, 0.0);
+                    if casting {
+                        // Its area will land before it: the telegraph lies there.
+                        fx.acting(m.key, cast, CAST_SECS);
+                        fx.aimed(m.key, Some(m.feet + forward * CAST_AHEAD));
+                    } else {
+                        fx.acting(m.key, blow, 0.0);
+                    }
                     fx.fighter(&body, mesh);
                 }
                 if has(Kind::Bolt) && FLYING.contains(&q) {
@@ -2562,7 +2588,8 @@ pub mod crowd {
         }
 
         /// Each kind draws alone, so that it is priced by difference, and all of them
-        /// together draw what each drew, frame by frame; none draws nothing, and the
+        /// together draw what each drew, frame by frame; none draws nothing but the cast
+        /// (its verb's recipe draws none: a kit's does, when the flag names it), and the
         /// shadows are the frame's (`blobs`). The rings: every member's element (two
         /// discs, 192 triangles), the one fought's two lines (192), the squad's dashes (72
         /// each). No bolt flies at the camera the crowd faces.
@@ -2587,10 +2614,8 @@ pub mod crowd {
             let mut sum = vec![0; 240];
             for kind in Kind::EVERY {
                 let alone = tris(one(kind));
-                assert!(
-                    kind == Kind::Shadow || alone.iter().any(|t| *t > 0),
-                    "{kind:?}"
-                );
+                let nothing = matches!(kind, Kind::Shadow | Kind::Cast);
+                assert!(nothing != alone.iter().any(|t| *t > 0), "{kind:?}");
                 for (s, t) in sum.iter_mut().zip(alone) {
                     *s += t;
                 }
@@ -2639,6 +2664,46 @@ pub mod crowd {
                     .map(|n| drawn(&mut f, n, &members).len() / 3)
                     .collect::<Vec<_>>()
             });
+        }
+
+        /// LOOK.md 13.15: the crowd acts a kit's cast when the flag names its recipe, so
+        /// that the gate's fight prices a telegraph: the area it will make (the crowd's own,
+        /// a disc of 128 units and a cone of 220) where it will land, before the member.
+        /// Without a name the cast is its verb's, which draws nothing, as before.
+        #[test]
+        fn the_fight_acts_a_cast_and_its_telegraph() {
+            let members = crowd(1);
+            let ahead = members[0].feet - Vec3::X * CAST_AHEAD;
+            let far = |v: &[FxVertex], from: Vec3| {
+                let d = v
+                    .iter()
+                    .map(|v| (Vec3::from(v.pos) - from).truncate().length());
+                d.fold(0.0, f32::max)
+            };
+            let mut seal = fight_of(Kinds::parse("cast=seal_of_silence").unwrap());
+            let mut cone = fight_of(Kinds::parse("cast=flame_burst").unwrap());
+            let mut plain = fight_of(Kinds::parse("cast").unwrap());
+            for n in 0..ROUND {
+                let casting = CASTING.contains(&n);
+                let disc = drawn(&mut seal, n, &members);
+                assert_eq!(!disc.is_empty(), casting, "frame {n}");
+                if casting {
+                    assert!((far(&disc, ahead) - CAST_AREA.2).abs() < 0.01, "at the aim");
+                }
+                let wedge = drawn(&mut cone, n, &members);
+                if casting {
+                    assert!((far(&wedge, members[0].feet) - CAST_AREA.0).abs() < 0.01);
+                } else if !(CASTING.start..=CASTING.end + 30).contains(&n) {
+                    assert!(wedge.is_empty(), "frame {n}: its blast is over");
+                }
+                assert!(
+                    drawn(&mut plain, n, &members).is_empty(),
+                    "the verb's: nothing"
+                );
+            }
+            // Its release on the body: the blast, in the frames after the cast.
+            let after = drawn(&mut cone, CASTING.end + 3, &members);
+            assert!(after.iter().any(|v| v.pos[2] > 8.0), "flames stand");
         }
 
         #[test]
