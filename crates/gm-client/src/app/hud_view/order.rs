@@ -33,7 +33,12 @@ pub(crate) struct OrderState {
     pub at: Option<usize>,
     /// What the zone said of a room's creatures, and when.
     pub returning: Option<(Returning, Instant)>,
+    /// When a fight of its own was thrown away (`EncounterState::Reset`).
+    pub again: Option<Instant>,
 }
+
+/// The tracker says that the fight begins again from nothing for this long.
+const AGAIN_FOR: Duration = Duration::from_secs(15);
 
 impl OrderState {
     /// What the tracker says under the task: when the enemies of the stage's room are back,
@@ -48,7 +53,25 @@ impl OrderState {
         let shut = door
             .and_then(|(i, _)| self.shut.get(i))
             .map(|room| order::shut(&room.place, &room.opens));
-        back.into_iter().chain(shut).collect()
+        let again = self.again.filter(|at| at.elapsed() < AGAIN_FOR);
+        let again = again.map(|_| order::from_nothing().to_string());
+        again.into_iter().chain(back).chain(shut).collect()
+    }
+}
+
+impl Online {
+    /// Whether an encounter is the fight of the stage this character stands at, and one
+    /// whose beginning again is said.
+    pub(in crate::app) fn is_of_the_stage(&self, encounter: &str) -> bool {
+        let (Some(pack), Some(journey)) = (&self.pack, &self.hud.journey) else {
+            return false;
+        };
+        let Some((_, stage)) = pack.current_stage(&journey.passed) else {
+            return false;
+        };
+        let fights =
+            |t: &gm_core::build::TrialDef| t.key == stage.trial && t.encounter == encounter;
+        pack.trials.iter().any(fights) && order::again(&stage.key, false).is_some()
     }
 }
 

@@ -102,6 +102,27 @@ pub fn travels_in(entities: &[Entity]) -> Vec<Travel> {
     })
 }
 
+/// The doors of a map, where `E` takes one straight to another zone: its `gm_travel`s, and a
+/// way out that is only marked (a `gm_goal` `to:<zone>`) where no `gm_travel` leads to that
+/// zone. (The dungeon's way back to the town was a mark for the arrow on the ground and
+/// nothing else: a player stood at the barred door and it did not answer, B-20.)
+pub fn doors_in(entities: &[Entity]) -> Vec<Travel> {
+    let mut doors = travels_in(entities);
+    let marked = of_class(entities, "gm_goal", |e| {
+        Some(Travel {
+            to: named(e, "key")?.strip_prefix("to:")?.trim().to_string(),
+            origin: e.origin()?,
+            radius: TRAVEL_RADIUS,
+        })
+    });
+    for way in marked {
+        if !way.to.is_empty() && doors.iter().all(|d| d.to != way.to) {
+            doors.push(way);
+        }
+    }
+    doors
+}
+
 /// The `gm_camera`s; one without a name or an origin is left out, and a drift needs both
 /// its point and a time above zero.
 pub fn cameras_in(entities: &[Entity]) -> Vec<Camera> {
@@ -147,6 +168,11 @@ impl Bsp {
     /// The map's `gm_travel`s ([`travels_in`]).
     pub fn travels(&self) -> Vec<Travel> {
         travels_in(&self.entities)
+    }
+
+    /// The map's doors to other zones ([`doors_in`]).
+    pub fn doors(&self) -> Vec<Travel> {
+        doors_in(&self.entities)
     }
 
     /// The map's `gm_camera`s ([`cameras_in`]).
@@ -224,6 +250,30 @@ mod tests {
         assert_eq!(
             flames_in(&e).iter().map(|f| f.size).collect::<Vec<_>>(),
             [1.0, 2.5]
+        );
+    }
+
+    #[test]
+    fn a_way_out_that_is_only_marked_is_a_door_too() {
+        let e = parse_entities(
+            r#"{ "classname" "gm_goal" "origin" "1 0 0" "key" "to:dungeon" }
+            { "classname" "gm_travel" "origin" "0 32 0" "to" "dungeon" "radius" "80" }
+            { "classname" "gm_goal" "origin" "2 0 0" "key" "to:town" }
+            { "classname" "gm_goal" "origin" "3 0 0" "key" "to: " }
+            { "classname" "gm_goal" "origin" "4 0 0" "key" "yard" }"#,
+        )
+        .unwrap();
+        let doors: Vec<(String, f32, f32)> = doors_in(&e)
+            .into_iter()
+            .map(|d| (d.to, d.origin.x, d.radius))
+            .collect();
+        // The one that is a door already is not moved or widened by its mark.
+        assert_eq!(
+            doors,
+            [
+                ("dungeon".to_string(), 0.0, 80.0),
+                ("town".to_string(), 2.0, TRAVEL_RADIUS)
+            ]
         );
     }
 

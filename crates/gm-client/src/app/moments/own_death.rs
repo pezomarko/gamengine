@@ -63,8 +63,17 @@ impl App {
                 }
             }
             _ => {
+                let own = m.fights.iter().any(|f| f == name);
                 m.fights.retain(|f| f != name);
                 m.fight_over = now;
+                // (The zone says the sentence; the tracker keeps the short of it.)
+                if let Some(o) = self.online.as_mut()
+                    && own
+                    && state == EncounterState::Reset
+                    && o.is_of_the_stage(name)
+                {
+                    o.hud.order.again = Some(Instant::now());
+                }
             }
         }
     }
