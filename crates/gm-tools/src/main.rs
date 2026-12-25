@@ -7,6 +7,7 @@ mod clips;
 mod content;
 mod crouch;
 mod dungeon;
+mod fixtures;
 mod glb;
 mod hubcli;
 mod land;
@@ -107,6 +108,12 @@ enum Cmd {
     Art {
         #[command(subcommand)]
         cmd: scenery::ArtCmd,
+    },
+    /// The fixtures' models (docs/CONTENT.md 14.8): doors, chests and keys, a body and its
+    /// moving parts each a model, their table, pictures of them open.
+    Fixtures {
+        #[command(subcommand)]
+        cmd: fixtures::FixturesCmd,
     },
     /// The browser page's share of the game's data (docs/WEB.md 5): its strings as
     /// `page.en.json` and its two faces, cut to the characters the game's own faces draw,
@@ -421,6 +428,7 @@ fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
+        Cmd::Fixtures { cmd } => fixtures::run(cmd),
         Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
