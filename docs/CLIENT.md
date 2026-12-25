@@ -521,7 +521,9 @@ the name over it as it is typed. The field has the keyboard (`create.name`). The
 held to the hub's own rule as it is typed (`gm_hub_proto::names::check_name`: said at once,
 in a sentence) and, 400 ms after the last letter, asked about at the hub (`NameFree`, 7: by
 the trimmed name, never the same name twice; an answer about a name since changed is
-dropped; a hub that is busy is not asked about that name again). The line under the field
+dropped; a hub that is busy is not asked about that name again). `Enter` before the answer is
+there is kept until it is: free, and the character is made; taken, and that is said; a letter
+more, and the press is forgotten. The line under the field
 says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
