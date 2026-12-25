@@ -820,6 +820,24 @@ source = "ual1:Idle_Loop"
 loop = true
 turn = { upper_arm_l = "rz(0.8) ry(-5.4) rx(-3)", hand_l = "rx(1)", upper_arm_r = "rz(7) ry(-7.6) rx(3)", hand_r = "rz(1.9) ry(5) rx(-1.4)" }
 
+# The Wand, and every cast with a wand that has no row of its own: `zap` (the quick bolt mirrored, the
+# wrist turned so that the wand points at what it is cast at, a little in and down so that its
+# butt clears her wrist) with the book held before her left hip, never swung behind her.
+[[clip]]
+key = "wand_zap"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(52.5) ry(-16.7) rx(-136.5)", forearm_l = "rz(-39.7) ry(72.8) rx(-25.8)", hand_l = "rz(2.6) ry(47.3) rx(-41)" },
+    { at = 0.20, upper_arm_l = "rz(51.7) ry(-22.3) rx(-135)", forearm_l = "rz(-57.3) ry(55.6) rx(-45.8)", hand_l = "rz(2.9) ry(45.5) rx(-55.1)" },
+    { at = 0.3333, upper_arm_l = "rz(43) ry(-33.1) rx(-118.8)", forearm_l = "rz(-40.7) ry(53.4) rx(-29.1)", hand_l = "rz(7.4) ry(33.5) rx(-39.3)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
 # ---- the end of the Elder's kit ----
 
 # The shield arm's guard, standing.
@@ -1079,7 +1097,7 @@ clip = "bolt"
 [[play]]
 state = "cast"
 hold = "wand"
-clip = "zap"
+clip = "wand_zap"
 
 [[play]]
 state = "cast"
