@@ -70,11 +70,14 @@ grade = "holds"
 key = "cheese_wheel"
 height = 0.16
 motif = "one whole wheel of yellow cheese with an orange waxed rind and a big wedge cut out showing round holes."
+grade = "holds"
 
 [[piece]]
 key = "eggs_nest"
 height = 0.14
 motif = "a round straw nest with five big eggs, white, cream and light brown."
+grade = "weak"
+note = "the eggs are faceted like stones"
 
 [[piece]]
 key = "apple"

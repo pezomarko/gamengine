@@ -72,11 +72,13 @@ grade = "holds"
 key = "crate_straw"
 height = 0.55
 motif = "an open wooden crate without a lid, packed with yellow straw in which six round green glass bottles stand with only their necks and shoulders showing: pale planks, thick corner posts."
+grade = "holds"
 
 [[piece]]
 key = "crate_stack"
 height = 1.35
 motif = "a stack of three closed wooden crates of different sizes, two side by side below and one on top turned a little, one rope tied round them: rough brown planks with thick frame boards."
+grade = "holds"
 
 [[piece]]
 key = "crate_cabbage"

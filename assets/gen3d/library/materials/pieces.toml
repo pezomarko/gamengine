@@ -70,6 +70,7 @@ note = "the ribs and their cord run together"
 key = "stone_ember"
 height = 0.20
 motif = "a rough fist-sized black stone split by wide glowing orange cracks, a small flame-shaped orange crystal growing on top."
+grade = "holds"
 
 [[piece]]
 key = "stone_rime"

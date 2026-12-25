@@ -50,11 +50,15 @@ motif = "a small traveller's tent: a simple ridge tent of thick tan canvas with 
 key = "tent_round"
 height = 2.8
 motif = "a round pavilion tent with a pointed roof: broad red and white stripes, a golden ball on top, its door flap open."
+grade = "weak"
+note = "its back is dark where the picture looked into the door"
 
 [[piece]]
 key = "tent_round_blue"
 of = "tent_round"
 change = "with broad blue and gold stripes"
+grade = "weak"
+note = "its back is dark where the picture looked into the door"
 
 [[piece]]
 key = "anvil_block"
@@ -66,6 +70,7 @@ grade = "holds"
 key = "forge_small"
 height = 1.5
 motif = "a smith's forge: a heavy block of grey stones with glowing orange coals in its open hearth, a brick hood and short chimney above it."
+grade = "holds"
 
 [[piece]]
 key = "grindstone"

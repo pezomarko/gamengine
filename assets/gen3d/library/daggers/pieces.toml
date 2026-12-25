@@ -72,11 +72,13 @@ grade = "holds"
 key = "knife_kitchen"
 height = 0.35
 motif = "a kitchen knife: a wide triangular steel blade, a thick dark wooden handle with three brass rivets."
+grade = "holds"
 
 [[piece]]
 key = "throwing_knife"
 height = 0.32
 motif = "a throwing knife made of one thick piece of dark steel: a broad spear-shaped blade with a bright edge, a flat handle with a ring at its end wrapped with red cloth."
+grade = "holds"
 
 [[piece]]
 key = "sickle"

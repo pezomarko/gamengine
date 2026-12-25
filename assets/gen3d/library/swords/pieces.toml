@@ -64,12 +64,13 @@ grade = "holds"
 [[piece]]
 key = "scimitar"
 height = 0.95
-motif = "a curved scimitar: a broad strongly curved dark blue-grey steel blade widening near the tip, a golden cross guard, a white grip bent to a hook at the end with a red tassel."
+motif = "a curved scimitar: a broad strongly curved dark blue-grey steel blade widening near the tip, a golden cross guard, a black leather grip bent to a hook at the end."
 
 [[piece]]
 key = "pirate_cutlass"
 height = 0.90
 motif = "a pirate's cutlass: a wide slightly curved steel blade, a big solid brass bowl-shaped hand guard, a black grip."
+grade = "holds"
 
 [[piece]]
 key = "elven_blade"

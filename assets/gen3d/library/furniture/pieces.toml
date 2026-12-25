@@ -69,11 +69,13 @@ grade = "holds"
 key = "bench_wood"
 height = 0.46
 motif = "a long simple wooden bench: one very thick plank on two thick solid end boards."
+grade = "holds"
 
 [[piece]]
 key = "bench_stone"
 height = 0.48
 motif = "a garden bench of grey stone: a thick slab with rounded edges on two carved solid feet, a little moss."
+grade = "holds"
 
 [[piece]]
 key = "bench_log"

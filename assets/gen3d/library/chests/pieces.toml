@@ -79,6 +79,7 @@ grade = "holds"
 key = "coffer"
 height = 0.30
 motif = "a small flat-lidded wooden coffer for coins: dark walnut wood, brass corners, a brass band round the middle, a round brass lock, a thick curved brass handle on the lid."
+grade = "holds"
 
 [[piece]]
 key = "coffer_blue"

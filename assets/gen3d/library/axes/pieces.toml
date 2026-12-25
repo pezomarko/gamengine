@@ -72,11 +72,13 @@ grade = "holds"
 key = "hatchet"
 height = 0.50
 motif = "a small camp hatchet: a little wedge steel head, a short thick curved wooden haft with a leather loop at the end."
+grade = "holds"
 
 [[piece]]
 key = "axe_elven"
 height = 0.95
 motif = "an elven axe: a slender crescent blade of silver-green metal pierced by one leaf-shaped hole, a pale curved wooden haft with golden rings, a green gem at its end."
+grade = "holds"
 
 [[piece]]
 key = "cleaver"

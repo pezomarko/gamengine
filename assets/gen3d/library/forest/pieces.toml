@@ -65,16 +65,19 @@ grade = "holds"
 key = "roots_arch"
 height = 1.6
 motif = "a low natural arch made of thick twisted brown tree roots growing out of a round mound of dark brown earth, green moss on top, the opening filled with dark earth."
+grade = "holds"
 
 [[piece]]
 key = "rock_round"
 height = 0.60
 motif = "one big smooth rounded grey boulder with flat facets and a cap of bright green moss."
+grade = "holds"
 
 [[piece]]
 key = "rock_sharp"
 height = 1.2
 motif = "one tall angular grey rock with big flat facets and a pointed top."
+grade = "holds"
 
 [[piece]]
 key = "rock_sharp_moss"

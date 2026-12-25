@@ -64,6 +64,7 @@ key = "shovel"
 height = 1.0
 pose = "standing upright, its blade at the bottom, seen flat from the front"
 motif = "a digger's shovel: a broad rounded steel blade, a thick wooden shaft with a T-shaped handle at the top."
+grade = "holds"
 
 [[piece]]
 key = "hoe"
@@ -80,6 +81,7 @@ key = "saw"
 height = 0.55
 pose = "lying on its side, seen flat from the front"
 motif = "a carpenter's hand saw: a wide steel blade with big teeth, a chunky wooden handle with a hole."
+grade = "holds"
 
 [[piece]]
 key = "tongs"

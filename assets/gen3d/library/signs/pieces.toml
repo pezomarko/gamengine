@@ -74,6 +74,7 @@ grade = "holds"
 key = "notice_board"
 height = 1.9
 motif = "a town notice board: a wide thick wooden board under a small shingled roof on two thick posts, six cream and yellow papers pinned on it."
+grade = "holds"
 
 [[piece]]
 key = "banner_stand_red"

@@ -73,6 +73,7 @@ grade = "holds"
 key = "mace_spiked"
 height = 0.85
 motif = "a morning star: a big round black iron ball with thick short pyramid spikes on a thick wooden haft with iron bands."
+grade = "holds"
 
 [[piece]]
 key = "mace_bone"

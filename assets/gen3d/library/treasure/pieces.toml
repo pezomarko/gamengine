@@ -68,21 +68,25 @@ grade = "holds"
 key = "gem_pile"
 height = 0.16
 motif = "a small heap of large cut gems: red, blue, green, yellow and violet, with large flat facets."
+grade = "holds"
 
 [[piece]]
 key = "crystal_blue"
 height = 0.90
 motif = "a cluster of five thick tall pointed light blue crystals growing from a small grey rock."
+grade = "holds"
 
 [[piece]]
 key = "crystal_red"
 of = "crystal_blue"
 change = "the crystals glowing deep red, the rock black"
+grade = "holds"
 
 [[piece]]
 key = "crystal_green"
 of = "crystal_blue"
 change = "the crystals bright green, the rock brown with moss"
+grade = "holds"
 
 [[piece]]
 key = "crystal_violet"

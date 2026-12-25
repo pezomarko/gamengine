@@ -70,6 +70,7 @@ grade = "holds"
 key = "statue_dragon"
 height = 1.8
 motif = "a stone statue of a small sitting dragon with folded thick wings and its tail round its feet, on a round stone foot."
+grade = "holds"
 
 [[piece]]
 key = "statue_broken"

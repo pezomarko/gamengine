@@ -68,6 +68,7 @@ grade = "holds"
 key = "bottle_wine"
 height = 0.32
 motif = "a dark green wine bottle with a cream paper label with a red grape mark and a red wax top."
+grade = "holds"
 
 [[piece]]
 key = "bottle_rum"

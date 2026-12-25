@@ -71,6 +71,7 @@ grade = "holds"
 key = "staff_moon"
 height = 1.75
 motif = "a moon staff: a thick dark blue shaft with silver bands, at the top a big silver crescent moon holding a round pale blue gem between its horns."
+grade = "holds"
 
 [[piece]]
 key = "staff_shaman"

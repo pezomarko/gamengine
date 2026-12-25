@@ -75,11 +75,14 @@ grade = "holds"
 key = "scroll_magic"
 height = 0.10
 motif = "one thick rolled blue parchment scroll with golden knobs at both ends and a glowing golden star seal, lying on its side."
+grade = "holds"
 
 [[piece]]
 key = "scroll_pile"
 height = 0.25
 motif = "a pyramid of six thick rolled parchment scrolls lying on each other, ribbons of red, blue and green round them."
+grade = "weak"
+note = "the rolls run together"
 
 [[piece]]
 key = "map_table"
