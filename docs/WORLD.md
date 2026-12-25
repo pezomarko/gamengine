@@ -957,6 +957,25 @@ Rejected: keeping a body sent for a while after it drops out of the `K` (W2 3's 
 not without a number for what the churn costs, which section 11 now gives; the rule as decided
 first.
 
+**The full band by rank (2026-12-25, package WS2; a measurement's switch, off).** With
+`gm-server --sky-full N` (`OpenSky::full`; `SKY_FULL=N` in `scripts/check-land-swarm.sh`), of
+the bodies a client is sent within the full-rate band (512 units) only the nearest N are listed
+every tick, the others in the band at the half band's interval, as if they stood 1,536 units
+away; beyond the band, and on a map, nothing changes. A zone's report says how many bodies a
+snapshot had within the band (`full_band`) and how many of them the rank listed at the half
+band's interval (`full_halved`). It stays off (N = 0: by distance alone, as on a map), for two
+reasons. The client reckons a body's band by its distance (gm-net's client: the distance and
+`BAND_DOUBT`'s 128 units): a record that a snapshot carries forward unchanged is to it the
+body's state now when that band lists the body in that tick, so a body within 384 units that
+the rank put at the half band's interval would stand still for the client every second tick.
+Shipping it needs the client to reckon the rank as the server does, or the band in the record:
+gm-net's and the client's, not the zone's. And where it was meant to cut, it cuts nothing
+(section 11): at 600 in the Great Square a client has some 20 bodies within 512 units, so the
+nearest 32 are all of them, and most of a tick's records are of the 76 others it is sent, at the
+farther bands' intervals. Tests: `cargo test -p gm-server --lib sky` (the rank's threshold) and
+`--test sky_cap` (60 walking bodies within the band: the nearest 32 listed every tick and the 28
+others every second tick, 481 bytes a snapshot down to 332).
+
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
@@ -1500,6 +1519,21 @@ the client sent nobody. They read, at 600 in the square, 2.91 to 3.22 ms at the 
 a minute; on the town at 600 everyone was sent "everyone" and 4.8 to 5.6 KB a second. Their tick
 and memory stood as the zone's own cost; their bytes, their corrections and "what gives first is
 the bytes" are withdrawn.
+
+**The full band by rank (2026-12-25, package WS2; section 6).** 600 in the Great Square as in
+the table's row (the bots in processes of a hundred), the zone with the switch and its counts,
+the rules alternating run by run (the package's log, `34-` to `36-full-band.txt`; load 13 to
+40): a client's snapshot has 19.8 to 20.3 other bodies within the full-rate band, of the 96.5 to
+97.1 it carries. The nearest 32 are all of them (`full_halved` 0.0): 28,665 to 28,890 bytes a
+second a player in four runs, against 28,483 to 29,714 by distance in six. The nearest 16 put
+4.5 to 4.9 a snapshot at the half band's interval: 27,684 to 28,952 in three runs (and 25,639 in
+one at a load of 40, whose zone made 94% of its snapshots), some 3% less. The tick, the memory
+and the corrections moved with the load and not with the rule (the snapshot pass 1.9 to 3.3 ms
+under either rule at a moderate load, 7 to 9 ms in the runs where other work on the machine
+rose). The densest place's bytes are not the full band's: of the records a snapshot writes some
+20 are its (20 bodies every tick) and up to 38 the farther bodies' (76 of them, every second
+tick or every sixth). A cut, if one is ever wanted, is `K` (at 48, 21.0 KB/s in WS1's run above,
+its bots in one process) or the half band's interval, not a rank within the full band.
 
 **The acceptance walk.** Four bots over real UDP on a zone on the pair (`--arrive-at west_pass`,
 the bots `--behaviour walk --ways walk.txt --walk-gap 2`; the way written from the plan as the

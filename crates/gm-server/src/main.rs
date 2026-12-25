@@ -62,7 +62,7 @@ struct Args {
     tuning: Option<PathBuf>,
 }
 
-const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--sky-k N] [--sky-far UNITS] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
+const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
 [--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
@@ -134,6 +134,11 @@ fn parse_args() -> Result<Args, String> {
                 args.sky.k = value("--sky-k")?
                     .parse()
                     .map_err(|e| format!("--sky-k: {e}"))?
+            }
+            "--sky-full" => {
+                args.sky.full = value("--sky-full")?
+                    .parse()
+                    .map_err(|e| format!("--sky-full: {e}"))?
             }
             "--sky-far" => {
                 args.sky.far = value("--sky-far")?

@@ -207,6 +207,10 @@ pub struct Interest {
     pub cut: u64,
     /// Records the datagram's cap carried forward stale or left out.
     pub dropped: u64,
+    /// Other bodies sent within the full-rate band (before the cap), and of them those the
+    /// full band by rank (`OpenSky::full`) listed at the half band's interval.
+    pub full: u64,
+    pub halved: u64,
 }
 
 /// A client that sends no input for this long is kicked (WEB.md 3.3): a QUIC connection
@@ -526,6 +530,20 @@ impl Session {
         // (id, distance, dropped last) of droppable (other player) records for the size
         // budget.
         let mut droppable: Vec<(EntityId, f32, bool)> = Vec::new();
+        // On land with the full band by rank (`OpenSky::full`): how near a sent body must be
+        // to be listed every tick.
+        let full_within = match land {
+            true => crate::sky::full_within(
+                table
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, e)| self.sky_sent[*i] && e.is_player && e.id != self.id)
+                    .map(|(_, e)| (e.origin - eye).length()),
+                sky.0.full,
+            ),
+            false => FULL_RATE_DIST,
+        };
 
         {
             let base = base_idx.map(|i| &self.history[i]);
@@ -570,8 +588,11 @@ impl Session {
                     continue;
                 }
                 if e.is_player {
+                    let band = crate::sky::band_distance(dist, full_within);
+                    self.interest.full += u64::from(dist <= FULL_RATE_DIST);
+                    self.interest.halved += u64::from(band != dist);
                     let scheduled =
-                        base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, dist);
+                        base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, band);
                     let rec = match base_rec {
                         Some(b) if !scheduled => *b,
                         // Health rides along for the client's own party, for creatures,
