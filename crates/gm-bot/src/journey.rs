@@ -599,6 +599,12 @@ impl Newcomer {
     fn on_lesson(&mut self, by: EntityId, lesson: Lesson) {
         self.report.yielded |= lesson == Lesson::Yields;
         let (asks, name) = match lesson {
+            Lesson::Early | Lesson::Late => {
+                if let Some(fighter) = self.fighter.as_mut() {
+                    fighter.minds(lesson == Lesson::Late);
+                }
+                return;
+            }
             Lesson::Strike { .. } => (Round::Strike, "strike"),
             Lesson::Turn => (Round::Turn, "turn"),
             Lesson::Skill { after } => {

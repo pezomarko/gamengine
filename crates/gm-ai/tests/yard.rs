@@ -774,8 +774,32 @@ fn the_bot_that_learns_passes_the_yard() {
     assert!(stood.is_empty(), "{stood:#?}");
 }
 
+/// Whose parry comes too late for the way to the zone (a fifth of a second here) is told so and
+/// presses earlier: the word teaches, and the gate's bot passes on a slow machine.
+#[test]
+fn who_is_told_late_parries_earlier() {
+    let pack = content();
+    for (body, mode) in [("huntress", Mode::Action), ("thief", Mode::Rpg)] {
+        for seed in 1..=3 {
+            let secs = learns_from_afar(&pack, newcomer(&pack, body, mode), seed, 13);
+            assert!(secs.is_ok(), "{body} {seed}: {secs:?}");
+        }
+    }
+}
+
 /// One lesson of `Fighter::learn`'s, in seconds with the way to him; `Err`: what he had asked of it when 90 seconds were over.
 fn learns(pack: &ContentPack, build: Build, worn: Worn, seed: u64) -> Result<f32, String> {
+    learns_from_afar(pack, (build, worn), seed, 0)
+}
+
+/// The same with a way to the zone so many ticks long for the guard: it arrives that late. (The
+/// rest is at once: a client knows its own hands before the zone does.)
+fn learns_from_afar(
+    pack: &ContentPack,
+    (build, worn): (Build, Worn),
+    seed: u64,
+    way: usize,
+) -> Result<f32, String> {
     let mut ring = Ring::new(pack, &[("yard", MASTER)], seed);
     let sheet = Sheet::wearing(build, worn.clone(), pack, 1);
     let at = Vec3::new(-300.0, 0.0, 24.0);
@@ -790,6 +814,7 @@ fn learns(pack: &ContentPack, build: Build, worn: Worn, seed: u64) -> Result<f32
     let shoots = matches!(plan.primary, Some((_, Use::Shot { .. })));
     let mut fighter = Fighter::new(seed, plan, 0.0);
     let mut asks = Round::Strike;
+    let mut on_its_way = std::collections::VecDeque::new();
     for tick in 0..90 * common::RATE.hz() {
         let kind = |id: EntityId| (id == him).then_some(def);
         ring.view.refresh(&ring.zone, &kind);
@@ -805,7 +830,7 @@ fn learns(pack: &ContentPack, build: Build, worn: Worn, seed: u64) -> Result<f32
             ally: &|b| b.creature.is_none(),
             hostile: &|b| b.id == him,
         };
-        let input = fighter.learn(&s, &engage, asks);
+        let mut input = fighter.learn(&s, &engage, asks);
         if std::env::var("GM_VERBOSE").is_ok() {
             println!(
                 "{:6} {asks:?} at {:.0} far {:.0} fwd {:.1} side {:.1} yaw {:.0} btn {:b} guard {:?} script {} stam {:.0} | anim {} yaw {:.0} hp {:?}",
@@ -824,9 +849,20 @@ fn learns(pack: &ContentPack, build: Build, worn: Worn, seed: u64) -> Result<f32
                 foe.health,
             );
         }
+        on_its_way.push_back(input.buttons & buttons::GUARD);
+        let arrives = on_its_way.len() > way;
+        let guard = arrives.then(|| on_its_way.pop_front()).flatten();
+        input.buttons = input.buttons & !buttons::GUARD | guard.unwrap_or(0);
+        let before = ring.said.len();
         ring.step(&[(me, input)]);
-        if let Some(Lesson::Asks { round, .. }) = ring.heard(me).last() {
-            asks = *round;
+        for (_, lesson) in &ring.said[before..] {
+            match lesson {
+                Lesson::Asks { round, .. } => asks = *round,
+                Lesson::Missed(why @ (Missed::Early | Missed::Late)) => {
+                    fighter.minds(*why == Missed::Late)
+                }
+                _ => {}
+            }
         }
         if ring.cleared > 0 {
             return Ok(tick as f32 / common::RATE.hz() as f32);

@@ -91,6 +91,8 @@ pub struct Fighter {
     /// Line of sight to a body, as last looked at.
     los: Option<(EntityId, Tick, bool)>,
     guard_until: Tick,
+    /// How much earlier than it would it presses a parry, in ms: what it was told (`minds`).
+    earlier: i32,
     /// Since when the shield has waited for an opening.
     waiting: Option<Tick>,
     /// The body being walked round, on which side (1 = to its right), and until when that
@@ -148,6 +150,7 @@ impl Fighter {
             error: (0.0, 0.0),
             los: None,
             guard_until: 0,
+            earlier: 0,
             waiting: None,
             round: None,
             lanes: false,
@@ -782,7 +785,8 @@ impl Fighter {
                         .iter()
                         .find(|(id, _)| *id == th.id)
                         .map_or(0, |(_, at)| tick_delta(s.tick, *at));
-                    let due = windup.is_none_or(|w| since + s.ticks(110) as i32 >= w as i32);
+                    let ahead = s.ticks((110 + self.earlier) as u32) as i32;
+                    let due = windup.is_none_or(|w| since + ahead >= w as i32);
                     if due {
                         f.aim = Some(th.centre());
                         f.buttons |= Self::pulse(s, buttons::GUARD);
@@ -984,6 +988,14 @@ impl Fighter {
             }
         }
         self.finish(s, f)
+    }
+
+    /// The Yard's teacher says why its parry did not turn his blow: the next one comes that much
+    /// earlier or later. (What it sees and what it presses are both late by the way to the
+    /// zone: on a slow one its first is too late, as anybody's is.)
+    pub fn minds(&mut self, late: bool) {
+        let more = if late { 60 } else { -60 };
+        self.earlier = (self.earlier + more).clamp(-60, 420);
     }
 
     /// One frame with the Yard's teacher (START.md 5), whose round asks for `asks`: a person's
