@@ -236,7 +236,9 @@ water (wade, be stopped by the bank, swim) is not decided: section 13.
 level in quarter units and an outline of whole units in the land's frame, in the manifest
 (14). The water over a point is the highest body whose outline holds it, ties to the first
 (`LandWorld::water_at`; the sea under a lake's land is then the lake's). Nothing else reads
-it yet: the collider does not, and water is no contents of the land's.
+it yet: the collider does not, and water is no contents of the land's. It is drawn since
+package WL4b (8): each body flat at its level in a paint of the palette, a fall where its
+edge stands over a lower body's water.
 
 ### 2.4 Zones
 
@@ -945,9 +947,10 @@ another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette
 `render::Depth`; `gm_land::shape`).** The native client, started offline with `--land DIR`
 in place of `--map`, draws a land's ground and the solids standing on it under the eye's
 zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
-`scripts/dev/land.sh`). Not built yet, each a package of its own: the trees (the tiles'
-`inst`), the pieces' own meshes and lightmaps, water, baked shadows, loading and letting go
-of tiles as the eye moves, the browser builds, a zone server on land.
+`scripts/dev/land.sh`). The pieces' own meshes and lightmaps, the water and the trees (the
+tiles' `inst`) came with package WL4b (below). Not built yet, each a package of its own:
+baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
+the browser builds, a zone server on land.
 
 - **What is read**: every tile whose square lies within the far plane of the start, once,
   at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
@@ -1077,13 +1080,139 @@ gap in the wall with a hole in the pad (the piece is not drawn, and stops a body
 the river is a dry dark trench; a wood is its floor's colour; at 4 km the City is nearly
 the fog's colour (W5's 21% of its contrast).
 
+**As built: the piece, the water, the trees (2026-12-25, package WL4b:
+`crates/gm-client/src/land.rs`, `land/water.rs`, `land/trees.rs`, `land.wgsl`, `render.rs`;
+nothing of gm-land changed).** What the first walk met and did not see.
+
+- **A piece is drawn as a map is**, by the map's own pipeline and shader, in its own
+  coordinates: its mesh and its lightmap atlas are built as a map's are (`world::build`),
+  less its sky faces (the land's sky is behind it) and every triangle wholly outside its
+  inner bounds (where the piece is not; a triangle across the bounds is drawn whole, and
+  the gate has none). It has a block of its own, the one every pass of a map shares: the
+  land's view moved by the piece's offset, worked out in f64, so a piece far from the
+  origin is as exact as one at it. The map's fog is by distance alone; the land's closes on
+  its colour before the far plane, so the piece's block carries the density with which the
+  map's fog comes to the land's at the piece's middle. Its `gm_prop`s and `gm_flame`s stand
+  in the map of nothing where they stand on the land (its spawns and lights do not: the
+  land's places are the land's), the props lit by the piece's own lightmap about their feet
+  as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
+  No leaf's sight is used: a piece is drawn whole when its bounds are in view.
+- **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
+  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  where its ground dips under the body's level, as part of its solid mesh: flat at the
+  level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
+  else `bo_water`, lit as level ground is, drawn after the ground and tested against the
+  depth as a solid is, so under a bridge's deck and never over ground that stands higher.
+  **A fall** hangs under an edge that stands over lower ground where a lower body's water
+  lies beyond it (looked for 4 to 512 units out, past the ramp a weir's sill makes of the
+  bed): a face from the body's level down to the lower one's, lit as a wall is (W5 2.13:
+  "a vertical fall at each weir"). No wave, no reflection, no colour by depth.
+- **Trees** (14: a tile's `inst`, the manifest's `modl`): a model of the land's list is the
+  pack's scenery model of that key, and **its crown is the pack's `<key>_crown`** where
+  there is one (an opaque stand-in of a few dozen triangles; a model without one, as the
+  two placeholders, is its own crown). A tree is drawn as its model near the eye, as its
+  crown further off, and past the crown's band not at all: the far canopy of a wood is a
+  shell its generator will make. **The bands are numbers by adapter** (`trees::Bands`):
+  on a GPU the model to 150 m and no further than seven of the tree's own heights (the
+  designer's measurement of where a tree and its crown cover the same pixels, LOOK.md
+  16.8), the change scattered by a tenth from tree to tree by where it stands, the crown
+  to 2.4 km; on an adapter that is a CPU 24 m and 96 m. A tile's trees are kept by model
+  and by block of 64 m; a frame takes the blocks in view within the crown's band, each
+  whole where it lies wholly in one band, and looks at the trees one by one only in the
+  blocks a band's line crosses; what it takes is written into one buffer (20 bytes a tree:
+  its foot, exact in an f32 to the quarter unit as far as a land reaches, its scale, its
+  turn), a run a draw, so a wood of one model is one draw or two. A tree is lit as a solid
+  is, by the sun and the dome on each corner's normal, over the model's atlas (its own
+  occlusion is in it); a cut-out atlas goes through a pipeline that discards and an opaque
+  one through one that does not. No shadow lies under it. `--no-scenery` draws none;
+  `--land-trees MODEL,CROWN[,HEIGHTS]` is for measuring.
+- **A headless body on land falls until it stands** before its first frame (the
+  simulation takes a quarter of a second a call, 25 units of fall: a view whose start
+  stood higher was pictured from the air), and the run says where it stood.
+
+**Measured (2026-12-25, release build of c807d021 on main f527c832, the same machine; 600
+frames turning 200 degrees at 1920x1080, 120 at 1280x720 on the software GPU; load 15 to
+22).** The gate is 1,152 of its map's 1,293 triangles, one draw; from the same eye in its
+passage the gate on land and the gate as a map differ in 22,265 of 2,073,600 pixels, all
+in the arch's opening. The water of the whole pair is 14,678 triangles and 26 falls: one
+at each of the twelve weirs, five edges of the lake over the first reach, nine of the last
+reach over the sea. The pair holds 14,085 trees.
+
+| View | GTX 1070 Ti, median (99th) | Integrated GPU | Software GPU, 720p |
+|---|---|---|---|
+| a street (T11) | 0.34 ms (0.85) | 0.88 (1.15) | 7.6 (10.7) |
+| the square (T12) | 0.33 (0.82) | 0.85 (1.13) | 7.3 (10.5) |
+| the hills (T02) | 0.33 (0.70) | 0.83 (1.10) | 7.3 (9.4) |
+| the gate from the road (T09) | 0.37 (1.15) | 0.86 (1.08) | 7.9 (10.8) |
+| the river and its bridge | 0.35 (0.47) | 0.88 (1.15) | 8.5 (10.6) |
+| the wood's edge (T07) | 0.38 (0.72) | 1.01 (1.28) | 6.9 (9.6) |
+| inside the wood | 0.41 (1.25) | 1.03 (1.30) | 7.9 (9.2) |
+
+(The crown's band to 600 m on the GPUs in this table. A second sitting on the package's
+tip, the band at 2.4 km, load 5: the GTX 0.35 to 0.43 ms and the software GPU 7.1 to 8.5
+ms in the same views. The integrated GPU ran three times slower in that sitting for every
+build, the last package's own with it, the river's view 2.3 to 3.1 ms where it had been
+0.88: the adapter's state and not the code, as BUILDING.md warns of a monitor in standby;
+its numbers here are the first sitting's.) Against 16 ms the integrated GPU
+has fifteen times the room, against 40 ms the software GPU five. Peak RSS 251 to 282 MB on
+the GTX, 232 to 258 MB on the integrated GPU, 317 to 334 MB on the software GPU. **The
+bands, inside the densest wood** (wood.03, 100 pines a hectare, 12 to 20 m tall), the
+integrated GPU and then the GTX, the crown's band to 600 m, 1.2 km, 2.4 km and the far
+plane, with the placeholders (48 triangles): 1.02, 1.08, 1.09, 1.10 ms and 0.44, 0.43,
+0.47, 0.44 (0.90 and 0.38 without a tree; 6,620 trees and 481,542 triangles at the far
+plane). With the designer's pine and its crown in the placeholder's place (a scratch pack:
+2,200 triangles cut out, and 72): 2.49, 2.61 and 2.61 ms on the integrated GPU, 0.65,
+0.61 and 0.64 on the GTX; the model's band flat at 150 m 3.28 ms (370 models for 212), at
+75 m 2.12, at 300 m 6.35 (1,103 models, 3.5 million triangles). So a GPU's crown band is
+2.4 km: a tenth of a millisecond, and a wood stands at a kilometre before its far shell
+exists. The software GPU at 1280x720: no tree 6.5 ms; 24 and 96 m 8.0; 48 and 192 m 9.4;
+96 and 384 m 12.5; 150 and 600 m 12.9 inside and 15.0 at the edge (99th 21.8); with the
+pine 24 and 96 m is 11.4 (99th 17.8) and 48 and 192 m 18.1 (99th 46.8, over its line):
+it keeps 24 and 96 m. **The walk through the gate in the client** (a UI script on a
+stage's display, the software GPU, muted, `--report`): from 97 m outside the outer face to
+132 m inside the inner one, 253 m at 320 u/s in every second, never in the air, 7 units
+from the road's line at the most, x -18 to 12 in the passage. **Today's maps are the same
+bytes** (15 captures, five views on three adapters, the tip against its base), and **both
+browser builds** are the same size to the byte (2,070,501 and 4,050,147), with the same
+functions (2,554 and 5,316), no function's body changed and the code section the same
+bytes; 39 bytes of each data section differ, the line numbers of the files both builds
+share. The native client grows by 78,880 bytes to 12,204,192 (on main 4d3b4298, where the
+package was rebased: its commits there are 9788addd to 6ae86b9c, and the build measured
+above is ed5ce390's).
+
+**What it lacks to the eye** (37 captures at 1920x1080 and the walk's 14,
+`/home/jrakic/Documents/gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
+piece's baked light*: the gatehouse is a darker, greyer, textured stone (the tile
+`stone_wall` under a lightmap that knows the towers' shade and dirt: 0.66 of its paint on
+the north faces) between stretches of wall in one flat paler paint under a light with no
+shadow and a constant for what the ground gives back; the join is a straight line down
+each tower's side, and across the street the piece's cobbles end in a straight line
+against flat paving. A body darkens as it enters the passage, at once at the bounds. What
+would make it right: the land's solids wearing the tiles a piece wears, the land's own
+baked shadows (the wall's north face then stands in its own shade as the towers do), and
+the body's light eased over a few steps. *Water*: one tone from bank to bank, no shore
+line; a weir is the fall's face over a brown sill, the bed's ramp, ragged by the 4 m
+cells; the lake's level stands over the ground along 4.1 km of its 5 km outline (the
+first rule for falls hung a wall of water there: the land's fault, for its generator);
+the river's banks run on into the sea as a ring. *Trees*: no shadow under them, so a
+wood's floor is evenly lit; the placeholders are one dark green and nearly black against
+the sun; past 2.4 km a wood is its floor; on the software GPU a wood ends 96 m off.
+
 Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
 the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
 tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
 must keep, and a blocked-out land needs neither); the steps sharing one set of vertices (a
 coarse cell would take one fine cell's paint: a road breaks into dashes); a cell's holes
 by `discard` (a test in every pixel of ground for two tiles of 1,482); the land's depth
-for maps too (their pictures are the same to the byte only with their own); the sky drawn
+for maps too (their pictures are the same to the byte only with their own); a piece's
+vertices moved to the land's frame (an f32 147,000 units out is a 64th of a unit, and the
+map's shader would need the land's fog); a piece's sky drawn (a box of sky round the
+gate); the water as one polygon a body (the sea is the whole sheet: its fog by vertex
+would be the far plane's, and nothing of it could be culled); a fall wherever the ground
+beyond an edge is lower (924 of them on the pair, 721 round the lake); a tree's band cut
+in the shader (a tree outside it drawn as a point: every tree of a block was sent, three
+times the vertices in a wood of real trees); billboards; every tree tested each frame
+(only those of the blocks a band's line crosses are: some hundreds); the sky drawn
 first (the software GPU would shade every pixel of it twice); the fog by pixel on land
 (by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
 
@@ -1108,8 +1237,8 @@ the machine and its load.
 
 | What | How | Result |
 |---|---|---|
-| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; not yet turn about with the town, nor on a phone) |
-| The longest frame at a zone's line and through the gate | the same, walking | not measured: the line is crossed in a walk only once tiles load as the eye moves |
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; seven with the gate, the water and the trees, WL4b; not yet turn about with the town, nor on a phone) |
+| The longest frame at a zone's line and through the gate | the same, walking | the walk through the gate: section 8 (WL4b; its frames are not timed apart); the line is crossed in a walk only once tiles load as the eye moves |
 | Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
@@ -1320,6 +1449,26 @@ that every zone's inputs share.
      sight lines through a wood); pieces want buckets past some fifty (4); a reader that
      fetches wants the tile's hash in its address (14); the tiles that have not come cost a
      client's sweep a search (4).
+
+- 2026-12-25, package WL4b, the piece, the water and the trees drawn (team World, coder
+  seat, the track "the land in the client"). Built as 8 says, natively; no line of gm-land
+  changed. Chosen by the coder: a piece through a block of its own in its own coordinates,
+  its fog by an equal density; water by tile in the solids' mesh, and falls only where a
+  lower body's water stands beyond the edge; the trees' blocks of 64 m and the one-by-one
+  look only across a band's line; a crown as the pack's `<key>_crown`; a headless body that
+  falls until it stands. Open, for the architect:
+  1. The bands (8): on a GPU the model to 150 m and seven heights, the crown to 2.4 km
+     (not W4's 600 m: the measurement says a tenth of a millisecond); on an adapter that
+     is a CPU 24 m and 96 m. A finished forest zone (60,000 trees) was not measured: the
+     pair's densest wood is 35 hectares.
+  2. The seam of light and of stone at a piece (8): to be closed by the land's baked
+     shadows and by solids that wear tiles, or the piece blocked out in the wall's paint
+     until then.
+  3. The land's own faults the drawing shows (15's to mend): the lake's level over its
+     shore, the river's banks in the sea, a weir's sill ragged by the cells.
+  4. The native client is 12,204,192 of 12,582,912 bytes (on main 4d3b4298): 378,720
+     left; the piece, the water and the trees are 78,880 of it. The browser builds are
+     unchanged (8).
 
 ## 14. The land on disk
 
