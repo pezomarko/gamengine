@@ -1958,7 +1958,7 @@ sheets (`ASHLAR`, coursed stone; `ROUGH`, rough stone; `TILES`, its round tiles)
 | the quarry | `crane`: a derrick, a mast 12 m on crossed sleepers, a boom slanting 9.5 m out, a stay, back stays, a cut block slung, a windlass; stored at half (placed at 2) | 328, 256 | 39,986 / 34,730 | its mast |
 | | `cut_blocks`: a block 2 by 1 by 1 m and a smaller one | 24, 128 | 8,010 / 6,944 | yes |
 | | `spoil_heap`: broken stone 5 m across, 1.8 m high | 302, 128 | 17,681 / 17,920 | yes |
-| the watch posts | `beacon`: an iron basket 1.3 m square on legs, split logs laid crosswise on coals | 496, 128 | 17,409 / 16,886 | yes |
+| the watch posts | `beacon`: an iron basket 1.3 m square on legs that raise it over the tower's parapet, split logs laid crosswise on coals | 544, 128 | 18,410 / 18,228 | yes |
 | the camps | `tent`: a ridge tent of the kit's cloth, 3 by 2.5 m, the door's flaps tied back, guy ropes | 105, 256 | 33,521 / 28,899 | yes |
 | | `palisade`: seven sharpened stakes, 64 units a length | 236, 128 | 13,081 / 13,336 | yes |
 | rocks | `rock_small` (0.6 m), `rock_b` (1.4 m), `boulder` (2.9 m), `crag` (5.2 m): the kit's three rocks at four sizes (with `rock_a`, 1.5 m, five) | 244 to 522, 128 or 256 | 13,346 to 43,683 | all but the small one |
@@ -1980,7 +1980,7 @@ the water or another thing (and four faults planted in it, each).
 
 **Every light has its thing** (the valley's look, 4.5): the shrine's candle, its `gm_flame`
 of 0.5 at the wick (8 units out, 4 right, 46 up, turned with the yaw), where the land's stood
-10 over the bowl; the beacon's basket under the watch tower's flame of 2 (32 up); the camps'
+10 over the bowl; the beacon's basket under the watch tower's flame of 2, raised on its legs over the parapet so that it shows from the road (the flame 64 up, where the land's stood 40 up); the camps'
 tripods over their fires.
 
 **The pines' far crowns, made** (the architect's answer of 2026-12-25 to W12b: the pine's
@@ -2003,7 +2003,7 @@ colour a tier, which BC1 stores in 5:6:5, about a tenth of luminance a step at t
 the nearest step. `pine_c_crown` went from 3,683 to 2,583 bytes (BC1), 3,655 to 2,402 (ETC2).
 
 **Measured** (`gm-tools art build`, the worktree's tip on its branch): desktop **4,030,783 →
-4,634,686 bytes** (+603,903), phone **59 → 81 models, 3,265,920 → 3,734,652** (+468,732;
+4,635,687 bytes** (+604,904), phone **59 → 81 models, 3,265,920 → 3,735,994** (+470,074;
 seven of the new are `detail`, never fetched by a phone). No map wears them yet, so no first
 session's share moves (`budget check`, by wear). In the game's renderer the crane reads as
 a crane to about 300 m, as a line at 600 m and a speck at 950 m (its members are under a

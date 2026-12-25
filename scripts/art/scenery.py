@@ -885,18 +885,25 @@ def spoil_heap():
 
 def beacon():
     """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
-    logs laid crosswise on a bed of coals; the fire is the map's (`gm_flame` over it)."""
+    logs laid crosswise on a bed of coals, raised so that it stands over the tower's parapet
+    (1 m) and shows from the road; the fire is the map's (`gm_flame` over it)."""
     p = []
-    h0, h1, s = 0.35, 1.0, 0.6
+    h0, h1, s = 1.2, 1.85, 0.6
     for x in (-s, s):
         for y in (-s, s):
-            p.append(box((x - 0.04, y - 0.04, 0.0), (x + 0.04, y + 0.04, h1 + 0.1), IRON, tint=IRON_DARK))
-    for z in (h0, h1 - 0.05):
+            p.append(box((x - 0.045, y - 0.045, 0.0), (x + 0.045, y + 0.045, h1 + 0.1), IRON, tint=IRON_DARK))
+    # Two rings of bars bracing the legs under the basket.
+    for z in (0.45, h0):
         for sx, sy in ((1, 0), (0, 1)):
             for side in (-s, s):
                 lo = (-s, side - 0.03, z) if sx else (side - 0.03, -s, z)
                 hi = (s, side + 0.03, z + 0.05) if sx else (side + 0.03, s, z + 0.05)
                 p.append(box(lo, hi, IRON, tint=IRON_DARK))
+    for sx, sy in ((1, 0), (0, 1)):
+        for side in (-s, s):
+            lo = (-s, side - 0.03, h1 - 0.05) if sx else (side - 0.03, -s, h1 - 0.05)
+            hi = (s, side + 0.03, h1) if sx else (side + 0.03, s, h1)
+            p.append(box(lo, hi, IRON, tint=IRON_DARK))
     for k in range(5):
         t = -s + 0.2 + 0.2 * k
         p.append(box((t - 0.02, -s, h0), (t + 0.02, s, h0 + 0.04), IRON, tint=IRON_DARK))
