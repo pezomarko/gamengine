@@ -82,6 +82,32 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
+    /// The eight bodies in the resting pose or the kneel (LOOK.md 13.15), from four sides on
+    /// the ground, or through the way down, as one PNG; how far over the ground each part of
+    /// them is, printed.
+    Pose {
+        /// `sit` or `kneel`.
+        stance: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These looks of the bundle in place of the eight bodies.
+        #[arg(long, value_delimiter = ',')]
+        looks: Vec<String>,
+        /// So many moments of the way down, from the right, in place of the four sides.
+        #[arg(long)]
+        moments: Option<usize>,
+        /// The other way round (a shield on the left arm).
+        #[arg(long)]
+        mirrored: bool,
+        /// A prop on the back.
+        #[arg(long)]
+        back: Option<String>,
+        /// The ground falls ahead of the body by so many degrees.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        slope: f32,
+    },
     /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
     /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
     /// model it is of, whole, from the front and from its left.
@@ -185,6 +211,30 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
+            Ok(())
+        }
+        ContentCmd::Pose {
+            stance,
+            out,
+            built,
+            looks,
+            moments,
+            mirrored,
+            back,
+            slope,
+        } => {
+            let (w, h, rgba) = crate::posed::sheet(&crate::posed::Asked {
+                built: &built,
+                stance: &stance,
+                looks: &looks,
+                moments,
+                mirrored,
+                back: back.as_deref(),
+                slope,
+            })?;
+            std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
+                .with_context(|| format!("writing {}", out.display()))?;
+            println!("content: {stance}, {w} x {h} -> {}", out.display());
             Ok(())
         }
         ContentCmd::Faces { built, out } => faces(&built, &out),

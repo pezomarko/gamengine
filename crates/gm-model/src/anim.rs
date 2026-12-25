@@ -247,9 +247,9 @@ fn stance(i: &AnimInput) -> Pose {
             p.rot[HEAD] = ry(-6.0);
             p.offset.z = -i.hips_z * 0.44;
         }
-        anim::SIT => {
-            // On the ground, knees up, hands on them: resting, and plainly not fighting
-            // (SKILLS.md 2).
+        anim::SIT | anim::RISE => return crate::rest::standard(i.hips_z, t),
+        anim::KNEEL => {
+            // On the ground, knees up, hands on them: before an altar (LOOK.md 13.14).
             legs(&mut p, -125.0, 120.0, -115.0, 115.0);
             arms(&mut p, 82.0, -50.0, -50.0, 30.0, 30.0);
             torso(&mut p, 8.0, 0.0);

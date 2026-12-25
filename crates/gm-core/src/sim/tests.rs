@@ -4981,6 +4981,7 @@ fn a_seated_body_rests_after_three_seconds() {
     run(&mut zone, &world, &idle, 2 * 64);
     let p = zone.player(a).unwrap();
     assert!(p.mover.seated());
+    assert_eq!(p.anim, anim::SIT);
     assert_eq!((p.mover.focus, p.health), (0.0, 10), "no rest before 3 s");
     let st = p.mover.stamina;
     let d = p.sheet.derived;
@@ -5010,6 +5011,10 @@ fn a_move_stands_a_sitter_up_over_half_a_second() {
         zone.player(a).unwrap().mover.seat,
         Seat::Rising(_)
     ));
+    // Everybody sees it get up, for as long as that takes (v50): seated by the rules still.
+    let shown = zone.player(a).unwrap().anim;
+    assert_eq!(shown, anim::RISE);
+    assert!(anim::sits(shown));
     run(
         &mut zone,
         &world,

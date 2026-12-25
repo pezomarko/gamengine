@@ -1818,6 +1818,72 @@ metres, and where the map has none (the dungeon's altar) the two candles on the 
 `scripts/dev/skin-gen.py`), since the same day: in the Arena friend and foe were told apart by the
 blue line's absence alone (B-35).
 
+**The kneel has a name** (2026-12-25, SIT-1): it is the stance `anim::KNEEL`, the pose every
+sitting body had until that day (knees up, the hands before them), to the pixel. The owner found
+it right here and not for resting (13.15). No zone says it: the client draws it of whoever sits
+**before an altar, turned to its stone** (within the altar's reach and 25 degrees, `act::kneels`),
+which is how the rite sits a man down, so whoever looks on sees him kneel as he does himself; and
+while the own act is played, of the own squad wherever it sat down. One who rests at an altar with
+his side or his back to it rests. A scene that wants somebody on his knees names the stance.
+
+### 13.15 A body at rest (2026-12-25, SIT-1)
+
+The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
+1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
+like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
+on its heel, the right one bent with the knee up and the right hand hanging over it, the left arm
+out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
+body sat with both knees up and its hands before them: now the kneel, 13.14.)
+
+- **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
+  joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
+  and the knee. The pose then puts each of them on the floor and bends the limbs to reach
+  (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
+  the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
+  that for one body.
+- **The floor it has** (`avatars::ground_under`): a trace under each of the four, kept while the
+  body stays. On a slope or a step (to 16 units) the heel and the hand go to their own floor.
+- **Down in 0.7 s, up in the 0.5 the mover takes.** The feet stay where they stood, the hand goes
+  back for the ground, the seat comes down behind the heels, the one leg slides out; the same way
+  up. The rest itself still begins after three seconds (SKILLS.md 2). So that others see it, the
+  zone says `anim::RISE` for as long as a body gets up (PROTOCOL.md 56): until then it said `SIT`
+  and the body stood up in one frame's fade when it was over.
+- **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
+  on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
+  body in its own time, so a squad that sat down together does not nod together.
+- **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
+  the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
+  one argument (`mirrored`), and no row of data asks for it yet.
+- **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
+  never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
+  knee stood across its bearer's face. The own hands of First Person keep theirs.
+- **What hangs on the back** is turned across it, about its middle, no further than brings its end
+  off the ground (`rest::attach_back`); a dagger hangs as it did.
+- **It stays turned the way it sat down** (`app::facing`), whatever its player looks at: the camera
+  goes round it, and he sees his own face. Until then a body on the ground swung round with the
+  view. Up again, it turns to where he looks.
+- **First Person** draws no body of one's own, sitting or standing; everybody else's is this one.
+
+Known: the Sorceress's coat tail hangs stiff from the hips (the rig has no bone for it) and its
+lower end is in the ground under her. A clip row for the stance `sit` would go before all of this,
+as before every procedural pose (MODELS.md 9.1). **A squad still gets up and goes round** a commander
+who sits and turns his view (its places lie by the way he looks), and one of it may sit down as he
+gets up. Both have a fix of a few lines in `companion.rs`, tried and taken out again the same day:
+it changed the course of every raid from its first rest on (as many were cleared), which wants a
+measure of its own.
+
+*Rejected:* a table of angles for the eight bodies (it is right on one height of floor and one
+length of arm, and every new body needs another); a clip (the planted hand would slide on a body
+of other proportions, and the floor is not in it); a word on the wire for "this one performs the
+rite" (whoever kneels is known by where he sits and what he faces); the weapon laid on the ground
+beside the body (nobody's hand would put it there).
+
+**Looking at it**: `gm-tools content pose sit --out F.png` draws the eight bodies on their own
+meshes from four sides on a line that is the ground, and prints how far each part of them is over
+it (`kneel` for 13.14's; `--moments 9` the way down; `--slope 15`; `--mirrored`; `--back
+greatsword`; `--looks KEY,KEY`). In the game's renderer: `--crowd-state sit`, `sit-rise` (down for
+three seconds, then up), `kneel` (CONTENT.md 9).
+
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 
 The inventory read `kit ?3` and `kit ?3 of 5`. The game writes `kit ×3 of 5` (the item

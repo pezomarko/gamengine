@@ -53,9 +53,7 @@ impl App {
         let near: Vec<Vec3> = bodies.iter().filter(|e| e.alive()).map(|e| e.pos).collect();
         let first = c.sheet.build.aspects.iter().next();
         let ink = first.map_or(PLAIN, |e| crate::avatars::ASPECT_COLOURS[e as usize]);
-        let props = self.bsp.props();
-        let stones = props.iter().filter(|p| p.model.starts_with("altar"));
-        let place = Place::of(man, point, stones.map(|p| p.origin));
+        let place = Place::of(man, point, self.stones().into_iter());
         let shot = act::shot(solid!(self), &place, &near);
         log::info!(
             "the rite is played: {name:?} at {:?}, {shot:?}",
@@ -154,6 +152,43 @@ impl App {
     pub(in crate::app) fn act_holds(&self) -> Option<(f32, f32)> {
         let act = self.screens.moments.act.as_ref()?;
         Some((act.place.yaw(), self.seconds() - act.began))
+    }
+
+    /// Who sits before an altar, turned to its stone, is drawn on his knees (`act::kneels`);
+    /// so are the own body and its squad, wherever they sat down, while the own act is played.
+    pub(in crate::app) fn altars_kneel(&mut self) {
+        use gm_core::sim::anim;
+        let knees: Vec<usize> = (self.scene.bodies.iter().enumerate())
+            .filter(|(_, b)| anim::sits(b.anim) && self.kneels(b))
+            .map(|(i, _)| i)
+            .collect();
+        for i in knees {
+            self.scene.bodies[i].anim = anim::KNEEL;
+        }
+    }
+
+    fn kneels(&self, body: &crate::avatars::Body) -> bool {
+        let online = self.online.as_ref();
+        let mine = body.key == crate::avatars::OWN
+            || online.is_some_and(|o| o.squad.iter().any(|m| m.id == body.key));
+        if mine && self.screens.moments.acting() {
+            return true;
+        }
+        let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
+        let near = |at: &&Vec3| gm_net::control::stall_in_reach((**at).into(), feet.into());
+        self.altars.iter().find(near).is_some_and(|point| {
+            let place = Place::of(body.origin, *point, self.stones().into_iter());
+            act::kneels(&place, body.yaw)
+        })
+    }
+
+    /// The map's altars of stone (`Place::of`).
+    fn stones(&self) -> Vec<Vec3> {
+        let props = self.bsp.props().into_iter();
+        props
+            .filter(|p| p.model.starts_with("altar"))
+            .map(|p| p.origin)
+            .collect()
     }
 
     /// The act seen from outside: a First Person body is drawn too.

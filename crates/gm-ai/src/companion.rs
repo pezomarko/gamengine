@@ -568,7 +568,7 @@ impl Companion {
         };
         if c.vel.truncate().length() > 10.0 {
             self.stood = s.tick;
-        } else if c.anim == anim::SIT {
+        } else if anim::sits(c.anim) {
             self.stood = s.tick.wrapping_sub(s.hz); // (who sits has stopped)
         }
         self.lead += (c.vel.truncate() - self.lead) * (1.0 - (-s.dt() / LEAD_SECS).exp());
@@ -618,7 +618,7 @@ impl Companion {
             let speed = c.vel.truncate().length() + (far - arrive) * CATCH_UP;
             let pace = (speed / own).clamp(LEAST_PACE, 1.0);
             self.fighter.amble(s, goal, arrive * 0.5, pace)
-        } else if c.anim == anim::SIT {
+        } else if anim::sits(c.anim) {
             // The commander rests, and its squad with it (SKILLS.md 2).
             self.fighter.sit(s)
         } else {

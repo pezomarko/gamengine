@@ -7,15 +7,14 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-#[cfg(not(target_arch = "wasm32"))]
-use gm_core::trace::CollisionWorld;
-use gm_core::trace::Hull;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::Status;
 use gm_model::Model;
 use gm_model::anim::{Act, Animator, Motion};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
+use gm_model::rest::{self, Fit, Ground, Rest};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
 
 use crate::cache::{CacheStats, ModelCache};
@@ -126,6 +125,50 @@ struct Track {
     animator: Animator,
     last: Vec3,
     seen: u64,
+    /// Its way down to the ground and up again (LOOK.md 13.15), and the ground it found there.
+    rest: Rest,
+    ground: Option<Found>,
+}
+
+/// The floor under a resting body, and where it was looked for: the place, the yaw, the side.
+#[derive(Clone, Copy)]
+struct Found {
+    at: (Vec3, f32, bool),
+    ground: Ground,
+}
+
+/// A floor further than this under or over the one a body sits on is no floor for its hand or
+/// its heel: a ledge it sits at, a wall at its back.
+const REST_STEP: f32 = 16.0;
+
+/// The floor under the four things of a resting body that touch it, where it sits at `feet`
+/// turned to `yaw`, drawn `size` times its model.
+fn ground_under(
+    bsp: &Bsp,
+    fit: &Fit,
+    (feet, yaw, mirrored): (Vec3, f32, bool),
+    size: f32,
+) -> Ground {
+    let turn = glam::Quat::from_rotation_z(yaw.to_radians());
+    let mut ground = Ground::LEVEL;
+    for (over, mark) in ground.over.iter_mut().zip(fit.marks(mirrored)) {
+        let at = feet + turn * mark * size;
+        let (from, to) = (at + Vec3::Z * REST_STEP, at - Vec3::Z * REST_STEP);
+        let hit = bsp.trace(Hull::Point, from, to);
+        if !hit.start_solid && hit.fraction < 1.0 {
+            *over = (hit.end.z - feet.z) / size;
+        }
+    }
+    let seat = feet + turn * fit.marks(mirrored)[0] * size;
+    let under = bsp.trace(
+        Hull::Point,
+        seat + Vec3::Z * REST_STEP,
+        seat - Vec3::Z * REST_STEP,
+    );
+    if under.plane_normal.z > 0.5 {
+        ground.normal = turn.inverse() * under.plane_normal;
+    }
+    ground
 }
 
 /// An official avatar's atlas kept on the CPU for the composites (`keep_body`).
@@ -712,6 +755,8 @@ impl Avatars {
             animator: Animator::new(body.anim),
             last: body.origin,
             seen: 0,
+            rest: Rest::first(body.anim),
+            ground: None,
         });
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
@@ -720,9 +765,20 @@ impl Avatars {
         }
         track.last = body.origin;
         track.seen = self.frame;
-        let pose = track.animator.advance_motion(
-            body.anim,
-            body.crouched,
+        // The resting pose is solved for the body it is drawn on (LOOK.md 13.15); a clip the
+        // set has for the stance goes before it, as before every procedural pose.
+        let clip = motion
+            .clips
+            .and_then(|set| set.play(anim::SIT, motion.hold, None, motion.look, None));
+        let fit = characters
+            .info(slot)
+            .and_then(|i| i.fit)
+            .filter(|_| track.rest.drawn(body.anim) && !motion.rigid)
+            .filter(|_| clip.is_none());
+        let stance = fit.map_or(body.anim, |_| Rest::under(body.anim));
+        let mut pose = track.animator.advance_motion(
+            stance,
+            body.crouched && !anim::sits(body.anim),
             dt,
             moved,
             body.pitch,
@@ -735,6 +791,33 @@ impl Avatars {
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.
         let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
+        // A shield stays on the left arm (below): that arm lies on the knee, and the body
+        // leans on the other.
+        let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+        let sits = fit.map(|fit| {
+            let at = (feet, body.yaw, on_arm);
+            let found = track.ground.filter(|f| {
+                let turned = (f.at.1 - at.1 + 180.0).rem_euclid(360.0) - 180.0;
+                (f.at.0 - at.0).length() < 0.5 && turned.abs() < 1.0 && f.at.2 == at.2
+            });
+            let found = found.unwrap_or_else(|| Found {
+                at,
+                ground: ground_under(bsp, &fit, at, size),
+            });
+            track.ground = Some(found);
+            // Each breathes in its own time, by its place among the entities.
+            let seed = (body.key % 97) as f32 * 7.3;
+            let nod =
+                glam::Quat::from_rotation_y((body.pitch * 0.3).clamp(-15.0, 15.0).to_radians());
+            track.rest.lay(body.anim, dt, &mut pose, |u, t| {
+                let mut p = fit.resting(u, t, seed, on_arm, &found.ground);
+                p.rot[rig::bone::HEAD] = nod * p.rot[rig::bone::HEAD];
+                p
+            });
+            found.ground
+        });
+        // (The kneel holds its weapon as a standing body does.)
+        let sits = sits.filter(|_| body.anim != anim::KNEEL);
         let world = Mat4::from_translation(feet)
             * Mat4::from_rotation_z(body.yaw.to_radians())
             * Mat4::from_scale(Vec3::splat(size));
@@ -758,7 +841,16 @@ impl Avatars {
             && (body.prop.is_some() || body.off.is_some())
         {
             let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
-            let right = if body.sheathed {
+            let reach = |slot: Option<usize>| {
+                let held = slot.and_then(|s| characters.info(s));
+                held.map_or((Vec3::ZERO, Vec3::ZERO), |i| i.reach)
+            };
+            // (A gunman's is never sheathed, a fighter's not for ten seconds: on the ground
+            // the hands are the pose's.)
+            let sheathed = body.sheathed || (sits.is_some() && track.rest.down());
+            let right = if sheathed && let Some(ground) = &sits {
+                rest::attach_back(&info.pivots, &skin, reach(body.prop), false, ground)
+            } else if sheathed {
                 gm_model::pose::prop_attach_back(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach(&info.pivots, &skin)
@@ -768,8 +860,12 @@ impl Avatars {
             // focus (`flat`) stay on the arm, which hangs at the side out of a fight
             // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
             // behind a Soldier saw of him).
-            let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
-            let left = if body.sheathed && !on_arm {
+            let left = if sheathed
+                && !on_arm
+                && let Some(ground) = &sits
+            {
+                rest::attach_back(&info.pivots, &skin, reach(body.off), true, ground)
+            } else if sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach_left(&info.pivots, &skin)
@@ -1097,7 +1193,11 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "air" => (anim::AIR, 0.0, None),
         "guard" => (anim::GUARD, 0.0, None),
         "parry" => (anim::PARRY, 0.0, None),
+        // (`sit-rise`: down for three seconds, and up again.)
         "sit" => (anim::SIT, 0.0, None),
+        "sit-rise" if t < 3.0 => (anim::SIT, 0.0, None),
+        "sit-rise" if t < 3.0 + rest::UP_SECS => (anim::RISE, 0.0, None),
+        "kneel" => (anim::KNEEL, 0.0, None),
         "dead" => (anim::DEAD, 0.0, None),
         "hit" if t < 0.6 => (anim::STAGGER, 0.0, None),
         "blow" | "blow-running" => {

@@ -2857,8 +2857,10 @@ fn compute_anim(p: &Player) -> u8 {
     if p.mover.statuses.staggered() {
         return anim::STAGGER;
     }
-    if p.mover.seated() {
-        return anim::SIT;
+    match p.mover.seat {
+        super::Seat::Down(_) => return anim::SIT,
+        super::Seat::Rising(_) => return anim::RISE,
+        super::Seat::Up => {}
     }
     if p.mover.reloading(p.last_input_tick) {
         return anim::RELOAD;
