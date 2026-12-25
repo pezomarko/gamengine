@@ -903,9 +903,15 @@ it keeps 24 and 96 m. **The walk through the gate in the client** (a UI script o
 stage's display, the software GPU, muted, `--report`): from 97 m outside the outer face to
 132 m inside the inner one, 253 m at 320 u/s in every second, never in the air, 7 units
 from the road's line at the most, x -18 to 12 in the passage. **Today's maps are the same
-bytes** (15 captures); the browser builds and the client's size: section 13.
+bytes** (15 captures, five views on three adapters, the tip against its base), and **both
+browser builds** are the same size to the byte (2,070,501 and 4,050,147), with the same
+functions (2,554 and 5,316), no function's body changed and the code section the same
+bytes; 39 bytes of each data section differ, the line numbers of the files both builds
+share. The native client grows by 78,880 bytes to 12,204,192 (on main 4d3b4298, where the
+package was rebased: its commits there are 9788addd to 6ae86b9c, and the build measured
+above is ed5ce390's).
 
-**What it lacks to the eye** (36 captures at 1920x1080 and the walk's,
+**What it lacks to the eye** (37 captures at 1920x1080 and the walk's 14,
 `/home/jrakic/Documents/gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
 piece's baked light*: the gatehouse is a darker, greyer, textured stone (the tile
 `stone_wall` under a lightmap that knows the towers' shade and dirt: 0.66 of its paint on
@@ -1128,6 +1134,9 @@ that every zone's inputs share.
      until then.
   3. The land's own faults the drawing shows (15's to mend): the lake's level over its
      shore, the river's banks in the sea, a weir's sill ragged by the cells.
+  4. The native client is 12,204,192 of 12,582,912 bytes (on main 4d3b4298): 378,720
+     left; the piece, the water and the trees are 78,880 of it. The browser builds are
+     unchanged (8).
 
 ## 14. The land on disk
 

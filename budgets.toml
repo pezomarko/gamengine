@@ -38,7 +38,7 @@ max_lightmap_bytes = 16777216
 # fit in what was left: native 10,390,792 of 10,485,760, WebGL2 3,464,316 of 3,538,944,
 # JavaScript 185,123 of 196,608. Streamed art has a budget of its own, [art]. Every client pull
 # request reports what it adds to the native client and to both browser builds (PLAN.md 2.6).
-max_binary_bytes = 12582912     # 12 MiB absolute, from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,149,376 with the land drawn (2026-12-24, on main f527c832; WORLD.md 8: 274,416 of it), 433,536 left
+max_binary_bytes = 12582912     # 12 MiB absolute, from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,204,192 with the land drawn and its piece, water and trees (2026-12-25, on main 4d3b4298; WORLD.md 8: 78,880 of it the piece, the water and the trees, over 12,125,312 with the land's ground and solids alone), 378,720 left
 max_regression_bytes = 1048576  # 1 MiB over ci/baselines/gm-client-size fails (moving the baseline: docs/BUILDING.md)
 max_rss_bytes = 209715200       # 200 MiB (Phase 1 acceptance); product ceiling is 500 MiB
 min_fps = 60                    # on the reference iGPU; only checked on a self-hosted runner
