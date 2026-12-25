@@ -71,7 +71,10 @@ name = "Training dummy"
 model = "dummy"
 rigid = true
 holds = ""
-frame = "colossus"
+# As wide as it is drawn: 13 units to a side, where its arms end at 12.9 (a colossus's 18
+# until 2026-12-25: an arrow aimed past it met 5 units of air. MODES.md 3.3). The hull alone: what
+# is `still` takes a blow as a colossus does, whatever its frame.
+frame = "caster"
 aspects = ["ground"]
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
 health = 500

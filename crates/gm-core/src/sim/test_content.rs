@@ -3986,7 +3986,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             build: Build {
                 mode: Mode::Action,
                 body: None,
-                frame: ArchetypeFrame::Colossus,
+                frame: ArchetypeFrame::Caster,
                 attributes: Attributes::flat(5),
                 aspects: Aspects::one(Element::Ground),
                 primary: id(&pack, "staff"),
