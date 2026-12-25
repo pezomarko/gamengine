@@ -54,6 +54,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         screens: Screens {
             front_up: start.front.is_some() && start.online.is_none(),
             title: None,
+            walk: None,
             front: start.front,
             menu: None,
             chat: Chat::default(),
@@ -747,12 +748,15 @@ pub async fn run_web() -> Result<(), String> {
 
     let page = PageOptions::read();
     let mut opts = page_options(&page)?;
-    // As natively (`run`): a person's screens stand in front of the title scene.
+    // As natively (`run`): a person's screens stand in front of the title scene, and who walks
+    // around offline walks there.
+    let measured = opts.report || opts.script.is_some() || opts.seconds > 0.0;
+    let walks = opts.hub_web.is_none() && opts.connect_web.is_none() && !measured;
     opts.title_scene = page.string("map").is_none()
         && opts.hub_web.is_some()
         && opts.connect_web.is_none()
         && opts.seconds == 0.0;
-    let default = if opts.title_scene {
+    let default = if opts.title_scene || walks {
         TITLE_MAP
     } else {
         "test_room"
@@ -780,6 +784,8 @@ pub async fn run_web() -> Result<(), String> {
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     // Frames come from `requestAnimationFrame`: each redraw asks for the next.
     event_loop.set_control_flow(ControlFlow::Wait);
-    event_loop.spawn_app(app(opts, bsp, palette, sim, start));
+    let mut app = app(opts, bsp, palette, sim, start);
+    app.screens.walk = walks.then_some(crate::menu::Walk(None));
+    event_loop.spawn_app(app);
     Ok(())
 }
