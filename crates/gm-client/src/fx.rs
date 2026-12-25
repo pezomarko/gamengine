@@ -2823,7 +2823,7 @@ mod tests {
                 fx.it_sticks();
             }
             let (mut lasts, mut later) = (0, 0);
-            for n in 1..=1200 {
+            for n in 1..=1400 {
                 fx.begin(1.0 / 60.0);
                 fx.fly(&world, bodies);
                 let mut mesh = FxMesh::default();
