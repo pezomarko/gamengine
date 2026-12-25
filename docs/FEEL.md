@@ -1107,6 +1107,48 @@ that is not marked "by design, because".
   all the old way and 18,913 this way, never past their own tick; with every snapshot late
   alike nothing tells the client, and both are as early. It moves the tick a hit's sound is
   spaced by (SOUND.md 3).
+- 2026-12-25. The blow heard (package AP6b, the sound's coder seat; SOUND.md 2.1, 3, 3.1, 6).
+  The architect's decisions as built, and what the coder decided, for the architect to confirm:
+  1. **The table grows** (SOUND.md 2.1): a beat may be a list of lines, each played when it is
+     for the blow's kind and after its own delay; a line's `after_ms`, `reach`, `kind`
+     (slash, pierce, blunt, bolt, element, heavy) and `vary_by`; four beats, `blocked`,
+     `broken`, `miss`, `reload`. The manifest's record grows: format 11.
+  2. **Every word of a hit of a row that names a set is heard**, on every body it struck (a
+     stranger's too: the zone tells every client every hit since v32, so it needs no byte),
+     every word but a lasting harm's pulse, which keeps the 0.3 s gap a body. A row heard by
+     the verbs' sets keeps today's rule. Decided by the coder: a pulse as the hold and the
+     flinch tell one (3.6's `a_pulse`, RA2's P1 as decided: a word on the zone's pulse tick
+     or the tick before it about a body that carries Bleed or Burn; the zone's kind of a hit
+     is not on the wire), so that a word felt by nobody is not heard as a blow's bite either.
+     Its cost: a blow that lands on such a tick on such a body keeps the gap (2 of a second's
+     64 ticks at 64 Hz, 2 of 20 at 20 Hz; a pulse comes once a second). Rejected: the
+     striker's drawn stance (a pulse told while its striker strikes again is heard without
+     the gap, a blow whose striker the picture shows done is not); a count of strikes (a word
+     is shown in its frame before the samples are read, so the strike of that frame is not
+     counted yet).
+  3. **A stagger beside a hit**: at 0.6 when a `hit`, `caught` or `blocked` of a row's own set
+     on the same body is heard in the same frame.
+  4. **A guard of a row that names a set** is heard by its set on both bodies: raised (`open`),
+     a blow on it (`blocked`, by the blow's kind, the `heavy` line under a heavy blow's, and no
+     bite or hurt), broken (`GUARD` to `STAGGER`, then the stagger). Decided by the coder:
+     another body's block is the pack's block whose row holds what its off hand holds (its
+     look's `off`: a shield is the Shield Wall, nothing a weapon's block), since no ability
+     goes with a guard on the wire.
+  5. **A blow's wind-up** from its first tick (another's first `WINDUP` sample, the own press),
+     stopped at its strike or at its `cut` (another's wind-up gone to anything but the blow,
+     the own script stopped before its strike); **a miss** when its window closed with no word
+     of its hand's hit: another body's at its window's close (its words are shown no later
+     than its drawn strike), the own body's when the zone has run the window (its
+     `last_acked_input`), a round trip later, since nothing else tells this client in time
+     (the own blow's contact test is the hold's package's, not on this branch).
+  6. **A firearm's shot of a row that names a set** is its shooter's one-tick cast (its
+     `release`), its bullet's first sample not heard again; **a reload** is its gun's timed
+     lines from the `RELOAD` stance (another's: its last acted gun; the own: the prediction's
+     reload, of its last shot's gun), silent from where it is cut short; **the own dash** of a
+     row that names a set is its `release` at its first tick.
+  7. Measured: the scripted fight (rows stripped) and the first kit's scene keep their hashes;
+     one test a rule (`sound::sets`): every word heard, the stagger beside a hit, the wind-up,
+     the miss, the guard, the knockdown, the gun's shot and reload, the own dash.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

@@ -17,7 +17,7 @@ use gm_net::snapshot::{EntityState, SpawnInfo, flags};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
 
-use super::cues::{OwnNow, Struck};
+use super::cues::{Blow, OwnNow, Struck};
 use super::synth::Cue;
 use super::{Listener, Sound};
 
@@ -334,14 +334,20 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 300,
+                blow: Blow::HIT,
             }),
             402 => sound.struck(Struck::Body {
                 id: 4,
                 by: 2,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick: 302,
+                blow: Blow::HIT,
             }),
-            430 => sound.struck(Struck::Own { tick: 330 }),
+            430 => sound.struck(Struck::Own {
+                tick: 330,
+                by: 2,
+                blow: Blow::HIT,
+            }),
             440 => sound.struck(Struck::Parried),
             _ => {}
         }
@@ -352,6 +358,7 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                 by: 7,
                 at: Vec3::new(500.0, 0.0, 32.0),
                 tick,
+                blow: Blow::HIT,
             };
             match frame {
                 70 => sound.struck(on_four(59)),
@@ -360,6 +367,7 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
                     by: 7,
                     at: Vec3::new(-300.0, 700.0, 32.0),
                     tick: 272,
+                    blow: Blow::HIT,
                 }),
                 398 => sound.struck(on_four(298)),
                 460 => sound.struck(on_four(362)),

@@ -9,7 +9,7 @@ use gm_core::sim::{Action, anim, test_content};
 use gm_core::tick::TickRate;
 use gm_model::sound::Beat;
 
-use super::cues::{Heard, Kind, OwnCast, OwnNow, Rule, Sample, Scene, Struck};
+use super::cues::{Blow, Heard, Kind, OwnCast, OwnNow, Rule, Sample, Scene, Struck};
 use super::sets::{Book, Of};
 use super::synth::Cue;
 
@@ -192,6 +192,7 @@ fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
                     by,
                     at: Vec3::new(x, y, 32.0),
                     tick,
+                    blow: Blow::HIT,
                 }
             };
             if k == lands {
@@ -248,6 +249,7 @@ fn ra3_k10_a_fireball_s_catch_is_silent_and_its_burn_s_pulse_is_the_catch() {
                     by: 3,
                     at: Vec3::new(x, y, 32.0),
                     tick,
+                    blow: Blow::HIT,
                 }
             };
             if k == lands {
@@ -425,6 +427,7 @@ fn ra3_k1_the_own_fireball_s_catch_is_heard_by_the_firebolt_let_go_while_it_flew
                 by: 1,
                 at: Vec3::new(x, y, 32.0),
                 tick: 169,
+                blow: Blow::HIT,
             });
         }
         let mut caught = said(&s.take(o));
@@ -490,6 +493,7 @@ fn ra3_k2_a_burn_s_pulse_near_an_area_s_landing_is_heard_as_a_body_caught() {
                         by: 3,
                         at: burning + Vec3::Z * 8.0,
                         tick: k - 1,
+                        blow: Blow::HIT,
                     });
                 }
                 s.sample(body(3, k, her, stance, acting));
@@ -560,6 +564,7 @@ fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
                     by: 3,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             s.sample(body(3, k, her, stance, acting));
@@ -672,6 +677,7 @@ fn ra3_k4_the_riposte_s_hit_is_never_the_parry_s() {
         by: 1,
         at: Vec3::new(60.0, 0.0, 32.0),
         tick: 245,
+        blow: Blow::HIT,
     });
     let heard = s.take(o);
     let riposte: Vec<_> = heard
@@ -839,6 +845,7 @@ fn ra3_what_a_frame_pays_with_sixteen_casting() {
                             by: 10 + i,
                             at: at((i + 1 + n) % bodies),
                             tick: tick + 3,
+                            blow: Blow::HIT,
                         });
                     }
                     s.sample(area(area_id, tick, 10 + i, at(i) + Vec3::X * 200.0));
@@ -895,6 +902,7 @@ fn ra3_k7_a_hit_three_tenths_of_a_second_on_is_never_heard_at_20_hz() {
             by: 5,
             at,
             tick,
+            blow: Blow::HIT,
         };
         s.struck(word(t));
         s.struck(word(t + 6));
@@ -1009,6 +1017,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                     by: 3,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             if k == lands {
@@ -1017,6 +1026,7 @@ fn ra3_k11_a_silent_word_takes_the_gap_of_a_blow_that_would_be_heard() {
                     by: 5,
                     at: dummy + Vec3::Z * 8.0,
                     tick: k - 1,
+                    blow: Blow::HIT,
                 });
             }
             let h = s.take(o);

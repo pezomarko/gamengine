@@ -40,6 +40,9 @@ pub struct Line {
     pub kind: u8,
     /// Its spread by whose it is alone, not by the cue's count too.
     pub by_body: bool,
+    /// It is of a row's own set (not a verb's, nor a status's): what a stagger heard with a
+    /// hit is quieter beside (`Scene::take`).
+    pub named: bool,
 }
 
 /// The bit of a kind of blow (`gm_model::sound::KINDS`' order: slash, pierce, blunt, bolt,
@@ -66,11 +69,15 @@ struct Known {
     bursts: bool,
     /// Its first step is a parry (the guard whose stance is `PARRY`).
     parry: bool,
+    /// Its first step is a block (the guard whose stance is `GUARD`), and the prop its row
+    /// holds (a shield in the off hand: which block a guarding body raises).
+    block: Option<Option<String>>,
     /// The kind of its blow (`kind_bit`s but `HEAVY`), its row's `heavy` flag and its first
-    /// blow's wind-up ticks (heavy at `HEAVY_WINDUP_SECS`).
+    /// blow's wind-up ticks (heavy at `HEAVY_WINDUP_SECS`), whether it is a firearm's.
     kind: u8,
     heavy: bool,
     windup: u32,
+    gun: bool,
 }
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
@@ -173,6 +180,7 @@ impl Book {
                     reach,
                     kind: l.kind.as_deref().map_or(0, kind_bit),
                     by_body: l.by_body,
+                    named: false,
                 });
             }
             book.sets.push(lines);
@@ -191,6 +199,7 @@ impl Book {
                 .map(|d| {
                     let first = d.ability.steps.first().map(|s| &s.verb);
                     let (kind, windup) = blow_of(&d.ability);
+                    let row = m.ability(&d.key);
                     Known {
                         set: m
                             .ability(&d.key)
@@ -204,9 +213,12 @@ impl Book {
                         bursts: matches!(first, Some(Verb::Projectile(p))
                             if p.on_hit.iter().any(|t| matches!(t, Trigger::Area(_)))),
                         parry: matches!(first, Some(Verb::Guard(Guard::Parry(_)))),
+                        block: matches!(first, Some(Verb::Guard(Guard::Block(_))))
+                            .then(|| row.and_then(|r| r.prop.clone())),
                         kind,
                         heavy: d.ability.heavy,
                         windup,
+                        gun: d.ability.firearm.is_some(),
                     }
                 })
                 .collect();
@@ -311,10 +323,11 @@ impl Book {
             return Vec::new();
         };
         let cast = self.known(of).map_or(0, |k| k.cast) as f32 * dt;
+        let named = !matches!(of, Of::Status(_)) && self.named(of);
         set.iter()
             .filter(|l| l.beat == beat as u8 && (l.kind == 0 || l.kind & kind != 0))
             .map(|&l| {
-                let mut line = l;
+                let mut line = Line { named, ..l };
                 if line.charge {
                     line.pitch = if cast > 0.0 {
                         samples(&line.cue.patch()) as f32 / RATE as f32 / cast
@@ -342,6 +355,34 @@ impl Book {
             let heavy = k.heavy || k.windup as f32 * dt >= HEAVY_WINDUP_SECS - 1e-4;
             k.kind | if heavy { HEAVY } else { 0 }
         })
+    }
+
+    /// Whether an ability is a firearm's: its shot is heard at its one-tick cast.
+    pub fn gun(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.gun)
+    }
+
+    /// The block a guarding body raises: the pack's block whose row holds the prop in that
+    /// body's off hand (`prop`: a shield), else the one that holds none (a weapon's block),
+    /// else nobody known (no `acting` goes with a guard on the wire).
+    pub fn block(&self, prop: Option<&str>) -> Of {
+        let mut bare = None;
+        for (i, k) in self.pack.iter().enumerate() {
+            let Some(holds) = &k.block else { continue };
+            if holds.as_deref() == prop {
+                return Of::Pack(i as u16 + 1);
+            }
+            if holds.is_none() && bare.is_none() {
+                bare = Some(i as u16 + 1);
+            }
+        }
+        bare.map_or(Of::Unknown, Of::Pack)
+    }
+
+    /// Whether an ability's first step is a move of the body (a dash): its own move is heard
+    /// as its `release` when its row names a set.
+    pub fn moves(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.verb == MOVE)
     }
 
     /// The committed bundle's manifest with no row naming a set: every ability heard by the
@@ -1104,7 +1145,7 @@ mod tests {
     /// flight heard as it is let go and stopped where it bursts.
     #[test]
     fn the_first_kit_s_other_beats_are_heard_by_their_rules() {
-        use crate::sound::cues::{OwnCast, Rule, Struck};
+        use crate::sound::cues::{Blow, OwnCast, Rule, Struck};
         use gm_core::vocab::Status;
         let pack = test_content::pack(TickRate::COMBAT);
         let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
@@ -1128,6 +1169,7 @@ mod tests {
                 by: 3,
                 at,
                 tick: 20,
+                blow: Blow::HIT,
             });
         }
         // (Its words come a tick before its area's sample: held until it lands.)
@@ -1155,6 +1197,7 @@ mod tests {
             by: 3,
             at: late,
             tick: 90,
+            blow: Blow::HIT,
         });
         s.sample(body(10, 120, 400.0, anim::IDLE, 0));
         assert!(s.take(Vec3::ZERO).is_empty(), "a pulse is no catch");
@@ -1242,6 +1285,624 @@ mod tests {
             "once, by its area"
         );
         assert_eq!(s.stops(), [(flight[1].voice, Cue::Cast)]);
+    }
+
+    /// The manifest with the blow's cues' test sets (AP6b): a blade whose hit is a bite and
+    /// whose miss has a line, a heavy blow with a wind-up stopped at its strike or its cut, a
+    /// shield's guard (raised, a blow blocked by kind with the heavy one under it, broken), a
+    /// musket (its shot of a reach of its own, its reload's timed lines), a dash, and the
+    /// knockdown's fall and its getting up.
+    fn blow_sets() -> Manifest {
+        let mut m = Book::unnamed();
+        m.sounds.retain(|s| s.key != "status/knockdown");
+        let set = |key: &str, lines: Vec<SoundLine>| SoundSetEntry {
+            key: key.into(),
+            lines,
+        };
+        let layer = |patch: &str, pitch: f32, gain: f32| {
+            Some(SoundLayer {
+                patch: patch.into(),
+                pitch,
+                gain,
+            })
+        };
+        m.sounds.push(set(
+            "test/sword",
+            vec![
+                line("strike", "slash_swing", 1.0, 0.75),
+                line("hit", "slash_hit", 1.0, 0.9),
+                line("miss", "swing", 0.5, 0.3),
+            ],
+        ));
+        m.sounds.push(set(
+            "test/heavy",
+            vec![
+                SoundLine {
+                    stop: vec!["strike".into(), "cut".into()],
+                    ..line("windup", "dash", 0.55, 0.3)
+                },
+                line("strike", "slash_swing", 0.62, 0.8),
+                line("hit", "slash_hit", 0.55, 0.9),
+            ],
+        ));
+        m.sounds.push(set(
+            "test/wall",
+            vec![
+                line("open", "blunt_swing", 0.7, 0.25),
+                SoundLine {
+                    kind: Some("slash".into()),
+                    layer: layer("shield_iron", 1.0, 0.55),
+                    ..line("blocked", "shield_wood", 1.1, 0.7)
+                },
+                SoundLine {
+                    kind: Some("blunt".into()),
+                    ..line("blocked", "shield_wood", 0.85, 0.9)
+                },
+                SoundLine {
+                    kind: Some("heavy".into()),
+                    ..line("blocked", "blunt_hit", 0.6, 0.5)
+                },
+                SoundLine {
+                    layer: layer("blunt_hit", 0.6, 0.9),
+                    ..line("broken", "shield_iron", 0.7, 1.0)
+                },
+            ],
+        ));
+        let near = |after_ms: u16, l: SoundLine| SoundLine {
+            after_ms,
+            half: 128.0,
+            far: 400.0,
+            ..l
+        };
+        m.sounds.push(set(
+            "test/musket",
+            vec![
+                SoundLine {
+                    half: 768.0,
+                    far: 4096.0,
+                    ..line("release", "gunshot", 1.0, 1.0)
+                },
+                line("hit", "pierce_hit", 0.85, 0.9),
+                near(50, line("reload", "click", 0.8, 0.4)),
+                near(450, line("reload", "dash", 2.2, 0.15)),
+                near(950, line("reload", "ram", 1.0, 0.45)),
+            ],
+        ));
+        m.sounds
+            .push(set("test/dash", vec![line("release", "dash", 1.2, 0.5)]));
+        m.sounds.push(set(
+            "status/knockdown",
+            vec![
+                SoundLine {
+                    after_ms: 260,
+                    layer: layer("blunt_hit", 0.55, 0.4),
+                    ..line("mark", "land", 0.7, 0.6)
+                },
+                line("ends", "dash", 1.6, 0.3),
+            ],
+        ));
+        for (key, set) in [
+            ("sword", "test/sword"),
+            ("overhead", "test/heavy"),
+            ("shield_wall", "test/wall"),
+            ("musket", "test/musket"),
+            ("dash", "test/dash"),
+        ] {
+            m.abilities.iter_mut().find(|a| a.key == key).unwrap().sound = Some(set.into());
+        }
+        m
+    }
+
+    /// The Soldier's kit as the own body's (the test pack): the Sword, the Shield Wall,
+    /// Mighty Strike and the dash; and a gun build's, the musket in hand.
+    fn soldier(pack: &gm_core::build::ContentPack, gun: bool) -> gm_core::build::Sheet {
+        use gm_core::build::{Build, Sheet};
+        let find = |key: &str| pack.find(key).expect("in the test pack");
+        let build = if gun {
+            Build {
+                mode: gm_core::vocab::Mode::Fps,
+                primary: find("musket"),
+                secondary: find("kick"),
+                guard: None,
+                actives: vec![find("overhead")],
+                ..test_content::phase2_build(pack)
+            }
+        } else {
+            Build {
+                guard: Some(find("shield_wall")),
+                actives: vec![find("overhead"), find("dash")],
+                ..test_content::phase2_build(pack)
+            }
+        };
+        Sheet::new(build, pack, 0)
+    }
+
+    fn slot_of(sheet: &gm_core::build::Sheet, pack: &gm_core::build::ContentPack, key: &str) -> u8 {
+        let id = pack.find(key).unwrap() + 1;
+        let i = sheet.kit.abilities.iter().position(|a| a.id.0 == id);
+        i.expect("in the kit") as u8
+    }
+
+    /// What a frame starts: by rule, patch and gain.
+    fn by_rule(h: &[Heard]) -> Vec<(crate::sound::cues::Rule, Cue, f32)> {
+        h.iter().map(|h| (h.rule, h.cue, h.gain)).collect()
+    }
+
+    /// SOUND.md 3 (AP6b; the architect's answer 7 to the Soldier's kit): every word of a hit
+    /// of a row that names a set is heard, on every body it struck. Two words 6 ticks apart on
+    /// one body (a Backcut on its Sword's recovery at 64 Hz: 0.094 s, where today's 0.3 s gap
+    /// swallowed it) are two bites; a stranger's hit is heard too; a lasting harm's pulse
+    /// (`Blow::pulse`, FEEL.md 3.6's `a_pulse`) keeps the gap; a death blow is
+    /// the death's. A row heard by the verbs' sets keeps today's rule: one hit in 0.3 s, a
+    /// stranger's not heard.
+    #[test]
+    fn every_word_of_a_named_row_s_hit_is_heard_on_every_struck_body() {
+        use crate::sound::cues::{Blow, Rule, Struck};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let at = Vec3::new(60.0, 0.0, 32.0);
+        let word = |on: u32, by: u32, tick: u32, blow: Blow| Struck::Body {
+            id: on,
+            by,
+            at,
+            tick,
+            blow,
+        };
+        let stranger = Blow {
+            known: false,
+            ..Blow::HIT
+        };
+        let pulse = Blow {
+            pulse: true,
+            ..Blow::HIT
+        };
+        s.sample(body(2, 1, 0.0, anim::SWING, id("sword")));
+        s.sample(body(3, 1, 0.0, anim::SWING, id("hammer")));
+        s.take(Vec3::ZERO);
+        for w in [
+            word(9, 2, 10, Blow::HIT),
+            word(9, 2, 16, Blow::HIT),
+            word(10, 2, 17, stranger),
+            word(9, 2, 20, pulse),
+            word(9, 2, 61, Blow::HIT),
+            word(
+                9,
+                2,
+                62,
+                Blow {
+                    killed: true,
+                    ..Blow::HIT
+                },
+            ),
+            word(11, 3, 10, Blow::HIT),
+            word(11, 3, 16, Blow::HIT),
+            word(12, 3, 17, stranger),
+        ] {
+            s.struck(w);
+        }
+        let heard: Vec<(Cue, u32)> = s.take(Vec3::ZERO).iter().map(|h| (h.cue, h.key)).collect();
+        assert_eq!(
+            heard,
+            [
+                (Cue::SlashHit, 9),
+                (Cue::SlashHit, 9),
+                (Cue::SlashHit, 10),
+                (Cue::SlashHit, 9),
+                (Cue::Hit, 11)
+            ]
+        );
+        // (A pulse after the gap is heard.)
+        s.struck(word(9, 2, 90, pulse));
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [(Rule::WordHit, Cue::SlashHit, 0.9)]
+        );
+    }
+
+    /// SOUND.md 3 (AP6b; the architect's answer 7): a stagger heard in the frame a hit of a
+    /// row that names a set is heard on the same body is at 0.6; beside a hit of a row heard by
+    /// the verbs' sets, or alone, at 1 as before.
+    #[test]
+    fn a_stagger_beside_a_named_hit_is_quieter() {
+        use crate::sound::cues::{Blow, Struck};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let at = Vec3::new(60.0, 0.0, 32.0);
+        s.sample(body(2, 1, 0.0, anim::SWING, id("sword")));
+        s.sample(body(3, 1, 0.0, anim::SWING, id("hammer")));
+        for who in [9, 11, 12] {
+            s.sample(body(who, 1, 60.0, anim::IDLE, 0));
+        }
+        s.take(Vec3::ZERO);
+        for (on, by) in [(9, 2), (11, 3)] {
+            s.struck(Struck::Body {
+                id: on,
+                by,
+                at,
+                tick: 20,
+                blow: Blow::HIT,
+            });
+        }
+        for who in [9, 11, 12] {
+            s.sample(body(who, 21, 60.0, anim::STAGGER, 0));
+        }
+        let staggers: Vec<(u32, f32)> = s
+            .take(Vec3::ZERO)
+            .iter()
+            .filter(|h| h.cue == Cue::Stagger)
+            .map(|h| (h.key, h.gain))
+            .collect();
+        assert_eq!(staggers, [(9, 0.6), (11, 1.0), (12, 1.0)]);
+    }
+
+    /// SOUND.md 3 (AP6b): a blow's `windup` from its first tick, a voice its strike or its
+    /// `cut` stops: another body's from its first `WINDUP` sample, stopped by its swing, or
+    /// cut when the wind-up goes to anything but the blow (a stagger); the own body's from its
+    /// press, stopped at its strike, or cut when its script stops first.
+    #[test]
+    fn a_heavy_blow_s_windup_is_heard_from_its_first_tick_and_stopped() {
+        use crate::sound::cues::Rule;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let heavy = id("overhead");
+        s.sample(body(2, 1, 100.0, anim::IDLE, 0));
+        s.sample(body(3, 1, 200.0, anim::IDLE, 0));
+        s.sample(body(2, 2, 100.0, anim::WINDUP, heavy));
+        s.sample(body(3, 2, 200.0, anim::WINDUP, heavy));
+        let windups = s.take(Vec3::ZERO);
+        assert_eq!(
+            by_rule(&windups),
+            [
+                (Rule::Stance, Cue::Dash, 0.3),
+                (Rule::Stance, Cue::Dash, 0.3)
+            ]
+        );
+        s.sample(body(2, 25, 100.0, anim::SWING, heavy));
+        s.sample(body(3, 10, 200.0, anim::STAGGER, 0));
+        let cues: Vec<Cue> = s.take(Vec3::ZERO).iter().map(|h| h.cue).collect();
+        assert_eq!(cues, [Cue::SlashSwing, Cue::Stagger], "the nearer first");
+        let mut stopped: Vec<u32> = s
+            .stops()
+            .iter()
+            .map(|&(v, c)| {
+                assert_eq!(c, Cue::Dash);
+                v
+            })
+            .collect();
+        stopped.sort();
+        let mut want = vec![windups[0].voice, windups[1].voice];
+        want.sort();
+        assert_eq!(stopped, want, "the swing's and the cut's");
+        // The own body's: from the press, stopped at its strike; cut when its script stops.
+        let sheet = soldier(&pack, false);
+        s.book.kit(&sheet.kit);
+        let slot = slot_of(&sheet, &pack, "overhead");
+        s.own(0.0, me(), &[], &[]);
+        let swing = |from: u32| Action::Swing {
+            ability: slot,
+            step: 0,
+            active_from: from,
+            active_until: from + 4,
+        };
+        s.own(0.1, me(), &[], &[(5, swing(28))]);
+        let own = s.take(Vec3::ZERO);
+        assert_eq!(by_rule(&own), [(Rule::OwnWindup, Cue::Dash, 0.3)]);
+        s.predicted(20, Some(slot));
+        assert!(s.take(Vec3::ZERO).is_empty() && s.stops().is_empty());
+        s.predicted(28, Some(slot));
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [(Rule::OwnStrike, Cue::SlashSwing, 0.8)]
+        );
+        assert_eq!(s.stops(), [(own[0].voice, Cue::Dash)]);
+        s.own(0.5, me(), &[], &[(40, swing(63))]);
+        let own = s.take(Vec3::ZERO);
+        s.predicted(45, None);
+        assert!(
+            s.take(Vec3::ZERO).is_empty(),
+            "cut: its set has no `cut` line"
+        );
+        assert_eq!(s.stops(), [(own[0].voice, Cue::Dash)]);
+    }
+
+    /// SOUND.md 3 (AP6b): a blow that struck nothing as its window closed is its `miss`:
+    /// another body's when its swing ends with no word of its hand's hit shown since its
+    /// strike; the own body's once the zone has run its window (the newest tick of the own the
+    /// zone has run, `acked`) with no word of the own hand since its strike.
+    #[test]
+    fn a_blow_that_struck_nothing_is_its_miss() {
+        use crate::sound::cues::{Blow, Rule, Struck};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let sword = id("sword");
+        s.sample(body(2, 1, 100.0, anim::WINDUP, sword));
+        s.sample(body(2, 5, 100.0, anim::SWING, sword));
+        s.sample(body(2, 9, 100.0, anim::RECOVER, sword));
+        let rules: Vec<(Rule, Cue)> = s.take(Vec3::ZERO).iter().map(|h| (h.rule, h.cue)).collect();
+        assert_eq!(
+            rules,
+            [(Rule::Stance, Cue::SlashSwing), (Rule::Miss, Cue::Swing)]
+        );
+        s.sample(body(2, 20, 100.0, anim::WINDUP, sword));
+        s.sample(body(2, 24, 100.0, anim::SWING, sword));
+        s.take(Vec3::ZERO);
+        s.struck(Struck::Body {
+            id: 9,
+            by: 2,
+            at: Vec3::ZERO,
+            tick: 25,
+            blow: Blow::HIT,
+        });
+        s.sample(body(2, 28, 100.0, anim::RECOVER, sword));
+        let cues: Vec<Cue> = s.take(Vec3::ZERO).iter().map(|h| h.cue).collect();
+        assert_eq!(cues, [Cue::SlashHit], "it struck: no miss");
+        // The own: a blow that met nothing, then one whose word came.
+        let sheet = soldier(&pack, false);
+        s.book.kit(&sheet.kit);
+        let slot = slot_of(&sheet, &pack, "sword");
+        s.own(0.0, me(), &[], &[]);
+        let swing = |from: u32| Action::Swing {
+            ability: slot,
+            step: 0,
+            active_from: from,
+            active_until: from + 4,
+        };
+        s.own(0.1, me(), &[], &[(30, swing(40))]);
+        s.predicted(40, Some(slot));
+        s.own_hands(false, false, 43);
+        assert_eq!(
+            s.take(Vec3::ZERO)
+                .iter()
+                .map(|h| h.rule)
+                .collect::<Vec<_>>(),
+            [Rule::OwnStrike],
+            "its window not yet run by the zone"
+        );
+        s.own_hands(false, false, 44);
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [(Rule::OwnMiss, Cue::Swing, 0.3)]
+        );
+        s.own(0.5, me(), &[], &[(60, swing(70))]);
+        s.predicted(70, Some(slot));
+        s.struck(Struck::Body {
+            id: 9,
+            by: 1,
+            at: Vec3::ZERO,
+            tick: 400,
+            blow: Blow::HIT,
+        });
+        s.own_hands(false, false, 80);
+        let rules: Vec<Rule> = s.take(Vec3::ZERO).iter().map(|h| h.rule).collect();
+        assert_eq!(rules, [Rule::OwnStrike, Rule::WordHit], "its word: no miss");
+    }
+
+    /// SOUND.md 3 (AP6b): a guard of a row that names a set, on both bodies: another body's
+    /// block by what its off hand holds (a shield: the Shield Wall), raised (its `open`), a
+    /// blow on it blocked (the word's `absorbed`: its `blocked` by the blow's kind, the heavy
+    /// line under a heavy blow's, no bite), broken (its guard to a stagger: its `broken`, then
+    /// the stagger); a body with nothing in its off hand raises a weapon's block (no set of
+    /// its own: the blow's hit, as before). The own body's guard raised, a blow on it blocked
+    /// (no hurt), broken.
+    #[test]
+    fn a_block_and_a_guard_broken_are_heard_by_the_guard_s_set() {
+        use crate::sound::cues::{Blow, Rule, Struck};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        s.off_hands([(9, Some("shield")), (10, None)].into_iter());
+        s.sample(body(2, 1, 0.0, anim::SWING, id("sword")));
+        s.sample(body(3, 1, 0.0, anim::SWING, id("overhead")));
+        for who in [9, 10] {
+            s.sample(body(who, 1, 60.0, anim::IDLE, 0));
+            s.sample(body(who, 2, 60.0, anim::GUARD, 0));
+        }
+        // (A weapon's block, no set of its own: no line for its raising.)
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [(Rule::Guard, Cue::BluntSwing, 0.25)]
+        );
+        let blocked = Blow {
+            absorbed: 4,
+            ..Blow::HIT
+        };
+        let word = |on: u32, by: u32, tick: u32| Struck::Body {
+            id: on,
+            by,
+            at: Vec3::new(60.0, 0.0, 32.0),
+            tick,
+            blow: blocked,
+        };
+        s.struck(word(9, 2, 5));
+        s.struck(word(9, 3, 40));
+        s.struck(word(10, 2, 5));
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [
+                (Rule::WordBlocked, Cue::ShieldWood, 0.7),
+                (Rule::WordBlocked, Cue::ShieldIron, 0.55),
+                (Rule::WordBlocked, Cue::ShieldWood, 0.7),
+                (Rule::WordBlocked, Cue::ShieldIron, 0.55),
+                (Rule::WordBlocked, Cue::BluntHit, 0.5),
+                (Rule::WordHit, Cue::SlashHit, 0.9)
+            ]
+        );
+        s.sample(body(9, 50, 60.0, anim::STAGGER, 0));
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [
+                (Rule::Guard, Cue::ShieldIron, 1.0),
+                (Rule::Guard, Cue::BluntHit, 0.9),
+                (Rule::Stance, Cue::Stagger, 1.0)
+            ]
+        );
+        // The own body's.
+        let sheet = soldier(&pack, false);
+        s.book.kit(&sheet.kit);
+        s.own(0.0, me(), &[(10, anim::IDLE)], &[]);
+        s.own_hands(true, false, 0);
+        s.own_hands(true, false, 0);
+        s.own(0.1, me(), &[(12, anim::GUARD)], &[]);
+        s.struck(Struck::Own {
+            tick: 60,
+            by: 2,
+            blow: blocked,
+        });
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [
+                (Rule::OwnGuard, Cue::BluntSwing, 0.25),
+                (Rule::WordOwnBlocked, Cue::ShieldWood, 0.7),
+                (Rule::WordOwnBlocked, Cue::ShieldIron, 0.55)
+            ],
+            "raised, blocked: no hurt"
+        );
+        s.own(0.2, me(), &[(20, anim::STAGGER)], &[]);
+        let broken: Vec<(Rule, Cue)> = s.take(Vec3::ZERO).iter().map(|h| (h.rule, h.cue)).collect();
+        assert_eq!(
+            broken,
+            [
+                (Rule::OwnGuard, Cue::ShieldIron),
+                (Rule::OwnGuard, Cue::BluntHit),
+                (Rule::OwnStagger, Cue::Stagger)
+            ]
+        );
+    }
+
+    /// SOUND.md 3 (AP6b): a knockdown is heard by its bit (`status/knockdown`): the body's
+    /// fall a line's delay after the bit comes (0.26 s: the frame that far on at 60 frames a
+    /// second), with its layer; its getting up as the bit goes.
+    #[test]
+    fn a_knockdown_falls_and_gets_up() {
+        use gm_core::vocab::Status;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let down = 1u32 << Status::Knockdown.index();
+        s.sample(body(5, 1, 60.0, anim::IDLE, 0));
+        s.advance(1.0 / 60.0);
+        s.take(Vec3::ZERO);
+        s.sample(Sample {
+            status: down,
+            ..body(5, 2, 60.0, anim::DOWN, 0)
+        });
+        let mut heard = Vec::new();
+        for frame in 0..30 {
+            s.advance(1.0 / 60.0);
+            for h in s.take(Vec3::ZERO) {
+                heard.push((frame, h.cue));
+            }
+        }
+        assert_eq!(heard, [(16, Cue::Land), (16, Cue::BluntHit)]);
+        s.sample(body(5, 120, 60.0, anim::IDLE, 0));
+        s.advance(1.0 / 60.0);
+        assert_eq!(
+            s.take(Vec3::ZERO).iter().map(|h| h.cue).collect::<Vec<_>>(),
+            [Cue::Dash]
+        );
+    }
+
+    /// SOUND.md 3 (AP6b): a firearm's shot of a row that names a set is its shooter's
+    /// one-tick cast, its `release`, of the reach its line says (its bullet's first sample is
+    /// not heard again); one heard by the verbs' sets as before (the cast, the bolt's
+    /// launch). Its reload is its timed lines from the `RELOAD` stance's first sample, at
+    /// their delays; a reload cut short is silent from there; the own body's from its
+    /// prediction's reload.
+    #[test]
+    fn a_gun_s_shot_and_its_reload_are_heard_by_its_set() {
+        use crate::sound::cues::Rule;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let (musket, pistol) = (id("musket"), id("pistol"));
+        let bolt = |sid: u32, owner: u32, tick: u32| Sample {
+            kind: Kind::Projectile,
+            owner,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(sid, tick, 300.0, 0, 0)
+        };
+        s.sample(body(2, 1, 0.0, anim::IDLE, 0));
+        s.sample(body(3, 1, 0.0, anim::IDLE, 0));
+        s.sample(body(2, 2, 0.0, anim::CAST, musket));
+        s.sample(body(3, 2, 0.0, anim::CAST, pistol));
+        s.sample(bolt(40, 2, 2));
+        s.sample(bolt(41, 3, 2));
+        let shots = s.take(Vec3::ZERO);
+        assert_eq!(
+            shots.iter().map(|h| (h.key, h.cue)).collect::<Vec<_>>(),
+            [(2, Cue::Gunshot), (3, Cue::Cast), (41, Cue::Launch)]
+        );
+        assert_eq!(shots[0].reach, (768.0, 4096.0));
+        // Its reload: the lines at 50, 450 and 950 ms; another's cut short by a stagger.
+        s.sample(body(2, 3, 0.0, anim::RELOAD, 0));
+        s.sample(body(3, 3, 0.0, anim::RELOAD, 0));
+        let mut heard = Vec::new();
+        for frame in 0..70 {
+            if frame == 20 {
+                s.sample(body(3, 30, 0.0, anim::STAGGER, 0));
+            }
+            s.advance(1.0 / 60.0);
+            for h in s.take(Vec3::ZERO) {
+                if h.cue != Cue::Stagger {
+                    heard.push((frame, h.key, h.cue));
+                }
+            }
+        }
+        assert_eq!(
+            heard,
+            [(3, 2, Cue::Click), (27, 2, Cue::Dash), (57, 2, Cue::Ram)]
+        );
+        // (A pistol's is the verbs' sets': silent; the musket's reach is its line's.)
+        // The own body's: its shot, then its reload.
+        let sheet = soldier(&pack, true);
+        s.book.kit(&sheet.kit);
+        let slot = slot_of(&sheet, &pack, "musket");
+        s.own(0.0, me(), &[], &[]);
+        s.own(0.1, me(), &[], &[(5, fire(slot))]);
+        s.own_hands(false, false, 0);
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO))[0],
+            (Rule::OwnShot, Cue::Gunshot, 1.0)
+        );
+        s.own_hands(false, true, 0);
+        let mut own = Vec::new();
+        for frame in 0..10 {
+            s.advance(1.0 / 60.0);
+            s.own_hands(false, true, 0);
+            for h in s.take(Vec3::ZERO) {
+                own.push((frame, h.rule, h.cue));
+            }
+        }
+        assert_eq!(own, [(3, Rule::OwnReload, Cue::Click)]);
+    }
+
+    /// SOUND.md 3 (AP6b): the own move (a dash) of a row that names a set is heard as it goes,
+    /// with its script's first tick: its `release`.
+    #[test]
+    fn the_own_dash_of_a_named_row_is_its_release() {
+        use crate::sound::cues::{OwnCast, Rule};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&blow_sets()), Some(&pack));
+        let sheet = soldier(&pack, false);
+        s.book.kit(&sheet.kit);
+        s.own(0.0, me(), &[], &[]);
+        s.own_casts(&[(10, OwnCast::Began(slot_of(&sheet, &pack, "dash")))]);
+        assert_eq!(
+            by_rule(&s.take(Vec3::ZERO)),
+            [(Rule::OwnCast, Cue::Dash, 0.5)]
+        );
     }
 
     /// Review RA1, finding M1 (its test `ra1_a_layer_is_heard_without_its_line`, made to

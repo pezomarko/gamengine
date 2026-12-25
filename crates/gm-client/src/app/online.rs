@@ -867,17 +867,21 @@ fn stamp_of(newest_came: (u32, Instant), newest: u32, polls: (Instant, Instant),
 /// A hit the zone told of, now that it is due (FEEL.md 3.5): a spark where it landed, the
 /// body it took health from lit (whether or not this client knows that body's health),
 /// the number: the own hand's in gold, another's small, the own body's loss in red with
-/// the frame's red edge. Its sound is handed back where the wire carries the struck body's
-/// health (the own body's always): a stranger's hit is heard only as the stagger it causes
-/// (SOUND.md 6), a blow all blocked not at all, a death blow as the death.
+/// the frame's red edge. Handed back for the sound with what it says (`Blow`): the sound's
+/// sets say what of it is heard (`Scene::struck`: a hit of a row heard by the verbs' sets
+/// where the wire carries the struck body's health, as before; a stranger's hit by such a
+/// row only as the stagger it causes, SOUND.md 6; a blow all blocked by a guard of no set of
+/// its own not at all; a death blow as the death), and whether it is a lasting harm's pulse
+/// (`a_pulse`, at the zone's `rate`), which keeps a body's gap.
 fn show_hit(
     w: crate::fx::Word,
     me: u32,
     own: OwnSpot,
     others: &[gm_net::client::RenderEntity],
     effects: &mut crate::fx::Effects,
+    rate: TickRate,
 ) -> Option<crate::sound::cues::Struck> {
-    use crate::sound::cues::Struck;
+    use crate::sound::cues::{Blow, Struck};
     let crate::fx::Said::Hit {
         on,
         at,
@@ -889,10 +893,20 @@ fn show_hit(
     else {
         return None;
     };
-    let heard = amount > 0 && !killed;
+    let blow = Blow {
+        amount,
+        absorbed,
+        killed,
+        known: true,
+        pulse: a_pulse(&w, struck_status(&w, others), rate),
+    };
     if on == me {
         effects.taken(own.chest, own.head, amount);
-        return heard.then_some(Struck::Own { tick: w.stamp });
+        return Some(Struck::Own {
+            tick: w.stamp,
+            by: w.by,
+            blow,
+        });
     }
     if w.by == me {
         effects.hit(at, on, amount, absorbed, matchup);
@@ -900,11 +914,12 @@ fn show_hit(
         effects.seen_hit(at, on, amount);
     }
     let known = others.iter().any(|e| e.id == on && e.health.is_some());
-    (heard && known).then_some(Struck::Body {
+    Some(Struck::Body {
         id: on,
         by: w.by,
         at,
         tick: w.stamp,
+        blow: Blow { known, ..blow },
     })
 }
 
@@ -3092,7 +3107,7 @@ impl App {
             self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {
                 crate::fx::Said::Hit { .. } => {
-                    if let Some(s) = show_hit(w, me, own, &seen.others, effects) {
+                    if let Some(s) = show_hit(w, me, own, &seen.others, effects, o.rate) {
                         self.sound.struck(s);
                     }
                 }
@@ -3394,6 +3409,13 @@ impl App {
             bsp.trace(Hull::Point, from, to).fraction < 1.0
         };
         self.sound.kit(&c.sheet.kit);
+        // What each body's off hand holds: the block its guard is heard by.
+        let props = &o.props;
+        self.sound.off_hands(
+            o.looks
+                .iter()
+                .map(|(&id, l)| (id, props.get(l.off as usize).map(String::as_str))),
+        );
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {
@@ -3424,6 +3446,11 @@ impl App {
             // at (`own_anim_of`), so its swing is heard on the frame it is drawn.
             self.sound
                 .predicted(c.tick, c.mover.script.map(|s| s.ability));
+            // Its block raised, its reload, and the ticks of its the zone has run.
+            let blocking = matches!(c.mover.guard, gm_core::sim::GuardState::Block);
+            let reloading = c.mover.reloading(c.tick);
+            self.sound
+                .own_hands(blocking, reloading, c.last_acked_input);
         }
         let yaw = self.sim.yaw;
         let listener = crate::sound::Listener {

@@ -18,7 +18,7 @@ use gm_net::client::Track;
 use gm_net::quant;
 use gm_net::snapshot::{EntityState, SpawnInfo, flags};
 
-use super::cues::{OwnCast, OwnNow, Struck};
+use super::cues::{Blow, OwnCast, OwnNow, Struck};
 use super::{Listener, Sound};
 
 const HZ: f32 = 64.0;
@@ -230,6 +230,7 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
                         by: 3,
                         at,
                         tick: stamp,
+                        blow: Blow::HIT,
                     });
                 }
             }

@@ -50,6 +50,10 @@ pub const CUES_PER_FRAME: usize = 8;
 const SPREAD: f32 = 0.08;
 /// No beat: a body's own sound or a screen's (`Heard::beat`).
 pub const NO_BEAT: u8 = u8::MAX;
+/// A stagger heard in the frame of a hit of a row's own set on the same body is at this gain
+/// (the architect's answer 7 to the Soldier's kit: a heavy bite, its thump and the stagger
+/// stacked past the mixer's soft clip in its designer's mock, 0.81 to 0.90).
+const STAGGER_BESIDE_A_HIT: f32 = 0.6;
 /// A word of a hit is a body an area caught when the zone told it on the area's own tick: it
 /// tells an area's blows on the tick the area is made (a Fireball's on the tick its bolt lands,
 /// `gm_core::sim::zone`'s `spawn_area` and `pulse_areas`), and a word is waited for no longer
@@ -124,19 +128,48 @@ pub struct OwnNow {
     pub alive: bool,
 }
 
+/// What the zone's word says of a blow, for how it is heard (`Scene::struck`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blow {
+    /// The health it took, and what a guard took of it (the word's `absorbed`).
+    pub amount: u32,
+    pub absorbed: u32,
+    /// It was the struck body's death blow: heard as the death.
+    pub killed: bool,
+    /// The wire carries the struck body's health (the own party, creatures, the target).
+    pub known: bool,
+    /// It is a lasting harm's pulse as this client can tell one (FEEL.md 3.6's `a_pulse`: on
+    /// the zone's pulse tick or the one before it, about a body that carries Bleed or Burn).
+    pub pulse: bool,
+}
+
+#[cfg(test)]
+impl Blow {
+    /// A blow that took health from a body whose health the wire carries, its striker drawn
+    /// acting: every word heard before the sets was one.
+    pub const HIT: Blow = Blow {
+        amount: 1,
+        absorbed: 0,
+        killed: false,
+        known: true,
+        pulse: false,
+    };
+}
+
 /// A blow the zone told of, as it is heard when it is shown (FEEL.md 3.5), each with its
 /// word's stamp (the zone's clock, as the samples are timed).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Struck {
-    /// On a body whose health the wire carries, where it landed, by whom: its `hit`.
+    /// On another body, where it landed, by whom: its `hit` (or its guard's `blocked`).
     Body {
         id: u32,
         by: u32,
         at: Vec3,
         tick: u32,
+        blow: Blow,
     },
-    /// On the own body: a `hurt`.
-    Own { tick: u32 },
+    /// On the own body, by whom: a `hurt` (or its guard's `blocked`).
+    Own { tick: u32, by: u32, blow: Blow },
     /// The own parry turned a blow: a `parry`.
     Parried,
 }
@@ -183,6 +216,8 @@ pub struct Heard {
     pub reach: (f32, f32),
     /// Its spread is by `key` alone (its line's `vary_by = "body"`), not by the count too.
     pub by_body: bool,
+    /// A line of a row's own set (not a verb's or a status's, nor a body's own sound).
+    pub named: bool,
     /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub rule: Rule,
@@ -227,6 +262,16 @@ pub enum Rule {
     OwnRefused,
     /// The own bolt's drawn flight ended on the world or a body.
     OwnBoltEnd,
+    /// The own blow's wind-up from its first tick (its `windup`), and one cut before its
+    /// strike (its `cut`, which stops the wind-up).
+    OwnWindup,
+    OwnBlowCut,
+    /// A blow that struck nothing as its window closed: another body's, the own body's.
+    Miss,
+    OwnMiss,
+    /// A firearm's reload begins: another body's, the own body's.
+    Reload,
+    OwnReload,
     /// The zone's word on the own body: a stagger, a death.
     OwnStagger,
     OwnDeath,
@@ -238,6 +283,9 @@ pub enum Rule {
     WordHit,
     WordHurt,
     WordParried,
+    /// The zone's word of a blow a guard took (`absorbed`): on another body, on the own one.
+    WordBlocked,
+    WordOwnBlocked,
     /// A screen's click, a line of chat, an invitation (`Sound::play`).
     Screen,
 }
@@ -264,6 +312,12 @@ impl Rule {
             Rule::OwnGuard => "own-guard",
             Rule::OwnRefused => "own-refused",
             Rule::OwnBoltEnd => "own-bolt-end",
+            Rule::OwnWindup => "own-windup",
+            Rule::OwnBlowCut => "own-blow-cut",
+            Rule::Miss => "miss",
+            Rule::OwnMiss => "own-miss",
+            Rule::Reload => "reload",
+            Rule::OwnReload => "own-reload",
             Rule::OwnStagger => "own-stagger",
             Rule::OwnDeath => "own-death",
             Rule::OwnLanding => "own-landing",
@@ -271,6 +325,8 @@ impl Rule {
             Rule::WordHit => "word-hit",
             Rule::WordHurt => "word-hurt",
             Rule::WordParried => "word-parried",
+            Rule::WordBlocked => "word-blocked",
+            Rule::WordOwnBlocked => "word-own-blocked",
             Rule::Screen => "screen",
         }
     }
@@ -285,7 +341,10 @@ impl Rule {
             | Rule::WordHit
             | Rule::CastCut
             | Rule::Status
-            | Rule::Guard => "body",
+            | Rule::Guard
+            | Rule::Miss
+            | Rule::Reload
+            | Rule::WordBlocked => "body",
             Rule::BoltMade | Rule::BoltGone => "bolt",
             Rule::AreaMade => "area",
             Rule::Screen => "screen",
@@ -396,8 +455,8 @@ pub struct Scene {
     /// through `own`), for what it makes.
     own_id: Option<u32>,
     /// The own body's blows predicted and not struck yet: the script's ability (its slot
-    /// in the kit) and the predicted tick the blow becomes active on.
-    strikes: Vec<(u8, u32)>,
+    /// in the kit), the predicted tick the blow becomes active on and its window's last.
+    strikes: Vec<(u8, u32, u32)>,
     /// The own body's latest shots as it predicted them, by the client tick that fired
     /// each, with the ability (its kit's slot) it fired: heard as they were let go, so their
     /// copies from the zone are not heard again; a drawn bolt's end is its shot's.
@@ -445,6 +504,20 @@ pub struct Scene {
     /// sum of the frames' times: `advance`).
     later: Vec<Later>,
     clock: f64,
+    /// Each body's block, by what its off hand holds (`off_hands`): what its guard's beats
+    /// are heard by (no ability goes with a guard on the wire).
+    guards: HashMap<u32, Of>,
+    /// Each striker's newest word of a hit shown, by its stamp: another body's blow that
+    /// struck nothing when its window closed is its `miss`.
+    worded: HashMap<u32, u32>,
+    /// Another body's blow struck and its window open: the strike's tick and its ability.
+    swinging: HashMap<u32, (u32, Of)>,
+    /// The own blows struck whose word is not known yet: the ability, its window's last tick
+    /// (the client's), and whether a word of the own hand came since its strike.
+    own_swings: Vec<(u8, u32, bool)>,
+    /// The own guard raised and the own reload running, as the prediction had them last frame.
+    own_guarding: bool,
+    own_reloading: bool,
     /// What each ability's beats play (SOUND.md 2.1).
     pub(crate) book: Book,
 }
@@ -524,6 +597,12 @@ impl Scene {
             voices: 0,
             later: Vec::new(),
             clock: 0.0,
+            guards: HashMap::new(),
+            worded: HashMap::new(),
+            swinging: HashMap::new(),
+            own_swings: Vec::new(),
+            own_guarding: false,
+            own_reloading: false,
             book: Book::default(),
         }
     }
@@ -558,6 +637,11 @@ impl Scene {
         self.asked.clear();
         self.stopping.clear();
         self.later.clear();
+        self.guards.clear();
+        self.worded.clear();
+        self.swinging.clear();
+        self.own_swings.clear();
+        (self.own_guarding, self.own_reloading) = (false, false);
     }
 
     /// A body's own sound or a screen's: the patch named, its pitch spread as SOUND.md 3.1
@@ -584,6 +668,7 @@ impl Scene {
             after: 0.0,
             reach: (super::REFERENCE, super::HEARING),
             by_body: false,
+            named: false,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         });
@@ -668,6 +753,7 @@ impl Scene {
                 after: line.after,
                 reach: line.reach,
                 by_body: line.by_body,
+                named: line.named,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule,
             };
@@ -712,6 +798,23 @@ impl Scene {
     pub fn stops(&mut self) -> Vec<(u32, Cue)> {
         let stopping = std::mem::take(&mut self.stopping);
         stopping.into_iter().map(|(v, c, _)| (v, c)).collect()
+    }
+
+    /// The lines of `whose`'s `beat` still waiting for their delays let go (a reload cut short).
+    fn drop_later(&mut self, whose: u32, beat: Beat) {
+        self.later.retain(|w| {
+            !(w.line.beat == beat as u8 && w.kept.map_or(w.line.key, |k| k.whose) == whose)
+        });
+    }
+
+    /// What each body's off hand holds (`App::hear`, from the bodies' looks: a prop's key, or
+    /// nothing): the block it raises (`Book::block`), its guard's beats' ability.
+    pub fn off_hands<'a>(&mut self, hands: impl Iterator<Item = (u32, Option<&'a str>)>) {
+        self.guards.clear();
+        for (id, prop) in hands {
+            let block = self.book.block(prop);
+            self.guards.insert(id, block);
+        }
     }
 
     /// Whose ability a body's thing is (a bolt, an area): the own body's by its kit's slot,
@@ -764,6 +867,9 @@ impl Scene {
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
                 // own body is the listener), as its ability's release.
+                // (A firearm's shot of a row that names a set is heard at its shooter's one-tick
+                // cast, as its `release`: a bullet's first sample may never come.)
+                Kind::Projectile if self.book.named(of) && self.book.gun(of) => {}
                 Kind::Projectile => {
                     if let Some(from) = self.launched_by(&s) {
                         let maker = Maker::Verb(PROJECTILE);
@@ -968,6 +1074,30 @@ impl Scene {
             self.beat(Rule::Guard, Beat::Whiff, guard, maker, here, s.id, s.id);
         }
         if s.anim != seen.anim {
+            // The blow's window closed (its swing ended, or a wind-up went straight to its
+            // recovery): a blow no word of whose hit was shown since its strike struck
+            // nothing, its `miss` (a word comes before its tick's snapshot, and is shown no
+            // later than the striker's drawn strike; a far band's interval of slack).
+            let closes =
+                seen.anim == anim::SWING || (seen.anim, s.anim) == (anim::WINDUP, anim::RECOVER);
+            // A heavy blow's wind-up from its first sample (its `windup`), stopped at its
+            // strike or when it is cut (its `cut`: the wind-up gone to anything but the blow).
+            if s.anim == anim::WINDUP {
+                let maker = Maker::Verb(MELEE);
+                self.beat(Rule::Stance, Beat::Windup, acted, maker, here, s.id, s.id);
+            }
+            if seen.anim == anim::WINDUP && !matches!(s.anim, anim::SWING | anim::RECOVER) {
+                let of = Of::acting(seen.acting);
+                self.beat(
+                    Rule::Stance,
+                    Beat::Cut,
+                    of,
+                    Maker::Verb(MELEE),
+                    here,
+                    s.id,
+                    s.id,
+                );
+            }
             match (seen.anim, s.anim) {
                 // A swing is heard as the blow begins, from whatever came before it (the
                 // windup, or anything when the windup's samples were lost), or as the
@@ -975,12 +1105,39 @@ impl Scene {
                 // be sampled: the blow's strike.
                 (_, anim::SWING) | (anim::WINDUP, anim::RECOVER) => {
                     let maker = Maker::Verb(MELEE);
-                    self.beat(Rule::Stance, Beat::Strike, acted, maker, here, s.id, s.id)
+                    self.beat(Rule::Stance, Beat::Strike, acted, maker, here, s.id, s.id);
+                    self.swinging.insert(s.id, (s.tick, acted));
+                }
+                // A guard broken: the guarding body staggered out of its guard (a blow that
+                // cost more than its stamina, or its stagger filled), then its stagger.
+                (anim::GUARD, anim::STAGGER) => {
+                    let guard = self.guards.get(&s.id).copied().unwrap_or(Of::Unknown);
+                    let maker = Maker::Verb(GUARD);
+                    self.beat(Rule::Guard, Beat::Broken, guard, maker, here, s.id, s.id);
+                    self.cue(Rule::Stance, Cue::Stagger, here, s.id);
                 }
                 (_, anim::STAGGER) => self.cue(Rule::Stance, Cue::Stagger, here, s.id),
+                // A firearm's shot of a row that names a set is its one-tick cast: its
+                // `release` (its bullet's first sample is not heard again).
+                (_, anim::CAST) if self.book.named(acted) && self.book.gun(acted) => {
+                    let maker = Maker::Verb(PROJECTILE);
+                    self.beat(Rule::Stance, Beat::Release, acted, maker, here, s.id, s.id)
+                }
                 (_, anim::CAST) => {
                     let maker = Maker::First(PROJECTILE);
                     self.beat(Rule::Stance, Beat::Cast, acted, maker, here, s.id, s.id)
+                }
+                // A block raised: its block's `open`.
+                (_, anim::GUARD) => {
+                    let guard = self.guards.get(&s.id).copied().unwrap_or(Of::Unknown);
+                    let maker = Maker::Verb(GUARD);
+                    self.beat(Rule::Guard, Beat::Open, guard, maker, here, s.id, s.id)
+                }
+                // A firearm's reload: its timed lines, of the gun last acted.
+                (_, anim::RELOAD) => {
+                    let gun = Of::acting(seen.acting);
+                    let maker = Maker::Verb(PROJECTILE);
+                    self.beat(Rule::Reload, Beat::Reload, gun, maker, here, s.id, s.id)
                 }
                 // (No ability goes with a dash on the wire: the move's set.)
                 (_, anim::DASH) => {
@@ -997,6 +1154,28 @@ impl Scene {
                 }
                 (_, anim::DEAD) => self.cue(Rule::Stance, Cue::Death, here, s.id),
                 _ => {}
+            }
+            // A reload cut short (a stagger, a death) is silent from there.
+            if seen.anim == anim::RELOAD {
+                self.drop_later(s.id, Beat::Reload);
+            }
+            if closes && let Some((from, of)) = self.swinging.remove(&s.id) {
+                let slack = (0.1 / self.dt) as u32 + 1;
+                let hit = self
+                    .worded
+                    .get(&s.id)
+                    .is_some_and(|&w| gm_core::sim::tick_delta(w, from.wrapping_sub(slack)) >= 0);
+                if !hit {
+                    self.beat(
+                        Rule::Miss,
+                        Beat::Miss,
+                        of,
+                        Maker::Verb(MELEE),
+                        here,
+                        s.id,
+                        s.id,
+                    );
+                }
             }
             // A parry that ended at once met a blow. (No ability goes with a parry on the
             // wire: the guard's set.)
@@ -1129,10 +1308,15 @@ impl Scene {
                 Action::Swing {
                     ability,
                     active_from,
+                    active_until,
                     ..
                 } => {
                     self.acted = Some(ability);
-                    self.strikes.push((ability, active_from));
+                    self.strikes.push((ability, active_from, active_until));
+                    // Its wind-up from its first tick, the press (its `windup`), stopped at
+                    // its strike or when its script stops first (`predicted`).
+                    let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
+                    self.beat(Rule::OwnWindup, Beat::Windup, of, maker, None, o.id, o.id);
                 }
                 Action::ParryOpened => {
                     let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
@@ -1191,6 +1375,12 @@ impl Scene {
                 self.beat(Rule::OwnGuard, Beat::Whiff, of, maker, None, o.id, o.id);
             }
             if a != own.anim {
+                // The own guard broken: staggered out of it (its guard's `broken`).
+                if (own.anim, a) == (anim::GUARD, anim::STAGGER) {
+                    let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
+                    let maker = Maker::Verb(GUARD);
+                    self.beat(Rule::OwnGuard, Beat::Broken, of, maker, None, o.id, o.id);
+                }
                 match a {
                     anim::STAGGER => self.cue(Rule::OwnStagger, Cue::Stagger, None, o.id),
                     anim::DEAD => self.cue(Rule::OwnDeath, Cue::Death, None, o.id),
@@ -1286,6 +1476,13 @@ impl Scene {
             match e {
                 OwnCast::Began(slot) => {
                     let of = Of::Kit(slot);
+                    // The own move (a dash) of a row that names a set goes with its first tick:
+                    // its `release`.
+                    if self.book.named(of) && self.book.moves(of) {
+                        let maker = Maker::Verb(MOVE);
+                        self.beat(Rule::OwnCast, Beat::Release, of, maker, None, me, me);
+                        continue;
+                    }
                     if !self.book.named(of) || self.book.cast_ticks(of) == 0 {
                         continue;
                     }
@@ -1318,19 +1515,74 @@ impl Scene {
     /// its wind-up begins. One whose script stopped running first (the zone's stagger, a
     /// refusal, a death) never struck, is not drawn, and is not heard.
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
-        let mut struck = None;
-        self.strikes.retain(|&(ability, from)| {
+        let (mut struck, mut cut) = (None, Vec::new());
+        self.strikes.retain(|&(ability, from, until)| {
             let running = script == Some(ability);
             let reached = gm_core::sim::tick_delta(tick, from) >= 0;
             if running && reached {
-                struck = struck.or(Some(ability));
+                struck = struck.or(Some((ability, until)));
+            }
+            if !running && !reached {
+                cut.push(ability);
             }
             running && !reached
         });
-        if let Some(ability) = struck {
+        let me = self.own_id.unwrap_or(0);
+        // A blow whose script stopped before its strike never struck: its `cut`, which stops
+        // its wind-up (FEEL.md 3 rule 3).
+        for ability in cut {
             let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
-            let me = self.own_id.unwrap_or(0);
+            self.beat(Rule::OwnBlowCut, Beat::Cut, of, maker, None, me, me);
+        }
+        if let Some((ability, until)) = struck {
+            let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
             self.beat(Rule::OwnStrike, Beat::Strike, of, maker, None, me, me);
+            if self.own_swings.len() == SHOTS_KEPT {
+                self.own_swings.remove(0);
+            }
+            self.own_swings.push((ability, until, false));
+        }
+    }
+
+    /// The own body's hands this frame, as its prediction has them: its block raised (its
+    /// guard's `open`), its firearm's reload begun (its gun's `reload`, timed lines; cut
+    /// short, silent from there), and the newest of its ticks the zone has run (`acked`): an
+    /// own blow whose window the zone has run with no word of a hit of the own hand since its
+    /// strike struck nothing (its `miss`), heard a round trip after its window closed.
+    pub fn own_hands(&mut self, guarding: bool, reloading: bool, acked: u32) {
+        let me = self.own_id.unwrap_or(0);
+        if guarding && !self.own_guarding {
+            let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
+            self.beat(
+                Rule::OwnGuard,
+                Beat::Open,
+                of,
+                Maker::Verb(GUARD),
+                None,
+                me,
+                me,
+            );
+        }
+        if reloading && !self.own_reloading {
+            let gun = self.shot.or(self.acted).map_or(Of::Unknown, Of::Kit);
+            let maker = Maker::Verb(PROJECTILE);
+            self.beat(Rule::OwnReload, Beat::Reload, gun, maker, None, me, me);
+        }
+        if !reloading && self.own_reloading {
+            self.drop_later(me, Beat::Reload);
+        }
+        (self.own_guarding, self.own_reloading) = (guarding, reloading);
+        let mut missed = Vec::new();
+        self.own_swings.retain(|&(ability, until, hit)| {
+            let run = gm_core::sim::tick_delta(acked, until) >= 0;
+            if run && !hit {
+                missed.push(ability);
+            }
+            !run
+        });
+        for ability in missed {
+            let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
+            self.beat(Rule::OwnMiss, Beat::Miss, of, maker, None, me, me);
         }
     }
 
@@ -1377,34 +1629,31 @@ impl Scene {
         );
     }
 
-    /// A blow the zone told of, shown this frame (FEEL.md 3.5): a hit on a body whose
-    /// health the wire carries is heard where it landed, a blow on the own body as its
-    /// hurt, each body no oftener than `HURT_GAP_SECS` by the zone's clock (a bleed's
-    /// pulses are told four times a second); a parry of the own that met a blow clangs.
-    /// The caller says only what is heard: a blow all blocked, a death blow and a
-    /// stranger's hit are not (`show_hit`).
+    /// A blow the zone told of, shown this frame (FEEL.md 3.5). A guard of a row that names
+    /// a set took it, or part of it (the word's `absorbed`): that guard's `blocked`, its lines
+    /// chosen by the blow's kind, and no hit (since 2026-12-25, AP6b). Else a death blow is
+    /// heard as the death and a blow all blocked not at all; a hit of a row that names a set is
+    /// heard on every body it struck, every word of it (a chain's quick second cut, a Hook) but
+    /// a lasting harm's pulse (`Blow::pulse`), which is heard no oftener than `HURT_GAP_SECS` a
+    /// body by the zone's clock; a hit of a row heard by the verbs' sets
+    /// as before: where the wire carries the struck body's health, as often. On the own body
+    /// a hurt, as often; a parry of the own that met a blow clangs.
     pub fn struck(&mut self, s: Struck) {
         let own = self.own_id.unwrap_or(0);
-        let (rule, at, key, tick, by) = match s {
-            Struck::Body { id, by, at, tick } => (Rule::WordHit, Some(at), id, tick, Some(by)),
-            Struck::Own { tick } => (Rule::WordHurt, None, own, tick, None),
+        let (at, key, tick, by, blow) = match s {
+            Struck::Body {
+                id,
+                by,
+                at,
+                tick,
+                blow,
+            } => (Some(at), id, tick, by, blow),
+            Struck::Own { tick, by, blow } => (None, own, tick, by, blow),
             Struck::Parried => {
                 let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
                 let maker = Maker::Verb(GUARD);
                 return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own, own);
             }
-        };
-        let when = tick as f64 * self.dt64;
-        if self
-            .hit_at
-            .get(&key)
-            .is_some_and(|&last| when - last < secs(HURT_GAP_SECS))
-        {
-            return;
-        }
-        let Some(by) = by else {
-            self.hit_at.insert(key, when);
-            return self.cue(rule, Cue::Hurt, at, key);
         };
         // The blow's ability: the own hand's last action, another's last `acting`.
         let of = if self.own_id == Some(by) {
@@ -1414,6 +1663,55 @@ impl Scene {
                 .get(&by)
                 .map_or(Of::Unknown, |o| Of::acting(o.acting))
         };
+        // Its striker's blow struck something: no `miss` for it.
+        let newest = self.worded.entry(by).or_insert(tick);
+        if gm_core::sim::tick_delta(tick, *newest) > 0 {
+            *newest = tick;
+        }
+        if self.own_id == Some(by) {
+            for swing in &mut self.own_swings {
+                swing.2 = true;
+            }
+        }
+        let guard = if key == own {
+            self.book.guard().map_or(Of::Unknown, Of::Kit)
+        } else {
+            self.guards.get(&key).copied().unwrap_or(Of::Unknown)
+        };
+        if blow.absorbed > 0 && self.book.named(guard) {
+            let rule = if key == own {
+                Rule::WordOwnBlocked
+            } else {
+                Rule::WordBlocked
+            };
+            let kind = self.book.kind(of, self.dt);
+            let maker = Maker::Verb(GUARD);
+            return self.beat_of(rule, Beat::Blocked, (guard, kind), maker, at, key, key);
+        }
+        if blow.amount == 0 || blow.killed {
+            return;
+        }
+        let named = key != own && self.book.named(of);
+        // (A stranger's hit by a row heard by the verbs' sets is heard by its stagger, as before.)
+        if key != own && !named && !blow.known {
+            return;
+        }
+        // Every word of a row that names a set is heard but a lasting harm's pulse, which keeps
+        // a body's gap (the architect's answer 7 to the Soldier's kit); a row heard by the verbs'
+        // sets keeps it for every word, as before.
+        let when = tick as f64 * self.dt64;
+        let gapped = self
+            .hit_at
+            .get(&key)
+            .is_some_and(|&last| when - last < secs(HURT_GAP_SECS));
+        if gapped && !(named && !blow.pulse) {
+            return;
+        }
+        if key == own {
+            self.hit_at.insert(key, when);
+            return self.cue(Rule::WordHurt, Cue::Hurt, None, key);
+        }
+        let rule = Rule::WordHit;
         // A body an area caught (a row that names a set): its `caught`, at most as many as its
         // line says, the nearest (SOUND.md 3).
         let catches = self.book.named(of) && self.book.catches(of);
@@ -1557,6 +1855,22 @@ impl Scene {
             }
         }
         let mut heard = std::mem::take(&mut self.heard);
+        // A stagger beside a hit of a row's own set on the same body, in this frame, is quieter.
+        let beside: Vec<u32> = heard
+            .iter()
+            .filter(|h| {
+                h.named
+                    && [Beat::Hit, Beat::Caught, Beat::Blocked]
+                        .iter()
+                        .any(|b| *b as u8 == h.beat)
+            })
+            .map(|h| h.key)
+            .collect();
+        for h in &mut heard {
+            if h.cue == Cue::Stagger && h.beat == NO_BEAT && beside.contains(&h.key) {
+                h.gain = STAGGER_BESIDE_A_HIT;
+            }
+        }
         let d = |h: &Heard| h.at.map_or(0.0, |p| p.distance_squared(listener));
         if heard.iter().any(|h| h.most > 0) {
             let mut keep = vec![true; heard.len()];
@@ -1850,6 +2164,7 @@ mod tests {
             by: 5,
             at,
             tick: 2,
+            blow: Blow::HIT,
         });
         let h = s.take(o);
         assert_eq!(cues(&h), [Cue::Hit]);
@@ -1861,6 +2176,7 @@ mod tests {
                 by: 5,
                 at,
                 tick: 3 + t * 16,
+                blow: Blow::HIT,
             });
         }
         assert_eq!(cues(&s.take(o)), [Cue::Hit]);
@@ -1870,6 +2186,7 @@ mod tests {
             by: 5,
             at,
             tick: 52,
+            blow: Blow::HIT,
         });
         assert_eq!(cues(&s.take(o)), [Cue::Hit]);
         // Dying is the death, from its stance, not a hit.
@@ -1885,8 +2202,16 @@ mod tests {
             alive: true,
         };
         s.own(1.0, me, &[], &[]);
-        s.struck(Struck::Own { tick: 90 });
-        s.struck(Struck::Own { tick: 95 });
+        s.struck(Struck::Own {
+            tick: 90,
+            by: 5,
+            blow: Blow::HIT,
+        });
+        s.struck(Struck::Own {
+            tick: 95,
+            by: 5,
+            blow: Blow::HIT,
+        });
         s.struck(Struck::Parried);
         let h = s.take(o);
         assert_eq!(cues(&h), [Cue::Hurt, Cue::Parry]);
@@ -2176,6 +2501,7 @@ mod tests {
                 by: 5,
                 at,
                 tick,
+                blow: Blow::HIT,
             };
             s.struck(word(base));
             s.struck(word(base + 19));

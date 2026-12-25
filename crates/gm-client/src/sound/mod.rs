@@ -414,6 +414,17 @@ impl Sound {
         self.scene.predicted(tick, script);
     }
 
+    /// The own body's hands this frame: its block raised, its reload running, the newest of
+    /// its ticks the zone has run (`Scene::own_hands`).
+    pub fn own_hands(&mut self, guarding: bool, reloading: bool, acked: u32) {
+        self.scene.own_hands(guarding, reloading, acked);
+    }
+
+    /// What each body's off hand holds, by its look (`Scene::off_hands`).
+    pub fn off_hands<'a>(&mut self, hands: impl Iterator<Item = (u32, Option<&'a str>)>) {
+        self.scene.off_hands(hands);
+    }
+
     /// A blow the zone told of, shown this frame (FEEL.md 3.5): `Scene::struck`.
     pub fn struck(&mut self, s: cues::Struck) {
         self.scene.struck(s);
@@ -483,6 +494,7 @@ impl Sound {
                 after: 0.0,
                 reach: (REFERENCE, HEARING),
                 by_body: false,
+                named: false,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },

@@ -346,7 +346,7 @@ fn told_step(
         let held = held_by(&w, OWN_ID, others, pack, None, rate);
         holds.extend(held.into_iter().filter(|(key, _)| *key != OWN || !mine));
         *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
-        if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
+        if let Some(s) = show_hit(w, OWN_ID, own, others, effects, rate) {
             scene.struck(s);
         }
     }
