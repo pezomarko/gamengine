@@ -366,7 +366,9 @@ its row's end free; the body's name after it in small print (`body.<key>.name`);
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
 `Journey`; a preset, which has no journey, has none); then health, stamina and mana, each
 a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after it in one
-column, never on the fill. Mana shows from the first second.
+column, never on the fill. Mana shows from the first second. A name too long for its place
+in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
+one of 24 letters ran in under "Unbound").
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
@@ -374,7 +376,8 @@ the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its 
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole
+for a person's health, and in a narrow frame the row is as high as its name).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -489,7 +492,10 @@ part** (below); "Earns" with the picture and the table's line (`stage.<key>.give
 ability it opens for this body and this weapon filled in; the cell's name alone where that
 is not known yet; no picture where it is coin or the way on; no such row where the line is empty: nothing is earned at the arrival, what
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
-and the journey map's key. The stage is the first of the journey whose trial the zone's
+and the journey map's key. While a window stands over any of it the paper is not drawn (its
+last line looked out from under the inventory's edge until 2026-12-25), and keeps its place:
+what hangs under it, a toast, a finger's *Menu*, does not move. Under a dimmed frame (a card,
+the menu) it stays. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
@@ -566,8 +572,9 @@ the plate whoever it was, so the smith had the red rule of an enemy, and a stran
 had the red frame.)
 
 **A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
-squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
-screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+squad's, the statuses' chips, the one fought's, the tracker, the bar, the magazine's, a finger's
+buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log, the windows) are listed
 before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
 moved off it by the least that will do (it stops at the plate's edge), and one that would have to
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the

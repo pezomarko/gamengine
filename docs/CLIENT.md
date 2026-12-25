@@ -817,7 +817,8 @@ one has passed.
 
 - **Rows**, a zone each (`travel.row.<zone>`): the place's name and what it is for, both
   from the words table (`place.<zone>`); at the right "You are here", "Your next stage",
-  "Full", or who is there ("7 players", "Nobody there").
+  "Full", or who is there ("7 players", "Nobody there"). A row is as high as its two lines,
+  and under a finger 48 dots.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
@@ -830,7 +831,8 @@ one has passed.
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
   here; else the zone the door leads to; else the first place one can go to. Never a row
-  that is shut (here, locked, full, not from a browser); none at all when every row is.
+  that is shut (here, locked, full, not from a browser); none at all when every row is, and
+  the panel beside then says "Pick a place to go to." (it was an empty box until 2026-12-25).
 - **Beside the list**: the picked place's name and line, why it is shut if it is, and two
   buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
   from the menu; Escape). Go is off for a shut place and for none, and says the same
@@ -915,7 +917,9 @@ leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-
 drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
 first cell's name. With the line open the log reaches up to the squad's plate, or to the own
 one with no squad, and no further (`HudLayout::chat_top`; until 2026-12-25 it lay over the
-squad, whose state is what one looks at in a fight).
+squad, whose state is what one looks at in a fight). On a phone the squad reaches down into
+the closed log's room: that starts under it, and takes the lesson's strip while there is no
+lesson (`HudLayout::log_under_squad`).
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's

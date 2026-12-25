@@ -745,8 +745,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// What the windows drawn so far leave of `room`: all of it; what is under their foot,
     /// or else left of them; `None` where neither is `least` wide and high, and where the
-    /// frame is dimmed. (The frame's layers are one, all plates and then all ink: words under a window
-    /// would be read through its plate.)
+    /// frame is dimmed. (A layer draws all its plates and then all its ink: words under a
+    /// window would be read through its plate.)
     pub fn free_of_windows(&self, room: Rect, least: (f32, f32)) -> Option<Rect> {
         if self.dimmed {
             return None;
