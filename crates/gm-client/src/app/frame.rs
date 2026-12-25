@@ -366,10 +366,13 @@ impl App {
         };
         #[cfg(target_arch = "wasm32")]
         let steps = self.sim.advance(&self.bsp, &input, frame_dt);
-        // The steps that read the keys: a script's key is let go only after one did.
+        // The steps that read the keys: a script's key is let go only after one did; and
+        // where the walk has the body, for a script's `towards`.
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.scene.script_seen.reads += steps as u64;
+            self.scene.script_seen.at = Some(self.sim.curr.origin);
+            self.scene.script_seen.pitch = self.sim.pitch;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = steps;

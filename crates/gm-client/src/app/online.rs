@@ -645,6 +645,7 @@ impl App {
                 stance: e.anim,
                 statuses: e.status,
                 distance: (e.pos - seen.centre).length(),
+                at: e.pos,
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -683,11 +684,14 @@ impl App {
                 stance: own_anim,
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
+                at: c.mover.mv.origin,
             }),
             others,
             front,
             bolts: self.scene.effects.bolts_drawn() as u32,
             reads: self.scene.script_seen.reads,
+            at: Some(c.mover.mv.origin),
+            pitch: self.sim.pitch,
         };
     }
 

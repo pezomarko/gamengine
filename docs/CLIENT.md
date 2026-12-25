@@ -1350,6 +1350,8 @@ pointer 4 4                   the pointer there, in pixels: off whatever it lit 
 look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
 hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
                               and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
+towards -2208 80448 20        the view kept turned at that place of the world (x and y, in units) until the
+                              own body is within 48 units of it; given up on after 20 s (30 when left out)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,
                               and said by a failure (`ui-script line 41 (step "the inventory"): ...`)
 ```
@@ -1445,7 +1447,20 @@ is not rested before), so that a press or a burst follows the game's moment at o
 wait that gives up says where its body stood (its stance, its statuses, how far) and the
 bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
 bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
-`front` after the one in front).
+`front` after the one in front), and since 2026-12-25 where each stands, to a hundredth of
+a unit: `dump place own X Y Z` (the own body's origin as predicted) and `dump place ID X Y
+Z` (where the frame drew that body): what two clients say of each other can be laid side
+by side.
+
+**`towards X Y`** (2026-12-25, the walk on land of docs/WORLD.md 8) is a walker's eye on a
+landmark: every frame the view's yaw is turned at the place from where the own body stands
+(the prediction's origin in a zone, the local walk's offline; the pitch stays as the last
+`look` left it), until the body is within 48 units of it. Between `press W` and `release W`
+a list of such lines is a walk from place to place that keeps to its line whatever a frame
+takes: a walk of `look` and `sleep` drifts by the frames each line rests (two a line: 70
+units a leg at 25 frames a second), which 130 legs of a walk of 2.5 km do not forgive. A
+body that does not get there (a wall, a wrong place) ends the script in words that say
+where it stood and how far off.
 
 **No key of the game goes up unread** (2026-12-24): a key a `hold` or a `press` put down is
 let go only once a step of the game has read it (a tick of the zone's prediction, a step
