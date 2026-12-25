@@ -127,8 +127,13 @@ A picture and a sound belong together when they are made from the same moment. T
    and 0.8 away from the side it came from; a shove taken, 0.6 up; a knockdown, 2.5 up on its
    first frame drawn; each falls to a third in 0.08 to 0.12 s, summed while they last and held
    to 3 degrees). On by default, small, with a box on the settings page to turn it off
-   (CLIENT.md 8, `jolt`). Nothing of the simulation, of the prediction or of the frames sent
-   reads a hold, a flinch or a jolt: the frames carry the aim made before it.
+   (CLIENT.md 8, `jolt`). **A pulse is no blow** (2026-12-25, RA2 P1): the wire's word of a
+   hit carries no kind, and a lasting harm's pulse is a word of its giver's hand, so a word
+   stamped on the zone's pulse tick or the tick before it (its whole seconds) about a body
+   that carries Bleed or Burn is taken for a pulse's and is felt by nobody: no hold, no
+   flinch, no jolt (`a_pulse`), until the wire carries the kind. Nothing of the simulation,
+   of the prediction or of the frames sent reads a hold, a flinch or a jolt: the frames carry
+   the aim made before it.
 
 ## 4. Where a look and a sound come from
 
@@ -726,6 +731,15 @@ that is not marked "by design, because".
   simulation reads the field (VOCABULARY.md 5.1). Content version 61, the bundle rebuilt;
   the fixture pack (`gm_core::sim::test_content`) keeps mirroring the shipped rows, which
   `gm-content`'s test holds.
+- 2026-12-25. A pulse is no blow (RA2's P1, the reviewer's interim rule as the architect
+  decided it; the kind of a hit on the wire is the owner's, with the protocol). Before, a
+  Bleed's pulse on a body fought with the dagger held it and made it flinch in 86% of the
+  pulses at 64 Hz and 77% at 20 Hz, and a Venomer's thorns jolted the bleeding player's own
+  camera on a quarter of its pulses (the reviewer's scene, now the strike test's
+  `a_pulse_s_word_is_felt_by_nobody`, with the zone's own statuses on the records as the
+  zone sends them): now none. The cost, measured there: of the blows' own words on a
+  bleeding body, 5 of 160 at 64 Hz and 15 of 136 (dagger) and 6 of 56 (Venomer) at 20 Hz
+  land on such a tick and lose their hold and flinch (2 ticks in 64, and in 20).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

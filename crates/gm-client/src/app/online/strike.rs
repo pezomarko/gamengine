@@ -2088,7 +2088,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
             acting: find(acting),
             ..record(7, 2, 50.0, stance, 0)
         };
-        own_struck_of(&w, Some(&striker), Some(&pack), (Vec3::ZERO, 0.0), rate)
+        own_struck_of(&w, Some(&striker), Some(&pack), (Vec3::ZERO, 0.0), rate, 0)
     };
     let held = hit_stop_of(overhead, dt);
     assert_eq!(held, Some(rate.ms_to_ticks(60) as f32 * dt));
@@ -2113,7 +2113,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
         ..hit(0, false)
     };
     assert_eq!(
-        own_struck_of(&parry, None, Some(&pack), (Vec3::ZERO, 0.0), rate),
+        own_struck_of(&parry, None, Some(&pack), (Vec3::ZERO, 0.0), rate, 0),
         (Some(rate.ms_to_ticks(60) as f32 * dt), None)
     );
 }
@@ -2171,6 +2171,7 @@ fn the_camera_jolts_for_heavy_blows_given_and_taken() {
             Some(&pack),
             (Vec3::new(0.0, 0.0, 24.0), 0.0),
             rate,
+            0,
         )
     };
     assert_eq!(
@@ -2372,4 +2373,396 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
         early.len()
     );
     verdict("the own bolt", counted, &wrong, "");
+}
+
+/// RA2 (review of PR 224), finding P1: what a scene of the zone's own found of the words of
+/// a lasting harm's pulses (`HitKind::Dot`) against the words of blows.
+#[derive(Clone, Copy, Debug, Default)]
+struct Ra2Words {
+    /// Words of the kind that were shown (another's view) or came (the struck body's own).
+    words: usize,
+    /// Another client's view (`App::told`: `held_by`, `flinch_of`): the struck body held,
+    /// its striker's swing held, the struck body flinching, and flinching hard.
+    held_struck: usize,
+    held_striker: usize,
+    flinched: usize,
+    flinched_hard: usize,
+    /// The struck body's own client, as the word comes (`App::own_struck`: `own_struck_of`,
+    /// `jolt_taken`): its own pose and view model held, its flinch, hard, its camera jolted.
+    own_held: usize,
+    own_flinched: usize,
+    own_flinched_hard: usize,
+    own_jolted: usize,
+    /// The striker's own client (`App::told`'s `own_blow`: an own blow became active within
+    /// `OWN_WORD_SECS`), by the zone's own ticks and a round trip of two `LATENCY`.
+    by_own_rule: usize,
+}
+
+impl Ra2Words {
+    fn add(&mut self, o: &Ra2Words) {
+        self.words += o.words;
+        self.held_struck += o.held_struck;
+        self.held_striker += o.held_striker;
+        self.flinched += o.flinched;
+        self.flinched_hard += o.flinched_hard;
+        self.own_held += o.own_held;
+        self.own_flinched += o.own_flinched;
+        self.own_flinched_hard += o.own_flinched_hard;
+        self.own_jolted += o.own_jolted;
+        self.by_own_rule += o.by_own_rule;
+    }
+}
+
+/// A scene of the zone's own (`gm_core::sim::Zone`, the test pack, which mirrors the shipped
+/// rows): a striker 50 units from a body gives it a lasting harm with `first` (pressed
+/// until `fight_at` seconds), then fights on at it with `then`, pressing whenever no script
+/// of its runs; the body never dies and is not pushed from its place. The zone's snapshots
+/// (every tick, full) and its words reach a client `LATENCY` later, the words just before
+/// their tick's snapshot (`Run::tick`). With `own`, the client is the struck body's; else a
+/// third body's, standing by. Each frame (60 a second) is `App::told`'s: the words due are
+/// asked whom they hold and who flinches; a word about the own body is asked as it comes
+/// what it does to the own body and the camera. Counted by the kind the zone gave each
+/// word, which the wire does not carry.
+/// What comes to the client in the pulse scene, and when: a word of the zone's with its kind,
+/// a snapshot's bytes.
+type Sent = (f32, Option<(Word, gm_core::sim::HitKind)>, Option<Vec<u8>>);
+
+fn ra2_pulse_scene(
+    rate: TickRate,
+    kit: (&str, &str),
+    first_is_primary: bool,
+    fight_at: f32,
+    secs: f32,
+    own: bool,
+) -> (Ra2Words, Ra2Words) {
+    use gm_core::sim::{HitKind, Zone, ZoneEvent};
+    let world = BoxWorld::floor();
+    let pack = test_content::pack(rate);
+    let dt = rate.dt();
+    let mut zone = Zone::new(rate, 5, Vec::new(), pack.clone());
+    // The client's body first, so that it is `OWN_ID`: the struck body, or a bystander.
+    let plain = test_content::phase2_build(&pack);
+    let struck_at = Vec3::new(50.0, 0.0, 24.0);
+    let me_at = if own {
+        struck_at
+    } else {
+        Vec3::new(0.0, -400.0, 24.0)
+    };
+    let me = zone.add_player_at(plain.clone(), 0, me_at, 180.0);
+    assert_eq!(me, OWN_ID);
+    let build = gm_core::build::Build {
+        primary: pack.find(kit.0).expect(kit.0),
+        secondary: pack.find(kit.1).expect(kit.1),
+        ..test_content::phase2_build(&pack)
+    };
+    let striker = zone.add_player_at(build, 2, Vec3::new(0.0, 0.0, 24.0), 0.0);
+    let struck = if own {
+        me
+    } else {
+        zone.add_player_at(plain, 3, struck_at, 180.0)
+    };
+    let sheet = test_content::phase2_sheet(rate);
+    let mut c = ClientState::new(OWN_ID, rate, sheet);
+    let record_of = |zone: &Zone, id: u32| {
+        let p = zone.player(id).expect("in the zone");
+        let own = id == OWN_ID;
+        EntityState {
+            id,
+            spawn: SpawnInfo::Player {
+                frame: 1,
+                team: if own { 0 } else { 2 },
+                aspects: 1,
+            },
+            pos: quant::quantize_pos3(p.mover.mv.origin.to_array()),
+            yaw: quant::yaw_to_wire(p.mover.yaw),
+            pitch: quant::pitch_to_wire(0.0),
+            vel: own.then(|| quant::quantize_vel3([0.0; 3])),
+            anim: p.anim,
+            acting: p.acting,
+            health: own.then_some(100),
+            flags: flags::ALIVE | flags::ON_GROUND,
+            // (Its statuses as the zone sends them: what the interim rule reads.)
+            status: p.mover.statuses.mask(),
+        }
+    };
+    let frame_dt = 1.0 / 60.0;
+    let mut to_client: Vec<Sent> = Vec::new();
+    let mut labels: Vec<(Word, HitKind)> = Vec::new();
+    let mut told = Told::default();
+    let (mut blows, mut pulses) = (Ra2Words::default(), Ra2Words::default());
+    let (mut next_zone, mut next_frame) = (dt, 0.5 * frame_dt);
+    let mut arrived = 0.0;
+    let mut pressed = false;
+    let mut tick = 0u32;
+    let mut accumulator = 0.0;
+    // The zone's tick the striker's last swing became active on.
+    let (mut swing_at, mut was_swinging) = (None::<u32>, false);
+    while next_zone.min(next_frame) < secs {
+        if next_zone <= next_frame {
+            let now = next_zone;
+            next_zone += dt;
+            tick += 1;
+            let idle = zone
+                .player(striker)
+                .is_some_and(|p| p.mover.script.is_none());
+            let press = idle && !pressed;
+            pressed = press;
+            let first = now < fight_at;
+            let button = if first == first_is_primary {
+                buttons::PRIMARY
+            } else {
+                buttons::SECONDARY
+            };
+            let input = Input {
+                buttons: if press { button } else { 0 },
+                yaw: 0.0,
+                ..Input::default()
+            };
+            zone.queue_input(striker, tick, input, 0);
+            let stand = Input {
+                yaw: 180.0,
+                ..Input::default()
+            };
+            zone.queue_input(struck, tick, stand, 0);
+            if !own {
+                zone.queue_input(me, tick, stand, 0);
+            }
+            zone.step(&world);
+            if let Some(p) = zone.player_mut(struck) {
+                p.health = p.max_health();
+                p.mover.mv.origin = struck_at;
+                p.mover.mv.velocity = Vec3::ZERO;
+            }
+            let swinging = zone.player(striker).is_some_and(|p| p.anim == anim::SWING);
+            if swinging && !was_swinging {
+                swing_at = Some(zone.tick);
+            }
+            was_swinging = swinging;
+            for e in std::mem::take(&mut zone.events) {
+                let ZoneEvent::Hit {
+                    attacker,
+                    target,
+                    amount,
+                    kind,
+                    absorbed,
+                    at,
+                    matchup,
+                } = e
+                else {
+                    continue;
+                };
+                if attacker != striker || target != struck || now < fight_at {
+                    continue;
+                }
+                let word = Word {
+                    stamp: 0,
+                    by: attacker,
+                    said: Said::Hit {
+                        on: target,
+                        at,
+                        amount: amount.max(0) as u32,
+                        absorbed: absorbed.max(0) as u32,
+                        matchup,
+                        killed: false,
+                    },
+                };
+                // The striker's own client: a word of its hand within a second of its blow.
+                let lag = (2.0 * LATENCY / dt).ceil() as i32;
+                let lately = swing_at.is_some_and(|s| {
+                    let ago = gm_core::sim::tick_delta(zone.tick, s) + lag;
+                    ago >= 0 && ago as f32 * dt <= OWN_WORD_SECS
+                });
+                let count = if kind == HitKind::Dot {
+                    &mut pulses
+                } else {
+                    &mut blows
+                };
+                count.by_own_rule += lately as usize;
+                to_client.push((now + LATENCY, Some((word, kind)), None));
+            }
+            let mut s = Snapshot::new(zone.tick);
+            s.own = OwnState {
+                stamina: c.sheet.derived.stamina as u16,
+                focus: c.sheet.derived.focus as u16,
+                ..OwnState::default()
+            };
+            s.entities = if own {
+                vec![record_of(&zone, me), record_of(&zone, striker)]
+            } else {
+                vec![
+                    record_of(&zone, me),
+                    record_of(&zone, striker),
+                    record_of(&zone, struck),
+                ]
+            };
+            s.normalize(None);
+            to_client.push((now + LATENCY, None, Some(s.encode(None))));
+        } else {
+            let now = next_frame;
+            next_frame += frame_dt;
+            let due = to_client.iter().take_while(|(at, _, _)| *at <= now).count();
+            for (at, word, snapshot) in to_client.drain(..due) {
+                if let Some(bytes) = snapshot {
+                    c.on_snapshot(&world, &bytes).expect("a snapshot");
+                    arrived = at;
+                }
+                let Some((word, kind)) = word else { continue };
+                // `App::on_hit`: stamped as it comes, and, about the own body, felt as it
+                // comes (`App::own_struck`).
+                let w = Word {
+                    stamp: c.newest_tick,
+                    ..word
+                };
+                let count = if kind == HitKind::Dot {
+                    &mut pulses
+                } else {
+                    &mut blows
+                };
+                if about_own(&w, OWN_ID) {
+                    let newest = c.tracks().get(&w.by).and_then(|t| t.samples.back());
+                    let newest = newest.map(|(_, e)| e);
+                    let at = (c.mover.mv.origin, c.mover.yaw);
+                    // (The own statuses as the zone's own state carries them.)
+                    let status = zone.player(OWN_ID).map_or(0, |p| p.mover.statuses.mask());
+                    let (hold, flinch) = own_struck_of(&w, newest, Some(&pack), at, rate, status);
+                    let jolt = jolt_taken(&w, newest, Some(&pack), at, rate, status);
+                    count.words += 1;
+                    count.own_held += hold.is_some() as usize;
+                    count.own_flinched += flinch.is_some() as usize;
+                    count.own_flinched_hard += (flinch == Some(true)) as usize;
+                    count.own_jolted += jolt.is_some() as usize;
+                }
+                told.push(w);
+                labels.push((w, kind));
+            }
+            if c.newest_tick == 0 {
+                continue;
+            }
+            // The own body faces its striker, as the person turned it (`App::predict`).
+            accumulator += frame_dt;
+            while own && accumulator >= dt {
+                let facing = Input {
+                    yaw: 180.0,
+                    ..Input::default()
+                };
+                c.local_tick(&world, facing);
+                accumulator -= dt;
+            }
+            // `App::told`.
+            let t = c.render_tick((now - arrived) / dt);
+            let others = c.others_at(t);
+            let hold = gm_net::bands::band_interval(rate, f32::INFINITY);
+            let stance = |id: u32| others.iter().find(|e| e.id == id).map(|e| e.anim);
+            for w in told.due(t, OWN_ID, hold, stance, |_| false) {
+                let at = labels.iter().position(|(l, _)| *l == w).expect("labelled");
+                let (_, kind) = labels.remove(at);
+                let count = if kind == HitKind::Dot {
+                    &mut pulses
+                } else {
+                    &mut blows
+                };
+                if about_own(&w, OWN_ID) {
+                    continue;
+                }
+                count.words += 1;
+                let held = held_by(&w, OWN_ID, &others, Some(&pack), None, rate);
+                count.held_struck += held.iter().any(|(k, _)| *k == struck) as usize;
+                count.held_striker += held.iter().any(|(k, _)| *k == striker) as usize;
+                let me_at = (c.mover.mv.origin, c.mover.yaw);
+                let felt = flinch_of(&w, OWN_ID, &others, Some(&pack), None, me_at, rate);
+                count.flinched += felt.is_some() as usize;
+                count.flinched_hard += felt.is_some_and(|(_, hard)| hard) as usize;
+            }
+        }
+    }
+    (blows, pulses)
+}
+
+/// RA2, finding P1. FEEL.md 9 (the flinch, decided 1): "A blow's word alone makes a body
+/// flinch: a bolt's, an area's and a pulse's do not (their striker is drawn in no blow, and
+/// a burn's flinch every second would read as a tic)"; 3.6 holds poses and jolts the camera
+/// for blows. The wire's `Hit` carries no kind, and the client takes a word for a blow's
+/// whenever its striker is drawn in a blow (`blow_of`), acts one in its newest record
+/// (`newest_blow`) or, of the own hand, struck within a second (`OWN_WORD_SECS`). A body
+/// that gives a lasting harm and fights on: its pulses are words of its hand.
+#[test]
+fn a_pulse_s_word_is_felt_by_nobody() {
+    let mut wrong = 0;
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        // The dagger's essence, Shadow Slash (Bleed, 10 s), then the dagger's chain; the
+        // Venomer (creatures.toml): Venom Thorn (Bleed, 12 s, three at once), then its Kick.
+        for (name, kit, first_is_primary, fight_at, secs) in [
+            (
+                "a dagger: Shadow Slash, then stabs",
+                ("dagger", "shadow_slash"),
+                false,
+                0.6,
+                10.0,
+            ),
+            (
+                "the Venomer: thorns, then kicks",
+                ("venom_thorn", "kick"),
+                true,
+                5.5,
+                16.0,
+            ),
+        ] {
+            for own in [false, true] {
+                // Eight fights, each begun an eighth of a second later against the zone's
+                // pulses (which fall on its whole seconds), summed.
+                let (mut blows, mut pulses) = (Ra2Words::default(), Ra2Words::default());
+                for phase in 0..8 {
+                    let later = phase as f32 * 0.125;
+                    let (b, p) = ra2_pulse_scene(
+                        rate,
+                        kit,
+                        first_is_primary,
+                        fight_at + later,
+                        secs + later,
+                        own,
+                    );
+                    blows.add(&b);
+                    pulses.add(&p);
+                }
+                let who = if own {
+                    "the struck body's own client"
+                } else {
+                    "a third body's client"
+                };
+                println!("ra2 P1: {} Hz, {name}, {who}:", rate.hz());
+                for (what, n) in [("blows", blows), ("pulses", pulses)] {
+                    if own {
+                        println!(
+                            "ra2 P1:   {what}: {} words came; the own pose held by {}, the own \
+                             body flinched by {} (hard by {}), the camera jolted by {}",
+                            n.words, n.own_held, n.own_flinched, n.own_flinched_hard, n.own_jolted
+                        );
+                    } else {
+                        println!(
+                            "ra2 P1:   {what}: {} words shown; the struck body held by {}, the \
+                             striker's swing held by {}, a flinch by {} (hard by {}); on the \
+                             striker's own client {} would be its blow's",
+                            n.words,
+                            n.held_struck,
+                            n.held_striker,
+                            n.flinched,
+                            n.flinched_hard,
+                            n.by_own_rule
+                        );
+                    }
+                }
+                assert!(pulses.words >= 3, "{name}: {} pulses", pulses.words);
+                wrong += pulses.held_struck
+                    + pulses.held_striker
+                    + pulses.flinched
+                    + pulses.own_held
+                    + pulses.own_flinched
+                    + pulses.own_jolted;
+            }
+        }
+    }
+    assert_eq!(
+        wrong, 0,
+        "a pulse's word held a pose, made a body flinch or jolted the camera"
+    );
 }

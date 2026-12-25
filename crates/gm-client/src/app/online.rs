@@ -402,17 +402,55 @@ fn newest_blow<'a>(
         .filter(|a| blow_arc(a).is_some())
 }
 
+/// Whether a word of a hit is a lasting harm's pulse as this client can tell it (FEEL.md 3.6;
+/// the reviewer's interim rule, RA2 P1, decided 2026-12-25, until the wire carries a hit's
+/// kind): stamped on one of the zone's pulse ticks (`DOT_PULSES_PER_S` a second, on its whole
+/// seconds), or on the tick before one (a pulse's word comes just before its tick's snapshot
+/// and is stamped with the one before), about a body that carries Bleed or Burn (`status`,
+/// its bits). Such a word is felt by nobody: it holds no pose, makes no flinch and jolts no
+/// camera. It costs a blow that lands on such a tick on such a body its hold and its flinch.
+pub(super) fn a_pulse(w: &crate::fx::Word, status: u32, rate: TickRate) -> bool {
+    use gm_core::vocab::Status;
+    if !matches!(w.said, crate::fx::Said::Hit { .. }) {
+        return false;
+    }
+    let every = (rate.hz() / gm_core::matrix::DOT_PULSES_PER_S).max(1);
+    let harmed = [Status::Bleed, Status::Burn]
+        .iter()
+        .any(|s| status & (1 << s.index()) != 0);
+    harmed
+        && [w.stamp, w.stamp.wrapping_add(1)]
+            .iter()
+            .any(|t| t % every == 0)
+}
+
+/// The status bits of the body a word of a hit is about, as `others` draw it (0 for one not
+/// among them).
+fn struck_status(w: &crate::fx::Word, others: &[gm_net::client::RenderEntity]) -> u32 {
+    match w.said {
+        crate::fx::Said::Hit { on, .. } => {
+            others.iter().find(|e| e.id == on).map_or(0, |e| e.status)
+        }
+        _ => 0,
+    }
+}
+
 /// The camera's jolt for a blow taken (FEEL.md 3.6, SOLDIER-KIT.md 2.5), as its word comes:
 /// a heavy blow's up and away from the side it came from (`striker_at` against the view
 /// facing `view_yaw` from `me_at`), a shove's small one up; none for a light blow, a blow a
-/// guard took part of, or a word of no blow.
+/// guard took part of, a word of no blow, or a pulse's (`a_pulse`, by the own body's
+/// statuses, `own_status`).
 pub(super) fn jolt_taken(
     w: &crate::fx::Word,
     striker: Option<&gm_net::snapshot::EntityState>,
     pack: Option<&ContentPack>,
     (me_at, view_yaw): (Vec3, f32),
     rate: TickRate,
+    own_status: u32,
 ) -> Option<(f32, f32, f32)> {
+    if a_pulse(w, own_status, rate) {
+        return None;
+    }
     let crate::fx::Said::Hit {
         amount, absorbed, ..
     } = w.said
@@ -436,14 +474,19 @@ pub(super) fn jolt_taken(
 /// 3.6): how long its pose and the view model are held, and whether it flinches and how hard
 /// (`flinch_of`'s rule). The blow is the striker's as its newest record says (`striker`: it
 /// winds up still, or swings, as the word comes); `me_at` where the own body stands and the
-/// way it faces; the parry holds the parrier `PARRY_HOLD_MS`.
+/// way it faces; the parry holds the parrier `PARRY_HOLD_MS`. Nothing for a pulse's word
+/// (`a_pulse`, by the own body's statuses, `own_status`).
 pub(super) fn own_struck_of(
     w: &crate::fx::Word,
     striker: Option<&gm_net::snapshot::EntityState>,
     pack: Option<&ContentPack>,
     me_at: (Vec3, f32),
     rate: TickRate,
+    own_status: u32,
 ) -> (Option<f32>, Option<bool>) {
+    if a_pulse(w, own_status, rate) {
+        return (None, None);
+    }
     let dt = rate.dt();
     let blow = newest_blow(striker, pack);
     match w.said {
@@ -497,7 +540,7 @@ pub(super) fn flinch_of(
     else {
         return None;
     };
-    if amount == 0 || absorbed > 0 || killed {
+    if amount == 0 || absorbed > 0 || killed || a_pulse(w, struck_status(w, others), rate) {
         return None;
     }
     let blow = if w.by == me {
@@ -544,6 +587,10 @@ pub(super) fn held_by(
     let dt = rate.dt();
     let key = |id: u32| if id == me { OWN } else { id };
     let mut held = Vec::new();
+    // A pulse's word holds nobody (`a_pulse`).
+    if a_pulse(w, struck_status(w, others), rate) {
+        return held;
+    }
     match w.said {
         crate::fx::Said::Hit {
             on,
@@ -2214,12 +2261,13 @@ impl App {
         let striker = c.tracks().get(&w.by).and_then(|t| t.samples.back());
         let me_at = (c.mover.mv.origin, c.mover.yaw);
         let striker = striker.map(|(_, e)| e);
-        let (hold, flinch) = own_struck_of(w, striker, o.pack.as_ref(), me_at, o.rate);
+        let status = c.mover.statuses.mask();
+        let (hold, flinch) = own_struck_of(w, striker, o.pack.as_ref(), me_at, o.rate, status);
         if let Some(secs) = hold {
             o.view_hold.tell(secs);
         }
         let view = (c.mover.mv.origin, self.sim.yaw);
-        if let Some(jolt) = jolt_taken(w, striker, o.pack.as_ref(), view, o.rate) {
+        if let Some(jolt) = jolt_taken(w, striker, o.pack.as_ref(), view, o.rate, status) {
             o.impulse.add(jolt);
         }
         if let Some(a) = self.active.as_mut() {
