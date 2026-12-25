@@ -101,7 +101,7 @@ impl Keys {
         };
         let chip = |(door, since, gone): &(usize, Instant, Option<Instant>)| {
             let p = all.placed().get(*door)?;
-            let model = crate::fixtures::key_of(pack.fixtures.get(p.kind)?);
+            let model = &pack.fixtures.get(p.kind)?.key_model;
             Some(KeyFacts {
                 icon: format!("fixture/{model}"),
                 name: said::key(&p.key).to_string(),

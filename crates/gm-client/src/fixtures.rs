@@ -87,23 +87,13 @@ impl Point {
 const GOLD: [f32; 3] = [1.0, 0.72, 0.26];
 const BLOOD: [f32; 3] = [0.86, 0.16, 0.12];
 
-/// The model of the key a door takes: the Warden's doors take his.
-pub fn key_of(kind: &FixtureKind) -> &'static str {
-    let his = |part: &gm_core::fixture::FixturePart| part.model.contains("warden");
-    if kind.parts.iter().any(his) {
-        "key_skull"
-    } else {
-        "key_brass"
-    }
-}
-
 /// The colour of a fixture's light: its key's, brass or blood.
 pub fn ink(pack: &ContentPack, all: &Fixtures, fixture: usize) -> [f32; 3] {
     let kind = |i: usize| pack.fixtures.get(all.placed().get(i)?.kind);
     let his = match all.is(fixture) {
         // (His chest is his by its boards, whatever its key is for.)
         Some(FixtureIs::Chest) => kind(fixture).is_some_and(|k| k.body.contains("warden")),
-        _ => kind(fixture).is_some_and(|k| key_of(k) == "key_skull"),
+        _ => kind(fixture).is_some_and(|k| k.key_model == "key_skull"),
     };
     if his { BLOOD } else { GOLD }
 }
