@@ -367,7 +367,7 @@ mod tests {
             matchup: None,
         };
         run.director
-            .post_step(&mut run.zone, &run.world.bsp, &[hit]);
+            .post_step(&mut run.zone, run.world.collision(), &[hit]);
         assert!(run.director.engaged(id));
         wrong(&run, W::SaidBuildFightGoesOnText);
     }

@@ -39,7 +39,7 @@ use gm_ai::director::{
 use gm_core::build::{Build, ContentPack};
 use gm_core::sim::{HitKind, MAX_CLAIMED_VIEW_LAG, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
-use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_core::trace::{Contents, Hull};
 use gm_core::tuning::Tuning;
 use gm_core::vocab::EntityId;
 use gm_net::control::{
@@ -103,6 +103,17 @@ pub struct ZoneConfig {
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
+    /// On land (docs/WORLD.md 5): the places an arrival that has no place of its own is put
+    /// at, in turn, by name (a zone of the land or a `gm_area`'s key); none: the first spawn.
+    /// A map's arrivals take a free spawn of their team, as before.
+    pub arrive_at: Vec<String>,
+    /// On land: who is sent whom under the open sky (WORLD.md 6), its numbers.
+    pub sky: crate::sky::OpenSky,
+    /// On land: every tick one client's sent bodies are looked at, each by a line of sight
+    /// from its eye (the game's own, `sees`), and those that none reaches are counted: what
+    /// the open sky sends through hills and walls (WORLD.md 6, 11). Costs traces; off but
+    /// for that measurement.
+    pub sky_probe: bool,
     /// Record fights between players and reports as replays (ANTICHEAT.md 3); the live aim
     /// statistics run with it.
     pub replay: Option<ReplayConfig>,
@@ -152,6 +163,9 @@ impl Default for ZoneConfig {
             squads: false,
             recruits: Vec::new(),
             arrive_at_entry: false,
+            arrive_at: Vec::new(),
+            sky: Default::default(),
+            sky_probe: false,
             replay: None,
             gear_after_fight: GEAR_AFTER_FIGHT,
             keeper_looks: Vec::new(),
@@ -768,9 +782,22 @@ pub struct ZoneReport {
     pub rx_bytes_per_player_s: f64,
     pub snapshot_payload_per_player_s: f64,
     pub tick_mean_us: f64,
+    pub tick_p50_us: f64,
     pub tick_p99_us: f64,
     pub tick_max_us: f64,
     pub late_max_us: f64,
+    /// Who the clients were sent over the window (WORLD.md 6): other bodies in a snapshot,
+    /// on average; bodies a client was sent that it was not sent the tick before, a client
+    /// a second; on land, bodies within the far radius the open sky's count cut, a
+    /// snapshot; and of the bodies the sky's probe looked at, the share no line of sight
+    /// from the eye reached (`ZoneConfig::sky_probe`; 0 without it).
+    pub others_mean: f64,
+    pub others_new_per_s: f64,
+    pub sky_cut_mean: f64,
+    /// Records the datagram's cap carried forward stale or left out, a client a second.
+    pub cap_drops_per_s: f64,
+    pub sky_hidden_share: f64,
+    pub sky_probed: u64,
     /// Ticks longer than the period by the wall; the most of its own thread's time a tick
     /// took, and the ticks that took more of that than the period.
     pub overruns: u64,
@@ -952,7 +979,14 @@ fn fill_report(
     let mut tx = 0u64;
     let mut rx = 0u64;
     let mut payload = 0u64;
+    let mut seen = crate::session::Interest::default();
     for s in sessions.values_mut() {
+        let i = std::mem::take(&mut s.interest);
+        seen.snapshots += i.snapshots;
+        seen.others += i.others;
+        seen.new += i.new;
+        seen.cut += i.cut;
+        seen.dropped += i.dropped;
         let st = s.conn.stats();
         tx += st.udp_tx.bytes.saturating_sub(s.last_udp_tx);
         rx += st.udp_rx.bytes.saturating_sub(s.last_udp_rx);
@@ -979,7 +1013,13 @@ fn fill_report(
             .max(report.rx_bytes_per_player_s);
     }
     report.tick_mean_us = sm.mean_us;
+    report.tick_p50_us = sm.p50_us;
     report.tick_p99_us = sm.p99_us;
+    let snaps = seen.snapshots.max(1) as f64;
+    report.others_mean = seen.others as f64 / snaps;
+    report.others_new_per_s = seen.new as f64 / n / secs;
+    report.sky_cut_mean = seen.cut as f64 / snaps;
+    report.cap_drops_per_s = seen.dropped as f64 / n / secs;
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;

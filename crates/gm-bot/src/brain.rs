@@ -51,6 +51,9 @@ pub enum Behaviour {
     Dash,
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
+    /// On land (docs/WORLD.md 5): along the land's way that passes nearest to where it
+    /// arrived, at the full run (`walk::Walker` steers instead of this brain).
+    Walk,
     /// Two who must not pass (START.md 5: a step is not cleared for somebody who does
     /// nothing): the raid brain on that first fight again, sending the squad in, walking into
     /// it and standing there, or standing there and drinking its kits. They leave when the
@@ -86,6 +89,7 @@ impl Behaviour {
             "journey" => Behaviour::Journey,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
+            "walk" => Behaviour::Walk,
             "stands" => Behaviour::Stands,
             "sips" => Behaviour::Sips,
             "test" => Behaviour::Test,
@@ -395,6 +399,7 @@ impl Brain {
             | Behaviour::Journey
             | Behaviour::Dash
             | Behaviour::First
+            | Behaviour::Walk
             | Behaviour::Stands
             | Behaviour::Sips
             | Behaviour::Test => {}

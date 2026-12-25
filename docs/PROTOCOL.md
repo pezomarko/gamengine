@@ -23,7 +23,17 @@ Section 10 records the independent design review this version went through and w
   **1,100 bytes** (`MAX_DATAGRAM_PAYLOAD`), well under the 1,200-byte initial QUIC MTU minus
   framing, so nothing depends on MTU discovery or on VPN/PPPoE paths. A snapshot that would not
   fit drops the farthest entities' updates for that tick (they are still tracked and catch up on
-  the next tick); the server counts the event.
+  the next tick); the server counts the event. A dropped record frees what it cost: one the
+  client has is carried forward stale (a changed record's delta, about 6 bytes), one it has
+  never had is left out (written whole, 16 to 19 bytes), and as many go as the excess takes
+  (2026-12-25, review RW2 F1: reckoned at 6 bytes whatever it freed, the cap dropped every
+  first-sight record of a client with no baseline of about a hundred bodies, tick after tick,
+  and on land such a client was sent nobody). Since then a client whose snapshot is over
+  1,100 bytes is sent more than before, on a map too; the zone's report says the drops a client
+  a second (`cap_drops_s`). On land the cap undoes the open sky's choice from its end
+  (WORLD.md 6): the bodies of its count go first, farthest first, and its party, its target,
+  whoever it fought, its companions and whoever is within touch last (review RW2 F4: by
+  distance alone, a party member chosen across a melee was the first to go).
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
@@ -266,7 +276,9 @@ Rules:
   viewer's party (its companions) and for creatures (COMPANIONS.md 13); a record that is not
   scheduled this tick keeps the health of its baseline. Nothing else about other players'
   resources is sent; their `status` mask is the aura, not the numbers.
-- Only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8). An entity counts
+- On a map, only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8); on a
+  land, whom the open sky's rule chooses (docs/WORLD.md 6: no PVS, a far radius and a count,
+  the same 128 u and companions, the same bands; no wire change). An entity counts
   as in the PVS when the leaf of its origin or of its eye point is in the row. The client's own
   entity is always sent, and so is any player within **128 u** of the client's eye whatever the
   PVS says: a body that close can block the client's movement, and prediction cannot handle a

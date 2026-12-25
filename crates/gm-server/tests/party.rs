@@ -592,7 +592,7 @@ async fn zone(
         std::future::pending(),
     ));
     Started {
-        map: Arc::new(world.bsp.clone()),
+        map: Arc::new(world.bsp().clone()),
         world,
     }
 }
@@ -668,7 +668,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let far = grid.centre(grid.base_x + 4, grid.base_y).expect("a tile");
     for (who, at) in [(&ana, tile), (&bojan, beside), (&cvita, far)] {
         assert_eq!(
-            town.world.bsp.point_contents(Hull::Player, at + up),
+            town.world.bsp().point_contents(Hull::Player, at + up),
             Contents::Empty,
             "{at:?} is a place to stand"
         );
@@ -976,7 +976,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         (&filip, Vec3::new(-735.0, 0.0, -80.0)),
     ] {
         assert_eq!(
-            dungeon.world.bsp.point_contents(Hull::Player, at + up),
+            dungeon.world.bsp().point_contents(Hull::Player, at + up),
             Contents::Empty,
             "{at:?} is a place to stand"
         );
@@ -1097,7 +1097,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     assert_eq!(
         dungeon
             .world
-            .bsp
+            .bsp()
             .point_contents(Hull::Player, before_them + up),
         Contents::Empty
     );

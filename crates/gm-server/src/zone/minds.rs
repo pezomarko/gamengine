@@ -9,7 +9,7 @@ impl Run {
     pub(super) fn direct(&mut self, events: &[ZoneEvent]) {
         let t_minds = Instant::now();
         self.director
-            .post_step(&mut self.zone, &self.world.bsp, events);
+            .post_step(&mut self.zone, self.world.collision(), events);
         self.phases.minds += t_minds.elapsed();
         for ev in std::mem::take(&mut self.director.events) {
             match ev {

@@ -3,11 +3,9 @@
 
 use std::future::Future;
 use std::net::SocketAddr;
-use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use gm_bsp::Bsp;
 use gm_core::build::Sheet;
 use gm_core::sim::Input;
 use gm_core::tick::TickRate;
@@ -27,6 +25,8 @@ use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects}
 use crate::journey::Newcomer;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
+use crate::walk::{Walker, Wanderer, Way};
+use crate::world::World;
 
 /// Counter-picking bots look at the enemy every this many seconds (after the first look).
 pub const COUNTER_PICK_PERIOD_S: u32 = 10;
@@ -165,6 +165,35 @@ pub struct BotReport {
     pub creature_health_seen: usize,
     /// A newcomer's stages in this zone (`Behaviour::Journey`).
     pub journey: Option<crate::journey::JourneyReport>,
+    /// A walk along a way of a land (`Behaviour::Walk`).
+    pub walk: Option<WalkReport>,
+    /// A wanderer on land: the headings it refused for their ground, and the turns it made
+    /// for somebody in the way.
+    pub wander_refused: u32,
+    pub wander_stood: u32,
+}
+
+/// How a walk along a way went (docs/WORLD.md 5).
+#[derive(Clone, Debug, Default)]
+pub struct WalkReport {
+    /// Which of the land's ways (its place in their list), how long it is, and how far along
+    /// it the body came on its first leg.
+    pub way: usize,
+    pub length: f32,
+    pub progress: f32,
+    /// It reached the way's end, and how many ends it reached.
+    pub done: bool,
+    pub ends: u32,
+    /// Seconds from setting out to the first end; the slowest half second along the way
+    /// before it, from the walk's second second on, in units a second.
+    pub secs: f32,
+    pub slowest: f32,
+    /// The farthest it was from the way's line.
+    pub off: f32,
+    /// Where it stood when the run ended, and how far that is from the end of the way as it
+    /// walked it last (a walk's end; a patrol's turning point).
+    pub end: [f32; 3],
+    pub to_end: f32,
 }
 
 impl BotReport {
@@ -182,9 +211,10 @@ pub async fn run_bot(
     endpoint: &quinn::Endpoint,
     server: SocketAddr,
     cfg: BotConfig,
-    world: Arc<Bsp>,
+    world: impl Into<World>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<BotReport> {
+    let world: World = world.into();
     let (report, _, _) = run_bot_with_token(
         endpoint,
         server,
@@ -199,12 +229,12 @@ pub async fn run_bot(
 
 /// Like [`run_bot`] with a hub token; the map is loaded by name from `Welcome` through
 /// `load_map`. Returns the report, why the loop ended and the map name.
-pub async fn run_bot_with_token(
+pub async fn run_bot_with_token<W: Into<World>>(
     endpoint: &quinn::Endpoint,
     server: SocketAddr,
     cfg: BotConfig,
     token: Vec<u8>,
-    load_map: impl Fn(&str) -> anyhow::Result<Arc<Bsp>>,
+    load_map: impl Fn(&str) -> anyhow::Result<W>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<(BotReport, BotExit, String)> {
     let conn = endpoint.connect(server, SERVER_NAME)?.await?;
@@ -213,11 +243,11 @@ pub async fn run_bot_with_token(
 
 /// The same bot through a zone's WebTransport listener (WEB.md 7): what a browser's
 /// session carries, without a browser.
-pub async fn run_bot_web(
+pub async fn run_bot_web<W: Into<World>>(
     web: &WebAddr,
     cfg: BotConfig,
     token: Vec<u8>,
-    load_map: impl Fn(&str) -> anyhow::Result<Arc<Bsp>>,
+    load_map: impl Fn(&str) -> anyhow::Result<W>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<(BotReport, BotExit, String)> {
     let (endpoint, conn) = web_connect(web, web_transport_config()).await?;
@@ -227,11 +257,11 @@ pub async fn run_bot_web(
 }
 
 /// The bot on an established connection of either transport.
-pub async fn run_bot_on_link(
+pub async fn run_bot_on_link<W: Into<World>>(
     conn: Link,
     cfg: BotConfig,
     token: Vec<u8>,
-    load_map: impl Fn(&str) -> anyhow::Result<Arc<Bsp>>,
+    load_map: impl Fn(&str) -> anyhow::Result<W>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<(BotReport, BotExit, String)> {
     let mut run = BotRun::join(conn, cfg, token, load_map).await?;
@@ -283,7 +313,7 @@ struct BotRun {
     entity: EntityId,
     rate: TickRate,
     map_name: String,
-    world: Arc<Bsp>,
+    world: World,
     exit: BotExit,
     pack: gm_core::build::ContentPack,
     team: u8,
@@ -315,6 +345,12 @@ struct BotRun {
     way: Option<(gm_ai::NavGrid, gm_ai::Navigator)>,
     /// A stroller's legs.
     stroll: Option<Stroll>,
+    /// On land: a walker's way (taken at its first place), and a wanderer's legs; the walk's
+    /// progress every tick of its first leg.
+    walker: Option<(usize, Walker)>,
+    walk_trail: Vec<f32>,
+    walk_secs: Option<f32>,
+    wanderer: Option<Wanderer>,
     /// Where the stalls of the market stand, by id (the roster at the join, then each one
     /// opened or closed): a vendor whose stall stands from before walks to it, and one
     /// without a stall yet walks to the first tile nobody stands on, not to the first tile
@@ -341,11 +377,11 @@ struct BotRun {
 impl BotRun {
     /// The handshake: `Hello`, `Welcome`, `Content`; the map loaded; the brain, the aim and
     /// the market's tiles made ready.
-    async fn join(
+    async fn join<W: Into<World>>(
         conn: Link,
         cfg: BotConfig,
         token: Vec<u8>,
-        load_map: impl Fn(&str) -> anyhow::Result<Arc<Bsp>>,
+        load_map: impl Fn(&str) -> anyhow::Result<W>,
     ) -> anyhow::Result<BotRun> {
         let (mut send, recv) = conn.open_bi().await?;
         let mut recv = control::Reader::new(recv);
@@ -371,7 +407,35 @@ impl BotRun {
             FromZone::Reject(reason) => anyhow::bail!("rejected: {reason}"),
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
-        let world = load_map(&map_name)?;
+        let world: World = load_map(&map_name)?.into();
+        // On land a bot walks, wanders or fights where it stands: what thinks with a map's
+        // posts, market and journey needs a map (docs/WORLD.md 7: minds on land are
+        // navigation's).
+        let on_map = matches!(world, World::Map(_));
+        if !on_map
+            && (cfg.stall_tile.is_some()
+                || matches!(
+                    cfg.behaviour,
+                    Behaviour::Stroll
+                        | Behaviour::Raid
+                        | Behaviour::Yard
+                        | Behaviour::Journey
+                        | Behaviour::Test
+                        | Behaviour::Dash
+                        | Behaviour::First
+                        | Behaviour::Stands
+                        | Behaviour::Sips
+                ))
+        {
+            anyhow::bail!(
+                "{:?} needs a map: on land a bot walks or wanders",
+                cfg.behaviour
+            );
+        }
+        if on_map && cfg.behaviour == Behaviour::Walk {
+            anyhow::bail!("a walk is along a land's ways: it needs --land");
+        }
+        let map = world.map();
         let content = recv
             .recv()
             .await?
@@ -387,14 +451,17 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test).then(|| {
-            let mut n = Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
-            n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
-            // (One with nothing left to do here is gone before its first snapshot.)
-            n.report.came_as = crate::tester::word_of(&own);
-            n.report.left_as.clone_from(&n.report.came_as);
-            n
-        });
+        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test)
+            .then_some(map)
+            .flatten()
+            .map(|map| {
+                let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+                n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+                // (One with nothing left to do here is gone before its first snapshot.)
+                n.report.came_as = crate::tester::word_of(&own);
+                n.report.left_as.clone_from(&n.report.came_as);
+                n
+            });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
@@ -405,10 +472,13 @@ impl BotRun {
         let mut brain = Brain::new(cfg.seed, cfg.behaviour);
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
-        let raid = match cfg.behaviour {
-            Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
-            Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
-            Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips => {
+        let raid = match (cfg.behaviour, map) {
+            (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
+            (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
+            (
+                Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
+                Some(map),
+            ) => {
                 // The fights of this map's journey, by the pack's word.
                 let mut fights = pack.stages.iter().filter_map(|s| {
                     let trial = pack.trials.iter().find(|t| t.key == s.trial)?;
@@ -419,7 +489,7 @@ impl BotRun {
                     Behaviour::Dash => fights.next_back(),
                     _ => fights.next(),
                 };
-                let mut raid = Raid::of(&world, cfg.seed, one);
+                let mut raid = Raid::of(map, cfg.seed, one);
                 if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
                     // (It orders its squad in: that is no part of a fight, and a squad left
                     // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
@@ -433,8 +503,9 @@ impl BotRun {
             }
             _ => None,
         };
-        let tiles: Vec<glam::Vec3> = world
-            .stall_grids()
+        let tiles: Vec<glam::Vec3> = map
+            .map(|m| m.stall_grids())
+            .unwrap_or_default()
             .iter()
             .flat_map(|g| {
                 (0..g.rows).flat_map(move |row| {
@@ -444,8 +515,17 @@ impl BotRun {
             .collect();
         let stall_tile = cfg.stall_tile.filter(|_| !tiles.is_empty());
         let strolls = cfg.behaviour == Behaviour::Stroll && stall_tile.is_none();
-        let stroll = strolls.then(|| Stroll::new(&world, &pack, cfg.seed));
-        let way = stall_tile.map(|_| (flood(&world), Default::default()));
+        let stroll = strolls
+            .then_some(map)
+            .flatten()
+            .map(|map| Stroll::new(map, &pack, cfg.seed));
+        let way = stall_tile
+            .and(map)
+            .map(|map| (flood(map), Default::default()));
+        let wanderer = world
+            .land()
+            .filter(|_| cfg.behaviour == Behaviour::Wander)
+            .map(|land| Wanderer::new(cfg.seed, land.leash, land.pace));
         let near = tiles
             .get(1)
             .map_or(32.0, |t| (*t - tiles[0]).truncate().length() * 0.5);
@@ -486,6 +566,10 @@ impl BotRun {
             stall_tile,
             way,
             stroll,
+            walker: None,
+            walk_trail: Vec::new(),
+            walk_secs: None,
+            wanderer,
             stall_spots: Default::default(),
             near,
             stall_asked: None,
@@ -521,7 +605,7 @@ impl BotRun {
         let input = self.aimer.apply(
             input,
             &self.client,
-            self.world.as_ref(),
+            self.world.collision(),
             self.team,
             &others,
             self.client.tick.wrapping_add(1),
@@ -564,19 +648,22 @@ impl BotRun {
     /// What the body does this tick: the raid leader's mind, or the brain's.
     async fn think(&mut self, others: &[RenderEntity]) -> Input {
         if let Some(newcomer) = self.newcomer.as_mut() {
-            let (input, say) =
-                newcomer.think(&self.client, others, &self.world, &self.pack, self.team);
+            let map = self.world.map().expect("a newcomer is on a map");
+            let (input, say) = newcomer.think(&self.client, others, map, &self.pack, self.team);
             for msg in say {
                 self.report.orders += matches!(msg, FromClient::Order { .. }) as u32;
                 let _ = control::send(&mut self.send, &msg).await;
             }
             return input;
         }
+        if let Some(input) = self.on_land(others) {
+            return input;
+        }
         let Some(raid) = self.raid.as_mut() else {
             if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let hz = self.rate.hz();
-                let steer = navigator.steer(nav, self.world.as_ref(), me, goal, 12.0, tick, hz);
+                let steer = navigator.steer(nav, self.world.collision(), me, goal, 12.0, tick, hz);
                 self.brain.toward = Some(steer.toward);
             }
             // (Before the first snapshot the body is still at the origin.)
@@ -585,7 +672,7 @@ impl BotRun {
             {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let yaw = self.brain.yaw();
-                let step = stroll.step(self.world.as_ref(), me, yaw, tick, self.rate.hz());
+                let step = stroll.step(self.world.collision(), me, yaw, tick, self.rate.hz());
                 self.brain.stride = Some(step);
             }
             return self.brain.think(&View {
@@ -608,7 +695,8 @@ impl BotRun {
                 })
                 .count(),
         );
-        let (input, order) = raid.think(&self.client, others, &self.world, &self.pack, self.team);
+        let map = self.world.map().expect("a raid is on a map");
+        let (input, order) = raid.think(&self.client, others, map, &self.pack, self.team);
         if let Some(order) = order {
             // (A raid also washes: that is a word to the zone, and no order.)
             self.report.orders += matches!(order, FromClient::Order { .. }) as u32;
@@ -620,6 +708,98 @@ impl BotRun {
             self.report.raid_done = true;
         }
         input
+    }
+
+    /// On land, a walker's or a wanderer's tick (`None` for anybody else, and before the
+    /// body has been put somewhere): it faces the way it goes and runs.
+    fn on_land(&mut self, others: &[RenderEntity]) -> Option<Input> {
+        let land = self.world.land()?;
+        if !matches!(self.cfg.behaviour, Behaviour::Walk | Behaviour::Wander) {
+            return None;
+        }
+        // (Before the first snapshot the body is still at the origin: it stands.)
+        if !self.client.own_alive || !self.client.synced() {
+            return Some(Input::default());
+        }
+        let me = self.client.mover.mv.origin;
+        let (yaw, forward) = match self.cfg.behaviour {
+            Behaviour::Walk => {
+                let number = self.entity.saturating_sub(1) as f32;
+                if (self.ticks as f32) < number * land.walk_gap * self.rate.hz() as f32 {
+                    return Some(Input::default());
+                }
+                if self.walker.is_none() {
+                    // The way that passes nearest to where it was put, from the point of it
+                    // nearest to that; a patrol sets out either way, by its seed.
+                    let (k, way) = land
+                        .ways
+                        .iter()
+                        .filter_map(|pts| Way::new(pts))
+                        .enumerate()
+                        .min_by(|a, b| {
+                            let d = |w: &Way| w.nearest(me.truncate()).0;
+                            d(&a.1).total_cmp(&d(&b.1))
+                        })?;
+                    let backward = land.patrol && self.cfg.seed % 2 == 1;
+                    let walker = Walker::new(&way, me, backward, land.patrol, land.lane);
+                    self.walker = Some((k, walker));
+                }
+                let near: Vec<glam::Vec3> = others
+                    .iter()
+                    .filter(|e| e.kind == gm_net::snapshot::EntityKind::Player)
+                    .map(|e| e.pos)
+                    .collect();
+                let (_, walker) = self.walker.as_mut()?;
+                let step = walker.step(me, &near);
+                if walker.ends == 0 {
+                    self.walk_trail.push(walker.progress().0);
+                } else if self.walk_secs.is_none() {
+                    self.walk_secs = Some(self.walk_trail.len() as f32 / self.rate.hz() as f32);
+                }
+                step
+            }
+            Behaviour::Wander => {
+                let near: Vec<glam::Vec3> = others
+                    .iter()
+                    .filter(|e| e.kind == gm_net::snapshot::EntityKind::Player)
+                    .map(|e| e.pos)
+                    .collect();
+                let (tick, hz) = (self.client.tick, self.rate.hz());
+                self.wanderer
+                    .as_mut()?
+                    .step(&land.world, me, &near, tick, hz)
+            }
+            _ => return None,
+        };
+        Some(Input {
+            yaw,
+            forward,
+            ..Input::default()
+        })
+    }
+
+    /// The walk as it went, for the report.
+    fn walk_report(&self) -> Option<WalkReport> {
+        let (way, walker) = self.walker.as_ref()?;
+        let half = (self.rate.hz() / 2).max(1) as usize;
+        let trail = &self.walk_trail;
+        let slowest = (half * 2..trail.len())
+            .map(|j| (trail[j] - trail[j - half]) * 2.0)
+            .fold(f32::MAX, f32::min);
+        let (progress, length) = walker.progress();
+        let end = self.client.mover.mv.origin;
+        Some(WalkReport {
+            way: *way,
+            length,
+            progress: if walker.ends > 0 { length } else { progress },
+            done: walker.ends > 0,
+            ends: walker.ends,
+            secs: self.walk_secs.unwrap_or(0.0),
+            slowest: if slowest == f32::MAX { 0.0 } else { slowest },
+            off: walker.off,
+            end: end.to_array(),
+            to_end: end.truncate().distance(walker.end_point()),
+        })
     }
 
     /// What it says to the zone this tick: its line, a report of the first enemy seen, the
@@ -723,7 +903,7 @@ impl BotRun {
     /// second: the timeline is reset instead).
     fn step(&mut self, t: f32, input: Input) {
         let before = self.client.mover.mv.origin;
-        let datagram = self.client.local_tick(self.world.as_ref(), input);
+        let datagram = self.client.local_tick(self.world.collision(), input);
         // At the edge of a room that is shut to it.
         let door = self
             .client
@@ -767,7 +947,7 @@ impl BotRun {
     fn on_datagram(&mut self, dg: Result<Bytes, LinkError>) -> Flow {
         match dg {
             Ok(bytes) => {
-                if let Err(e) = self.client.on_snapshot(self.world.as_ref(), &bytes) {
+                if let Err(e) = self.client.on_snapshot(self.world.collision(), &bytes) {
                     debug!(name = %self.cfg.name, "snapshot dropped: {e}");
                 }
                 Flow::Go
@@ -832,9 +1012,12 @@ impl BotRun {
                     bound = journey.bound,
                     "journey"
                 );
-                // The rooms that are shut to it: walls to its prediction as to the zone.
-                let order =
-                    crate::raid::Order::of(&self.world, &self.map_name, &self.pack, &journey);
+                // The rooms that are shut to it: walls to its prediction as to the zone (a
+                // map's rooms; a land has none yet).
+                let Some(map) = self.world.map() else {
+                    return Flow::Go;
+                };
+                let order = crate::raid::Order::of(map, &self.map_name, &self.pack, &journey);
                 self.client
                     .set_wards(order.wards.iter().map(|(b, _)| *b).collect());
                 self.wards = order.wards.iter().map(|(_, place)| place.clone()).collect();
@@ -1188,6 +1371,11 @@ impl BotRun {
 
     /// The report filled from the run, the `Bye`, the connection closed.
     async fn finish(mut self) -> (BotReport, BotExit, String) {
+        self.report.walk = self.walk_report();
+        if let Some(w) = &self.wanderer {
+            self.report.wander_refused = w.refused;
+            self.report.wander_stood = w.stood;
+        }
         self.report.deaths_seen = self.report.kills_seen;
         let stats = self.conn.stats();
         self.report.ticks = self.ticks;
