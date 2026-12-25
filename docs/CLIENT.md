@@ -1042,8 +1042,8 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   its one line.
 - **What other weapons wake** (`rite.others`, 2026-12-25): a small button in the form's box puts
   the table of `RiteCard::others` in the build's place, as high as it, so that nothing moves under
-  the pointer; pressed again it is the build. The form's name has "Ready again after 30 s" beside
-  it, by the pack's cooldown.
+  the pointer; pressed again it is the build. The form's name has "Ready again after 30 s, hit or
+  miss" beside it, by the pack's cooldown.
 
 On the record: the screen's name is `result`, `death`, `rite` or `act`, and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
