@@ -3786,21 +3786,27 @@ impl App {
                 .prop(&key, |model| Some(characters.add_model(gpu, model)))
         });
         let reload = reload_progress(c);
-        // (Not while the scope is up, MODES.md 3.2.)
-        self.view.model = prop.filter(|_| !self.input.scoped).map(|slot| ViewModel {
-            slot,
+        // The eye is told every frame of the first person, with the hand empty too: the own
+        // body's anchors lie on its view (FEEL.md 6). (No prop while the scope is up, MODES.md
+        // 3.2.)
+        self.view.model = Some(ViewModel {
+            slot: prop.filter(|_| !self.input.scoped),
             fit,
-            eye,
-            yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
-            pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
-            stride: if c.mover.mv.on_ground {
-                self.view.stride
-            } else {
-                0.0
+            eye: crate::avatars::Eye {
+                at: eye,
+                yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
+                pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
+                motion: crate::avatars::ViewMotion {
+                    stride: if c.mover.mv.on_ground {
+                        self.view.stride
+                    } else {
+                        0.0
+                    },
+                    kick: self.view.kick,
+                    swing: self.view.swing,
+                    reload,
+                },
             },
-            kick: self.view.kick,
-            swing: self.view.swing,
-            reload,
             light: crate::avatars::light_at(bsp, eye),
         });
         (

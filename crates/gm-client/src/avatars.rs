@@ -262,6 +262,136 @@ pub struct Avatars {
     /// a map gives it the lightmap under its feet.
     #[cfg(not(target_arch = "wasm32"))]
     pub land_light: Option<[f32; 3]>,
+    /// The first person's eye of the frame it was told in (`view_model`), and the view
+    /// model's place drawn from it (the prop's own space to the world, its fit in it) when
+    /// a prop is held: where the own body's anchors lie in that frame (FEEL.md 6).
+    eye: Option<(u64, Eye, Option<Mat4>)>,
+}
+
+/// What moves the first person's view model this frame (LOOK.md 6.4, FEEL.md 6), each in its
+/// own measure.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ViewMotion {
+    /// The stride's phase, in strides: the bob, a figure of eight a stride long.
+    pub stride: f32,
+    /// A launch's kick: 1 at the release, falling to 0 in a sixth of a second.
+    pub kick: f32,
+    /// A blow carried across the view: −1 drawn back in its wind-up, +1 across at the end
+    /// of its cut, 0 at rest.
+    pub swing: f32,
+    /// How far along a reload or an item's use is (MODES.md 3.2, 11.3), 0 when none.
+    pub reload: f32,
+}
+
+/// The first person's eye (FEEL.md 6): the own body's, as the frame is drawn from it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Eye {
+    pub at: Vec3,
+    /// The view's angles as drawn (the recoil's punch and the jolt in them), in degrees,
+    /// pitch down positive.
+    pub yaw: f32,
+    pub pitch: f32,
+    pub motion: ViewMotion,
+}
+
+impl Eye {
+    /// The view's axes: along the look, to the right, up.
+    fn axes(&self) -> (Vec3, Vec3, Vec3) {
+        let (sy, cy) = self.yaw.to_radians().sin_cos();
+        let (sp, cp) = self.pitch.to_radians().sin_cos();
+        let forward = Vec3::new(cp * cy, cp * sy, -sp);
+        let right = Vec3::new(sy, -cy, 0.0);
+        (forward, right, right.cross(forward).normalize_or(Vec3::Z))
+    }
+
+    /// How far the view model's motion carries what the hand holds from where it rests,
+    /// along the look, to the right and up (LOOK.md 6.4); and the reload's working, its
+    /// easing in and out, and the off hand's bob at it.
+    fn moved(&self) -> (Vec3, f32, f32) {
+        let m = self.motion;
+        // The bob is a figure of eight a stride long; the kick pulls it back. A swing
+        // carries it across the view (LOOK.md 13): drawn back to the right in the windup
+        // (`swing` under 0), cut across to the left (over 0); twice as far out as the hand
+        // is, so that it takes a corner of the view and not half of it (a view model is
+        // seen, the fight is looked at). The reload (MODES.md 3.2): the weapon is brought
+        // down and rolled over to the left to be worked, with the off hand's bob at it, and
+        // raised again at the end.
+        let bob = Vec3::new(
+            (m.stride * std::f32::consts::TAU).sin() * 0.6,
+            0.0,
+            (m.stride * 2.0 * std::f32::consts::TAU).sin() * 0.4,
+        );
+        let working = if m.reload > 0.0 {
+            let ease = |x: f32| x * x * (3.0 - 2.0 * x);
+            ease((m.reload / 0.22).min(1.0)) * ease(((1.0 - m.reload) / 0.22).min(1.0))
+        } else {
+            0.0
+        };
+        let busy = working * (m.reload * 9.0 * std::f32::consts::TAU).sin();
+        let moved = Vec3::new(
+            -m.kick * 4.0 + m.swing.max(0.0) * 4.0 - working * 3.0,
+            bob.x - m.swing * 14.0 - working * 3.0,
+            bob.z + m.swing.abs() * 2.0 - working * 4.5 + busy * 0.6,
+        );
+        (moved, working, busy)
+    }
+}
+
+/// Where the view model's grip rests, from the eye: along the look, to the right, up (a
+/// hand's width to the right, a little under the eye, most of a metre out).
+const VIEW_GRIP: Vec3 = Vec3::new(26.0, 11.0, -10.0);
+/// Where a first person's empty right hand is, from the eye, the same way (SORCERESS-KIT.md
+/// 4.1: an empty hand's cast glows there, at about (1277, 857) of a 1920×1080 frame).
+const VIEW_HAND: Vec3 = Vec3::new(20.0, 9.0, -9.0);
+
+/// The view model's place this frame (LOOK.md 6.4): from the prop's own space (its grip at
+/// the origin, its business end along +X) to the world, before the template's `fit_view`:
+/// its +X along the look, its +Y to the left and its +Z up, at the grip's place
+/// (`VIEW_GRIP`, moved by `Eye::moved`), tipped up by the kick and turned a little inward.
+pub fn view_place(eye: &Eye) -> Mat4 {
+    let (forward, right, up) = eye.axes();
+    let (moved, working, busy) = eye.moved();
+    let m = eye.motion;
+    let at = eye.at + to_view(VIEW_GRIP + moved, forward, right, up);
+    let basis = Mat4::from_cols(
+        forward.extend(0.0),
+        (-right).extend(0.0),
+        up.extend(0.0),
+        at.extend(1.0),
+    );
+    let tip = Mat4::from_rotation_y((-(4.0 + m.kick * 14.0f32) + working * 24.0).to_radians());
+    let inward = Mat4::from_rotation_z((8.0f32 + m.swing * 62.0 + working * 18.0).to_radians())
+        * Mat4::from_rotation_x((m.swing * -35.0f32 - working * 40.0 + busy * 3.0).to_radians());
+    basis * inward * tip
+}
+
+/// A point given along the look, to the right and up, in the world's axes.
+fn to_view(v: Vec3, forward: Vec3, right: Vec3, up: Vec3) -> Vec3 {
+    forward * v.x + right * v.y + up * v.z
+}
+
+/// Where the own body's points lie when the eye is its own (FEEL.md 6), for `defs` as the
+/// points of a pose are asked (which hand's prop each is of, and where in the prop's own
+/// space; the first two are the palms, the left and the right). A point of what the hand
+/// holds is where the view model `held` draws it (its place, `view_place` and the fit); the
+/// right palm is the view model's grip, or, with nothing held, the empty hand's place
+/// (`VIEW_HAND`, moved as the grip is). No left hand is drawn in the first person: the left
+/// palm, and a point of what it would hold, lie on the right palm, the one hand the view
+/// shows.
+pub fn eye_points_of(eye: &Eye, held: Option<Mat4>, defs: &[(bool, Vec3)]) -> Vec<Vec3> {
+    let (forward, right, up) = eye.axes();
+    let hand = match held {
+        Some(place) => place.transform_point3(Vec3::ZERO),
+        None => eye.at + to_view(VIEW_HAND + eye.moved().0, forward, right, up),
+    };
+    defs.iter()
+        .enumerate()
+        .map(|(i, (of_left, at))| match (i, held) {
+            (0 | 1, _) => hand,
+            (_, Some(place)) if !of_left => place.transform_point3(*at),
+            _ => hand,
+        })
+        .collect()
 }
 
 /// The ambient light at a body's feet.
@@ -426,6 +556,7 @@ impl Avatars {
             fx_reported: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             land_light: None,
+            eye: None,
         })
     }
 
@@ -841,75 +972,48 @@ impl Avatars {
         let _ = (feet, boxes);
     }
 
-    /// The view model (LOOK.md 6.4): the held prop drawn in view space, at the bottom
-    /// right of the frame, its business end along the look, bobbing with `stride` (in
-    /// strides) and kicked back by `kick` (1 at a launch, decaying to 0).
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn view_model(
-        &mut self,
-        slot: usize,
-        fit: Mat4,
-        eye: Vec3,
-        yaw: f32,
-        pitch: f32,
-        stride: f32,
-        kick: f32,
-        swing: f32,
-        reload: f32,
-        light: [f32; 3],
-    ) {
-        let (sy, cy) = yaw.to_radians().sin_cos();
-        let (sp, cp) = pitch.to_radians().sin_cos();
-        let forward = Vec3::new(cp * cy, cp * sy, -sp);
-        let right = Vec3::new(sy, -cy, 0.0);
-        let up = right.cross(forward).normalize_or(Vec3::Z);
-        // A hand's width to the right, a little under the eye, half a metre out; the bob is
-        // a figure of eight a stride long; the kick pulls it back and tips it up.
-        let bob = Vec3::new(
-            (stride * std::f32::consts::TAU).sin() * 0.6,
-            0.0,
-            (stride * 2.0 * std::f32::consts::TAU).sin() * 0.4,
-        );
-        // A swing carries it across the view (LOOK.md 13): drawn back to the right in the
-        // windup (`swing` under 0), cut across to the left (over 0).
-        // (Twice as far out as the hand is, so that it takes a corner of the view and
-        // not half of it: a view model is seen, the fight is looked at.)
-        // The reload (MODES.md 3.2, LOOK.md 6.4): the weapon is brought down and rolled
-        // over to the left to be worked, with the off hand's bob at it, and raised again
-        // at the end; `reload` is how far along it is, 0 when none.
-        let working = if reload > 0.0 {
-            let ease = |x: f32| x * x * (3.0 - 2.0 * x);
-            ease((reload / 0.22).min(1.0)) * ease(((1.0 - reload) / 0.22).min(1.0))
-        } else {
-            0.0
+    /// The first person's frame (LOOK.md 6.4, FEEL.md 6): the eye is the own body's, which
+    /// is not drawn. The view model is the held prop of `slot`, when there is one, drawn in
+    /// view space at the bottom right of the frame (`view_place`, then the template's `fit`);
+    /// and the eye and that place are kept for the frame, where the own body's anchors lie
+    /// (`eye_points`).
+    pub fn view_model(&mut self, slot: Option<usize>, fit: Mat4, eye: Eye, light: [f32; 3]) {
+        let attach = slot.map(|_| view_place(&eye) * fit);
+        self.eye = Some((self.frame, eye, attach));
+        let (Some(slot), Some(attach)) = (slot, attach) else {
+            return;
         };
-        let busy = working * (reload * 9.0 * std::f32::consts::TAU).sin();
-        let at = eye
-            + forward * (26.0 - kick * 4.0 + swing.max(0.0) * 4.0 - working * 3.0)
-            + right * (11.0 + bob.x - swing * 14.0 - working * 3.0)
-            + up * (-10.0 + bob.z + swing.abs() * 2.0 - working * 4.5 + busy * 0.6);
-        // The prop's +X along the look (its +Y to the left, +Z up), then, in its own
-        // frame, tipped up by the kick and turned a little inward.
-        let basis = Mat4::from_cols(
-            forward.extend(0.0),
-            (-right).extend(0.0),
-            up.extend(0.0),
-            at.extend(1.0),
-        );
-        let tip = Mat4::from_rotation_y((-(4.0 + kick * 14.0f32) + working * 24.0).to_radians());
-        let inward = Mat4::from_rotation_z((8.0f32 + swing * 62.0 + working * 18.0).to_radians())
-            * Mat4::from_rotation_x((swing * -35.0f32 - working * 40.0 + busy * 3.0).to_radians());
         self.draws.push(CharacterDraw {
             slot,
             world: Mat4::IDENTITY,
             pose: Pose::default(),
             tint: [1.0; 3],
             light,
-            attach: Some(basis * inward * tip * fit),
+            attach: Some(attach),
             hide: 0,
             veil: Veil::NONE,
         });
+    }
+
+    /// The first person's eye this frame (FEEL.md 6): `None` on a frame drawn from outside
+    /// the own body (the third person, a screen).
+    // (Read by the effects' pass over the posed bodies, `points`, LOOK.md 13.14; its own
+    // track brings it.)
+    #[allow(dead_code)]
+    pub fn eye(&self) -> Option<Eye> {
+        self.eye
+            .filter(|(frame, _, _)| *frame == self.frame)
+            .map(|(_, eye, _)| eye)
+    }
+
+    /// The own body's points when the eye is its own (FEEL.md 6), for `defs` as the points
+    /// of a pose are asked (which hand's prop each is of, and where in the prop's own space;
+    /// the first two the palms): where the view model drawn this frame has them
+    /// (`eye_points_of`). `None` on a frame drawn from outside the own body.
+    #[allow(dead_code)]
+    pub fn eye_points(&self, defs: &[(bool, Vec3)]) -> Option<Vec<Vec3>> {
+        let (frame, eye, held) = self.eye?;
+        (frame == self.frame).then(|| eye_points_of(&eye, held, defs))
     }
 
     /// The paperdoll (LOOK.md 5): one body's draws on their own, in model space at the
@@ -1265,6 +1369,91 @@ mod tests {
             anim::CAST,
         ];
         assert_eq!(seen, HashSet::from(fought));
+    }
+
+    /// Where a point of the world is drawn on a 1920×1080 frame seen from `eye`, by the
+    /// client's own projection.
+    fn drawn_at(eye: &Eye, p: Vec3) -> (f32, f32) {
+        let clip =
+            crate::render::view_proj(eye.at, eye.yaw, eye.pitch, 1920.0 / 1080.0) * p.extend(1.0);
+        let ndc = clip.truncate() / clip.w;
+        (960.0 * (1.0 + ndc.x), 540.0 * (1.0 - ndc.y))
+    }
+
+    /// FEEL.md 6: when the eye is the own body's, its anchors lie on the view model drawn
+    /// from that eye. The staff's head (24 u past the grip, `staff_points.txt`) is where the
+    /// view model draws it, and where its designer reckoned it from this place
+    /// (SORCERESS-KIT.md 4.1, `fp_check.txt`): about (1175, 655) of a 1920×1080 frame at rest,
+    /// (1202, 580) at a release's full kick, whichever way the eye looks; the palms are the
+    /// grip; an empty hand's points are its place, about (1277, 857); a template's fit moves
+    /// a point as it moves the drawn prop; and the stride's bob carries the empty hand as it
+    /// carries the grip.
+    #[test]
+    fn the_first_person_s_anchors_lie_on_its_view_model() {
+        const HEAD: Vec3 = Vec3::new(24.03, -7.96, 0.0);
+        let near = |(x, y): (f32, f32), (ax, ay): (f32, f32), what: &str| {
+            assert!(
+                (x - ax).abs() < 1.5 && (y - ay).abs() < 1.5,
+                "{what}: drawn at ({x:.1}, {y:.1}), not at about ({ax}, {ay})"
+            );
+        };
+        // The palms first (left, right), then the head on the right hand, then on the left.
+        let defs = [
+            (true, Vec3::ZERO),
+            (false, Vec3::ZERO),
+            (false, HEAD),
+            (true, HEAD),
+        ];
+        for (yaw, pitch) in [(90.0, 2.0), (17.0, -30.0), (250.0, 45.0)] {
+            let eye = Eye {
+                at: Vec3::new(-192.0, -1520.0, 86.0),
+                yaw,
+                pitch,
+                motion: ViewMotion::default(),
+            };
+            let place = view_place(&eye);
+            let p = eye_points_of(&eye, Some(place), &defs);
+            near(drawn_at(&eye, p[2]), (1175.0, 655.0), "the head at rest");
+            let grip = place.transform_point3(Vec3::ZERO);
+            assert_eq!([p[0], p[1], p[3]], [grip; 3], "the palms on the grip");
+            let kicked = Eye {
+                motion: ViewMotion {
+                    kick: 1.0,
+                    ..ViewMotion::default()
+                },
+                ..eye
+            };
+            let k = eye_points_of(&kicked, Some(view_place(&kicked)), &defs);
+            near(
+                drawn_at(&kicked, k[2]),
+                (1202.0, 580.0),
+                "the head at the kick",
+            );
+            for (i, point) in eye_points_of(&eye, None, &defs).into_iter().enumerate() {
+                near(
+                    drawn_at(&eye, point),
+                    (1277.0, 857.0),
+                    &format!("empty, point {i}"),
+                );
+            }
+            // A view fit (the pistol's): the point through it, as the prop is drawn.
+            let fit = gm_model::pose::view_fit(&[0.0, -0.02, -0.3, 0.0, -88.0, 0.0, 1.0]);
+            let fitted = eye_points_of(&eye, Some(place * fit), &defs);
+            assert!(fitted[2].distance((place * fit).transform_point3(HEAD)) < 1e-4);
+            // The bob moves the empty hand as far as it moves the grip.
+            let striding = Eye {
+                motion: ViewMotion {
+                    stride: 0.2,
+                    ..ViewMotion::default()
+                },
+                ..eye
+            };
+            let grip_moved = view_place(&striding).transform_point3(Vec3::ZERO) - grip;
+            let hand_moved =
+                eye_points_of(&striding, None, &defs)[1] - eye_points_of(&eye, None, &defs)[1];
+            assert!(grip_moved.length() > 0.5, "the bob moves the grip");
+            assert!((grip_moved - hand_moved).length() < 1e-3);
+        }
     }
 }
 
