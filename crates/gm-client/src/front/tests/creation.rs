@@ -474,7 +474,7 @@ fn an_enter_before_the_hub_has_answered_is_kept() {
         } else {
             NameAnswer::Free
         };
-        run.hub.answer(Ok(PlayerResponse::Name(answer.clone())));
+        run.hub.answer(Ok(PlayerResponse::Name(answer)));
         run.frame(&UiInput::default());
         run.frame(&UiInput::default());
         if changed {

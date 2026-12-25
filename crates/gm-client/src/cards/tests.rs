@@ -474,7 +474,7 @@ fn every_key_drawn_on_a_card_does_what_its_button_does() {
     ];
     let tried: Vec<_> = tried
         .iter()
-        .map(|((id, cap), action)| (id.as_str(), cap.as_str(), action.clone()))
+        .map(|((id, cap), action)| (id.as_str(), cap.as_str(), *action))
         .collect();
     assert_eq!(tried, want);
 }
