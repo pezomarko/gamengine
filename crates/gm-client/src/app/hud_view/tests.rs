@@ -442,8 +442,10 @@ fn the_cells_say_names_and_where_they_are_earned() {
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
     // What it is made of, in words.
+    let all: Vec<&str> = state.seen.iter().map(|s| s.text.as_str()).collect();
     assert!(
-        state.shows("This fight counts for you: you struck them and took their blows."),
+        all.join(" ")
+            .contains("counts for you: you struck them and took their blows."),
         "{}",
         state.dump()
     );

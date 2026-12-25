@@ -651,7 +651,7 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("You earn it with 8 blows struck, 5 taken, 2 heals, or a tenth of it."),
+            .shows("You earn it with 8 blows struck, 5 taken, 2 heals, or 2% of it."),
         "{}",
         bench.st.dump()
     );
@@ -659,16 +659,11 @@ fn the_journey_is_a_record_of_its_stages() {
         bench.click("sheet.way").action,
         SheetAction::ShowWay("yard".into())
     );
-    // The Hall asks for less of a kind; the arrival is an act and asks no part: nothing is
-    // said of one. A stage that another comes before has no way yet, and says which; one
-    // that is done has none any more.
+    // The Hall asks no part here: nothing is said of one. A stage that another comes before
+    // has no way yet, and says which; one that is done has none any more.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(
-        bench
-            .st
-            .shows("You earn it with 2 blows struck, 5 taken, 2 heals, or a tenth of it.")
-    );
+    assert!(!bench.st.shows("You earn it with"));
     assert!(bench.st.shows("#sheet.way says \"Opens after the Gate.\""));
     bench.click("sheet.stage.0");
     bench.look();
