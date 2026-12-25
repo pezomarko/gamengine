@@ -54,6 +54,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         screens: Screens {
             front_up: start.front.is_some() && start.online.is_none(),
             title: None,
+            walk: None,
             front: start.front,
             menu: None,
             chat: Chat::default(),
@@ -774,9 +775,13 @@ pub async fn run_web() -> Result<(), String> {
     let content = Content::fetch(&opts.assets).await;
     crate::marks::mark("content");
     let start = web_start(&mut opts, &sim, map_hash, settings, ui_script, content)?;
+    let walks = start.hub.is_none() && start.online.is_none();
+    let measured = opts.report || opts.script.is_some() || opts.seconds > 0.0;
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     // Frames come from `requestAnimationFrame`: each redraw asks for the next.
     event_loop.set_control_flow(ControlFlow::Wait);
-    event_loop.spawn_app(app(opts, bsp, palette, sim, start));
+    let mut app = app(opts, bsp, palette, sim, start);
+    app.screens.walk = (walks && !measured).then_some(crate::menu::Walk(None));
+    event_loop.spawn_app(app);
     Ok(())
 }
