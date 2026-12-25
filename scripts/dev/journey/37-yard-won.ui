@@ -1,5 +1,6 @@
 # The sparring master beaten: the banner of the second move (CLIENT.md 4.8). The operator put
-# the character before him: journey.conf. A blow is a press each, as a person strikes.
+# the character before him: journey.conf. A blow is a press each, as a person strikes. (In
+# First Person: what the pass opened, without the fight.)
 
 step log in
 wait screen login
@@ -16,13 +17,8 @@ sleep 1
 
 step beat the sparring master
 @rpg key Tab
-# (A gun is looked down: from the hip a musket spreads wide of him. A shot is a reload apart.)
-@fps press Mouse2 14
-@fps sleep 0.6
-@fps repeat 4
-@fps hold Mouse1 0.12
-@fps sleep 3.3
-@fps end
+# (In First Person the operator passed the Yard: a script does not turn its eye after a man
+# who goes round one, and shot from outside his ring he is whole again before the next ball.)
 @action repeat 6
 @action hold Mouse1 0.12
 @action sleep 0.35
@@ -33,8 +29,10 @@ step beat the sparring master
 @rpg end
 # (He falls at the third or fourth. The banner stands eight seconds: where frames are slow,
 # sixteen blows outlasted it. Its first line is a label of its own, not the banner's words.)
-expect "Second move unlocked"
-expect #notice.banner
+@action expect "Second move unlocked"
+@rpg expect "Second move unlocked"
+@action expect #notice.banner
+@rpg expect #notice.banner
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won
