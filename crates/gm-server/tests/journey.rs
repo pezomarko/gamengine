@@ -568,7 +568,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     let told: Vec<_> = b.parts.iter().flatten().collect();
     assert!(!told.is_empty(), "the own part, told while a rule applied");
     assert!(
-        told.iter().all(|p| p.key == "yard" && p.need == 10),
+        told.iter().all(|p| p.key == "yard" && p.need == 100),
         "{told:?}"
     );
     assert!(
@@ -1310,6 +1310,7 @@ mod moments {
                 heavy: false,
                 advice: Advice::Guard,
                 kits_left: 0,
+                bandages: false,
             }
         );
         attacker.hold(0);
@@ -1425,6 +1426,7 @@ mod moments {
             heavy: true,
             advice: Advice::Cleanse,
             kits_left: 255,
+            bandages: true,
         }))
         .unwrap()
         .len();

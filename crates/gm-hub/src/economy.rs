@@ -2014,6 +2014,7 @@ impl Economy {
                 .await
                 .map_err(internal)?;
         }
+        crate::ladder::bandage_used(&mut tx, inv, &template, quantity).await?;
         tx.commit().await.map_err(internal)
     }
 

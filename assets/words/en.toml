@@ -424,6 +424,11 @@ line = "Removes every harmful effect."
 name = "Dispel"
 line = "Removes every helpful effect."
 
+[status.venom]
+name = "Venom"
+being = "full of venom"      # "You are {being}", where the name is no word for that (the other harms' are)
+line = "You lose health every second for each dose, until a shrine washes it off."
+
 [statusword]
 harm = "Harmful effect"
 boon = "Helpful effect"
@@ -888,7 +893,15 @@ line = "A slow practice swing. You can see it coming: guard it or step out of it
 
 [ability.venom_thorn]
 name = "Venom Thorn"
-line = "A thorn whose wound keeps bleeding. A shrine or Purify washes it off."
+line = "A thorn that leaves venom in you. It stays until a shrine or Purify washes it off."
+
+[ability.tremor]
+name = "Tremor"
+line = "The ground bursts under a marked ring a moment later. Step out of it."
+
+[ability.hurled_stone]
+name = "Hurled Stone"
+line = "A slow, heavy throw. A guard stops it."
 
 
 # ====================== items ======================
@@ -1377,8 +1390,8 @@ tip = "Three at once is too many. Stay with your squad and drop them one at a ti
 [creature.venomer]
 name = "Venomer"
 a = "a venomer"
-line = "Spits thorns whose wounds keep bleeding."
-tip = "The bleeding killed you, not the thorn. Wash it off at the shrine before wounds add up."
+line = "Spits thorns that leave venom in you. It stays until you wash it off."
+tip = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
 
 [creature.warden]
 name = "The Warden"
@@ -1522,6 +1535,10 @@ heals = "heals {who}"
 heals_you = "heals you"
 heals_self = "heals itself"
 waits = "waits for your first blow"       # it holds back: its commander opens this fight
+holds = "holds the line for you"          # the fight is on: it guards and heals, and does no harm till he has taken part
+shrine = "this venom needs the shrine"    # the healer, while venom is on him and nobody else needs her
+spent = "out of MP, cannot heal"          # somebody is hurt and she has nothing left to mend him with
+rests = "sits to get MP back"             # the same with the fight over
 
 # ---------- the Warden's trials (trials.toml: optional, after the Rite) ----------
 [trial.warden_leader]
@@ -1824,6 +1841,7 @@ line = "A smith's forge in the Smiths' Quarter."
 #   teaches   the journey map's "what you learn" (at most 48)
 #   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
 #   short     the same under the stage's medallion on the map, where `gives` is too long for it
+#   gives_none  what it gives one whose weapon brings nothing to the cell it opens (at most 48)
 #   win       the journey map's "to win it" (at most 90): how, not how much; true of every body
 #   also      what else its place is for, on the journey map's page of it (at most 70)
 #   done      the banner's title when the stage completes (at most 32)
@@ -1857,9 +1875,10 @@ done = "The Yard is behind you"
 [stage.gate]
 name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
-teaches = "Getting around a guard; fighting with a squad"
+teaches = "Leaving a blow that shows on the ground"
 gives = "{cell}: {unlock}"
-win = "His shield covers only his front. Get behind him, or hit him as he swings."
+gives_none = "The way to the Hall (your weapon has no skill)"
+win = "When a ring shows under you, step out of it. His shield covers only his front."
 done = "The Gate is open"
 again = "The Shield-bearer is back at the Gate and whole again."
 
@@ -1875,11 +1894,11 @@ again = "The cutthroats are back in the Hall and whole again."
 
 [stage.antechamber]
 name = "The Antechamber"
-do = "Kill the venomers. The shrine washes off their venom."
+do = "Kill the venomers. Only the shrine washes off their venom."
 do_2 = "The venomers are dead. Wash off their venom at the shrine."
-teaches = "Harmful effects, and how to wash them off"
+teaches = "An effect that stays until you wash it off"
 gives = "The way to the Warden"
-win = "Bring them down quickly, then wash off their venom at the shrine: the room asks for both."
+win = "Turn the stones they throw on your guard. Then wash their venom off at the shrine."
 done = "The Antechamber is clear"
 again = "The venomers are back in the Antechamber and whole again."
 
@@ -2106,7 +2125,7 @@ text = "The blue bar is mana (MP). {k.sit} to sit down: it fills only then."
 text_touch = "The blue bar is mana (MP). It fills only while you sit."
 
 [teach.harm]
-text = "You are {effect}: the red plate over the bar. It runs out by itself."
+text = "You are {effect}. The red plate over the bar says for how long."
 
 [teach.cleanse]
 text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
@@ -2230,25 +2249,42 @@ own_side = "You wounded your own side: {n}"          # in points of health, unde
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
-# The own part (trials.toml `own`, 1% today): the rule is "you took part", so a player reads
-# that and never the number that is asked. gm_words::part has these for the tracker, the zone
-# and the card (2026-12-24): what counts, by what the player's own kit makes of him, said while
-# a fight is on and nothing of his counts yet, and again when it was won and did not pass; ...
+# The own part (trials.toml `own`, a tenth since 2026-12-25). gm_words::part has these for the
+# tracker, the zone and the card: what counts, by what the player's own kit makes of him, said
+# while a fight is on and nothing of his counts yet, and again when it was won and did not
+# pass; how much of it makes the stage his, once he has some; ...
 counts_strike = "Strike them yourself and the fight is yours."
 counts_tank = "Strike, or take their blows on your guard, and the fight is yours."
 counts_heal = "Strike, or heal your wounded, and the fight is yours."
-# ... that it counts, by what most of his part is made of; ...
-took_fought = "This fight counts for you: you struck them."
-took_guarded = "This fight counts for you: you took their blows."
-took_mended = "This fight counts for you: you healed your side."
-took_helped = "This fight counts for you: you helped your side."
+counts_draws = "Strike, or draw them onto you, and the fight is yours."   # a tank whose weapon leaves it no guard
+a_tenth = "a tenth"
+makes_it_tenth = "A tenth makes it yours."
+makes_it = "{pct} makes it yours."
+part_is = "Your part {pct}."
+# The other way to a stage (trials.toml `acts`): so many blows landed, or blows taken, or heals
+# that were needed. What he did, what is asked, and that it is enough.
+acts_struck = { one = "You struck once.", other = "You struck {n} times." }
+acts_guarded = { one = "You took one blow.", other = "You took {n} blows." }
+acts_mended = { one = "You healed once.", other = "You healed {n} times." }
+acts_make = "{n} make it yours."
+acts_made = "That makes it yours."
+so_far = "Enough so far. Stay in the fight."      # on the tracker: a share falls again as the squad works on
+acts_of = "{n} of {need}"
+# ... that it counts, by the one or two things most of his part is made of; ...
+counts = "This fight counts for you: you {did}."
+did_both = "{a} and {b}"
+did_fought = "struck them"
+did_guarded = "took their blows"
+did_mended = "healed your side"
+did_helped = "helped your side"
 # ... and why a fight that was won did not pass, and when it can be had again.
 why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
+why_carried = "Your squad carried this one."                   # he did something, and less than is asked
 back_in = "They stand again in {secs}."
 back_now = "They stand there again."
-# The Antechamber's lesson, while its fight is on and venom may be on him.
-wash = "This room asks for the shrine too: it washes off venom."
+# The Antechamber's lesson, while venom is on him.
+wash = "Their venom does not pass. Wash it off at the shrine."
 your_share = "Your part of the fight: {pct}"
 # Two of the kinds of work, at the head of their columns of "Who did what" beside "Damage" and
 # "Healing": the blows taken while one held the fight, and support.
@@ -2257,7 +2293,9 @@ mix_helped = "Helping"
 last_blow = "The last blow was yours."
 # What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
 # work); a tank and a healer should know themselves in it.
-part_how = "You earn this stage by fighting in it yourself."
+part_how = "You earn this stage with {share} of the fight: strike, guard or heal."
+part_or = "You earn it with {a} blows struck, {b} taken, {c} heals, or {share} of it."
+part_wash = "Once washed, you earn it with {a} blows struck, {b} taken, {c} heals or {share}."
 part_fought = "Fought: {pct}"
 part_guarded = "Guarded: {pct}"
 part_mended = "Mended: {pct}"
@@ -2307,6 +2345,7 @@ took = "The last hits: {list}."
 returns_in = "You get up in {secs}."
 returns_at = "You get up at {the}."
 lose_nothing = "You keep everything you carry."
+bandages = "Your bandages are filled at the door."      # an unbound character in the dungeon: up to three, and no coin
 get_up = "Get up"
 change_build = "Change my build"
 to_yard = "Back to the Yard"
@@ -3134,6 +3173,7 @@ earns = "Earns"
 here = "Here"
 goal = "{place} · {dist}"
 share = "Your part {pct}"                          # the zone's measure, while the fight is on (FromZone::Part)
+to_the_shrine = "to the shrine"                    # on venom's chip, where another effect's time stands
 weak_to = "Weak to"
 shrugs_off = "Shrugs off"
 weak = "Weak!"
@@ -3615,7 +3655,7 @@ text = "The shrine washes it away."
 [said.shrine_clean]
 text = "Nothing ails you."
 [said.shrine_owed]
-text = "The venom is off, and the room is yours. Next time, wash as soon as it is on you."   # the Antechamber's fight was won and this was left
+text = "The venom is off you, and the room is yours."   # the Antechamber's fight was won and this was left
 
 # ---------- the squad (gm-ai director.rs:468-520; FromZone::OrderRefused; online.rs:655 "order refused: {why}") ----------
 [said.order_no_stance]

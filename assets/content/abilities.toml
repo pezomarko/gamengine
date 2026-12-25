@@ -1732,7 +1732,9 @@ interrupt = "on_stagger"
 at_ms = 0
 melee_arc = { reach = 76, arc = 90, half_height = 40, windup_ms = 700, active_ms = 80, recovery_ms = 500, damage = { amount = 6, type = "blunt", knockback = 100, stagger = 20 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 30 }
 
-# The venomer's thorn: a bleed three deep, which the shrine at the stair's foot washes off.
+# The venomer's thorn: venom, two deep, that no fight outlasts: the shrine at the stair's foot
+# washes it off, and so does a cleanse of one's own, but not the lent healer's (START.md 5,
+# the Antechamber's lesson).
 [[ability]]
 key = "venom_thorn"
 name = "Venom Thorn"
@@ -1745,4 +1747,40 @@ move_scale = 0.7
 interrupt = "on_damage"
 [[ability.step]]
 at_ms = 300
-projectile = { speed = 1300, gravity = 0.15, radius = 4, lifetime_ms = 3000, damage = { amount = 2, type = "grass", knockback = 40, stagger = 10 }, spawn = { weapon = [16, 4, -2] }, spread = 0.3, on_hit = [{ status = { status = "bleed", duration_ms = 12000, magnitude = 1, max_stacks = 3, stacking = "independent", target = "hit" } }] }
+projectile = { speed = 1300, gravity = 0.15, radius = 4, lifetime_ms = 3000, damage = { amount = 2, type = "grass", knockback = 40, stagger = 10 }, spawn = { weapon = [16, 4, -2] }, spread = 0.3, on_hit = [{ status = { status = "venom", duration_ms = 600000, magnitude = 1, max_stacks = 2, stacking = "refresh", target = "hit" } }] }
+
+# The stairs to the Warden have his moves in small, one a room (START.md 5, 2026-12-25): the
+# Shield-bearer his Quake, a ring under whoever fights him that lands a moment later and is
+# left by stepping out; the venomers his stone, slow to leave the hand, that a guard stops.
+[[ability]]
+key = "tremor"
+name = "Tremor"
+slot = "active"
+creature = true
+aspect = "ground"
+cooldown_ms = 7000
+move_scale = 0.2
+interrupt = "on_stagger"
+[[ability.step]]
+at_ms = 300
+[ability.step.area_effect]
+shape = { cylinder = { radius = 110, height = 96 } }
+origin = { aim = 500 }
+delay_ms = 1500
+damage = { amount = 8, type = "ground", knockback = 150, stagger = 40 }
+falloff = "none"
+max_targets = 8
+requires_los = false
+exclude_actor = true
+
+[[ability]]
+key = "hurled_stone"
+name = "Hurled Stone"
+slot = "active"
+creature = true
+cooldown_ms = 5000
+move_scale = 0.2
+interrupt = "on_stagger"
+[[ability.step]]
+at_ms = 700
+projectile = { speed = 700, gravity = 0.4, radius = 8, lifetime_ms = 3000, damage = { amount = 7, type = "blunt", knockback = 200, stagger = 30 }, spawn = { weapon = [16, 4, -2] }, spread = 0.3 }

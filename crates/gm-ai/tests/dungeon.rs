@@ -99,12 +99,13 @@ fn run_tuned(
         split,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         // `GM_BESIDE`: a second person of the same party, with the same squad of its own
-        // (a preset's name; it fights when the first one takes part without attacking).
+        // (a preset's name; it fights when the first one takes part without attacking), or
+        // `body:<key>`, a new character as the first one is.
         ally: beside.as_deref().map(|commander| Ally {
             commander,
             squad,
             party: true,
-            new: false,
+            new: commander.starts_with("body:"),
         }),
         // `GM_SILENT`: no orders, as a player; `GM_LATE_MS`: how long it looks on first.
         shrines: bsp.points("gm_shrine"),
@@ -189,6 +190,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
+    // `GM_FIRST`: from this seed on (one raid looked at again).
+    let first: u64 = std::env::var("GM_FIRST")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
     // `GM_MAX_SECS`: a run's time (900; 150 is enough for the Gate alone).
     let max_secs: u32 = std::env::var("GM_MAX_SECS")
         .ok()
@@ -210,7 +216,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
                 .strip_prefix("preset:")
                 .map_or_else(|| format!("body:{body}"), str::to_string);
             let (mut done, mut deaths, mut led) = (0, 0, 0);
-            for seed in 1..=seeds {
+            for seed in first..=seeds {
                 let o = run_as(&REFERENCE, &who, leader, seed, max_secs);
                 done += o.done as u32;
                 deaths += o.party_deaths;
@@ -231,6 +237,13 @@ fn own_part_of_a_starter_beside_three_recruits() {
                     println!(
                         "X {body} {how} {step} {seed} {} {} {} {} {}",
                         s.mix[0], s.mix[1], s.mix[2], s.mix[3], s.held
+                    );
+                    // Its acts that told: blows landed, blows taken holding, heals, support; the
+                    // wounds it gave its own side; and whether it had venom.
+                    let a = s.acts;
+                    println!(
+                        "A {body} {how} {step} {seed} {} {} {} {} {} {}",
+                        a[0], a[1], a[2], a[3], s.wounded, s.afflicted as u8
                     );
                     line.push_str(&format!(
                         " {step} {:.1}%{} {}s",
@@ -272,25 +285,41 @@ fn own_part_of_a_starter_beside_three_recruits() {
     }
 }
 
-/// A new character of every body, played by the raider brain, passes what the Gate and the
-/// Warden ask of its own hand (START.md 5) in at least seven runs of eight. A few seconds a
-/// body in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
+/// Who plays his part to the end passes at every stage (START.md 5; the owner, 2026-12-24:
+/// "Tank and healer should really not have to deal damage for 'pass'"): a new character of
+/// every body played by the raider brain, an Elder who only heals, a Soldier and a Veteran who
+/// only guard, each in at least seven of eight of the fights that were won. A few seconds a
+/// row in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
 #[test]
 #[ignore = "minutes in debug: the nightly journey gate runs it in release (check-journey.sh)"]
-fn every_starter_passes_the_gate_and_the_warden() {
+fn every_starter_who_plays_his_part_passes_every_stage() {
     let mut short = Vec::new();
-    for body in BODIES.split(',') {
-        let (mut gate, mut warden) = (0, 0);
-        for seed in 1..=8 {
-            let who = format!("body:{body}");
-            let o = run_as(&REFERENCE, &who, Leader::Fights, seed, 900);
-            gate += o.passed("gate") as u32;
-            warden += o.passed("warden") as u32;
+    let fighters = BODIES
+        .split(',')
+        .map(|body| (body, "fights", Leader::Fights));
+    let others = [
+        ("elder", "only heals", Leader::Mends),
+        ("soldier", "only guards", Leader::Tanks),
+        ("veteran", "only guards", Leader::Tanks),
+    ];
+    for (body, how, leader) in fighters.chain(others) {
+        let mut line = format!("{body} {how}:");
+        let runs: Vec<Outcome> = (1..=8)
+            .map(|seed| run_as(&REFERENCE, &format!("body:{body}"), leader, seed, 900))
+            .collect();
+        for step in STEPS {
+            let won = |o: &&Outcome| o.standings.iter().any(|(k, _)| k == step);
+            let won: Vec<&Outcome> = runs.iter().filter(won).collect();
+            let passed = won.iter().filter(|o| o.passed(step)).count();
+            line.push_str(&format!(" {step} {passed} of {}", won.len()));
+            // (A squad whose commander never strikes is a fighter short and seldom fells the
+            // Warden: the three rooms before him are won in every run.)
+            let few = step != "warden" && won.len() < 7;
+            if few || passed * 8 < won.len() * 7 {
+                short.push(format!("{body} {how} {step}: {passed} of {}", won.len()));
+            }
         }
-        println!("{body}: the Gate {gate} of 8, the Warden {warden} of 8");
-        if gate < 7 || warden < 7 {
-            short.push(body);
-        }
+        println!("{line}");
     }
     assert!(short.is_empty(), "under seven of eight: {short:?}");
 }

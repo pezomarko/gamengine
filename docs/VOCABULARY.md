@@ -136,7 +136,8 @@ checks sides (section 8), a status may, as `Taunt` lands on enemies only (MATRIX
 Initial status set: `Slow`, `Haste`, `Root`, `Bleed`, `Burn`, `Chill` (stacks to `Freeze`),
 `Shock` (interrupts), `Silence`, `Stagger`, `Fortify`, `Weaken`, `Expose` (grants `ARMOR`
 bypass to attackers), `Regen`, `Stealth`; Phase 15d added `Knockdown` and `Launched` (MODES.md 4.5), v5 of
-MATRIX.md `Taunt` (a body turned to the status's source and held there; MATRIX.md 16). Exact semantics, stacking and immunity windows are
+MATRIX.md `Taunt` (a body turned to the status's source and held there; MATRIX.md 16), and
+2026-12-25 `Venom` (damage that stays until it is washed off; MATRIX.md 8). Exact semantics, stacking and immunity windows are
 MATRIX.md 8. Statuses act through multipliers on `MoveVars`, resources and damage packets.
 `Stealth` reduces the distance at which the entity is included in snapshots; **nothing ever
 bypasses PVS culling** (PLAN.md 8).

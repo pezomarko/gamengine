@@ -133,14 +133,16 @@ impl Run {
                 .iter()
                 .find(|t| t.own > 0 && t.map == self.world.name && t.encounter == base);
             if let Some(trial) = asks {
+                let (need, acts) = trial.asks(standing.humans);
                 let told = control::TakingPart {
                     key: trial.key.clone(),
                     part: pm(standing.own),
-                    need: trial.own,
+                    need,
                     mix: standing.mix.into(),
+                    acts: control::Acts::of(standing.acts, acts),
                     holding: part.holding,
                     role: role_of(&self.zone, part.human),
-                    wash: control::Wash::of(trial.wash, standing.washed),
+                    wash: control::Wash::of(trial.wash, &standing),
                     over: part.over,
                     round: self.director.round_of(part.encounter, part.human).map(|r| {
                         control::Round {
@@ -416,6 +418,7 @@ impl Run {
                 did: of.did.into(),
             })
             .collect();
+        let (need, acts) = trial.map(|t| t.asks(standing.humans)).unwrap_or_default();
         let result = control::TrialResult {
             key: key.clone(),
             passed,
@@ -423,11 +426,12 @@ impl Run {
             first: false,
             secs,
             own_part: pm(standing.own),
+            need,
             mix: standing.mix.into(),
+            acts: control::Acts::of(standing.acts, acts),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
-            // (The ledger does not count it yet: J18's.)
-            own_side: 0,
+            own_side: standing.wounded.min(u16::MAX as u32) as u16,
             side,
             reward: Default::default(),
             failure: match (practised, verdict) {
@@ -438,7 +442,7 @@ impl Run {
                 _ => verdict.err().map(Into::into),
             },
             role: role_of(&self.zone, human),
-            wash: control::Wash::of(trial.is_some_and(|t| t.wash), standing.washed),
+            wash: control::Wash::of(trial.is_some_and(|t| t.wash), &standing),
             back: back.map(|secs| secs.min(u16::MAX as u32) as u16),
         };
         // Why not, in a player's words; or, for a pass, what the ledger said.
@@ -450,7 +454,13 @@ impl Run {
             None => match verdict {
                 Ok(()) => standing.to_string(),
                 Err(Failure::OwnShare { .. }) => {
-                    gm_words::part::not_passed(standing.there, result.role, back)
+                    let own = gm_words::part::Own {
+                        part: result.own_part,
+                        need: result.need,
+                        acts: result.acts.did(),
+                        asked: result.acts.need(),
+                    };
+                    gm_words::part::not_passed(standing.there, &own, result.role, back)
                 }
                 Err(f) => f.to_string(),
             },
@@ -680,8 +690,14 @@ pub(super) struct Judged {
     pub encounter: String,
 }
 
-/// What a body's kit makes it (`gm_ai::Role`), as `SquadEntry::role` says it.
+/// What a body's kit makes it (`gm_ai::Role`), as `SquadEntry::role` says it; a tank that has
+/// no guard to take a blow on (a Veteran with a crossbow) is one of its own.
 fn role_of(zone: &Zone, body: EntityId) -> u8 {
-    zone.player(body)
-        .map_or(gm_ai::Role::Dps, |p| gm_ai::Role::of(&p.sheet)) as u8
+    let Some(p) = zone.player(body) else {
+        return gm_ai::Role::Dps as u8;
+    };
+    match gm_ai::Role::of(&p.sheet) {
+        gm_ai::Role::Tank if p.sheet.kit.guard.is_none() => gm_words::part::UNGUARDED,
+        role => role as u8,
+    }
 }

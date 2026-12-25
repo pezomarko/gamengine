@@ -2,7 +2,7 @@
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
 use gm_core::vocab::{DamageType, Mode, Status};
-use gm_net::control::{Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
+use gm_net::control::{Acts, Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
 use gm_words::{W, lint, part, w};
 
 use super::death::{Blows, By, Rise, Row, Who};
@@ -71,6 +71,7 @@ fn result(key: &str, passed: bool) -> TrialResult {
         first: passed,
         secs: 35,
         own_part: if passed { 410 } else { 0 },
+        need: 100,
         mix: if passed {
             PartMix {
                 fought: 700,
@@ -80,6 +81,7 @@ fn result(key: &str, passed: bool) -> TrialResult {
         } else {
             PartMix::default()
         },
+        acts: Acts::of(if passed { [9, 4, 0, 0] } else { [0; 4] }, ASKED),
         last_blow: false,
         party_deaths: 0,
         own_side: 0,
@@ -90,12 +92,19 @@ fn result(key: &str, passed: bool) -> TrialResult {
             of_side("Mender", 0, 0, 12),
         ],
         reward: Reward::default(),
-        failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 10 }),
+        failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 100 }),
         role: 3,
         wash: Wash::NotAsked,
         back: None,
     }
 }
+
+/// How many of a kind of act make a stage one's own, here.
+const ASKED: gm_core::trial::Acts = gm_core::trial::Acts {
+    struck: 8,
+    guarded: 8,
+    mended: 8,
+};
 
 fn passed_before(pack: &ContentPack, key: &str) -> Vec<String> {
     pack.stages
@@ -201,6 +210,7 @@ fn death_facts() -> death::Facts {
         zone: "dungeon".to_string(),
         rise: Rise::In(2.4),
         unbound: true,
+        bandages: true,
     }
 }
 
@@ -680,6 +690,7 @@ fn a_stage_that_asks_nothing_shows_no_part_and_no_rule() {
     // The last blow makes a stage one's own whatever the part: the card says which it was.
     let mut by_blow = result("gate", true);
     by_blow.own_part = 0;
+    by_blow.acts = Acts::of([1, 0, 0, 0], ASKED);
     by_blow.last_blow = true;
     assert_eq!(facts(&pack, &by_blow, None).why, w(W::StagecardBlowCounts));
     // So does the wash where a stage asks for one: poisoned there, one may have no part.
@@ -825,24 +836,74 @@ fn a_tank_and_a_healer_find_their_work_in_the_table() {
     assert!(said.iter().any(|s| s == "41%"), "{said:?}");
 }
 
+/// The rule stands over the table: his own row, whatever it holds, and what would have made the
+/// stage his, on one card.
+#[test]
+fn what_makes_it_his_stands_over_who_did_what() {
+    let pack = pack();
+    let mut r = result("gate", false);
+    (r.own_part, r.acts) = (31, Acts::of([5, 0, 0, 0], ASKED));
+    r.side[0].did.damage = 6;
+    r.own_side = 28;
+    let mut f = facts(&pack, &r, None);
+    f.open = true;
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    let said = texts(&state).join(" ");
+    let at = |words: &str| {
+        said.find(words)
+            .unwrap_or_else(|| panic!("no {words:?}: {said}"))
+    };
+    assert!(at("8 make it yours.") < at("You wounded your own side: 28"));
+    assert!(at("You wounded your own side: 28") < at("Ironclad"));
+}
+
 #[test]
 fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again() {
     let pack = pack();
     let f = facts(&pack, &result("gate", false), Some(600));
     assert_eq!(f.title, "The Gate: not yet");
-    assert_eq!(f.why, part::why_not(true));
+    let nothing = part::Own::default();
+    assert_eq!(f.why, nothing.why_not(true));
     assert_eq!(f.how, [part::what_counts(3)]);
     // Nothing of one's own is no "0%".
     assert_eq!(f.tiles.len(), 2, "{:?}", f.tiles);
-    // The trial's threshold is a rule's number and no sentence to a player.
-    assert!(!f.how.iter().any(|line| line.contains('%')), "{:?}", f.how);
+    // He did something, and less than is asked: how much, and how much makes it his.
+    let mut some = result("gate", false);
+    some.own_part = 42;
+    some.failure = Some(TrialFailure::OwnShare {
+        have: 42,
+        need: 100,
+    });
+    let f2 = facts(&pack, &some, Some(600));
+    assert_eq!(
+        f2.why,
+        "Your squad carried this one. Your part 4%. A tenth makes it yours."
+    );
+    assert_eq!(f2.tiles[2].0, "4%");
+    // Or how often, and how often is enough, where he is nearer to that; and once it is
+    // enough the card says that this is what made it his.
+    some.own_part = 31;
+    some.acts = Acts::of([0, 0, 5, 0], ASKED);
+    assert_eq!(
+        facts(&pack, &some, None).why,
+        "Your squad carried this one. You healed 5 times. 8 make it yours."
+    );
+    let mut heals = result("gate", true);
+    heals.own_part = 77;
+    heals.acts = Acts::of([0, 0, 9, 0], ASKED);
+    assert_eq!(
+        facts(&pack, &heals, None).why,
+        "You healed 9 times. That makes it yours."
+    );
     assert!(f.next.is_none() && f.pay == pay::Pay::default());
     // His squad had won it before he was in it; a healer reads what a healer does.
     let mut late = result("hall", false);
     late.failure = Some(TrialFailure::NotThere);
     late.role = 0;
     let f = facts(&pack, &late, None);
-    assert_eq!(f.why, part::why_not(false));
+    assert_eq!(f.why, nothing.why_not(false));
     assert_eq!(f.how, [part::what_counts(0)]);
     // A pass the hub has not written, because an earlier stage comes first (START.md 5, "In
     // order"): the card names that stage.
@@ -852,11 +913,9 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let f = facts(&pack, &early, None);
     assert_eq!(f.why, gm_words::order::out_of_turn("hall"));
     assert!(f.how.is_empty(), "{:?}", f.how);
-    // Every way a trial can fail has a sentence a player may read.
+    // Every other way a trial can fail has a sentence a player may read.
     use gm_net::control::RoleLens;
     let mut all = vec![
-        TrialFailure::OwnShare { have: 0, need: 10 },
-        TrialFailure::NotThere,
         TrialFailure::TooSlow {
             secs: 400,
             limit: 300,
@@ -1011,7 +1070,10 @@ fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
     let (_, lost) = news(later.step(Now::Busy));
     assert_eq!(
         (lost.name.as_str(), lost.line.as_str()),
-        ("The Gate: not yet", part::why_not(true))
+        (
+            "The Gate: not yet",
+            part::Own::default().why_not(true).as_str()
+        )
     );
 }
 
@@ -1055,8 +1117,12 @@ fn who_did_what_begins_with_the_player_and_adds_up() {
     warden.side[2].did.damage = 780;
     warden.side[3].did.healed = 190;
     assert_eq!(names(&warden)[0], row("You", 3));
+    // The tile over the table and the row in it round alike.
+    warden.own_part = 48;
+    let tile = &facts(&pack, &warden, None).tiles[2].0;
+    assert_eq!((tile.as_str(), &names(&warden)[0]), ("4%", &row("You", 4)));
     // Whatever the numbers are, the column adds up, and the own part is the card's own.
-    for own in [0, 1, 4, 5, 34, 333, 995, 1000] {
+    for own in [0, 1, 4, 5, 34, 48, 333, 995, 1000] {
         for work in [[1, 1, 1], [0, 0, 7], [5, 90, 13], [1000, 1, 1]] {
             let mut r = result("gate", true);
             r.own_part = own;
@@ -1070,7 +1136,7 @@ fn who_did_what_begins_with_the_player_and_adds_up() {
             let sum: u32 = rows.iter().map(|(_, part)| part).sum();
             assert_eq!(
                 (rows[0].1, sum),
-                ((own as u32 + 5) / 10, 100),
+                (part::whole(own).into(), 100),
                 "{own} {work:?}"
             );
         }

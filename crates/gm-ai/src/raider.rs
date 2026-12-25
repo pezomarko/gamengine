@@ -196,6 +196,9 @@ pub struct Raider {
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
     /// does what it does by itself.
     pub silent: bool,
+    /// It strikes and shoots whoever stands in the way, as a beginner does: the minds spare a
+    /// friend who is in the line, and a player's hands do not (B-48).
+    pub careless: bool,
     /// One that gives no orders: how long it does nothing once a post's creatures can see
     /// it (a newcomer who reads, turns and looks for the key), in milliseconds.
     pub late_ms: u32,
@@ -233,6 +236,7 @@ impl Raider {
             was: None,
             turned: false,
             silent: false,
+            careless: false,
             late_ms: 0,
             met: None,
             split: true,
@@ -262,10 +266,11 @@ impl Raider {
         }
     }
 
-    /// The shrine of a post's room, for one who takes part in its fight, and the ticks it
-    /// may spend walking there.
+    /// The shrine of a post's room, for one who takes part in its fight and has its venom
+    /// on him, and the ticks he may spend walking there.
     fn shrine(&self, s: &Senses<'_>, post: Vec3) -> Option<(Vec3, Tick)> {
         let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
+        let takes_part = takes_part && s.me.statuses.has(Status::Venom);
         let far = |at: &Vec3| (*at - post).length();
         let near = |at: &Vec3| takes_part && far(at) < SHRINE_NEAR;
         let shrines = self.shrines.iter().copied().filter(near);
@@ -387,7 +392,8 @@ impl Raider {
         let hostile = |b: &Body| b.creature.is_some();
         let party = s.party;
         let my_id = s.id;
-        let ally = move |b: &Body| b.party == party && b.id != my_id;
+        let careless = self.careless;
+        let ally = move |b: &Body| b.party == party && b.id != my_id && !careless;
 
         // The post is cleared when the raider stands before it, looks at it, and nothing has
         // lived there for a while. (From afar an empty view proves nothing: a client is not
@@ -718,6 +724,7 @@ impl Raider {
                     let input = self.fighter.fight(
                         s,
                         &Engage {
+                            lane: None,
                             target: t,
                             tether: None,
                             within: &[],
@@ -781,15 +788,7 @@ impl Raider {
                     // The roar: the guard comes down for the moment it takes.
                     input.ability = 1;
                 } else if s.dist(t) < 260.0 {
-                    match self.fighter.plan.guard {
-                        // A parry is pressed, again and again; a block is held.
-                        crate::kit::GuardPlan::Parry { .. } => {
-                            if s.tick % s.ticks(700).max(1) < 2 {
-                                input.buttons |= buttons::GUARD;
-                            }
-                        }
-                        _ => input.buttons |= buttons::GUARD,
-                    }
+                    input.buttons |= self.fighter.guarding(s);
                 }
                 input
             }
@@ -807,9 +806,15 @@ impl Raider {
                 // the squad beside it carries something a cleanse takes off.
                 self.fighter.mends_below = 1000;
                 let ailing = |b: &Body| {
-                    [Status::Bleed, Status::Burn, Status::Slow, Status::Chill]
-                        .iter()
-                        .any(|&st| b.has(st))
+                    [
+                        Status::Venom,
+                        Status::Bleed,
+                        Status::Burn,
+                        Status::Slow,
+                        Status::Chill,
+                    ]
+                    .iter()
+                    .any(|&st| b.has(st))
                 };
                 let patient = s.bodies.iter().find(|b| {
                     b.alive && squad.iter().any(|m| m.id == b.id) && ailing(b) && s.dist(b) < 140.0

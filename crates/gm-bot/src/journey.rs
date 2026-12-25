@@ -932,6 +932,7 @@ impl Newcomer {
             let id = target.id;
             let shoots = matches!(fighter.plan.primary, Some((_, Use::Shot { .. })));
             let engage = Engage {
+                lane: None,
                 target,
                 tether: None,
                 within: &[],

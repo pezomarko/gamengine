@@ -825,6 +825,7 @@ fn learns_from_afar(
             target: &foe,
             tether: None,
             within: &[],
+            lane: None,
             flank: true,
             range: if shoots { 190.0 } else { 0.0 },
             artillery: None,

@@ -19,8 +19,8 @@
 #     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
 #   (--cases: these alone; with --bodies none a case plays by itself, for whoever works on it.)
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
-#   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
-#   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
+#   Before it, offline (SKIP_TESTS=1 leaves it out): who plays his part passes at every stage in seven
+#   of eight fights won (the eight bodies, one who only heals, two who only guard); who does nothing never.
 #   Environment: SKIP_BUILD=1, SKIP_TESTS=1, BIN (target/release), TRIES (times a body may go at the dungeon)
 #   and DUNGEON_LIMIT (seconds a try; budgets.toml [journey] has both), KEEP=DIR (logs and tables kept there), WAITS (below),
 #   STRICT=1 (a budget of seconds missed is a failure whatever the load says; so it is on GitHub's runners).
@@ -84,9 +84,9 @@ fi
 status=0
 if [[ "${SKIP_TESTS:-}" != 1 ]]; then
   if offline="$(cargo test --release --locked -q -p gm-ai --test dungeon -- --ignored --nocapture every_starter 2>&1)"; then
-    echo "OK: offline, every body's own hand at the Gate and the Warden"
-  else status=1; echo "FAIL: offline, a body's own hand at the Gate or the Warden"; fi
-  echo "$offline" | grep -E "^[a-z]+: the Gate|panicked|under seven|^error" || true
+    echo "OK: offline, who plays his part passes every stage, and who does nothing none"
+  else status=1; echo "FAIL: offline, somebody who plays his part is refused, or somebody who does nothing passes"; fi
+  echo "$offline" | grep -E "^[a-z]+ (fights|only [a-z]+):|panicked|under seven|^error" || true
 fi
 
 tmp="$(mktemp -d)"
@@ -279,7 +279,8 @@ judge_dungeon() {
     check "$body" "$s" "" "$(passed "$body" "$key")" "$(field "$t" secs) s of fight, $(field "$t" tries) verdicts, why $(field "$t" why)"
     check "$body" "$s tells whose work it was" "" "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
   done
-  # The Antechamber's lesson is the cleanse (START.md 5, 2026-12-24): its pass asks for the wash.
+  # The Antechamber's lesson is the shrine (START.md 5, 2026-12-25): its venom stays until it is
+  # washed off, everybody has some when the fight is won, and the verdict waits for the wash.
   check "$body" "the Antechamber's pass had the wash" "" "$(is "$(field "$(stage "$body" antechamber)" wash)" done)" "wash $(field "$(stage "$body" antechamber)" wash)"
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
@@ -451,8 +452,13 @@ bystander() { # stands | sips, DUNGEON-PORT
   check "$body" "it is told why" "" "$(some "$why" "")" "${why:-nothing}"
   check "$body" "it is paid nothing" "" "$(is "$(coin "$body")" 0)" "$(coin "$body") silver"
   if [[ "$body" == sips ]]; then
+    # (Not by what is left: who gets up at the door has what it drank again, START.md 5.)
+    local drank owed
+    drank="$(q "select coalesce(sum(m.ref), 0) from item_moves m join holders h on h.id = m.from_holder join characters c on c.id = h.character_id where c.name = 'Newsips' and m.reason = 'consume'")"
+    owed="$(q "select h.bandages_used from holders h join characters c on c.id = h.character_id where c.name = 'Newsips' and h.kind = 'character'")"
     kits="$(holds sips "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")"
-    check "$body" "it did drink" "" "$([[ "$kits" -lt 3 ]] && echo 1 || echo 0)" "$kits kits left of 3"
+    check "$body" "it did drink" "" "$([[ "$drank" -ge 1 ]] && echo 1 || echo 0)" "$drank drunk"
+    check "$body" "its bandages are what it came with, less what it drank, with what the door gave back" "" "$(is "$((kits + owed))" 3)" "$kits carried, $owed drunk and not given back"
   fi
   closed "$body"
 }
