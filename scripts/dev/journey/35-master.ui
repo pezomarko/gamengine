@@ -67,7 +67,7 @@ sleep 2.5
 @rpg wait frames 2
 @rpg hold Mouse1 0.2
 # (The banner stands eight seconds.)
-expect #notice.banner says "Second move unlocked"
+expect #notice.banner says "The Yard is behind you"
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won
