@@ -55,6 +55,20 @@ fn the_title_and_the_login_are_whole_at_every_size() {
     }
 }
 
+/// What a body's skill does is on its card (the playtest of 2026-12-25, A-34: at 1280 by
+/// 720 the Thief's said "Fade" and no more).
+fn says_its_skill(run: &Run, body: usize, size: (f32, f32)) {
+    let pack = pack();
+    let key = &pack.abilities[pack.bodies[body].skill as usize].key;
+    let line = gm_words::find("ability", key, "line").expect("a line");
+    let mut seen = run.state.seen.iter();
+    assert!(
+        seen.any(|s| s.text.len() > 8 && line.starts_with(&s.text)),
+        "{key} at {size:?}: {:?}",
+        run.said()
+    );
+}
+
 #[test]
 fn creation_is_whole_at_every_size_for_every_body() {
     let bodies = pack().bodies.len();
@@ -75,6 +89,9 @@ fn creation_is_whole_at_every_size_for_every_body() {
                 run.front.screen = Screen::Create(CreateStep::Body);
                 run.frame(&UiInput::default());
                 whole(&mut run);
+                if !touch && size.1 >= 720.0 {
+                    says_its_skill(&run, body, size);
+                }
                 run.click("#create.next");
                 for style in ["action", "rpg", "fps"] {
                     run.click(&format!("#create.style.{style}"));

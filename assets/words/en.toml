@@ -2160,14 +2160,16 @@ text_touch = "Tap Use at the rack to try any weapon. What you try stays here."
 text = "{k.journey} opens your journey: every stage and what it gives."
 text_touch = "Tap Journey at the top right: every stage and what it gives."
 
+# (Near an altar, once the Warden is dead: the Rite is a card there, and no hurry.)
+[teach.altar]
+text = "{k.use} at the altar begins the Rite. No hurry."
+text_touch = "Go to the altar and tap Use to begin the Rite. No hurry."
+
 # ---------- rows that wait for what they teach ----------
-# Nothing says these yet: the styles of the practice ground, the altar.
+# Nothing says these yet: the styles of the practice ground.
 
 [teach.styles]
 text = "You can change your control style here too. Try each one."
-
-[teach.altar]
-text = "{k.use} at the altar begins the Rite. No hurry."
 
 
 # ====================== cards ======================

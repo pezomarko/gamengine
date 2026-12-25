@@ -114,7 +114,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 whole.push(' ');
                 at += space;
             }
-            let piece = if text.ends_with(" g") {
+            let piece = if *color == palette::GOLD {
                 "coin_gold"
             } else {
                 "coin_silver"

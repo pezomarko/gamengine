@@ -525,6 +525,12 @@ motif = "a small open leather pouch spilling round lead musket balls"
 seed = 1
 
 [[icon]]
+key = "it_cape"
+kind = "item"
+motif = "a heavy red travelling cape with a brass clasp at the collar, hanging open and empty, seen from the front, nobody in it"
+seed = 1
+
+[[icon]]
 key = "status_slow"
 kind = "status"
 harm = true

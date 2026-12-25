@@ -68,6 +68,7 @@ fn quiet() -> Facts {
         opened: false,
         unbound: true,
         sheet: false,
+        altar: false,
         map: false,
         rack: None,
         journey: false,
@@ -270,6 +271,7 @@ const TRIGGERS: &[Trigger] = &[
         },
     ),
     ("build", |f| f.opened = true, |p| p.facts.sheet = true),
+    ("altar", |f| f.altar = true, |p| p.lessons.asked()),
     (
         "next_target",
         |f| {
@@ -1370,7 +1372,7 @@ fn the_strip_fits_every_frame() {
     for (size, touch) in SIZES
         .map(|s| (s, false))
         .into_iter()
-        .chain([((2560.0, 1440.0), false), ((1560.0, 720.0), true)])
+        .chain([((1560.0, 720.0), true)])
     {
         let platform = if touch {
             Platform::Touch

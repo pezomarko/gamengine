@@ -62,7 +62,7 @@ impl Front {
         let (m, gap) = (stage::MARGIN * s, stage::GAP * s);
         let (fw, fh) = ui.size();
         let top = Rect::new(m, 6.0 * s, fw - 2.0 * m, 24.0 * s);
-        stage::steps(ui, top, 2);
+        let step = stage::steps(ui, top, 2);
         let wide = (WINDOW * s).min(fw - 2.0 * m);
         let pad = 12.0 * s;
         let room = Rect::new(0.0, 0.0, wide - 2.0 * pad, 0.0);
@@ -93,6 +93,11 @@ impl Front {
         let entered = self.entered(ui);
         if back || ui.key(Key::Escape) {
             self.screen = Screen::Create(CreateStep::Style);
+            self.notice.clear();
+            self.check.entered = None;
+        } else if let Some(step) = step {
+            // (The name typed stays, as it does on the way through Back.)
+            self.screen = Screen::Create(step);
             self.notice.clear();
             self.check.entered = None;
         } else if begin || entered {

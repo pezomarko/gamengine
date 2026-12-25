@@ -460,7 +460,15 @@ impl HudFacts {
             tracker: match on {
                 Some(on) => after::tracker(o, pack, on, goal.as_ref()),
                 None => tracker_facts(o, pack, stage, goal.as_ref()),
-            },
+            }
+            .map(|mut t| {
+                // (An ability's picture is asked for by its key, as a cell's is.)
+                if let Some((icon, _, _)) = &mut t.earns {
+                    let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
+                    *icon = icon.take().and_then(own);
+                }
+                t
+            }),
             goal,
             sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
             gun,
@@ -795,7 +803,9 @@ fn earns(
     } else if stage.opens & opens::SIGNATURE != 0 {
         ("signature", o.worn.essence)
     } else {
-        return Some((None, "item", gives.to_string()));
+        // (Coin, or the way on: no thing with a picture. It had the flask that stands in
+        // for one, under "The way to the Warden".)
+        return Some((None, "", gives.to_string()));
     };
     let cell = cell_name(kind);
     let Some(def) = index.and_then(|i| pack.abilities.get(i as usize)) else {
