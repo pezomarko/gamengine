@@ -350,7 +350,7 @@ deploy() {
   local T="$S/tree"; rm -rf "$T"; mkdir -p "$T/scripts/dev" "$T/target/release" "$T/target/web"
   cp "$R/scripts/dev/play.sh" "$T/scripts/dev/"
   cp "$M"/gm-hub "$M"/gm-ingest-worker "$M"/gm-server "$M"/gm-bot "$T/target/release/"
-  cp -r "$R/assets" "$T/assets"; rm -rf "$T/assets/maps/src" "$T"/assets/maps/built/*.prt
+  cp -r "$R/assets" "$T/assets"; rm -rf "$T/assets/maps/src" "$T/assets/gen3d" "$T"/assets/maps/built/*.prt
   for f in index.html boot.js gm-client-webgpu.js gm-client-webgpu_bg.wasm gm-client-webgl.js gm-client-webgl_bg.wasm; do cp "$R/target/web/$f" "$T/target/web/"; done
   cp -r "$R/target/web/assets" "$T/target/web/assets"
   echo "$(git -C "$R" describe --always --dirty --abbrev=10 2>/dev/null) deployed $(date -u +%FT%TZ)" >"$T/BUILD"
