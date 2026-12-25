@@ -985,7 +985,8 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     let greatsword = hangs("greatsword");
     assert_eq!(greatsword.brings.attack, hand.ability("greatsword"));
     assert_eq!(greatsword.brings.skill, hand.ability("whirlwind"));
-    assert_eq!((greatsword.both, greatsword.no), (true, None));
+    assert_eq!(greatsword.no, None);
+    assert!(hangs("greataxe").both && !hangs("sword").both);
     assert_eq!(hangs("musket").no, Some(RackNo::Style));
     assert_eq!(hangs("shield").no, Some(RackNo::BothHands), "beside a bow");
     assert!(!hand.heard(mark, |m| matches!(m, FromZone::Practice(_))));
