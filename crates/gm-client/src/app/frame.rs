@@ -1,3 +1,4 @@
+use super::facing::Facing;
 use super::*;
 
 /// The view model to draw this frame (LOOK.md 6.4), decided by the online frame and
@@ -477,18 +478,29 @@ impl App {
     /// it to hold and wear (`offline_wear`).
     fn offline_body(&mut self, frame_dt: f32) -> (Vec3, f32, f32) {
         let v = self.sim.curr.velocity;
+        let anim = if !self.sim.curr.on_ground {
+            gm_core::sim::anim::AIR
+        } else if v.truncate().length() > 20.0 {
+            gm_core::sim::anim::RUN
+        } else {
+            gm_core::sim::anim::IDLE
+        };
+        // It turns, and keeps its feet over a bump, as one online does (LOOK.md 13.9).
+        let look = self.sim.yaw;
+        crate::trace::frame(frame_dt, 0.0);
+        crate::trace::told(OWN, || "own".into(), look, v);
+        let facing = self
+            .view
+            .facings
+            .entry(OWN)
+            .or_insert_with(|| Facing::first(look, v, anim, false));
+        let anim = facing.stance(anim, v, frame_dt);
         let body = Body {
             key: OWN,
             origin: self.sim.origin(),
-            yaw: self.sim.yaw,
+            yaw: facing.turn(look, v, anim, false, frame_dt),
             pitch: self.sim.pitch,
-            anim: if !self.sim.curr.on_ground {
-                gm_core::sim::anim::AIR
-            } else if v.truncate().length() > 20.0 {
-                gm_core::sim::anim::RUN
-            } else {
-                gm_core::sim::anim::IDLE
-            },
+            anim,
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
             crouched: self.input.holds(Style::Fps, keys::Action::Crouch),
             frame: 1,
