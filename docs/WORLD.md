@@ -1180,6 +1180,7 @@ its 49 nodes, 1,642 units against the straight 1,510):
 | walked (the roads' own 4,254 m), on a road's ground | 3,692 m, 357 | 3,967 m, 2,682 | 4,266 m, 3,494 |
 | seconds at 64 ticks a second (W5 along the roads at 320 u/s: 425.4) | 367.6 | 395.8 | 425.7 |
 | its coarse search, the end tiles held | 0.9 ms | 0.9 ms | 0.5 ms |
+| the mind's steering, every fine search of the walk (a second walked) | 5,116 ms (13.9) | 6,648 ms (16.8) | 9,552 ms (22.4) |
 | 100 ways: found, walked to the end, a second under 32 u | 100, 100, 1 | 100, 100, 0 | 100, 100, 0 |
 | their metres walked, on a road's ground | 156,519, 7,110 | 160,701, 38,138 | 173,668, 63,081 |
 | their seconds walked | 15,641 | 16,050 | 17,344 |
@@ -1189,8 +1190,12 @@ At 0.5 the designer's walk is the designer's route, metre for metre, and the hun
 11% longer with 36% of their walk on roads (4.5% without); at 0.75 the walk still cuts a bend of
 the road to the West Pass 304 m off it. Finding a way stays a matter of the tiles at its ends
 (0.7 s for the walk's three); the median of the hundred (208 ms without, 1 ms with) is not the
-search's cost but how many of their end tiles the walks before them had left held. The coarse
-graph is made in the same time (142.7 s without, 152.5 s with: the bit a node).
+search's cost but how many of their end tiles the walks before them had left held. What the
+road costs is in the fine searches: with its estimate halved a search expands more nodes, and
+the walk's steering took 9.6 s of the machine's time over its 425.7 s against 5.1 s over 367.6
+s, 22.4 ms a second walked against 13.9, 61% more. (A zone's minds search the tiles round
+their posts, and their searches stop at 20,000 nodes whatever the road.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
+bit a node).
 
 Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines
 (the ground's kinds are the land's own, the lines the generator's input); 0.75 (above); a
