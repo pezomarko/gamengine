@@ -343,7 +343,9 @@ fn journey<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, pack: &ContentPack, c: &Ch
             (false, true) => (Some("mark_here"), Ink::Bone),
             _ => (None, Ink::Off),
         };
-        let at = Rect::new(x, y + 1.0 * s, 12.0 * s, 12.0 * s);
+        // (The mark's middle on the middle of the name's letters.)
+        let mark_y = (y + ui.ascent() * 0.5 - 6.0 * s).round();
+        let at = Rect::new(x, mark_y, 12.0 * s, 12.0 * s);
         if let Some(mark) = mark
             && ui.canvas.image(at.x, at.y, at.w, at.h, mark, [1.0; 4])
         {

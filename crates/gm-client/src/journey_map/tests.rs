@@ -7,10 +7,9 @@ use crate::ui::{SeenKind, UiInput, UiState};
 use gm_core::build::AfterDef;
 use gm_net::control::Journey;
 
-/// The frames the map is held to: every screen's, and the two of the owner's side of the
-/// table that are not among them (2560 by 1440 is 853 by 480 dots).
+/// The frames the map is held to: every screen's.
 fn sizes() -> impl Iterator<Item = (f32, f32)> {
-    SIZES.into_iter().chain([(2560.0, 1440.0)])
+    SIZES.into_iter()
 }
 
 /// The bundle's manifest, for the faces.

@@ -489,6 +489,7 @@ fn settings_body<C: Canvas>(
     }
     // How fine the world's surfaces are drawn (CONTENT.md 15.2): the device's, or the
     // player's word, from the next place entered.
+    col.take(3.0 * s);
     let label = col.take(ui.line_of(Style::Text));
     ui.text(
         Style::Text,

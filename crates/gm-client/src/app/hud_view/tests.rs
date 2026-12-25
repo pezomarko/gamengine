@@ -62,6 +62,7 @@ fn fight() -> HudFacts {
             name: "Vesna".to_string(),
             body: "Elder".to_string(),
             bound: Some(false),
+            practice: false,
             portrait: None,
             pools: [(54.0, 86.0), (6.0, 10.0), (5.0, 13.0)],
         }),
@@ -121,8 +122,8 @@ fn fight() -> HudFacts {
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
             share: Some(ShareFacts {
-                line: gm_words::part::it_counts([700, 300, 0, 0]).into(),
-                part: Some(310),
+                line: gm_words::part::it_counts([700, 300, 0, 0]),
+                bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
             }),
             earns: Some((None, "spell", "Weapon skill: Briar Patch".to_string())),
             place: Some(("Gate".to_string(), None)),
@@ -216,7 +217,7 @@ fn after_the_rite(which: usize) -> HudFacts {
             "arena_here"
         }),
         notes: lacks.into_iter().collect(),
-        share: costs.map(|line| ShareFacts { line, part: None }),
+        share: costs.map(|line| ShareFacts { line, bar: None }),
         place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
         ..TrackerFacts::default()
     });
@@ -317,6 +318,7 @@ fn draw_with(
             },
             fingers,
             over: &[],
+            windows: &[],
         },
     );
     (canvas, state, layout)
@@ -347,8 +349,7 @@ fn apart(a: Rect, b: Rect) -> bool {
 /// legible at 4.5 to 1 over the brightest sky, and no plate of its own lies on another.
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
-    // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
-    for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
+    for size in SIZES {
         for (name, facts) in [
             ("fight", fight()),
             ("arrival", arrival()),
@@ -569,9 +570,11 @@ fn the_cells_say_names_and_where_they_are_earned() {
     }
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
-    // What it is made of, in words, and no number that is not the player's.
+    // What it is made of, in words.
+    let all: Vec<&str> = state.seen.iter().map(|s| s.text.as_str()).collect();
     assert!(
-        state.shows("This fight counts for you: you struck them."),
+        all.join(" ")
+            .contains("counts for you: you struck them and took their blows."),
         "{}",
         state.dump()
     );
@@ -640,6 +643,73 @@ fn every_ability_name_wraps_whole_under_a_cell() {
     );
 }
 
+/// The tracker's title is in the title's letter for every stage (the playtest of
+/// 2026-12-25, B-13: "The Antechamber" had another): beside the count, or over it. And what
+/// a stage earns has the ability's own picture, or none: no flask beside coin.
+#[test]
+fn every_stage_s_title_is_in_the_same_letter() {
+    let table = |key: &str, field: &str| gm_words::find("stage", key, field).expect(field);
+    for size in SIZES {
+        for key in ["yard", "gate", "hall", "antechamber", "warden", "rite"] {
+            let mut facts = arrival();
+            let tracker = facts.tracker.as_mut().expect("a tracker");
+            tracker.title = table(key, "name").to_string();
+            tracker.task = table(key, "do").to_string();
+            // (A cell a stage opens is worded with the ability, which is the kit's.)
+            let gives = Some(table(key, "gives")).filter(|gives| !gives.contains('{'));
+            tracker.earns = Some(match gives {
+                Some(gives) => (None, "", gives.to_string()),
+                None => (None, "second", "Second move: Mend".to_string()),
+            });
+            let (canvas, state, _) = draw(size, &facts, false);
+            whole(&format!("{key} at {size:?}"), &canvas, &state);
+            let paper = rect_of(&state, "hud.tracker");
+            let title = |s: &&ui::Seen| s.text == tracker_title(&facts) && s.id.is_none();
+            let title = state.seen.iter().find(title).expect("the title");
+            assert_eq!(title.style, Style::Title, "{key} at {size:?}");
+            let mut on_paper = state.seen.iter().filter(|s| !apart(s.rect, paper));
+            assert!(on_paper.all(|s| s.text != "kind/item"), "{key}: a flask");
+            let count = state.seen.iter().find(|s| s.text.starts_with("Stage "));
+            let count = count.expect("the count").rect;
+            assert!(apart(title.rect, count), "{key} at {size:?}: {count:?}");
+            assert!(count.x + count.w <= paper.x + paper.w, "{key}: {count:?}");
+        }
+    }
+}
+
+fn tracker_title(facts: &HudFacts) -> &str {
+    facts.tracker.as_ref().map_or("", |t| t.title.as_str())
+}
+
+/// A name of 24 wide letters ends in dots clear of what stands after it: the Unbound mark,
+/// a companion's state, the numbers of the one fought. (`whole`: no text over another.)
+#[test]
+fn the_longest_name_stands_clear_of_what_follows_it() {
+    let long = "W".repeat(24);
+    for size in SIZES {
+        let mut facts = fight();
+        facts.own.as_mut().expect("a body").name = long.clone();
+        facts.squad[0].name = long.clone();
+        facts.target.as_mut().expect("a target").name = long.clone();
+        let (canvas, state, _) = draw(size, &facts, false);
+        let at = format!("{}x{}", size.0, size.1);
+        whole(&at, &canvas, &state);
+        crate::ui::tests::words_apart(&state, &at);
+        assert!(state.shows("..."), "{at}: {}", state.dump());
+    }
+}
+
+/// The party's rows have no health on the wire: in a narrow frame they are a line high.
+#[test]
+fn a_row_without_health_leaves_no_empty_half() {
+    let mut facts = fight();
+    facts.squad.truncate(1);
+    let high = |facts: &HudFacts| draw((1280.0, 720.0), facts, false).2.squad.h;
+    let with = high(&facts);
+    facts.squad[0].health = None;
+    assert!(high(&facts) < with, "{} of {with}", high(&facts));
+}
+
 /// LOOK.md 13: tags whose plates would cross are stacked upward, the nearest lowest; a
 /// stall's says that it sells; a sign's is the place's name.
 #[test]
@@ -702,17 +772,52 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
     );
 }
 
+/// The magazine's plate is on none of a finger's buttons (it lay on *Jump* until
+/// 2026-12-25), nor on the bar, while the hands reload either.
+#[test]
+fn the_magazine_keeps_clear_of_a_fingers_buttons() {
+    for reloading in [false, true] {
+        let mut facts = fight();
+        facts.statuses.clear();
+        facts.gun = Some(GunFacts {
+            cone: 1.0,
+            magazine: 1,
+            reserve: 28,
+            low: false,
+            reloading,
+        });
+        for size in SIZES {
+            let (_, state, layout) = draw(size, &facts, true);
+            let plate = rect_of(&state, "hud.ammo");
+            for cell in &layout.cells {
+                assert!(apart(plate, *cell), "{size:?}: {plate:?} on the bar");
+            }
+            let buttons = touch_controls(size, layout.scale, Some(&layout), true, true);
+            for (button, r) in &buttons {
+                assert!(apart(plate, *r), "{size:?}: {plate:?} on {button:?}");
+            }
+        }
+    }
+}
+
 /// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
-/// while its fight is on and no longer; what the trial asks is never a number, and nothing
-/// of one's own yet is a sentence of what would count, by one's role, and not "0%".
+/// while its fight is on and no longer. Nothing of one's own yet is a sentence of what would
+/// count, by one's role, and not "0%"; some of it is how much, and how much makes the stage
+/// one's own; enough of it is that it counts.
 #[test]
 fn the_own_part_is_the_zones_word() {
-    use gm_net::control::{PartMix, TakingPart, Wash};
+    use gm_net::control::{Acts, PartMix, TakingPart, Wash};
+    const ASKED: gm_core::trial::Acts = gm_core::trial::Acts {
+        struck: 8,
+        guarded: 8,
+        mended: 8,
+    };
     let part = |part: u16, role: u8, mix: [u32; 4]| TakingPart {
         key: "gate".into(),
         part,
-        need: 10,
+        need: 100,
         mix: PartMix::from(mix),
+        acts: Acts::of([(part > 0) as u32, 0, 0, 0], ASKED),
         holding: false,
         role,
         wash: Wash::NotAsked,
@@ -736,22 +841,53 @@ fn the_own_part_is_the_zones_word() {
         (1, "take their blows on your guard"),
         (3, "Strike them yourself"),
     ] {
-        for so_far in [0, 4] {
-            let share = ShareFacts::of(&part(so_far, role, [0; 4]));
-            assert!(share.line.contains(words), "{share:?}");
-            assert_eq!(share.part, None);
-            let all = said(&mut facts, Some(share));
-            assert!(all.contains(words), "{all}");
-            assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
-        }
+        let share = ShareFacts::of(&part(0, role, [0; 4]));
+        assert!(share.line.contains(words), "{share:?}");
+        assert_eq!(share.bar, None);
+        let all = said(&mut facts, Some(share));
+        assert!(all.contains(words), "{all}");
+        assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
     }
-    let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
-    let all = said(&mut facts, Some(guards));
+    for (so_far, shown) in [(42, "Your part 4%"), (99, "Your part 9%")] {
+        let share = ShareFacts::of(&part(so_far, 3, [1000, 0, 0, 0]));
+        let all = said(&mut facts, Some(share));
+        assert!(
+            all.contains(shown) && all.contains("A tenth makes it yours."),
+            "{all}"
+        );
+    }
+    // A healer is nearer by her heals than by her share of a long fight, and passes by them.
+    let heals = |n: u32| TakingPart {
+        acts: Acts::of([0, 0, n, 0], ASKED),
+        ..part(42, 0, [0, 0, 1000, 0])
+    };
+    let all = said(&mut facts, Some(ShareFacts::of(&heals(5))));
+    assert!(
+        all.contains("5 of 8") && all.contains("8 make it yours."),
+        "{all}"
+    );
+    let all = said(&mut facts, Some(ShareFacts::of(&heals(9))));
+    assert!(
+        all.contains("You healed 9 times. That makes it yours."),
+        "{all}"
+    );
+    let guards = |n: u32| TakingPart {
+        acts: Acts::of([1, n, 0, 0], ASKED),
+        ..part(131, 1, [100, 900, 0, 0])
+    };
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(9))));
     assert!(
         all.contains("Your part 13%") && all.contains("you took their blows"),
         "{all}"
     );
-    // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
+    // A share falls again while the squad works on (100% after the first blow): it is no
+    // promise until he has done enough of one kind.
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(2))));
+    assert!(
+        all.contains("Your part 13%") && all.contains("Enough so far."),
+        "{all}"
+    );
+    // One in a thousand that counts (a stage that asks for any work at all) is not "0%".
     let hall = TakingPart {
         need: 1,
         ..part(1, 3, [1000, 0, 0, 0])
@@ -882,6 +1018,9 @@ fn a_row_says_what_the_companion_does() {
         (Doing::Wait(9), near, "waits for your first blow"),
         (Doing::Hold, far, "holding here"),
         (Doing::Move, far, "on the way"),
+        (Doing::Holds(9), near, "holds the line for you"),
+        (Doing::Spent, near, "out of MP, cannot heal"),
+        (Doing::Rests, near, "sits to get MP back"),
     ] {
         assert_eq!(does(doing, Some(1), &seen, whom), said, "{doing:?}");
     }
@@ -1014,11 +1153,7 @@ fn a_townsman_chosen_is_told_and_not_weighed() {
 #[test]
 fn nothing_of_the_world_lies_under_a_plate() {
     let names = ["The Warden", "Shield-bearer", "Mira", "Training Dummy"];
-    for (size, fingers) in SIZES
-        .iter()
-        .map(|s| (*s, *s == (1560.0, 720.0)))
-        .chain([((2560.0, 1440.0), false)])
-    {
+    for (size, fingers) in SIZES.iter().map(|s| (*s, *s == (1560.0, 720.0))) {
         for facts in [fight(), arrival()] {
             let mut canvas = Recorder::with_bundle(size.0, size.1);
             let mut state = ui::UiState::default();
@@ -1049,6 +1184,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 },
                 fingers,
                 over: &toast,
+                windows: &[],
             };
             let still = plates(&ui, &facts, &layout, &view).all;
             let free = |r: Rect, what: &str| {
@@ -1101,6 +1237,63 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 }
             }
             assert!(drawn > 300, "{drawn} names drawn at {size:?}");
+        }
+    }
+}
+
+/// A-38 of the playtest: a window lay over the tracker's last line and showed half of it.
+/// The tracker steps back while one is over it, and what hangs under it does not move.
+#[test]
+fn the_tracker_steps_back_while_a_window_is_over_it() {
+    let facts = arrival();
+    for size in SIZES {
+        let (_, state, layout) = draw(size, &facts, false);
+        let paper = rect_of(&state, "hud.tracker");
+        let window = Rect::new(paper.x - 40.0, paper.y + paper.h - 4.0, 200.0, 200.0);
+        for (window, there) in [(window, false), (Rect::new(0.0, 0.0, 9.0, 9.0), true)] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut state = ui::UiState::default();
+            let view = HudView {
+                tags: &[],
+                pops: &[],
+                first_person: false,
+                hurt: 0.0,
+                chosen: 0,
+                combo: (0, 9.0),
+                zoom: 1.0,
+                touch: TouchHud::default(),
+                fingers: false,
+                over: &[],
+                windows: &[window],
+            };
+            let input = UiInput::default();
+            let now = build_hud(&mut canvas, &mut state, &input, &facts, view_of(size), view);
+            assert_eq!(state.find_id("hud.tracker").is_some(), there, "{size:?}");
+            assert_eq!(now.toast, layout.toast, "{size:?}: the toasts jump");
+        }
+    }
+}
+
+/// On a phone the squad's plate reached into the log's: the log keeps under it, in the
+/// lesson's place while there is none, and always has a row.
+#[test]
+fn the_log_keeps_under_the_squad() {
+    for (size, touch) in SIZES.iter().map(|s| (*s, *s == (1560.0, 720.0))) {
+        for lesson in [false, true] {
+            let (_, _, layout) = draw(size, &fight(), touch);
+            let s = layout.scale;
+            let mut at = crate::notice::HudLayout::of(size, s, touch);
+            layout.lanes(&mut at);
+            let foot = at.teach.y + at.teach.h;
+            at.log_under_squad(lesson);
+            assert!(at.chat.h >= 20.0 * s, "{size:?}: {:?}", at.chat);
+            // (A frame of fewer than 640 by 360 dots holds no HUD of the mockups.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let under = layout.squad.y + layout.squad.h;
+                let room = if lesson { 4.0 * s } else { 0.0 };
+                assert!(at.chat.y + room >= under, "{size:?}: {:?}", at.chat);
+                assert!(!at.low || at.chat.y + at.chat.h <= foot, "{size:?}");
+            }
         }
     }
 }

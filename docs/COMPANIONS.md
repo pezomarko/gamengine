@@ -479,28 +479,59 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   first tries). Tried and left out, for no gain in 800 runs each: a revived squad that waits by its
   commander until it stands together, or is healed as well; the tank sent, or walking, ahead of the
   commander at the sight of a foe.
-- **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
-  review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
-  still turning towards them, and he read "not this time". So, in the fight of a stage of the
-  journey that its commander has **not passed** (the zone tells the director what each human
-  has passed, `Director::set_passed`), a squad waits for him, and the stage's creatures do
-  not notice its companions by sight (`Creature::overlooks`, the boss's rule of 9.1): they
-  turn on him first. The wait is over, for the whole squad and until that fight is cleared
-  or reset, when any of these has happened there:
-  - he, or one of his companions, struck a creature of it, put something on one, was struck
-    by one (a blocked and a parried blow too) or had something put on him by one;
-  - he ordered one of them at a creature of it (an order is an act of his);
-  - a creature has been after him for **4 s** (`HEAD_START_MS`), whatever he did: a healer or
-    an archer who gives ground may neither strike nor be struck, and without this a new
-    Elder who only heals stood before the Gate with her squad looking on, for ever.
+- **A stage's fight is its commander's to open** (9.2; 2026-12-24, package J17; as it stands
+  since 2026-12-25, package J18). In the fight of a stage of the journey that its commander has
+  **not passed** (the zone tells the director what each human has passed,
+  `Director::set_passed`), a lent squad **holds the line**: the tank goes up to the foe with its
+  guard up, a shoulder beside the way between the two (`Fighter::hold_the_line`), the healer
+  heals, the others stay by him, and nobody of it strikes. The stage's creatures do not notice
+  the companions by sight (`Creature::overlooks`), but for a tank that holds the line. The hold
+  is over, for the whole squad and until that fight is cleared or reset, when he has taken part
+  himself:
+  - a blow of his landed on a creature of it, or something of his was put on one;
+  - a blow of theirs was turned on his guard, or parried (one that merely fell on him, or on one
+    of his squad, opens nothing);
+  - he healed or cleansed another body in it;
+  - he ordered one of his squad at a creature of it (an order is an act of his);
+  - or `hold_s` of the stage's trial has passed since the creatures were on him or his (30 s); or
+    he is down; or he has been out of the leash for 5 s (`OUT_MS`).
 
-  While it waits, a companion that has one of them in sight within 20 m says so in its row of
-  the HUD: "waits for your first blow" (`Squad::held`, `Doing::Wait`, LOOK.md 3.1).
+  Its row of the HUD says so: "waits for your first blow" while it stands before them
+  (`Squad::held`, `Doing::Wait`), "holds the line for you" once they are on him or on it
+  (`Squad::on_him`, `Doing::Holds`; LOOK.md 3.1). Until 2026-12-25 any blow, the creature's
+  first one too, opened the fight, and so did four seconds of being chased: a Shield-bearer who
+  struck first gave the fight away, and the blind players found that "they wait for your first
+  blow" was not so (B-2).
 
-  Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
-  human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
-  commander opens for his own squad**: another person of the party, or his squad, is nobody's
-  lent help and waits for nobody.
+  In a room he has passed, in a fight that is no stage's, for a human whose journey nobody told
+  the director (a zone without a hub) nothing holds. **Each commander opens for his own squad**:
+  another person of the party, or his squad, is nobody's lent help and waits for nobody.
+- **What its blows do in a lesson** (9.3, 2026-12-25): `squad_harm` of the stage's trial, per mille
+  of what they would do, on `Player::harm` of each lent companion for as long as the stage is its
+  commander's to win and he is there (`Director::measure_harm`). The three rooms before the
+  Warden have less than 1000, he all of it.
+- **Whom a lesson's creature fights** (2026-12-25): in the rooms of the stairs, the Warden's apart
+  (`Creature::teaches`), a person in its face weighs three times what a companion there does
+  (`LESSON`), a blow he takes while he holds the fight holds its eye as one on a guard does, and
+  what it throws or marks on the ground goes to people first. (A Veteran who guarded and taunted
+  and never struck had 6 of the Shield-bearer's 26 blows and 6% of the fight.)
+- **The healer without MP** (2026-12-25, B-12: "Mender heals Ironclad" for minutes, and his bar did
+  not move, in four fights of six). Three causes, all in the mind, each found in the real rooms:
+  her line said that she heals as long as somebody was wounded, with no MP left to do it with (it
+  comes back only seated, SKILLS.md 2, and nobody sits while he reads his card); with a pillar
+  between her and him she stopped 200 units short of him, out of sight of him, for as long as he
+  stood there (the Hall: 140 s of 150); and with a body in her line she stepped to one side only,
+  against a wall. Now she says "out of MP, cannot heal" in a fight, sits for it when none is on
+  and her commander stays within 400 units ("sits to get MP back"), gets up with half of it, walks
+  until she sees him, and looks for the clear line on both sides (`Fighter::walk_clear`). `gm-ai/tests/mender.rs` holds both, in the real rooms.
+- **A line of fire** is as wide as an aim is off, 12 units and 4.5% of the way, and counts what
+  stands up to 100 units behind the target (2026-12-25; until then 20, 7% and 180). With a tank and
+  a commander at one foe the caster found no line at all: her share of the harm fell from 59% to
+  33% when the commander fought, which is most of why a squad did no better with him than
+  without (B-24).
+- **Nobody rests on the commander's line** (2026-12-25, B-48): friendly fire is always on
+  (VOCABULARY.md 8), so a companion that fights stands a shoulder off the way between its
+  commander and the foe he faces (`Engage::lane`, 34 units).
 - **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
   pass, 30 s, in place of his creature's `respawn_s` (5 s), and does not strike first at who
   beat him, or at that one's companions, while they stay in the zone; struck, he fights as
@@ -682,11 +713,18 @@ or a parried blow in full), what it **mended** (healing that was needed) and wha
 **helped** (support that mattered),
 against the same of its whole party, or the blow that felled the encounter's last creature
 ("Taking part, the measure", below, has the rules and their numbers). The squad's work is not its commander's; each of a party's people
-is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 1 at the Hall
-and the Antechamber: any work at all** (decided 2026-12-24; the two rooms asked nothing
-until the reviews of that day: S-06, E-07). The rule is there so that the journey is not
-cleared for somebody who does nothing; what follows is the measure that decided where it is
-asked and what counts.
+is asked his share of the number (two: half, since each brings a squad: `TrialDef::asks`,
+2026-12-25). **`own` is 100 at the four steps before the Warden and 50 at his**
+(decided 2026-12-25; START.md 5, "The stairs teach what the Warden asks", has why and the
+table; until then 10 and, at the Hall and the Antechamber, 1, "any work at all": the tables
+below are of those numbers). **Or `acts`**: so many of the candidate's own acts that told, of
+one kind (`Entry::acts`): *blows that landed* (one a moment, however many it met; an area on
+the ground is one for three seconds; a poison's pulse is none), *blows taken while it held the
+fight* (the count of what is guarded), *heals that were needed* (a heal put on another body
+that then mended what the fight did to it). Each kind has its own number, a stage's row; any
+one of them makes the stage its own, whatever it is worth beside the squad's work. The rule is
+there so that the journey is not cleared for somebody who does nothing; what follows is the
+measure that decided where it is asked and what counts.
 
 ### Taking part, the measure (2026-12-24)
 
@@ -729,9 +767,12 @@ member share both read it (`Entry::part` of that morning is gone):
   least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
   Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
   one, and the blows he then takes while the taunt stands are guarded.
-- **The wash** (2026-12-24, package J17): in the one fight whose trial asks for it (the
-  Antechamber: `TrialDef::wash`) a body that a creature poisoned and that washed or was
-  cleansed of it has taken part, whatever its work; START.md 5 has the rule.
+- **The wash** (the Antechamber: `TrialDef::wash`): whoever has venom on him when the fight is
+  won waits for his verdict until it is off (2026-12-25; for a day, washing was a part by
+  itself, and a player who had not struck a blow passed by pressing `E` at the shrine: B-8).
+- **Wounds among one's own** (2026-12-25, B-48): what a body's blows took off its own party is
+  kept beside its work (`Entry::wounded`) and told on the result; it is never work, and takes
+  nothing off it.
 - **Against whom.** The part is the body's work per mille of its party's work (itself, its
   party's people, their companions). A candidate who is a party of one (no squad, no
   people) is measured against everybody who fought the encounter: a carrier outside the
@@ -1016,8 +1057,9 @@ or the last blow), before and after
 | Elder | 4.0% (96) → 11.4% (100) | 6.0% (96) → 13.6% (99) | 5.0% (91) → 9.1% (92) | 8.1% (93 of 93) → 12.5% (98 of 98) |
 
 The four that close in play as they did and passed the Gate in 100 of 100. `cargo test --release
--p gm-ai --test dungeon -- --ignored every_starter` holds the Gate and the Warden at seven of
-eight for every body. In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
+-p gm-ai --test dungeon -- --ignored every_starter` holds every stage at seven of
+eight of the fights won, for every body, an Elder who only heals and two who only guard
+(2026-12-25; until then the Gate and the Warden, for the eight who fight). In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
 of 100, because the squad is done in ten seconds: a reason to go on asking nothing there. (The
 Sorceress's Attack is the staff's Firebolt, a shot: she was not swinging the staff, as the
 paragraph above has it, but standing behind her squad.)

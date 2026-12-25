@@ -366,7 +366,9 @@ its row's end free; the body's name after it in small print (`body.<key>.name`);
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
 `Journey`; a preset, which has no journey, has none); then health, stamina and mana, each
 a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after it in one
-column, never on the fill. Mana shows from the first second.
+column, never on the fill. Mana shows from the first second. A name too long for its place
+in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
+one of 24 letters ran in under "Unbound").
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
@@ -374,7 +376,8 @@ the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its 
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole
+for a person's health, and in a narrow frame the row is as high as its name).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -387,8 +390,12 @@ that holds:
 |---|---|
 | its health is 0 | "Down", in red |
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
-| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
+| `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v48) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v48) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v48) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |
@@ -454,7 +461,10 @@ cell shown; a locked one does nothing.
 The own statuses as chips from the bar's left end, over the key caps: the status's picture
 (20 dots; it brings its own red or green rim), its name from the table (`status.<key>.name`:
 "Slowed"), the whole seconds it still lasts, the stacks as `×2`; a harm's chip in the red
-line and a boon's in the green (`chip_bad`, `chip_good`). A row that would pass the bar's
+line and a boon's in the green (`chip_bad`, `chip_good`). Several of one effect are one chip
+with their number and the time of the longest (2026-12-25, B-51: five "Bleeding" in a row);
+one that does not pass by itself says what takes it off in place of a time ("Venom ×2 to the
+shrine"). A row that would pass the bar's
 right end goes on above.
 
 ### 3.4 Top middle: the one fought
@@ -481,13 +491,18 @@ not written yet. One that cannot be hurt has no health there or over its head.
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
 debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
 drawing again for the canvas that draws nothing): the stage's name in the
-title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
+title face and "Stage n of N" (counted from `journey.toml`; on a row of its own under the one
+name too long to share, "The Antechamber", which until 2026-12-25 was set in another face
+instead); the task (`stage.<key>.do`, with
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+is not known yet; no picture where it is coin or the way on; no such row where the line is empty: nothing is earned at the arrival, what
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
-and the journey map's key. The stage is the first of the journey whose trial the zone's
+and the journey map's key. While a window stands over any of it the paper is not drawn (its
+last line looked out from under the inventory's edge until 2026-12-25), and keeps its place:
+what hangs under it, a toast, a finger's *Menu*, does not move. Under a card on paper, which
+dims the whole frame, it stays. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage the paper goes on with
 the steps of `[[after]]` (`hud_view/after.rs`; START.md 5, since 2026-12-25), and past those
@@ -496,26 +511,39 @@ The first stage (`arrival`: strike a dummy) is taken as done once the own hand h
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+**The own part** (START.md 5; as it is since 2026-12-25, package J18). Only while the
 stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
-`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+`HudState::part`; the client counts nothing). Four states (`ShareFacts`):
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
   on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
-- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
-  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
-  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
-  sentence is the shrine's.
+- Something does, and not enough: how far he is, by the way he is nearest to (`Own::by`). By
+  the share: "Your part 4%", a bar of the whole with a mark where the stage is his, "A tenth
+  makes it yours."; by his acts: "5 of 8", a bar of those, "8 make it yours."
+- Enough so far, by his share alone: "Enough so far. Stay in the fight." A share falls again as
+  his squad works on (100% after his first blow, 3% at the end of a fight he left): it is no
+  promise.
+- It is his whatever comes, by his acts: "Your part 31%" with its bar, and the sentence that says so by the one or two
+  things most of the part is made of ("you healed your side and took their blows"); or, by his
+  acts, "You healed 9 times. That makes it yours." In the Antechamber, while there is venom on
+  him, the sentence is the shrine's.
 
-The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
-trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
-said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+A part is never rounded up to what is asked (9.9 is "9%"), and one that is not nothing is 1% at
+the least. The sentences are `gm_words::part`'s, which the zone and the result card say too.
+(For a day what the trial asks was never drawn, and a player had a green tick at 3%: B-7,
+B-25.) Between fights nothing is said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
 is `stage.antechamber.do_2` and the way leads to the nearest shrine.
 Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
 it yours") under the part of the *last* verdict, which stood there until the zone was left:
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
+
+**The shrine at work** (2026-12-25, B-11; `app/shrine.rs`): while there is venom on the own body
+the water in the map's bowls (`shrine_bowl`, by a `gm_shrine`) shines and motes rise off it;
+when the venom goes, a ring of that light climbs the body and what was in him goes up off him,
+green and then clear, for the second the zone keeps the stage's card back. Drawn of what a
+fire and a blast are drawn of (`fx.rs`), every frame, kept nowhere.
 
 **What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
 task, in the red ink, a line each while it is true: in the room of its own stage while that room's
@@ -545,7 +573,8 @@ paper opens the journey's map under a finger, and under the Classic style's free
 
 The hurt edge, the sight of First Person and Action (MODES.md 15.3; none in the Classic style),
 the combo's count, the gun's scope and magazine (13, MODES.md 3.8; the magazine on a plate
-bottom right with "Reloading" beside it). The
+bottom right with "Reloading" beside it, and under fingers, whose buttons that corner is, at
+the end of the row over the bar). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
@@ -567,14 +596,16 @@ the plate whoever it was, so the smith had the red rule of an enemy, and a stran
 had the red frame.)
 
 **A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
-squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
-screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+squad's, the statuses' chips, the one fought's, the tracker, the bar, the magazine's, a finger's
+buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log, the windows) are listed
 before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
 moved off it by the least that will do (it stops at the plate's edge), and one that would have to
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
 body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
 that they are the plate at the frame's edge, which itself stands beside whatever is at that
-edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+edge: a finger's *Menu* and *Sit*, a toast, a long squad (and is not drawn where a window leaves
+it no place); the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
 
 ## 4. The screens as grids
@@ -1269,6 +1300,8 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   a chevron of the way its arm points as the frame sees it (left, right, away, back). The
   boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
   of the board itself (its own post).
+- **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
+  way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements

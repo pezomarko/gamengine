@@ -14,8 +14,8 @@
 # the second move and pays 1 silver; the Gate opens the weapon's spell (earned before the
 # Hall's pack, where it is used); the Hall pays the spoils (2 silver, and a refill: the kits
 # up to 3, the shot to a full stack, for the Antechamber and the Warden; who carries that
-# much is given none, ECONOMY.md 12.1); the Antechamber is the cleanse
-# lesson; the Warden's fall lets the rite be performed; the rite opens the signature and
+# much is given none, ECONOMY.md 12.1); the Antechamber is the lesson of the
+# shrine; the Warden's fall lets the rite be performed; the rite opens the signature and
 # the arena. Rejected: the Gate opening "the trick" (the trick is the body skill, which is
 # no longer earned) and the spell at the Hall (it would arrive after the fight it is for).
 # The kit's locks still follow the hub's `LADDER` until the ladder's own change lands
@@ -73,7 +73,7 @@ name = "The Gate"
 place = "The dungeon, the first passage"
 zone = "dungeon"
 task = "Break the shield-bearer who keeps the gate."
-lesson = "A raised shield stops a plain blow: open it with your Second move."
+lesson = "A ring on the ground is a blow that lands a moment later: step out of it."
 trial = "gate"
 opens = ["spell"]
 
@@ -92,8 +92,8 @@ key = "antechamber"
 name = "The Antechamber"
 place = "The dungeon, before the stair"
 zone = "dungeon"
-task = "Kill the venomers, and wash their poison off at the shrine."
-lesson = "A poison keeps biting after the blow: the shrine and a cleanse take it off."
+task = "Kill the venomers, and wash their venom off at the shrine."
+lesson = "Venom stays until it is washed off, and a guard stops their stones."
 trial = "antechamber"
 
 [[stage]]

@@ -855,6 +855,7 @@ impl Newcomer {
             return Some(fighter.fight(
                 &senses,
                 &Engage {
+                    lane: None,
                     target,
                     tether: None,
                     within: &[],

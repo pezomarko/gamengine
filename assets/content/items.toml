@@ -371,6 +371,7 @@ layers = ["catalyst", "gem"]
 
 [[template]]
 id = "cape"
+icon = "it_cape"
 kind = "trinket"
 place = "accessory"
 guards = "elements"
@@ -398,6 +399,7 @@ price = 1
 
 [[template]]
 id = "pistol_round"
+icon = "it_ball"          # one picture for the three kinds of shot: a pouch of lead
 kind = "stack"
 layers = []
 cap = 64
@@ -406,6 +408,7 @@ price = 1
 
 [[template]]
 id = "carbine_round"      # the root's rifles carry 90
+icon = "it_ball"
 kind = "stack"
 layers = []
 cap = 90

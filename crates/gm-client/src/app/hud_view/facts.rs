@@ -61,6 +61,8 @@ pub(crate) struct OwnFacts {
     pub body: String,
     /// Whether the rite has bound the build; `None` where nothing says (a preset).
     pub bound: Option<bool>,
+    /// Something of the practice ground's rack is in hand: said where the binding is.
+    pub practice: bool,
     pub portrait: Option<String>,
     /// Health, stamina and mana: what there is and the whole.
     pub pools: [(f32, f32); 3],
@@ -139,29 +141,35 @@ pub(crate) struct TrackerFacts {
 }
 
 /// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
-/// this body until something does, then that it counts, with the share. What the trial asks
-/// is never a number (START.md 5).
+/// this body until something does; then the part, and how much of it makes the fight its own;
+/// then that it is enough so far, and that it is enough whatever comes (START.md 5).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ShareFacts {
     pub line: String,
-    /// Its part of its side's work, per mille, once it counts.
-    pub part: Option<u16>,
+    /// How far it is once it has done anything: the words, how full the bar is, and the mark on
+    /// it that makes the fight its own.
+    pub bar: Option<(String, f32, Option<f32>)>,
 }
 
 impl ShareFacts {
     pub(crate) fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
         use gm_net::control::Wash;
-        use gm_words::part::{it_counts, what_counts};
         let mix = part.mix;
-        let counts = part.part >= part.need;
+        let own = crate::words::own(part.part, part.need, &part.acts);
+        let nothing = own.nothing();
         ShareFacts {
-            line: match (counts, part.wash) {
-                (false, _) => what_counts(part.role),
-                (true, Wash::Owed) => w(W::StagecardWash),
-                _ => it_counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
-            }
-            .to_string(),
-            part: counts.then_some(part.part),
+            line: match (own.enough(), part.wash) {
+                (false, _) if nothing => gm_words::part::what_counts(part.role).to_string(),
+                (false, _) => own.asks(),
+                (true, Wash::Owed) => w(W::StagecardWash).to_string(),
+                (true, _) if !own.for_good() => w(W::StagecardSoFar).to_string(),
+                _ => own.counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
+            },
+            bar: (!nothing).then(|| {
+                let (words, full) = own.bar();
+                let mark = own.by().is_none().then_some(f32::from(own.need) / 1000.0);
+                (words, full, mark)
+            }),
         }
     }
 }
@@ -192,6 +200,8 @@ pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
     pub shrines: Vec<Vec3>,
+    /// Where the practice ground's weapon racks stand, those side by side as one.
+    pub racks: Vec<Vec3>,
     pub forges: Vec<Vec3>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
@@ -203,6 +213,7 @@ impl HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
+            racks: rack_signs(bsp),
             forges: bsp.points("gm_forge"),
             areas: bsp.areas(),
         }
@@ -223,6 +234,31 @@ impl HudMarks {
             .find(|area| area.contains(at) && on_the_way(&area.key))
             .map(|area| area.key.as_str())
     }
+}
+
+/// Racks nearer than this to one another are one thing to the eye, and have one name.
+const RACKS_APART: f32 = 256.0;
+
+/// The weapon racks of the map's practice grounds (START.md 3.3), as one names them from
+/// across the ground: the middle of each row of them. (A rack elsewhere lends nothing.)
+fn rack_signs(bsp: &Bsp) -> Vec<Vec3> {
+    let areas = bsp.areas();
+    let lends = |at: &Vec3| {
+        let body = *at - Vec3::Z * Hull::Player.mins().z;
+        areas.iter().any(|a| a.practice && a.contains(body))
+    };
+    let racks = bsp.entities.iter();
+    let racks = racks.filter(|e| gm_net::control::is_rack(e.classname(), e.get("model")));
+    let mut rows: Vec<Vec<Vec3>> = Vec::new();
+    for at in racks.filter_map(|e| e.origin()).filter(lends) {
+        let near = |row: &&mut Vec<Vec3>| row.iter().any(|r| (*r - at).length() < RACKS_APART);
+        match rows.iter_mut().find(near) {
+            Some(row) => row.push(at),
+            None => rows.push(vec![at]),
+        }
+    }
+    let middle = |row: Vec<Vec3>| row.iter().sum::<Vec3>() / row.len() as f32;
+    rows.into_iter().map(middle).collect()
 }
 
 /// What the HUD keeps beside the zone's own state: the toolkit's memory of its frame,
@@ -361,6 +397,9 @@ pub(super) fn does(
         Doing::Heal(id) if id == seen.id => w(W::OrderHealsSelf).to_string(),
         Doing::Heal(id) => who(W::OrderHeals, id),
         Doing::Wait(_) => w(W::OrderWaits).to_string(),
+        Doing::Holds(_) => w(W::OrderHolds).to_string(),
+        Doing::Spent => w(W::OrderSpent).to_string(),
+        Doing::Rests => w(W::OrderRests).to_string(),
         Doing::Hold => w(W::OrderHold).to_string(),
         Doing::Move => w(W::OrderMove).to_string(),
         Doing::Follow if seen.beside => w(W::OrderFollow).to_string(),
@@ -384,7 +423,7 @@ impl HudFacts {
             for cell in &mut cells {
                 cell.icon = match cell.count {
                     Some(_) => m.template(&cell.ability).and_then(|t| t.icon.clone()),
-                    None => m.ability(&cell.ability).and_then(|a| a.icon.clone()),
+                    None => crate::goods::ability_picture(m, &cell.ability).map(str::to_string),
                 };
             }
         }
@@ -421,7 +460,15 @@ impl HudFacts {
             tracker: match on {
                 Some(on) => after::tracker(o, pack, on, goal.as_ref()),
                 None => tracker_facts(o, pack, stage, goal.as_ref()),
-            },
+            }
+            .map(|mut t| {
+                // (An ability's picture is asked for by its key, as a cell's is.)
+                if let Some((icon, _, _)) = &mut t.earns {
+                    let own = |key: String| seen.manifest?.ability(&key)?.icon.clone();
+                    *icon = icon.take().and_then(own);
+                }
+                t
+            }),
             goal,
             sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
             gun,
@@ -452,6 +499,7 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
             find("body", &b.key, "name").unwrap_or(&b.name).to_string()
         }),
         bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
+        practice: o.practice.lent(),
         portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
             (c.own_health.max(0) as f32, d.health.max(1) as f32),
@@ -465,6 +513,17 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
     let me = o.client.as_ref().map(|c| c.my_id);
+    // The healer says what she cannot take off him (START.md 5), unless she is at somebody.
+    let venom = |c: &ClientState| c.mover.statuses.has(gm_core::vocab::Status::Venom);
+    let venom = o.client.as_ref().is_some_and(venom);
+    let shrine_s = |m: &gm_net::control::SquadEntry, me: Option<u32>| {
+        let free = match m.doing {
+            Doing::Heal(id) => Some(id) == me,
+            Doing::Follow | Doing::Holds(_) | Doing::Hold => true,
+            _ => false,
+        };
+        venom && m.role == 0 && free
+    };
     for (i, m) in o.squad.iter().enumerate() {
         let stands = seen.squad.get(i).copied().unwrap_or_default();
         out.push(MateFacts {
@@ -472,6 +531,7 @@ fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
             name: companion_name(&m.name),
             role: role_word(m.role).to_string(),
             state: match stands.alive {
+                Some(true) if shrine_s(m, me) => MateState::Here(w(W::OrderShrine).to_string()),
                 Some(true) => MateState::Here(does(m.doing, me, &stands, |id| whom(o, id))),
                 Some(false) => MateState::Down,
                 None => MateState::Here(String::new()),
@@ -497,22 +557,36 @@ fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     out
 }
 
+/// The own body's effects, a chip for each: several of one (the venomers' five, B-51) are one
+/// chip with their number, and the time of the one that stays longest.
 fn statuses(c: &ClientState, manifest: Option<&gm_model::manifest::Manifest>) -> Vec<StatusFacts> {
-    c.mover
-        .statuses
-        .active()
-        .filter_map(|slot| {
-            let status = slot.status?;
+    let left = |until| gm_core::sim::tick_delta(until, c.tick).max(0) as u32;
+    let mut on: Vec<(gm_core::vocab::Status, u32, u8)> = Vec::new();
+    for slot in c.mover.statuses.active() {
+        let Some(status) = slot.status else { continue };
+        match on.iter_mut().find(|(s, ..)| *s == status) {
+            Some((_, ticks, n)) => {
+                *ticks = left(slot.until).max(*ticks);
+                *n = n.saturating_add(slot.stacks);
+            }
+            None => on.push((status, left(slot.until), slot.stacks)),
+        }
+    }
+    on.into_iter()
+        .map(|(status, ticks, stacks)| {
             let key = status.name();
-            let ticks = gm_core::sim::tick_delta(slot.until, c.tick).max(0) as u32;
-            Some(StatusFacts {
+            StatusFacts {
                 key,
                 name: find("status", key, "name").unwrap_or(key).to_string(),
                 icon: manifest.and_then(|m| m.status_icon(key).map(str::to_string)),
                 harm: !status.is_boon(),
-                left: num::secs((c.rate.ticks_to_ms(ticks) / 1000).max(1) * 1000),
-                stacks: slot.stacks.min(99),
-            })
+                // (Venom has no time of its own: it goes at the shrine.)
+                left: match status.lingers() {
+                    true => w(W::UiHudToTheShrine).to_string(),
+                    false => num::secs((c.rate.ticks_to_ms(ticks) / 1000).max(1) * 1000),
+                },
+                stacks: stacks.min(99),
+            }
         })
         .collect()
 }
@@ -729,13 +803,17 @@ fn earns(
     } else if stage.opens & opens::SIGNATURE != 0 {
         ("signature", o.worn.essence)
     } else {
-        return Some((None, "item", gives.to_string()));
+        // (Coin, or the way on: no thing with a picture. It had the flask that stands in
+        // for one, under "The way to the Warden".)
+        return Some((None, "", gives.to_string()));
     };
     let cell = cell_name(kind);
     let Some(def) = index.and_then(|i| pack.abilities.get(i as usize)) else {
-        // Nothing to name yet (the Essence's form is chosen at the rite; this weapon
-        // brings no spell): the cell alone.
-        return Some((None, kind, cell.to_string()));
+        // Nothing to name: what the pass gives all the same, where this weapon brings nothing
+        // to the cell (a bow or a gun in First Person has no Weapon skill); or the cell alone
+        // (the Essence's form is chosen at the rite).
+        let none = find("stage", &stage.key, "gives_none");
+        return Some((None, kind, none.unwrap_or(cell).to_string()));
     };
     let name = crate::words::ability_name(&def.key, &def.ability.name);
     Some((

@@ -743,6 +743,11 @@ async fn one_more(
     .execute(&mut **tx)
     .await
     .map_err(internal)?;
+    // A bandage a kill gives is one fewer owed at the dungeon's door (START.md 5: the
+    // door gives back what was used, and the Hall's refill counts against it too).
+    if template == crate::ladder::KIT {
+        crate::ladder::bandages_back(tx, inv, 1).await?;
+    }
     Ok(true)
 }
 
@@ -2084,6 +2089,7 @@ impl Economy {
                 .await
                 .map_err(internal)?;
         }
+        crate::ladder::bandage_used(&mut tx, inv, &template, quantity).await?;
         tx.commit().await.map_err(internal)
     }
 

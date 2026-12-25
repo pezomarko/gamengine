@@ -25,8 +25,10 @@ pub const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/con
 pub const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 pub const RATE: TickRate = TickRate::COMBAT;
 
+/// The game's content; `GM_CONTENT_DIR`: another directory's, to measure other numbers by.
 pub fn content() -> ContentPack {
-    gm_content::load_dir(Path::new(CONTENT), RATE).expect("content")
+    let dir = std::env::var("GM_CONTENT_DIR").unwrap_or_else(|_| CONTENT.into());
+    gm_content::load_dir(Path::new(&dir), RATE).expect("content")
 }
 
 #[derive(Clone, Debug, Default)]
@@ -329,13 +331,25 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.split = setup.split;
     raider.shrines = setup.shrines.clone();
     raider.silent = setup.silent;
+    raider.careless = std::env::var("GM_CARELESS").is_ok();
     raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
-        let build = pack.build(ally.commander).expect(ally.commander).clone();
-        let sheet = Sheet::new(build, &pack, 1);
+        let (sheet, worn) = match ally.commander.strip_prefix("body:") {
+            Some(key) => {
+                let (build, worn) = starter(&pack, key, &passed);
+                (Sheet::wearing(build, worn.clone(), &pack, 1), Some(worn))
+            }
+            None => {
+                let build = pack.build(ally.commander).expect(ally.commander);
+                (Sheet::new(build.clone(), &pack, 1), None)
+            }
+        };
         let at = zone.spot_near(world, spawn, gm_core::trace::Hull::Player);
         let second = zone.add_body(sheet.clone(), at, setup.yaw, Driver::Mind);
+        if let Some(worn) = worn {
+            zone.set_worn(second, worn);
+        }
         for (i, name) in ally.squad.iter().enumerate() {
             let spec = CompanionSpec {
                 name: format!("ally-{name}-{i}"),
@@ -419,7 +433,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     Some(Request::Wash) => {
                         let body = zone.player_mut(leader).expect("the leader");
                         let took = body.mover.statuses.cleanse();
-                        let waited = director.washed(&zone, leader, took);
+                        let waited = director.washed(&mut zone, leader);
                         if verbose {
                             println!("[{now:6.1}s] {leader} washes: took {took}, waited {waited}");
                         }
@@ -693,4 +707,21 @@ pub fn report(label: &str, o: &Outcome) {
         o.minds,
         o.minds_us
     );
+}
+
+/// A venomer's thorn in `who`, by the content's own row: one dose of what only a shrine takes off.
+pub fn poison(zone: &mut Zone, who: EntityId, by: EntityId) {
+    use gm_core::vocab::{Trigger, Verb};
+    let pack = content();
+    let thorn = pack.abilities.iter().find(|a| a.key == "venom_thorn");
+    let venom = thorn.unwrap().ability.steps.iter().find_map(|step| {
+        let Verb::Projectile(p) = &step.verb else {
+            return None;
+        };
+        p.on_hit.iter().find_map(|t| match t {
+            Trigger::Status(st) => Some(*st),
+            _ => None,
+        })
+    });
+    zone.apply_status(who, by, &venom.expect("the thorn's venom"));
 }

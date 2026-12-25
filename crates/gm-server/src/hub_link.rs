@@ -575,6 +575,16 @@ impl HubLink {
         }
     }
 
+    /// A character got up at the dungeon's door: its bandages are filled (START.md 5).
+    pub async fn risen(&self, character: CharacterId) -> Result<GearReading, String> {
+        let op = ZoneEconOp::Risen { character };
+        match self.client.request(&HubRequest::ZoneEcon(op)).await {
+            Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
+            Err(HubClientError::Refused(e)) => Err(Self::words(&e, "risen")),
+            other => Err(Self::trouble("risen", &format!("{other:?}"))),
+        }
+    }
+
     /// Something about the party of a character playing here (PARTY.md 3.2). The words
     /// of a refusal are for the player.
     pub async fn party(&self, op: ZonePartyOp) -> Result<PartyReply, String> {

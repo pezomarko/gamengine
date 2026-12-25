@@ -158,10 +158,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   stage no fight passes (the first blow, the rite) holds nothing back. The rooms of the
   dungeon are shut the same way (`gm_bsp::shut_rooms`), so the hub's word is the backstop.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
-  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
-  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
-  and the Antechamber, which is any work at all** (decided 2026-12-24, START.md 5; the
-  measure is COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
+  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml, per mille;
+  0: not asked): **100 at the four before the Warden and 50 at his, or `acts`: so many blows
+  landed, blows taken or heals that were needed** (decided 2026-12-25, START.md 5; the measure is
+  COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
   a party of one is measured against everybody who fought the encounter.
   The part is the candidate's own work in that fight (`Entry::work`, one measure with the
   loot's share since 2026-12-24: what it fought, what it guarded while it held the fight,
@@ -173,10 +173,12 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   whatever was aimed at it. A role trial (`warden_leader` and the three others) asks for
   its lens instead.
 - **Among people.** The part is of the candidate's own party's work, and each of a
-  party's people is asked the same number. Rejected: the part of everybody's work (two
-  friends who are not a party, each with a squad at the Warden, would thin each other,
-  and a stranger who hits hard could fail a newcomer's step); splitting the number among
-  a party's people.
+  party's people is asked his share of the number (`TrialDef::asks`: two are asked half). Rejected:
+  the part of everybody's work (two friends who are not a party, each with a squad at the Warden,
+  would thin each other, and a stranger who hits hard could fail a newcomer's step). (Until
+  2026-12-25 each was asked the whole of it, which at 1% cost nobody anything; at a tenth, with two
+  squads at one foe, an Elder who heals had the Hall in 9 of 24 and a Huntress the Gate in 15 of 24;
+  asked half, both in 24 of 24.)
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
   log): the Yard 1 silver; the Hall 2 silver, and a refill: the kits up to 3 and the shot of
@@ -232,7 +234,8 @@ and the second master (`gm-ai` `tests/ladder.rs`); the arena's refusal; the gm-a
 
 As built (the rooms as rebuilt on 2026-12-23, COMPANIONS.md 12): the shield-bearer stands in
 the gate's portal and the pack of three in the hall, leashed to it, so the steps come in their order on the walk; `antechamber` passes a
-trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
+trial and opens nothing. Venom Thorn leaves Venom (MATRIX.md 8: 1 a second a dose, two at most,
+until a shrine or a person's own cleanse takes it off; since 2026-12-25); the shrine stands
 in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
 (`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `pass NAME STAGE` for standing at a stage and `rite NAME FORM` for trying a

@@ -368,10 +368,12 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
 | `smithy/` | `mod.rs` (what the two screens share), `shop.rs`, `forge.rs` (what the forge does), `forge_view.rs` (how it is drawn), `tests.rs` |
+| `rack.rs` | the practice ground's weapon rack (4.5.3), its window; `app/rack_view.rs`: where the racks are, what is asked of the zone and what is said of its answers |
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the scope), `sight.rs` (the sight of First Person and Action), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
 | `app/faces.rs` | whose face a screen shows (CONTENT.md 5.3): `face_of` an entity, `face_of_keeper` of a stall; nothing else picks a portrait |
+| `app/shrine.rs` | the shrine at work (LOOK.md 3.5): the bowl that shines while there is venom on the own body, and the second in which the venom is seen to go |
 | `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
@@ -478,7 +480,9 @@ What a build comes to in numbers is the character window's (4.5).
 Creation is identity (START.md 3): the body, the control style, the name. One screen state,
 `Screen::Create(step)`, three steps, each a screen of its own for a script (`create body`,
 `create style`, `create name`); the strip at the top shows the three with the one being
-taken lit and the ones done marked (`ui.steps`, `create.steps.<n>`). **Next** and **Back** keep everything chosen; Escape is
+taken lit (`ui.steps`, `create.steps.<n>`). One that is done is a button back to it, as Back is,
+and one to come has no frame and is off (2026-12-25: a player pressed "1 Who are you?" to take
+another body, nothing happened, and he began with the wrong one for good). **Next** and **Back** keep everything chosen; Escape is
 Back. Points and elements are not asked for: the character starts with its body's suggested
 spread and element and may change them freely until the rite (4.5). The body shown always
 wears what the picked body starts with in the picked style, made again on every change of
@@ -492,7 +496,10 @@ who it is in plain words (the blurb: sex, age and build, frankly), **what it sta
 (its weapon and what its left hand holds, read from `BodyDef::start`, by the table's names
 with the item's own line under each; its body skill), and its suggested element (or that it
 has none to begin with), with what one does for this body (`body.<key>.element`, held to the
-content by a test: who casts, and what). The panel:
+content by a test: who casts, and what). In a low frame the card gives up, in this order, the
+display face, the lines of what is held, half of its gaps and the element's line, and only
+then the skill's: "Fade" alone tells nobody what is taken for good, and at 1280×720 every
+body's says what it does. The panel:
 the five attributes by their names with **five pips and a word** each (weak, low, fair,
 good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
 five), what each is for where there is room, what the body is good and weak at
@@ -511,7 +518,9 @@ one, because nobody aims a phone with a mouse), four rows of what the hands of *
 each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
 show by themselves, and nothing here writes a key's name): how to walk, a dash on Space for
 the body that has one, its own skill by name, the weapon in its hand on First Person's `1` and
-a scope where that has one. Under fingers the rows are sentences and have no caps
+a scope where that has one. The words of a card's rows stand in one column beside the keys,
+long ones on two lines, and in a card with no room for that (1280×720) all of them under their
+keys. Under fingers the rows are sentences and have no caps
 (`ui.create_style.touch_*`: "bar" and "second" are names of nothing a player has seen). And
 what this body holds in that style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
 the body's own weapon is none that shoots, in the inventory beside one that does
@@ -726,10 +735,13 @@ away; the inventory opened over another tab turns the window to the gear
 (`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
 Build tab's elements and control styles with it, and so was its close button). (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
-window first. For the same reason the chat log gives way to the window: it keeps the
-rows of its room that are under the window's foot (five at 1080p), and in a frame where
-the window stands over all of it (640 dots) it is not drawn while the window is up
-(`App::chat_under_window`).
+window first. For the same reason the chat log gives way to every window (since 2026-12-25;
+to this one alone until then, and at 1280×720 its words stood in the smith's shop, the
+people's page, a trade, the controls, the settings and the travel card): the windows are drawn
+first and tell the toolkit where they stand, and the log has what they leave of its room
+(`Ui::free_of_windows`): the rows under a window's foot (five at 1080p), or, where there is
+none, the column left of it if that is 150 dots wide; where neither is, or a card dims the
+frame, it is not drawn (`App::chat_screen`).
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
 HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
@@ -818,6 +830,48 @@ objective's line would name what cannot be done, and the room is closed to the c
 (a new stage would need a hand to place it); the card over a drawn HUD (at 1080p its plates
 stuck out round the edges).
 
+### 4.5.3 The weapon rack (2026-12-25)
+
+`E` at a rack of the practice ground (`rack.rs`, `app/rack_view.rs`, screen name `rack`; START.md
+3.3): the prompt "Try a weapon" stands wherever the zone lends (`control::is_rack`, a stall's
+reach less a step, 88 units of its 120, inside a `gm_area` with `practice`): whoever is offered the rack is still
+in its reach when the ask arrives. `E` asks the zone what hangs there (`PracticeAsk::Look`)
+and the window opens on the answer; in a fight, or too far off, the zone's sentence is a toast.
+
+**The shelf** (`rack.thing.<template>`): every weapon and off-hand piece the content has, six
+across, its picture in a slot and its name under it, all of it in sight at once: a list that has
+to be scrolled is no use to a finger, which has no wheel. What the hands cannot take now hangs
+last and dim. The arrows go from thing to thing, a press picks, Enter or a second press takes.
+**The picked one**: its picture and name, which hand it takes, its line, and every move it puts
+on the bar with the move's picture (its own, else the weapon's: `goods::ability_picture`), name,
+cell and sentence; the panel is as high as the wordiest thing needs, whichever is picked. For a thing of
+another control style the inventory's sentence stands there instead ("First Person has no use for
+Greataxe. It takes bows and guns.") and the way to it: *Change control style* (`rack.style`, `C`),
+my character's window. **Take it** (`rack.take`, the lead button) lends it and the window goes: the
+thing is in the hands, its moves are on the bar, its Signature with them. **Put it back**
+(`rack.back`) ends the practice; off, with its reason, while nothing is lent. Escape closes the
+window and changes nothing.
+
+**While something is lent** "Practice" stands in gold by the own name, in the place of "Unbound" or
+"Bound" (`hud.mark`). **It is said once each**, as a toast: when a thing is taken ("What you try stays
+here."), when it is put back, and when the practice ends by itself, with why: one walked out of
+the ground, died or travels, or changed to a control style that does not hold it
+(`Practice::told`, tested); the hands' own "In hand now" is not said beside it. My character's gear
+says whose moves the bar has then ("What the rack's Bow brings"). The lesson `teach.rack` says it once beside a rack (4.10).
+
+**A rack reads as a thing to use from across the ground** (playtest C-36: walked past three times
+and taken for scenery): its name stands over it from 30 metres as a signpost's does over its
+boards (`HudMarks::racks`: racks side by side are one, a rack outside a practice ground has none),
+and the journey's map says of Arrival and of the Yard what else is there (`stage.<key>.also`).
+
+*Rejected:* taking at the first click with the window left open (what it brings is told before
+it is taken, and the hands are looked at in the world, not behind a window); the own weapon as a
+thing on the shelf (the rack has its like, which brings the same moves with every cell open); a
+switch for the Signature (START.md 3.3).
+
+A press on the prompt of the thing in reach, by a finger or by the Classic style's free pointer,
+does what the prompt says (`App::on_prompt`): at a rack, a stall, a shrine, a door.
+
 ### 4.6 Settings
 
 A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,
@@ -862,7 +916,8 @@ one has passed.
 
 - **Rows**, a zone each (`travel.row.<zone>`): the place's name and what it is for, both
   from the words table (`place.<zone>`); at the right "You are here", "Your next stage",
-  "Full", or who is there ("7 players", "Nobody there").
+  "Full", or who is there ("7 players", "Nobody there"). A row is 40 dots high (a
+  name and two lines of small print), under a finger 48.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
@@ -876,7 +931,8 @@ one has passed.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
   here; else the zone it was opened for (the journey's card names one); else the first
   place one can go to. Never a row
-  that is shut (here, locked, full, not from a browser); none at all when every row is.
+  that is shut (here, locked, full, not from a browser); none at all when every row is, and
+  the panel beside then says "Pick a place to go to." (it was an empty box until 2026-12-25).
 - **Beside the list**: the picked place's name and line, why it is shut if it is, and two
   buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
   from the menu; Escape). Go is off for a shut place and for none, and says the same
@@ -959,7 +1015,11 @@ The chat plate itself is drawn in the room these lanes give it once the HUD has 
 (`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
 leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-24 it was
 drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
-first cell's name.
+first cell's name. With the line open the log reaches up to the squad's plate, or to the own
+one with no squad, and no further (`HudLayout::chat_top`; until 2026-12-25 it lay over the
+squad, whose state is what one looks at in a fight). On a phone the squad reaches down into
+the closed log's room: that starts under it, and takes the lesson's strip while there is no
+lesson (`HudLayout::log_under_squad`).
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
@@ -1038,7 +1098,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
   you struck them."), that the last blow was one's own, or that the venom was washed off
-  where the stage asks for that. **"Who did what"** unfolds one table, the player's row first,
+  where the stage asks for that. Where the share alone would not have done, the acts that did
+  (`TrialResult::acts`): "You healed 9 times. That makes it yours."; and where nothing did, how
+  much he has and how much is enough. These lines stay over the table. **"Who did what"** unfolds one table, the player's row first,
   always, on a band of its own, at nothing as well: what each did in points of health (damage,
   guarding, healing, and helping where anybody helped: `TrialResult::side`), which are all of
   his work, and his part of the whole, a column that adds up to 100% and says of the player
@@ -1139,14 +1201,16 @@ again, what is as true in a minute.
 | `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
 | `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
 | `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
-| `harm` | fight | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `harm` | fight | the same with no shrine near | read | You are Bleeding. The red plate over the bar says for how long. |
 | `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
 | `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
 | `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |
 | `rest` | peace | health under 85%, nobody near who fights | sat down; a bandage used while it stands | You are hurt. `Z` to sit until it heals, or `F` for a Bandage. |
 | `mana` | peace | under 60% | sat down; read | The blue bar is mana (MP). `Z` to sit down: it fills only then. |
+| `rack` | peace | since the first blow, within 10 m of a rack that lends (4.5.3) | its window was open; read | `E` at the rack to try any weapon. What you try stays here. |
 | `objective` | peace | a goal over 8 m off has stood 3 s since the first blow, and he has not gone toward it | came 6 m nearer to it, or had the way shown on the journey's map; read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `build` | peace | a stage that opened something was passed, unbound, he stands | my character's window was open on the build | You are unbound: until the Rite, `C` changes your points and elements. |
+| `altar` | peace | only the Rite is left, and an altar is within 30 m | the altar was asked (`E`); read | `E` at the altar begins the Rite. No hurry. |
 | `journey_map` | peace | the same, once `J` opens the map | the map was open | `J` opens your journey: every stage and what it gives. |
 
 - **What is done is done**: every frame every lesson's act is looked for, before its moment,
@@ -1227,8 +1291,10 @@ its place before the guard, the end of `cleanse` by the thing done, `stamina` an
 stay readable while the bar fills, and three sentences; not taken: a rest lesson for one who
 sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by the fight's end.
 
-Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
-the zone and no client asks for it yet), `teach.altar` (the rite).
+`rack` (2026-12-25): beside a weapon rack that lends (ten metres), in peace, with the first blow
+struck; it ends when the rack's window opens (4.5.3), or read.
+
+Waiting for what they teach: `teach.styles`.
 
 ## 5. Chat
 
@@ -1443,7 +1509,7 @@ Screens are named `login`, `characters`, `create body`, `create style`, `create 
 `menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `character` (my character's
 window, 4.5.1; `inventory` while the inventory's window is up beside it; `equipment` and `sheet` were the
 inventory's two panels until 2026-12-24), `storage`, `price`, `stall` (ITEMS.md 6),
-and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
+`rack` (4.5.3), and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
 `where`) gives up after 30 seconds (longer than the screens themselves keep trying): the
 script then fails with its line and what the screen showed instead, and the client exits
 with an error. After every line the script lets two drawn frames pass, so that the next
@@ -1484,6 +1550,9 @@ wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
 look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
+look at "Training Dummy" 20   the view turned to the nearest body of that name (`front`), and a pitch
+go to gm_rack 70              a walk straight at the nearest thing of that class of the map, or at a body
+                              by its name, until it is 70 units away: round nothing, gives up after 30 s
 hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
                               and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,

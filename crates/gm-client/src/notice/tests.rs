@@ -49,7 +49,7 @@ pub(crate) fn lanes_and_chat(
     ui.touch = touch;
     let at = HudLayout::of(size, ui.scale, touch);
     if let Some(chat) = chat {
-        chat.frame_in(&mut ui, &mut Vec::new(), at.chat);
+        chat.frame_in(&mut ui, &mut Vec::new(), at.chat, at.chat_top);
     }
     let card = notices.frame(&mut ui, &at, frame);
     ui.end();

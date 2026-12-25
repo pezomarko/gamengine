@@ -780,7 +780,7 @@ pub enum ZoneEconOp {
     /// one only per `reference`, so the zone may repeat it until it is answered. A
     /// recipient who is no longer playing in the zone gets no coin, and its components lie
     /// on the zone's ground. Answered `Ids`, or `Done` when the kill was paid before.
-    /// Since v34 a `components` entry may name a stack's template in place of a material
+    /// Since v35 a `components` entry may name a stack's template in place of a material
     /// (a kit: what the kill gives everybody it pays, ECONOMY.md 12.2): one more onto the
     /// stack carried, nothing at its cap or for one who has gone, and no id answered.
     GrantKill {
@@ -843,6 +843,10 @@ pub enum ZoneEconOp {
         item: ItemId,
         quantity: u32,
     },
+    /// A character playing in this zone died and got up at the dungeon's door (START.md 5):
+    /// the bandages it used are given back while it is unbound, up to what it started with;
+    /// answered `Gear`, the reading after. v34.
+    Risen { character: CharacterId },
     /// Two characters playing in this zone, standing together, both asked to trade with
     /// each other (PARTY.md 6): the zone vouches for that, and the hub opens the trade
     /// (calling off any trade either still had open). Answered `Id`.
@@ -1498,7 +1502,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 34;
+pub const HUB_VERSION: u8 = 35;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

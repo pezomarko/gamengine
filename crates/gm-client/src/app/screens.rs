@@ -11,6 +11,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -109,6 +110,9 @@ impl App {
         if let Some(does) = self.altar_does() {
             return Some(at("", w(does).to_string()));
         }
+        if self.rack_in_reach() {
+            return Some(at("", w(W::UseRack).to_string()));
+        }
         if self.forge_in_reach() {
             let does = w(W::PersonForgePrompt).to_string();
             return Some(at(w(W::PersonForgeName), does));
@@ -190,6 +194,8 @@ impl App {
             self.screens.lessons.washed();
         } else if self.altar_does().is_some() {
             self.ask_altar();
+        } else if self.rack_in_reach() && self.owner().is_some() {
+            self.look_at_rack();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
@@ -563,6 +569,7 @@ impl App {
         self.screens.bag = None;
         self.screens.smithy = None;
         self.screens.forge = None;
+        self.screens.rack = None;
         self.screens.people = None;
         self.screens.character_page = None;
         self.screens.close_gm();
@@ -1181,6 +1188,7 @@ impl App {
             _ if self.screens.forge.is_some() => {
                 self.screens.forge.as_ref().map_or("", |f| f.name())
             }
+            _ if self.screens.rack.is_some() => self.screens.rack.as_ref().map_or("", |r| r.name()),
             _ if self.screens.people.is_some() => {
                 self.screens.people.as_ref().map_or("", |p| p.page.name())
             }
@@ -1218,22 +1226,6 @@ impl App {
             return;
         }
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
-        if playing {
-            // Where the HUD leaves the log its room; under my character's window what is
-            // left of it; none at all while a lesson needs the height (`chat_folds`).
-            let lanes = self.lanes_at(ui);
-            let room = match Self::chat_under_window(&self.screens, ui, lanes.chat) {
-                None => Some(lanes.chat),
-                Some(part) => part,
-            };
-            if let Some(room) = room.filter(|_| !self.chat_folds(&lanes)) {
-                let ignored = &mut self.settings.ignored;
-                actions.said = self.screens.chat.frame_in(ui, ignored, room);
-            }
-        } else if self.screens.chat.open {
-            // Between two zones nothing is drawn of it: nor does it keep the keys.
-            self.screens.chat.drop_line();
-        }
         // The game goes away under an open inventory as under the menu; a body that
         // stopped playing (a travel, the zone gone) has neither.
         if !playing {
@@ -1241,6 +1233,7 @@ impl App {
             self.screens.character_page = None;
             self.screens.smithy = None;
             self.screens.forge = None;
+            self.screens.rack = None;
             self.screens.people = None;
             self.screens.journey = None;
             self.screens.close_gm();
@@ -1248,51 +1241,45 @@ impl App {
         let me = self.opts.name.clone();
         self.bag_screen(ui, actions, &me);
         self.smithy_screen(ui, actions);
+        self.rack_screen(ui, actions);
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
         self.journey_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
+        self.chat_screen(ui, actions, playing);
         self.notice_lanes(ui);
     }
 
-    /// The chat log under my character's window: `None` where the window is not up or
-    /// does not stand over the log's column (the chat's own frame), else the part of the
-    /// log's room (`HudLayout::chat`) left under the window's foot, if a row fits there.
-    /// (The frame's layers are one, all plates and then all ink: a line of the log under
-    /// the window would be read through its plate.) The line being typed keeps the whole
-    /// room: it and the window are never up together.
-    fn chat_under_window<C: ui::Canvas>(
-        screens: &Screens,
-        ui: &Ui<'_, C>,
-        room: ui::Rect,
-    ) -> Option<Option<ui::Rect>> {
-        // (The journey's map is a card across the frame: nothing of the log is in sight.)
-        if screens.journey.is_some() {
-            return Some(None);
+    /// The chat, after the windows: where the HUD leaves the log its room (`lanes_at`), what
+    /// the windows that are up leave of it, and none at all while a lesson needs the height
+    /// (`chat_folds`). The line being typed and a window are never up together.
+    fn chat_screen<C: ui::Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        actions: &mut Actions,
+        playing: bool,
+    ) {
+        if !playing {
+            // Between two zones nothing is drawn of it: nor does it keep the keys.
+            if self.screens.chat.open {
+                self.screens.chat.drop_line();
+            }
+            return;
         }
-        if screens.character_page.is_none() || screens.chat.open {
-            return None;
+        let lanes = self.lanes_at(ui);
+        // (A row of the log with its plate is 20 dots high.)
+        let least = (hud_view::CHAT_LEAST * ui.scale, 20.0 * ui.scale);
+        let room = ui.free_of_windows(lanes.chat, least);
+        match room.filter(|_| !self.chat_folds(&lanes)) {
+            Some(room) => {
+                let ignored = &mut self.settings.ignored;
+                actions.said = self
+                    .screens
+                    .chat
+                    .frame_in(ui, ignored, room, lanes.chat_top);
+            }
+            None => self.screens.chat.plate = None,
         }
-        let s = ui.scale;
-        let (fw, fh) = ui.size();
-        let (w, h) = (
-            crate::character::WIDE * s,
-            (crate::character::HIGH * s).min(fh),
-        );
-        // Beside the inventory the window stands further left: over the log's column.
-        let beside = screens.bag.as_ref().is_some_and(|b| b.show_grid);
-        let left = if beside {
-            0.0
-        } else {
-            ((fw - w) * 0.5).round().max(0.0)
-        };
-        if left >= room.x + room.w {
-            return None;
-        }
-        // What is left under the window's foot; a row of the log with its plate is 20 dots.
-        let top = (((fh - h) * 0.5).round() + h + 4.0 * s).max(room.y);
-        let rest = room.y + room.h - top;
-        Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
     /// The place of the journey's the own body stands at, by its key; `None` at no such
@@ -1311,6 +1298,7 @@ impl App {
         let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
         if let Some(places) = &self.hud_kept.layout {
             places.lanes(&mut at);
+            at.log_under_squad(self.screens.notices.teaching().is_some());
         }
         if self.view.viewport == Viewport::First {
             at = at.first_person();
@@ -1327,6 +1315,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()

@@ -28,6 +28,7 @@ pub(super) struct Actions {
     pub(super) bag: BagAction,
     pub(super) smithy: SmithyAction,
     pub(super) forge: ForgeAction,
+    pub(super) rack: crate::rack::RackAction,
     pub(super) people: PeopleAction,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
@@ -44,6 +45,7 @@ impl Default for Actions {
             bag: BagAction::None,
             smithy: SmithyAction::None,
             forge: ForgeAction::None,
+            rack: crate::rack::RackAction::None,
             people: PeopleAction::None,
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
@@ -866,6 +868,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -969,6 +972,7 @@ impl App {
                 },
                 fingers,
                 over: &over,
+                windows: &self.screens.ui.windows,
             },
         );
         tags.truncate(bodies);
@@ -1236,6 +1240,7 @@ impl App {
         self.bag_act(actions.bag);
         self.smithy_act(actions.smithy);
         self.forge_act(actions.forge);
+        self.rack_act(actions.rack);
         self.people_act(actions.people);
         #[cfg(not(target_arch = "wasm32"))]
         self.gm_act(actions.gm);

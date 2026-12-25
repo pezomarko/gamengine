@@ -770,9 +770,10 @@ as the drawing does. In the client **one function** says who somebody is
 (`app/faces.rs`: `face_of(online, manifest, entity)`, and `face_of_keeper` for a stall whose
 keeper may be away), and the one fought, the squad's and the party's rows, the people's
 page, a trade's, a stall's and the smith's window, and the tavern's rows all ask it. A
-player in an uploaded model of their own has the frame alone: no bundle has their picture,
-and another's face is worse than none (baking it in the client, which has the rasteriser,
-is not done).
+player in an uploaded model of their own has the face of the body they chose (2026-12-25; the
+frame stood empty until then, on their own plate for as long as they played): no bundle has
+the model's picture, and baking it in the client, which has the rasteriser, is not done.
+Where the bundle has no picture at all the frame has the first letter of the name.
 
 **Every look has a portrait**, a trader's too (`[[look]]`), by the build and by no hand: a
 new row gets one with the next `content build`. The eight bodies' stay in the skin's
@@ -1392,7 +1393,7 @@ What a newcomer meets in the first hour, counted from the tables (`abilities.tom
 the starter weapons' blows, the staff's six bolts, the bare hands' nine; 13 second moves; the
 three guards; 12 weapon skills; the eight signatures a starter's weapon can wake), six chain
 steps that show their first step's picture (`sword_2`, `fists_2`: a cell is the next stage's
-in a chain's window), **the 18 statuses** that are ever shown (`cleanse` and `dispel` are
+in a chain's window), **the 19 statuses** that are ever shown (venom a flat one with a green mark, `mark` in its row) (`cleanse` and `dispel` are
 applied at once and never stored), and **the kit and the shot**. 20 abilities have none and
 show their kind's glyph (LOOK.md 2.5): the nine blows and five moves of weapons no body starts
 with (hammer, axe, mace, katana, claymore, greatsword, warhammer, scythe), the pistol, the

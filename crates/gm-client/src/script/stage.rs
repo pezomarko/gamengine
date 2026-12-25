@@ -66,8 +66,12 @@ pub(super) enum Cmd {
     Pointer(f32, f32),
     /// The view turned to a yaw and a pitch, in degrees.
     Look(f32, f32),
+    /// The view turned to a body, with a pitch: wherever a map has put it.
+    LookAt(Who, f32),
     /// A key or a button of the game held for so many seconds.
     Hold(Held, f32),
+    /// A walk straight at a thing of the map or a body, until it is this near (in units).
+    Go(Goal, f32),
     /// A name for the lines that follow: a failure says where the script was.
     Step(String),
     /// A picture of the next frame presented, by this name.
@@ -104,6 +108,13 @@ pub(super) enum Who {
     Me,
     Front,
     Named(String),
+}
+
+/// Where a `go to` line walks: the nearest entity of a class of the map (`gm_rack`), or a body.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Goal {
+    Map(String),
+    Body(Who),
 }
 
 /// The stances by their names (VOCABULARY.md 14; `recovery` is `recover`).
@@ -153,6 +164,15 @@ fn words(rest: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
+/// A body as a line names it.
+fn who(name: &str) -> Who {
+    match name {
+        "me" => Who::Me,
+        "front" => Who::Front,
+        name => Who::Named(name.to_string()),
+    }
+}
+
 /// `wait stance WHO STANCE [SECS]`, `wait status WHO STATUS [SECS]`, `wait bolt [SECS]`.
 fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
     let w = words(more).ok_or("an unclosed quote")?;
@@ -163,11 +183,6 @@ fn wait_on_game(what: &str, more: &str) -> Result<Cmd, &'static str> {
             .ok()
             .filter(|s| s.is_finite() && *s > 0.0)
             .ok_or("the time to give up after is a number of seconds"),
-    };
-    let who = |name: &str| match name {
-        "me" => Who::Me,
-        "front" => Who::Front,
-        name => Who::Named(name.to_string()),
     };
     match (what, w.len()) {
         ("bolt", 0 | 1) => Ok(Cmd::WaitBolt(patience(0)?)),
@@ -232,6 +247,9 @@ pub struct Game {
     pub others: Vec<Body>,
     /// The id of the one in front (`Who::Front`).
     pub front: Option<u32>,
+    /// The thing of the map a `go to` line walks to (`UiScript::seeks`): the yaw that looks
+    /// at it from the own body, and how far it is along the ground.
+    pub sought: Option<(f32, f32)>,
     /// The own bolts drawn in the air.
     pub bolts: u32,
     /// The steps of the game that read the keys so far (the zone's prediction's ticks, the
@@ -242,8 +260,8 @@ pub struct Game {
     pub window: (u32, u32),
 }
 
-/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
-/// how far it is from the own body, in units.
+/// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order), how
+/// far it is from the own body, in units, and the yaw that looks at it from there.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Body {
     pub id: u32,
@@ -251,6 +269,7 @@ pub struct Body {
     pub stance: u8,
     pub statuses: u32,
     pub distance: f32,
+    pub yaw: f32,
 }
 
 impl Body {
@@ -460,6 +479,22 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             Some(&[x, y]) => Ok(Cmd::Pointer(x, y)),
             _ => Err("pointer needs X and Y, in pixels"),
         },
+        ("go", "to") => match words(more).as_deref() {
+            Some([goal, near]) => match near.parse() {
+                Ok(near) if goal.starts_with("gm_") => Ok(Cmd::Go(Goal::Map(goal.clone()), near)),
+                Ok(near) => Ok(Cmd::Go(Goal::Body(who(goal)), near)),
+                Err(_) => Err("how near is a number of units"),
+            },
+            _ => Err("go to needs a class of the map (gm_rack) or a body, and how near"),
+        },
+        ("look", "at") => match words(more).as_deref() {
+            Some([name]) => Ok(Cmd::LookAt(who(name), 0.0)),
+            Some([name, pitch]) => match pitch.parse() {
+                Ok(pitch) => Ok(Cmd::LookAt(who(name), pitch)),
+                Err(_) => Err("look at BODY may have a pitch, in degrees"),
+            },
+            _ => Err("look at needs a body: front, or a name"),
+        },
         ("look", _) => match numbers(rest).as_deref() {
             Some(&[yaw]) => Ok(Cmd::Look(yaw, 0.0)),
             Some(&[yaw, pitch]) => Ok(Cmd::Look(yaw, pitch)),
@@ -532,6 +567,18 @@ impl UiScript {
                 self.next();
                 vec![Event::Look(yaw, pitch)]
             }
+            Cmd::LookAt(who, pitch) => match self.game.find(&who) {
+                Some(b) => {
+                    let yaw = b.yaw;
+                    self.next();
+                    vec![Event::Look(yaw, pitch)]
+                }
+                None if waited > PATIENCE => {
+                    return Err(self.game.stood(&who, "in sight", PATIENCE.as_secs_f32()));
+                }
+                None => Vec::new(),
+            },
+            Cmd::Go(goal, near) => return self.go(&goal, near, waited),
             // Down on the first frame, up when the time is over (counted from the press) and
             // a step of the game has read it.
             Cmd::Hold(held, _) if self.phase == 0 => {
@@ -625,6 +672,47 @@ impl UiScript {
             }
         };
         Ok(events)
+    }
+
+    /// A frame of the walk of a `go to` line: the view turned to the goal and the key of
+    /// walking held, until the goal is near. It walks round nothing.
+    fn go(&mut self, goal: &Goal, near: f32, waited: Duration) -> Result<Vec<Event>, String> {
+        let forward = Held::Key(KeyCode::KeyW);
+        let to = match goal {
+            Goal::Map(_) => self.game.sought,
+            Goal::Body(who) => self.game.find(who).map(|b| (b.yaw, b.distance)),
+        };
+        let walks = self.phase == 1;
+        match to {
+            Some((_, far)) if far <= near => {
+                self.next();
+                Ok(match walks {
+                    true => vec![Event::Hold(forward, false)],
+                    false => Vec::new(),
+                })
+            }
+            _ if waited > PATIENCE => Err(match to {
+                Some((_, far)) => format!("{goal:?} was still {far:.0} u away"),
+                None => format!("{goal:?} was not there"),
+            }),
+            Some((yaw, _)) => {
+                self.phase = 1;
+                let mut events = vec![Event::Look(yaw, 0.0)];
+                if !walks {
+                    events.push(Event::Hold(forward, true));
+                }
+                Ok(events)
+            }
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The class of the map's things the line under way walks to.
+    pub fn seeks(&self) -> Option<&str> {
+        match self.cmds.get(self.at) {
+            Some((_, super::Cmd::Stage(Cmd::Go(Goal::Map(class), _)))) => Some(class),
+            _ => None,
+        }
     }
 
     /// One frame of a desktop client's script: its lines, as `step` runs them, with what
@@ -775,7 +863,75 @@ mod tests {
             stance,
             statuses: 0,
             distance,
+            yaw: 0.0,
         }
+    }
+
+    /// CLIENT.md 9.1: `go to` walks at a thing of the map or a body until it is near, and
+    /// lets the key go; one that is there already is not walked to.
+    #[test]
+    fn a_script_walks_to_a_thing_by_what_it_is() {
+        let mut s = UiScript::parse("go to gm_rack 70\ngo to \"Training Dummy\" 90").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::Go(Goal::Map("gm_rack".into()), 70.0),
+                Cmd::Go(Goal::Body(Who::Named("Training Dummy".into())), 90.0)
+            ]
+        );
+        for bad in ["go to", "go to gm_rack", "go to gm_rack near", "go home 5"] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let (now, ui) = (Instant::now(), UiState::default());
+        let w = Held::Key(KeyCode::KeyW);
+        let mut game = Game::default();
+        assert_eq!(s.seeks(), Some("gm_rack"));
+        assert_eq!(s.run(&ui, &game, now, false), Ok(vec![]), "not known yet");
+        game.sought = Some((40.0, 300.0));
+        let sets_out = vec![Event::Look(40.0, 0.0), Event::Hold(w, true)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(sets_out));
+        game.sought = Some((42.0, 120.0));
+        let goes_on = vec![Event::Look(42.0, 0.0)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(goes_on));
+        game.sought = Some((42.0, 69.0));
+        let there = vec![Event::Hold(w, false)];
+        assert_eq!(s.run(&ui, &game, now, false), Ok(there));
+        game.others = vec![body(7, "Training Dummy", 0, 80.0)];
+        for _ in 0..4 {
+            let near = s.run(&ui, &game, now, false).unwrap();
+            assert!(near.is_empty(), "it stands beside it: {near:?}");
+        }
+        assert_eq!(s.seeks(), None);
+    }
+
+    /// CLIENT.md 9.1: `look at NAME` turns the view to the nearest body of that name, where
+    /// the last frame drew it, and waits for one that is not there yet.
+    #[test]
+    fn a_script_looks_at_a_body_by_its_name() {
+        let mut s = UiScript::parse("look at \"Training Dummy\" 20\nlook at front").unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::LookAt(Who::Named("Training Dummy".into()), 20.0),
+                Cmd::LookAt(Who::Front, 0.0)
+            ]
+        );
+        for bad in ["look at", "look at \"Training Dummy\" up", "look at a b c"] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let (now, ui) = (Instant::now(), UiState::default());
+        let mut game = Game::default();
+        assert_eq!(
+            s.run(&ui, &game, now, false),
+            Ok(vec![]),
+            "nobody there yet"
+        );
+        game.others = vec![Body {
+            yaw: 170.0,
+            ..body(7, "Training Dummy", 0, 300.0)
+        }];
+        let turned = s.run(&ui, &game, now, false);
+        assert_eq!(turned, Ok(vec![Event::Look(170.0, 20.0)]));
     }
 
     /// CLIENT.md 9.1: a line waits on what the game draws (a body's stance, a status on

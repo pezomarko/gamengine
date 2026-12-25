@@ -578,6 +578,7 @@ impl Run {
         self.party_waits.remove(&id);
         self.trade_asks
             .retain(|asker, (asked, _)| *asker != id && *asked != id);
+        self.fell.remove(&id);
         self.director.human_left(&mut self.zone, id);
         let body = self.zone.remove_player(id);
         if body.is_some() {

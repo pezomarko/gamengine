@@ -35,6 +35,9 @@ pub(crate) struct HudLayout {
     /// The chat plate: it stands on the foot of this room and is as wide as it; the room's
     /// height is the rows the log shows while its line is closed.
     pub chat: Rect,
+    /// How far up the log reaches while its line is open: the foot of the plates at the top
+    /// left, the own and the squad's.
+    pub chat_top: f32,
     /// The corner plate's lower right corner; `None` where it would touch the hotbar.
     pub corner: Option<(f32, f32)>,
     /// The frame is low: the lanes share the height over the bar, and the chat plate folds
@@ -129,9 +132,25 @@ impl HudLayout {
                 Rect::new(toast_x, toast_top, toast_w, foot - toast_top)
             }),
             chat,
+            chat_top: 84.0 * s,
             corner: (!low && !touch).then_some((w - margin, h - margin)),
             low,
         }
+    }
+
+    /// The log keeps under the plates at the top left (`chat_top`): on a phone the squad's
+    /// reached into it. With no `lesson` up it goes down into the strip's place; else it is
+    /// cut to what is left, a row at least.
+    pub(crate) fn log_under_squad(&mut self, lesson: bool) {
+        let s = self.scale;
+        let short = self.chat_top - self.chat.y;
+        if short <= 0.0 {
+            return;
+        }
+        let down = if lesson { 0.0 } else { short.min(30.0 * s) };
+        let foot = self.chat.y + self.chat.h + down;
+        self.chat.y = self.chat_top.min(foot - 20.0 * s);
+        self.chat.h = foot - self.chat.y;
     }
 
     /// The view is from the own eyes: the prompt stands under the aim itself.

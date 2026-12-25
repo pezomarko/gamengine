@@ -116,7 +116,7 @@ pub(super) fn tracker(
                     W::StageAfterTally,
                     &[("a", fights.0.into()), ("b", fights.1.into())],
                 ),
-                part: None,
+                bar: None,
             }),
             ..TrackerFacts::default()
         },
@@ -125,7 +125,7 @@ pub(super) fn tracker(
             task: (word(&row.key, "away").filter(|_| row.zone != here))
                 .or_else(|| word(&row.key, "step"))?
                 .to_string(),
-            share: costs.map(|line| ShareFacts { line, part: None }),
+            share: costs.map(|line| ShareFacts { line, bar: None }),
             notes: lacks.into_iter().collect(),
             place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
             ..TrackerFacts::default()

@@ -43,11 +43,7 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         // What opens it, said where the eye is and not only by the grey button.
         State::Later => (walk.opens_after(i), Ink::Dim),
     };
-    // (The wash the Antechamber asks for as well is in the words of how it is won.)
-    let part = walk
-        .trial(stage)
-        .filter(|t| t.own > 0)
-        .map(|_| w(W::StagecardPartHow));
+    let part = walk.part_rule(stage);
     let opens = walk.opens(stage);
     let gives = Fact {
         label: w(W::UiMapGives),
@@ -69,15 +65,22 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     };
     let win = Fact {
         // An act (the first blow, the Rite) is done; a fight is won.
-        label: w(match part {
-            Some(_) => W::UiMapWin,
-            None => W::UiMapHow,
+        label: w(match part.is_some() {
+            true => W::UiMapWin,
+            false => W::UiMapHow,
         }),
         words: find("stage", &stage.key, "win").unwrap_or("").to_string(),
-        small: part.map(str::to_string).into_iter().collect(),
+        small: part.into_iter().collect(),
         icon: None,
     };
-    let mut rows = vec![gives, win, place_said(v, i, stage)];
+    // What else there is to do at the place (the Yard: any weapon off the rack).
+    let also = Fact {
+        label: w(W::UiMapAlso),
+        words: find("stage", &stage.key, "also").unwrap_or("").to_string(),
+        small: Vec::new(),
+        icon: None,
+    };
+    let mut rows = vec![gives, win, place_said(v, i, stage), also];
     rows.retain(|row| !row.words.is_empty());
     let way = v.ways.get(i).copied().flatten();
     // No mark in this map for a stage in another place: the ways out are asked instead.

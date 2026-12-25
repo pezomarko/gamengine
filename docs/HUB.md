@@ -337,7 +337,7 @@ it does not know goes on to the next: one stream, one notice.
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
-  per `(zone, reference)`. Since `HUB_VERSION` 34 (2026-12-25, no migration) an entry of
+  per `(zone, reference)`. Since `HUB_VERSION` 35 (2026-12-25, no migration) an entry of
   `components` may name a stack's template in place of a material: what the kill gives
   everybody it pays (a bandage, ECONOMY.md 9 item 8). One more onto the stack carried, a
   new stack where a slot is free, nothing at the cap or for one who has left the zone, and
@@ -562,6 +562,17 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
+  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 34, 2026-12-25,
+    migration 0029: `holders.bandages_used`). **`ZoneEconOp::Risen { character }`**, from the
+    zone the character plays in (any other is `Unauthorized`) when it has got up at the door
+    it came in by, answered `Gear` with the reading after. An unbound character's bandages are
+    filled up to what a character starts with (`journey.toml` `[start]` `kits`), by no more than
+    it has used and not been given again: `consume` counts them on the inventory's own row,
+    the door and the Hall's refill take them down. What it gave away or sold is not made
+    good, nothing is given twice, no coin moves, and a bound character is given none
+    (`gm-hub/tests/given_once.rs`,
+    `the_dungeon_s_door_gives_back_the_bandages_that_were_used`). Rejected: "always three at
+    the door" (three bandages a death, for the trade window: ten silver each at a stall).
   - **The rite as an act** (START.md 3.2; `HUB_VERSION` 32, 2026-12-24, no migration;
     `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
     (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:

@@ -279,7 +279,7 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
    `loot`, stacks of items.toml; 2026-12-25, 12.2: the Warden's is a bandage, the owner's
    "2-5s for a run + health kit"). It is not split and not drawn: one a recipient, told
    after its components (`FromZone::Loot.items`, `GrantKill.components`, by the stack's
-   template; `HUB_VERSION` 34). The hub puts it onto the stack carried, or makes that stack
+   template; `HUB_VERSION` 35). The hub puts it onto the stack carried, or makes that stack
    where a slot is free; at the stack's cap, without a slot, or for one who has left the
    zone, nothing is made: it never lies on the ground, and it is in the kill's one
    transaction, so a kill reported twice gives it once.

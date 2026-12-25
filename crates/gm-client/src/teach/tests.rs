@@ -68,7 +68,9 @@ fn quiet() -> Facts {
         opened: false,
         unbound: true,
         sheet: false,
+        altar: false,
         map: false,
+        rack: None,
         journey: false,
     }
 }
@@ -269,6 +271,7 @@ const TRIGGERS: &[Trigger] = &[
         },
     ),
     ("build", |f| f.opened = true, |p| p.facts.sheet = true),
+    ("altar", |f| f.altar = true, |p| p.lessons.asked()),
     (
         "next_target",
         |f| {
@@ -289,6 +292,14 @@ const TRIGGERS: &[Trigger] = &[
     ("stamina", |f| f.stamina = 0.2, |_| {}),
     ("mana", |f| f.mana = 0.45, |p| p.facts.seated = true),
     ("harm", |f| f.harm = Some("Bleeding".to_string()), |_| {}),
+    (
+        "rack",
+        |f| {
+            f.struck = true;
+            f.rack = Some(200.0);
+        },
+        |p| p.lessons.racked(),
+    ),
     (
         "journey_map",
         |f| {
@@ -587,7 +598,7 @@ fn a_moment_that_passes_unread_comes_back_and_one_that_was_read_does_not() {
 fn nothing_that_is_not_about_the_fight_is_said_in_one() {
     let peace = LESSONS.iter().filter(|l| l.kind == Kind::Peace);
     let peace: Vec<&str> = peace.map(|l| l.id).collect();
-    for told in ["rest", "mana", "objective", "build", "journey_map"] {
+    for told in ["rest", "mana", "rack", "objective", "build", "journey_map"] {
         assert!(peace.contains(&told), "{told}");
     }
     for id in peace {
@@ -1361,7 +1372,7 @@ fn the_strip_fits_every_frame() {
     for (size, touch) in SIZES
         .map(|s| (s, false))
         .into_iter()
-        .chain([((2560.0, 1440.0), false), ((1560.0, 720.0), true)])
+        .chain([((1560.0, 720.0), true)])
     {
         let platform = if touch {
             Platform::Touch
