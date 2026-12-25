@@ -137,7 +137,7 @@ pub(crate) struct TrackerFacts {
 
 /// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
 /// this body until something does; then the part, and how much of it makes the fight its own;
-/// then that it is (START.md 5).
+/// then that it is enough so far, and that it is enough whatever comes (START.md 5).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ShareFacts {
     pub line: String,
@@ -157,6 +157,7 @@ impl ShareFacts {
                 (false, _) if nothing => gm_words::part::what_counts(part.role).to_string(),
                 (false, _) => own.asks(),
                 (true, Wash::Owed) => w(W::StagecardWash).to_string(),
+                (true, _) if !own.for_good() => w(W::StagecardSoFar).to_string(),
                 _ => own.counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
             },
             bar: (!nothing).then(|| {

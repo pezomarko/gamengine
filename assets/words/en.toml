@@ -2207,6 +2207,7 @@ acts_guarded = { one = "You took one blow.", other = "You took {n} blows." }
 acts_mended = { one = "You healed once.", other = "You healed {n} times." }
 acts_make = "{n} make it yours."
 acts_made = "That makes it yours."
+so_far = "Enough so far. Stay in the fight."      # on the tracker: a share falls again as the squad works on
 acts_of = "{n} of {need}"
 # ... that it counts, by the one or two things most of his part is made of; ...
 counts = "This fight counts for you: you {did}."

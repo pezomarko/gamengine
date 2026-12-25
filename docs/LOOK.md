@@ -503,7 +503,7 @@ without the ladder (before J4) never says it.
 
 **The own part** (START.md 5; as it is since 2026-12-25, package J18). Only while the
 stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
-`HudState::part`; the client counts nothing). Three states (`ShareFacts`):
+`HudState::part`; the client counts nothing). Four states (`ShareFacts`):
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
@@ -511,7 +511,10 @@ stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held i
 - Something does, and not enough: how far he is, by the way he is nearest to (`Own::by`). By
   the share: "Your part 4%", a bar of the whole with a mark where the stage is his, "A tenth
   makes it yours."; by his acts: "5 of 8", a bar of those, "8 make it yours."
-- It is his: "Your part 31%" with its bar, and the sentence that says so by the one or two
+- Enough so far, by his share alone: "Enough so far. Stay in the fight." A share falls again as
+  his squad works on (100% after his first blow, 3% at the end of a fight he left): it is no
+  promise.
+- It is his whatever comes, by his acts: "Your part 31%" with its bar, and the sentence that says so by the one or two
   things most of the part is made of ("you healed your side and took their blows"); or, by his
   acts, "You healed 9 times. That makes it yours." In the Antechamber, while there is venom on
   him, the sentence is the shrine's.

@@ -716,10 +716,20 @@ fn the_own_part_is_the_zones_word() {
         all.contains("You healed 9 times. That makes it yours."),
         "{all}"
     );
-    let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
-    let all = said(&mut facts, Some(guards));
+    let guards = |n: u32| TakingPart {
+        acts: Acts::of([1, n, 0, 0], ASKED),
+        ..part(131, 1, [100, 900, 0, 0])
+    };
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(9))));
     assert!(
         all.contains("Your part 13%") && all.contains("you took their blows"),
+        "{all}"
+    );
+    // A share falls again while the squad works on (100% after the first blow): it is no
+    // promise until he has done enough of one kind.
+    let all = said(&mut facts, Some(ShareFacts::of(&guards(2))));
+    assert!(
+        all.contains("Your part 13%") && all.contains("Enough so far."),
         "{all}"
     );
     // One in a thousand that counts (a stage that asks for any work at all) is not "0%".

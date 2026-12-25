@@ -123,6 +123,12 @@ impl Own {
         share >= 1.0 || best.is_some_and(|(_, acts)| acts >= 1.0)
     }
 
+    /// It is its own whatever its squad does from here on: it has done enough of one kind. (A
+    /// share falls as the others work: 100% after the first blow, and 3% at the end.)
+    pub fn for_good(&self) -> bool {
+        self.far().1.is_some_and(|(_, acts)| acts >= 1.0)
+    }
+
     /// The kind of act that is nearer to what is asked than its share is, while that is short.
     pub fn by(&self) -> Option<usize> {
         let (share, best) = self.far();
@@ -268,9 +274,10 @@ mod tests {
         };
         assert!(share_alone.why_not(true).ends_with("5% makes it yours."));
         assert!(!share_alone.enough() && !own(99, [7, 4, 2]).enough());
+        assert!(own(500, [1, 0, 0]).enough() && !own(500, [1, 0, 0]).for_good());
         // And that it counts: by the share, or by what he did.
         let heals = own(77, [1, 0, 9]);
-        assert!(heals.enough() && own(100, [0; 3]).enough());
+        assert!(heals.enough() && heals.for_good() && own(100, [0; 3]).enough());
         assert_eq!(
             heals.counts([0, 0, 1000, 0]),
             "You healed 9 times. That makes it yours."
