@@ -36,6 +36,8 @@ step beat the sparring master
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won
+# (The two lessons follow a pass that was seen, not one the operator gave.)
+@fps quit
 
 # What the pass opened, once its banner was read; then what being unbound is.
 step the lesson of the second move
