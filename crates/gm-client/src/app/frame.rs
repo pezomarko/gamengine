@@ -704,6 +704,7 @@ impl App {
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
             );
         }
+        let acting = self.screens.moments.acting();
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
@@ -732,7 +733,9 @@ impl App {
                         BodySide::Neutral => crate::fx::Ring::Chosen,
                     })
             };
-            if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
+            // (No ring while the rite is played: a ring is the HUD's.)
+            let standing = body.anim != gm_core::sim::anim::DEAD && !acting;
+            if let Some(ring) = ring.filter(|_| standing) {
                 crate::fx::side_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
@@ -740,7 +743,7 @@ impl App {
                 );
             }
             // The ring of its aspects at its feet (MODELS.md 9, LOOK.md 13).
-            if body.anim != gm_core::sim::anim::DEAD && body.aspects != 0 {
+            if standing && body.aspects != 0 {
                 crate::fx::aspect_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,

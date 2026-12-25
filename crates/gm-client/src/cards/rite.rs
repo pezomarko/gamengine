@@ -345,15 +345,17 @@ fn top<C: Canvas>(
     if !facts.late || facts.others_up {
         y = rule(ui, r, y - 3.0 * s);
         let at = Rect::new(r.x, y, r.w, 0.0);
-        // (In the build's place and as high as it: the card does not move under the pointer.)
-        let mut high = 0.0;
-        if !facts.late {
-            ui.dry_run(|ui| high = build(facts, ui, Rect::new(0.0, 0.0, r.w, 0.0)));
+        // (Each as high as the higher of the two: the card does not move under the pointer.)
+        let mut high = 0.0f32;
+        if !facts.late && !facts.others.is_empty() {
+            let room = Rect::new(0.0, 0.0, r.w, 0.0);
+            ui.dry_run(|ui| high = build(facts, ui, room).max(others(facts, ui, room)));
         }
-        y += match facts.others_up {
-            true => others(facts, ui, at).max(high),
+        let own = match facts.others_up {
+            true => others(facts, ui, at),
             false => build(facts, ui, at),
         };
+        y += own.max(high);
         y += 4.0 * s;
     }
     y += wakes(facts, ui, Rect::new(r.x, y, r.w, 0.0), f, armed) + 4.0 * s;
@@ -511,10 +513,12 @@ fn essence<C: Canvas>(
         }
         y += h + 4.0 * s;
     }
-    // One kind carried: that there was a choice, and what it is out of (B-33).
-    if let ([only], None) = (facts.forms.as_slice(), &facts.kept) {
-        let words = say(W::RiteWakesOne, &[("item", only.weapon.as_str().into())]);
-        y += ui.words(Style::Text, Ink::Bone, Rect::new(r.x, y, r.w, 0.0), &words) + 3.0 * s;
+    // One kind carried: that there is a choice, and that this is all there is to choose from
+    // (B-33).
+    let alone = facts.kept.is_none() && facts.forms.len() == 1;
+    if alone {
+        let words = say(W::RiteWakesOne, &[("item", form.weapon.as_str().into())]);
+        y += ui.words(Style::Text, Ink::Gold, Rect::new(r.x, y, r.w, 0.0), &words) + 3.0 * s;
     }
     let top = y;
     let side = ICON * s;
@@ -533,15 +537,20 @@ fn essence<C: Canvas>(
     } else {
         say(W::RiteWakesIn, &[("item", form.weapon.as_str().into())])
     };
-    ui.text(Style::Text, Ink::Gold, x, y, &head);
     // The other weapons' at the right of it, and the key then under that.
     let mut cap_y = top + (side - 16.0 * s) * 0.5;
-    if let Some(foot) = others_button(facts, ui, Rect { y: top, ..r }, armed) {
-        // (The form's line stands under both.)
-        cap_y = foot + 3.0 * s;
-        room = r.w - side - gap;
+    if let Some(at) = others_button(facts, ui, Rect { y: top, ..r }, armed) {
+        cap_y = at.y + at.h + 3.0 * s;
+        // (Under a head the form's line stands lower than both.)
+        room = match alone {
+            true => at.x - gap - x,
+            false => r.w - side - gap,
+        };
     }
-    y += line;
+    if !alone {
+        ui.text(Style::Text, Ink::Gold, x, y, &head);
+        y += line;
+    }
     let named = ui.text(Style::Head, Ink::Bone, x, y, &form.name);
     if !form.again.is_empty() {
         let foot = y + ui.line_of(Style::Head) - ui.line_of(Style::Small) - s;
@@ -567,13 +576,13 @@ fn essence<C: Canvas>(
 }
 
 /// The small button that puts what the other weapons wake in the build's place, and back, at the
-/// right of the inset's first line. Returns its lower edge; `None`: there are none to tell of.
+/// right of the inset's first line. Returns where it is; `None`: there are none to tell of.
 fn others_button<C: Canvas>(
     facts: &mut Facts,
     ui: &mut Ui<'_, C>,
     r: Rect,
     armed: bool,
-) -> Option<f32> {
+) -> Option<Rect> {
     if facts.others.is_empty() {
         return None;
     }
@@ -589,7 +598,7 @@ fn others_button<C: Canvas>(
     if ui.button_or(id!("rite.others"), at, words, off) {
         facts.others_up = !facts.others_up;
     }
-    Some(at.y + at.h)
+    Some(at)
 }
 
 /// What cannot be undone, in red beside a padlock, and what may still change. Returns the

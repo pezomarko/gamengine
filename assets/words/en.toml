@@ -1903,14 +1903,16 @@ arena_first = "Two sides. Blue names fight beside you. Strike whoever has a red 
 arena_rules = "No rounds and no prize. Who falls stands again in a moment and loses nothing."
 arena_leave = "Leave when you like: Escape, then Travel."
 tally = "Since you came: {a} felled, {b} times down."   # {a} by the own hand, {b} oneself
-smith = "The smith moves Essences."
+smith = "The smith forges weapons."
 smith_at = "Smith"
 smith_do = "Forge better weapons, and move your Essence into one."
-smith_step = "Go to the smith. He forges the parts you find into a weapon."
-smith_away = "Go to the smith in the Town. He forges the parts you find into a weapon."
-# Under it, from the hub: what he would make of the parts carried and for how much; in red what
-# is lacking, and who leaves coin. `_essence`: what a new weapon does not have by itself.
-smith_costs = "A new {item} of your {list} costs {coin}. You have {have}."
+smith_step = "Go to the smith."
+smith_away = "Go to the smith in the Town."
+# Under it, from the hub: what he would make of the parts carried and for how much (`_bare`: of
+# one who carries none); in red what is lacking, and who leaves coin. `_essence`: what a new
+# weapon does not have by itself.
+smith_bare = "He forges the parts you find into a weapon."
+smith_costs = "He asks {coin} for a new {item} of your {list}. You have {have}."
 smith_coin = "{who} leaves {coin} each time he falls."
 smith_essence = "Your Signature stays in the old one until he moves it, for {coin}."
 hire = "Fighters for hire."

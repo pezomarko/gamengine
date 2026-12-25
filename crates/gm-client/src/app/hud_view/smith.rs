@@ -9,7 +9,7 @@ use super::*;
 use crate::hub::{Answer, Pending};
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{ItemSummary, PLACE_NONE, PLACE_WEAPON};
-use gm_words::{W, find, num, say};
+use gm_words::{W, find, num, say, w};
 
 /// The layers a weapon is not made without, as the content names them.
 const NEEDED: [&str; 2] = ["core", "frame"];
@@ -104,7 +104,7 @@ pub(super) fn said(
     // The best he can pay; else the cheapest there is.
     let pays = offer.makes.iter().find(|m| m.fee <= offer.have);
     let Some(make) = pays.or(offer.makes.last()) else {
-        return (None, None);
+        return (Some(w(W::StageAfterSmithBare).to_string()), None);
     };
     let (coin, have) = (num::coin(make.fee), num::coin_in(offer.have));
     let parts = match make.parts.as_slice() {
@@ -350,6 +350,8 @@ mod tests {
         for part in ["5 silver", "4 silver", "The Warden", "2 silver"] {
             assert!(lacks.contains(part), "{part} in {lacks}");
         }
-        assert_eq!(said(&Offer::default(), boss, Some(20)), (None, None));
+        // Nothing to make one of: what he is there for.
+        let (line, lacks) = said(&Offer::default(), boss, Some(20));
+        assert!(line.is_some_and(|l| l.contains("forges")) && lacks.is_none());
     }
 }

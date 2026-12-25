@@ -37,10 +37,10 @@ const FIRES_NEAR: f32 = 160.0;
 const CANDLES: f32 = 12.0;
 
 /// How far the eye stands off at first, and the part of it left at the end.
-const OFF: f32 = 158.0;
+const OFF: f32 = 136.0;
 const DRAWN_IN: f32 = 0.74;
 /// An eye nearer than this shows neither of the two.
-const LEAST: f32 = 78.0;
+const LEAST: f32 = 70.0;
 /// The eye keeps this far from a wall behind it, and another body this far from its line.
 const SKIN: f32 = 10.0;
 const BODY: f32 = 26.0;
@@ -216,7 +216,7 @@ pub(crate) fn light(
     }
     let of = |a: f32| [ink[0], ink[1], ink[2], a];
     let pale = |a: f32| {
-        let c = ink.map(|c| c + (1.0 - c) * 0.55);
+        let c = ink.map(|c| c + (1.0 - c) * 0.4);
         [c[0], c[1], c[2], a]
     };
     for (n, fire) in fires.iter().enumerate() {
@@ -257,20 +257,25 @@ pub(crate) fn light(
         };
         let x = ease(on);
         let a = (on * 6.0).min(1.0) * ((1.0 - on) * 5.0).min(1.0);
+        let head = way(x);
+        // A thread in the element's colour, and a point of light at its head.
         fx.streak(
-            way((x - 0.09).max(0.0)),
-            way(x),
-            1.7,
+            way((x - 0.15).max(0.0)),
+            head,
+            0.8,
             eye,
             of(0.0),
-            pale(0.95 * a),
+            of(0.8 * a),
         );
+        fx.glint(head, 3.4, eye, pale(0.95 * a));
     }
     // In his hands as the name comes: a flash that goes at once.
     let since = t - NAMED;
     if (0.0..0.9).contains(&since) {
         let gone = 1.0 - since / 0.9;
-        fx.glint(hands, 20.0 + 46.0 * since, eye, pale(0.8 * gone * gone));
+        // (Round: a glint is a diamond, and as large as this one sees it.)
+        let to = eye - hands;
+        fx.disc(hands, to, 22.0 + 44.0 * since, pale(0.8 * gone * gone));
         let feet = place.man + Vec3::Z * (Hull::Player.mins().z + 0.5);
         fx.disc(feet, Vec3::Z, 24.0 + 90.0 * since, of(0.5 * gone * gone));
     }
@@ -303,7 +308,7 @@ pub(crate) fn draw<C: Canvas>(ui: &mut Ui<'_, C>, t: f32, name: &str) {
     // over the altar's light as over a dark wall.
     let come = ease((t - NAMED) / 0.3);
     let (wide, line) = (ui.measure(Style::Display, name), ui.line_of(Style::Display));
-    let (x, y) = (((w - wide) * 0.5).round(), (h * 0.7).round());
+    let (x, y) = (((w - wide) * 0.5).round(), (h * 0.75).round());
     let shade = Rect::new(x - 40.0 * s, y - 10.0 * s, wide + 80.0 * s, line + 16.0 * s);
     let steps = 12;
     for k in 0..steps {
