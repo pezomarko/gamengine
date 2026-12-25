@@ -1,5 +1,12 @@
 use super::*;
 
+/// The band under the text of a field when all of it is picked: the kit's gold, thin enough
+/// to read bone on, and plainly not the well's own dark.
+const PICKED_TEXT: [f32; 4] = {
+    let [r, g, b, _] = palette::GOLD;
+    [r, g, b, 0.2]
+};
+
 impl<'a, C: Canvas> Ui<'a, C> {
     /// Put a field's caret at the end of its text (a screen that wrote the text itself).
     pub fn caret_to_end(&mut self, id: &Id) {
@@ -84,7 +91,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 ty - 2.0 * s,
                 wide,
                 self.ascent() + 4.0 * s,
-                PICKED,
+                PICKED_TEXT,
             );
             self.canvas.layer(LAYER_INK);
         }
