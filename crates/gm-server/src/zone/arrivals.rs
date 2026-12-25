@@ -174,11 +174,26 @@ impl Run {
         } else {
             team
         };
-        let resume = hub.and_then(|h| h.origin).filter(|(origin, _)| {
-            !self.cfg.arrive_at_entry
-                && origin.is_finite()
-                && self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
+        let on_land = self.world.land().is_some();
+        let saved = hub
+            .and_then(|h| h.origin)
+            .filter(|(origin, _)| !self.cfg.arrive_at_entry && origin.is_finite());
+        // On land (WORLD.md 5) where it stood only when a body can stand there now: open,
+        // ground under it, nobody in the way. A map asks for open space alone, as before.
+        let resume = saved.filter(|(origin, _)| match on_land {
+            true => super::rest::stands_free(&self.zone, self.world.collision(), *origin),
+            false => {
+                self.world.collision().point_contents(Hull::Player, *origin) == Contents::Empty
+            }
         });
+        // A place of its own on the land that is no place to stand any more: the rest place
+        // nearest to it (WORLD.md 5), not where a newcomer or a stranger arrives.
+        let rest = match (resume, saved) {
+            (None, Some((origin, _))) if on_land => {
+                self.rest_spot(origin).map(|(at, yaw, _)| (at, yaw))
+            }
+            _ => None,
+        };
         // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
         // whoever stands there already. Any passed trial ends that: until the first blow
@@ -186,7 +201,7 @@ impl Run {
         // was every character made since migration 0022, for ever, and each return to
         // the town from another zone landed it at the Yard's gateway again.
         let first = hub
-            .filter(|h| resume.is_none() && h.gear.journey.passed.is_empty())
+            .filter(|h| resume.is_none() && rest.is_none() && h.gear.journey.passed.is_empty())
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
@@ -205,9 +220,28 @@ impl Run {
                 .spot_near(self.world.collision(), s.origin, Hull::Player);
             Some((at, s.yaw))
         };
-        let id = match resume.or(first).or_else(land) {
+        // (Keys for the log: where it left, the rest place nearest to that, a first spawn, a
+        // spawn of the land's.)
+        let how = match (resume, rest, first) {
+            (Some(_), ..) => "left",
+            (None, Some(_), _) => "rest",
+            (None, None, Some(_)) => "first",
+            _ => "spawn",
+        };
+        let id = match resume.or(rest).or(first).or_else(land) {
             Some((origin, yaw)) => {
                 build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
+                if on_land {
+                    let left =
+                        saved.map(|(o, y)| format!("{:.1},{:.1},{:.1},yaw={y:.1}", o.x, o.y, o.z));
+                    info!(
+                        at = format_args!("{:.1},{:.1},{:.1}", origin.x, origin.y, origin.z),
+                        yaw = format_args!("{yaw:.1}"),
+                        left = left.as_deref().unwrap_or("-"),
+                        how,
+                        "an arrival on land"
+                    );
+                }
                 self.zone.add_player_at(build.clone(), team, origin, yaw)
             }
             None => self
