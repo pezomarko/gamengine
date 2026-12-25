@@ -822,6 +822,16 @@ impl Land {
     /// neither falls nor walks.
     pub fn free_start(&self, at: Vec3) -> Vec3 {
         use gm_core::trace::{CollisionWorld, Contents, Hull};
+        // A start under the ground (a height read off a plan, a guess) is brought up to
+        // the ground first, whatever its depth: lifted by quarter units alone, one more
+        // than 64 units under stayed in the ground for good.
+        let standing = Hull::Player.mins().z.abs();
+        let at = match self.world.ground_at(at.x, at.y) {
+            Some(ground) if at.z < ground.height + standing => {
+                Vec3::new(at.x, at.y, ground.height + standing)
+            }
+            _ => at,
+        };
         (0..256)
             .map(|k| at + Vec3::Z * (k as f32 * 0.25))
             .find(|&p| self.world.point_contents(Hull::Player, p) != Contents::Solid)
@@ -2467,6 +2477,11 @@ mod tests {
             land.free_start(rest + Vec3::Z * 40.0),
             rest + Vec3::Z * 40.0
         );
+        // A start far under the ground is brought up to it, whatever the depth: 40, 500
+        // and 9,000 units under all stand where the start at the ground's height stands.
+        for under in [40.0, 500.0, 9000.0] {
+            assert_eq!(land.free_start(rest - Vec3::Z * under), freed, "{under}");
+        }
         assert!(land.airs.at(512.0, 512.0).sky.is_some());
         assert!(land.body_light()[0] > 0.8);
         // Opened too far from every tile, a land is refused with a sentence.
