@@ -226,18 +226,20 @@ stepped in `App::own_view` before the camera's angles are made):
   bolt or area), the staff raised at what it aims at, falling back at the kick's pace when
   the cast ends, released or cut. On the stage the staff's head is drawn 58 to 63 px higher
   by the release of Firebolt (200 ms), the Fireball and the Seal (400 ms) than at rest;
-- **a blow struck with the hand empty** (`bare_blow`: the blow is the ability in the hand,
-  MODES.md 3.7, and it names no prop: the Kick on key 2, a blow of the legs, which the view
-  cannot show) is not carried across the view: what is drawn dips 4 u through its wind-up,
-  and the view nods 1.5 degrees down on the strike's frame and returns as the recoil's punch
-  does (`JOLT_NOD`, most of it gone in 0.15 s). The nod is a jolt (3.6): angles in the
-  picture alone, within the jolts' bounds (1.5 degrees at most, one in a quarter of a
-  second) and turned off with them (CLIENT.md 8, `jolt`). On the stage the world is drawn
-  19 px higher on the strike's frame and is back in 0.15 s. With the Kick in the hand the
-  hand is empty (the zone's look in First Person holds the prop of the ability in the hand,
-  and the Kick has none: no view model is drawn), so what dips is the empty hand's place,
-  and the staff only for the round trip after the switch while it is still drawn; the nod
-  is what shows.
+- **a blow struck by no weapon** (`bare_blow`: the blow is the ability in the hand, MODES.md
+  3.7, and it names no prop of its own, `gun_hand_own_prop`: the Kick on key 2, a blow of
+  the legs, which the view cannot show) is not carried across the view: what is drawn dips
+  4 u through its wind-up, and the view nods 1.5 degrees down on the strike's frame and
+  returns as the recoil's punch does (`JOLT_NOD`, most of it gone in 0.15 s). The nod is a
+  jolt (3.6): angles in the picture alone, within the jolts' bounds (1.5 degrees at most,
+  one in a quarter of a second) and turned off with them (CLIENT.md 8, `jolt`). On the
+  stage the world is drawn 19 px higher on the strike's frame and is back in 0.15 s. Since
+  2026-12-25 (package AP15, LOOK.md 6.4) the hand keeps the primary's weapon while a second
+  move with none of its own is in it, so with the Kick in the hand what dips is her staff,
+  from the frame key 2 is pressed (`the_kick_in_the_first_person_dips_the_staff`: at 64 and
+  20 Hz the staff is in the hand on every tick, dips, is never carried across, and the view
+  nods once). Until then the hand was empty: no view model was drawn, and what dipped was
+  the empty hand's place.
 - a reload or an item's use, as before.
 
 **Where a recipe's anchor lies.** When the eye is the own body's, the own body's points are
@@ -298,7 +300,7 @@ there, GEAR.md 5.1).
 | A cast | the clip; the glow at the staff's head | the same, facing the target or the placed point | the view model raised; the glow at its head |
 | A release | the clip's strike and follow-through | the same | the kick |
 | A blow with a weapon | the clip, the arc | the same | the view model carried across |
-| A blow of the legs (the Kick) | the clip | the same | the dip and the 1.5 degree nod |
+| A blow of the legs (the Kick) | the clip, the staff in her hand | the same | the staff dipped and the 1.5 degree nod |
 | Quickening | the gesture, the ring | the same | the pale edge at the frame's sides |
 | Her own marks | on her body, and the HUD's chips | the same | the HUD's chips |
 | The camera | behind her shoulder | from above and behind | her eyes |

@@ -1981,6 +1981,66 @@ fn a_bare_blow_nods_the_first_person_on_its_strike() {
     verdict("own body's bare blow", counted, &wrong, "");
 }
 
+/// FEEL.md 6, LOOK.md 6.4 (2026-12-25): the Sorceress's Kick in the first person, her kit
+/// as the content builds it (Firebolt on 1, the Kick on 2), is struck with her staff still
+/// in her hand (`gun_hand_prop`, what the view model draws) and by no weapon (`bare_blow`,
+/// the Kick naming no prop of its own): the staff dips through the wind-up and is never
+/// carried across the view, and the view nods once, as the blow's first swing frame comes.
+#[test]
+fn the_kick_in_the_first_person_dips_the_staff() {
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let content = crate::content::Content::load(&assets);
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        let pack = gm_content::load_dir(&assets.join("content"), rate).expect("the pack");
+        let mut build = pack.build("musketeer").expect("the gun's preset").clone();
+        build.primary = pack.find("firebolt").expect("in the pack");
+        build.secondary = pack.find("kick").expect("in the pack");
+        let world = BoxWorld::floor();
+        let mut c = ClientState::new(OWN_ID, rate, Sheet::new(build, &pack, 1));
+        c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
+            .expect("a snapshot");
+        let dt = rate.dt();
+        let mut sway = crate::avatars::Sway::default();
+        let (mut struck, mut nods, mut dipped) = (0, 0, 0.0f32);
+        for tick in 1..(2.0 / dt) as u32 {
+            let pressed = (10..16).contains(&tick);
+            // Key 2, the Kick in the hand, and the hand's button.
+            let input = Input {
+                held: 1,
+                buttons: if pressed { buttons::PRIMARY } else { 0 },
+                ..Input::default()
+            };
+            c.local_tick(&world, input);
+            let own_anim = own_anim_of(&c);
+            let bare = bare_blow(&content, Some(&pack), &c, own_anim);
+            let hand = gun_hand_prop(&content, Some(&pack), &c);
+            assert_eq!(hand.as_deref(), Some("staff"), "{hz} Hz, tick {tick}");
+            if matches!(own_anim, anim::WINDUP | anim::SWING) {
+                struck += 1;
+                assert!(
+                    bare,
+                    "{hz} Hz, tick {tick}: the Kick is struck by no weapon"
+                );
+            }
+            let moves = crate::avatars::Moves {
+                anim: own_anim,
+                bare,
+                ..Default::default()
+            };
+            nods += usize::from(sway.step(&moves, dt, dt));
+            dipped = dipped.max(sway.dip);
+            assert_eq!(
+                sway.swing, 0.0,
+                "{hz} Hz, tick {tick}: carried across the view"
+            );
+        }
+        assert!(struck > 0, "{hz} Hz: the press kicked");
+        assert_eq!(nods, 1, "{hz} Hz");
+        assert!(dipped > 0.9, "{hz} Hz: dipped {dipped}");
+    }
+}
+
 /// The frames a hold of `span` seconds keeps still after the frame it is told in, at `fps`:
 /// those that end before it does (one that ends with it moves by a rounding), and the first
 /// frame that ends after it.
