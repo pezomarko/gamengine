@@ -8,10 +8,13 @@
 # After every payment one line: the minute, what was paid, the purse, the bandages and
 # the parts carried; at the end the hub's audit and the rates.
 #
-#   scripts/dev/purse.sh [--minutes N] [--body KEY] [--mode action|rpg|fps] [--port P] [--out DIR]
+#   scripts/dev/purse.sh [--minutes N] [--body KEY] [--mode action|rpg|fps] [--restock] [--port P] [--out DIR]
 #       --minutes  how long it plays, by the wall clock (default 180: an evening)
 #       --body     the newcomer's body (bodies.toml; default soldier); --mode its control
 #                  style (default: what the body is offered first; fps counts the shot too)
+#       --restock  before every raid the operator fills the bandages up to the starter's and
+#                  the shot up to what one carries, so that the last two columns count what a
+#                  run USES (the purse then is not what a player who buys them would have)
 #       --port     the first of four ports (hub, town, dungeon, one spare); default random
 #       --out      where the logs and `purse.tsv` are kept (default: a temporary directory)
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run wipes), psql, and BIN (default
@@ -19,15 +22,16 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-MINUTES=180; BODY=soldier; MODE=(); PORT=$((20000 + RANDOM % 19000)); OUT=""
+MINUTES=180; BODY=soldier; MODE=(); PORT=$((20000 + RANDOM % 19000)); OUT=""; RESTOCK=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --minutes) MINUTES="${2:?--minutes needs a number}"; shift ;;
     --body) BODY="${2:?--body needs a key of bodies.toml}"; shift ;;
     --mode) MODE=(--mode "${2:?--mode needs action, rpg or fps}"); shift ;;
+    --restock) RESTOCK=1 ;;
     --port) PORT="${2:?--port needs a number}"; shift ;;
     --out) OUT="${2:?--out needs a directory}"; shift ;;
-    *) sed -n '2,19p' "$0"; exit 2 ;;
+    *) sed -n '2,22p' "$0"; exit 2 ;;
   esac
   shift
 done
@@ -77,10 +81,19 @@ coin() { q "select coalesce((select h.coin from holders h join characters c on c
 carried() { q "select coalesce(sum(i.quantity), 0) from items i $mine and i.template = '$1'"; }
 paid() { q "select count(*) || ' ' || coalesce(sum(l.amount), 0) from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id where c.name = 'Newcomer'"; }
 started="$(date +%s)"
-line() { # WHAT SECS: one row of the table, after a try at the journey and after every run
-  local now=$(( $(date +%s) - started )) books; books="$(paid)"
-  printf '%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$(coin)" "$(carried kit)" \
-    "$(carried ball)" "$(carried component)" "${books#* }" | tee -a "$tmp/purse.tsv"
+line() { # WHAT SECS [BANDAGES-BEFORE BALLS-BEFORE]: one row, after a try at the journey and after every run
+  local now=$(( $(date +%s) - started )) books kits balls; books="$(paid)"; kits="$(carried kit)"; balls="$(carried ball)"
+  printf '%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$(coin)" "$kits" \
+    "$balls" "$(carried component)" "${books#* }" "${3:+$(($3 - kits))}" "${4:+$(($4 - balls))}" | tee -a "$tmp/purse.tsv"
+}
+# The operator's hand, to count what a run uses: the bandages back to the starter's, the
+# shot back to what one carries (a kill's own bandage is on top of that, and not counted).
+KITS="$(awk '/^\[start\]/ { f = 1 } f && $1 == "kits" { print $3; exit }' assets/content/journey.toml)"
+BALLS="$(awk '$1 == "id" { t = $3 } t == "\"ball\"" && $1 == "cap" { print $3; exit }' assets/content/items.toml)"
+restock() {
+  local have
+  have="$(carried kit)"; [[ "$have" -ge "$KITS" ]] || "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --grant-item Newcomer kit $((KITS - have)) >>"$tmp/grants.log" 2>&1
+  have="$(carried ball)"; [[ "$have" -ge "$BALLS" || "${MODE[*]:-}" != *fps* ]] || "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --grant-item Newcomer ball $((BALLS - have)) >>"$tmp/grants.log" 2>&1
 }
 
 "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --wipe --listen "127.0.0.1:$PORT" \
@@ -90,7 +103,7 @@ echo $! >>"$tmp/pids"
 wait_for "the hub" "$tmp/hub.der"; sleep 0.5
 zone town town $((PORT + 1))
 dungeon
-printf 'seconds\twhat\tfight_s\tpurse\tbandages\tballs\tparts\tpaid_in_all\n' | tee "$tmp/purse.tsv"
+printf 'seconds\twhat\tfight_s\tpurse\tbandages\tballs\tparts\tpaid_in_all\tbandages_used\tballs_used\n' | tee "$tmp/purse.tsv"
 
 # The journey: creation, the Yard, the dungeon to the Warden; a dungeon made new for each try.
 tries=0
@@ -108,11 +121,13 @@ done
 runs=0; won=0
 while (( $(date +%s) - started < MINUTES * 60 )); do
   runs=$((runs + 1)); dungeon
+  before=()
+  if [[ "$RESTOCK" == 1 ]]; then restock; before=("$(carried kit)" "$(carried ball)"); fi
   bot "raid$runs" --zone dungeon --secs "$DUNGEON_LIMIT" --behaviour raid --seed "$runs"
   raid="$(plain "$tmp/raid$runs.log" | /usr/bin/grep -a '^raid ' | tail -1 || true)"
   [[ "$(field "$raid" done)" == true ]] && won=$((won + 1))
   line "run-$runs-$( [[ "$(field "$raid" done)" == true ]] && echo won || echo lost )" \
-    "$(field "$raid" cleared | tr ',[]' '\n\n\n' | sed -n 's/^warden:\([0-9]*\)s$/\1/p')"
+    "$(field "$raid" cleared | tr ',[]' '\n\n\n' | sed -n 's/^warden:\([0-9]*\)s$/\1/p')" "${before[@]}"
 done
 
 took=$(( $(date +%s) - started ))
