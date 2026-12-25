@@ -509,6 +509,7 @@ pub(crate) fn mark_tags(
         let at = *rack + Vec3::Z * RACK_HIGH;
         if let Some(dist) = in_sight(at, RACK_UNITS) {
             tags.push(Tag {
+                of: None,
                 at,
                 name: crate::words::place("rack").0.to_string(),
                 side: TagSide::Sign,
