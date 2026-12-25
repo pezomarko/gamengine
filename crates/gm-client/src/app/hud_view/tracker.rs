@@ -373,12 +373,26 @@ fn goal_at_edge<C: ui::Canvas>(
 /// The way to the objective (LOOK.md 3.5): a gold mark over the place with its name and
 /// how far while it is in the frame, a plate with a chevron at the nearer edge while it is
 /// not (behind the camera: the side it is on). `way`: where (`way_of`).
-pub(super) fn hud_goal<C: HudCanvas>(ui: &mut Ui<'_, C>, goal: &GoalFacts, way: Way) {
+/// With a sight (`aimed`) the mark thins while the sight is on it: it hid whom one shot at.
+pub(super) fn hud_goal<C: HudCanvas>(ui: &mut Ui<'_, C>, goal: &GoalFacts, way: Way, aimed: bool) {
     let s = ui.scale;
     let dist = num::metres(goal.dist);
     let (plate, to_right) = match way {
         Way::Edge { plate, to_right } => (plate, to_right),
         Way::There { mark, words, said } => {
+            let under = |r| sight_on(ui.size(), s, r);
+            if aimed && (under(mark) || under(words)) {
+                ui.canvas.image(
+                    mark.x,
+                    mark.y,
+                    mark.w,
+                    mark.h,
+                    "waypoint",
+                    [1.0, 1.0, 1.0, 0.3],
+                );
+                saw(ui, Id::lit("hud.goal"), &said, words);
+                return;
+            }
             goal_mark(ui, mark, words, &said);
             return;
         }

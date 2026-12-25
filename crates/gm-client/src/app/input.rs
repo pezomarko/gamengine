@@ -744,6 +744,20 @@ impl App {
             .map_or(0, |f| f.scope)
     }
 
+    /// Whether the right button asks for the closer look of a weapon that shoots and has no
+    /// sights of its own (a bow, a crossbow, a staff in the First Person style: MODES.md 3.8);
+    /// `None` with any other in hand. (A firearm has its scope, or as the root nothing.)
+    pub(super) fn looks_closer(&self) -> Option<bool> {
+        let c = self.online.as_ref()?.client.as_ref()?;
+        let kit = &c.sheet.kit;
+        let bow = kit.mode == gm_core::vocab::Mode::Fps
+            && c.mover
+                .in_hand(kit)
+                .and_then(|i| kit.abilities.get(i as usize))
+                .is_some_and(|a| a.shoots() && a.firearm.is_none());
+        bow.then(|| self.input.holds(Style::Fps, keys::Action::Scope))
+    }
+
     /// An event of the window's (CLIENT.md 3): the keys, the mouse, the fingers, the focus.
     pub(super) fn window_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
         match event {

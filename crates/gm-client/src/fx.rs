@@ -424,6 +424,26 @@ struct Spark {
     age: f32,
 }
 
+/// Where an own bolt met the world and no body (MODES.md 15.5): the dust of it, and, of an
+/// arrow, the arrow, standing the way it flew.
+struct Struck {
+    at: Vec3,
+    way: Vec3,
+    arrow: bool,
+    age: f32,
+}
+
+/// How long the dust of it rises, how long an arrow stands, and how long its going takes; the
+/// most kept, the oldest forgotten first.
+const DUST_SECS: f32 = 0.45;
+const STUCK_SECS: f32 = 20.0;
+const STUCK_FADE: f32 = 1.5;
+const STRUCK_MAX: usize = 48;
+/// How much of an arrow stands out of what it struck, in units.
+const STUCK_LONG: f32 = 18.0;
+/// A bolt as fast as this is a bullet: the zone tells of its mark (`Effects::impact`).
+const BULLET: f32 = 10_000.0;
+
 /// A bolt the own body let go, as its prediction has it.
 #[derive(Clone, Debug)]
 pub struct Shot {
@@ -438,6 +458,36 @@ pub struct Shot {
     pub life: f32,
     pub pierce: u8,
     pub ink: Rgba,
+}
+
+/// How the First Person style draws the own bolt (MODES.md 3.3): what is tested flies from
+/// the eye along the look, and what is seen leaves the weapon and meets that line at the
+/// point under the sight.
+#[derive(Clone, Copy, Debug)]
+pub struct FromHand {
+    /// Where the weapon lets it go, from the eye.
+    pub aside: Vec3,
+    /// How long it flies to the point under the sight, in seconds: on the line from there.
+    pub meets: f32,
+    /// The weapon burns powder: its shot leaves the barrel in a flash. Nothing else does.
+    pub powder: bool,
+}
+
+/// Nearer to the eye than this a bolt let go without powder is drawn smaller, by as much as
+/// it is nearer: its head's halo is 12 units to a side, and 16 from the eye that was a third
+/// of the frame at every arrow.
+const BOLT_NEAR: f32 = 320.0;
+
+impl FromHand {
+    /// How far beside its line the bolt is drawn after `age` seconds, and how that changes a
+    /// second.
+    fn at(&self, age: f32) -> (Vec3, Vec3) {
+        let left = 1.0 - age / self.meets.max(1.0e-4);
+        if left <= 0.0 {
+            return (Vec3::ZERO, Vec3::ZERO);
+        }
+        (self.aside * left, -self.aside / self.meets.max(1.0e-4))
+    }
 }
 
 /// The own bolt, drawn by this client from the hand to its end: one bolt, at one pace. The
@@ -457,6 +507,12 @@ struct Tracer {
     bent: f32,
     /// Bodies it went through.
     through: Vec<u32>,
+    /// How it is drawn from the weapon to its line, in the First Person style.
+    hand: Option<FromHand>,
+    /// It is an arrow or a crossbow's bolt: it sticks where it meets the world.
+    arrow: bool,
+    /// It has just met the world, and no body.
+    struck: bool,
     over: bool,
     /// Its end is where it met something: a wall or a body in this picture, or what the
     /// zone's bolt met before its time was up (`heard`); and whether that was heard yet.
@@ -474,6 +530,9 @@ impl Tracer {
             bend: Vec3::ZERO,
             bent: 0.0,
             through: Vec::new(),
+            hand: None,
+            arrow: false,
+            struck: false,
             over: false,
             met: false,
             sounded: false,
@@ -535,15 +594,21 @@ impl Tracer {
             .iter()
             .filter(|(id, _)| !self.through.contains(id))
             .filter_map(|(id, cap)| {
-                sweep_sphere_capsule(was, next, self.shot.radius, cap).map(|f| (f, *id))
+                let mut radius = self.shot.radius;
+                if self.hand.is_some() {
+                    radius = gm_core::sim::aim::sight_radius(radius, self.shot.from, cap);
+                }
+                sweep_sphere_capsule(was, next, radius, cap).map(|f| (f, *id))
             })
             .filter(|(f, _)| *f <= wall)
             .collect();
         met.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut stop = wall;
+        self.struck = wall < 1.0;
         for (f, id) in met {
             if self.through.len() >= self.shot.pierce as usize {
                 stop = f;
+                self.struck = false;
                 break;
             }
             self.through.push(id);
@@ -802,6 +867,7 @@ pub struct Effects {
     tracers: Vec<Tracer>,
     numbers: Vec<Number>,
     decals: Vec<Decal>,
+    struck: Vec<Struck>,
     flashes: HashMap<u32, f32>,
     frame: u64,
     dt: f32,
@@ -846,6 +912,11 @@ impl Effects {
             d.age += dt;
         }
         self.decals.retain(|d| d.age < DECAL_SECS);
+        for s in &mut self.struck {
+            s.age += dt;
+        }
+        self.struck
+            .retain(|s| s.age < if s.arrow { STUCK_SECS } else { DUST_SECS });
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
     }
 
@@ -1067,6 +1138,21 @@ impl Effects {
         self.tracers.push(Tracer::new(shot));
     }
 
+    /// The same in the First Person style: tested from the eye, seen from the weapon.
+    pub fn launch_from_hand(&mut self, shot: Shot, hand: FromHand) {
+        self.tracers.push(Tracer {
+            hand: Some(hand),
+            ..Tracer::new(shot)
+        });
+    }
+
+    /// The bolt just let go is an arrow's kind (`Struck`).
+    pub fn it_sticks(&mut self) {
+        if let Some(t) = self.tracers.last_mut() {
+            t.arrow = true;
+        }
+    }
+
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
     /// Returns where the drawn flights that ended on the world or on a body this frame
     /// ended, each with the client tick that let its bolt go (`Shot::tick`): the own bolts'
@@ -1077,10 +1163,27 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        self.tracers
-            .iter_mut()
-            .filter_map(|t| t.fly(dt, world, bodies).map(|at| (at, t.shot.tick)))
-            .collect()
+        let mut landed = Vec::new();
+        for t in &mut self.tracers {
+            let Some(at) = t.fly(dt, world, bodies) else {
+                continue;
+            };
+            landed.push((at, t.shot.tick));
+            if !t.struck || t.shot.vel.length() >= BULLET {
+                continue;
+            }
+            if self.struck.len() >= STRUCK_MAX {
+                self.struck.remove(0);
+            }
+            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
+            self.struck.push(Struck {
+                at,
+                way: vel.normalize_or(Vec3::X),
+                arrow: t.arrow,
+                age: 0.0,
+            });
+        }
+        landed
     }
 
     /// Whether an own bolt is in the air, or was a moment ago.
@@ -1120,6 +1223,7 @@ impl Effects {
                 };
                 let mut another = Tracer::new(first.shot.clone());
                 (another.pos, another.age, another.over) = (first.pos, first.age, first.over);
+                (another.hand, another.arrow) = (first.hand, first.arrow);
                 self.tracers.push(another);
                 self.tracers.len() - 1
             }
@@ -1196,11 +1300,28 @@ impl Effects {
                 [0.02, 0.02, 0.02, 0.85 * left],
             );
         }
+        for s in &self.struck {
+            struck(mesh, s, eye);
+        }
         for t in self.tracers.iter().filter(|t| !t.over) {
             let shot = &t.shot;
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
-            let flown = (t.pos - shot.from).length();
-            bolt(mesh, t.pos, vel, shot.radius, shot.ink, eye, flown);
+            let Some(hand) = &t.hand else {
+                let flown = (t.pos - shot.from).length();
+                bolt(mesh, t.pos, vel, shot.radius, shot.ink, eye, flown);
+                continue;
+            };
+            let (aside, closing) = hand.at(t.age);
+            let at = t.pos + aside;
+            let flown = (at - shot.from - hand.aside).length();
+            let before = mesh.verts.len();
+            bolt(mesh, at, vel + closing, shot.radius, shot.ink, eye, flown);
+            let near = (at - eye).length() / BOLT_NEAR;
+            if !hand.powder && near < 1.0 {
+                for v in &mut mesh.verts[before..] {
+                    v.pos = (at + (Vec3::from(v.pos) - at) * near).into();
+                }
+            }
         }
         for s in &self.slashes {
             let sweep = s.swing.active.max(SWEEP_SECS);
@@ -1321,6 +1442,33 @@ fn bolt(mesh: &mut FxMesh, pos: Vec3, vel: Vec3, radius: f32, ink: Rgba, eye: Ve
     let r = radius.max(2.5);
     mesh.glint(pos, r * 5.0, eye, fade(ink, 0.35));
     mesh.glint(pos, r * 2.4, eye, core);
+}
+
+/// What an own bolt left where it met the world: a breath of dust, never smaller on the screen
+/// than thirty pixels across at 1080 so that a miss is seen at thirty metres; and an arrow's
+/// shaft with its feathers across its end, which is all of it that its shooter sees.
+fn struck(mesh: &mut FxMesh, s: &Struck, eye: Vec3) {
+    let far = (s.at - eye).length();
+    if s.age < DUST_SECS {
+        let t = s.age / DUST_SECS;
+        let r = (8.0 + 14.0 * t).max(far * 0.022);
+        let ink = [0.86, 0.80, 0.68, 0.85 * (1.0 - t)];
+        mesh.glint(s.at - s.way * 6.0, r, eye, ink);
+    }
+    if !s.arrow {
+        return;
+    }
+    let left = ((STUCK_SECS - s.age) / STUCK_FADE).clamp(0.0, 1.0);
+    let wood = [0.30, 0.20, 0.11, left];
+    let feather = [0.82, 0.80, 0.74, left];
+    let tail = s.at - s.way * STUCK_LONG;
+    mesh.streak(tail, s.at, 0.4_f32.max(far * 0.0008), eye, wood, wood);
+    let across = s.way.cross(Vec3::Z).normalize_or(Vec3::Y);
+    let wide = 2.2_f32.max(far * 0.0045);
+    for vane in [across + s.way.cross(across), across - s.way.cross(across)] {
+        let vane = vane * (wide * std::f32::consts::FRAC_1_SQRT_2);
+        mesh.streak(tail - vane, tail + vane, wide * 0.25, eye, feather, feather);
+    }
 }
 
 /// Whose a body is, as the ring round its feet says by its shape as well as its colour
@@ -2563,6 +2711,140 @@ mod tests {
         for pair in frames.windows(2) {
             let (was, is) = (pair[0].1[0], pair[1].1[0]);
             assert!((is.y - was.y).abs() < 4.0, "no jump aside: {was} to {is}");
+        }
+    }
+
+    /// An arrow of the First Person style (MODES.md 3.3), let go at the origin along x with
+    /// a body's hull 480 units off under the sight, drawn at 60 frames a second from the eye:
+    /// for each frame where its head is drawn, and how large it stands on the screen (the
+    /// widest it reaches from the head, over its distance).
+    fn first_person(powder: bool) -> Vec<(Vec3, f32)> {
+        let world = gm_core::collide::BoxWorld::floor();
+        let eye = Vec3::new(0.0, 0.0, 46.0);
+        let shot = Shot {
+            from: eye,
+            vel: Vec3::new(1600.0, 0.0, 0.0),
+            radius: 2.0,
+            life: 3.0,
+            pierce: 0,
+            ..slash()
+        };
+        let hand = FromHand {
+            aside: Vec3::new(16.0, -4.0, -2.0),
+            meets: 478.0 / 1600.0,
+            powder,
+        };
+        let man = Capsule::upright(Vec3::new(494.0, 0.0, 0.0), 14.0, 80.0);
+        let mut fx = Effects::default();
+        fx.launch_from_hand(shot, hand);
+        let mut frames = Vec::new();
+        for _ in 0..60 {
+            let mut mesh = FxMesh::default();
+            fx.draw(eye, &mut mesh);
+            if mesh.verts.is_empty() {
+                break;
+            }
+            // (The last triangles are the head's core: each begins at its middle.)
+            let head = Vec3::from(mesh.verts[mesh.verts.len() - 3].pos);
+            let halo = &mesh.verts[mesh.verts.len() - 24..];
+            let wide = halo
+                .iter()
+                .map(|v| (Vec3::from(v.pos) - head).length())
+                .fold(0.0, f32::max);
+            frames.push((head, wide / (head - eye).length()));
+            fx.begin(1.0 / 60.0);
+            fx.fly(&world, &[(9, man)]);
+        }
+        frames
+    }
+
+    /// It is seen to leave the weapon and go straight, at one pace, to the point under the
+    /// sight, though it is tested from the eye.
+    #[test]
+    fn a_first_person_shot_is_drawn_from_the_weapon_to_the_point_under_the_sight() {
+        let frames = first_person(false);
+        let (hand, end) = (Vec3::new(16.0, -4.0, 44.0), Vec3::new(478.0, 0.0, 46.0));
+        assert!((frames[0].0 - hand).length() < 0.01, "{}", frames[0].0);
+        let last = frames.last().unwrap().0;
+        assert!((last - end).length() < 0.5, "it ends at {last}");
+        let way = (end - hand).normalize();
+        for pair in frames.windows(2) {
+            let (was, is) = (pair[0].0, pair[1].0);
+            let off = (is - hand).reject_from_normalized(way).length();
+            assert!(off < 0.05, "{is} is {off} beside the way");
+            let step = (is - was).dot(way);
+            assert!(
+                step <= 26.0 && (step > 25.0 || is == last),
+                "a step of {step}"
+            );
+        }
+    }
+
+    /// An arrow does not go off like a gun (the playtest's A-28): at 1920 by 1080 its head's
+    /// halo is never wider than 30 pixels to a side, from the bow to the far end of its way,
+    /// where the shot of a weapon with powder fills half the frame's height at the barrel.
+    #[test]
+    fn only_powder_flashes_at_the_weapon() {
+        // The frame's half height at 1080 pixels and 75 degrees, in pixels a unit at a unit.
+        let far = 540.0 / 37.5_f32.to_radians().tan();
+        let arrow = first_person(false);
+        for (n, (at, wide)) in arrow.iter().enumerate() {
+            assert!(
+                wide * far < 30.0,
+                "frame {n} at {at}: {} pixels",
+                wide * far
+            );
+            assert!(wide * far > 10.0, "frame {n} at {at}: seen, {}", wide * far);
+        }
+        let ball = first_person(true);
+        assert!(ball[0].1 * far > 400.0, "{} pixels", ball[0].1 * far);
+        // Far off the two are one picture.
+        assert_eq!(ball[14], arrow[14]);
+    }
+
+    /// A bolt that hits nobody is seen to land (the playtest's B-47): an arrow stands where it
+    /// struck the wall and is gone after a while; a spell's bolt leaves its dust alone, a
+    /// bullet nothing (the zone tells of its mark), and one that met a body nothing either.
+    #[test]
+    fn a_miss_is_seen_where_it_lands() {
+        let mut world = gm_core::collide::BoxWorld::floor();
+        world.push(Vec3::new(300.0, -99.0, 0.0), Vec3::new(320.0, 99.0, 99.0));
+        let man = Capsule::upright(Vec3::new(200.0, 0.0, 0.0), 14.0, 56.0);
+        // How many triangles are drawn half a second after it landed, and how long any are.
+        let seen = |arrow: bool, speed: f32, bodies: &[(u32, Capsule)]| {
+            let mut fx = Effects::default();
+            fx.launch(Shot {
+                vel: Vec3::X * speed,
+                pierce: 0,
+                life: 3.0,
+                ..slash()
+            });
+            if arrow {
+                fx.it_sticks();
+            }
+            let (mut lasts, mut later) = (0, 0);
+            for n in 1..=1400 {
+                fx.begin(1.0 / 60.0);
+                fx.fly(&world, bodies);
+                let mut mesh = FxMesh::default();
+                fx.draw(Vec3::new(0.0, 0.0, 46.0), &mut mesh);
+                if !mesh.verts.is_empty() {
+                    lasts = n;
+                }
+                if n == 50 {
+                    later = mesh.verts.len() / 3;
+                }
+            }
+            (later, lasts as f32 / 60.0)
+        };
+        let (shaft, secs) = seen(true, 1200.0, &[]);
+        assert_eq!(shaft, 6, "the shaft and its two feathers");
+        assert!((secs - 0.25 - STUCK_SECS).abs() < 0.1, "{secs}");
+        let (_, secs) = seen(false, 1200.0, &[]);
+        assert!((secs - 0.25 - DUST_SECS).abs() < 0.1, "{secs}");
+        for (speed, bodies) in [(20_000.0, vec![]), (1200.0, vec![(9, man)])] {
+            let (_, secs) = seen(true, speed, &bodies);
+            assert!(secs < 0.3, "{speed}: nothing stays, {secs}");
         }
     }
 
