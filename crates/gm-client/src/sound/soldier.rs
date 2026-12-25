@@ -444,9 +444,11 @@ fn the_soldier_s_scene_sounds_as_pinned() {
     // The heaves stopped at their strikes, the whistle at its release.
     assert_eq!(patches("stop"), ["dash", "dash", "launch", "dash"]);
     assert_eq!((wav.len(), voices, stops), (1_029_044, 66, 4));
+    // (Pinned again for review T5's ceiling: a dump at the master's `FULL`, 0.9; it was
+    // 0x5745_3fb2_738a_08ad.)
     assert_eq!(
         hash(&wav),
-        0x5745_3fb2_738a_08ad,
+        0x6adc_ebb0_6ffa_af2c,
         "the Soldier's scene sounds otherwise"
     );
 }

@@ -9,6 +9,8 @@ pub mod device;
 mod fight;
 #[cfg(test)]
 mod kit;
+#[cfg(test)]
+mod loudness;
 pub mod mixer;
 #[cfg(test)]
 mod ra3;
@@ -186,6 +188,12 @@ pub(crate) fn read_tracks(
     saw
 }
 
+/// The master at full volume, before the soft clip (review T5's ceiling, SOUND.md 7): with a
+/// death and the own hurt at `cues::LOUDEST_GAIN`'s 0.7, the tester's fights of sixteen at
+/// full gain hold -10 LUFS momentary and -1 dBTP with 1.4 LU and 0.2 dB to spare. A dump
+/// renders at it (what the gate measures).
+pub const FULL: f32 = 0.9;
+
 /// What the client plays through.
 #[cfg(not(target_arch = "wasm32"))]
 enum Out {
@@ -318,12 +326,12 @@ impl Sound {
 
     fn master(&self) -> f32 {
         if self.dumping {
-            1.0
+            FULL
         } else if self.muted {
             0.0
         } else {
             let v = self.volume.min(100) as f32 / 100.0;
-            v * v
+            FULL * v * v
         }
     }
 
@@ -940,13 +948,192 @@ mod tests {
             let p = &patches[cue as usize];
             for (i, held) in p.iter().enumerate().take(p.len() - 1) {
                 let v = mixer::unheld(*held);
-                assert_eq!(pcm[2 * (sample + i)], q(v * left), "{l:?} sample {i}");
-                assert_eq!(pcm[2 * (sample + i) + 1], q(v * right), "{l:?} sample {i}");
+                // (At the master a dump renders at: `FULL`.)
+                assert_eq!(
+                    pcm[2 * (sample + i)],
+                    q(v * left * FULL),
+                    "{l:?} sample {i}"
+                );
+                assert_eq!(
+                    pcm[2 * (sample + i) + 1],
+                    q(v * right * FULL),
+                    "{l:?} sample {i}"
+                );
             }
             let wav_s: f64 = l[3].parse().unwrap();
             assert!((wav_s - sample as f64 / synth::RATE as f64).abs() < 1e-6);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 7's ceiling, by hand on a run's dump (`GM_CEILING_WAV=FILE.wav cargo test -p
+    /// gm-client -- --ignored the_dump_holds_the_ceiling`; the sound's gate runs it on its
+    /// fight): no momentary loudness over -10 LUFS and no true peak over -1 dBTP at full
+    /// gain (review T5, the architect's answer 2). Says what it read on the terminal itself.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_dump_holds_the_ceiling() {
+        let wav = std::env::var("GM_CEILING_WAV").expect("GM_CEILING_WAV=FILE.wav names a dump");
+        let bytes = std::fs::read(wav).unwrap();
+        let samples: Vec<f32> = bytes[44..]
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32767.0)
+            .collect();
+        let momentary = loudness::loudest_momentary(&samples, synth::RATE).unwrap_or(f64::NAN);
+        let peak = loudness::true_peak(&samples);
+        let said = format!(
+            "ceiling: {:.1} s: loudest momentary {momentary:.2} LUFS, true peak {peak:.2} dBTP\n",
+            samples.len() as f64 / 2.0 / synth::RATE as f64
+        );
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        assert!(
+            momentary <= -10.0,
+            "momentary loudness {momentary:.2} LUFS over -10"
+        );
+        assert!(peak <= -1.0, "true peak {peak:.2} dBTP over -1");
+    }
+
+    /// By hand (review T5's ceiling, the architect's answer 2): a run's trace rendered again
+    /// with a policy, and how loud it is (`loudness`): `GM_CEILING=FILE.tsv` and, each
+    /// optional, `GM_CEILING_MASTER=0.8` (the master before the soft clip; `FULL`, a dump's,
+    /// when not said: a trace from before 2026-12-25 was rendered at 1),
+    /// `GM_CEILING_GAIN=rule:patch=0.7,...` (a voice's gains times that), `GM_CEILING_MOST=
+    /// patch=N/MS,...` (at most N starts of that patch in MS milliseconds, the later dropped),
+    /// `GM_CEILING_REPEATS=1` (a body's same cue at the same place again with nothing of
+    /// that body between dropped: the tester's F1, which the client no longer makes),
+    /// `GM_CEILING_OUT=FILE.wav` (the rendering kept). Prints the loudest momentary loudness,
+    /// the true peak, the samples at or past the soft clip's knee and what was dropped.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_fight_s_ceiling_by_hand() {
+        let tsv = std::env::var("GM_CEILING").expect("GM_CEILING=FILE.tsv names a run's trace");
+        let master: f32 = std::env::var("GM_CEILING_MASTER")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(FULL);
+        let list = |key: &str| -> Vec<(String, String)> {
+            std::env::var(key)
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|p| p.split_once('='))
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect()
+        };
+        let gains: Vec<(String, f32)> = list("GM_CEILING_GAIN")
+            .into_iter()
+            .map(|(k, v)| (k, v.parse().unwrap()))
+            .collect();
+        let most: Vec<(String, usize, usize)> = list("GM_CEILING_MOST")
+            .into_iter()
+            .map(|(k, v)| {
+                let (n, ms) = v.split_once('/').unwrap();
+                (k, n.parse().unwrap(), ms.parse().unwrap())
+            })
+            .collect();
+        let repeats = std::env::var("GM_CEILING_REPEATS").is_ok();
+        let text = std::fs::read_to_string(&tsv).unwrap();
+        let rows: Vec<Vec<&str>> = text
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').collect())
+            .collect();
+        let frames = rows
+            .iter()
+            .filter_map(|f| f[2].parse::<usize>().ok())
+            .max()
+            .unwrap_or(0)
+            + synth::RATE as usize;
+        let held = mixer::hold_all(&synth::render_all());
+        let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
+        let q = Queue::default();
+        q.send(Command::Master(master));
+        let mut out = vec![0.0_f32; 2 * frames];
+        let mut at = 0;
+        let mut started: Vec<(String, usize)> = Vec::new();
+        let mut last_of: std::collections::HashMap<String, String> = Default::default();
+        let (mut voices, mut dropped_most, mut dropped_repeats) = (0, 0, 0);
+        for f in &rows {
+            let Ok(sample) = f[2].parse::<usize>() else {
+                continue;
+            };
+            if sample > at {
+                m.render(&q, &mut out[2 * at..2 * sample]);
+                at = sample;
+            }
+            let id = f.get(14).and_then(|v| v.parse().ok()).unwrap_or(0);
+            match f[4] {
+                "quiet" => {
+                    q.send(Command::Quiet);
+                    continue;
+                }
+                "stop" => {
+                    q.send(Command::Stop { id });
+                    continue;
+                }
+                _ => {}
+            }
+            // (The tester's repeats: one body's same cue at the same place again, nothing of
+            // that body's between; the own body's carry no place and are never one.)
+            let body = f.get(10).copied().unwrap_or("0");
+            let place = (f.get(9).copied() == Some("body") || f.get(9).copied() == Some("area"))
+                && f.get(11).copied() != Some("-");
+            let key = format!(
+                "{}|{}|{}|{}|{}|{:?}",
+                f[4],
+                f[5],
+                f[6],
+                f[7],
+                f[8],
+                &f[11..14]
+            );
+            if repeats && place {
+                if last_of.get(body) == Some(&key) {
+                    dropped_repeats += 1;
+                    continue;
+                }
+                last_of.insert(body.to_string(), key);
+            }
+            if let Some(&(_, n, ms)) = most.iter().find(|(p, _, _)| p == f[5]) {
+                let since = sample.saturating_sub(ms * synth::RATE as usize / 1000);
+                let near = started
+                    .iter()
+                    .filter(|(p, s)| p == f[5] && *s >= since)
+                    .count();
+                if near >= n {
+                    dropped_most += 1;
+                    continue;
+                }
+            }
+            started.push((f[5].to_string(), sample));
+            let rule_patch = format!("{}:{}", f[4], f[5]);
+            let g = gains
+                .iter()
+                .filter(|(k, _)| *k == rule_patch || *k == f[5])
+                .map(|(_, g)| *g)
+                .product::<f32>();
+            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
+            q.send(Command::Cue {
+                cue,
+                pitch: f[6].parse().unwrap(),
+                left: f[7].parse::<f32>().unwrap() * g,
+                right: f[8].parse::<f32>().unwrap() * g,
+                id,
+            });
+            voices += 1;
+        }
+        m.render(&q, &mut out[2 * at..]);
+        let knee = out.iter().filter(|s| s.abs() >= 0.7).count();
+        let said = format!(
+            "ceiling: {voices} voices ({dropped_repeats} repeats and {dropped_most} past `most` \
+             dropped), master {master}: loudest momentary {:.2} LUFS, true peak {:.2} dBTP, \
+             {knee} samples at or past the knee\n",
+            loudness::loudest_momentary(&out, synth::RATE).unwrap_or(f64::NAN),
+            loudness::true_peak(&out),
+        );
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        if let Ok(path) = std::env::var("GM_CEILING_OUT") {
+            std::fs::write(path, mixer::wav_bytes(synth::RATE, &out)).unwrap();
+        }
     }
 
     /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
@@ -971,7 +1158,7 @@ mod tests {
         let held = mixer::hold_all(&synth::render_all());
         let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
-        q.send(Command::Master(1.0));
+        q.send(Command::Master(FULL));
         let mut out = vec![0.0_f32; 2 * frames];
         let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
         for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {

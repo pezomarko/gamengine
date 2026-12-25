@@ -612,7 +612,20 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    patch (review RA1's M3), strikes ≥ 1 (`b_strike`), staggers + hits + caught + hurts ≥ 1,
    bolts and areas let go ≥ 1 (`let_go`: a bolt or an area made or let go, by the rules that
    make them; a dash's `release` is not one, review RA3), nothing dropped, the loudest
-   window no more than 35 dB under.
+   window no more than 35 dB under, and **the ceiling**: at full gain no momentary loudness
+   over **-10 LUFS** and no true peak over **-1 dBTP** (ITU-R BS.1770-4, its K-weighting
+   in libebur128's form at 22,050 Hz, 400 ms windows every 100 ms, four times oversampled
+   for the peak: `sound::loudness`, the dump read by `the_dump_holds_the_ceiling`; since
+   2026-12-25, review T5 and the architect's answer 2: the tester's fight of sixteen read
+   -4.5 LUFS and +0.4 dBTP before the cures, and -9.5 and -0.9 on the cured first kit, the
+   soft clip driven 3.6 times over, its loudest voices a death, the own hurt and `burst`).
+   It is kept by levels, measured on the tester's two fights rendered again from their
+   traces (`the_fight_s_ceiling_by_hand`): a death and the own hurt at 0.7, the master at
+   full volume 0.9 before the soft clip (`FULL`; the volume's square times it below); so
+   both read -11.7 and -12.6 LUFS, -1.3 and -1.2 dBTP (and -12.9, -11.4 LUFS on the first
+   kit's first tip). Rejected: the master alone at 0.85 (-10.6 LUFS and -1.1 dBTP at the
+   worst, everything 1.4 dB quieter); a death alone at 0.7 (-0.93 dBTP); a cap on deaths
+   at once (with a death heard once, F1, they no longer stack).
 4. **Both browser builds** in headless Chromium: the same fight with a click on the canvas
    three seconds in (which both takes the pointer and allows the sound), the page's
    `GM-DONE` line carrying `sound: …`: `context=running`, `started ≥ 1`, strikes ≥ 1, no

@@ -630,10 +630,12 @@ fn the_scripted_fight_sounds_as_it_did() {
     // (Pinned again 2026-12-25, review T5 and the architect's answer 5 to it: an area is
     // heard as it comes, on the frame its ring is drawn, the render delay sooner; the fight's
     // two areas start 8 frames sooner, every voice by the same rule, patch and gains, the
-    // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f.)
+    // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f. Again for
+    // T5's ceiling, the architect's answer 2: a death and the own hurt at 0.7, a dump at the
+    // master's `FULL`, 0.9; it was 0xf33e_d96f_e611_84f4.)
     assert_eq!(
         hash(&wav),
-        0xf33e_d96f_e611_84f4,
+        0x6467_2730_6d90_94ff,
         "the fight sounds otherwise"
     );
 }

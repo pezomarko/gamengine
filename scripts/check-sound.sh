@@ -147,6 +147,12 @@ else
     --ignored the_trace_renders_its_dump_again 2>&1 | /usr/bin/grep -a '^trace check:' | tail -1 || true)"
   if [[ "$traced" =~ \ 0\ differ$ ]]; then echo "OK: $traced"
   else echo "FAIL: the fight's trace does not render its dump again: '${traced:-no check ran}'"; status=1; fi
+  # The ceiling (SOUND.md 7; review T5, the architect's answer 2): at full gain no momentary
+  # loudness over -10 LUFS and no true peak over -1 dBTP (BS.1770-4, the dump measured).
+  ceiling="$(GM_CEILING_WAV="$tmp/fight.wav" cargo test -q -p gm-client --locked -- \
+    --ignored the_dump_holds_the_ceiling 2>&1 | /usr/bin/grep -a '^ceiling:\|^test result' || true)"
+  if [[ "$ceiling" == *"test result: ok. 1 passed"* ]]; then echo "OK: the fight's $(echo "$ceiling" | head -1)"
+  else echo "FAIL: the fight's loudness is over the ceiling: '${ceiling:-no check ran}'"; status=1; fi
 fi
 
 # 2c. What the phase added to the native binary: Phase 13's acceptance measurement (128,560

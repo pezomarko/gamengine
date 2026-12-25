@@ -362,10 +362,11 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     // Fireball's cut is asked at the frame's end, after the stagger of the same frame, whose
     // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68. Again for
     // review T5, the architect's answer 5: her two areas are heard as they come, the render
-    // delay sooner, the bodies they caught a frame sooner; it was 0x0753_4e8c_c955_7ea6.)
+    // delay sooner, the bodies they caught a frame sooner; it was 0x0753_4e8c_c955_7ea6. Again
+    // for T5's ceiling: a dump at the master's `FULL`, 0.9; it was 0x7421_37ef_95fa_f2f0.)
     assert_eq!(
         hash(&wav),
-        0x7421_37ef_95fa_f2f0,
+        0x7328_1a06_8b98_ea56,
         "the kit's scene sounds otherwise"
     );
 }
