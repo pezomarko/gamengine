@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use crate::font::{self, GLYPH_H};
 pub use crate::hud::FaceId;
+use crate::keys;
 
 mod id;
 pub use id::Id;
@@ -142,6 +143,15 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    /// What an editor's hands do in a field with Ctrl held: all of it picked (`Ctrl+A`); a
+    /// word taken off before the caret or after it; the caret a word on.
+    PickAll,
+    WordBack,
+    WordOn,
+    WordLeft,
+    WordRight,
+    /// `F1`, where a player looks for help: the menu's page that lists the keys.
+    Controls,
     /// The game's own two keys that open a screen (ITEMS.md 6): `I`, the inventory, and
     /// `E`, the stall the body stands at. They are keys only in the game: while a screen
     /// has the keyboard the same keys are letters.
@@ -184,6 +194,12 @@ impl Key {
             "End" => Key::End,
             "PageUp" => Key::PageUp,
             "PageDown" => Key::PageDown,
+            "Ctrl+A" => Key::PickAll,
+            "Ctrl+Backspace" => Key::WordBack,
+            "Ctrl+Delete" => Key::WordOn,
+            "Ctrl+Left" => Key::WordLeft,
+            "Ctrl+Right" => Key::WordRight,
+            "F1" => Key::Controls,
             "I" => Key::Inventory,
             "E" => Key::Use,
             "P" => Key::People,
@@ -196,6 +212,28 @@ impl Key {
             "F" => Key::Kit,
             _ => return None,
         })
+    }
+
+    /// The name this key has on a key cap (`keys::cap_of`): what a thing with that cap on it
+    /// is pressed by.
+    pub fn cap(self) -> &'static str {
+        match self {
+            Key::Enter => keys::ENTER,
+            Key::Escape => keys::ESCAPE,
+            Key::Controls => "F1",
+            Key::Inventory => "I",
+            Key::Use => "E",
+            Key::People => "P",
+            Key::Character => "K",
+            Key::Equipment => "O",
+            Key::Sheet => "C",
+            Key::Journey => "J",
+            #[cfg(not(target_arch = "wasm32"))]
+            Key::Gm => "G",
+            Key::Kit => "F",
+            // (No thing of a screen has these drawn on it: they move about in it.)
+            _ => "",
+        }
     }
 }
 
@@ -216,6 +254,10 @@ pub struct UiInput {
     pub keys: Vec<Key>,
     /// Characters typed, in order.
     pub text: String,
+    /// The same presses by the names the keys have on their caps ("J", "4", "F1"), as long
+    /// as no text field had the keyboard: what has that cap drawn on it is pressed
+    /// (`Ui::cap_pressed`). Enter and Escape are `keys`.
+    pub caps: Vec<String>,
     /// Seconds since the client started: the caret blinks by it.
     pub time: f32,
 }
@@ -233,6 +275,11 @@ pub struct UiState {
     pub duplicate_ids: Vec<String>,
     /// Caret positions of text fields, in characters.
     carets: HashMap<String, usize>,
+    /// The field all of whose text is picked (Ctrl+A, a double click): the next letter or
+    /// Backspace takes its place.
+    all_of: Option<String>,
+    /// The key caps the last frame drew, and who hears each.
+    pub caps: Vec<CapSeen>,
     /// First visible row of lists.
     scrolls: HashMap<String, usize>,
     /// The widget the button went down on: a click is a press and a release on the same.
@@ -411,8 +458,11 @@ pub struct Ui<'a, C: Canvas> {
     pub canvas: &'a mut C,
     state: &'a mut UiState,
     input: &'a UiInput,
-    /// Which of `input.keys` a widget has used.
+    /// Which of `input.keys` a widget has used, and of `input.caps`.
     used: Vec<bool>,
+    caps_used: Vec<bool>,
+    /// The key caps drawn this frame.
+    caps: Vec<CapSeen>,
     text_used: bool,
     pub scale: f32,
     /// The face the screen's words are in (the text face when the bundle's atlas has it,
@@ -484,6 +534,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             state.typing = None;
             state.pressed_on = None;
             state.carets.clear();
+            state.all_of = None;
             state.scrolls.clear();
             state.selections.clear();
             state.last_row = None;
@@ -517,6 +568,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         Ui {
             canvas,
             used: vec![false; input.keys.len()],
+            caps_used: vec![false; input.caps.len()],
+            caps: Vec::new(),
             state,
             input,
             text_used: false,
@@ -646,6 +699,33 @@ impl<'a, C: Canvas> Ui<'a, C> {
             }
             None => false,
         }
+    }
+
+    /// The key drawn as `cap` was pressed, and nobody has taken the press yet. Enter is a
+    /// focused button's own first: Tab went to it, and its line says that Enter is its.
+    fn cap_pressed(&mut self, id: &Id, cap: &str) -> bool {
+        if cap == keys::ENTER {
+            let own = self.state.focus.as_deref() == Some(id.as_str());
+            let free = self.state.focus.is_none() || self.state.typing.is_some();
+            return (own || free) && self.key(Key::Enter);
+        }
+        if cap == keys::ESCAPE {
+            return self.key(Key::Escape);
+        }
+        let caps = &self.input.caps;
+        match (0..caps.len()).find(|&i| !self.caps_used[i] && caps[i] == cap) {
+            Some(i) => {
+                self.caps_used[i] = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Whether a screen can hear the key of this cap now: a letter goes to the text field
+    /// that has the keyboard, and then no thing has it drawn on it.
+    fn hears(&self, cap: &str) -> bool {
+        self.state.typing.is_none() || cap.chars().count() > 1
     }
 
     fn outline(&mut self, r: Rect, color: [f32; 4]) {
@@ -973,6 +1053,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .collect();
         twice.dedup();
         self.state.duplicate_ids = twice;
+        self.state.caps = std::mem::take(&mut self.caps);
         self.state.order = std::mem::take(&mut self.order);
         self.state.seen = std::mem::take(&mut self.seen);
         self.state.clipped = std::mem::take(&mut self.clipped);

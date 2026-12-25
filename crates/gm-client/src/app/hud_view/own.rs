@@ -219,6 +219,30 @@ pub(super) fn hud_squad<C: HudCanvas>(ui: &mut Ui<'_, C>, mates: &[MateFacts], l
     }
 }
 
+/// A row of the squad's plate a point of the frame is on, by what the last frame drew.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MateRow {
+    /// A companion, by its place in the squad.
+    Companion(usize),
+    /// Somebody else of the party.
+    Person,
+}
+
+pub(crate) fn mate_row_at(seen: &[ui::Seen], at: (f32, f32)) -> Option<MateRow> {
+    let on = seen.iter().filter(|s| s.rect.contains(at));
+    on.filter_map(|s| s.id.as_ref()).find_map(|id| {
+        let id = id.as_str();
+        match id.strip_prefix("hud.squad.") {
+            Some(n) => n
+                .parse::<usize>()
+                .ok()?
+                .checked_sub(1)
+                .map(MateRow::Companion),
+            None => id.starts_with("hud.party.").then_some(MateRow::Person),
+        }
+    })
+}
+
 fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, faces: bool) {
     let s = ui.scale;
     let mut x = row.x;

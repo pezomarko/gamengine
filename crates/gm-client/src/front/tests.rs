@@ -492,6 +492,28 @@ fn what_the_form_can_tell_is_said_before_the_hub_is_asked() {
     assert!(run.says("no #login.password_again"));
 }
 
+/// A-35: a tab opens its form with the keyboard in it: what is typed next is the name, or the
+/// password where the name stands there already.
+#[test]
+fn a_tab_of_the_login_puts_the_keyboard_into_its_form() {
+    let mut run = Run::new(None, vec![]);
+    run.frame(&UiInput::default());
+    let write = |run: &mut Run, text: &str| {
+        run.frame(&UiInput {
+            text: text.into(),
+            ..UiInput::default()
+        });
+    };
+    run.click("#login.tab.new_account");
+    assert_eq!(run.state.focus(), Some("login.account"));
+    write(&mut run, "night");
+    assert_eq!(run.front.email, "night");
+    run.click("#login.tab.log_in");
+    assert_eq!(run.state.focus(), Some("login.password"));
+    write(&mut run, "a long password");
+    assert_eq!(run.front.password, "a long password");
+}
+
 #[test]
 fn every_refusal_of_the_login_is_said_in_words() {
     let cases: Vec<(Answer, &str)> = vec![

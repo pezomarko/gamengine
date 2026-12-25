@@ -143,6 +143,9 @@ struct NameCheck {
     asking: Option<(String, Pending<Answer>)>,
     /// A name the hub would not be asked about again (it was busy, or did not answer).
     unasked: String,
+    /// The name Enter was pressed on while the hub was still asked about it: Begin, once it
+    /// has answered.
+    entered: Option<String>,
 }
 
 pub struct Front {

@@ -124,7 +124,7 @@ fn inventory_button<C: Canvas>(ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<
     let cap = crate::keys::cap(Action::OpenBag, v.hands.style, v.hands.platform);
     let cap_w = match cap.is_empty() {
         true => 0.0,
-        false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
+        false => ui.cap_width(cap) + 6.0 * s,
     };
     let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
     ui.button_key(&id!("sheet.inventory"), r, words, cap, None)

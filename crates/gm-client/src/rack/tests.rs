@@ -148,6 +148,15 @@ impl<'y> Stand<'y> {
         .0
     }
 
+    /// The key with this cap on it.
+    fn cap(&mut self, cap: &str) -> RackAction {
+        self.frame(UiInput {
+            caps: vec![cap.to_string()],
+            ..UiInput::default()
+        })
+        .0
+    }
+
     /// A press and its release on the thing `id`.
     fn click(&mut self, id: &str) -> RackAction {
         let at = self.state.find_id(id).unwrap_or_else(|| panic!("no {id}"));
@@ -271,7 +280,11 @@ fn a_thing_of_another_style_says_why_and_the_way() {
     assert!(stand.state.find_id("rack.take").expect("the button").off);
     assert_eq!(stand.key(Key::Enter), RackAction::None);
     assert_eq!(stand.click("rack.style"), RackAction::Build);
-    assert_eq!(stand.key(Key::Sheet), RackAction::Build);
+    assert_eq!(stand.cap("C"), RackAction::Build);
+    // With a thing these hands hold no way is drawn, and the key is nothing's.
+    stand.click("rack.thing.musket");
+    stand.frame(UiInput::default());
+    assert_eq!(stand.cap("C"), RackAction::None);
 
     // And a gun out of First Person.
     let yard = Yard::of("brute", Mode::Action);

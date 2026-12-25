@@ -245,14 +245,11 @@ impl Rack {
         let window = ui.window_of(&id!("rack"), at, None, title, &[], &mut 0);
         let picked = self.picked;
         let action = self.body(ui, window.inner, v, &sizes);
-        // The key drawn on the way to another control style does it with any thing picked.
-        let build = ui.key(Key::Sheet);
         if self.picked != picked {
             self.refusal.clear();
         }
         match action {
             _ if window.closed => RackAction::Close,
-            _ if build => RackAction::Build,
             RackAction::Take(thing) => {
                 self.asked = Some(v.now);
                 self.refusal.clear();

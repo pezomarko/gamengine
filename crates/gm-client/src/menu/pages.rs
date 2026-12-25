@@ -107,7 +107,12 @@ fn entries(offers: Offers) -> Vec<Entry> {
             None,
             Does::Settings,
         )),
-        Some((id!("menu.keys"), W::UiMenuKeys, None, Does::Keys)),
+        Some((
+            id!("menu.keys"),
+            W::UiMenuKeys,
+            Some(A::Controls),
+            Does::Keys,
+        )),
     ];
     if let Some(on) = offers.page_fullscreen {
         let words = if on {

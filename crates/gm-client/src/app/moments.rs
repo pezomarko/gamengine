@@ -50,7 +50,7 @@ pub(super) struct Moments {
     /// A pass fought alone whose cell is told of next: its banner says both.
     waits: Option<(result::Facts, f32)>,
     /// What the last fight gave (its encounter, in words, when).
-    dropped: Option<(String, String, f32)>,
+    dropped: Option<(String, pay::Dropped, f32)>,
     /// Results whose cards wait for calm.
     later: Later,
     /// When the own body last struck or was struck.
@@ -175,9 +175,9 @@ impl App {
     }
 
     /// `FromZone::Loot`: what a fight gave, in words, for the card of its stage.
-    pub(super) fn fight_gave(&mut self, encounter: &str, list: &str) {
+    pub(super) fn fight_gave(&mut self, encounter: &str, dropped: pay::Dropped) {
         let now = self.seconds();
-        self.screens.moments.dropped = Some((encounter.to_string(), list.to_string(), now));
+        self.screens.moments.dropped = Some((encounter.to_string(), dropped, now));
         if let Some(o) = self.online.as_mut() {
             o.hud.smith.again();
         }
@@ -206,7 +206,7 @@ impl App {
         if !r.passed && known {
             return;
         }
-        let alone = r.passed && r.helpers.is_empty() && stage.opens & CELLS != 0;
+        let alone = r.passed && r.side.len() <= 1 && stage.opens & CELLS != 0;
         let Some(facts) = self.result_facts(&r) else {
             return;
         };
@@ -255,7 +255,7 @@ impl App {
             passed: self.passed(),
             here: &o.zone_name,
             now,
-            dropped: dropped.map(|(_, list, _)| list.as_str()),
+            dropped: dropped.map(|(_, dropped, _)| dropped),
             kit: looks.icon_of(pay::KIT),
             held: o
                 .bar
