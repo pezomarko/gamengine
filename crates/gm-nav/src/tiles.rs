@@ -997,11 +997,25 @@ impl<'a> TiledNav<'a> {
     /// The way between two points (snapped to their nearest nodes), ending at `to` itself. A
     /// body off the grid starts from the floor it comes down to ([`TiledNav::floor_under`]).
     pub fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
-        let a = self.nearest(from).or_else(|| self.floor_under(from))?;
-        let b = self.nearest(to)?;
-        let mut path = self.search(a, b).way()?;
-        path.push(to);
-        Some(path)
+        self.path_between_capped(from, to, MAX_EXPANSIONS).way()
+    }
+
+    /// [`TiledNav::path_between`] with a search of at most `max_expansions` nodes: the way, no
+    /// way (an end has no floor near it, or the search ran out of places), or gave up.
+    pub fn path_between_capped(&self, from: Vec3, to: Vec3, max_expansions: usize) -> Search {
+        let (Some(a), Some(b)) = (
+            self.nearest(from).or_else(|| self.floor_under(from)),
+            self.nearest(to),
+        ) else {
+            return Search::NoWay;
+        };
+        match self.search_capped(a, b, max_expansions) {
+            Search::Way(mut path) => {
+                path.push(to);
+                Search::Way(path)
+            }
+            other => other,
+        }
     }
 
     /// Whether `to` can be walked to from `from` at all: a search, up to its cap.

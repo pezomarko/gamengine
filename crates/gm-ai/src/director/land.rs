@@ -16,12 +16,14 @@
 //!   renewal holds it (counted: [`LandStats::unheld`]). A tile of the pair takes a fifth of a
 //!   second to flood: one built inside a tick would stall the zone for everybody.
 
+use std::cell::Cell;
 use std::time::Instant;
 
 use glam::Vec3;
 use gm_core::tick::Tick;
 use gm_core::trace::CollisionWorld;
 use gm_nav::tiles::{EDGE_COST, Hold, Land, TiledNav, Tiles, TilesError};
+use gm_nav::{Nav, Search};
 
 /// The ground's height under a point of the land (`gm_land::LandWorld::ground_at`): every
 /// cell of a tile is sought there for a floor.
@@ -33,6 +35,12 @@ pub const BODY_HOLD: f32 = 512.0;
 /// The most tiles one renewal builds (about a fifth of a second each on the pair, WORLD.md
 /// 7): a crowd that arrives at once is held over a few seconds, not in one long tick.
 pub const BUILDS_A_RENEWAL: usize = 1;
+/// The most nodes one search of a mind's on land expands. A map's grid is a few thousand
+/// nodes and its table says at once when there is no way; the tiles held round a zone's
+/// posts are hundreds of thousands, and a search for a body it cannot reach would expand the
+/// whole cap of a map's search (`gm_nav::MAX_EXPANSIONS`, 200,000), a tenth of a second and
+/// more. A chase within a leash and a companion's way to its commander expand a few thousand.
+pub const MIND_EXPANSIONS: usize = 20_000;
 
 /// What the director's tiles have cost, since the zone started.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -47,6 +55,9 @@ pub struct LandStats {
     /// Tiles a mind's search asked for that nobody held, read as without a floor: what a
     /// renewal had not held yet (each search counts each such tile once).
     pub unheld: usize,
+    /// Searches of the minds, and those that gave up at [`MIND_EXPANSIONS`].
+    pub searches: u64,
+    pub gave_up: u64,
     /// Bodies held for at the last renewal, and bodies left for the next one.
     pub bodies_held: usize,
     pub bodies_waiting: usize,
@@ -90,12 +101,17 @@ impl LandGrid {
         }
     }
 
-    /// The grid as a mind walks it: the store, at the land's cost of an edge.
-    pub fn nav<'a>(&'a self, world: &'a dyn CollisionWorld) -> TiledNav<'a> {
-        TiledNav {
-            tiles: &self.tiles,
-            land: self.land(world),
-            edges: EDGE_COST,
+    /// The grid as a mind walks it: the store, at the land's cost of an edge, its searches
+    /// capped at [`MIND_EXPANSIONS`].
+    pub fn nav<'a>(&'a self, world: &'a dyn CollisionWorld) -> MindsNav<'a> {
+        MindsNav {
+            nav: TiledNav {
+                tiles: &self.tiles,
+                land: self.land(world),
+                edges: EDGE_COST,
+            },
+            searches: Cell::new(0),
+            gave_up: Cell::new(0),
         }
     }
 
@@ -178,9 +194,54 @@ impl LandGrid {
     }
 
     /// The minds have thought: the store builds again, and what they asked for that nobody
-    /// held since `before` (the store's count at [`LandGrid::thinking`]) is counted.
-    pub(super) fn thought(&mut self, before: usize) {
+    /// held since `before` (the store's count at [`LandGrid::thinking`]) is counted, with
+    /// their searches.
+    pub(super) fn thought(&mut self, before: usize, searches: (u64, u64)) {
         self.tiles.set_builds(true);
         self.stats.unheld += self.tiles.stats().unheld - before;
+        self.stats.searches += searches.0;
+        self.stats.gave_up += searches.1;
+    }
+}
+
+/// The land's grid as the minds of one tick are shown it: the tiles, their searches capped at
+/// [`MIND_EXPANSIONS`] and counted.
+pub struct MindsNav<'a> {
+    pub nav: TiledNav<'a>,
+    searches: Cell<u64>,
+    gave_up: Cell<u64>,
+}
+
+impl MindsNav<'_> {
+    /// The searches made through it, and those that gave up.
+    pub fn searches(&self) -> (u64, u64) {
+        (self.searches.get(), self.gave_up.get())
+    }
+
+    fn search(&self, from: Vec3, to: Vec3) -> Search {
+        let found = self.nav.path_between_capped(from, to, MIND_EXPANSIONS);
+        self.searches.set(self.searches.get() + 1);
+        if found == Search::GaveUp {
+            self.gave_up.set(self.gave_up.get() + 1);
+        }
+        found
+    }
+}
+
+impl Nav for MindsNav<'_> {
+    fn floor_near(&self, p: Vec3) -> Option<Vec3> {
+        self.nav.floor_near(p)
+    }
+
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+        self.nav.walkable_line(world, a, b)
+    }
+
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        self.search(from, to).way()
+    }
+
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        matches!(self.search(from, to), Search::Way(_))
     }
 }

@@ -853,6 +853,10 @@ pub struct ZoneReport {
     pub tiles_built: usize,
     pub tiles_unheld: usize,
     pub tiles_renew_max_ms: f64,
+    /// On land, the minds' searches since the start, and those that gave up at their cap
+    /// (`gm_ai::director::MIND_EXPANSIONS`).
+    pub mind_searches: u64,
+    pub mind_searches_gave_up: u64,
     /// Encounters, totals since start.
     pub encounters_engaged: u64,
     pub encounters_reset: u64,

@@ -355,16 +355,17 @@ fn a_creature_on_land_is_pulled_chases_round_a_wall_keeps_its_leash_and_stands_h
         "{ch:?}"
     );
     // Nothing but its post's tiles and the soldier's was ever built for it, and nothing in its
-    // own search (the store builds only for the post and at a renewal); the renewals held the
-    // soldier's tiles before any search of the sentinel's reached them.
+    // own search (the store builds only for the post and at a renewal). Beyond its sight and
+    // the chase's margin the soldier's tiles were not held for it, and its searches towards
+    // him there ended at once: none gave up.
     assert_eq!(
         grid.tiles().stats().built,
         grid.stats.built_for_posts + grid.stats.built_renewing,
         "{:?}",
         grid.stats
     );
-    assert!(grid.stats.built_renewing > 0, "{:?}", grid.stats);
-    assert_eq!(grid.stats.unheld, 0, "{:?}", grid.stats);
+    assert!(grid.stats.searches > 0, "{:?}", grid.stats);
+    assert_eq!(grid.stats.gave_up, 0, "{:?}", grid.stats);
 }
 
 #[test]

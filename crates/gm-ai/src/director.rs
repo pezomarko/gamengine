@@ -27,7 +27,9 @@ use crate::view::ZoneView;
 
 mod land;
 mod order;
-pub use land::{BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats};
+pub use land::{
+    BODY_HOLD, BUILDS_A_RENEWAL, Ground, LandGrid, LandStats, MIND_EXPANSIONS, MindsNav,
+};
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
 
@@ -1224,15 +1226,18 @@ impl Director {
         for (id, input) in frames {
             zone.drive(id, input);
         }
+        let searches = tiled.as_ref().map_or((0, 0), |t| t.searches());
         if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {
-            l.thought(before);
+            l.thought(before, searches);
         }
     }
 
     /// On land, once a second (docs/WORLD.md 7, "Minds on land"): the tiles round every body
-    /// a mind is near held anew (a living creature with a mind sees it, within its sight and
-    /// a chase's margin, or has it on its threat table; the nearest to a mind first), and
-    /// round every commander with a squad as far as a `MoveTo` reaches; the rest dropped.
+    /// a mind is near held anew (within the sight and a chase's margin of a living creature
+    /// with a mind; the nearest to a mind first), and round every commander with a squad as
+    /// far as a `MoveTo` reaches; the rest dropped. A body a creature knows that is farther
+    /// is not held for it: a search towards it ends at once where its tiles are not held
+    /// (and the creature, leashed, goes no farther than its tether whichever way).
     fn renew_land(&mut self, zone: &Zone, world: &dyn CollisionWorld) {
         let Some(land) = &mut self.land else {
             return;
@@ -1259,9 +1264,6 @@ impl Director {
             let nearest = minds
                 .iter()
                 .filter_map(|(at, mind)| {
-                    if mind.knows(b.id) {
-                        return Some(0.0);
-                    }
                     let d = (*at - b.pos).length();
                     (d <= mind.sight + CHASE_MARGIN).then_some(d)
                 })
