@@ -541,7 +541,7 @@ paper opens the journey's map under a finger, and under the Classic style's free
 
 ### 3.6 Kept, and not the HUD's
 
-The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and magazine
+The hurt edge, the aim's dot (none in the Classic style), the combo's count, the gun's crosshair, scope and magazine
 (13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
