@@ -8,12 +8,16 @@
 //! Here since 2026-12-24 (FEEL.md 4, package AP5), moved from the client unchanged, so that
 //! the content check knows the patches' names: `gm-tools` links this crate and not the
 //! client. The client renders them and mixes them (`gm-client/src/sound`).
+//!
+//! Since 2026-12-25 (SOUND.md 2.2, the composer's AIR.md 8) a patch has a rate of its own and
+//! a loop a length of its own, and the air's thirteen patches and the kinds of air are
+//! `air`'s.
 
-/// The rate every patch is rendered at.
+pub mod air;
+
+/// The rate a patch is rendered at when it does not say a lower one (`Patch::div`), and the
+/// rate the mixer's dump and a patch's length in samples are counted at.
 pub const RATE: u32 = 22_050;
-
-/// Loops (the air of a map) are this long, and seamless.
-pub const LOOP_SECS: f32 = 4.0;
 
 /// Deterministic arithmetic: the same bits on every platform.
 use crate::det;
@@ -121,25 +125,48 @@ impl Part {
         self.attack_ms + self.hold_ms + self.decay_ms
     }
 
-    /// The sample of the patch the part begins on.
-    fn begins(&self) -> usize {
-        ((self.start_ms / 1000.0) * RATE as f32).round() as usize
+    /// The sample of the patch the part begins on, at the patch's rate.
+    fn begins(&self, rate: f32) -> usize {
+        ((self.start_ms / 1000.0) * rate).round() as usize
     }
 
-    /// How many samples it lasts from its start: its envelope.
-    fn lasts(&self) -> usize {
-        ((self.millis() / 1000.0) * RATE as f32).round() as usize
+    /// How many samples it lasts from its start, at the patch's rate: its envelope.
+    fn lasts(&self, rate: f32) -> usize {
+        ((self.millis() / 1000.0) * rate).round() as usize
     }
 }
 
+/// How a loop's tail is folded over its beginning (SOUND.md 2.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fold {
+    /// An equal-power crossfade: for noise, whose tail and head have nothing in common.
+    Power,
+    /// A straight one, the two weights adding up to one: for a loop whose parts all hold
+    /// whole numbers of periods in it, whose tail is its head over again (the drone).
+    Line,
+}
+
 /// A patch: its name (what a report calls it), its parts, its level under the master
-/// (a mix: a step is quieter than a death), and whether it is a loop.
+/// (a mix: a step is quieter than a death), whether it is a loop, and (SOUND.md 2.2, since
+/// 2026-12-25) its rate and a loop's length and fold.
 #[derive(Clone, Copy, Debug)]
 pub struct Patch {
     pub name: &'static str,
     pub parts: &'static [Part],
     pub level: f32,
     pub looped: bool,
+    /// Rendered at `RATE / div` Hz: 1, 2 or 4.
+    pub div: u8,
+    /// A loop's length, in samples at its rate (0 for a one-shot).
+    pub loop_len: u32,
+    pub fold: Fold,
+}
+
+impl Patch {
+    /// The rate it is rendered at, in Hz.
+    pub fn rate(&self) -> f32 {
+        RATE as f32 / f32::from(self.div)
+    }
 }
 
 /// Every patch, in the order a cue names them (`Cue as usize`).
@@ -185,9 +212,20 @@ pub enum Cue {
     Gunshot,
     Ram,
     Crack,
+    // The air's ten more (SOUND.md 2.2): `Wind`, `Murmur` and `Drone` above are the air's too.
+    Leaves,
+    Water,
+    Howl,
+    Bell,
+    Anvil,
+    Slosh,
+    Creak,
+    Chirp,
+    Pipe,
+    Ember,
 }
 
-pub const CUES: usize = 37;
+pub const CUES: usize = 47;
 
 impl Cue {
     /// Every patch, in its order (the client's tests and the content check read them all).
@@ -229,6 +267,16 @@ impl Cue {
         Cue::Gunshot,
         Cue::Ram,
         Cue::Crack,
+        Cue::Leaves,
+        Cue::Water,
+        Cue::Howl,
+        Cue::Bell,
+        Cue::Anvil,
+        Cue::Slosh,
+        Cue::Creak,
+        Cue::Chirp,
+        Cue::Pipe,
+        Cue::Ember,
     ];
 
     pub fn patch(self) -> Patch {
@@ -250,15 +298,9 @@ const fn one(name: &'static str, level: f32, parts: &'static [Part]) -> Patch {
         parts,
         level,
         looped: false,
-    }
-}
-
-const fn looped(name: &'static str, level: f32, parts: &'static [Part]) -> Patch {
-    Patch {
-        name,
-        parts,
-        level,
-        looped: true,
+        div: 1,
+        loop_len: 0,
+        fold: Fold::Power,
     }
 }
 
@@ -450,27 +492,11 @@ pub static PATCHES: [Patch; CUES] = [
                 .gain(0.9),
         ],
     ),
-    looped(
-        "wind",
-        0.5,
-        &[Part::new(Source::Noise, 0.0).filter(Mode::Low, 500.0, 500.0, 0.9)],
-    ),
-    looped(
-        "murmur",
-        0.4,
-        &[Part::new(Source::Noise, 0.0).filter(Mode::Band, 600.0, 600.0, 0.6)],
-    ),
-    looped(
-        "drone",
-        0.5,
-        &[
-            Part::new(Source::Saw, 55.0).filter(Mode::Low, 200.0, 200.0, 0.9),
-            Part::new(Source::Saw, 55.5).filter(Mode::Low, 200.0, 200.0, 0.9),
-            Part::new(Source::Saw, 110.0)
-                .filter(Mode::Low, 200.0, 200.0, 0.9)
-                .gain(0.5),
-        ],
-    ),
+    // The air's three of today's names (SOUND.md 2.2, the composer's AIR.md 7): the same
+    // places, made anew, still, at rates and lengths of their own.
+    air::WIND,
+    air::MURMUR,
+    air::DRONE,
     // The first two kits' patches (FEEL.md 9, AP7a), each part as its designer's table has
     // it (`drafts/abilities/sorceress/patches.toml`, SORCERESS-KIT.md 3; `soldier/
     // patches.toml`, SOLDIER-KIT.md 3), in their tables' order. The Sorceress's nine:
@@ -907,6 +933,18 @@ pub static PATCHES: [Patch; CUES] = [
                 .gain(0.3),
         ],
     ),
+    // The air's ten more (SOUND.md 2.2, AIR.md 7), in the composer's order: three loops and
+    // seven one-shots.
+    air::LEAVES,
+    air::WATER,
+    air::HOWL,
+    air::BELL,
+    air::ANVIL,
+    air::SLOSH,
+    air::CREAK,
+    air::CHIRP,
+    air::PIPE,
+    air::EMBER,
 ];
 
 /// A small, fast, seedable noise.
@@ -933,13 +971,19 @@ fn seed(name: &str, part: usize) -> u32 {
     h | 1
 }
 
-/// Harmonics of a band-limited saw stop under this.
+/// Harmonics of a band-limited saw stop under this, and under 0.45 of a patch's rate where
+/// that is lower (at 22,050 Hz it is not).
 const SAW_TOP_HZ: f32 = 6000.0;
 const TABLE: usize = 2048;
 
-/// One period of a saw whose harmonics stop under `SAW_TOP_HZ` at `lowest` Hz.
-fn saw_table(lowest: f32) -> Vec<f32> {
-    let harmonics = ((SAW_TOP_HZ / lowest.max(20.0)).floor() as usize).clamp(1, 400);
+/// Where a saw's harmonics stop at a patch's rate.
+fn saw_top(rate: f32) -> f32 {
+    SAW_TOP_HZ.min(0.45 * rate)
+}
+
+/// One period of a saw whose harmonics stop under `top` at `lowest` Hz.
+fn saw_table(lowest: f32, top: f32) -> Vec<f32> {
+    let harmonics = ((top / lowest.max(20.0)).floor() as usize).clamp(1, 400);
     let mut table = vec![0.0_f32; TABLE];
     for (i, v) in table.iter_mut().enumerate() {
         let phase = i as f32 / TABLE as f32;
@@ -953,64 +997,72 @@ fn saw_table(lowest: f32) -> Vec<f32> {
     table
 }
 
-/// How many samples a patch renders to before a loop's fold (`render`): what a charge is
-/// timed by (SOUND.md 2.1: the patch's length over the cast's). A one-shot is as long as
-/// its latest part's start and envelope, each a whole number of samples (with every start
-/// at 0, as long as its longest envelope, the same number as before starts were).
+/// How many samples of `RATE` a patch lasts: what a charge is timed by (SOUND.md 2.1: the
+/// patch's length over the cast's). A one-shot is as long as its latest part's start and
+/// envelope, each a whole number of samples at its own rate (with every start at 0, as long
+/// as its longest envelope, the same number as before starts were); a loop as its length.
+/// A patch at a lower rate lasts its samples times its `div`.
 pub fn samples(patch: &Patch) -> usize {
+    let own = if patch.looped {
+        patch.loop_len as usize
+    } else {
+        rendered(patch)
+    };
+    own * usize::from(patch.div)
+}
+
+/// How many samples of its own rate a patch is rendered to, a loop before its fold: a ninth
+/// more than its length (SOUND.md 2.2), the ninth that is folded over its beginning.
+fn rendered(patch: &Patch) -> usize {
     if patch.looped {
-        return (LOOP_SECS * RATE as f32).round() as usize;
+        let n = patch.loop_len as usize;
+        return n + n / 9;
     }
+    let rate = patch.rate();
     patch
         .parts
         .iter()
-        .map(|p| p.begins() + p.lasts())
+        .map(|p| p.begins(rate) + p.lasts(rate))
         .max()
         .unwrap_or(0)
 }
 
-/// Render a patch to mono samples at `RATE`, its peak at 0.8 times its level.
+/// Render a patch to mono samples at its rate, its peak at 0.8 times its level. A loop is
+/// as long as its `loop_len`, and still: whatever moves the air moves it in the mixer
+/// (SOUND.md 2.2; until 2026-12-25 two slow waves were baked into every loop).
 pub fn render(patch: &Patch) -> Vec<f32> {
-    let len = samples(patch);
-    let mut out = vec![0.0_f32; len];
+    let mut out = vec![0.0_f32; rendered(patch)];
     for (i, part) in patch.parts.iter().enumerate() {
         render_part(patch, part, seed(patch.name, i), &mut out);
     }
     if patch.looped {
-        fold_tail(&mut out);
-        // The loop's slow movement (wind that gusts, a crowd that swells) is a pair of
-        // slow waves over the whole loop, whole numbers of periods so that it joins.
-        let n = out.len() as f32;
-        for (i, v) in out.iter_mut().enumerate() {
-            let t = i as f32 / n;
-            let gust = 0.65
-                + 0.25 * det::sin(t * det::TAU * 3.0)
-                + 0.10 * det::sin(t * det::TAU * 7.0 + 1.0);
-            *v *= gust;
-        }
+        let fade = patch.loop_len as usize / 9;
+        fold_tail(&mut out, fade, patch.fold);
     }
     normalise(&mut out, 0.8 * patch.level);
     out
 }
 
 /// One part summed into `out`, from its start, on its own clock: the samples it writes are
-/// those it writes at the patch's start, moved (a loop's begin with the loop).
+/// those it writes at the patch's start, moved. A loop's part without a start sounds through
+/// the whole loop with no envelope; one with a start is a grain: from its start, with its
+/// envelope, and over after it (cut at the render's end).
 fn render_part(patch: &Patch, part: &Part, seed: u32, out: &mut [f32]) {
-    let rate = RATE as f32;
-    let start = if patch.looped { 0 } else { part.begins() }.min(out.len());
+    let rate = patch.rate();
+    let whole = patch.looped && part.start_ms <= 0.0;
+    let start = if whole { 0 } else { part.begins(rate) }.min(out.len());
     let out = &mut out[start..];
-    let total = if patch.looped {
-        out.len()
-    } else {
-        part.lasts()
-    }
-    .min(out.len());
+    let total = if whole { out.len() } else { part.lasts(rate) }.min(out.len());
     if total == 0 {
         return;
     }
     let mut noise = XorShift(seed);
-    let table = (part.source == Source::Saw)
-        .then(|| saw_table(part.freq.min(part.sweep_to.unwrap_or(part.freq))));
+    let table = (part.source == Source::Saw).then(|| {
+        saw_table(
+            part.freq.min(part.sweep_to.unwrap_or(part.freq)),
+            saw_top(rate),
+        )
+    });
     let mut phase = 0.0_f32;
     let (mut low, mut band) = (0.0_f32, 0.0_f32);
     let attack = (part.attack_ms / 1000.0 * rate).max(1.0);
@@ -1051,8 +1103,8 @@ fn render_part(patch: &Patch, part: &Part, seed: u32, out: &mut [f32]) {
             phase -= 1.0;
         }
         freq *= sweep;
-        // The envelope (a loop has none: it is shaped after).
-        let env = if patch.looped {
+        // The envelope (a loop's whole part has none).
+        let env = if whole {
             1.0
         } else {
             let i = i as f32;
@@ -1084,17 +1136,19 @@ fn render_part(patch: &Patch, part: &Part, seed: u32, out: &mut [f32]) {
     }
 }
 
-/// Fold the last tenth of a loop over its first tenth with an equal-power crossfade, so
-/// that its end joins its beginning without a click; the loop ends where the fold began.
-fn fold_tail(out: &mut Vec<f32>) {
+/// Fold the last `fade` samples of a loop over its first, so that its end joins its
+/// beginning without a click; the loop ends where the fold began.
+fn fold_tail(out: &mut Vec<f32>, fade: usize, fold: Fold) {
     let n = out.len();
-    let fade = n / 10;
-    if fade == 0 {
+    if fade == 0 || fade > n {
         return;
     }
     for i in 0..fade {
         let t = i as f32 / fade as f32;
-        let (a, b) = (det::sin(t * det::PI / 2.0), det::cos(t * det::PI / 2.0));
+        let (a, b) = match fold {
+            Fold::Power => (det::sin(t * det::PI / 2.0), det::cos(t * det::PI / 2.0)),
+            Fold::Line => (t, 1.0 - t),
+        };
         let tail = out[n - fade + i];
         out[i] = out[i] * a + tail * b;
     }
@@ -1360,14 +1414,15 @@ mod tests {
         };
         let patch = one("laid", 0.6, Box::leak(Box::new([roar, late])));
         let n = samples(&patch);
-        assert_eq!(n, roar.lasts(), "the roar is the longest");
+        assert_eq!(n, roar.lasts(RATE as f32), "the roar is the longest");
         let (mut both, mut first, mut second) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
         render_part(&patch, &roar, 7, &mut both);
         render_part(&patch, &late, 9, &mut both);
         render_part(&patch, &roar, 7, &mut first);
         render_part(&patch, &tick, 9, &mut second);
-        let s = late.begins();
-        assert!(second[..tick.lasts()].iter().any(|v| *v != 0.0));
+        let rate = RATE as f32;
+        let s = late.begins(rate);
+        assert!(second[..tick.lasts(rate)].iter().any(|v| *v != 0.0));
         for i in 0..n {
             let want = first[i] + if i >= s { second[i - s] } else { 0.0 };
             assert_eq!(both[i], want, "sample {i}");
@@ -1377,18 +1432,11 @@ mod tests {
             start_ms: 125.0,
             ..Part::new(Source::Sine, 1300.0).env(0.5, 2.0, 40.0)
         };
+        let rate = RATE as f32;
         let patch = one("laid", 0.5, Box::leak(Box::new([roar, ring])));
-        assert_eq!(samples(&patch), roar.lasts());
+        assert_eq!(samples(&patch), roar.lasts(rate));
         let patch = one("laid", 0.5, Box::leak(Box::new([tick, ring])));
-        assert_eq!(samples(&patch), ring.begins() + ring.lasts());
+        assert_eq!(samples(&patch), ring.begins(rate) + ring.lasts(rate));
         assert_eq!(render(&patch).len(), 2756 + 937);
-    }
-
-    /// A loop's parts begin with it: it has no start of its own to be late from.
-    #[test]
-    fn a_loop_s_parts_begin_with_it() {
-        for p in PATCHES.iter().filter(|p| p.looped) {
-            assert!(p.parts.iter().all(|x| x.start_ms == 0.0), "{}", p.name);
-        }
     }
 }

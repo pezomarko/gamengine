@@ -16,10 +16,22 @@ use web_sys::{
 };
 
 use super::mixer::{Command, LOOP_SLOTS, VOICES};
-use super::synth::{Cue, RATE};
+use super::synth::Cue;
 
 /// A loop's fade, in seconds (the mixer's `LOOP_FADE_PER_SEC` is the same second).
 const FADE_SECS: f64 = 1.0;
+
+/// The rate a patch's buffer is made at and the speed it is played at for its own rate
+/// (SOUND.md 5): a browser makes buffers of 8,000 Hz and over only, so a patch of 5,512.5 Hz
+/// is made at 11,025 and played at half speed.
+pub(super) fn buffer_rate(cue: Cue) -> (f32, f32) {
+    let rate = cue.patch().rate();
+    if rate < 8_000.0 {
+        (2.0 * rate, 0.5)
+    } else {
+        (rate, 1.0)
+    }
+}
 
 /// One chain of the pool: made once, a source started into it per cue.
 struct Chain {
@@ -192,9 +204,9 @@ impl Audio {
 
     fn build(&self, context: AudioContext) -> Option<Graph> {
         let mut buffers = Vec::with_capacity(self.patches.len());
-        for p in self.patches.iter() {
+        for (p, cue) in self.patches.iter().zip(Cue::ALL) {
             let buffer = context
-                .create_buffer(1, p.len().max(1) as u32, RATE as f32)
+                .create_buffer(1, p.len().max(1) as u32, buffer_rate(cue).0)
                 .ok()?;
             if !p.is_empty() {
                 buffer.copy_to_channel(p, 0).ok()?;
@@ -340,7 +352,7 @@ impl Audio {
             return false;
         };
         source.set_buffer(Some(buffer));
-        source.playback_rate().set_value(pitch);
+        source.playback_rate().set_value(pitch * buffer_rate(cue).1);
         let chain = &mut g.chains[i];
         // The pair of ears as the mixer would have them, as one gain and one pan.
         let loud = left.max(right).max(1e-6);
@@ -404,6 +416,7 @@ impl Audio {
         };
         source.set_buffer(Some(buffer));
         source.set_loop(true);
+        source.playback_rate().set_value(buffer_rate(cue).1);
         node.gain().set_value(0.0);
         move_param(&node.gain(), now, gain, FADE_SECS);
         if source.connect_with_audio_node(&node).is_err()

@@ -32,8 +32,10 @@ Code follows this document; a change to either goes in one commit.
    waits for it. In the browser the frame thread only creates source nodes. A sound that
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
-5. **Old-school.** 22,050 Hz, a few dozen patches (twenty in v1, thirty-seven since
-   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing
+5. **Old-school.** 22,050 Hz (a half or a quarter of it for the air's patches that have
+   nothing above, since 2026-12-25: 2.2), a few dozen patches (twenty in v1, thirty-seven
+   since 2026-12-24, forty-seven since 2026-12-25: 2), thirty-two voices: what a 1998 engine
+   did, done on purpose. Nothing
    here is a music system. Which patch an ability's beat plays, at what pitch and gain, is
    content since 2026-12-24 (2.1); the patches stay code.
 
@@ -42,8 +44,9 @@ Code follows this document; a change to either goes in one commit.
 `gm-model/src/sound.rs` (in the client's `sound/synth.rs` until 2026-12-24, when it moved
 unchanged so that `gm-tools content check` knows the patches' names: FEEL.md 4; the client
 re-exports it, and its tests there pin the patches). A **patch** is a short program of a few
-**parts**, each rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**,
-once at start:
+**parts**, each rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**
+(or, since 2026-12-25, at the patch's own rate, a half or a quarter of it: 2.2), once at
+start:
 
 - a source: `Sine`, `Triangle`, `Saw` (band-limited: a wavetable whose harmonics stop under
   6 kHz), `Noise` (a 32-bit xorshift seeded by the patch's name and the part's index: the
@@ -70,9 +73,12 @@ its samples (whoever changes a sound changes the hash on purpose) and the browse
 report carries the hash of all of them.
 
 The patches of v1 (3 says when each is heard). None is longer than 600 ms except the
-loops, which are rendered 4 s long and made seamless by folding their last tenth over
-their first with an equal-power crossfade (3.6 s remain), then shaped by two slow waves
-over the whole loop (a gust, a swell) with whole numbers of periods so that they join:
+loops. Until 2026-12-25 the three loops were rendered 4 s long and made seamless by
+folding their last tenth over their first with an equal-power crossfade (3.6 s remained),
+then shaped by two slow waves over the whole loop (a gust, a swell) with whole numbers of
+periods so that they joined: their level swung 10 to 16 dB on a wave that came round every
+1.2 s. Since then the three are the air's, made anew under the same names, rates and lengths
+of their own and no movement baked in (2.2):
 
 | Patch | Level | Made of | Length |
 |---|---|---|---|
@@ -92,9 +98,9 @@ over the whole loop (a gust, a swell) with whole numbers of periods so that they
 | `click` | 0.2 | a tick of high-passed noise, decay 12 ms | 15 ms |
 | `blip` | 0.25 | a triangle at 880 Hz, decay 40 ms | 50 ms |
 | `chime` | 0.4 | two sines, 660 then 990 Hz | 260 ms |
-| `wind` (loop) | 0.5 | noise low-passed at 500 Hz, gusting | 3.6 s |
-| `murmur` (loop) | 0.4 | noise band-passed around 600 Hz, swelling: a crowd | 3.6 s |
-| `drone` (loop) | 0.5 | three saws at 55, 55.5 and 110 Hz, low-passed at 200 Hz | 3.6 s |
+| `wind` (loop) | 0.5 | noise low-passed at 500 Hz (since 2026-12-25: 2.2) | 3.07 s |
+| `murmur` (loop) | 0.4 | a crowd (since 2026-12-25: 2.2) | 3.23 s |
+| `drone` (loop) | 0.5 | three saws at 55, 55.5 and 110 Hz, low-passed at 200 Hz (since 2026-12-25: 2.2) | 2.0 s |
 
 The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a sound set names
 by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
@@ -124,17 +130,19 @@ with the cues that play them.
 | `crack` | 0.55 | armour broken: a snap of high noise, sines at 3,150, 4,470 and 5,800 Hz, a sine 2,400 → 900 Hz | 61.3 ms |
 
 Rendered, the twenty of v1 took **1,228,060 bytes** of memory as floats (the three loops
-952,560 of it), the thirty-seven take **1,517,252** (the seventeen 289,192); a budget of
-2 MiB is set (8). A test renders every patch and checks its length, that its peak is 0.8
-of its level, that it is finite and not silent, that a loop's join is no larger a step
-than any inside it, and the pinned hashes.
+952,560 of it), the thirty-seven **1,517,252** (the seventeen 289,192), and since 2026-12-25
+the forty-seven take **1,516,588** (the air's thirteen 951,896 of it, in place of the old
+three loops' 952,560); a budget of 2 MiB is set (8). A test renders every patch and checks
+its length, that its peak is 0.8 of its level, that it is finite and not silent, that a
+loop's join is no larger a step than any inside it, and the pinned hashes.
 
 **Held in 16 bits natively** (since 2026-12-24, FEEL.md 9's AP7a, decided by the architect:
 it is what lets eight bodies' sounds and the land's air fit the 2 MiB). Rendering stays in
 floats and the pins hash the float render, the same in every build. What the native mixer
 holds is each sample rounded to the nearest of 65,535 steps (−32,767 to 32,767 for −1 to
 1), clipped at the ends, and converted back as it is mixed (`mixer::hold`, `sample_of`):
-**758,626 bytes** for the thirty-seven, half the floats. A browser keeps its floats, which
+**758,626 bytes** for the thirty-seven, half the floats, and **758,294** for the forty-seven
+(since 2026-12-25). A browser keeps its floats, which
 are its own audio memory (5). The 16 bits change a sample by at most half a step; under
 each patch's own level the change is (the RMS of the change against the patch's RMS and its
 peak; a test holds every patch 70 dB or more under its RMS, and every sample within half a
@@ -159,9 +167,9 @@ step):
 | `click` | 662 | −28.3 | 72.9 dB | 85.3 dB |
 | `blip` | 2,206 | −25.1 | 75.8 dB | 86.9 dB |
 | `chime` | 11,466 | −18.3 | 82.9 dB | 91.3 dB |
-| `wind` | 158,760 | −21.2 | 79.9 dB | 93.1 dB |
-| `murmur` | 158,760 | −24.5 | 76.6 dB | 91.2 dB |
-| `drone` | 158,760 | −18.7 | 82.4 dB | 93.2 dB |
+| `wind` (2.2) | 33,846 | −18.9 | 82.2 dB | 93.1 dB |
+| `murmur` (2.2) | 71,222 | −23.8 | 77.4 dB | 91.2 dB |
+| `drone` (2.2) | 22,050 | −16.4 | 84.7 dB | 93.1 dB |
 | `fire_charge` | 14,994 | −21.3 | 79.8 dB | 94.7 dB |
 | `fire_release` | 9,614 | −22.3 | 78.9 dB | 97.3 dB |
 | `fire_impact` | 12,656 | −23.0 | 78.1 dB | 98.3 dB |
@@ -179,6 +187,16 @@ step):
 | `gunshot` | 17,464 | −23.9 | 77.2 dB | 99.2 dB |
 | `ram` | 7,386 | −28.8 | 72.4 dB | 93.2 dB |
 | `crack` | 2,704 | −28.7 | 72.8 dB | 94.3 dB |
+| `leaves` (2.2) | 119,512 | −26.8 | 74.4 dB | 88.7 dB |
+| `water` (2.2) | 127,800 | −26.5 | 74.7 dB | 91.2 dB |
+| `howl` (2.2) | 28,554 | −22.0 | 79.2 dB | 91.3 dB |
+| `bell` (2.2) | 28,642 | −23.7 | 77.4 dB | 97.3 dB |
+| `anvil` (2.2) | 16,472 | −25.5 | 75.7 dB | 99.2 dB |
+| `slosh` (2.2) | 6,174 | −23.2 | 77.8 dB | 93.1 dB |
+| `creak` (2.2) | 8,380 | −27.3 | 73.7 dB | 89.9 dB |
+| `chirp` (2.2) | 3,440 | −20.1 | 81.1 dB | 88.8 dB |
+| `pipe` (2.2) | 8,820 | −20.7 | 80.3 dB | 88.6 dB |
+| `ember` (2.2) | 1,036 | −19.6 | 81.5 dB | 99.2 dB |
 
 The change is a noise of a step's size: its RMS is −101 dBFS whatever the patch, so a
 quieter patch has it nearer (`ram`, `crack` and `click`, the quietest, 72.4 to 72.9 dB
@@ -244,6 +262,69 @@ names its row (CONTENT.md 5.1). The manifest carries the sets by name (format 10
 5.2): 513 bytes for the six of today. A client resolves the zone's pack to them once the
 pack comes, and a client without a manifest hears no ability's beat (CONTENT.md 1.4: it
 plays what it knows).
+
+### 2.2 The air's patches (2026-12-25, the composer's AIR.md 7 and 8)
+
+The air of a place (3.3) is made of thirteen patches: six loops and seven one-shots,
+designed by the composer (package C3, `AIR.md`, kept outside the repository; its two data
+files `patches.toml` and `air.toml` are copied into `gm-model/src/sound/air.rs` row for row).
+Three take the places and names of the three loops of v1 (`wind`, `murmur`, `drone`: their
+`Cue` stays, their samples change), ten are added after the kits' seventeen. For them the
+synthesiser learnt five things, each a field, and with none used a patch renders as before
+(the thirty-four other pins did not move):
+
+- **A rate of its own**, `div`: a patch is rendered at 22,050 / `div` Hz (1, 2 or 4).
+  Wherever a part reads the rate it reads its patch's: the phase's step, the vibrato's time,
+  the envelope's lengths, the filter's coefficient and its clamp (a sixth of the rate), and a
+  saw's harmonics stop under 6 kHz or 0.45 of the rate, whichever is lower. The mixer steps a
+  patch's samples as many times slower (4); a browser makes the buffer at the patch's rate,
+  one of 5,512.5 Hz at 11,025 played at half speed (a browser makes no buffer under 8,000
+  Hz: 5). The wind, the drone, the howl and the bell have nothing an ear needs above 2.7 kHz
+  (the composer measured 18 to 81 dB under each whole above the quarter rate's half).
+- **A loop's own length**, `loop_len` samples at its rate. It is rendered a ninth longer and
+  that ninth is folded over its beginning, as v1's were (88,200 rendered, 8,820 folded).
+- **A straight fold** (`Fold::Line`): the two weights add up to one, for a loop whose parts
+  all hold whole numbers of periods in it (the drone: 2 s hold 110, 111 and 220 periods), which
+  the equal-power fold made 3 to 4 dB louder over its first 0.36 s.
+- **No movement baked into a loop**: the mixer moves the air (3.3, 4). v1's two slow waves
+  are gone with v1's loops.
+- **A grain**: in a loop, a part with a start (the Sorceress kit's field, 2) begins there,
+  has its envelope and is over after it, cut at the render's end; a part without one sounds
+  through the whole loop with no envelope, as before. A grain that should begin on the loop's
+  first sample says a start under a twentieth of a millisecond. (`leaves`, `water` and
+  `murmur` are their grains: without them a hiss, today's band of noise and no water at all.)
+
+One-shots of the air may be 3 s long (the bell's stroke rings 2.6 s; the rest are under 0.6).
+
+| Patch | Made of | Rate | Length | Parts | Held (16 bits) | As floats |
+|---|---|---|---|---|---|---|
+| `wind` (loop) | v1's wind, kept still: noise low-passed at 500 Hz | 5,512.5 | 3.070 s | 1 | 33,846 | 67,692 |
+| `leaves` (loop) | two steady hisses and 60 grains: 26 long ones through bands of 1,700 to 2,900 Hz that slide (boughs), 34 short ones high-passed at 2,600 to 3,675 Hz (leaves touching) | 22,050 | 2.710 s | 62 | 119,512 | 239,024 |
+| `water` (loop) | a band of hiss at 2,100 Hz, noise low-passed at 420, 64 bubbles (sines of 420 to 2,400 Hz rising as they die in 25 to 75 ms) and 16 splashes | 22,050 | 2.898 s | 82 | 127,800 | 255,600 |
+| `murmur` (loop) | two low bands of noise and 60 grains through a sharp band sliding where a mouth's first two resonances lie: speech's pace, no pitch, no word | 11,025 | 3.230 s | 62 | 71,222 | 142,444 |
+| `drone` (loop) | v1's three saws at 55, 55.5 and 110 Hz under a low-pass at 200 Hz; two seconds that join by themselves (`Fold::Line`) | 5,512.5 | 2.000 s | 3 | 22,050 | 44,100 |
+| `howl` (loop) | noise through two sharp bands a fifth apart (392, 587 Hz): wind in a gap | 5,512.5 | 2.590 s | 3 | 28,554 | 57,108 |
+| `bell` | eleven sines on D (146.83 Hz and up, the lowest two each a pair that beats) and a strike of noise | 5,512.5 | 2.598 s | 12 | 28,642 | 57,284 |
+| `anvil` | a ringing sine at 2,480 Hz, two above it that die fast, a thud 230 → 150 Hz, a click | 22,050 | 0.374 s | 6 | 16,472 | 32,944 |
+| `slosh` | a mill wheel's paddle: noise low-passed 950 → 480 Hz and a band falling 1,500 → 750 | 11,025 | 0.280 s | 2 | 6,174 | 12,348 |
+| `creak` | its axle: saws at 86 and 172 Hz rising and shaking, each through a sharp band | 11,025 | 0.380 s | 2 | 8,380 | 16,760 |
+| `chirp` | a small bird's note: a sine rising 3,100 → 4,300 Hz with a fast shake | 22,050 | 0.078 s | 1 | 3,440 | 6,880 |
+| `pipe` | a whistle of open ground: a sine falling 2,350 → 1,750 Hz and a trace of its octave | 22,050 | 0.200 s | 2 | 8,820 | 17,640 |
+| `ember` | a fire's pop: a tick of high-passed noise and a knock through a band at 900 Hz | 22,050 | 0.023 s | 2 | 1,036 | 2,072 |
+| **all thirteen** | | | | 240 | **475,948** | **951,896** |
+
+**The same samples as the composer's**: every one of the thirteen renders to the hash of
+its floats and, held, to the hash of its 16 bits that the composer's tables give (his model
+of this code, `AIR.md` 8, rendered them; a test pins both, `synth`'s). So the order of the
+rows of `patches.toml` was kept, and is part of the sound: a part's noise is seeded by its
+patch's name and its place among the parts. Every loop's join is smaller than the largest
+step inside it (the test of 2 holds it for all six).
+
+Rejected (the composer's, AIR.md 13, confirmed by the architect): a set of loops a zone (nine
+times the memory); the gust in the loop (v1's pumping); the anvil as the parry's patch pitched
+down (the parry's clang is the parry's alone); a rate of 8,000 Hz or a third rate. Decided
+by the architect: two bytes a sample for every patch natively (2, since 2026-12-24); the
+longer loops of `patches-long.toml` stay in reserve until an ear asks for them.
 
 ## 3. What is heard, and when
 
@@ -455,7 +536,9 @@ and the report of 7 gives microseconds per 512 frames; the budget is in 8.
 ## 5. The browser
 
 `gm-client/src/sound/web.rs`. The browser mixes: the page creates one `AudioContext`,
-turns every patch into an `AudioBuffer` once (the patches are then let go), and makes a
+turns every patch into an `AudioBuffer` once (the patches are then let go; a buffer is made
+at its patch's rate, and one of 5,512.5 Hz at 11,025 Hz and played at half speed, since a
+browser makes no buffer under 8,000 Hz: 2.2), and makes a
 **pool of 32 chains** once, each a `GainNode` into a `StereoPannerNode` into the master
 `GainNode`, which feeds an `AnalyserNode` and the destination. A cue is an
 `AudioBufferSourceNode` (the one node the API will not let a page reuse) with its
@@ -556,7 +639,7 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 |---|---|---|
 | bytes of WebGPU wasm this phase adds | 40 KiB | of the 71,334 left (1); the measured delta is in 11 |
 | bytes of the native binary this phase adds | 300 KiB | `cpal` with ALSA, and the mixer |
-| rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,517,252 bytes today, beside the line) | 2 MiB | 2 (758,626 bytes today) |
+| rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,516,588 bytes since 2026-12-25, beside the line) | 2 MiB | 2 (758,294 bytes since 2026-12-25, the air's thirteen 475,948 of it) |
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |

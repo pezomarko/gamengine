@@ -223,7 +223,8 @@ impl Mixer {
                 let mut voice = Voice {
                     cue: Some(cue),
                     cursor: 0.0,
-                    step: self.step * pitch.clamp(0.25, 4.0),
+                    // (A patch at a lower rate steps as many times slower: SOUND.md 2.2.)
+                    step: self.step / f32::from(cue.patch().div) * pitch.clamp(0.25, 4.0),
                     left,
                     right,
                     id,
@@ -345,7 +346,7 @@ impl Mixer {
                 let s = (p[i] as f32 * (1.0 - frac) + p[j] as f32 * frac) * UNSTEP;
                 l += s * slot.gain;
                 r += s * slot.gain;
-                slot.cursor += self.step;
+                slot.cursor += self.step / f32::from(cue.patch().div);
                 if slot.cursor >= n as f32 {
                     slot.cursor -= n as f32;
                 }
