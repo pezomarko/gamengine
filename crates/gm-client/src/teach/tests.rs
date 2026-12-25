@@ -7,7 +7,6 @@ use crate::notice::{HudLayout, Lane, TEACH_SECS};
 use crate::ui::tests::{Recorder, SIZES, assert_contrast, tidy_in};
 use crate::ui::{PANEL_HIGH, Rect, scale_for};
 
-const STYLES: [Style; 3] = [Style::Action, Style::Rpg, Style::Fps];
 const HANDS: [Platform; 3] = [Platform::Native, Platform::Browser, Platform::Touch];
 
 fn cell(name: &str, action: Action, how: How) -> Option<Cell> {
@@ -29,15 +28,20 @@ fn quiet() -> Facts {
         banner: false,
         alive: true,
         held: true,
-        view: (90.0, 0.0),
         at: Vec3::ZERO,
+        touched: false,
+        dash: false,
         known: true,
         struck: false,
+        fought: false,
+        used_to: 0,
         attack: Attack::Close,
         striking: false,
         dummy: None,
+        enemy: None,
         foe: None,
         foes: 0,
+        swing: false,
         fighting: false,
         health: 1.0,
         stamina: 1.0,
@@ -55,16 +59,24 @@ fn quiet() -> Facts {
         seated: false,
         reloading: false,
         target: None,
+        friend: false,
+        wounded: None,
         harm: None,
         shrine: false,
-        squad: 0,
         goal: None,
+        way: false,
         opened: false,
         unbound: true,
         sheet: false,
         altar: false,
         map: false,
+        journey: false,
     }
+}
+
+/// An enemy of any kind, so many units off.
+fn enemy(far: f32) -> Option<(String, f32)> {
+    Some(("a cutthroat".to_string(), far))
 }
 
 /// Somebody plays: the lessons and the lanes, a tenth of a second a frame.
@@ -74,10 +86,12 @@ struct Play {
     lessons: Lessons,
     taught: Taught,
     notices: Notices,
-    /// The view turns a hair each frame: somebody is there.
+    /// A key is down each frame: somebody is there.
     there: bool,
     /// The own blows say "Weak!" (`Some(true)`) or "Resisted".
     tag: Option<bool>,
+    /// The own blows wound Mender.
+    own: bool,
     /// Every lesson that came up, in order.
     said: Vec<String>,
 }
@@ -94,28 +108,52 @@ impl Play {
             notices: Notices::default(),
             there: true,
             tag: None,
+            own: false,
             said: Vec::new(),
         }
     }
 
     /// The first minute's lessons were had: what is asked about is another.
     fn grown(facts: Facts, but: &str) -> Play {
+        Play::knows(facts, &[but])
+    }
+
+    /// Every lesson was had but these, in the style that is played.
+    fn knows(facts: Facts, but: &[&str]) -> Play {
         let mut play = Play::new(facts);
-        for l in LESSONS.iter().filter(|l| l.id != but) {
-            play.taught.learn("Ana", l.id);
-        }
+        play.learns(but);
         play.facts.struck = true;
+        play.here(play.who);
         play
+    }
+
+    /// `who` has been playing here for a while: what its journey proves was looked at when
+    /// it came in, and there was nothing.
+    fn here(&mut self, who: &'static str) {
+        self.who = who;
+        self.lessons = Lessons {
+            who: who.to_string(),
+            judged: true,
+            ..Lessons::default()
+        };
+    }
+
+    fn learns(&mut self, but: &[&str]) {
+        let style = self.facts.style;
+        for l in LESSONS.iter().filter(|l| !but.contains(&l.id)) {
+            self.taught.learn(self.who, &l.mark(style));
+        }
     }
 
     fn frame(&mut self) {
         self.facts.time += FRAME;
-        if self.there {
-            self.facts.view.1 = if self.facts.view.1 == 0.0 { 0.02 } else { 0.0 };
-        }
+        self.facts.touched = self.there;
         let was = self.up();
         if let Some(strong) = self.tag {
             self.lessons.tagged(strong);
+        }
+        if self.own {
+            self.lessons.struck_own("Mender".to_string());
         }
         self.lessons
             .frame(self.who, &self.facts, &mut self.taught, &mut self.notices);
@@ -143,16 +181,18 @@ impl Play {
     }
 
     fn had(&self, id: &str) -> bool {
-        self.taught.had(self.who, id)
+        let l = LESSONS.iter().find(|l| l.id == id).expect("a lesson");
+        self.taught.had(self.who, &l.mark(self.facts.style))
     }
 }
 
 /// A lesson's trigger: the facts that make it due, and what the player then does.
 type Trigger = (&'static str, fn(&mut Facts), fn(&mut Play));
 
-/// Every lesson with its moment and its end; one that only has to be read ends itself.
+/// Every lesson with its moment and the act that ends it (nothing, for one that only has to
+/// be read and ends itself).
 const TRIGGERS: &[Trigger] = &[
-    ("look", |_| {}, |p| p.facts.view.0 += 90.0),
+    ("look", |_| {}, |p| p.lessons.turned(10.0)),
     ("move", |_| {}, |p| p.facts.at.x += 100.0),
     (
         "attack",
@@ -164,15 +204,22 @@ const TRIGGERS: &[Trigger] = &[
     ),
     (
         "body_skill",
-        |f| f.body = cell("Mighty Strike", Action::Skill(1), How::Close),
-        |p| p.facts.body.as_mut().expect("the skill").used = true,
+        |f| {
+            f.body = cell("Mighty Strike", Action::Skill(1), How::Close);
+            f.enemy = enemy(100.0);
+        },
+        |p| use_it(&mut p.facts.body),
     ),
     (
         "objective",
         |f| f.goal = Some(600.0),
-        |p| p.facts.goal = Some(100.0),
+        |p| walk_to_the_goal(p, 300.0),
     ),
-    ("guard", |f| f.foe = Some(40.0), |p| p.lessons.blocked()),
+    (
+        "guard",
+        |f| (f.swing, f.fighting) = (true, true),
+        |p| p.lessons.blocked(),
+    ),
     (
         "kit",
         |f| {
@@ -180,26 +227,37 @@ const TRIGGERS: &[Trigger] = &[
             f.health = 0.5;
             f.fighting = true;
         },
-        |p| p.facts.kit.as_mut().expect("the kit").used = true,
+        |p| use_it(&mut p.facts.kit),
     ),
     ("rest", |f| f.health = 0.6, |p| p.facts.seated = true),
     (
         "second",
-        |f| f.second = cell("Shield Bash", Action::Second, How::Close),
-        |p| p.facts.second.as_mut().expect("the move").used = true,
+        |f| {
+            f.second = cell("Shield Bash", Action::Second, How::Close);
+            f.enemy = enemy(100.0);
+        },
+        |p| use_it(&mut p.facts.second),
     ),
     (
         "weapon_skill",
-        |f| f.weapon = cell("Illusion Slash", Action::Skill(2), How::Aimed),
-        |p| p.facts.weapon.as_mut().expect("the skill").used = true,
+        |f| {
+            f.weapon = cell("Illusion Slash", Action::Skill(2), How::Aimed);
+            f.enemy = enemy(700.0);
+        },
+        |p| use_it(&mut p.facts.weapon),
     ),
     (
         "signature",
-        |f| f.signature = cell("Whirlwind", Action::Skill(3), How::Alone),
-        |p| p.facts.signature.as_mut().expect("the skill").used = true,
+        |f| {
+            f.signature = cell("Whirlwind", Action::Skill(3), How::Alone);
+            f.enemy = enemy(100.0);
+        },
+        |p| use_it(&mut p.facts.signature),
     ),
     // (What the zone tells of a blow is no fact of a frame: `Play::tag`.)
     ("weak", |_| {}, |_| {}),
+    ("own_side", |_| {}, |_| {}),
+    ("own_side_again", |_| {}, |_| {}),
     (
         "cleanse",
         |f| {
@@ -220,7 +278,7 @@ const TRIGGERS: &[Trigger] = &[
             f.foes = 2;
             f.target = Some(7);
         },
-        |p| p.facts.target = Some(8),
+        |p| p.lessons.chose(),
     ),
     (
         "reload",
@@ -231,18 +289,106 @@ const TRIGGERS: &[Trigger] = &[
         |_| {},
     ),
     ("stamina", |f| f.stamina = 0.2, |_| {}),
-    ("mana", |f| f.mana = 0.45, |_| {}),
+    ("mana", |f| f.mana = 0.45, |p| p.facts.seated = true),
     ("harm", |f| f.harm = Some("Bleeding".to_string()), |_| {}),
-    ("squad", |f| f.squad = 3, |_| {}),
     (
         "journey_map",
         |f| {
             f.map = true;
             f.opened = true;
         },
-        |_| {},
+        |p| p.facts.journey = true,
     ),
 ];
+
+fn use_it(cell: &mut Option<Cell>) {
+    if let Some(cell) = cell {
+        cell.used = true;
+    }
+}
+
+/// He walks until the goal is `far` off, as fast as a body runs.
+fn walk_to_the_goal(p: &mut Play, far: f32) {
+    while p.facts.goal.is_some_and(|now| now > far) {
+        p.facts.goal = p.facts.goal.map(|now| now - 20.0);
+        p.facts.at.x += 20.0;
+        p.frame();
+    }
+}
+
+/// The lessons that ask for nothing but to be read: they have no act.
+const READ: [&str; 6] = [
+    "weak",
+    "reload",
+    "harm",
+    "stamina",
+    "own_side",
+    "own_side_again",
+];
+
+/// **What is done is done** (A-14, A-18): the act that ends a lesson strikes it off whenever
+/// it is done, before the lesson's moment, behind an open window, while another stands; and
+/// no other act does.
+#[test]
+fn an_act_done_early_strikes_its_lesson_off_and_no_other_does() {
+    for (id, moment, act) in TRIGGERS.iter().filter(|t| !READ.contains(&t.0)) {
+        for behind_a_window in [false, true] {
+            let mut p = Play::grown(quiet(), id);
+            moment(&mut p.facts);
+            let full = p.facts.clone();
+            // The act with its moment not here: nobody near, nothing opened, no fight.
+            p.facts = Facts {
+                style: full.style,
+                struck: full.struck,
+                body: full.body.clone(),
+                second: full.second.clone(),
+                weapon: full.weapon.clone(),
+                signature: full.signature.clone(),
+                kit: full.kit.clone(),
+                goal: full.goal,
+                ..quiet()
+            };
+            p.facts.open = false;
+            p.learns(&[id]);
+            p.run(0.5);
+            assert_eq!(p.up(), None, "{id}");
+            act(&mut p);
+            p.run(0.3);
+            assert!(p.had(id), "{id}: done, and still to be learned");
+            // Its moment comes: it is not said.
+            let time = p.facts.time;
+            p.facts = Facts {
+                time,
+                open: !behind_a_window,
+                ..full
+            };
+            p.run(4.0);
+            p.facts.open = true;
+            p.run(4.0);
+            assert_eq!(
+                p.said,
+                Vec::<String>::new(),
+                "{id} is said after it was done"
+            );
+        }
+    }
+    // Every act but its own leaves a lesson where it stands. (Sitting is what two teach.)
+    for (id, moment, _) in TRIGGERS.iter().filter(|t| !READ.contains(&t.0)) {
+        for (other, _, act) in TRIGGERS.iter().filter(|t| t.0 != *id) {
+            if matches!((*id, *other), ("rest", "mana") | ("mana", "rest")) {
+                continue;
+            }
+            let mut p = Play::grown(quiet(), id);
+            moment(&mut p.facts);
+            p.learns(&[id]);
+            p.run(GOAL_SECS + 1.5);
+            assert_eq!(p.up().as_deref(), Some(*id));
+            act(&mut p);
+            p.run(0.3);
+            assert!(!p.had(id), "{id} was ended by what ends {other}");
+        }
+    }
+}
 
 #[test]
 fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
@@ -255,6 +401,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
     }
     for (id, moment, act) in TRIGGERS {
         let mut p = Play::grown(quiet(), id);
+        p.facts.struck = *id != "attack";
         // Before its moment, nothing. (Looking and walking are due from the first frame.)
         if !matches!(*id, "look" | "move") {
             p.run(2.0);
@@ -262,8 +409,15 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         }
         let calm = p.facts.clone();
         moment(&mut p.facts);
+        p.learns(&[id]);
         p.tag = (*id == "weak").then_some(false);
-        p.run(2.0);
+        p.own = id.starts_with("own_side");
+        // (A goal has to stand before it is one he has not seen.)
+        p.run(if *id == "objective" {
+            GOAL_SECS + 1.0
+        } else {
+            2.0
+        });
         assert_eq!(p.up().as_deref(), Some(*id));
         assert!(!p.had(id), "{id} is up and not had yet");
         // Done: it goes, and at once what it was about may come again without it.
@@ -291,19 +445,15 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         let mut later = Play::grown(quiet(), id);
         later.taught = p.taught.clone();
         moment(&mut later.facts);
-        later.tag = p.tag;
+        (later.tag, later.own) = (p.tag, p.own);
         later.facts.struck = true;
         later.run(30.0);
         assert!(later.said.is_empty(), "{id} for the same character");
         // Another character has had none of it.
-        later.who = "Brann";
+        later.here("Brann");
         moment(&mut later.facts);
-        // (One that has struck nobody yet has not learned what follows a blow.)
-        let follows = |l: &&Lesson| *id != "attack" || l.id != AFTER_A_BLOW;
-        for l in LESSONS.iter().filter(|l| l.id != *id).filter(follows) {
-            later.taught.learn("Brann", l.id);
-        }
-        later.run(2.0);
+        later.learns(&[id]);
+        later.run(GOAL_SECS + 1.0);
         assert_eq!(later.up().as_deref(), Some(*id), "{id} for a new character");
     }
 }
@@ -313,32 +463,38 @@ fn the_first_minute_is_one_lesson_after_another() {
     let mut p = Play::new(quiet());
     p.taught = Taught::default();
     p.facts.dummy = Some(("a training dummy".to_string(), 288.0));
+    p.facts.enemy = p.facts.dummy.clone();
     p.facts.goal = Some(288.0);
     p.facts.body = cell("Mighty Strike", Action::Skill(1), How::Close);
     p.run(2.0);
     assert_eq!(p.up().as_deref(), Some("look"));
-    p.facts.view.0 += 45.0;
+    p.lessons.turned(45.0);
     p.run(3.0);
     assert_eq!(p.up().as_deref(), Some("move"));
     p.facts.at.x += 200.0;
     p.run(3.0);
     assert_eq!(p.up().as_deref(), Some("attack"));
     p.facts.struck = true;
+    // The first blow has its banner; the skill is told of after it.
+    p.facts.banner = true;
     p.run(3.0);
+    assert_eq!(p.up(), None);
+    p.facts.banner = false;
+    p.run(2.0);
     assert_eq!(p.up().as_deref(), Some("body_skill"));
-    p.facts.body.as_mut().expect("the skill").used = true;
+    use_it(&mut p.facts.body);
     p.facts.goal = Some(420.0);
-    p.run(3.0);
+    p.run(GOAL_SECS + 2.0);
     assert_eq!(p.up().as_deref(), Some("objective"));
-    // Somebody comes who fights: that cannot wait.
-    p.facts.foe = Some(60.0);
+    // Somebody swings at him: that cannot wait.
+    (p.facts.foe, p.facts.swing, p.facts.fighting) = (Some(-60.0), true, true);
     p.run(0.2);
     assert_eq!(p.up().as_deref(), Some("guard"));
     p.lessons.blocked();
     p.run(1.0);
-    p.facts.foe = None;
-    // The other had not been up long enough to be read: it comes back.
-    p.run(2.0);
+    (p.facts.foe, p.facts.swing, p.facts.fighting) = (None, false, false);
+    // The other stepped back for the fight, and is there again after it.
+    p.run(3.0);
     assert_eq!(p.up().as_deref(), Some("objective"));
     p.run(NEWS_SECS + 1.0);
     // Won: a banner first, then what it opened, then what being unbound is.
@@ -351,7 +507,7 @@ fn the_first_minute_is_one_lesson_after_another() {
     p.facts.banner = false;
     p.run(CALM_SECS + 0.5);
     assert_eq!(p.up().as_deref(), Some("second"));
-    p.facts.second.as_mut().expect("the move").used = true;
+    use_it(&mut p.facts.second);
     p.run(3.0);
     assert_eq!(p.up().as_deref(), Some("build"));
     // (The window covers the lane; when it closes, that was learned.)
@@ -372,7 +528,7 @@ fn who_does_the_thing_before_being_told_is_not_told() {
     // Turned and walked before the first lesson could be read.
     p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
     p.frame();
-    p.facts.view.0 += 60.0;
+    p.lessons.turned(60.0);
     p.facts.at.x += 150.0;
     p.facts.struck = true;
     p.run(4.0);
@@ -390,28 +546,451 @@ fn a_lesson_runs_out_after_twenty_seconds_of_somebody_there() {
     p.run(60.0);
     assert_eq!(p.up().as_deref(), Some("look"));
     p.there = true;
-    p.run(TEACH_SECS - IDLE_SECS - 1.0);
+    p.frame();
+    // From his first touch on the clock runs, though he only reads.
+    p.there = false;
+    p.run(TEACH_SECS - 1.0);
     assert_eq!(p.up().as_deref(), Some("look"));
     p.run(2.0);
     assert_eq!(p.up(), None);
     assert!(p.had("look"));
     p.run(30.0);
     assert_eq!(p.said, ["look"]);
+    // Gone for more than a minute: what comes up then waits for him.
+    let mut p = Play::grown(quiet(), "build");
+    p.frame();
+    p.there = false;
+    p.run(IDLE_SECS + 1.0);
+    p.facts.opened = true;
+    p.run(60.0);
+    assert_eq!(p.up().as_deref(), Some("build"));
 }
 
 #[test]
 fn a_moment_that_passes_unread_comes_back_and_one_that_was_read_does_not() {
+    let near = |p: &mut Play, far| p.facts.enemy = enemy(far);
     for (secs, comes_back) in [(2.0, true), (READ_SECS + 1.0, false)] {
-        let mut p = Play::grown(quiet(), "guard");
-        p.facts.foe = Some(-50.0);
-        p.run(secs);
-        assert_eq!(p.up().as_deref(), Some("guard"));
-        p.facts.foe = None;
+        let mut p = Play::grown(quiet(), "second");
+        p.facts.second = cell("Shield Bash", Action::Second, How::Close);
+        near(&mut p, 100.0);
+        p.run(1.0 + secs);
+        assert_eq!(p.up().as_deref(), Some("second"));
+        near(&mut p, 2000.0);
         p.run(1.5);
         assert_eq!(p.up(), None, "he is gone");
-        p.facts.foe = Some(-50.0);
+        near(&mut p, 100.0);
         p.run(2.0);
         assert_eq!(p.up().is_some(), comes_back, "after {secs} s");
+    }
+}
+
+/// B-3: over the bar stood what a build is, and a man with a mace was hitting the player.
+#[test]
+fn nothing_that_is_not_about_the_fight_is_said_in_one() {
+    let peace = LESSONS.iter().filter(|l| l.kind == Kind::Peace);
+    let peace: Vec<&str> = peace.map(|l| l.id).collect();
+    for told in ["rest", "mana", "objective", "build", "journey_map"] {
+        assert!(peace.contains(&told), "{told}");
+    }
+    for id in peace {
+        let mut p = Play::grown(quiet(), id);
+        let moment = TRIGGERS.iter().find(|t| t.0 == id).expect("tested").1;
+        moment(&mut p.facts);
+        // A fight is on, whoever is struck in it.
+        p.facts.fighting = true;
+        p.run(20.0);
+        assert_eq!(p.up(), None, "{id} in a fight");
+        p.facts.fighting = false;
+        p.run(CALM_SECS * 0.5);
+        assert_eq!(p.up(), None, "{id} between two blows");
+        p.run(GOAL_SECS + 1.0);
+        assert_eq!(p.up().as_deref(), Some(id), "{id} in peace");
+        // Read for longer than it takes, and a fight begins: it steps back at once, and is
+        // there again after it.
+        p.run(READ_SECS + 1.0);
+        p.facts.fighting = true;
+        p.run(0.2);
+        assert_eq!(p.up(), None, "{id} steps back");
+        assert!(!p.had(id));
+        p.run(10.0);
+        p.facts.fighting = false;
+        p.run(3.0);
+        assert_eq!(p.up().as_deref(), Some(id), "{id} is there again");
+    }
+}
+
+/// The build's sentence is one to stop for: it comes to one who stands.
+#[test]
+fn the_build_is_told_to_one_who_stands() {
+    let mut p = Play::grown(quiet(), "build");
+    p.facts.opened = true;
+    for _ in 0..60 {
+        p.facts.at.x += 20.0;
+        p.frame();
+    }
+    assert_eq!(p.up(), None, "he runs");
+    p.run(STAND_SECS + 0.3);
+    assert_eq!(p.up().as_deref(), Some("build"));
+    for _ in 0..20 {
+        p.facts.at.x += 20.0;
+        p.frame();
+    }
+    assert_eq!(p.up().as_deref(), Some("build"), "he may go on");
+}
+
+/// A-14: the marker is told of to one who does not go toward it, and to nobody else.
+#[test]
+fn the_marker_is_told_of_when_he_has_not_gone_toward_it() {
+    let mut p = Play::grown(quiet(), "objective");
+    p.facts.goal = Some(1300.0);
+    p.run(1.0);
+    walk_to_the_goal(&mut p, 1100.0);
+    assert!(p.had("objective"), "he follows it");
+    p.run(20.0);
+    assert!(p.said.is_empty(), "{:?}", p.said);
+    // One who walks about, a little nearer and a little further, does not.
+    let mut p = Play::grown(quiet(), "objective");
+    for i in 0..80 {
+        p.facts.goal = Some(1300.0 + if i % 10 < 5 { 60.0 } else { 0.0 });
+        p.frame();
+    }
+    assert_eq!(p.up().as_deref(), Some("objective"));
+    // Another goal, nearer than the last: that is no step of his.
+    let mut p = Play::grown(quiet(), "objective");
+    p.facts.goal = Some(1300.0);
+    p.run(1.0);
+    p.facts.goal = Some(500.0);
+    p.run(1.0);
+    assert!(!p.had("objective"));
+    // Its way was asked for on the journey's map.
+    let mut p = Play::grown(quiet(), "objective");
+    (p.facts.goal, p.facts.way) = (None, true);
+    p.frame();
+    assert!(p.had("objective"));
+}
+
+/// The one whose moment passes soonest is said: the number's word before the skill, a skill
+/// with somebody to use it on before what waits for peace, and no skill with nobody there.
+#[test]
+fn what_passes_first_is_said_first() {
+    let mut p = Play::knows(quiet(), &["weak", "second", "build", "journey_map"]);
+    p.facts.second = cell("Shield Bash", Action::Second, How::Close);
+    p.facts.opened = true;
+    p.facts.map = true;
+    p.facts.enemy = enemy(700.0);
+    p.run(3.0);
+    assert_eq!(p.up().as_deref(), Some("build"), "he is too far for a bash");
+    p.facts.enemy = enemy(150.0);
+    p.facts.fighting = true;
+    p.lessons.tagged(true);
+    p.run(1.5);
+    assert_eq!(p.up().as_deref(), Some("weak"));
+    p.run(NEWS_SECS + 1.5);
+    assert_eq!(p.up().as_deref(), Some("second"));
+    use_it(&mut p.facts.second);
+    p.facts.fighting = false;
+    p.run(4.0);
+    assert_eq!(p.up().as_deref(), Some("build"));
+    // Its window is opened while it stands; the journey's map was looked at long before.
+    p.facts.journey = true;
+    p.frame();
+    p.facts.journey = false;
+    p.facts.sheet = true;
+    p.run(1.0);
+    p.facts.sheet = false;
+    p.run(10.0);
+    assert_eq!(p.said, ["build", "weak", "second", "build"]);
+}
+
+/// A-17: other keys under the same fingers. The four of the hands are said again, each until
+/// it is done in that style, once a style.
+#[test]
+fn another_control_style_is_taught_from_its_first_step() {
+    let hands: Vec<&str> = LESSONS.iter().filter(|l| l.hands).map(|l| l.id).collect();
+    assert_eq!(hands, ["guard", "look", "move", "attack"]);
+    let mut p = Play::knows(quiet(), &[]);
+    p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
+    p.facts.enemy = p.facts.dummy.clone();
+    // Everything was done in the first style, today as well.
+    p.lessons.turned(90.0);
+    p.facts.at.x += 300.0;
+    p.lessons.landed();
+    p.run(5.0);
+    assert!(p.said.is_empty(), "{:?}", p.said);
+    p.facts.style = Style::Rpg;
+    p.run(QUIET_SECS + 0.5);
+    assert_eq!(p.up().as_deref(), Some("look"));
+    assert!(up_says(&p).contains("{k.zoom}"), "in its own words");
+    p.lessons.looked();
+    p.run(3.0);
+    assert_eq!(p.up().as_deref(), Some("move"));
+    p.facts.at.x += 100.0;
+    p.run(3.0);
+    assert_eq!(p.up().as_deref(), Some("attack"));
+    assert!(
+        !p.had("attack"),
+        "a blow of the other style is not one of this"
+    );
+    p.lessons.landed();
+    p.run(3.0);
+    (p.facts.swing, p.facts.fighting) = (true, true);
+    p.run(1.0);
+    assert_eq!(p.up().as_deref(), Some("guard"));
+    // Back: nothing of the style left behind stands in this one, and nothing is said twice.
+    p.facts.style = Style::Action;
+    p.run(1.0);
+    assert_eq!(p.up(), None);
+    p.facts.style = Style::Rpg;
+    p.run(1.0);
+    p.lessons.blocked();
+    p.run(1.0);
+    (p.facts.swing, p.facts.fighting) = (false, false);
+    p.run(30.0);
+    assert_eq!(p.said, ["look", "move", "attack", "guard", "guard"]);
+}
+
+/// C-42: another machine, the same character. What his stages prove is not taught again, in
+/// the style he plays; what they do not prove is, once.
+#[test]
+fn what_the_stages_prove_is_not_taught_on_another_machine() {
+    let mut p = Play::new(quiet());
+    p.facts.known = false;
+    p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
+    p.facts.enemy = p.facts.dummy.clone();
+    p.facts.body = cell("Mighty Strike", Action::Skill(1), How::Close);
+    p.facts.second = cell("Shield Bash", Action::Second, How::Close);
+    p.facts.goal = Some(1300.0);
+    // The zone's word comes with the first frames.
+    p.frame();
+    (p.facts.known, p.facts.struck, p.facts.fought) = (true, true, true);
+    p.run(3.0);
+    for id in ["look", "move", "attack", "guard", "body_skill", "objective"] {
+        assert!(p.had(id), "{id}");
+    }
+    assert_eq!(
+        p.up().as_deref(),
+        Some("second"),
+        "he may never have used it"
+    );
+    use_it(&mut p.facts.second);
+    p.run(1.5);
+    // He takes another style here: that one is new to him, on this machine and tomorrow.
+    p.facts.style = Style::Rpg;
+    p.run(QUIET_SECS + 0.5);
+    assert_eq!(p.up().as_deref(), Some("look"));
+    let mut tomorrow = Play::new(p.facts.clone());
+    tomorrow.taught = p.taught.clone();
+    tomorrow.run(1.0);
+    assert_eq!(tomorrow.up().as_deref(), Some("look"));
+    // One whose next stage was passed with the cell on the bar has used it.
+    let mut p = Play::new(quiet());
+    (p.facts.struck, p.facts.fought, p.facts.used_to) = (true, true, opens::SECOND);
+    p.frame();
+    assert!(p.had("second") && !p.had("weapon_skill"));
+    // The first blow alone proves the first three.
+    let mut p = Play::new(quiet());
+    p.facts.struck = true;
+    p.frame();
+    assert!(p.had("look") && p.had("move") && !p.had("guard"));
+}
+
+/// C-37: back in the Yard, alone at a wall, the first word was of a blow and a red shape.
+#[test]
+fn a_blow_is_spoken_of_while_somebody_strikes() {
+    let mut p = Play::grown(quiet(), "guard");
+    // The master stands near enough to see him, and strikes nobody.
+    (p.facts.foe, p.facts.foes) = (Some(-60.0), 1);
+    p.run(30.0);
+    assert!(p.said.is_empty(), "{:?}", p.said);
+    (p.facts.swing, p.facts.fighting) = (true, true);
+    p.run(0.2);
+    assert_eq!(p.up().as_deref(), Some("guard"));
+    (p.facts.swing, p.facts.fighting) = (false, false);
+    p.run(0.2);
+    assert_eq!(p.up(), None);
+}
+
+/// C-12, A-25: any turn a hand makes on purpose, and in the Classic style the wheel and the
+/// drag whatever the camera could do with them.
+#[test]
+fn a_small_turn_is_a_look() {
+    let mut p = Play::grown(quiet(), "look");
+    p.run(1.0);
+    p.lessons.turned(17.0);
+    p.run(1.0);
+    assert!(p.had("look"));
+    let mut p = Play::grown(quiet(), "look");
+    p.facts.style = Style::Rpg;
+    p.run(1.0);
+    p.lessons.dragged(4.0);
+    p.run(1.0);
+    assert!(!p.had("look"), "a click that slipped");
+    p.lessons.dragged(30.0);
+    p.run(1.0);
+    assert!(p.had("look"));
+    // The wheel is the first thing he touches at all.
+    let mut p = Play::grown(quiet(), "look");
+    p.facts.style = Style::Rpg;
+    p.there = false;
+    p.run(4.0);
+    assert_eq!(p.up().as_deref(), Some("look"));
+    p.lessons.looked();
+    p.run(0.2);
+    assert!(p.had("look") && p.up().is_none());
+}
+
+/// C-15: hurt, in peace: sit, or take a bandage, with their keys.
+#[test]
+fn who_is_hurt_is_told_to_sit_or_to_use_a_bandage() {
+    let mut p = Play::grown(quiet(), "rest");
+    p.facts.health = 82.0 / 114.0;
+    p.facts.foes = 1;
+    p.run(3.0);
+    assert_eq!(p.up(), None, "one stands there who would strike him");
+    p.facts.foes = 0;
+    p.run(1.0);
+    assert_eq!(p.up().as_deref(), Some("rest"));
+    assert!(up_says(&p).starts_with("You are hurt. {k.sit} to sit: "));
+    p.facts.kit = cell("Bandage", Action::Item(1), How::Alone);
+    p.run(1.0);
+    let says = crate::words::caps(&up_says(&p), Style::Action, Platform::Native);
+    assert_eq!(
+        says,
+        "You are hurt. Z to sit until it heals, or F for a Bandage."
+    );
+    use_it(&mut p.facts.kit);
+    p.run(0.5);
+    assert!(p.had("rest"));
+}
+
+/// B-48: three of three bolts went into his healer, and nothing said so. The first blow on
+/// one of the own side is told of by name; and once more to who does it thrice in one fight.
+#[test]
+fn a_blow_on_ones_own_is_told_by_name() {
+    let mut p = Play::knows(quiet(), &["own_side", "own_side_again"]);
+    p.facts.fighting = true;
+    p.run(1.5);
+    p.lessons.struck_own("Mender".to_string());
+    p.run(1.0);
+    assert_eq!(
+        up_says(&p),
+        "That was Mender. Your blows wound your own side."
+    );
+    p.lessons.struck_own("Ironclad".to_string());
+    p.run(1.0);
+    assert!(up_says(&p).contains("Mender"), "the one it is about");
+    p.run(NEWS_SECS + 2.0);
+    // Twice in this fight: enough was said.
+    assert_eq!(p.said, ["own_side"]);
+    p.facts.fighting = false;
+    p.run(TAG_SECS + 2.0);
+    // Another fight: one slip, and another, say nothing; the third does.
+    p.facts.fighting = true;
+    for blow in 1..=3 {
+        p.lessons.struck_own("Ironclad".to_string());
+        p.run(2.0);
+        assert_eq!(p.up().is_some(), blow == 3, "blow {blow}");
+    }
+    assert!(up_says(&p).contains("Ironclad"));
+    p.run(NEWS_SECS + 2.0);
+    for _ in 0..9 {
+        p.lessons.struck_own("Ironclad".to_string());
+        p.run(1.0);
+    }
+    assert_eq!(p.said, ["own_side", "own_side_again"]);
+}
+
+/// B-42: a heal pressed seven times waited for a click, and nothing said so. What mends is
+/// taught when somebody can be mended, and how it is aimed in the style that is played.
+#[test]
+fn a_heal_says_whom_it_goes_to_and_how() {
+    let mut p = Play::grown(quiet(), "second");
+    p.facts.second = cell("Mend", Action::Second, How::Friend);
+    p.facts.enemy = enemy(100.0);
+    p.run(3.0);
+    assert_eq!(p.up(), None, "nobody is wounded");
+    p.facts.wounded = Some(300.0);
+    p.run(1.0);
+    let said = |p: &mut Play, style, platform, target: Option<bool>| {
+        (p.facts.style, p.facts.platform) = (style, platform);
+        p.learns(&["second"]);
+        p.facts.target = target.map(|_| 7);
+        p.facts.friend = target == Some(true);
+        p.run(2.0);
+        crate::words::caps(&up_says(p), style, platform)
+    };
+    use Platform::{Native, Touch};
+    for (style, platform, target, says) in [
+        (Style::Action, Native, None, "Aim it at the one to heal."),
+        (Style::Rpg, Native, None, "Then click the one to heal."),
+        (
+            Style::Rpg,
+            Native,
+            Some(true),
+            "It goes to the one you picked.",
+        ),
+        (
+            Style::Rpg,
+            Native,
+            Some(false),
+            "First click one of your side.",
+        ),
+        (Style::Rpg, Touch, None, "Then tap the one to heal."),
+    ] {
+        let text = said(&mut p, style, platform, target);
+        assert!(text.contains("Mend") && text.ends_with(says), "{text:?}");
+    }
+}
+
+/// B-49: "Healing Spring, your signature. Then click an enemy." What is said of an ability's
+/// aim is what the content has it do.
+#[test]
+fn how_a_skill_is_aimed_is_said_by_what_it_does() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(std::path::Path::new(dir), gm_core::tick::TickRate::COMBAT)
+        .expect("the content");
+    let how = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        How::of(&def.expect("an ability").ability)
+    };
+    let table: [(How, &[&str]); 7] = [
+        (How::Friend, &["mend"]),
+        (How::Side, &["sanctuary"]),
+        (
+            How::Aimed,
+            &["firebolt", "dispel", "arrow_rain", "briar", "charge"],
+        ),
+        (
+            How::Close,
+            &["overhead", "kick", "break_armor", "poison_cloud"],
+        ),
+        (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
+        (How::Own, &["haste", "slip", "will_of_steel"]),
+        (How::Alone, &["dash", "leap", "blink"]),
+    ];
+    for (is, keys) in table {
+        for key in keys {
+            assert_eq!(how(key), is, "{key}");
+        }
+    }
+    let mut f = quiet();
+    let says = |f: &Facts, how| w(reach(f, how)).to_string();
+    assert_eq!(says(&f, How::Side), "Aim it at your side.");
+    f.style = Style::Rpg;
+    assert_eq!(says(&f, How::Side), "Then click where your side stands.");
+    assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
+    f.platform = Platform::Touch;
+    assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
+}
+
+/// A-11: the key that dodges is not said to jump.
+#[test]
+fn space_is_said_to_do_what_it_does() {
+    for (dash, says) in [(false, "to jump."), (true, "to dash.")] {
+        let mut p = Play::grown(quiet(), "move");
+        p.facts.dash = dash;
+        p.run(1.0);
+        assert!(up_says(&p).ends_with(says), "{}", up_says(&p));
     }
 }
 
@@ -420,14 +999,7 @@ fn a_moment_that_passes_unread_comes_back_and_one_that_was_read_does_not() {
 /// fight opened is told (2026-12-24: it stood there and hid that).
 #[test]
 fn the_guard_is_over_with_the_fight_though_another_who_fights_is_near() {
-    let mut p = Play::grown(quiet(), "guard");
-    p.taught.forget("Ana");
-    for l in LESSONS
-        .iter()
-        .filter(|l| !["guard", "second"].contains(&l.id))
-    {
-        p.taught.learn("Ana", l.id);
-    }
+    let mut p = Play::knows(quiet(), &["guard", "second"]);
     p.facts.guard.as_mut().expect("it").parry = true;
     (p.facts.foe, p.facts.fighting) = (Some(-100.0), true);
     p.run(3.0);
@@ -441,6 +1013,7 @@ fn the_guard_is_over_with_the_fight_though_another_who_fights_is_near() {
         "blows were traded just now"
     );
     p.facts.second = cell("Flame Burst", Action::Second, How::Alone);
+    p.facts.enemy = enemy(300.0);
     p.facts.fighting = false;
     p.run(CALM_SECS + QUIET_SECS + 1.0);
     assert_eq!(p.up().as_deref(), Some("second"));
@@ -467,8 +1040,7 @@ fn nothing_is_taught_behind_a_window_after_a_death_or_when_a_zone_is_left() {
 
 #[test]
 fn a_new_character_of_an_old_name_is_taught_again() {
-    let mut p = Play::grown(quiet(), "guard");
-    p.taught.learn("Ana", "guard");
+    let mut p = Play::knows(quiet(), &[]);
     let marks = p.taught.clone();
     // The same character, back another day: the journey says it has struck.
     p.run(5.0);
@@ -501,14 +1073,7 @@ fn up_says(p: &Play) -> String {
 /// alone with it after its twenty seconds.
 #[test]
 fn a_first_blow_that_met_only_the_air_is_told_what_was_wrong_until_one_lands() {
-    let mut p = Play::grown(quiet(), "attack");
-    p.taught.forget("Ana");
-    for l in LESSONS
-        .iter()
-        .filter(|l| !["attack", AFTER_A_BLOW].contains(&l.id))
-    {
-        p.taught.learn("Ana", l.id);
-    }
+    let mut p = Play::knows(quiet(), &["attack"]);
     p.facts.struck = false;
     p.facts.dummy = Some(("a training dummy".to_string(), 80.0));
     p.run(2.0);
@@ -554,16 +1119,12 @@ fn a_moment_of_calm_is_a_second_long() {
 /// bandage comes first, and the guard's lesson again after it.
 #[test]
 fn the_bandage_is_told_before_the_guard() {
-    let mut p = Play::grown(quiet(), "guard");
-    p.taught.forget("Ana");
-    for l in LESSONS.iter().filter(|l| !["guard", "kit"].contains(&l.id)) {
-        p.taught.learn("Ana", l.id);
-    }
-    p.facts.foe = Some(-50.0);
+    let mut p = Play::knows(quiet(), &["guard", "kit"]);
+    (p.facts.foe, p.facts.fighting) = (Some(-50.0), true);
     p.facts.kit = cell("Bandage", Action::Item(1), How::Alone);
     p.run(2.0);
     assert_eq!(p.up().as_deref(), Some("guard"));
-    (p.facts.health, p.facts.fighting) = (0.4, true);
+    p.facts.health = 0.4;
     p.run(0.3);
     assert_eq!(p.up().as_deref(), Some("kit"));
     p.facts.kit.as_mut().expect("it").used = true;
@@ -579,7 +1140,7 @@ fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
         let mut p = Play::grown(quiet(), "weak");
         p.frame();
         p.lessons.tagged(strong);
-        p.run(1.0);
+        p.run(1.5);
         assert_eq!(p.up().as_deref(), Some("weak"));
         p.lessons.tagged(!strong);
         p.run(1.0);
@@ -603,14 +1164,7 @@ fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
 /// elsewhere, and each is said once.
 #[test]
 fn a_shrine_in_the_room_is_named_and_none_is_not() {
-    let mut p = Play::grown(quiet(), "harm");
-    p.taught.forget("Ana");
-    for l in LESSONS
-        .iter()
-        .filter(|l| !["harm", "cleanse"].contains(&l.id))
-    {
-        p.taught.learn("Ana", l.id);
-    }
+    let mut p = Play::knows(quiet(), &["harm", "cleanse"]);
     p.facts.harm = Some("Bleeding".to_string());
     p.run(NEWS_SECS + 2.0);
     p.facts.shrine = true;
@@ -641,7 +1195,7 @@ fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
     // A parry is learned by a parry, not by the key: pressed too early it is still up.
     let mut p = Play::grown(quiet(), "guard");
     p.facts.guard = guard("Parry", true);
-    p.facts.foe = Some(20.0);
+    (p.facts.foe, p.facts.fighting) = (Some(20.0), true);
     p.run(2.0);
     p.facts.guard.as_mut().expect("it").up = true;
     p.run(3.0);
@@ -649,6 +1203,32 @@ fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
     p.lessons.parried();
     p.run(0.2);
     assert!(p.had("guard"));
+}
+
+/// A-23: a guard that failed has taught nothing. Held with nobody there, or up too early, it
+/// leaves the lesson for the next fight, three times in all.
+#[test]
+fn a_guard_that_turned_nothing_does_not_end_its_lesson() {
+    for parry in [false, true] {
+        let mut p = Play::grown(quiet(), "guard");
+        let hold = |p: &mut Play, up| {
+            let guard = p.facts.guard.as_mut().expect("it");
+            (guard.parry, guard.up) = (parry, up);
+        };
+        hold(&mut p, true);
+        p.run(5.0);
+        assert!(!p.had("guard"), "nobody struck at it");
+        for fight in 1..=3 {
+            (p.facts.swing, p.facts.fighting) = (true, true);
+            p.run(READ_SECS + 2.0);
+            assert_eq!(p.up().as_deref(), Some("guard"), "fight {fight}");
+            hold(&mut p, fight % 2 == 0);
+            (p.facts.swing, p.facts.fighting) = (false, false);
+            p.run(3.0);
+            assert_eq!(p.up(), None);
+            assert_eq!(p.had("guard"), fight == 3, "fight {fight}");
+        }
+    }
 }
 
 /// What a lesson may be asked to say: every way to strike and to guard, every ability of
@@ -703,7 +1283,11 @@ fn asked(facts: &Facts, style: Style, platform: Platform) -> Vec<(&'static str, 
     }
     let did = Did {
         tag: facts.target.map(|_| (false, 0.0)),
-        struck: facts.target.map(|_| 2.0),
+        own: Some(("Frostweaver".to_string(), 0.0)),
+        hands: Hands {
+            struck: facts.target.map(|_| 2.0),
+            ..Hands::default()
+        },
         ..Did::default()
     };
     // What a keyboard in the Classic style alone is taught.

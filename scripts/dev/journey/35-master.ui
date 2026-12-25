@@ -14,12 +14,7 @@ wait screen game
 expect #game.zone says "Town"
 sleep 1.5
 
-# Somebody who fights is near: the lesson of the guard is up before his first blow, by
-# what the own hands can do about it (CLIENT.md 4.10).
 step the ring
-@action expect #notice.teach says "red shape"
-@rpg expect #notice.teach says "red shape"
-@fps expect #notice.teach says "You have no guard"
 wait frames 3
 shot 35-yard-ring
 
@@ -28,7 +23,11 @@ step the sparring master
 @action hold W 0.3
 @rpg hold W 0.3
 @fps hold W 0.12
-sleep 1
+# With a blow in the air, and not before, what the own hands can do about it (CLIENT.md 4.10).
+@action expect #notice.teach says "red shape"
+@rpg expect #notice.teach says "red shape"
+@fps expect #notice.teach says "You have no guard"
+wait frames 3
 shot 36-yard-master
 
 # What one does about a red shape, by the hands: the guard held, or out of it. (He is beaten in
