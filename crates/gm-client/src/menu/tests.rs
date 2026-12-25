@@ -340,6 +340,12 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
     assert!(!b.has("menu.quit"));
     assert_eq!(b.click("menu.fullscreen", None), MenuAction::PageFullscreen);
     b.offers.page_fullscreen = None;
+    // A person's offline walk leads back to where it was begun (PLAY-C C-31).
+    assert!(!b.has("menu.title"));
+    b.offers.title = true;
+    b.idle(None);
+    assert_eq!(b.click("menu.title", None), MenuAction::PageTitle);
+    b.offers.title = false;
     // Travel with a hub offered and none to ask is not offered either.
     b.offers.travel = true;
     b.idle(None);

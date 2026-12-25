@@ -639,6 +639,14 @@ own come with the stage it will stand on). *Why it is dated:* from Phase 14 unti
 day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
 face, so nobody saw it until the bodies got heads on 2026-10-23.
 
+**Before the game it sways** (2026-12-25; creation and the characters, CLIENT.md 4.2; the
+equipment window's body turns as above). Whoever took his time over the texts looked at a
+cloak. It goes between 28 and -20 degrees, to and fro once in 14 s (`SWAY`, `SWAY_S`), and
+shows its back only to a drag, which takes over and stays, as before. Until a body's own
+model is here (a browser fetches it) nobody stands there (`Content::look_to_come`): what
+stands in for its frame is somebody else (a Huntress on the list of characters was the
+Soldier with her bow).
+
 ## 6. Props in hands
 
 ### 6.1 What is held

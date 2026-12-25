@@ -644,7 +644,9 @@ in `scripts/build-web.sh`:
 - **Its ids** are the native login's (CLIENT.md 4.1): `login.tab.log_in`,
   `login.tab.new_account`, `login.account`, `login.password`, `login.password_again`,
   `login.show_password`, `login.submit`, and `login.offline` for the walk without a server
-  (hidden wherever the page can play the game, 3.9).
+  (2026-12-25: hidden wherever the page can play the game; the walk's menu leads back to the
+  form, `gmStatus("title")`, and the walk, before the title scene's gate as natively, says what
+  it is: CLIENT.md 2).
   `scripts/web-run.mjs --login` fills the form by them.
 
 **What went wrong is said in the table's words**, on a paper card, and is of two kinds
