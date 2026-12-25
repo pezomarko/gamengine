@@ -884,7 +884,12 @@ reach over the sea. The pair holds 14,085 trees.
 | the wood's edge (T07) | 0.38 (0.72) | 1.01 (1.28) | 6.9 (9.6) |
 | inside the wood | 0.41 (1.25) | 1.03 (1.30) | 7.9 (9.2) |
 
-(The crown's band to 600 m on the GPUs in this table.) Against 16 ms the integrated GPU
+(The crown's band to 600 m on the GPUs in this table. A second sitting on the package's
+tip, the band at 2.4 km, load 5: the GTX 0.35 to 0.43 ms and the software GPU 7.1 to 8.5
+ms in the same views. The integrated GPU ran three times slower in that sitting for every
+build, the last package's own with it, the river's view 2.3 to 3.1 ms where it had been
+0.88: the adapter's state and not the code, as BUILDING.md warns of a monitor in standby;
+its numbers here are the first sitting's.) Against 16 ms the integrated GPU
 has fifteen times the room, against 40 ms the software GPU five. Peak RSS 251 to 282 MB on
 the GTX, 232 to 258 MB on the integrated GPU, 317 to 334 MB on the software GPU. **The
 bands, inside the densest wood** (wood.03, 100 pines a hectare, 12 to 20 m tall), the
