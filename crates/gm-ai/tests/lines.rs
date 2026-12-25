@@ -455,7 +455,7 @@ fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
             .expect("a room")
             .boxes[0]
     };
-    let altar = of("altar_room");
+    let (chamber, altar) = (of("warden"), of("altar_room"));
     let goals = world.goals();
     let goal = |key: &str| goals.iter().find(|g| g.key == key).expect("a goal").origin;
     let posts: Vec<gm_ai::director::CreatureSpawn> = world
@@ -496,13 +496,22 @@ fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
         director.add_companion(&mut zone, &world, he, spec).unwrap();
     }
     let warden = director.creatures_of(&zone, "warden")[0].0;
-    let near = zone.player(warden).unwrap().mover.mv.origin + Vec3::Y * 260.0;
-    let near = zone.spot_near(&world, near, gm_core::trace::Hull::Player);
+    // They stand at the altar room's edge, he in their middle, and the Warden comes out of
+    // his chamber's mouth.
+    let standing = |x: f32, y: f32| {
+        use gm_core::trace::CollisionWorld;
+        let hull = gm_core::trace::Hull::Player;
+        let above = Vec3::new(x, y, altar.maxs.z - 64.0);
+        world.trace(hull, above, above - Vec3::Z * 400.0).end
+    };
+    let (middle, edge) = (altar.center().x, altar.maxs.y + 17.0);
     let ids: Vec<EntityId> = director.squad(he).iter().map(|m| m.id).collect();
-    for (i, id) in ids.iter().copied().chain([he]).enumerate() {
-        let at = near + Vec3::X * (i as f32 * 48.0 - 72.0);
-        zone.player_mut(id).unwrap().mover.mv.origin = at;
+    let beside = [(-48.0, 0.0), (48.0, 0.0), (0.0, 48.0), (0.0, 0.0)];
+    for (id, (x, y)) in ids.iter().copied().chain([he]).zip(beside) {
+        zone.player_mut(id).unwrap().mover.mv.origin = standing(middle + x, edge + y);
     }
+    let mouth = standing(middle, chamber.mins.y + 40.0);
+    zone.player_mut(warden).unwrap().mover.mv.origin = mouth;
     // The first blow is his; then he runs.
     let opens = [ZoneEvent::Hit {
         attacker: he,
@@ -518,6 +527,7 @@ fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
     let (mut seen, hz) = (Seen::default(), rate.hz());
     let dt = 1.0 / hz as f32;
     let mut last_blow = 0;
+    let mut turned = false;
     for t in 0..50 * hz {
         let me = zone.player(he).unwrap().mover.mv.origin;
         let to = goal("rite");
@@ -528,7 +538,14 @@ fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
             forward: 1.0,
             ..Input::default()
         };
-        zone.drive(he, run);
+        // At the line he turns round to see who comes, and waits.
+        let held = zone.player(he).unwrap().aabb().gap(&altar) <= 2.0;
+        turned |= held;
+        let waits = Input {
+            yaw: 90.0,
+            ..Input::default()
+        };
+        zone.drive(he, if turned { waits } else { run });
         director.pre_step(&mut zone, &world);
         zone.step(&world);
         let events: Vec<ZoneEvent> = zone.events.drain(..).collect();

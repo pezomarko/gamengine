@@ -152,7 +152,8 @@ weapon, the Signature joins the bar, the arena opens.
 - **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
   altar, with a weapon that takes one.
 - **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
-  return after 600 s, and a player who left to practise should not have to clear it again to bind.
+  return after 600 s (the Warden too, since 2026-12-25; until then he was back after 120, whatever
+  this page said), and a player who left to practise should not have to clear it again to bind.
   Both are named wherever the rite is the next step (2026-12-25; a winner killed on the way to the
   one had never heard of the other, B-29): the stage's own sentence in the Dungeon, and the first
   line of advice on the death card of one who falls there with nothing but the rite before him
@@ -997,7 +998,7 @@ Nothing below is built, and nothing waits for it.
   Bounded since the same day by ECONOMY.md 9.2 (a stage's coin once an account, five accounts a
   day an address). The kits a character hands on once it is past the Yard are the best that is left
   to a farmer: a mark on them, or a price of a silver? The Warden pays his 2 silver at every kill, and he stands
-  again after two minutes: his coin once a character a day (recommended), or every time? The stall that
+  again after ten minutes (two, until 2026-12-25): his coin once a character a day (recommended), or every time? The stall that
   sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
   (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes
   the dear parts a third of what the smith asks?

@@ -37,7 +37,9 @@ pub struct LureReport {
     /// stood at first.
     pub out: f32,
     pub came: f32,
-    /// Nearest the way out it has been, in units; and whether it stood at that door.
+    /// Nearest the way out it has been on its way back, in units; and whether it stood at
+    /// that door.
+    pub nearest: f32,
     pub at_the_door: bool,
 }
 
@@ -145,6 +147,10 @@ impl Lure {
         };
         let feet = me + Vec3::Z * Hull::Player.mins().z;
         let off = (self.door.origin - feet).truncate().length();
+        if self.doing == Doing::Leaves && (self.report.nearest == 0.0 || off < self.report.nearest)
+        {
+            self.report.nearest = off;
+        }
         self.report.at_the_door = self.doing == Doing::Leaves && off <= self.door.radius;
         if self.report.at_the_door {
             return Some(Input::default());

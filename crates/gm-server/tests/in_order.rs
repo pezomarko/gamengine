@@ -319,8 +319,8 @@ async fn who_runs_to_a_shut_line_has_his_whole_fight_on_his_side_of_it() {
         .lure
         .expect("the map gives it a fight, a line and a way out");
     println!(
-        "{:.1} s, held at {:?}, {saw:?}, heard {:?}",
-        b.secs, b.held_at, b.heard
+        "{:.1} s, held at {:?}, {saw:?}, deaths {}, health {}, resets {}, heard {:?}",
+        b.secs, b.held_at, b.own_deaths, b.final_health, b.resets, b.heard
     );
     assert_eq!(b.held_at, ["altar_room"]);
     assert!(saw.stood > 14.0);

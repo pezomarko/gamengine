@@ -1229,7 +1229,7 @@ stance's 400 ms; the mind limits of 2.3; sight 1,400 u; the threat rule (half fo
 blows and for healing, 5%/s decay, 30%/10% to switch, nearness times 3 in reach); the reset
 after 15 s without damage; recruits in the tutorial zone only; the four Warden trials and
 their thresholds; the Warden's 7,500 health, its kit and one maul every 2 s; the sentinels'
-420 health; respawns of 120 s (the Warden) and 600 s (the gate); creature health on the wire
+420 health; respawns of 120 s (the Warden; 600 since 2026-12-25, 9.5) and 600 s (the gate); creature health on the wire
 (a boss bar; the alternative is to show creatures' health to nobody); `Attack` orders naming
 any body; the 5 s before a party is out and the 15 minute cap on an encounter; one copy of
 an avatar per squad; dungeons put every arrival at their entry; whether an area harms is on
@@ -1245,7 +1245,7 @@ behind its own kneeling commander; with the heavy going in first, the others wai
 sight and bodies walked round, the gate went from 16 of 24 clean attempts to 23 of 24.
 
 **Still open, found by this phase.** How often a boss may be farmed (the Warden respawns
-120 s after it falls; PLAN.md 6 keeps a daily cap only "as a bot-farm brake" and asks to
+120 s after it falls, 600 s since 2026-12-25; PLAN.md 6 keeps a daily cap only "as a bot-farm brake" and asks to
 revisit it after load testing) is not decided here. Party invitations between humans are not
 built: the ledger, the split and the trials take any number of humans, but a party is one
 human and its squad until the HUD can invite.

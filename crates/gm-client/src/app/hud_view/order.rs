@@ -3,6 +3,7 @@ use crate::notice::Tone;
 use gm_core::collide::Aabb;
 use gm_net::control::Returning;
 use gm_words::order;
+use std::time::Duration;
 
 /// Nearer than this to its edge the own body is at the door of a room that is shut to it:
 /// the zone's mover and the prediction stop it there, so it can come no nearer.
@@ -70,7 +71,7 @@ impl Online {
             return false;
         };
         let fights =
-            |t: &gm_core::build::TrialDef| t.key == stage.trial && t.encounter == encounter;
+            |t: &gm_core::trial::TrialDef| t.key == stage.trial && t.encounter == encounter;
         pack.trials.iter().any(fights) && order::again(&stage.key, false).is_some()
     }
 }
