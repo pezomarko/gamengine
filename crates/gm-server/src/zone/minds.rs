@@ -390,6 +390,8 @@ impl Run {
             mix: standing.mix.into(),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
+            // (The ledger does not count it yet: J18's.)
+            own_side: 0,
             side,
             reward: Default::default(),
             failure: match (practised, verdict) {

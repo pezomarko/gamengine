@@ -385,6 +385,9 @@ pub struct TrialResult {
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
+    /// Health its own blows took off its own side in the fight (friendly fire is always on): a
+    /// number of its own, never work. v45.
+    pub own_side: u16,
     /// Who did what: the candidate first, then everybody of its party who was in the fight, by
     /// what they did. v45.
     pub side: Vec<OfSide>,
@@ -1462,6 +1465,7 @@ mod tests {
                 },
                 last_blow: false,
                 party_deaths: 0,
+                own_side: 27,
                 side: vec![OfSide {
                     name: "Ironclad".into(),
                     companion: true,

@@ -4,7 +4,7 @@
 
 use gm_core::build::{ContentPack, StageDef};
 use gm_net::control::{ARRIVAL, Did, RoleLens, TrialFailure, TrialResult, Wash};
-use gm_words::{P, W, count, find, num, part, say, w};
+use gm_words::{Arg, P, W, count, find, num, part, say, w};
 
 use super::pay::Pay;
 use super::{CardAction, height, lead, middle, plain, rule, unarmed};
@@ -61,6 +61,8 @@ pub(crate) struct Facts {
     /// The next stage: its name, and what to do there.
     pub next: Option<(String, String)>,
     pub shares: Vec<Share>,
+    /// The health the player's own blows took off his own side.
+    pub own_side: u16,
     /// "Who did what" is unfolded.
     pub open: bool,
 }
@@ -173,6 +175,7 @@ impl Facts {
             title,
             tiles: tiles(r, asks),
             shares: shares(r),
+            own_side: r.own_side,
             ..Facts::default()
         };
         if r.passed {
@@ -559,6 +562,12 @@ fn table<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, y: f32) -> f32 {
             .collect();
         cells(ui, y, Ink::Bone, &share.name, &points);
         y += row;
+        // Under his own row, and no work of his: the wounds he gave his own side.
+        if share.own && facts.own_side > 0 {
+            let n = Arg::Int(facts.own_side as i64);
+            let said = say(W::StagecardOwnSide, &[("n", n)]);
+            y += ui.words(Style::Text, Ink::Bad, Rect::new(r.x, y, r.w, 0.0), &said);
+        }
     }
     y
 }

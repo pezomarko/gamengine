@@ -82,6 +82,7 @@ fn result(key: &str, passed: bool) -> TrialResult {
         },
         last_blow: false,
         party_deaths: 0,
+        own_side: 0,
         side: vec![
             of_side("Vesna", own.0, own.1, 0),
             of_side("Ironclad", 30, 32, 0),
@@ -701,9 +702,21 @@ fn a_tank_and_a_healer_find_their_work_in_the_table() {
         );
     }
     assert!(!said.iter().any(|s| s == "Helping"), "{said:?}");
+    assert!(
+        !said.iter().any(|s| s.starts_with("You wounded")),
+        "{said:?}"
+    );
     r.side[0].did.helped = 9;
+    // (B-48: what he did to his own side stands under his row, and is no work of his.)
+    r.own_side = 28;
     let said = shown(&r);
     assert!(said.iter().any(|s| s == "Helping") && said.iter().any(|s| s == "9"));
+    let own = said
+        .iter()
+        .position(|s| s == "You wounded your own side: 28");
+    let at = |words: &str| said.iter().position(|s| s == words);
+    assert!(at("You") < own && own < at("Ironclad"), "{said:?}");
+    assert!(said.iter().any(|s| s == "41%"), "{said:?}");
 }
 
 #[test]
@@ -1021,7 +1034,7 @@ fn who_did_what_unfolds_and_folds_and_moves_nothing() {
     one_frame(&mut cards, card, 2.2, UiInput::default(), &mut state);
     let said = texts(&state);
     assert!(
-        said.contains(&"Mender") && said.contains(&"100%"),
+        said.contains(&"Mender") && said.contains(&"12") && said.contains(&"6%"),
         "{said:?}"
     );
     assert!(!said.contains(&"Firebolt"));

@@ -1016,7 +1016,9 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   always, on a band of its own, at nothing as well: what each did in points of health (damage,
   guarding, healing, and helping where anybody helped: `TrialResult::side`), which are all of
   his work, and his part of the whole, a column that adds up to 100% and says of the player
-  what the tile above says. (Until 2026-12-25 the player was not in it, and a line under it
+  what the tile above says. Where his own blows wounded his own side (they do, by the game's
+  rule: `TrialResult::own_side`) a line under his row says so and by how much; it is no work.
+  (Until 2026-12-25 the player was not in it, and a line under it
   split his own 3% into another hundred: two sets of percentages of which nobody could know
   what they were of.) It replaces the lower half, so nothing moves under the pointer.
   "Journey" puts the card away and opens the map on its stage.

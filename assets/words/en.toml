@@ -2159,6 +2159,7 @@ you = "You"
 damage = "Damage"
 healing = "Healing"
 part = "Part"                                        # of all that the side did: the column adds up to 100%
+own_side = "You wounded your own side: {n}"          # in points of health, under the player's row, where he did
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }

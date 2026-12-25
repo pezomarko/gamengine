@@ -307,7 +307,6 @@ fn the_controls_opened_from_the_game_lead_back_to_it() {
     b.idle(None);
     assert!(b.st.shows("Control style: Action"));
     assert_eq!(b.key(Key::Escape, None), MenuAction::Resume);
-    b.click("menu.keys", None);
     b.menu = GameMenu::default();
     b.click("menu.keys", None);
     assert_eq!(b.menu.page, Page::Keys);

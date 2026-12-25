@@ -1608,6 +1608,8 @@ no message told them:
   works to the whole that `own_part` is a part of. `helpers` gave the others alone, each by a
   share of the damage and one of the healing: a client could not say what the player himself had
   done, nor what a tank had.
+- **`TrialResult::own_side`**, after `party_deaths`: the health the candidate's own blows took
+  off its own side in the fight. It is told and never counted.
 - *Rejected:* the parts per mille on the wire (they can be made of the points, and the points
   not of them); a fifth message for the page (it is the verdict's own detail).
 
