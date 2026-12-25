@@ -171,6 +171,9 @@ pub struct Avatars {
     /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
     /// whole in the first person.
     pub veils: (Veil, Veil),
+    /// The other bodies that stand before the own one, by key: the share of each that is
+    /// drawn (MODES.md 14.3).
+    pub thinned: HashMap<u32, f32>,
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
     pub shadows: Vec<(Vec3, f32)>,
@@ -383,6 +386,7 @@ impl Avatars {
             pinned: None,
             draws: Vec::new(),
             veils: (Veil::NONE, Veil::NONE),
+            thinned: HashMap::new(),
             shadows: Vec::new(),
             scales: HashMap::new(),
             with_model: 0,
@@ -635,6 +639,7 @@ impl Avatars {
         self.draws.clear();
         self.shadows.clear();
         self.veils = (Veil::NONE, Veil::NONE);
+        self.thinned.clear();
         self.with_model = 0;
     }
 
@@ -739,7 +744,11 @@ impl Avatars {
         let veil = if body.key == OWN {
             self.veils.0
         } else {
-            self.veils.1
+            let thinned = self.thinned.get(&body.key).copied().unwrap_or(1.0);
+            Veil {
+                drawn: self.veils.1.drawn.min(thinned),
+                ..self.veils.1
+            }
         };
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
