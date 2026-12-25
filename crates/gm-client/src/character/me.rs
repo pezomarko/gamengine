@@ -660,6 +660,8 @@ fn element_words<C: Canvas>(
         &[("a", more.as_str().into()), ("b", less.as_str().into())],
     );
     let mut y = room.y + line;
+    // (A line's own gap under it may lie on the box's edge.)
+    let foot = at.y + at.h + 3.0 * s;
     for (ink, said) in [
         (Ink::Gold, on_bar),
         (Ink::Bone, Some(takes.as_str())),
@@ -669,7 +671,7 @@ fn element_words<C: Canvas>(
         // (Under fingers the lines wrap: what the box has no room for is left out, and the
         // last is what its spells do to others.)
         let lines = ui::wrap_measured(said, room.w, |t| ui.measure(Style::Small, t)).len();
-        if y + lines as f32 * line > inner.y + inner.h + 3.0 * s {
+        if y + lines as f32 * line > foot {
             break;
         }
         let at = Rect::new(room.x, y, room.w, 0.0);
