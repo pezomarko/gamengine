@@ -385,12 +385,12 @@ fn the_keyboard_walks_it() {
 fn the_way_is_to_the_stage_that_comes_next() {
     let mut b = Bench::new("elder", 2);
     assert_eq!(b.click("journey.way"), MapAction::ShowWay("gate".into()));
-    // A shut one: what opens it is the stage one stands at.
+    // A shut one: what opens it is the stage before it.
     b.click("journey.stage.warden");
     b.look();
     assert!(b.st.shows("#journey.way off"), "{}", b.st.dump());
-    assert!(b.st.shows("#journey.way says \"Opens after the Gate.\""));
-    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Gate."));
+    assert!(b.st.shows("#journey.way says \"Opens after the Antechamber.\""));
+    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Antechamber."));
     // A done one.
     b.click("journey.stage.yard");
     b.look();

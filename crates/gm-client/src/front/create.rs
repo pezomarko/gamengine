@@ -183,7 +183,7 @@ fn body_card<C: Canvas>(
 ) {
     let pad = 10.0 * ui.scale;
     let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
-    let (detail, high) = stage::most_that_fits(4, room.h - 2.0 * pad, |d| {
+    let (detail, high) = stage::most_that_fits(5, room.h - 2.0 * pad, |d| {
         ui.dry_run(|dry| {
             body_words(dry, inner, pack, body, looks, d);
         })
@@ -195,10 +195,9 @@ fn body_card<C: Canvas>(
 }
 
 /// What the card says: the body's name, who it is, what it starts with, its element.
-/// `detail` 4 is all of it, 3 a smaller name, 2 leaves the lines of what is held out, 1 the
-/// element's (the strip under the faces says what is for good) and keeps the skill's, whose
-/// name alone tells nobody what it does, and halves the gaps for it (two things in hand
-/// stand in its way at 1280 by 720); 0 has the element's and not the skill's.
+/// `detail` 5 is all of it, 4 a smaller name, 3 leaves the lines of what is held out, 2 halves
+/// the gaps, 1 leaves the element's line out (it may be changed, the body and its skill may
+/// not: "Fade" alone tells nobody what is taken for good), 0 the skill's as well.
 fn body_words<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
@@ -208,14 +207,14 @@ fn body_words<C: Canvas>(
     detail: u8,
 ) {
     let s = ui.scale;
-    let head = if detail >= 4 {
+    let head = if detail >= 5 {
         Style::Display
     } else {
         Style::Title
     };
-    let gap = if detail == 1 { s } else { 2.0 * s };
+    let gap = if detail <= 2 { s } else { 2.0 * s };
     // (What `thing` leaves under itself is three dots.)
-    let closer = if detail == 1 { 2.0 * s } else { 0.0 };
+    let closer = if detail <= 2 { 2.0 * s } else { 0.0 };
     let mut y = r.y;
     ui.text(head, Ink::Bone, r.x, y, &body.name);
     y += ui.line_of(head) + gap;
@@ -224,7 +223,7 @@ fn body_words<C: Canvas>(
     y += 2.0 * gap + s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
     y += ui.line_of(Style::Head) + gap;
-    let lines = detail >= 3;
+    let lines = detail >= 4;
     let start = &body.start;
     for template in [&start.weapon, &start.off] {
         if template.is_empty() {
@@ -245,28 +244,20 @@ fn body_words<C: Canvas>(
     y += gap - s;
     stage::rule(ui, r, y);
     y += 2.0 * gap + s;
-    let (icon, name, line) = match body.element {
+    let (icon, name) = match body.element {
         Some(e) => {
             let name = find("element", e.name(), "name").unwrap_or("");
             (
                 Some(format!("elem_{}", e.name())),
                 say(W::UiCreateBodyElement, &[("element", name.into())]),
-                w(W::UiCreateBodyElementFree),
             )
         }
-        None => (
-            None,
-            w(W::UiCreateBodyElementNone).to_string(),
-            w(W::UiCreateBodyElementTake),
-        ),
+        None => (None, w(W::UiCreateBodyElementNone).to_string()),
     };
-    stage::thing(
-        ui,
-        Rect { y, ..r },
-        (icon.as_deref(), "spell"),
-        &name,
-        (detail != 1).then_some(line),
-    );
+    // (What an element does for this body, with what it starts with: a body's own row, held
+    // to the content by a test.)
+    let line = find("body", &body.key, "element").filter(|_| detail >= 2);
+    stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "spell"), &name, line);
 }
 
 /// The panel on wood, right of the body: what it is made of, and how it fights best.

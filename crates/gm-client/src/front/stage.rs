@@ -5,7 +5,7 @@
 //! that leads on. Creation's first step and the account's characters are this one layout.
 //! (It took the place of `showcase.rs`'s selector on 2026-12-24.)
 
-use gm_core::build::{BodyDef, ContentPack, Slot};
+use gm_core::build::{AbilityDef, BodyDef, ContentPack, Slot};
 use gm_core::vocab::{ArchetypeFrame, Mode};
 use gm_hub_proto::protocol::PLACES;
 use gm_model::manifest::Manifest;
@@ -384,23 +384,32 @@ const KIT: &str = "kit";
 impl Looks<'_> {
     /// Whether a weapon is one the hands of First Person take (GEAR.md 5.1), as the hub
     /// judges it (`economy::fits`): its model is one a firearm holds, or a blow that
-    /// shoots (a staff is: the bolts are cast with one). Without the bundle, whether the
-    /// ability of the weapon's own name shoots.
+    /// shoots (a staff is: the bolts are cast with one).
     pub fn shoots(&self, pack: &ContentPack, template: &str) -> bool {
+        self.holds(pack, template, |a| {
+            a.ability.firearm.is_some() || (a.slot == Slot::Primary && a.ability.shoots())
+        })
+    }
+
+    /// Whether a weapon has a scope to look through (MODES.md 3.2): a gun, and not every one.
+    pub fn scoped(&self, pack: &ContentPack, template: &str) -> bool {
+        self.holds(pack, template, |a| {
+            a.ability.firearm.as_ref().is_some_and(|f| f.scope > 1)
+        })
+    }
+
+    /// Whether a weapon's model holds an ability that `is`. Without the bundle, whether the
+    /// ability of the weapon's own name is one.
+    fn holds(&self, pack: &ContentPack, template: &str, is: impl Fn(&AbilityDef) -> bool) -> bool {
         let Some(m) = self.0 else {
-            return pack
-                .abilities
-                .iter()
-                .any(|a| a.key == template && a.ability.shoots());
+            return pack.abilities.iter().any(|a| a.key == template && is(a));
         };
         let model = m
             .template(template)
             .and_then(|t| t.model.as_deref())
             .unwrap_or(template);
-        pack.abilities.iter().any(|a| {
-            let shooter =
-                a.ability.firearm.is_some() || (a.slot == Slot::Primary && a.ability.shoots());
-            shooter && m.ability(&a.key).and_then(|e| e.prop.as_deref()) == Some(model)
-        })
+        pack.abilities
+            .iter()
+            .any(|a| is(a) && m.ability(&a.key).and_then(|e| e.prop.as_deref()) == Some(model))
     }
 }

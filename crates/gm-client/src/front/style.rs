@@ -9,42 +9,98 @@ use super::stage::{self, Arrival};
 use super::*;
 use crate::keys::{self, Action as Does, Platform};
 
-/// What the hands do in a style, a row a line: the actions whose keys are shown, and
-/// the words beside them.
-pub(super) fn rows(mode: Mode) -> [(&'static [Does], &'static str); 4] {
+/// What this body's hands do in a style, a row a line: the actions whose keys are shown, and
+/// the words beside them. What differs by body is read from it: whether the jump's key is a
+/// dash too, what the number keys hold with the weapon it has in hand, whether that has a
+/// scope, and its own skill's name.
+fn rows(view: &Cards<'_>, mode: Mode, hand: &str) -> [(&'static [Does], String); 4] {
+    const WALK: &[Does] = &[
+        Does::Forward,
+        Does::Left,
+        Does::Back,
+        Does::Right,
+        Does::Look,
+    ];
     const SKILLS: &[Does] = &[
         Does::Skill(1),
         Does::Skill(2),
         Does::Skill(3),
         Does::Skill(4),
     ];
+    let skill = view.pack.abilities.get(view.body.skill as usize);
+    let skills = |key: W| {
+        let name = skill.map_or_else(String::new, |def| {
+            crate::words::ability_name(&def.key, &def.ability.name)
+        });
+        say(key, &[("body_skill", name.as_str().into())])
+    };
     match mode {
-        Mode::Action => [
-            (&[Does::Look], w(W::UiCreateStyleRowsAction0)),
-            (
-                &[Does::Attack, Does::Second],
-                w(W::UiCreateStyleRowsAction1),
-            ),
-            (&[Does::Guard, Does::Dodge], w(W::UiCreateStyleRowsAction2)),
-            (SKILLS, w(W::UiCreateStyleRowsAction3)),
-        ],
+        Mode::Action => {
+            let guard = match skill.is_some_and(|def| keys::dodges(&def.ability)) {
+                true => W::UiCreateStyleGuardDash,
+                false => W::UiCreateStyleRowsAction2,
+            };
+            [
+                (WALK, w(W::UiCreateStyleRowsAction0).into()),
+                (
+                    &[Does::Attack, Does::Second],
+                    w(W::UiCreateStyleRowsAction1).into(),
+                ),
+                (&[Does::Guard, Does::Jump], w(guard).into()),
+                (SKILLS, skills(W::UiCreateStyleRowsAction3)),
+            ]
+        }
         Mode::Rpg => [
-            (&[Does::Pick], w(W::UiCreateStyleRowsRpg0)),
+            (&[Does::Pick], w(W::UiCreateStyleRowsRpg0).into()),
             (
                 &[Does::Attack, Does::Second, Does::Guard],
-                w(W::UiCreateStyleRowsRpg1),
+                w(W::UiCreateStyleRowsRpg1).into(),
             ),
-            (SKILLS, w(W::UiCreateStyleRowsRpg2)),
-            (&[Does::Look, Does::Zoom], w(W::UiCreateStyleRowsRpg3)),
-        ],
-        Mode::Fps => [
-            (&[Does::Look], w(W::UiCreateStyleRowsFps0)),
-            (&[Does::Attack, Does::Scope], w(W::UiCreateStyleRowsFps1)),
+            (SKILLS, skills(W::UiCreateStyleRowsRpg2)),
             (
-                &[Does::Weapon(1), Does::Weapon(2), Does::Weapon(3)],
-                w(W::UiCreateStyleRowsFps2),
+                &[Does::Look, Does::Zoom],
+                w(W::UiCreateStyleRowsRpg3).into(),
             ),
-            (SKILLS, w(W::UiCreateStyleRowsFps3)),
+        ],
+        Mode::Fps => {
+            let item = crate::words::item_name(hand);
+            let shoot: (&[Does], W) = match view.looks.scoped(view.pack, hand) {
+                true => (&[Does::Attack, Does::Scope], W::UiCreateStyleRowsFps1),
+                false => (&[Does::Attack], W::UiCreateStyleNoScope),
+            };
+            [
+                (WALK, w(W::UiCreateStyleRowsFps0).into()),
+                (shoot.0, w(shoot.1).into()),
+                (
+                    &[Does::Weapon(1), Does::Weapon(2), Does::Weapon(3)],
+                    say(W::UiCreateStyleRowsFps2, &[("item", item.as_str().into())]),
+                ),
+                (SKILLS, skills(W::UiCreateStyleRowsFps3)),
+            ]
+        }
+    }
+}
+
+/// What a finger does in a style, a sentence a row: a phone has no key to draw a cap of, and
+/// the cells of a bar nobody has seen yet are no names of keys.
+fn fingers(mode: Mode) -> &'static [W] {
+    match mode {
+        Mode::Action => &[
+            W::UiCreateStyleTouchAction0,
+            W::UiCreateStyleTouchAction1,
+            W::UiCreateStyleTouchAction2,
+            W::UiCreateStyleTouchAction3,
+        ],
+        Mode::Rpg => &[
+            W::UiCreateStyleTouchRpg0,
+            W::UiCreateStyleTouchRpg1,
+            W::UiCreateStyleTouchRpg2,
+            W::UiCreateStyleTouchRpg3,
+        ],
+        Mode::Fps => &[
+            W::UiCreateStyleTouchFps0,
+            W::UiCreateStyleTouchFps1,
+            W::UiCreateStyleTouchFps2,
         ],
     }
 }
@@ -256,22 +312,17 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, line) + 3.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
-    let platform = if view.touch {
-        Platform::Touch
+    let arrival = Arrival::of(view.pack, view.body, mode, view.looks);
+    if view.touch {
+        for row in fingers(mode) {
+            y += stage::para(ui, Style::Small, Ink::Bone, Rect { y, ..r }, w(*row)) + 3.0 * s;
+        }
     } else {
-        Platform::HERE
-    };
-    // What the hands do is in the text face where the card is wide enough for it.
-    let face = if r.w >= 250.0 * s {
-        Style::Text
-    } else {
-        Style::Small
-    };
-    y = hands(ui, Rect { y, ..r }, (mode, platform), face);
+        y = key_rows(ui, Rect { y, ..r }, view, mode, &arrival.hand);
+    }
     y += 1.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
-    let arrival = Arrival::of(view.pack, view.body, mode, view.looks);
     let holds = arrival.in_hand(W::UiCreateStyleInHand, W::UiCreateStyleInHands);
     let icon = view.looks.item(&arrival.hand);
     let more = carried(&arrival, view.body);
@@ -284,20 +335,30 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     );
 }
 
-/// What the hands do, a row a line from the top of `r`: the keys as caps, and the words in
-/// one column beside them, as wide a column of caps as the widest row asks; words too long
-/// for what is left take a second line there. (Until 2026-12-25 a long row alone had its
-/// words under its keys: at 1280 by 720 the Classic card fell apart.) Returns where it ends.
-fn hands<C: Canvas>(
+/// The rows of a card on a keyboard, from the top of `r` down: the keys as caps, and the
+/// words of all of them in one column beside the widest row's, a second line where they are
+/// long; in a card with no room for that (1280 by 720) under their keys, all of them. (Until
+/// 2026-12-25 each row went where it fitted, and the cards fell apart.) Returns where they
+/// end.
+fn key_rows<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
-    (mode, platform): (Mode, Platform),
-    face: Style,
+    view: &Cards<'_>,
+    mode: Mode,
+    hand: &str,
 ) -> f32 {
     const CAP: f32 = 16.0;
     let s = ui.scale;
-    // (Four skills are four keys, and under a finger one bar: a cap is drawn once.)
-    let rows = rows(mode).map(|(does, words)| {
+    let platform = Platform::HERE;
+    let mut y = r.y;
+    // What the hands do is in the text face where the card is wide enough for it.
+    let face = if r.w >= 250.0 * s {
+        Style::Text
+    } else {
+        Style::Small
+    };
+    // (Two actions of one key are one cap.)
+    let rows = rows(view, mode, hand).map(|(does, words)| {
         let mut caps: Vec<&str> = Vec::new();
         for action in does {
             let cap = keys::cap(*action, mode, platform);
@@ -314,23 +375,28 @@ fn hands<C: Canvas>(
             caps.iter().map(wide).sum::<f32>() + s
         })
         .fold(r.w * 0.42, f32::max);
+    let beside = r.w - column >= 100.0 * s;
+    let from = if beside { column } else { 0.0 };
     let line = ui.line_of(face);
     // (The letters on the middle of the caps.)
-    let drop = crate::notice::drop_in(ui, face, CAP * s);
-    let mut y = r.y;
+    let drop = if beside {
+        crate::notice::drop_in(ui, face, CAP * s)
+    } else {
+        (CAP + 1.0) * s
+    };
     for (caps, words) in rows {
-        let from = if caps.is_empty() { 0.0 } else { column };
-        let lines = even_lines(ui, face, words, r.w - from);
+        let lines = even_lines(ui, face, &words, r.w - from);
         let more = lines.len().saturating_sub(1) as f32 * line;
         let mut x = r.x;
+        let level = if beside { more * 0.5 } else { 0.0 };
         for cap in &caps {
-            x += ui.keycap(x, (y + more * 0.5).round(), cap) + 3.0 * s;
+            x += ui.keycap(x, (y + level).round(), cap) + 3.0 * s;
         }
         for (i, words) in lines.iter().enumerate() {
             let at = y + drop + i as f32 * line;
             ui.text(face, Ink::Bone, r.x + from, at, words);
         }
-        y += more + (CAP + 3.0) * s;
+        y += more + if beside { (CAP + 3.0) * s } else { drop + line };
     }
     y
 }

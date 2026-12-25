@@ -126,6 +126,7 @@ impl App {
             .unwrap_or(self.opts.name.as_str());
         let around = rite::Around {
             pack,
+            rate: c.rate,
             name,
             portrait: face_of(o, manifest, c.my_id),
             in_hand,
