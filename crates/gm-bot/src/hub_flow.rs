@@ -20,6 +20,7 @@ use tracing::info;
 
 use crate::bot::{BotConfig, BotExit, BotReport, run_bot_with_token};
 use crate::brain::Behaviour;
+use crate::world::{Land, World};
 
 #[derive(Clone, Debug)]
 pub struct HubFlowConfig {
@@ -38,6 +39,10 @@ pub struct HubFlowConfig {
     pub travel_to: Option<String>,
     /// Where `<map>.bsp` files live (the bot predicts against the zone's map).
     pub maps_dir: PathBuf,
+    /// A land a zone may run on (docs/WORLD.md 5), by the name a zone's `Welcome` gives it
+    /// (its directory's): in that zone the bot stands on the land, with the ways and the
+    /// leash it was given, instead of loading a map of that name.
+    pub land: Option<(String, Arc<Land>)>,
     pub bot: BotConfig,
     /// Total play time before logging out; zero = do not enter a zone at all.
     pub play: Duration,
@@ -172,12 +177,16 @@ async fn play_ticket(
         ..cfg.bot.clone()
     };
     let maps_dir = cfg.maps_dir.clone();
+    let land = cfg.land.clone();
     let (report, exit, map) = run_bot_with_token(
         &endpoint,
         ticket.addr,
         bot,
         token,
-        move |map| load_map(&maps_dir, map),
+        move |map| match &land {
+            Some((name, land)) if name == map => Ok(World::Land(land.clone())),
+            _ => load_map(&maps_dir, map).map(World::Map),
+        },
         tokio::time::sleep(run_for),
     )
     .await?;

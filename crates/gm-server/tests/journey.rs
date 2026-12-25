@@ -517,6 +517,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     };
     bots::mark(&flow.email, &flow.password).await;
     let report = run_hub_flow(flow).await.expect("the newcomer plays");
@@ -974,6 +975,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     };
     // (Presets, so a bot's account: HUB.md 2.1.)
     bots::mark("two@example.test", "correct horse battery").await;
@@ -1469,6 +1471,7 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
         sell_at: None,
         trade_for: None,
         hire: 0,
+        land: None,
     };
     let newborn = Newborn {
         body: "elder".into(),

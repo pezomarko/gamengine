@@ -123,6 +123,11 @@ pub struct BotReport {
     pub stalls_seen: usize,
     /// Ground covered, in world units (a bot that never moves is stuck).
     pub travelled: f32,
+    /// Where the zone put the body down when it came (its first snapshot: the position and
+    /// the yaw the client is placed with), and where it stood and faced when it left, as its
+    /// prediction had it (docs/WORLD.md 5: a return to land stands where it left).
+    pub arrived: Option<([f32; 3], f32)>,
+    pub left: Option<([f32; 3], f32)>,
     /// A raid leader's run (COMPANIONS.md 14): the most companions it commanded at once,
     /// how many of them were hired rather than lent, the orders it gave and the ones the
     /// zone refused, the encounters it was told were cleared (name, seconds) and reset,
@@ -950,6 +955,15 @@ impl BotRun {
                 if let Err(e) = self.client.on_snapshot(self.world.collision(), &bytes) {
                     debug!(name = %self.cfg.name, "snapshot dropped: {e}");
                 }
+                // The way the zone put the body down: at its first snapshot (and at a
+                // respawn, which is not an arrival).
+                if let Some(yaw) = self.client.take_placed_yaw()
+                    && self.report.arrived.is_none()
+                {
+                    let at = self.client.mover.mv.origin.to_array();
+                    info!(name = %self.cfg.name, x = at[0], y = at[1], z = at[2], yaw, "arrived");
+                    self.report.arrived = Some((at, yaw));
+                }
                 Flow::Go
             }
             Err(e) => {
@@ -1390,6 +1404,10 @@ impl BotRun {
         self.report.stalls_seen = self.stalls_seen.len();
         self.report.own_model = self.own_model;
         self.report.journey = self.newcomer.take().map(Newcomer::finish);
+        if self.client.synced() {
+            let m = &self.client.mover;
+            self.report.left = Some((m.mv.origin.to_array(), m.yaw));
+        }
         let _ = control::send(&mut self.send, &FromClient::Bye).await;
         self.conn.close(0, b"done");
         // Give the Bye a moment to leave before the endpoint is dropped.
