@@ -1596,7 +1596,12 @@ zone had it turn six times. So:
 - **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
   once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
   a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
-  and back; and a side-step is one from the frame the key is down.
+  and back; and a side-step is one from the frame the key is down. The slide is believed bit by
+  bit, the whole of it after another 0.8 s, and let go of over 0.4 (2026-12-25): believed at
+  once, the body swung 20 to 30 degrees along the wall and back where the slide ended half a
+  second later. Tried on the frames of twelve runs before it was written: 9.7 twitches a minute
+  as it was, 1.5 so, none of them over 3 degrees; the price is that 5.2 % of the running frames
+  are drawn more than 45° off the way the body truly goes, where it was 4.1 %.
 
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the

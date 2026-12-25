@@ -223,7 +223,23 @@ times a minute, for three reasons, all answered in `Companion::follow` and `Figh
   both their ways, and goes as far aside as it must by then;
 - it set out for its place at 40 u and stopped at 40 u, and so stopped and started behind a
   commander slower than it. Beside a commander on the march (over 40 u/s) it goes as he goes
-  and mends what it is off its place on the way; it falls out at 128 u.
+  and mends what it is off its place on the way.
+
+**At his corners** (2026-12-25). A commander who turned a corner every two seconds had each
+follower turn 10 to 130 degrees and back at it (7 to 9 times in 12 s in the followers' test, 16 to
+24 times round a box of 0.7 s a side), for three reasons more:
+
+- the places swung round him at once with his view. They turn after him, over 0.8 s and by 90° a
+  second at most while he walks, over 0.25 s while he stands (his camera is to be free);
+- a follower a step ahead of its place slowed to nothing and turned to whichever side the place
+  lay on. Beside him it goes his way, at four tenths of his speed at least, and across to its
+  place at a slant: a third of its way on, a half at most (`abreast`);
+- it fell out at 128 u, ran straight at its place, and fell in again at 64, some 60° from the one to
+  the other. With nothing between them it goes beside him up to 256 u off; the straight run and
+  the navigator are for what is farther, or behind something. And on the march its place stays
+  its own whoever crosses it, where it was sent to the other side of him.
+
+Now 0 or 1 times at the corners, and 1 to 3 round the box.
 
 The way changes over 0.12 s and the body looks along it to four degrees. At its place it looks
 where he does and turns after him when he has turned 40°, at 240°/s: not at every glance. A
