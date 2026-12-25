@@ -116,9 +116,10 @@ body; who is left without a place **keeps his own**, is held as the cast is, and
 moved (his seat's mark is `NO_MARK`). Twenty bodies are the most a scene seats (five
 players, three companions each).
 
-**The set** is the one the anchor names (a `gm_fixture`'s `marks`), or, for an anchor that
-names none, the first of the row's sets (its own, then the named ones in the order of
-their names) whose players' marks, the first five, can all be stood on there.
+**The set** is the one the anchor names (a `gm_fixture`'s `marks`). For an anchor that
+names none: a set **seats a party** there when its opener's mark and at least five of its
+marks can be stood on; the row's own is taken if it does, else, of its named sets that
+do, the one with the most marks to stand on (the first by name on a tie).
 
 **Two places are apart** when one of the frame's two axes parts their boxes: a body's box
 is 32 wide on the world's axes and a fixture stands square to them, so |dx| >= 32 or
@@ -410,12 +411,23 @@ names or each of the row's sets in turn until one seats the players: every mark 
 as the runner tries it (the hull on the floor within a step of the anchor's, in the
 room, in sight of the anchor), two that stand in each other on the world's axes are
 found, and every shot is asked for its eye with one in the cast and with all who stand
-(`SceneDef::eye`: the player's own function). An anchor fails when no set seats its
-players' marks, or a shot finds no stand and may not be left to the own eyes. A mark in a
-wall is found by this tool before it is found by a player. On main's two altars
-(2026-12-26): the Dungeon's seats 14 of the rite's 16 marks; the Town's, whose -Y side is
-a wall, 1 of the row's own, 6 of `behind`'s 8 and 14 of `left`'s 16, so the runner plays
-`left` there by itself; the act's first stand is clear at both.
+(`SceneDef::eye`: the player's own function). An anchor fails when no set seats a
+party there (2.2), or a shot finds no stand and may not be left to the own eyes. A mark in
+a wall is found by this tool before it is found by a player. On main's maps (2026-12-26,
+ee96db33, the Dungeon with its four chests and four doors):
+
+| Anchor | Row, set | Marks that stand | The eye |
+|---|---|---|---|
+| the Gate's chest | `chest`, its own | 6 of 16 (the room is 224 deep) | the first stand |
+| the Gate's door (D) | `door`, its own | 15 of 15 | the first |
+| the Hall's chest | `chest`, its own | 12 of 16 | the first |
+| the Hall's door (E) | `door`, its own | 12 of 15 (a pillar stands on the door's axis) | the third: the pillar hides the first two |
+| the Antechamber's chest | `chest`, its own | 15 of 16 (the mark beyond the chest's far end does not stand) | the first |
+| the Antechamber's door (F) | `door`, `narrow` (the map's word) | 8 of 8 | the first |
+| the Warden's chest | `chest_warden`, `narrow` (the map's word) | 5 of 5 | the first |
+| the Warden's door (G) | `door`, `narrow` (the map's word) | 8 of 8 | the first |
+| the Dungeon's altar | `rite`, its own | 14 of 16 | the act's first |
+| the Town's altar (a wall on its -Y side) | `rite`: its own 1 of 16, `behind` 6 of 8, `left` 14 of 16: the runner takes `left` | 14 of 16 | the act's first |
 
 **Tests.** `gm-core`: the frame, the seats (companions on the free marks, a place passed
 over, who keeps his own), a role's stance, a body's place and facing, a beat's places,

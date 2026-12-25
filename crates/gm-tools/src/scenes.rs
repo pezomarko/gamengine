@@ -320,13 +320,15 @@ fn seats(bsp: &Bsp, def: &SceneDef, set: &MarkSet, anchor: &Anchor) -> (Vec<Seat
     (ok, dropped)
 }
 
-/// One anchor tried with one set: a line for the report, and its faults.
+/// One anchor tried with one set: a line for the report, how many of its marks can be
+/// stood on, and its faults. A set seats a party when its opener's mark and at least five
+/// of its marks can be stood on (the runner passes a mark over that cannot).
 fn try_set(
     bsp: &Bsp,
     def: &SceneDef,
     (n, set): (u8, &MarkSet),
     anchor: &Anchor,
-) -> (String, Vec<String>) {
+) -> (String, usize, Vec<String>) {
     let (cast, dropped) = seats(bsp, def, set, anchor);
     let name = if set.name.is_empty() {
         "its own"
@@ -334,12 +336,17 @@ fn try_set(
         &set.name
     };
     let mut faults = Vec::new();
-    let players = set.marks.len().min(MAX_PLAYERS) as u8;
-    let lost: Vec<u8> = dropped.iter().copied().filter(|m| *m < players).collect();
-    if !lost.is_empty() {
+    if dropped.contains(&0) {
         faults.push(format!(
-            "set {name}: the players' marks {lost:?} cannot be stood on (a wall, a ledge, out \
-             of the room, out of the anchor's sight)"
+            "set {name}: the opener's mark cannot be stood on (a wall, a ledge, out of the \
+             room, out of the anchor's sight)"
+        ));
+    }
+    let least = set.marks.len().min(MAX_PLAYERS);
+    if cast.len() < least {
+        faults.push(format!(
+            "set {name}: {} of its marks can be stood on; a party is {least}",
+            cast.len()
         ));
     }
     // Bodies are boxes on the world's axes: two that stand in each other here.
@@ -396,11 +403,13 @@ fn try_set(
         },
         shots.join("; ")
     );
-    (line, faults)
+    (line, cast.len(), faults)
 }
 
-/// Every anchor of a map tried with the set it names, or with each of its row's sets in
-/// turn until one seats the players (the runner's own rule for an anchor that names none).
+/// Every anchor of a map tried with the set it names, or, where it names none, with the
+/// row's own and, if that does not seat a party there, with each of its named sets: the
+/// runner's rule (`gm-server/src/zone/scenes.rs`, `set_for`) takes the one with the most
+/// marks to stand on.
 pub fn map_report(map: &str, bsp: &Bsp, rows: &[SceneDef]) -> (Vec<String>, Vec<String>) {
     let (found, mut faults) = anchors(bsp, rows);
     faults.iter_mut().for_each(|f| *f = format!("{map}: {f}"));
@@ -422,21 +431,31 @@ pub fn map_report(map: &str, bsp: &Bsp, rows: &[SceneDef]) -> (Vec<String>, Vec<
                 .collect(),
         };
         let mut tried = Vec::new();
-        let mut seated = false;
+        let mut taken: Option<(usize, &str)> = None;
         for set in sets {
-            let (line, bad) = try_set(bsp, def, set, anchor);
+            let (line, stand, bad) = try_set(bsp, def, set, anchor);
             lines.push(format!("    {line}"));
-            seated = bad.is_empty();
+            let seats = bad.is_empty();
             tried.extend(bad);
-            if seated {
+            if seats && taken.is_none_or(|(most, _)| stand > most) {
+                taken = Some((stand, &set.1.name));
+            }
+            // (The row's own is taken as soon as it seats a party.)
+            if seats && set.0 == 0 {
                 break;
             }
         }
-        if !seated {
-            let why = tried
-                .into_iter()
-                .map(|f| format!("{map}: {}: {f}", anchor.name));
-            faults.extend(why);
+        match taken {
+            Some((_, name)) if anchor.set.is_none() && !name.is_empty() => {
+                lines.push(format!("    the runner takes `{name}` here"));
+            }
+            Some(_) => {}
+            None => {
+                let why = tried
+                    .into_iter()
+                    .map(|f| format!("{map}: {}: {f}", anchor.name));
+                faults.extend(why);
+            }
         }
     }
     (lines, faults)
