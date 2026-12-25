@@ -10,8 +10,8 @@ use glam::Vec3;
 use gm_ai::director::{
     CreatureSpawn, Director, DirectorEvent, EncounterState, Lesson, Missed, Turned,
 };
-use gm_ai::fighter::angles_to;
-use gm_ai::kit::KitPlan;
+use gm_ai::fighter::{Engage, Fighter, angles_to};
+use gm_ai::kit::{KitPlan, Use};
 use gm_ai::sense::{Body, Senses};
 use gm_ai::view::ZoneView;
 use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
@@ -660,12 +660,18 @@ fn a_fight_that_is_left_is_broken_off_in_words() {
     let him = ring.master("yard");
     let (me, _) = ring.join(SOLDIER, -50.0, true);
     ring.hold(me, buttons::PRIMARY, 200);
-    ring.hold(me, 0, 22_000);
+    // (Nobody at the keys: his blows push the body about, and its view stands still.)
+    let away = |ring: &mut Ring, secs: u32| {
+        for _ in 0..secs * common::RATE.hz() {
+            ring.step(&[(me, Input::default())]);
+        }
+    };
+    away(&mut ring, 22);
     assert_eq!(ring.heard(me).last(), Some(&Lesson::BreaksOff));
     let p = ring.zone.player(him).unwrap();
     assert!(p.alive && p.health == p.max_health());
     let landed = ring.struck(him, me);
-    ring.hold(me, 0, 10_000);
+    away(&mut ring, 10);
     assert_eq!(ring.struck(him, me), landed, "he goes on striking");
 }
 
@@ -733,4 +739,99 @@ fn a_failed_guard_is_told_why() {
             ring.heard(me)
         );
     }
+}
+
+/// The gate's newcomer (`gm-bot`, `Fighter::learn`) does as it is told and passes, with every
+/// body in every style and with a preset: of two who wait for each other's blow neither would.
+#[test]
+fn the_bot_that_learns_passes_the_yard() {
+    let pack = content();
+    let mut stood = Vec::new();
+    let only = std::env::var("GM_BODIES").ok();
+    for body in BODIES {
+        if only.as_ref().is_some_and(|only| only != body) {
+            continue;
+        }
+        for mode in STYLES {
+            let (build, worn) = newcomer(&pack, body, mode);
+            for seed in 1..=2 {
+                match learns(&pack, build.clone(), worn.clone(), seed) {
+                    Ok(secs) => println!("{body} {mode:?} {seed}: {secs:.1} s"),
+                    Err(why) => stood.push(format!("{body} {mode:?} {seed}: {why}")),
+                }
+            }
+        }
+    }
+    for preset in ["blade", "frostweaver", "ironclad"] {
+        let build = pack.build(preset).unwrap().clone();
+        for seed in 1..=2 {
+            match learns(&pack, build.clone(), Worn::NONE, seed) {
+                Ok(secs) => println!("{preset} {seed}: {secs:.1} s"),
+                Err(why) => stood.push(format!("{preset} {seed}: {why}")),
+            }
+        }
+    }
+    assert!(stood.is_empty(), "{stood:#?}");
+}
+
+/// One lesson of `Fighter::learn`'s, in seconds with the way to him; `Err`: what he had asked of it when 90 seconds were over.
+fn learns(pack: &ContentPack, build: Build, worn: Worn, seed: u64) -> Result<f32, String> {
+    let mut ring = Ring::new(pack, &[("yard", MASTER)], seed);
+    let sheet = Sheet::wearing(build, worn.clone(), pack, 1);
+    let at = Vec3::new(-300.0, 0.0, 24.0);
+    let me = ring.zone.add_body(sheet.clone(), at, 0.0, Driver::Mind);
+    ring.zone.set_worn(me, worn);
+    let shot = (pack.start.fps_ammo.clone(), 300, None);
+    ring.zone.set_stacks(me, &[shot], &[]);
+    ring.director.set_passed(me, &["arrival".into()]);
+    let him = ring.master("yard");
+    let (def, _) = pack.creature("yard_master").unwrap();
+    let plan = KitPlan::of(&sheet.kit);
+    let shoots = matches!(plan.primary, Some((_, Use::Shot { .. })));
+    let mut fighter = Fighter::new(seed, plan, 0.0);
+    let mut asks = Round::Strike;
+    for tick in 0..90 * common::RATE.hz() {
+        let kind = |id: EntityId| (id == him).then_some(def);
+        ring.view.refresh(&ring.zone, &kind);
+        let nav = &ring.director.nav;
+        let s = ring.view.senses(&ring.zone, me, &ring.world, nav).unwrap();
+        let foe = *s.body(him).expect("he is here");
+        let engage = Engage {
+            target: &foe,
+            tether: None,
+            flank: true,
+            range: if shoots { 190.0 } else { 0.0 },
+            artillery: None,
+            ally: &|b| b.creature.is_none(),
+            hostile: &|b| b.id == him,
+        };
+        let input = fighter.learn(&s, &engage, asks);
+        if std::env::var("GM_VERBOSE").is_ok() {
+            println!(
+                "{:6} {asks:?} at {:.0} far {:.0} fwd {:.1} side {:.1} yaw {:.0} btn {:b} guard {:?} script {} stam {:.0} | anim {} yaw {:.0} hp {:?}",
+                ring.zone.tick,
+                s.pos(),
+                s.dist(&foe),
+                input.forward,
+                input.side,
+                input.yaw,
+                input.buttons,
+                s.me.guard,
+                s.me.script.is_some(),
+                s.me.stamina,
+                foe.anim,
+                foe.yaw,
+                foe.health,
+            );
+        }
+        ring.step(&[(me, input)]);
+        if let Some(Lesson::Asks { round, .. }) = ring.heard(me).last() {
+            asks = *round;
+        }
+        if ring.cleared > 0 {
+            return Ok(tick as f32 / common::RATE.hz() as f32);
+        }
+    }
+    let blows = ring.struck(me, him);
+    Err(format!("{asks:?}, {blows} blows, {:?}", ring.heard(me)))
 }

@@ -993,8 +993,10 @@ impl Fighter {
     /// use its skill it uses it.
     pub fn learn(&mut self, s: &Senses<'_>, e: &Engage<'_>, asks: Round) -> Input {
         if asks == Round::Strike {
-            let mut input = self.fight(s, e);
-            input.ability = 0;
+            // (Out of the plan, not off the input: a frame that goes to a skill has no blow.)
+            let skills = std::mem::take(&mut self.plan.actives);
+            let input = self.fight(s, e);
+            self.plan.actives = skills;
             return input;
         }
         let before_him = Engage {
