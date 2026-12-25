@@ -2119,25 +2119,26 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
 }
 
 /// FEEL.md 3.6, SOLDIER-KIT.md 2.5: the camera's jolts are instant and fall to a third in
-/// their own time, summed while they last and held to 3 degrees; a heavy blow taken jolts up
-/// and away from the side it came from, a shove up a little, a light or blocked blow not.
+/// their own time, summed while they last and held to 1.5 degrees, one taken in a quarter of
+/// a second at most (RA2's J1); a heavy blow taken jolts up and away from the side it came
+/// from, a shove up a little, a light or blocked blow not.
 #[test]
 fn the_camera_jolts_for_heavy_blows_given_and_taken() {
     let mut i = Impulse::default();
-    i.add(JOLT_GIVEN);
+    assert!(i.add(JOLT_GIVEN));
     assert_eq!(i.angles(), (0.0, 1.2), "whole in its frame");
     i.step(0.08);
     assert!(
         (i.angles().1 - 1.2 / std::f32::consts::E).abs() < 1e-4,
         "a third in 0.08 s"
     );
-    for _ in 0..4 {
-        i.add(JOLT_DOWN);
-    }
+    assert!(!i.add(JOLT_DOWN), "none within a quarter of a second");
+    i.step(0.2);
+    assert!(i.add(JOLT_DOWN), "and one after it");
     let (y, p) = i.angles();
     assert!(
-        ((y * y + p * p).sqrt() - 3.0).abs() < 1e-4,
-        "held to 3 degrees"
+        ((y * y + p * p).sqrt() - 1.5).abs() < 1e-4,
+        "held to 1.5 degrees"
     );
     for _ in 0..100 {
         i.step(0.05);
@@ -2765,4 +2766,96 @@ fn a_pulse_s_word_is_felt_by_nobody() {
         wrong, 0,
         "a pulse's word held a pose, made a body flinch or jolted the camera"
     );
+}
+
+/// RA2 (review of PR 224), J1: the camera's jolt under many blows, a measurement (no
+/// assertion). `strikers` bodies each land a heavy blow on the own body once every `every`
+/// seconds at moments of their own, from the right and from the left by turns
+/// (`JOLT_TAKEN`); the own body lands one of its own every second (`JOLT_GIVEN`); with
+/// `down`, it is knocked down every ten seconds (`JOLT_DOWN`). The view's turn each frame
+/// is `Impulse::angles` after `Impulse::step`, as `App::online_frame` and `own_view` make it.
+/// RA2's J1, held by the architect's bounds (FEEL.md 3.6): under one to fifteen heavy
+/// strikers, a heavy blow of the own hand a second and a knockdown every ten, the view is
+/// never more than 1.5 degrees off its aim and takes one jolt in a quarter of a second at
+/// most.
+#[test]
+fn the_jolt_under_many_blows_is_bounded() {
+    for fps in [60.0f32, 144.0] {
+        for (strikers, every, down) in [
+            (1usize, 1.0f32, false),
+            (3, 1.0, false),
+            (8, 1.0, false),
+            (15, 1.0, true),
+            (15, 0.5, true),
+        ] {
+            let dt = 1.0 / fps;
+            let mut rng = gm_core::rng::Rng::new(7);
+            let mut next: Vec<f32> = (0..strikers).map(|_| rng.range_f32(0.0, every)).collect();
+            let (mut own_next, mut down_next) = (0.3f32, 2.0f32);
+            let mut i = Impulse::default();
+            let (mut last, mut path, mut step_most, mut over_one, mut most_kept) =
+                ((0.0f32, 0.0f32), 0.0f32, 0.0f32, 0usize, 0usize);
+            let mut turns = 0usize;
+            let mut last_dir = 0.0f32;
+            let (mut kept, mut taken) = (0usize, Vec::<f32>::new());
+            let frames = (60.0 * fps) as usize;
+            for f in 0..frames {
+                let now = f as f32 * dt;
+                i.step(dt);
+                for (k, at) in next.iter_mut().enumerate() {
+                    if now >= *at {
+                        *at += every * rng.range_f32(0.8, 1.2);
+                        let (yaw, pitch, third) = JOLT_TAKEN;
+                        i.add((if k % 2 == 0 { yaw } else { -yaw }, pitch, third));
+                    }
+                }
+                if now >= own_next {
+                    own_next += 1.0;
+                    i.add(JOLT_GIVEN);
+                }
+                if down && now >= down_next {
+                    down_next += 10.0;
+                    i.add(JOLT_DOWN);
+                }
+                let a = i.angles();
+                assert!(
+                    (a.0 * a.0 + a.1 * a.1).sqrt() <= JOLT_MOST + 1e-4,
+                    "{fps} fps, {strikers} strikers: the view {a:?} off"
+                );
+                if i.jolts.len() > kept {
+                    taken.retain(|t| now - *t < JOLT_EVERY - 1e-4);
+                    assert!(
+                        taken.is_empty(),
+                        "{fps} fps: two jolts within a quarter second"
+                    );
+                    taken.push(now);
+                }
+                kept = i.jolts.len();
+                let d = ((a.0 - last.0).powi(2) + (a.1 - last.1).powi(2)).sqrt();
+                path += d;
+                step_most = step_most.max(d);
+                over_one += ((a.0 * a.0 + a.1 * a.1).sqrt() > 1.0) as usize;
+                // A change of the pitch's way of going: half a shake.
+                let dir = (a.1 - last.1).signum();
+                if dir != 0.0 && dir != last_dir {
+                    turns += 1;
+                    last_dir = dir;
+                }
+                most_kept = most_kept.max(i.jolts.len());
+                last = a;
+            }
+            println!(
+                "jolt bound: {fps:.0} fps, {strikers:2} heavy striker(s) every {every:.1} s{}: the \
+                 view travels {:.1} degrees a second, the largest step {:.2} degrees in one \
+                 frame ({:.0} degrees a second), {:.1} shakes a second, {:.0}% of the time \
+                 more than a degree off; at most {most_kept} jolts kept",
+                if down { ", a knockdown every 10 s" } else { "" },
+                path / 60.0,
+                step_most,
+                step_most * fps,
+                turns as f32 / 2.0 / 60.0,
+                100.0 * over_one as f32 / frames as f32
+            );
+        }
+    }
 }

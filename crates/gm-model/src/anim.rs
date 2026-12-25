@@ -529,7 +529,22 @@ pub struct Hold {
     told: f32,
     /// The stance held: another ends the hold.
     stance: u8,
+    /// The frames' seconds so far, and the holds of the last `HOLD_WINDOW` as they were eaten
+    /// (each run of held frames: when it ended, how long it held), the last of them still
+    /// running when `running`: a body is held at most `HOLD_MOST` in any `HOLD_WINDOW`.
+    age: f32,
+    runs: [(f32, f32); HOLD_RUNS],
+    last: usize,
+    running: bool,
 }
+
+/// A body is held at most this long in any half second (RA2's G2, the architect's bound of
+/// 2026-12-25: under four strikers a struck body's wind-up lost a quarter of itself to holds,
+/// under fifteen nine tenths).
+pub const HOLD_MOST: f32 = 0.1;
+pub const HOLD_WINDOW: f32 = 0.5;
+/// The runs of held frames kept: more than fit in a window (a run holds a frame at least).
+const HOLD_RUNS: usize = 8;
 
 impl Hold {
     /// Hold for `secs` from the end of this frame (a longer hold under way stands).
@@ -544,14 +559,39 @@ impl Hold {
         self.left > 0.0 || self.told > 0.0
     }
 
+    /// What the holds took in the window that ends now: every run that ended inside it,
+    /// whole (so never less than they took there).
+    fn spent(&self) -> f32 {
+        let from = self.age - HOLD_WINDOW;
+        self.runs
+            .iter()
+            .filter(|(end, held)| *held > 0.0 && *end > from)
+            .map(|(_, held)| held)
+            .sum()
+    }
+
     /// A frame of `dt` seconds in which the stance is `stance`: how many of its seconds the
-    /// pose moves by (`dt` less what the hold took).
+    /// pose moves by (`dt` less what the hold took, no more than `HOLD_MOST` in any
+    /// `HOLD_WINDOW`: a hold over its share is cut).
     pub fn eat(&mut self, dt: f32, stance: u8) -> f32 {
+        let dt = dt.max(0.0);
+        self.age += dt;
         if stance != self.stance {
             self.left = 0.0;
         }
-        let eaten = self.left.clamp(0.0, dt.max(0.0));
-        self.left -= eaten;
+        let want = self.left.clamp(0.0, dt);
+        // (A hundred-thousandth of a second of room for the frames' sums.)
+        let eaten = want.min((HOLD_MOST + 1e-5 - self.spent()).max(0.0));
+        self.left = if eaten < want { 0.0 } else { self.left - eaten };
+        if eaten > 0.0 {
+            if !self.running {
+                self.last = (self.last + 1) % HOLD_RUNS;
+                self.runs[self.last] = (self.age, 0.0);
+            }
+            let run = &mut self.runs[self.last];
+            *run = (self.age, run.1 + eaten);
+        }
+        self.running = eaten > 0.0;
         if self.told > 0.0 {
             self.left = self.left.max(self.told);
             self.told = 0.0;
@@ -1405,6 +1445,39 @@ mod tests {
         assert!(!h.holding());
         h.tell(f32::NAN);
         assert!(!h.holding(), "nonsense holds nothing");
+    }
+
+    /// RA2's G2, the architect's bound (FEEL.md 3.6): however many blows hold a body, it is held
+    /// at most `HOLD_MOST` in any `HOLD_WINDOW`; a single hold is whole.
+    #[test]
+    fn a_body_is_held_at_most_a_tenth_of_any_half_second() {
+        for fps in [30.0f32, 60.0, 144.0] {
+            for every in [1usize, 2, 7] {
+                let dt = 1.0 / fps;
+                let mut h = Hold::default();
+                let mut eaten = Vec::new();
+                for n in 0..(4.0 * fps) as usize {
+                    if n % every == 0 {
+                        h.tell(0.0625);
+                    }
+                    eaten.push(dt - h.eat(dt, anim::IDLE));
+                }
+                let window = (HOLD_WINDOW * fps).round() as usize;
+                let most = eaten
+                    .windows(window)
+                    .map(|w| w.iter().sum::<f32>())
+                    .fold(0.0f32, f32::max);
+                assert!(most <= HOLD_MOST + 1e-4, "{fps} fps, every {every}: {most}");
+                assert!(
+                    most >= HOLD_MOST - dt,
+                    "{fps} fps, every {every}: only {most}"
+                );
+            }
+        }
+        let mut one = Hold::default();
+        one.tell(0.1);
+        let held: f32 = (0..30).map(|_| 0.01 - one.eat(0.01, anim::IDLE)).sum();
+        assert!((held - 0.1).abs() < 1e-5, "{held}");
     }
 
     /// The bundle's own clips (MODELS.md 9.1): the library's hit, the flinch, and its death,

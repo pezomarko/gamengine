@@ -102,7 +102,8 @@ A picture and a sound belong together when they are made from the same moment. T
    VOCABULARY.md 5.1): the animator is advanced by nothing from the end of the word's frame
    for that long, and a change of stance ends a hold at once, so the next stance begins on
    its own tick (a hold eats drawn motion, never timing; a swing's hold never reaches into
-   its recovery). A blow a guard took part of holds its striker alone; the own parry holds
+   its recovery). A body is held at most 100 ms in any half second (RA2's G2: holds that
+   would take more are cut). A blow a guard took part of holds its striker alone; the own parry holds
    the parrier and the striker it turned, 60 ms. One's own striker is held from its drawn
    strike, on the frame whose ticks found the blow's contact by the client's own test of it,
    which is the zone's: the predicted eye and facing of each active tick against the bodies
@@ -126,7 +127,8 @@ A picture and a sound belong together when they are made from the same moment. T
    the view 1.2 degrees down as it lands, with its hold; a heavy blow taken snaps it 1.4 up
    and 0.8 away from the side it came from; a shove taken, 0.6 up; a knockdown, 2.5 up on its
    first frame drawn; each falls to a third in 0.08 to 0.12 s, summed while they last and held
-   to 3 degrees). On by default, small, with a box on the settings page to turn it off
+   to 1.5 degrees, one taken in a quarter of a second at most: the architect's bounds of
+   2026-12-25, RA2's J1). On by default, small, with a box on the settings page to turn it off
    (CLIENT.md 8, `jolt`). **A pulse is no blow** (2026-12-25, RA2 P1): the wire's word of a
    hit carries no kind, and a lasting harm's pulse is a word of its giver's hand, so a word
    stamped on the zone's pulse tick or the tick before it (its whole seconds) about a body
@@ -746,6 +748,15 @@ that is not marked "by design, because".
   `a_blow_begun_as_the_knockdown_ends_is_drawn`: before, every frame of the wind-up showed
   the rise); and a stride drawn without a clip stands still under a hold that takes a whole
   frame (the frame keeps the speed the frame before drew).
+- 2026-12-25. The bounds of RA2's G2 and J1, the architect's: a body is held at most 100 ms
+  in any half second (`gm_model::anim::HOLD_MOST`, `HOLD_WINDOW`; the reviewer measured four
+  strikers taking a quarter of a struck body's wind-up and fifteen nine tenths), and the
+  camera takes at most one jolt in a quarter of a second and is never more than 1.5 degrees
+  off its aim (`JOLT_EVERY`, `JOLT_MOST`; under fifteen heavy strikers it was more than a
+  degree off four fifths of the time). The reviewer's scene of one to fifteen strikers is the
+  strike test's `the_jolt_under_many_blows_is_bounded`; gm-model's
+  `a_body_is_held_at_most_a_tenth_of_any_half_second` holds the first. The kit's knockdown
+  jolt (2.5 up) and a heavy blow taken (1.4 up, 0.8 aside) are held to 1.5 by it.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

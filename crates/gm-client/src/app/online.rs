@@ -92,17 +92,23 @@ pub(crate) struct Online {
 /// yaw and pitch after the camera's place is made, never to what the frames carry. Each is
 /// an instant jolt and an exponential return (`PUNCH_DECAY_SECS`'s form, its own time to a
 /// third); one added while another decays is summed with what is left of it, the total held
-/// to `JOLT_MOST` degrees.
+/// to `JOLT_MOST` degrees, and no jolt is taken within `JOLT_EVERY` of the last one taken
+/// (RA2's J1, the architect's bounds of 2026-12-25: under fifteen heavy strikers the view
+/// was a degree off four fifths of the time).
 #[derive(Clone, Debug, Default)]
 pub(super) struct Impulse {
     /// Each jolt: yaw and pitch in degrees (pitch down positive, as the view's), and its time
     /// to a third.
     jolts: Vec<(f32, f32, f32)>,
+    /// Seconds since the last jolt taken (`None` before the first).
+    since: Option<f32>,
 }
 
 /// The largest jolt the view takes, in degrees, however many are summed; and the least kept.
-const JOLT_MOST: f32 = 3.0;
+const JOLT_MOST: f32 = 1.5;
 const JOLT_LEAST: f32 = 0.02;
+/// The view takes at most one jolt in this many seconds.
+const JOLT_EVERY: f32 = 0.25;
 
 /// The jolts by what made them (SOLDIER-KIT.md 2.5): (yaw to the left, pitch down, the time
 /// to a third). A heavy blow of the own hand nods the view down with the blade; a heavy blow
@@ -115,15 +121,24 @@ const JOLT_SHOVED: (f32, f32, f32) = (0.0, -0.6, 0.08);
 const JOLT_DOWN: (f32, f32, f32) = (0.0, -2.5, 0.12);
 
 impl Impulse {
-    /// A jolt of `yaw` and `pitch` degrees, falling to a third in `third` seconds.
-    pub(super) fn add(&mut self, (yaw, pitch, third): (f32, f32, f32)) {
+    /// A jolt of `yaw` and `pitch` degrees, falling to a third in `third` seconds, unless one
+    /// was taken within `JOLT_EVERY`; whether it was taken.
+    pub(super) fn add(&mut self, (yaw, pitch, third): (f32, f32, f32)) -> bool {
+        if self.since.is_some_and(|s| s < JOLT_EVERY) {
+            return false;
+        }
+        self.since = Some(0.0);
         self.jolts.push((yaw, pitch, third.max(1e-3)));
+        true
     }
 
     /// A frame of `dt` seconds has gone: every jolt returns by its own time, and one under
     /// `JOLT_LEAST` is let go (a fiftieth of a degree is a third of a pixel at 1080 lines:
     /// smaller, it only stirred the picture's edges for half a second more).
     pub(super) fn step(&mut self, dt: f32) {
+        if let Some(s) = self.since.as_mut() {
+            *s += dt.max(0.0);
+        }
         for (yaw, pitch, third) in &mut self.jolts {
             let k = (-dt.max(0.0) / *third).exp();
             *yaw *= k;
