@@ -211,8 +211,8 @@ Where a row departs from its Fights line in BESTIARY.md:
 - `living_fog`: BESTIARY.md names no weapon blow: `water_blow` is the nearest.
 
 Seven rows have no entry in BESTIARY.md: `host_captain`, the twelve named captains BOSSES.md
-gives the Dead Host, and the six shadows of the master's chair, two bodies to each. BESTIARY.md
-names no kind for the Host's ranks: they are `skeleton` here. Keltuzar has his own key, since
+gives the Dead Host, and the six shadows of the master's chair, two bodies to each. The Host's
+ranks are `skeleton`, as BESTIARY.md posts them now. Keltuzar has his own key, since
 `kept` is Sadron's row. The Thirteenth's own row has no element, because a row holds two and
 he has six: his shadows carry them. The Bone Dragon is three bodies of 6,000 in two rows: the
 skull, which carries the table, and two of `bone_wing`.

@@ -278,6 +278,9 @@ struct Screens {
     /// A person started the client and there is no hub to talk to: the screen that says
     /// so is up (it names the settings file, and what is wrong if a hub was named).
     title: Option<crate::menu::Title>,
+    /// A person walks around offline from there (CLIENT.md 2): the frame says so, and the
+    /// menu leads back. No run of a script's or a command line's is one.
+    walk: Option<crate::menu::Walk>,
     /// The game menu when it is open, and the chat (CLIENT.md 4.4, 5).
     menu: Option<GameMenu>,
     chat: Chat,

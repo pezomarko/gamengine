@@ -20,7 +20,7 @@ Section 13 is what the third round made: a build sheet for every land.
 
 | File | What | Entries | Words | Game strings |
 |---|---|---|---|---|
-| BESTIARY.md | creatures, by host | 166 | 26,400 | 331 |
+| BESTIARY.md | creatures, by host | 166 | 26,700 | 331 |
 | BOSSES.md | bosses and events, by land | 55 | 18,500 | 134 |
 | PEOPLE.md | people to talk to, by place | 128 | 11,300 | 277 |
 | QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
@@ -965,4 +965,10 @@ line and holds nothing shut. In the whole graph a quest opens another 230 times,
 those are no need of the other; of 176 needs, 36 are of a quest whose Next does not name the
 one that needs it. And the Vale's first sheet keeps its eighteen rows to the slice, so ten
 of them are narrower than the whole game's: SLICE-QUEENS-VALE-REST.md 8.4 has those ten.
+
+The posts were then read against BESTIARY.md's Post lines, both ways. Two posts it names
+were on no sheet and are there now: the paymaster on the Ridge road (SLICE-QUARRY-HILLS.md)
+and the one who knocks, at his door in Mlini (SLICE-QUEENS-VALE-REST.md). Seventeen times a
+kind stood in a land its Post line did not name. Each was its quest's own, so the sheets
+stand, and fifteen Post lines name those lands now.
 
