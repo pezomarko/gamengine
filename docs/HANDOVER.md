@@ -371,8 +371,9 @@ For a forest the pack has two pines, a bare tree, a bush and one rock: the styli
 
 `scripts/art/` and its tables; CONTENT.md 7 is the contract. The sources are CC0 archives
 that are **not in the repository**: `scripts/art/sources.toml` names each with its hash, and
-the scripts read them from the directory in `GM_ART_CACHE`. The Fantasy outfits archive sits
-behind an itch.io page and has to be put into the cache by hand. Blender runs in Docker
+the scripts read them from the directory in `GM_ART_CACHE`, where `fetch-sources.sh` puts them
+(the animation libraries and most of what the people are made of from this repository's mirror,
+CONTENT.md 7.2; only the sword's file is still put there by hand). Blender runs in Docker
 (`scripts/art/blender.sh`) and sees only the cache and the work directory.
 
 ```
