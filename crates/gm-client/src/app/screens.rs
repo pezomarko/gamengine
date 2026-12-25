@@ -1176,7 +1176,10 @@ impl App {
         match room.filter(|_| !self.chat_folds(&lanes)) {
             Some(room) => {
                 let ignored = &mut self.settings.ignored;
-                actions.said = self.screens.chat.frame_in(ui, ignored, room);
+                actions.said = self
+                    .screens
+                    .chat
+                    .frame_in(ui, ignored, room, lanes.chat_top);
             }
             None => self.screens.chat.plate = None,
         }

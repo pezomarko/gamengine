@@ -312,14 +312,18 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     saw(ui, mate.id.clone(), &said, row);
 }
 
-/// The statuses (LOOK.md 3.3), over the bar's left end: a chip each with its picture,
-/// its name and how long it lasts; a harm's in the red line and a boon's in the green.
-/// A row that would pass the bar's right end goes on above.
-pub(super) fn hud_statuses<C: HudCanvas>(
-    ui: &mut Ui<'_, C>,
+/// How often a status is stacked, as its chip says it; nothing for one.
+fn stacks_of(status: &StatusFacts) -> Option<String> {
+    (status.stacks > 1).then(|| gm_words::num::times(status.stacks as u32))
+}
+
+/// The statuses' chips, one after another from the bar's left end: a row that would pass
+/// the bar's right end goes on above.
+pub(super) fn status_chips<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
     statuses: &[StatusFacts],
     layout: &HudPlaces,
-) {
+) -> Vec<Rect> {
     let s = ui.scale;
     let (x0, mut y) = layout.statuses;
     let right = layout
@@ -327,23 +331,32 @@ pub(super) fn hud_statuses<C: HudCanvas>(
         .last()
         .map_or(layout.size.0 - MARGIN * s, |r| r.x + r.w + 4.0 * s);
     let h = 22.0 * s;
+    let small = |text: &str| ui.measure(Style::Small, text);
     let mut x = x0;
+    let mut out = Vec::new();
     for status in statuses {
-        let stacks = if status.stacks > 1 {
-            gm_words::num::times(status.stacks as u32)
-        } else {
-            String::new()
-        };
-        let mut w = (2.0 + 18.0 + 4.0) * s + ui.measure(Style::Small, &status.name);
-        w += 4.0 * s + ui.measure(Style::Small, &status.left) + 5.0 * s;
-        if !stacks.is_empty() {
-            w += ui.measure(Style::Small, &stacks) + 4.0 * s;
-        }
+        let stacks = stacks_of(status).map_or(0.0, |n| small(&n) + 4.0 * s);
+        let w = small(&status.name) + small(&status.left) + stacks + 33.0 * s;
         if x > x0 && x + w > right {
             x = x0;
             y -= h + 3.0 * s;
         }
-        let chip = Rect::new(x.round(), y.round(), w.round(), h);
+        out.push(Rect::new(x.round(), y.round(), w.round(), h));
+        x += w + 3.0 * s;
+    }
+    out
+}
+
+/// The statuses (LOOK.md 3.3), over the bar's left end: a chip each with its picture,
+/// its name and how long it lasts; a harm's in the red line and a boon's in the green.
+pub(super) fn hud_statuses<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    statuses: &[StatusFacts],
+    layout: &HudPlaces,
+) {
+    let s = ui.scale;
+    let chips = status_chips(ui, statuses, layout);
+    for (status, chip) in statuses.iter().zip(chips) {
         let piece = if status.harm { "chip_bad" } else { "chip_good" };
         if !ui
             .canvas
@@ -375,11 +388,10 @@ pub(super) fn hud_statuses<C: HudCanvas>(
             (chip.y, chip.h),
             &status.left,
         ) + 4.0 * s;
-        if !stacks.is_empty() {
+        if let Some(stacks) = stacks_of(status) {
             text_mid(ui, Style::Small, Ink::Gold, tx, (chip.y, chip.h), &stacks);
         }
         saw(ui, Id::of("hud.status", status.key), &status.name, chip);
-        x += w + 3.0 * s;
     }
 }
 

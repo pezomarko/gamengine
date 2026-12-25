@@ -112,7 +112,8 @@ pub(super) fn plates<C: HudCanvas>(
         still.tracker = tracker_plate(ui, t, layout);
         out.push(still.tracker);
     }
-    // The bar with its key caps and its names, as one.
+    // The statuses over the bar; the bar with its key caps and its names, as one.
+    out.extend(status_chips(ui, &facts.statuses, layout));
     if let (Some(first), Some(last)) = (layout.cells.first(), layout.cells.last()) {
         let (left, top) = (first.x - 6.0 * s, first.y - 5.0 * s);
         let foot = first.y + ui.cell_height(first.h);

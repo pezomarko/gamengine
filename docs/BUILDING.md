@@ -908,9 +908,12 @@ edits with it: `10-arrive.ui` (login, new account, the creation screens by the l
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
 menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
-master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
-(after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
-rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
+master, a blow of his met), `37-yard-won.ui` (he is beaten: the banner of the second move and
+the lessons after it; the pass comes once, so it is this part's and no other's), `40-market.ui`
+(a stall), `45-signpost.ui` and `48-door.ui` (the card of the ways out), `50-dungeon.ui` (the
+lent squad), `54-gate-won.ui` (the Gate to its result's card), `60-geared.ui` (after `play.sh
+give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's altar),
+`70-arena.ui` (the character's page after it, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
 NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of

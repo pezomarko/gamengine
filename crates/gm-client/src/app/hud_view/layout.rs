@@ -32,7 +32,8 @@ pub(crate) struct HudPlaces {
     pub touch: bool,
     /// The player's plate, top left.
     pub own: Rect,
-    /// The squad's plate under it: its place and width; it is as high as its rows.
+    /// The squad's plate under it: its place and width; its height is its rows' once it is
+    /// drawn, nothing with nobody in it.
     pub squad: Rect,
     /// The plate of the one fought, top middle (right of the own plate in a narrow frame).
     pub target: Rect,
@@ -166,6 +167,8 @@ impl HudPlaces {
         if self.corner.is_none() {
             at.corner = None;
         }
+        // The open log stops under the squad: its state is what one looks at in a fight.
+        at.chat_top = self.squad.y + self.squad.h + 6.0 * s;
         if let Some(first) = self.cells.first() {
             // The bar begins with its first cell's name, up to 8 dots wider than the cell on
             // each side. The log stands beside it, narrower where it must be; where even

@@ -1030,9 +1030,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// The steps of a thing done in order (creation's three), across `r`: those before
-    /// `at` done, `at` lit, the rest to come. Not pressed: Back and Next move between
-    /// them. Each is on the record as `<id>.<n>`, the lit one picked.
-    pub fn steps(&mut self, id: &Id, r: Rect, steps: &[&str], at: usize) {
+    /// `at` done, `at` lit, the rest to come. A done one is a button that leads back to it
+    /// (returned: which); one to come has no frame and is in the off ink. Each is on the
+    /// record as `<id>.<n>`, the lit one picked. (Until 2026-12-25 none was pressed, though
+    /// the done ones looked it: a player went back to take another body, and had not.)
+    pub fn steps(&mut self, id: &Id, r: Rect, steps: &[&str], at: usize) -> Option<usize> {
         self.claim(id);
         let s = self.scale;
         // Each step as wide as its words ask, the room shared out by that; words wider
@@ -1047,32 +1049,48 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .map(|w| self.measure(Style::Text, w) + 12.0 * s)
             .collect();
         let parts = Row::new(r, 2.0 * s).weights(&needs);
+        let mut back = None;
         for (i, (words, part)) in said.iter().zip(parts).enumerate() {
             if needs[i] - 8.0 * s > part.w {
                 self.clipped.push(words.clone());
             }
+            let step = id.n_of(i);
             // The lit step is gold and carries ink; the others are wood.
             let (piece, ground, ink) = match i.cmp(&at) {
                 std::cmp::Ordering::Less => ("step_done", Ground::Wood, Ink::Bone),
                 std::cmp::Ordering::Equal => ("step_on", Ground::Paper, Ink::Bone),
-                std::cmp::Ordering::Greater => ("step", Ground::Wood, Ink::Dim),
+                std::cmp::Ordering::Greater => ("step", Ground::Wood, Ink::Off),
             };
+            let mut lit = i == at;
+            if i < at {
+                let (hot, _, pressed, focused) = self.press(&step, part);
+                lit = hot || focused;
+                back = pressed.then_some(i).or(back);
+            } else {
+                self.ids.push(step.as_str().to_string());
+            }
             self.canvas.layer(LAYER_PLATES);
             let skinned = self
                 .canvas
                 .frame(part.x, part.y, part.w, part.h, piece, s, [1.0; 4]);
             if !skinned {
                 self.canvas.rect(part.x, part.y, part.w, part.h, WELL);
-                self.outline(part, if i == at { FOCUS } else { EDGE });
+            }
+            if !skinned || (lit && i < at) {
+                self.outline(part, if lit { FOCUS } else { EDGE });
             }
             self.canvas.layer(LAYER_INK);
             let was = self.set_ground(if skinned { ground } else { Ground::Wood });
             self.put(Style::Text, ink, part, words);
-            let step = id.n_of(i);
-            self.ids.push(step.as_str().to_string());
-            self.note_widget(SeenKind::Label, &step, words, part, false, i == at);
+            let kind = if i < at {
+                SeenKind::Button
+            } else {
+                SeenKind::Label
+            };
+            self.note_widget(kind, &step, words, part, i > at, i == at);
             self.ground = was;
         }
+        back
     }
 
     /// Dim what is behind a card: draw it before the card.

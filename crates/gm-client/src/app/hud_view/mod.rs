@@ -215,6 +215,9 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     };
     hud_own(ui, own, &layout);
     hud_squad(ui, &facts.squad, &layout);
+    if let Some(plate) = squad_plate(&facts.squad, &layout) {
+        layout.squad = plate;
+    }
     if let Some(target) = &facts.target {
         hud_target(ui, target, &layout, still.target);
     }

@@ -11,6 +11,7 @@ use gm_hub_proto::protocol::PLACES;
 use gm_model::manifest::Manifest;
 use gm_words::{W, find, say, w};
 
+use super::CreateStep;
 use crate::ui::{Canvas, IconState, Ink, Rect, Style, Ui};
 
 /// The frame's margin and the gap between its parts, in dots.
@@ -233,7 +234,8 @@ pub fn coin<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, piece: &str, words: &str) ->
 }
 
 /// The steps of creation in the middle of the strip at the top: done, here, to come.
-pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
+/// Returns the done one that was pressed: the way back to it.
+pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) -> Option<CreateStep> {
     let s = ui.scale;
     let words = [
         w(W::UiCreateBodyTitle),
@@ -250,7 +252,8 @@ pub fn steps<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, at: usize) {
         + 2.0 * 2.0 * s;
     let wide = need.min(top.w);
     let at_rect = Rect::new((top.x + (top.w - wide) * 0.5).round(), top.y, wide, top.h);
-    ui.steps(&crate::id!("create.steps"), at_rect, &words, at);
+    ui.steps(&crate::id!("create.steps"), at_rect, &words, at)
+        .map(|step| [CreateStep::Body, CreateStep::Style, CreateStep::Name][step])
 }
 
 /// How many of five pips a body's floor lights (leads/ui.md 3.3): 3 is one, 4 two, 5 and

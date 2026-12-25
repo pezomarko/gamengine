@@ -16,50 +16,57 @@ sleep 1
 
 step beat the sparring master
 @rpg key Tab
-@action hold Mouse1 0.12
+# (A gun is looked down: from the hip a musket spreads wide of him. A shot is a reload apart.)
+@fps press Mouse2 14
+@fps sleep 0.6
+@fps repeat 4
 @fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
+@fps sleep 3.3
+@fps end
+@action repeat 10
 @action hold Mouse1 0.12
-@fps hold Mouse1 0.12
+@action sleep 0.35
+@action end
+@rpg repeat 10
 @rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
+@rpg sleep 0.35
+@rpg end
 # (He falls at the third or fourth. The banner stands eight seconds: where frames are slow,
 # sixteen blows outlasted it.)
 expect #notice.banner says "Second move unlocked"
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won
+
+# What the pass opened, once its banner was read; then what being unbound is.
+step the lesson of the second move
+expect #notice.teach says "your second move"
+wait frames 3
+shot 38-lesson-second
+# (Long enough for the slowest frame: a press between two is lost, and the lesson waits for
+# the hand that never came.)
+@action hold Mouse2 0.3
+@fps hold 2 0.3
+@fps hold Mouse1 0.3
+@rpg hold 2 0.3
+@rpg wait frames 2
+@rpg pointer 860 540
+@rpg wait frames 2
+@rpg hold Mouse1 0.2
+# (She walks to where it was clicked and does it there; a key of walking would call it off.)
+@rpg wait gone "your second move"
+
+# (He stands again after a moment, and fights whoever is still in his ring: out of it. One
+# who is hurt is told first how to rest.)
+step the lesson of the free build
+look 90
+hold W 2.2
+expect #notice.teach says "You are unbound"
+wait frames 3
+shot 39-lesson-build
+key C
+wait screen character
+key Escape
+wait screen game
+wait gone "You are unbound"
 quit

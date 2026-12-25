@@ -71,7 +71,7 @@ impl Front {
         let (m, gap) = (stage::MARGIN * s, stage::GAP * s);
         let (fw, fh) = ui.size();
         let top = Rect::new(m, 6.0 * s, fw - 2.0 * m, 24.0 * s);
-        stage::steps(ui, top, 1);
+        let step = stage::steps(ui, top, 1);
         // The strip at the bottom: Back, the word about switching, Next.
         let plate = Rect::new(m, fh - m - 38.0 * s, fw - 2.0 * m, 38.0 * s);
         ui.plate(plate);
@@ -141,6 +141,8 @@ impl Front {
         }
         if leave {
             self.screen = Screen::Create(CreateStep::Body);
+        } else if let Some(step) = step {
+            self.screen = Screen::Create(step);
         } else if go {
             self.screen = Screen::Create(CreateStep::Name);
         }
@@ -265,36 +267,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     } else {
         Style::Small
     };
-    let drop = if face == Style::Text { 1.0 } else { 3.0 } * s;
-    for (does, words) in rows(mode) {
-        let mut x = r.x;
-        // (Four skills are four keys, and under a finger one bar: a cap is drawn once.)
-        let mut caps: Vec<&str> = Vec::new();
-        for action in does {
-            let cap = keys::cap(*action, mode, platform);
-            if caps.contains(&cap) {
-                continue;
-            }
-            caps.push(cap);
-            let wide = ui.keycap_for(x, y, *action, mode, platform);
-            if wide > 0.0 {
-                x += wide + 3.0 * s;
-            }
-        }
-        // Beside the caps where the words fit, else under them.
-        let tw = ui.measure(face, words);
-        let beside = (x + 4.0 * s).max(r.x + r.w * 0.42);
-        if x == r.x {
-            ui.text(face, Ink::Bone, r.x, y + drop, words);
-            y += 18.0 * s;
-        } else if beside + tw <= r.x + r.w {
-            ui.text(face, Ink::Bone, beside, y + drop, words);
-            y += 19.0 * s;
-        } else {
-            ui.text(face, Ink::Bone, r.x, y + 17.0 * s, words);
-            y += 19.0 * s + ui.line_of(face);
-        }
-    }
+    y = hands(ui, Rect { y, ..r }, (mode, platform), face);
     y += 1.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
@@ -309,6 +282,57 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
         &holds,
         more.as_deref(),
     );
+}
+
+/// What the hands do, a row a line from the top of `r`: the keys as caps, and the words in
+/// one column beside them, as wide a column of caps as the widest row asks; words too long
+/// for what is left take a second line there. (Until 2026-12-25 a long row alone had its
+/// words under its keys: at 1280 by 720 the Classic card fell apart.) Returns where it ends.
+fn hands<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    (mode, platform): (Mode, Platform),
+    face: Style,
+) -> f32 {
+    const CAP: f32 = 16.0;
+    let s = ui.scale;
+    // (Four skills are four keys, and under a finger one bar: a cap is drawn once.)
+    let rows = rows(mode).map(|(does, words)| {
+        let mut caps: Vec<&str> = Vec::new();
+        for action in does {
+            let cap = keys::cap(*action, mode, platform);
+            if !cap.is_empty() && !caps.contains(&cap) {
+                caps.push(cap);
+            }
+        }
+        (caps, words)
+    });
+    let column = rows
+        .iter()
+        .map(|(caps, _)| {
+            let wide = |cap: &&str| crate::notice::cap_width(ui, cap) + 3.0 * s;
+            caps.iter().map(wide).sum::<f32>() + s
+        })
+        .fold(r.w * 0.42, f32::max);
+    let line = ui.line_of(face);
+    // (The letters on the middle of the caps.)
+    let drop = crate::notice::drop_in(ui, face, CAP * s);
+    let mut y = r.y;
+    for (caps, words) in rows {
+        let from = if caps.is_empty() { 0.0 } else { column };
+        let lines = ui::wrap_measured(words, r.w - from, |t| ui.measure(face, t));
+        let more = lines.len().saturating_sub(1) as f32 * line;
+        let mut x = r.x;
+        for cap in &caps {
+            x += ui.keycap(x, (y + more * 0.5).round(), cap) + 3.0 * s;
+        }
+        for (i, words) in lines.iter().enumerate() {
+            let at = y + drop + i as f32 * line;
+            ui.text(face, Ink::Bone, r.x + from, at, words);
+        }
+        y += more + (CAP + 3.0) * s;
+    }
+    y
 }
 
 /// What a body carries and does not hold in First Person (START.md 4): the firearm

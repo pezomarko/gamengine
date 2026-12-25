@@ -35,6 +35,9 @@ pub(crate) struct HudLayout {
     /// The chat plate: it stands on the foot of this room and is as wide as it; the room's
     /// height is the rows the log shows while its line is closed.
     pub chat: Rect,
+    /// How far up the log reaches while its line is open: the foot of the plates at the top
+    /// left, the own and the squad's.
+    pub chat_top: f32,
     /// The corner plate's lower right corner; `None` where it would touch the hotbar.
     pub corner: Option<(f32, f32)>,
     /// The frame is low: the lanes share the height over the bar, and the chat plate folds
@@ -129,6 +132,7 @@ impl HudLayout {
                 Rect::new(toast_x, toast_top, toast_w, foot - toast_top)
             }),
             chat,
+            chat_top: 84.0 * s,
             corner: (!low && !touch).then_some((w - margin, h - margin)),
             low,
         }

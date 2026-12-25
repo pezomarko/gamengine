@@ -183,7 +183,7 @@ fn body_card<C: Canvas>(
 ) {
     let pad = 10.0 * ui.scale;
     let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
-    let (detail, high) = stage::most_that_fits(2, room.h - 2.0 * pad, |d| {
+    let (detail, high) = stage::most_that_fits(4, room.h - 2.0 * pad, |d| {
         ui.dry_run(|dry| {
             body_words(dry, inner, pack, body, looks, d);
         })
@@ -195,7 +195,9 @@ fn body_card<C: Canvas>(
 }
 
 /// What the card says: the body's name, who it is, what it starts with, its element.
-/// `detail` 2 is all of it, 1 a smaller name, 0 no second lines.
+/// `detail` 4 is all of it, 3 a smaller name, 2 leaves the lines of what is held out, 1 the
+/// element's (the strip under the faces says what is for good) and keeps the skill's, whose
+/// name alone tells nobody what it does; 0 has the element's and not the skill's.
 fn body_words<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
@@ -205,7 +207,7 @@ fn body_words<C: Canvas>(
     detail: u8,
 ) {
     let s = ui.scale;
-    let head = if detail >= 2 {
+    let head = if detail >= 4 {
         Style::Display
     } else {
         Style::Title
@@ -218,7 +220,7 @@ fn body_words<C: Canvas>(
     y += 5.0 * s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
     y += ui.line_of(Style::Head) + 2.0 * s;
-    let lines = detail >= 1;
+    let lines = detail >= 3;
     let start = &body.start;
     for template in [&start.weapon, &start.off] {
         if template.is_empty() {
@@ -232,7 +234,7 @@ fn body_words<C: Canvas>(
     if let Some(def) = pack.abilities.get(body.skill as usize) {
         let name = crate::words::ability_name(&def.key, &def.ability.name);
         let name = say(W::BodycardSkill, &[("ability", name.as_str().into())]);
-        let line = find("ability", &def.key, "line").filter(|_| lines);
+        let line = find("ability", &def.key, "line").filter(|_| detail >= 1);
         let icon = looks.ability(&def.key);
         y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line);
     }
@@ -259,7 +261,7 @@ fn body_words<C: Canvas>(
         Rect { y, ..r },
         (icon.as_deref(), "spell"),
         &name,
-        Some(line),
+        Some(line).filter(|_| detail != 1),
     );
 }
 
