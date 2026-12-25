@@ -1194,8 +1194,8 @@ fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
         })
     };
     let native = Platform::Native;
-    assert!(say(guard("Shield Wall", false), native).starts_with("Hold X for your guard"));
-    assert!(say(guard("Parry", true), native).starts_with("Tap X for your guard just before"));
+    assert!(say(guard("Shield Wall", false), native).starts_with("Hold X to guard"));
+    assert!(say(guard("Parry", true), native).starts_with("Tap X to guard just before"));
     assert!(say(None, native).starts_with("You have no guard."));
     assert!(
         say(guard("Parry", true), Platform::Touch)

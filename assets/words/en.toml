@@ -2041,17 +2041,17 @@ text = "\"Weak!\": your element hurts this enemy more. The icons at the top say 
 text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
 
 # (Friendly fire is always on, VOCABULARY.md 8, and the number over a friend looks like an
-# enemy's. {mate}: whom the blow wounded, a companion's or a player's name.)
+# enemy's. {who}: whom the blow wounded, a companion's or a player's name.)
 [teach.own_side]
-text = "That was {mate}. Your blows wound your own side."
+text = "That was {who}. Your blows wound your own side."
 
 # ---------- a fight ----------
 [teach.guard]
-text = "Hold {k.guard} for your guard, or step out of the red shape before the blow lands."
+text = "Hold {k.guard} to guard, or step out of the red shape before the blow lands."
 text_touch = "Hold {guard} on the bar, your guard, or step out of the red shape."
 
 [teach.parry]
-text = "Tap {k.guard} for your guard just before the blow lands, or leave the red shape."
+text = "Tap {k.guard} to guard just before the blow lands, or leave the red shape."
 text_touch = "Tap {guard}, your guard, just before the blow lands, or leave the red shape."
 
 [teach.dodge]

@@ -581,7 +581,7 @@ impl Lesson {
                 ("signature", name(f.signature.as_ref())),
                 ("item", name(f.kit.as_ref())),
                 ("effect", f.harm.as_deref().unwrap_or("").into()),
-                ("mate", d.own.as_ref().map_or("", |o| o.0.as_str()).into()),
+                ("who", d.own.as_ref().map_or("", |o| o.0.as_str()).into()),
             ],
         )
     }
