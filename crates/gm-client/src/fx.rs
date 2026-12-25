@@ -1478,6 +1478,42 @@ impl Effects {
             };
             let maker = Maker::First(PROJECTILE);
             self.moment(beat, acted, maker, place, row, ctx, Some(f.key));
+            // The own area lands where it was aimed, as its cast is let go: its part of
+            // the release at that place is made now, by the prediction, as the own bolt is
+            // drawn from the hand at once; the zone's area of it comes a round trip and a
+            // render delay later (a tenth of a second of nothing between the telegraph and
+            // the strike, on the stage's pictures) and then makes none. Of a row that names
+            // a recipe: a verb's is drawn when the zone's area comes, as before.
+            if let (Beat::Release, Lands::At(at)) = (beat, was_lands)
+                && f.key == crate::avatars::OWN
+                && self.book.named(acted)
+                && self.book.verb(acted) == Some(AREA)
+            {
+                let spot = Place {
+                    at,
+                    ..Place::default()
+                };
+                let row = Row {
+                    radius,
+                    ..Row::default()
+                };
+                let ctx = Ctx {
+                    side: Side::Foe,
+                    first: false,
+                    ..ctx
+                };
+                if self.moment(
+                    Beat::Release,
+                    acted,
+                    Maker::Verb(AREA),
+                    spot,
+                    row,
+                    ctx,
+                    None,
+                ) {
+                    self.burst.push((acted, 0.0));
+                }
+            }
         }
         // A guard (FEEL.md 2): the stance names no ability, so it is the pack's parry's.
         // Its `open` while it is up; its `whiff` once, when it is still up after a whiff's

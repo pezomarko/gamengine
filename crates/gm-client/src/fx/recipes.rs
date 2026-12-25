@@ -2261,6 +2261,50 @@ pub(crate) mod tests {
         fx.draw(EYE, &mut mesh);
         fx.end();
         assert!(mesh.verts.is_empty(), "{:?}", drew(&mesh.verts));
+        // The own body's aimed area lands where it was aimed as its cast is let go, by
+        // the prediction, and the zone's area of it adds no second strike; another body's
+        // is made when the zone's area comes.
+        let own = super::super::super::avatars::OWN;
+        let aimed = Vec3::new(400.0, 50.0, 0.0);
+        m.fx.push(FxEntry {
+            key: "test/seal".into(),
+            like: Some("verb/area_effect".into()),
+            beats: vec![beat("release", Some("0.35"), &[&glint("impact", "radius")])],
+        });
+        let row = m.abilities.iter_mut().find(|a| a.key == "seal_of_silence");
+        row.expect("a row of the content").fx = Some("test/seal".into());
+        let mut fx = Effects::default();
+        fx.know(Some(&m), Some(&pack));
+        let (_, _, disc) = fx.book.area(id("seal_of_silence")).expect("an area");
+        let strikes = |fx: &mut Effects, key: u32| {
+            for _ in 0..27 {
+                let mut mesh = FxMesh::default();
+                fx.begin(DT);
+                fx.acting(key, id("seal_of_silence"), 0.4);
+                fx.aimed(key, Some(aimed));
+                fx.fighter(&body(key, anim::CAST, None), &mut mesh);
+                fx.end();
+            }
+            frame(fx, &body(key, anim::IDLE, None), Of::Unknown, 0.0)
+        };
+        let let_go = strikes(&mut fx, own);
+        assert!(has(&let_go, disc), "the own strike, at its release");
+        assert!(
+            (at(&let_go[0]) - aimed).length() < 1e-3,
+            "where it was aimed"
+        );
+        let mut mesh = FxMesh::default();
+        fx.begin(DT);
+        let made = fx.moments[2].len();
+        fx.area(90, aimed, disc, true, id("seal_of_silence"), &mut mesh);
+        assert_eq!(fx.moments[2].len(), made, "the zone's area adds none");
+        fx.end();
+        for _ in 0..80 {
+            fx.begin(DT);
+            fx.end();
+        }
+        let another = strikes(&mut fx, 6);
+        assert!(!has(&another, disc), "another's waits for the zone's area");
         // A guard: open while it is up; its whiff once it is still up a quarter of a
         // second on; one that came down sooner met a blow.
         let open = frame(&mut fx, &body(3, anim::PARRY, None), Of::Unknown, 0.0);
