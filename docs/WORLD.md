@@ -306,6 +306,13 @@ ground. A weir's sill is a solid, not the bed's ramp cut by the 4 m cells. The p
 is not yet so (its lake and its river's banks as WL4b found them): a later package, with the
 pair's corrected tables.
 
+**A body wades: every bank it can get into is walked up (the architect's answer 4 of
+2026-12-25, after TW3).** Water is no liquid to gm-core's movement: a body in it walks on the
+bed. So every bank of a water a body can get into is a slope the mover walks up at 64 and at
+20 ticks a second, with no step over the mover's own 18 units, but where a table says a wall
+(a quay, a weir, the gorge, a bridge's abutment); `land check` holds it: from every reached
+triangle of a water's bed a body walks out (15, "The waters walked out of"; 16).
+
 ### 2.4 Zones
 
 A zone is a named region of the grid: an outline in the country's frame, and with it a
@@ -1570,12 +1577,16 @@ that every zone's inputs share.
 - 2026-12-25, package WV1, the valley's land and the first build (team World, the tools
   coder's seat). Built as 16 says: `land build first`, the pair and Monastery Valley in one
   land, the West Pass open and the Narrows shut; the valley's ground the reference's own to
-  the quarter unit at every one of its 426,387 nodes; its water on its levels' contours, its
+  the quarter unit at every one of its 426,387 nodes (after TW3 but the fishpond's 30 at its
+  kerb, below); its water on its levels' contours, its
   weirs' sills solids; its barriers by the rule as the generator's floor; its trees by W13's
   rules with the understorey at 150 a hectare; its three pieces placed from their tables;
   `land check` knowing the first build and passing on it; its pin. What the tables say and the
   land does not, every time by the land as built: 16, "Where the land differs from the
-  tables".
+  tables". After TW3 (the architect's answer 4): `land check` walks a body out of every
+  reached triangle of a water's bed (15), the fishpond's ground raised at its kerb so that a
+  body steps out over it, the pair's river found walked out of as it is (16, "Water a body
+  walks out of").
 
 ## 14. The land on disk
 
@@ -2030,6 +2041,25 @@ row, local y 480 (world y 48,032), the one hand edit of the inputs since they we
 the check finds each body clear, resting 16 units lower on the pad, on reached ground. **For
 the designer's next correction of `entities.map.txt`:** the two origins above.
 
+**The waters walked out of** (2026-12-25, package WV1; the architect's answer 4 of
+2026-12-25, after TW3, 2.3). A triangle is of a water's bed when its middle lies under the
+level of a water whose outline holds it; the bed's triangles the flood reached and a body
+stands on (none a solid stands over: a sill's, a pier's) are each walked out of with gm-core's
+own movement, W held, no jump, no crouch, at 64 and at 20 ticks a second: along the fewest
+steps over reached triangles, each open to a body that walks (standing, its feet 18 units
+over the ground), to a dry triangle, steered a step and a half ahead; where there is no such
+way or it fails, straight in 16 headings for 6 s (a body steps onto a sill and down beyond
+it, which the steps of triangles do not see). It is out when it stands over a dry triangle of
+the land it walks back from to where the flood began (flooded back from there with the same
+steps, each asked from the far triangle into the near one: a kerb stepped over going in and
+not coming out keeps the ground it encloses out of that land) and nothing stands between the
+body and that triangle's middle. The dry triangles round a reached bed (six rings) that are
+no floor are counted by water. A body that does not walk out is a fault, with its water, its
+place and where it stood at its time. The pair (release): its river's 10,818 reached
+triangles of bed, every one walked out at both rates, the longest way 35.9 m, the slowest
+3.8 s; 13 bank triangles no floor, the South Bridge's abutments. A planted fault is found
+(16: a kerb raised 1 m).
+
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
 gate down to the fork, the North Road to the gate, through the gate piece and North Street to
@@ -2129,8 +2159,8 @@ after the pair's ground: no rule of the pair that comes between the valley's in 
 (2.16 of W8) writes a node of the valley or of the band outside every zone by it, so the
 order is the reference's, and the pair's nodes are the pair's to the bit. Measured: every one
 of the 426,387 nodes the valley's rules decide is the reference's own first build's to the
-quarter unit, and of the same tag (an ignored test, against a dump of the reference;
-`GM_VALLEY_REF`); 1,189 of the 1,193 check heights within a quarter unit, the other four in
+quarter unit but the fishpond's 30 at its kerb ("Water a body walks out of", below), and all
+of the same tag (an ignored test, against a dump of the reference; `GM_VALLEY_REF`); 1,189 of the 1,193 check heights within a quarter unit, the other four in
 Lake Country on W8's `road.eastN` (the table was written from the whole country's ground,
 W10's order B; the reference's own first build gives this build's heights there); 25 of the
 27 fixed points within a unit, the two whose cells hold nodes of Lake Country likewise. The
@@ -2145,6 +2175,34 @@ levels hold 611 wet nodes, one every 4.5 m), so 31 reaches are in two to four pi
 reach in seven, and the tail race holds none. A weir's sill is a solid: at each of the 96
 weirs but the mill's (a row of the table) a stone sill across the channel by the mill weir's
 rule (1 m thick, 2 m into each bank, 0.1 m over the reach above).
+
+**Water a body walks out of** (2.3, 15's check; the architect's answer 4 of 2026-12-25, after
+TW3). The stream's, the race's and the pool's banks are the template's 1 in 1.5 (W8 2.7) and
+the pond's and the pool's shelves 1 in 2 under a wading shelf: slopes the mover walks up. The
+fishpond's were not: cut 0.5 m into its level ground (273.5 m) with its kerb 0.3 m on that
+ground at its edge (`[things.monastery] fishpond_kerb`), the kerb's top stood 0.8 to 1.0 m over
+the shelf at its inner face. As first built, none of its 107 reached triangles of bed had a way
+of open steps out; walked straight a body got out only at the four corners, where the 4 m
+lattice lifts the ground to a step under the kerb's top, the slowest at the 6.0 s it is given.
+**The generator raises the ground inside the kerb** so that at the kerb's inner face its top
+is 16 units (0.5 m) over it: a node within a cell inside an edge is raised by its share of
+the face's height (`KERB_STEP_M`): 30 nodes, by 0.70 to 1.04 m (against the reference's dump
+of the first build, every other of the valley's 426,387 nodes the same), the water's edge
+about 1.6 to 2.4 m in from the kerb where it met it. Measured on the first build (release, `land check`, the package's log): of
+every water's reached bed, the fishpond 96 triangles, the mill pond 71, the pool 33, the head
+race 7, the stream's reaches 1,268 (4 in pockets between a sill and the mill bridge or on a
+sill's slope, walked out straight over the sill) and the pair's river 10,818, every one walked
+out at 64 and at 20 ticks a second; the longest way 35.9 m, the slowest 3.8 s; the bank
+triangles that are no floor only the pool's cliff (49, the shelf's south edge as the table has
+it), the mill bridge's abutment (1) and the South Bridge's (13). Planted: the kerb raised 1 m,
+none of the 96 walks out (a test). **The pair's river** is its own code (`land/ground.rs`: a
+40 m channel, its bed 0.9 m under each reach's level, banks 1 in 1.5 up to the quay height 1.5
+m over the designed surface): walked out of as it is, so nothing of the pair changes and its
+pin holds. TW3's walk into it (`river-west-bank`: from (-700, -24,300) south, W held) crosses
+the 20 m bed and walks up the south bank onto the quay at both rates (a test); the tester's
+body stood still 9.8 m short of the bank's foot when its key was let go (its height never over
+the north quay's again), not at the bank. The water is 0.9 m deep there, as W5 designed: a
+body's hips, its eye 0.5 m over it.
 
 **What stands** (`land/valley/things.rs`). `boxes.csv` box for box: a closed building's walls
 and its roof on the same footprint one solid (25 gables, 5 pyramids), a wall's stretches
@@ -2233,7 +2291,8 @@ pieces whose maps are built; a piece's map that changes moves it, and the packag
 it takes the pin again. Built twice from two places, the same bytes.
 
 **Measured** (release, load 32, 2026-12-25 03:00; the shells came after, 65,173 bytes more,
-the pin 0xe1ca12ab8a48134e): the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
+and the fishpond's kerb step, 57 bytes fewer: 7,257,374 bytes, the pin 0x45ac7a5c868511ff):
+the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
 tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
 bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
 bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
@@ -2243,4 +2302,5 @@ trees and their trunks are most of them.
 rule raises (above); the 96 weirs' sills (not in the table); the six spawns moved off the
 benches; the goal beyond the Narrows left out; two trees by the tiles' half units and the
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
-check heights and two fixed points of Lake Country (bare in the first build).
+check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
+nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).

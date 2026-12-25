@@ -119,6 +119,7 @@ fn the_valley_s_nodes_are_the_reference_s() {
     assert_eq!(q.len(), b.ground.z.len());
     let (mut nodes, mut same, mut tags) = (0usize, 0usize, 0usize);
     let mut worst: Vec<(i32, usize)> = Vec::new();
+    let mut kerb: Vec<f64> = Vec::new();
     let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
     for n in 0..q.len() {
         let z = b.ground.zone[n];
@@ -130,6 +131,10 @@ fn the_valley_s_nodes_are_the_reference_s() {
         let got = (b.ground.z[n] * 128.0).round() as i32;
         if got == q[n] {
             same += 1;
+        } else if t[n] == tag::FISHPOND && got > q[n] {
+            // The fishpond's ground raised at its kerb (docs/WORLD.md 16, "Water a body walks
+            // out of"): the one difference of the valley's from the reference's.
+            kerb.push(f64::from(got - q[n]) / 128.0);
         } else {
             worst.push(((got - q[n]).abs(), n));
             *by.entry(tag::name(t[n])).or_default() += 1;
@@ -157,13 +162,19 @@ fn the_valley_s_nodes_are_the_reference_s() {
             )
         })
         .collect();
+    kerb.sort_by(f64::total_cmp);
     println!(
-        "the valley's {nodes} nodes: {same} the reference's to the quarter unit, {} not \
-         ({by:?}); {tags} of the same tag\n{}",
-        nodes - same,
+        "the valley's {nodes} nodes: {same} the reference's to the quarter unit, {} raised at \
+         the fishpond's kerb (by {:.2} to {:.2} m), {} otherwise ({by:?}); {tags} of the same \
+         tag\n{}",
+        kerb.len(),
+        kerb.first().copied().unwrap_or_default(),
+        kerb.last().copied().unwrap_or_default(),
+        nodes - same - kerb.len(),
         lines.join("\n")
     );
-    assert_eq!(same, nodes);
+    assert_eq!(same + kerb.len(), nodes);
+    assert!(kerb.len() < 100, "{} nodes at the fishpond", kerb.len());
     assert_eq!(tags, nodes);
 }
 
@@ -1128,5 +1139,138 @@ fn every_wood_has_its_far_canopy_shell() {
         assert!((gc - f64::from(cells)).abs() <= 10.0, "{w}: {gc} cells");
         assert!((ge - f64::from(edges)).abs() <= 10.0, "{w}: {ge} edges");
         assert!((gm - mean).abs() < 0.051, "{w}: {gm} m");
+    }
+}
+
+#[test]
+fn every_water_s_bed_is_walked_out_of() {
+    // The architect's answer 4 of 2026-12-25 (after TW3): the order's water is waded, every
+    // bank a body can get into walked up but where a table says a wall. From every reached
+    // triangle of a water's bed of the first build (the pair's river among them), gm-core's
+    // own movement walks a body out at 64 and 20 ticks a second, no jump; the fishpond along
+    // a way of open steps (its kerb a step over its shelf), not only at its corners; the
+    // banks' triangles that are no floor only the pool's cliff (the table's) and the
+    // bridges' abutments (the mill bridge at the pond's head, the City's South Bridge).
+    let b = first();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
+    let mut r = super::super::check::Report::default();
+    let by = super::super::check::waters(&world, &flood, &mut r);
+    for l in &r.lines {
+        println!("{l}");
+    }
+    assert!(r.faults.is_empty(), "{:#?}", r.faults);
+    for w in ["fishpond", "pond", "pool", "race.head", "river", "stream"] {
+        let e = &by[w];
+        assert!(e.wet > 0, "{w}: no bed reached");
+        assert_eq!(e.out, [e.wet, e.wet], "{w}");
+    }
+    assert_eq!(by["fishpond"].straight, 0, "the fishpond's kerb");
+    let steep: Vec<(&str, usize)> = by
+        .iter()
+        .map(|(k, e)| (k.as_str(), e.steep_banks))
+        .collect();
+    assert_eq!(
+        steep,
+        [
+            ("fishpond", 0),
+            ("pond", 1),
+            ("pool", 49),
+            ("race.head", 0),
+            ("river", 13),
+            ("stream", 0)
+        ]
+    );
+}
+
+#[test]
+fn a_kerb_too_high_to_step_out_over_is_found() {
+    // A planted fault of the water check's kind: the fishpond's kerb raised 1 m (to 1.3 m
+    // over its level ground, corners and all). A body still gets in (the flood's body that
+    // jumps); none walks out.
+    let b = first();
+    let rect = [3066.0, 3114.0, 3345.0, 3365.0];
+    let kerb = |s: &gm_land::Solid| {
+        let (lo, hi) = s.bounds_quarters();
+        let (lo, hi) = (lo.map(|v| v as f64 / 128.0), hi.map(|v| v as f64 / 128.0));
+        lo[0] >= rect[0] - 1.0
+            && hi[0] <= rect[1] + 1.0
+            && lo[1] >= rect[2] - 1.0
+            && hi[1] <= rect[3] + 1.0
+            && (hi[2] - 273.8).abs() < 0.05
+    };
+    let n = first_view()
+        .tiles
+        .iter()
+        .flat_map(|(_, d, _)| &d.solids)
+        .filter(|s| kerb(s))
+        .count();
+    assert!(n >= 4, "the fishpond's kerb: {n} solids");
+    let world = first_world_with(|s| {
+        let mut s = s.clone();
+        if kerb(&s) {
+            s.top += 128;
+        }
+        Some(s)
+    });
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    let by = super::super::check::waters(&world, &flood, &mut r);
+    let e = &by["fishpond"];
+    println!(
+        "the kerb raised: the fishpond's {} bed triangles, out {} and {}; first {:?}",
+        e.wet,
+        e.out[0],
+        e.out[1],
+        e.stuck.first()
+    );
+    assert!(
+        r.faults
+            .iter()
+            .any(|f| f.contains("waters:") && f.contains("fishpond")),
+        "the high kerb is not found: {:#?}",
+        r.faults
+    );
+    assert!(by["fishpond"].out[0] < by["fishpond"].wet);
+}
+
+#[test]
+fn a_body_walks_across_the_pair_s_river_and_up_its_far_bank() {
+    // TW3's walk into the river (its case `river-west-bank`: from the street at (-700,
+    // -24300) south into the river, then on south), with gm-core's own movement, W held and
+    // no jump, at 64 and 20 ticks a second: the body drops 2.3 m onto the bed (the quay 1.5 m
+    // over the designed surface, the water 0.9 m deep), crosses the 20 m bed and walks up
+    // the south bank onto the quay.
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    let world = super::super::check::world(first_view()).unwrap();
+    for hz in [64.0f32, 20.0] {
+        let mut st = PlayerState::new(glam::Vec3::new(-700.0, -24300.0, 600.0));
+        let (mut t, mut low) = (0.0f32, f32::MAX);
+        while t < 9.0 {
+            let input = MoveInput {
+                yaw: 270.0,
+                forward: 1.0,
+                ..Default::default()
+            };
+            player_move(&world, &MoveVars::QUAKE, &mut st, &input, 1.0 / hz);
+            t += 1.0 / hz;
+            low = low.min(st.origin.z);
+        }
+        let ground = world.ground_at(st.origin.x, st.origin.y).unwrap().height;
+        println!(
+            "{hz} ticks a second: the bed at {:.2} m, after 9 s at ({:.1}, {:.1} m) on the ground at \
+             {:.2} m",
+            (low - 24.0) / 32.0,
+            st.origin.x / 32.0,
+            st.origin.y / 32.0,
+            ground / 32.0
+        );
+        assert!((low - 24.0 - 355.25).abs() < 1.0, "{hz}: not on the bed");
+        assert!(
+            st.origin.y < -26300.0 && st.on_ground,
+            "{hz}: not over the far bank"
+        );
+        assert!(ground > 420.0, "{hz}: not up on the quay");
     }
 }

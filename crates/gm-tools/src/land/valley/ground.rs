@@ -1224,6 +1224,10 @@ fn race(v: &Valley, stream: &Stream) -> Result<Race> {
     })
 }
 
+/// How far under a kerb's top the ground at its water side is raised: a body steps 18 units
+/// (gm-core's step); 16 leave it room at 20 ticks a second.
+const KERB_STEP_M: f64 = 0.5;
+
 /// The water's channels (W10 2.3 to 2.5, 2.9): the head reach on the shelf, the pool, the
 /// stream's reaches and the mill's pond, the race, the fishpond.
 fn channel(g: &mut Ground, v: &Valley, vg: &ValleyGround) -> Result<()> {
@@ -1462,6 +1466,56 @@ fn channel(g: &mut Ground, v: &Valley, vg: &ValleyGround) -> Result<()> {
             if bed < g.z[n] {
                 g.z[n] = bed;
                 g.tag[n] = tag::FISHPOND;
+            }
+        }
+        // Its kerb (0.3 m on the pond's level ground) stood 0.8 to 1.0 m over the shelf
+        // inside, the water's edge at its foot: a body that stepped in walked out only at the
+        // corners. Every bank a body can get into is walked up (the architect's answer 4 of
+        // 2026-12-25, after TW3): the ground at the kerb's inner face is raised to its top
+        // less `KERB_STEP_M`, so that a body on the shelf steps out over it. On the lattice:
+        // a node within a cell inside an edge is raised so that the ground at the face,
+        // between it and the node outside, is that height.
+        let ground = vg
+            .levels
+            .iter()
+            .find(|l| l.group == "monastery" && l.key == "fishpond")
+            .map(|l| l.level)
+            .ok_or_else(|| anyhow!("the fishpond's level ground is not among [levels]"))?;
+        let kerb = v.f64(&["things", "monastery", "fishpond_kerb", "height_m"])?;
+        let want = ground + kerb - KERB_STEP_M;
+        let cell = g.sheet.step;
+        let mut raise = Vec::new();
+        for_box(g, [r[0], r[1], r[2], r[3]], |n, x, y| raise.push((n, x, y)));
+        for (n, x, y) in raise {
+            if g.zone[n] != mv {
+                continue;
+            }
+            let (i, j) = (n % g.sheet.w, n / g.sheet.w);
+            let mut need = f64::MIN;
+            for (d, di, dj) in [
+                (x - r[0], -1, 0),
+                (r[1] - x, 1, 0),
+                (y - r[2], 0, -1),
+                (r[3] - y, 0, 1),
+            ] {
+                if !(0.0..cell).contains(&d) {
+                    continue;
+                }
+                let (Some(oi), Some(oj)) = (i.checked_add_signed(di), j.checked_add_signed(dj))
+                else {
+                    continue;
+                };
+                if oi >= g.sheet.w || oj >= g.sheet.h {
+                    continue;
+                }
+                let o = g.sheet.idx(oi, oj);
+                // The face at `d` inside the edge: a fraction (cell - d) / cell of the way
+                // from the outside node to this one.
+                let f = (cell - d) / cell;
+                need = need.max(g.z[o] - (g.z[o] - want) / f);
+            }
+            if need > g.z[n] {
+                g.z[n] = need;
             }
         }
     }

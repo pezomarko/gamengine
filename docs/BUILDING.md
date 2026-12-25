@@ -1494,7 +1494,8 @@ cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png 
 # W5's own checks on what was written, and what gm-core's mover can do on it: seams, holes
 # under a piece, no way out for a body that walks, crouches, drops off a ledge, or runs, jumps
 # and crouches at a barrier (shots at every side, 64 and 20 ticks a second), spawns a body
-# stands at, grades, counts; about 5 s on 8 threads
+# stands at, a body walked out of every reached triangle of a water's bed, grades, counts;
+# about 6 s on 8 threads
 cargo run --release -p gm-tools -- land check target/land/pair
 # the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
 cargo run --release -p gm-tools -- land build pair --check
@@ -1563,9 +1564,11 @@ the first build once too (`cargo test -p gm-tools land::valley`) and hold it to 
 reference (its 1,193 check heights and 27 fixed points; every node of the valley and its
 band against a dump of the reference's own first build, when `GM_VALLEY_REF` names one: an
 ignored test), the designer's trees by rule, the woods' eye-height test, the water on its
-levels' contours, the West Pass's seam, its own checks (a minute in a test's build) and two
-planted faults of its own (the Narrows' block taken away, a West Pass stretch lowered), the
-loop through the valley walked at 64 and 20 ticks a second, and its pin (WORLD.md 16).
+levels' contours, the West Pass's seam, its own checks (a minute in a test's build) and three
+planted faults of its own (the Narrows' block taken away, a West Pass stretch lowered, the
+fishpond's kerb raised 1 m), every water's bed walked out of, the tester's walk across the
+pair's river and up its far bank, the loop through the valley walked at 64 and 20 ticks a
+second, and its pin (WORLD.md 16).
 
 The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
 `land nav` shows what it costs and proves it on a land's directory: what a tile costs in a
