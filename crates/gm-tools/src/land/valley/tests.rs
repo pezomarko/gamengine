@@ -678,3 +678,24 @@ fn the_valley_s_west_pass_wall_stands_in_place_of_the_test_edge_s() {
     );
     assert_eq!(count(pair, "edge gate") - count(first, "edge gate"), 4);
 }
+
+#[test]
+fn every_spawn_of_the_valley_stands_clear_of_every_solid() {
+    // W10 6.6: a rest place's spawn that falls on a solid moves out along its ray to the first
+    // clear place; on the land as built the props' colliders count (the benches by the
+    // campfires): no spawn's body meets a solid.
+    let b = first();
+    let solids: Vec<gm_land::Solid> = b.things.solids.iter().map(|p| p.solid.clone()).collect();
+    let mut caught = Vec::new();
+    let mut n = 0;
+    for e in b.places.iter().filter(|e| e.classname() == "gm_spawn") {
+        let o = e.origin().unwrap();
+        let o = [f64::from(o.x), f64::from(o.y), f64::from(o.z)];
+        n += 1;
+        if solids.iter().any(|s| super::body_meets(s, o)) {
+            caught.push(o);
+        }
+    }
+    println!("{n} spawns, {} in a solid", caught.len());
+    assert!(caught.is_empty(), "{caught:?}");
+}

@@ -278,3 +278,136 @@ pub fn places(v: &Valley, zones: &[Vec<P>]) -> Result<(Vec<gm_bsp::Entity>, Vec<
     }
     Ok((kept, left))
 }
+
+/// Whether a body's box (32 units square, from 24 under its origin to 32 over) at `o` meets
+/// a solid: their heights overlap and no side of either footprint parts them.
+fn body_meets(s: &gm_land::Solid, o: [f64; 3]) -> bool {
+    let z = f64::from(s.at[2]);
+    let (base, top) = (z + f64::from(s.base) / 4.0, z + f64::from(s.top) / 4.0);
+    let top = match s.roof {
+        gm_land::solid::Roof::Flat => top,
+        gm_land::solid::Roof::Gable { rise, .. } | gm_land::solid::Roof::Apex { rise, .. } => {
+            top + f64::from(rise) / 4.0
+        }
+    };
+    if base >= o[2] + 32.0 || top <= o[2] - 24.0 {
+        return false;
+    }
+    let poly: Vec<P> = s
+        .corners
+        .iter()
+        .map(|c| {
+            [
+                f64::from(s.at[0]) + f64::from(c[0]) / 4.0,
+                f64::from(s.at[1]) + f64::from(c[1]) / 4.0,
+            ]
+        })
+        .collect();
+    let sq = [
+        [o[0] - 16.0, o[1] - 16.0],
+        [o[0] + 16.0, o[1] - 16.0],
+        [o[0] + 16.0, o[1] + 16.0],
+        [o[0] - 16.0, o[1] + 16.0],
+    ];
+    let parts = |axis: P| {
+        let proj = |p: &P| p[0] * axis[0] + p[1] * axis[1];
+        let (a0, a1) = poly.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+            (lo.min(proj(p)), hi.max(proj(p)))
+        });
+        let (b0, b1) = sq.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+            (lo.min(proj(p)), hi.max(proj(p)))
+        });
+        a1 <= b0 || b1 <= a0
+    };
+    if parts([1.0, 0.0]) || parts([0.0, 1.0]) {
+        return false;
+    }
+    for k in 0..poly.len() {
+        let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+        if parts([b[1] - a[1], a[0] - b[0]]) {
+            return false;
+        }
+    }
+    true
+}
+
+/// A rest place's spawn whose body meets a solid as the land is built (the props' colliders
+/// among them) moves out along its ray from its group's middle to the first clear place, its
+/// origin 40 units over the ground there (`[rest_places] spawns`: "a point that falls on a
+/// solid ... moves out along its ray to the first clear ground"). What moved, said.
+pub fn clear_spawns(
+    places: &mut [gm_bsp::Entity],
+    solids: &[gm_land::Solid],
+    surf: &super::surface::Surface,
+) -> Vec<String> {
+    use std::collections::BTreeMap;
+    let mut groups: BTreeMap<String, Vec<[f64; 2]>> = BTreeMap::new();
+    for e in places.iter() {
+        if let (Some(r), Some(o)) = (e.get("rest"), e.origin()) {
+            groups
+                .entry(r.to_string())
+                .or_default()
+                .push([f64::from(o.x), f64::from(o.y)]);
+        }
+    }
+    let near = |o: [f64; 3]| {
+        solids.iter().any(|s| {
+            let d = (f64::from(s.at[0]) - o[0]).hypot(f64::from(s.at[1]) - o[1]);
+            d < 4096.0 && body_meets(s, o)
+        })
+    };
+    let mut said = Vec::new();
+    for e in places.iter_mut() {
+        if e.classname() != "gm_spawn" {
+            continue;
+        }
+        let (Some(r), Some(o)) = (e.get("rest").map(str::to_string), e.origin()) else {
+            continue;
+        };
+        let o = [f64::from(o.x), f64::from(o.y), f64::from(o.z)];
+        if !near(o) {
+            continue;
+        }
+        let g = &groups[&r];
+        let c = [
+            g.iter().map(|p| p[0]).sum::<f64>() / g.len() as f64,
+            g.iter().map(|p| p[1]).sum::<f64>() / g.len() as f64,
+        ];
+        let d = (o[0] - c[0]).hypot(o[1] - c[1]);
+        let ray = if d < 1.0 {
+            [1.0, 0.0]
+        } else {
+            [(o[0] - c[0]) / d, (o[1] - c[1]) / d]
+        };
+        let mut moved = None;
+        for step in 1..=24 {
+            let k = 8.0 * f64::from(step);
+            let (x, y) = (o[0] + ray[0] * k, o[1] + ray[1] * k);
+            let z = (surf.quarters(x / 32.0, y / 32.0) / 4.0).round() + 40.0;
+            if !near([x, y, z]) {
+                moved = Some([x.round(), y.round(), z]);
+                break;
+            }
+        }
+        if let Some(p) = moved {
+            let text = format!("{} {} {}", p[0], p[1], p[2]);
+            for kv in &mut e.props {
+                if kv.0 == "origin" {
+                    kv.1 = text.clone();
+                }
+            }
+            said.push(format!(
+                "{r}'s spawn at ({:.0}, {:.0}) u moved {:.1} m out",
+                o[0],
+                o[1],
+                (p[0] - o[0]).hypot(p[1] - o[1]) / 32.0
+            ));
+        } else {
+            said.push(format!(
+                "{r}'s spawn at ({:.0}, {:.0}) u: no clear place within 6 m",
+                o[0], o[1]
+            ));
+        }
+    }
+    said
+}

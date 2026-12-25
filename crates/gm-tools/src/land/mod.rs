@@ -455,6 +455,16 @@ fn assemble(
             n.0, n.1
         ));
     }
+    if valley.is_some() {
+        let solids: Vec<gm_land::Solid> = b.out.solids.iter().map(|p| p.solid.clone()).collect();
+        let moved = valley::clear_spawns(&mut places, &solids, &b.surf);
+        if !moved.is_empty() {
+            b.out.notes.push(format!(
+                "the valley's spawns clear of solids: {}",
+                moved.join("; ")
+            ));
+        }
+    }
     let mut things = b.out;
     if !left.is_empty() {
         things.notes.push(format!(
