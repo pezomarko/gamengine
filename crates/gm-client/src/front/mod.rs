@@ -29,6 +29,8 @@ mod roster;
 mod session;
 mod stage;
 mod style;
+#[cfg(test)]
+pub(crate) use stage::Arrival;
 pub use stage::Looks;
 
 /// A zone takes a moment to put a character away after it left (its last save): an entry

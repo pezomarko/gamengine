@@ -59,6 +59,9 @@ pub type Source = std::sync::Arc<dyn ModelSource>;
 #[cfg(target_arch = "wasm32")]
 pub type Source = std::rc::Rc<dyn crate::web::store::WebSource>;
 
+/// A clip of the shared set by its key, and the second of it that is drawn.
+pub type Moment = (&'static str, f32);
+
 /// One body to draw this frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
@@ -237,6 +240,8 @@ pub struct Avatars {
     /// frame ends. A clip's parts are stretched to them.
     /// With them the ability's key: a row of its own in the set wins over the hold's.
     pub acts: HashMap<u32, (Act, Option<String>)>,
+    /// The clip the doll stands in while it is pushed (`doll`), in place of its stance's.
+    doll_stands: Option<Moment>,
     /// `--crowd-act W,A,R[,KEY]`: the times (and the ability) of the blow or the cast the
     /// shown crowd acts, in place of a sword's.
     pub crowd_act: Option<(Act, Option<String>)>,
@@ -413,6 +418,7 @@ impl Avatars {
             clips: None,
             prop_keys: HashMap::new(),
             acts: HashMap::new(),
+            doll_stands: None,
             crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -726,6 +732,7 @@ impl Avatars {
             &motion,
         );
         crate::trace::drawn(body, &track.animator);
+        let pose = self.doll_pose(hips_z).unwrap_or(pose);
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.
@@ -885,18 +892,29 @@ impl Avatars {
         });
     }
 
+    /// The pose of the moment the doll was told to stand in; nothing for any other body,
+    /// or while the set has not that clip.
+    fn doll_pose(&self, hips_z: f32) -> Option<Pose> {
+        let (clip, at) = self.doll_stands?;
+        Some(self.clips.as_ref()?.clip(clip)?.sample(at, hips_z))
+    }
+
     /// The paperdoll (LOOK.md 5): one body's draws on their own, in model space at the
-    /// origin (its `yaw` turns it), lit flat, with its prop, animated like any other.
+    /// origin (its `yaw` turns it), lit flat, with its prop, animated like any other, or
+    /// standing in the moment of a clip its screen chose.
     pub fn doll(
         &mut self,
         body: &Body,
+        stand: Option<Moment>,
         dt: f32,
         bsp: &Bsp,
         characters: &Characters,
     ) -> Vec<CharacterDraw> {
         let kept = std::mem::take(&mut self.draws);
         let mut boxes = Vec::new();
+        self.doll_stands = stand;
         self.push(body, dt, bsp, characters, &mut boxes);
+        self.doll_stands = None;
         let mut draws = std::mem::replace(&mut self.draws, kept);
         for d in &mut draws {
             d.light = [1.15; 3];

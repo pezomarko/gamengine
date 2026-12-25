@@ -630,6 +630,34 @@ own come with the stage it will stand on). *Why it is dated:* from Phase 14 unti
 day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
 face, so nobody saw it until the bodies got heads on 2026-10-23.
 
+**Before the game it sways and closes its arms round its weapon** (2026-12-25,
+`app/stand.rs`; creation and the characters, CLIENT.md 4.2; the equipment window's body is
+as above). Until this day the selector played the armed idle the world plays for what is
+held (MODELS.md 9.1). In the world that is seen from behind and small. From the front, for a
+minute, it showed what it is not made for: the bodies' hands have no fingers to close (one
+bone, modelled flat), so a raised forearm puts an open hand beside the hilt; the greataxe
+lay with its head towards the eye ("a blue fish", the playtest); the crossbow, the spear's
+shaft and the staff's head stood before the face one picks a body by. The set has clips
+whose arms close round what they hold, and the screen picks among them by the prop's key:
+
+| Held | Clip | What is seen |
+|---|---|---|
+| great axe, warhammer, scythe, maul | `arms_folded` | the head over the right shoulder, the haft under the folded arms |
+| spear, musket | `arms_folded` | cradled, the point or the muzzle over the left shoulder |
+| swords of every size, one-handed axe, mace, hammer, dagger, staff, wand | `talk`, its still part (0.8 to 1.15 s, there and back in 5 s) | upright in the right hand beside the head; the shield or the book before the chest |
+| bow | the same, seen from its string's side (-36 to 0 degrees) | upright beside her |
+| crossbow, pistol, and whatever goes with a tower shield | `idle` | hanging from the hand, muzzle down |
+
+It sways between 28 and -20 degrees once in 14 s (`SWAY`, `SWAY_S`) and never turns its back
+unless it is dragged; a drag takes over and stays, as before. The camera stands 168 u off at
+34.7 u up (`STAGE_DISTANCE`): 90 u of height in view for a musket's muzzle (78 u), the feet
+where they stood on the scene's ground, the body a tenth smaller. A test draws every body
+with what it arrives holding in every style through its whole sway and counts the face: no
+weapon hides 2% of it, none leaves the frame. *Rejected:* a pose or a grip of the screen's
+own (the set is shared, and its poses are made in one place); the weapon on the back (it
+is what the card beside the body speaks of). *Not cured:* the hands are still flat; it
+wants a closed hand in the bodies' models, or fingers in the rig.
+
 ## 6. Props in hands
 
 ### 6.1 What is held

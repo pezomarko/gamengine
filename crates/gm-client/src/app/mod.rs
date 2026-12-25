@@ -101,6 +101,7 @@ mod online;
 mod report;
 mod screens;
 mod sheet_view;
+mod stand;
 mod start;
 mod view;
 mod window;

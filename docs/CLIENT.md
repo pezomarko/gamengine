@@ -86,7 +86,8 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `mod.rs` | `App` and its parts by concern (`View`, `Offline`, `Scene`, `World`, `Screens`, `Pointer`, `Session`, `Clock`, `Prefs`; `Web` in a browser), the constants, the winit handler |
 | `start.rs` | `run` (the settings, the hub, what the client starts with, the run's end) and `run_web` (the page's options) |
 | `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the present, the clock, the title, the run's end |
-| `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
+| `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn and their sway (`DollSpin`), what the selector's and the equipment window's hold and wear |
+| `stand.rs` | how a body stands with its weapon before the game (LOOK.md 5): which clip of the shared set, between which turns it sways |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the re-aim, the facings, the script's fight (the third person's eye is `src/camera.rs`, MODES.md 14) |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
@@ -400,9 +401,9 @@ notice the page shows is the same sentence of the same table.
 **The stage** (`front/stage.rs`, 2026-12-24; it took the place of the selector of
 2026-10-09, `showcase.rs`) is what creation's first step and the characters share: a body
 in the middle of the frame, in the open over the scene (the paperdoll of LOOK.md 5,
-`paperdoll_open`: the body as the zone draws it, idle, facing the viewer at three quarters
-and turning slowly until it is dragged, with a word about dragging on a plate at its feet
-until somebody has); left of it **a card on paper** that says who it is; right of it **a
+`paperdoll_open`: the body as the zone draws it, standing as its weapon is best seen
+(2026-12-25), facing the viewer at three quarters and swaying a little until it is dragged,
+with a word about dragging on a plate at its feet until somebody has); left of it **a card on paper** that says who it is; right of it **a
 panel on wood** that says what it is made of; **a strip at the top** on a plate that says
 where one is; **a strip at the bottom** on a plate with the row of faces to pick from and
 the button that leads on. The card and the panel are as tall as what they say, measured by
