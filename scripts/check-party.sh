@@ -166,6 +166,14 @@ done
 # ECONOMY.md 12.2; 1 gold 50 until then).
 HIRE="$(sed -n 's/^HIRE=\([0-9]*\).*/\1/p' scripts/dev/play.sh)"
 number "$HIRE" || { echo "FAIL: scripts/dev/play.sh names no HIRE"; exit 1; }
+# An amount of silver as the screens say it (WORDS.md 3.5: "1 gold 50 silver", "10 silver").
+coins() { # silver
+  local g=$(($1 / 100)) s=$(($1 % 100))
+  if (( g > 0 && s > 0 )); then echo "$g gold $s silver"
+  elif (( g > 0 )); then echo "$g gold"
+  elif (( s > 0 )); then echo "$s silver"
+  else echo "No coin"; fi
+}
 "${bot[@]}" --bots 3 --user 'owner-{i}@bots.test' --password owner-password \
   --character 'Avatar{i}' --builds "$RECRUITS" --zone town --list-for-hire $HIRE --secs 0 > "$tmp/owners.log" 2>&1 \
   || { show "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }
@@ -368,7 +376,7 @@ wait screen tavern
 expect "no coin is returned"
 expect #tavern.hire off
 click #tavern.row.avatar000
-expect "Avatar000, for 1 gold 50 silver"
+expect "Avatar000, for $(coins "$HIRE")"
 click #tavern.hire
 wait #tavern.hired.avatar000
 expect "Hired. They join your squad"

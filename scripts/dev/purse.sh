@@ -90,10 +90,18 @@ line() { # WHAT SECS [BANDAGES-BEFORE BALLS-BEFORE]: one row, after a try at the
 # shot back to what one carries (a kill's own bandage is on top of that, and not counted).
 KITS="$(awk '/^\[start\]/ { f = 1 } f && $1 == "kits" { print $3; exit }' assets/content/journey.toml)"
 BALLS="$(awk '$1 == "id" { t = $3 } t == "\"ball\"" && $1 == "cap" { print $3; exit }' assets/content/items.toml)"
+# (A grant that finds no room is said and the run goes on without it: a bag full of loose
+# parts has no slot for a stack that was used up, which is what stopped the first such
+# measure after six raids, 2026-12-25.)
 restock() {
-  local have
-  have="$(carried kit)"; [[ "$have" -ge "$KITS" ]] || "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --grant-item Newcomer kit $((KITS - have)) >>"$tmp/grants.log" 2>&1
-  have="$(carried ball)"; [[ "$have" -ge "$BALLS" || "${MODE[*]:-}" != *fps* ]] || "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --grant-item Newcomer ball $((BALLS - have)) >>"$tmp/grants.log" 2>&1
+  local have t
+  for t in kit ball; do
+    have="$(carried "$t")"
+    if [[ "$t" == kit ]]; then [[ "$have" -lt "$KITS" ]] || continue; have=$((KITS - have))
+    else [[ "$have" -lt "$BALLS" && "${MODE[*]:-}" == *fps* ]] || continue; have=$((BALLS - have)); fi
+    "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --grant-item Newcomer "$t" "$have" >>"$tmp/grants.log" 2>&1 \
+      || echo "purse: no room for $have of $t: $(tail -1 "$tmp/grants.log" | cut -c1-120)"
+  done
 }
 
 "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --wipe --listen "127.0.0.1:$PORT" \
