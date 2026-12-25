@@ -642,16 +642,10 @@ fn check_pack(
         b.max_scenery_models as u64,
         &mut v,
     );
-    // Until the format's index holds as many as the cap allows, say what holds the pack.
-    let held = if worldpack::MAX_TILES < b.max_textures {
-        format!(" (an index holds {})", worldpack::MAX_TILES)
-    } else {
-        String::new()
-    };
     Ok(report(
         "pack",
         format!(
-            "textures={}/{}{held} scenery={models}/{} hero-sized={heroes}",
+            "textures={}/{} scenery={models}/{} hero-sized={heroes}",
             tiles.len(),
             b.max_textures,
             b.max_scenery_models

@@ -49,6 +49,7 @@ browser, from the page's `config.json` (WEB.md 5).
 | a hub, a user and a password, no character | logs in by itself, then shows the characters (4.2): from there a person chooses |
 | a hub, a user, a password and a character | **autopilot**: logs in (registers with `--register`), creates the character if it is new and a build is named, enters the zone named (or the default, 7), plays; a refusal anywhere ends the program with the reason, as before |
 | `--connect ADDR` | joins that zone directly, as before; ends when the connection ends |
+| `--land DIR` (the native client; docs/WORLD.md 8, BUILDING.md "Land") | walks a land's directory offline in place of a map: it means `--offline`, `--start X,Y,Z,YAW` is the body's origin and without it the body stands at the land's first spawn; everything an offline run has works on it (the three styles' cameras, UI scripts, `--headless`, `--screenshot`, `--bench`, `--report`, which also says the body's place a second: `at=X,Y,Z speed=N on_ground=1`); `--land-far UNITS` and `--land-cell PIXELS` are for measuring |
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
@@ -527,7 +528,9 @@ way in..." until the hub has named it: a new character is on its way before that
 **Cancel** (also Escape), which hangs up and shows the characters. The screen steps aside when the body is in the zone: the content,
 the map and the first snapshot of the own body are here (until 2026-12-24 the content was
 enough, and the frames until the snapshot were drawn from the map's origin). A zone that refuses, or a map
-this client does not have, brings the characters back with the reason.
+this client does not have, brings the characters back with the reason: the zone's own
+sentence, "This copy of the game is out of date. Download the new one to play.", or, when
+nobody answered, "The game server did not answer. Try again."
 
 **The first view faces the way the body faces** (2026-12-24). Wherever the zone puts the
 own body down, a login, a travel, a reconnect or a respawn, the view starts at that body's
@@ -603,7 +606,9 @@ The HUD as before, and:
 again. **Quit** logs out of the hub and ends the program. Closing the window is Quit.
 
 When the zone's connection ends by itself (a kick, the zone stopped, the network), a client
-with a person at it shows 4.2 with the reason; when the hub says the session is no longer
+with a person at it shows 4.2 with the reason (`net::Ended`: what the zone said, as it said it;
+for the transport's own reasons, which are the log's, "You lost the connection to the game.
+Press Play to go back in."); when the hub says the session is no longer
 valid, 4.1. A client on autopilot or `--connect` ends, as before. While a zone is played
 the client asks the hub something every ten minutes, so that the session (which lives a
 day past its last use, 7) is still there when the zone is left.
@@ -973,7 +978,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   itself gave (`Loot`) stands there too.
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
-  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  you struck them."), that the last blow was one's own, or that the venom was washed off
   where the stage asks for that. "Who did what" unfolds who fought
   beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
   nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
@@ -1042,7 +1047,7 @@ table.
 | Lesson | Due | Ends | Says (Action, a keyboard) |
 |---|---|---|---|
 | `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to the Training Dummy, then `Left click` again.) |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again.) |
 | `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
 | `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
@@ -1394,7 +1399,9 @@ burst lasts, so its frames come at the pace they would have come at. A frame of
 (`ui-script: shot NAME-01`, so `stage.sh` packs and checks them), with `NAME.frames.tsv`
 beside them: for each picture its frame number (the frames presented before it, the
 number the sound's trace gives too), when it began (seconds since the client started),
-the render tick the other bodies were drawn at, the own body's predicted tick, where its
+the render tick the other bodies were drawn at (with its part of a tick, to three places:
+where between two samples the frame was drawn; a whole tick only from 2026-12-24's merge of
+the shown tick until the first review's R3), the own body's predicted tick, where its
 sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
 still loading. The script's next line runs once every file is whole. A burst has no
 `.seen.tsv`.
@@ -1418,6 +1425,16 @@ cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again` renders t
 traced voices again through the mixer and compares the dump to the bit, a voice under
 another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
+
+**Not under `--headless`** (2026-12-25, the first review's R6): a headless run draws its
+pictures through no window, so it has no sound and no screens for a script to play. Given
+`--ui-script`, `--sound-dump` or `--sound-trace` with it, the client names the flag and ends
+with status 2 before it draws anything (`--sound-dump does nothing with --headless, ...`).
+Until then it drew its pictures, dropped the flag without a word and ended with 0, and a
+recipe for a reel or a kit's WAV written that way made neither. Rejected: sound and scripts
+in the headless run, which is the bench's loop and has none of the frame that makes them
+(the screens, the sound's scene, the script's runner are the window's). A reel and a WAV
+are made in a window, on a stage slot (docs/BUILDING.md, "A stage per slot").
 
 **Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
 the frame before drew: every other body at the render tick (its stance, its statuses, how

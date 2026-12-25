@@ -288,7 +288,7 @@ fn pictures<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, base: &Id, tip: bool) {
     // A slider that says its value in a player's words, not as it is stored.
     let mut volume = 0.7;
     let slide = Rect::new(line.x + 52.0 * s, line.y - 4.0 * s, 78.0 * s, 26.0 * s);
-    ui.slider_said(
+    ui.slider(
         Id::of(base, "volume"),
         slide,
         "Volume",

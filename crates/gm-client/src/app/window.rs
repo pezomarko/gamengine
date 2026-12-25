@@ -28,11 +28,24 @@ pub(super) fn frame_size(window: &Window) -> winit::dpi::PhysicalSize<u32> {
 }
 
 impl App {
-    /// Give up: say why (on the page too, in a browser) and leave the loop.
+    /// Give up for a reason of the machine's: the log has it, and leave the loop. (In a
+    /// browser the page is told too, and has a sentence of its own for whoever reads it.)
     pub(super) fn fail(&mut self, event_loop: &ActiveEventLoop, why: &str) {
         log::error!("{why}");
         #[cfg(target_arch = "wasm32")]
         crate::web::tell_page("error", why);
+        self.clock.exit_requested = true;
+        event_loop.exit();
+    }
+
+    /// Give up for a reason a player may read: `why` is the log's, `told` a sentence of the
+    /// table, which a browser's page shows as it is.
+    pub(super) fn give_up(&mut self, event_loop: &ActiveEventLoop, why: &str, told: &str) {
+        log::error!("{why}");
+        #[cfg(target_arch = "wasm32")]
+        crate::web::tell_page("ended", told);
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = told;
         self.clock.exit_requested = true;
         event_loop.exit();
     }
@@ -52,6 +65,10 @@ impl App {
             .take()
             .ok_or("world mesh already consumed")?;
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(land) = &mut self.land {
+            renderer.set_land(&gpu, view_format, land, self.opts.land_cell);
+        }
         crate::marks::mark("renderer");
         if !self.opts.no_scenery {
             renderer
@@ -74,6 +91,13 @@ impl App {
             &self.bsp,
             source,
         )?;
+        // A body on land is lit by the sun and the dome (WORLD.md 8).
+        #[cfg(not(target_arch = "wasm32"))]
+        let avatars = {
+            let mut avatars = avatars;
+            avatars.land_light = self.land.as_ref().map(|land| land.body_light());
+            avatars
+        };
         self.clock.adapter_info = Some(gpu.info.clone());
         self.active = Some(Active {
             window: window.clone(),

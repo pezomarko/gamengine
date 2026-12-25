@@ -30,6 +30,10 @@ pub enum HubClientError {
         ours = crate::protocol::HUB_VERSION
     )]
     Version(u8),
+    /// The hub answers a player's client with this version of the players' messages, and
+    /// this program speaks another.
+    #[error("{}", crate::player::version_words(*.0))]
+    PlayerVersion(u8),
     #[error("{0}")]
     Other(String),
 }
@@ -129,7 +133,7 @@ impl HubClient {
         send.finish().map_err(|_| HubClientError::Unexpected)?;
         match control::recv_frame(&mut recv).await?.as_deref() {
             Some([hub]) if *hub == player::PLAYER_VERSION => Ok(recv),
-            Some([hub]) => Err(HubClientError::Other(player::version_words(*hub))),
+            Some([hub]) => Err(HubClientError::PlayerVersion(*hub)),
             _ => Err(HubClientError::Unexpected),
         }
     }

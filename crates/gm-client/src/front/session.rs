@@ -176,6 +176,7 @@ impl Front {
 
     /// A refusal: on autopilot it ends the program; a person reads it and tries again.
     pub(super) fn refused(&mut self, step: Step, e: RpcError) -> Action {
+        log::info!("{step:?} refused: {e}");
         let text = words(step, &e);
         if self.auto.is_some() {
             return Action::Failed(text);
@@ -309,9 +310,8 @@ impl Front {
                         self.create(auto.character, BuildChoice::Preset(preset))
                     }
                     (None, None) => {
-                        return Action::Failed(
-                            "no such character; name a build to create it".into(),
-                        );
+                        log::info!("no such character: with a build named it is created");
+                        return Action::Failed(w(W::UiLoginErrorNoSuchCharacter).into());
                     }
                 }
             }

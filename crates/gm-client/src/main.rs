@@ -29,6 +29,8 @@ mod hub;
 mod hud;
 mod journey_map;
 mod keys;
+#[cfg(not(target_arch = "wasm32"))]
+mod land;
 mod marks;
 mod menu;
 mod net;
@@ -61,6 +63,16 @@ pub type Error = Box<dyn std::error::Error>;
 
 pub struct Options {
     pub map: PathBuf,
+    /// `--land DIR` (WORLD.md 8): offline, a land's directory in place of a map.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land: Option<PathBuf>,
+    /// `--land-far UNITS` and `--land-cell PIXELS`: how far the land is drawn and how many
+    /// pixels a cell of its ground covers before a coarser step is taken, in place of the
+    /// adapter's own: what each costs is measured by difference.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_far: Option<f32>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub land_cell: Option<f32>,
     pub palette: PathBuf,
     /// Zone address; `None` plays offline against the local simulation.
     pub connect: Option<std::net::SocketAddr>,
@@ -179,7 +191,8 @@ pub struct Options {
     /// A scripted player instead of the keyboard (acceptance runs, WEB.md 8): `fight` walks
     /// at the nearest enemy and attacks.
     pub script: Option<String>,
-    /// Print a line of statistics every second (`stats: ...`).
+    /// Print a line of statistics every second (`stats: ...`); the window's title has the
+    /// frame rate and the prediction's numbers too, where a player's has the game's name.
     pub report: bool,
     /// Watch a replay (ANTICHEAT.md 3.4) instead of playing: the file, whose eyes to begin
     /// in, and where to begin, seconds from its start.
@@ -214,7 +227,7 @@ pub struct Options {
     pub sound_trace: Option<PathBuf>,
 }
 
-const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
+const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
@@ -229,6 +242,12 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
+            #[cfg(not(target_arch = "wasm32"))]
+            land: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            land_far: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            land_cell: None,
             map_named: false,
             title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
@@ -316,6 +335,24 @@ fn parse_args() -> Result<Options, String> {
             "--map" => {
                 o.map = PathBuf::from(value("--map")?);
                 o.map_named = true;
+            }
+            "--land" => {
+                o.land = Some(PathBuf::from(value("--land")?));
+                o.offline = true;
+            }
+            "--land-far" => {
+                o.land_far = Some(
+                    value("--land-far")?
+                        .parse()
+                        .map_err(|e| format!("--land-far: {e}"))?,
+                )
+            }
+            "--land-cell" => {
+                o.land_cell = Some(
+                    value("--land-cell")?
+                        .parse()
+                        .map_err(|e| format!("--land-cell: {e}"))?,
+                )
             }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {
@@ -554,6 +591,12 @@ fn parse_args() -> Result<Options, String> {
     if o.headless && o.bench_frames.is_none() {
         o.bench_frames = Some(120);
     }
+    if let Some(flag) = dropped_headless(&o) {
+        return Err(format!(
+            "{flag} does nothing with --headless, which draws pictures and has no sound and \
+             runs no script: run it in a window (a stage slot's, docs/BUILDING.md)"
+        ));
+    }
     // Two ways of moving the crowd: a motion laid out to look at, or a fight to measure.
     if o.crowd_fx.is_some() && o.crowd_state.is_some() {
         return Err("--crowd-fx and --crowd-state both say what the crowd does: give one".into());
@@ -567,6 +610,20 @@ fn parse_args() -> Result<Options, String> {
         }
     }
     Ok(o)
+}
+
+/// The flag given that a headless run would drop without a word (CLIENT.md 9.1): it draws
+/// pictures through no window, so it has no sound to dump or trace and no screens for a
+/// script to play.
+#[cfg(not(target_arch = "wasm32"))]
+fn dropped_headless(o: &Options) -> Option<&'static str> {
+    let given = [
+        ("--ui-script", o.ui_script.is_some()),
+        ("--sound-dump", o.sound_dump.is_some()),
+        ("--sound-trace", o.sound_trace.is_some()),
+    ];
+    let dropped = given.into_iter().find_map(|(flag, is)| is.then_some(flag));
+    dropped.filter(|_| o.headless)
 }
 
 /// Where the build's files are: the first of the working directory, the program's own
@@ -639,7 +696,7 @@ fn main() {
     // page's own line and draws nothing.
     if let Err(e) = words::install_from_page() {
         log::error!("words: {e}");
-        web::tell_page("error", words::NO_WORDS);
+        web::tell_page("ended", words::NO_WORDS);
         return;
     }
     wasm_bindgen_futures::spawn_local(async {
@@ -692,5 +749,34 @@ fn main() {
         log::error!("{e}");
         eprintln!("gm-client: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    /// CLIENT.md 9.1 (the first review's R6): a headless run has no sound and runs no
+    /// script, and says so of each flag that asks for one; in a window none is refused.
+    #[test]
+    fn a_headless_run_names_the_flag_it_would_drop() {
+        let with = |headless: bool, set: fn(&mut Options)| {
+            let mut o = Options {
+                headless,
+                ..Options::default()
+            };
+            set(&mut o);
+            dropped_headless(&o)
+        };
+        let script: fn(&mut Options) = |o| o.ui_script = Some("quit".into());
+        let dump: fn(&mut Options) = |o| o.sound_dump = Some("a.wav".into());
+        let trace: fn(&mut Options) = |o| o.sound_trace = Some("a.tsv".into());
+        assert_eq!(with(true, |_| ()), None);
+        assert_eq!(with(true, script), Some("--ui-script"));
+        assert_eq!(with(true, dump), Some("--sound-dump"));
+        assert_eq!(with(true, trace), Some("--sound-trace"));
+        for set in [script, dump, trace] {
+            assert_eq!(with(false, set), None);
+        }
     }
 }

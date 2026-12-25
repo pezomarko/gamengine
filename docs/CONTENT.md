@@ -713,6 +713,19 @@ a beat, its patch, beat, place and stopping beats by name, so that a client play
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
 read with the manifest. `content report` prints every line.
 
+**The format's number** (2026-12-24, the first review's M2) is the record's first field in
+every format, and a client reads it before it reads the record (`Manifest::decode`):
+`bitcode` writes a record field by field, so a manifest's bytes begin with that number as it
+is written by itself (two bytes for a number under 256), and the shortest head of the file
+that reads as a number is it. A manifest of another format is refused by its number and the
+client's (`manifest format 9; this client reads 10`), whatever else its format changed. Until
+then the whole record was read as the client's own format first, which a file of another
+format never is, and every such file was "not a manifest": main's manifest of format 9
+(15,651 bytes) was, and so is a record with one more table after the sounds. "Resolves what it
+can" (above, and 6) holds inside one format; a bundle of another format is refused whole, and
+the client's log now says which it is. A format that moved the number from the record's head
+would be "not a manifest" to every client before it: it stays the first field.
+
 ### 5.3 Baking icons
 
 An icon baked from a model is **rendered by the tool's own rasteriser**
@@ -2011,12 +2024,25 @@ land's thirteen (`world/valley-tiles`), and the valley's dressing and the City w
 One map's array stays 32 (`max_zone_textures`) and the memory lines stay, so nothing a
 client holds for a map grows; what every client reads more is the index, 150 bytes and the
 name a tile (5,622 bytes with 34 tiles, 7,665 with 47), which the world's share of a first
-session carries (4.1). The pack's format does not hold 64 yet:
-`gm_model::worldpack::MAX_TILES` is 48, and the client's index (`Pack::decode`) and the
-textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held
-to it, so a 49th tile is not built, and an index of more fails `budget check`'s `pack` line
-(a client would refuse it and draw no tile). Raising it is one constant of gm-model,
-outside the package that moved the cap.
+session carries (4.1).
+
+**The index holds 64** (2026-12-24, the architect, under Josip's delegation):
+`gm_model::worldpack::MAX_TILES`, to which the client's index (`Pack::decode`) and the
+textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held,
+went from 48 to 64 in the package after the cap's, and gm-model's
+`the_index_holds_what_the_art_budget_names` ties it to `max_textures` as
+`scenery_limits_match_the_art_budget` ties the scenery's limits: the two move together or the
+tests fail. The count is a u16 on disk, so the format did not move and an index written
+before reads as it did. Nothing a client holds is sized by the constant: a map's array has a
+layer for each name of the map's own texture list (`array_layers`, at most
+`max_zone_textures`), the reader's lists take the count the file gives, and the older names
+an index may carry stay four a tile (now 256). A map that wears what it wore holds what it
+held; each browser build's wasm grew by one byte (the reader's bound takes a second byte to
+write: WebGPU 2,065,700, WebGL 4,046,107 on `main` at 21997202), its packed size moved by
+brotli's noise (+117 and +449 bytes; `SIZES_ONLY=1 scripts/check-web.sh`), and the native
+client did not move (11,868,832 bytes). Rejected: keeping the
+constant apart from the cap with a note on the gate's `pack` line ("(an index holds 48)"
+until this change), which let the textures line pass a pack whose index a client refuses.
 
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no

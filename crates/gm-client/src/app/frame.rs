@@ -355,6 +355,12 @@ impl App {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        let steps = match &self.land {
+            Some(land) => self.sim.advance(&land.world, &input, frame_dt),
+            None => self.sim.advance(&self.bsp, &input, frame_dt),
+        };
+        #[cfg(target_arch = "wasm32")]
         let steps = self.sim.advance(&self.bsp, &input, frame_dt);
         // The steps that read the keys: a script's key is let go only after one did.
         #[cfg(not(target_arch = "wasm32"))]
@@ -442,7 +448,10 @@ impl App {
             kick: 0.0,
             swing: 0.0,
             reload,
-            light: crate::avatars::light_at(&self.bsp, eye),
+            light: match &self.land {
+                Some(land) => land.body_light(),
+                None => crate::avatars::light_at(&self.bsp, eye),
+            },
         });
         (eye, self.sim.yaw, self.sim.pitch)
     }
@@ -512,7 +521,7 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(&self.bsp, seat, frame_dt);
+        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
         shot.eye
     }
@@ -749,7 +758,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(&self.bsp, &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).
@@ -1061,21 +1070,25 @@ impl App {
         }
     }
 
-    /// Once a second: the window's title, and the settings kept if they changed. (A page's
-    /// title is the page's: what winit is told in a browser ends as the canvas's `alt`.)
+    /// Once a second: a developer's numbers in the window's title, and the settings kept if
+    /// they changed.
     fn title_frame(&mut self) {
         if self.clock.last_title.elapsed().as_secs_f32() < 1.0 || self.active.is_none() {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        self.window_title();
+        if self.opts.report {
+            self.numbers_title();
+        }
         self.clock.last_title = Instant::now();
         self.keep_settings();
     }
 
-    /// The window's title: where and who, the bars, the frame rate.
+    /// The window's title under `--report`: where and who, the bars, the frame rate. A
+    /// player's window has the game's name and nothing else, from its first frame on
+    /// (WORDS.md 3.9).
     #[cfg(not(target_arch = "wasm32"))]
-    fn window_title(&mut self) {
+    fn numbers_title(&mut self) {
         let Some(a) = &self.active else { return };
         let r = self.clock.stats.report_since(self.clock.title_frame);
         let vp = match self
@@ -1105,7 +1118,7 @@ impl App {
                     });
                 let models = a.avatars.stats();
                 format!(
-                    "gamengine [{}{} team {} {vp}]  hp {hp}/{max_hp}  st {st:.0}  fo {fo:.0}  k {} d {}  {} players  {} stalls  {} models  delay {delay}  corr {corr}  {:.0} fps  {}",
+                    "gamengine [{}{} team {} {vp}]  hp {hp}/{max_hp}  st {st:.0}  fo {fo:.0}  k {} d {}  {} players  {} stalls  {} models  delay {delay}  corr {corr}  {:.0} fps",
                     if o.zone_name.is_empty() {
                         String::new()
                     } else {
@@ -1118,8 +1131,7 @@ impl App {
                     o.names.len(),
                     o.stalls.len(),
                     models.ready,
-                    r.fps_avg,
-                    o.respec_note
+                    r.fps_avg
                 )
             }
             None => format!(

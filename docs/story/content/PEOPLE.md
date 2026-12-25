@@ -158,7 +158,7 @@ their heads do not all know it.
 
 ### Desimir · head of the Gusici, zupan of the Brow
 - **Where.** His hall, by the fire. He keeps the High Pass, and is old.
-- **Gives.** Leave to go up the Brow, and the old boundary the first dukes swore with the Court.
+- **Gives.** Leave to go up the Brow, and the old boundary the first dukes swore with the Court. A week with the long spear, for a boy the satnik sends.
 - **Says.** "I put my name to one stone in my life. I chose a good one." · "The Court keeps its half of that boundary. I have not always kept ours."
 
 ### Mratin · head of the Mogorovici, keeper of the King's Road
@@ -249,7 +249,7 @@ their heads do not all know it.
 
 ### Vida · the well-woman
 - **Where.** The well in the Square. It is the Spinner's, or Saint Mary's.
-- **Gives.** Red thread against the ill look. To one who is going into the Maze, a clew of the Spinner's own.
+- **Gives.** Red thread against the ill look. To one who is going into the Maze, a clew of the Spinner's own. At the turn of the year, a thread with no knot in it, and a knot for each feast kept (QUESTS.md, the year).
 - **Says.** "The well is the Spinner's on some days and Saint Mary's on others. Ask me today." · "Thread is a promise you can hold. Do not lose the end."
 
 ## 4. Pomer: envoys and strangers
@@ -350,6 +350,32 @@ The stalls have trades in the words table and no names. These are the names.
 - **Gives.** Frost from a distance. She learned it from the old women's Winter Lady, and the archdeacon knows.
 - **Says.** "What I freeze stays where it is. Hit it then." · "My grandmother drowned a straw woman every spring. She taught me what the straw was for."
 
+The other four of the seven are hired at the Tavern, for a day at a time (REALM.md 7).
+
+### Viseslav (*Višeslav*) · the Blade, for hire at the Tavern
+- **Where.** The Tavern's long table, with his back to the wall. A man of the host, paid by the day because the king cannot pay him by the year. He wants a duel with somebody better than he is, and has not found one in Pomer.
+- **Gives.** His sword for a day. A bout in the Yard for nothing, to anybody who asks him civilly.
+- **Secret.** He has not lost a bout in the Yard, and it has begun to frighten him. A man who has not lost does not know what he does when he is losing.
+- **Says.** "A sword and a parry. Get me close to him, and then stand back." · "I have not lost in the Yard. That is not the same thing as being good." · "Pay the keeper. I do not touch coin before a fight."
+
+### Jakov · the Shade, for hire at the Tavern
+- **Where.** The Tavern's darkest bench, or the harbour stair. He grew up under the custom house and knows which bale is worth opening. He wants to be paid before, not after.
+- **Gives.** His knife for a day. The back way into most houses in Pomer, described and never shown.
+- **Secret.** He swore to the king because it paid, and has found that he means it. He tells nobody. It would lower his price.
+- **Says.** "You will not see me until it is done. If you do, something has gone wrong." · "I die quickly in the open. Do not leave me in the open." · "Paid before. The dead are slow to settle."
+
+### Miroslav · the Musketeer, for hire at the Tavern
+- **Where.** The Tavern's window seat, cleaning a pipe of the dwarves' make. He sold a field and two oxen for it at the Dwarf Door, after three proving shots. He wants powder, which costs more than bread.
+- **Gives.** One shot that lands, then the reload. What the Stonefolk say about the people's iron.
+- **Secret.** The powder-master sold it to him cheap, to see what a man of the people would do with one. He asks after it by name.
+- **Says.** "One shot. Then it is quiet for a while. I like the quiet." · "A field and two oxen. My brother has not spoken to me since. It shoots straight." · "Keep them off me while I load. I ask nothing else of anybody."
+
+### Dobra · the Shaman, for hire at the Tavern
+- **Where.** The Tavern's hearth corner, with a hammer wound round with green briar. A woman of the old faith from the upland villages. She keeps the Green Rider's day and the midsummer fires, and goes to Mass. She wants the wood's side remembered when the kingdom bargains.
+- **Gives.** Briars that tear the enemy and feed her own side. What the old faith calls each feast of the year, and what is owed on it.
+- **Secret.** The archdeacon has her on his list, under the Sorceress. She has him on hers, among those who will want a poultice one day.
+- **Says.** "Stand in my briars. They know whose side you are on." · "Dobra. It is my name, or it is what they call a woman who does what I do." · "The hammer is for what the thorns do not stop."
+
 ## 6. Queen's Vale
 
 ### Dobrovit · the Builder, abbot of the Vale
@@ -444,7 +470,7 @@ The stalls have trades in the words table and no names. These are the names.
 
 ### Kosmat · master cutter of Klesari
 - **Where.** The cutters' village, under the White Face. He wants eleven men dug out of a spoil heap, and the carts moving.
-- **Gives.** The quarry's troubles; a cutter's eye for which stone is the empire's and which is older.
+- **Gives.** The quarry's troubles; a cutter's eye for which stone is the empire's and which is older. After Gvozd, a stone for the king's grave: the Knot, and no crown.
 - **Says.** "Eleven of mine are under that heap. Dig them out and it will lie down." · "When we cut into red earth we go carefully. When we reach a rib, we stop."
 
 ### Dragoslav · a carter
@@ -567,6 +593,7 @@ The stalls have trades in the words table and no names. These are the names.
 ### Kalinik · a Greek merchant
 - **Where.** The camp's market row. Oil, silk, glass, and mirrors of polished bronze.
 - **Gives.** A mirror, at a price. Twelve jars of oil, at a better one, on the feast when the dead are fed.
+- **Secret.** He has one siphon of the fire that burns on water, which no Greek may sell. He will sell it for a pearl of the reef and a closed mouth.
 - **Says.** "A mirror shows a man what others must put up with. I sell very few." · "Oil for a statue? I have heard stranger. I have not heard it from anyone sober."
 
 ## 10. Perun's Brow
@@ -634,11 +661,12 @@ The stalls have trades in the words table and no names. These are the names.
 ### Ljutovid · the corsair prince of Vala
 - **Where.** The hall in the cleft. He owes nobody an oath, and reminds the sworn of it.
 - **Gives.** Guest-right, which he keeps better than kings do. Captives back, for a price or a favour.
+- **Secret.** His father lies under the hall's threshold stone, laid down with neither oath nor baptism, and knocks in the upper town at night. He has known for six years.
 - **Says.** "I owe nobody an oath. I will do it anyway. See how that sits with you." · "You are a guest. Nothing will happen to you in Vala. Outside it, I promise nothing." · "Your traitor sold a kingdom. I only sell cargo."
 
 ### Miloslav · a Kacic of Vala
 - **Where.** The quay. Cousin to the head of the Kacici in Pomer.
-- **Gives.** Passage along the shore. Three ships for the king, if anybody thinks to ask him properly.
+- **Gives.** Passage along the shore. Three ships for the king, if anybody thinks to ask him properly. The corsairs' reckoning of what is owed on the Stack.
 - **Says.** "Three ships sail under an old duke's name. They are mine. Do not tell my cousin." · "We did not leave the kingdom. It stopped coming down to the sea."
 
 ### Jusuf · the Binder
@@ -668,7 +696,7 @@ The stalls have trades in the words table and no names. These are the names.
 
 ### The Reef-keeper · a div of the sea
 - **Where.** Waist-deep beside the Causeway, setting stones. Short kin, five metres of him.
-- **Gives.** The toll, and what he has seen in the deep water off the reef's end.
+- **Gives.** The toll, and what he has seen in the deep water off the reef's end. The other end of a stone, to somebody strong enough to be asked.
 - **Says.** "Three stones are out since the storm. Set them, and you may walk on my grandfather." · "Eight arms. I counted. I stopped fishing off the end after that."
 
 ## 12. The Ponor
@@ -681,7 +709,7 @@ The stalls have trades in the words table and no names. These are the names.
 
 ### Dragomir · the miller of Slapovi
 - **Where.** The highest mill at the falls. His daughter Krasna is a statue in the garden above the Maze.
-- **Gives.** The way up to the garden, and the hour when its women sleep.
+- **Gives.** The way up to the garden, and the hour when its women sleep. What has cried under the lowest wheel since his father's day.
 - **Says.** "I go up at noon, when they sleep. I tell her the news. She is a good listener now." · "The cold day? My father kept it. One day, no wheels. I took it for an old man's idleness."
 
 ### Krasna · the miller's daughter
@@ -708,7 +736,7 @@ The stalls have trades in the words table and no names. These are the names.
 
 ### Tugomir · head of the Tugomirici, captain of the Watch
 - **Where.** The Watch, at the field's edge. His kindred keeps Tuga's stone, from a bowshot away.
-- **Gives.** A week on the Watch. Leave to go onto the field, to those it is open to.
+- **Gives.** A week on the Watch. Leave to go onto the field, to those it is open to. The pegs on the Mound: one for each man who stood at the assembly in 1089, set out from the notary's account.
 - **Says.** "My kindred kept that stone. A king died against it. We keep it from here now." · "A week, and then you are relieved. Do not tell the next man what you heard."
 
 ### Tvrdoslav · the watchman with the bell

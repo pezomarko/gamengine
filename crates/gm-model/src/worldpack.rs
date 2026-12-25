@@ -21,7 +21,9 @@ pub const HI_SIDE: u16 = 512;
 pub const SMALLEST: u16 = 4;
 /// A BSP texture name holds fifteen characters.
 pub const MAX_NAME: usize = 15;
-pub const MAX_TILES: usize = 48;
+/// The tiles an index holds, and so the pack (CONTENT.md 15.6): `[art] max_textures`, to
+/// which a test ties it. The count is a u16 on disk; a client refuses an index of more.
+pub const MAX_TILES: usize = 64;
 pub const FILE: &str = "world.gmw";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -372,6 +374,53 @@ mod tests {
         assert_eq!(
             Pack::decode(&bytes[..bytes.len() - 3]),
             Err(PackError::Truncated)
+        );
+    }
+
+    /// The index holds the names `[art]` lets the pack have (CONTENT.md 15.6), as the
+    /// scenery's limits are `[art]`'s: an index of that many tiles is read, one of a tile
+    /// more is refused.
+    #[test]
+    fn the_index_holds_what_the_art_budget_names() {
+        let text =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../budgets.toml"))
+                .expect("budgets.toml");
+        let mut in_art = false;
+        let mut names = None;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_art = line == "[art]";
+            } else if in_art
+                && let Some((key, value)) = line.split_once('=')
+                && key.trim() == "max_textures"
+            {
+                names = value
+                    .split('#')
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .parse::<usize>()
+                    .ok();
+            }
+        }
+        assert_eq!(Some(MAX_TILES), names, "budgets.toml [art] max_textures");
+        let pack = |n: usize| Pack {
+            tiles: (0..n)
+                .map(|i| Entry {
+                    name: format!("t{i:02}"),
+                    span: 64,
+                    average: [0; 3],
+                    files: [FileRef::default(); 4],
+                })
+                .collect(),
+            aliases: Vec::new(),
+        };
+        let held = Pack::decode(&pack(MAX_TILES).encode()).unwrap();
+        assert_eq!(held.tiles.len(), MAX_TILES);
+        assert_eq!(
+            Pack::decode(&pack(MAX_TILES + 1).encode()),
+            Err(PackError::TooMany(MAX_TILES + 1))
         );
     }
 }

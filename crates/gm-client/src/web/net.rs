@@ -12,7 +12,7 @@ use wasm_bindgen_futures::spawn_local;
 use super::timeout_ms;
 use super::wt::{Reader, Session, Writer};
 use crate::Error;
-use crate::net::{NetEvent, ZoneAddr};
+use crate::net::{Ended, NetEvent, ZoneAddr};
 
 /// Snapshots waiting for a frame. Reader tasks run whether or not frames do (a hidden tab
 /// has no frames): past this many the oldest goes, as it would in the browser's own queue.
@@ -85,14 +85,13 @@ impl NetClient {
                 build: build.map(BuildChoice::Preset),
                 team,
             };
-            let reason = match session(&web, hello, task.clone()).await {
-                Ok(reason) => reason,
-                Err(e) => e,
+            let ended = match session(&web, hello, task.clone()).await {
+                Ok(ended) | Err(ended) => ended,
             };
             let mut s = task.borrow_mut();
             s.live = None;
             if !s.closing {
-                s.push(NetEvent::Disconnected(reason));
+                s.push(NetEvent::Disconnected(ended));
             }
         });
         Ok(NetClient { shared })
@@ -179,10 +178,10 @@ async fn session(
     web: &gm_net::control::WebAddr,
     hello: FromClient,
     shared: Rc<RefCell<Shared>>,
-) -> Result<String, String> {
+) -> Result<Ended, Ended> {
     let session = match timeout_ms(HANDSHAKE_MS, Session::connect(web)).await {
         Some(s) => s?,
-        None => return Err(format!("connecting to {}: no answer", web.url)),
+        None => return Err(format!("connecting to {}: no answer", web.url).into()),
     };
     let closing = || shared.borrow().closing;
     if closing() {
@@ -201,7 +200,7 @@ async fn session(
         Some(Ok(h)) => h,
         Some(Err(e)) => {
             session.close();
-            return Err(e);
+            return Err(e.into());
         }
         None => {
             session.close();
@@ -221,9 +220,9 @@ async fn session(
             map,
             map_hash,
         },
-        Some(FromZone::Reject(reason)) => {
+        Some(FromZone::Reject(why)) => {
             session.close();
-            return Err(format!("rejected: {reason}"));
+            return Err(Ended::Said(why));
         }
         _ => {
             session.close();
@@ -234,7 +233,7 @@ async fn session(
         Ok(d) => d,
         Err(e) => {
             session.close();
-            return Err(e);
+            return Err(e.into());
         }
     };
     let live = Rc::new(Live { session, control });
@@ -270,24 +269,25 @@ async fn session(
     let controls = async {
         loop {
             match read_control(&mut reader).await {
-                Ok(Some(FromZone::Kick(reason))) => return format!("kicked: {reason}"),
+                Ok(Some(FromZone::Kick(why))) => return Ended::Said(why),
                 Ok(Some(msg)) => {
                     let mut s = shared.borrow_mut();
                     // Nobody drains the queue (a hidden tab): a zone may not fill memory
                     // with reliable messages either.
                     if s.events.len() >= MAX_QUEUED_EVENTS {
-                        return "the page stopped reading the zone's messages".to_string();
+                        return "the page stopped reading the zone's messages".into();
                     }
                     s.push(NetEvent::Control(msg));
                 }
-                Ok(None) => return "connection closed".to_string(),
-                Err(e) => return e,
+                Ok(None) => return "connection closed".into(),
+                Err(e) => return e.into(),
             }
         }
     };
-    let reason = first_of(controls, live.session.closed()).await;
+    let gone = async { live.session.closed().await.into() };
+    let ended = first_of(controls, gone).await;
     live.session.close();
-    Ok(reason)
+    Ok(ended)
 }
 
 /// Say `Bye` and close; a stream that never takes the `Bye` does not hold the close up.
@@ -299,10 +299,10 @@ async fn hang_up(live: Rc<Live>) {
 }
 
 /// The output of whichever future finishes first (the other is dropped).
-async fn first_of<A, B>(a: A, b: B) -> String
+async fn first_of<T, A, B>(a: A, b: B) -> T
 where
-    A: Future<Output = String>,
-    B: Future<Output = String>,
+    A: Future<Output = T>,
+    B: Future<Output = T>,
 {
     use std::pin::pin;
     use std::task::Poll;

@@ -12,6 +12,10 @@ of 2026-12-24 are followed where the chapters still say otherwise: Zvonimir is t
 and the Faithless are his men; the king is Petar Svacic; God made every people and creature;
 nobody says what the vileness was; the fairies are vilas; a true Giant is a place.
 
+Second round (2026-12-25): re-read end to end against BOSSES.md, PEOPLE.md and QUESTS.md.
+Posts, answers and years were brought in step where the later files had moved on; INDEX.md
+lists each change.
+
 ## How to read an entry
 
     ### Name                       what one sees, three words at most, plain letters
@@ -47,7 +51,8 @@ nobody says what the vileness was; the fairies are vilas; a true Giant is a plac
 
 ### New abilities used in this file
 
-Each is used by several creatures; INDEX.md has the count. Names fit the table's 16.
+Most are used by several creatures, and a few by one creature and its boss; INDEX.md has
+the count. Names fit the table's 16.
 
 | Key | Name | What it does |
 |---|---|---|
@@ -74,7 +79,7 @@ Each is used by several creatures; INDEX.md has the count. Names fit the table's
 | `hot_chain` | Hot Chain | A thrown chain: pulls one target to the thrower and leaves Burning. |
 | `night_weight` | Night Weight | Sits on one target: Knocked Down and drained until another strikes the sitter. |
 | `fever` | Fever | A sickness that lingers and passes to who stands close: Weakened, slowly hurt, until purified. |
-| `murk` | Murk | A cloud of ink or mud: those inside see no farther than arm's reach. |
+| `murk` | Murk | A cloud of ink, mud or flour: those inside see no farther than arm's reach. |
 | `sea_fire` | Sea Fire | Fire that burns on water: a pool of Burning that spreads over wet ground. |
 | `unsaying` | Unsaying | A held chant: takes one learned ability from a target for a while. Can be interrupted. |
 | `trample` | Trample | A run down a marked lane: knocks down all in it. |
@@ -82,7 +87,7 @@ Each is used by several creatures; INDEX.md has the count. Names fit the table's
 ## 1. The Yard (Pomer)
 
 ### Training Dummy
-`dummy` · *lutka* · no host · still · no element · 500 · *exists*
+`dummy` · *lutka* · no host · colossus, standing still · ground · 500 · *exists*
 - **Post.** The Training Dummies in the Yard, inside the south gate. Whoever walks in is taught.
 - **Fights.** It does not.
 - **Answer.** None. It is there to be hit.
@@ -183,7 +188,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### Scraper
 `scraper` · *strugač* · the Faithless, rank III · caster · ground · 90
-- **Post.** Wherever a name is cut in stone: boundary marks, church doors, graves. One works at Buga's stone in the vineyard with pumice and a chisel; cutthroats guard him.
+- **Post.** Wherever a name is cut in stone: boundary marks, church doors, graves. One works by night at Buga's stone in the vineyard with pumice and a chisel; cutthroats guard him. A gang of them is in the Sump with wet clay, inside a ring of braziers (the Ninety-nine, BOSSES.md).
 - **Fights.** `shadow_dart`, `slip`, `unsaying`.
 - **Answer.** The Unsaying is a held chant. Break it with a kick, a spark or a thunderclap; if it lands, what he took comes back after a while.
 - **Line.** "Scrapes names off stone. What he unsays, you cannot do for a while."
@@ -194,7 +199,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### The Gilded
 `gilded` · *pozlaćeni* · the Faithless, rank IV · colossus · ground · 450, might 1.4
-- **Post.** One at each place the Faithless mean to keep: the Black Mill's wheel-house, the toll bridge on the Stake Road, the stair of the Prefect's House.
+- **Post.** One at each place the Faithless mean to keep: the Black Mill's wheel-house, the toll bridge on the Stake Road, the High Street of Mirine before the Prefect's House.
 - **Fights.** `warhammer`, `overhead`, `fortify`, `stomp`.
 - **Answer.** Blades slide off the gold. Parry his heavy blow: his own weapon turns and cuts him, and the wound is flesh. Strike there.
 - **Line.** "A sworn traitor, more gold than man. Blades slide off the gold."
@@ -256,7 +261,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### The Pen
 `hand_pen` · *Pero* · the Faithless, rank VI · caster · electric · 2,800 · one of the Five Hands
-- **Post.** The Prefect's House in Mirine, as steward to a governor eight hundred years dead.
+- **Post.** The Prefect's House in Mirine, as steward to a governor five hundred years dead.
 - **Line.** "Sudislav the judge. He wrote the bargain in letters the people cannot read."
 - **Tip.** "Every sentence he reads comes true on the ground. Read the marks and step out."
 - **Lore.** Sudislav of the Kukari, law-men, drew up the charter in Latin and was paid with a judge's seat for life, which he has not been allowed to leave. He has the charter. He buys the Prefect's servants at the Market of Men. Fight in BOSSES.md.
@@ -301,8 +306,9 @@ for treason is *nevjera*, and that is what the host is called.
 
 ## 3. The Khagan's Horde (*Obri*) · HOSTS.md 4
 
-The old masters of the land, broken four hundred years ago and never gone. The proverb is
-the people's: *they perished like the Obri*. They hold the far shoulder of Perun's Brow and
+The old masters of the land: beaten by the Seven five hundred years ago, broken by a duke
+and the Franks three hundred years ago, and never gone. The proverb is the people's: *they
+perished like the Obri*. They hold the far shoulder of Perun's Brow and
 the Ring, send scouts to count the carts in the Quarry Hills, and call themselves heirs of
 the Giants, because the short kin march with them. God made them as he made everything, and
 the mud took most of them too. None of them has a face or a name from any living nation: the
@@ -353,13 +359,13 @@ lords carry names of their own, and the people call the rest by what they see.
 - **New.** Re-dress with a new head.
 
 ### Wolf Rider
-`wolf_rider` · *vučji jahač* · the Horde, rank III · rider · grass · wolf 160, rider 45
+`wolf_rider` · *vučji jahač* · the Horde, rank III · two bodies, a striker on a striker · grass · wolf 160, rider 45
 - **Post.** The dusk patrol between the Ridge Camp and the Brow, in threes. They carry the count of carts to the Ring.
 - **Fights.** Wolf: `bite`, `leap`, `trample`. Rider: `thrust`, `throwing_knife`.
 - **Answer.** The wolf does the killing. Root the wolf and the rider is thrown; on foot he is a goblin. Kill the rider first and the wolf goes for whoever is nearest, goblins too.
 - **Line.** "A goblin on a war wolf. The wolf does the killing."
 - **Tip.** "Root the wolf and the rider falls off. On foot it is only a goblin."
-- **Lore.** The war wolves are not the Wolf Shepherd's. He counts every wolf on the Brow and these are not in the count, which is one of the things he holds against the Horde.
+- **Lore.** The war wolves were the Wolf Shepherd's once. The Horde takes cubs from his forests, crops their ears and breaks them to the saddle in the pens of the Ridge Camp. He counts every wolf on the Brow and these are not in the count, which is one of the things he holds against the Horde.
 - **Look.** A wolf the size of a pony in a leather bard; a goblin strapped to the saddle.
 - **New.** Rider; four legs; `bite`, `trample`.
 
@@ -376,7 +382,7 @@ lords carry names of their own, and the people call the rest by what they see.
 
 ### Kam
 `kam` · *kam* · the Horde, rank IV · caster · electric · 350
-- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring.
+- **Post.** The spirit-tent of the Ridge Camp; with each tudun in the Ring. In a storm of their own drumming, three on the summit of the Brow, turning the lightning on the Old Oak.
 - **Fights.** `spark`, `thunderbolt`, `mend`, `haste`.
 - **Answer.** He heals his own: break the mending or kill him first. When he sits and sings he has left his body, and the body cannot step aside.
 - **Line.** "The host's spirit-man. Heals his own and calls thunder on you."
@@ -437,9 +443,9 @@ lords carry names of their own, and the people call the rest by what they see.
 ### The Khagan
 `khagan` · *kagan* · the Horde, rank VII · colossus · electric, ground · 6,000 · one of a kind
 - **Post.** Asleep at the middle of the Ring, in the hollow the people call the Eye. Fight in BOSSES.md.
-- **Line.** "The old master of this land, asleep four hundred years. He is not dead."
+- **Line.** "The old master of this land, asleep five hundred years. He is not dead."
 - **Tip.** "Nine drums wake him. Every drum you silence is strength he does not have."
-- **Lore.** When the Horde was broken its lord lay down in the middle of his fort and has not got up. The tuduns rule for him. He dreams the land as it was when it paid him.
+- **Lore.** When the Seven beat him, the Horde's lord lay down in the middle of his fort and has not got up. A duke broke the Ring round him two hundred years later and left him breathing. The tuduns rule for him. He dreams the land as it was when it paid him.
 - **Look.** A lord of the short kin on a bier of shields, in armour the old empire gave as tribute.
 - **New.** Big body.
 
@@ -474,18 +480,18 @@ ground, a light, a stake of hawthorn, a furrow.
 
 ### Restless
 `restless` · *nemirnik* · Nav, rank II · striker · ground · 140
-- **Post.** The graveyards on the Vale road, by night; thickest in the Twelve Days. Each walks to its own door and knocks.
+- **Post.** The graveyards on the Vale road, by night; thickest in the Twelve Days. Each walks home and stands at its own door. On the Street of Tombs at Mirine, one gets up when its stone is moved.
 - **Fights.** `fists`, `overhead`, `rise_again` (unless Burning when it falls).
-- **Answer.** It fights only what stands between it and its door. Burn it as it falls.
+- **Answer.** It fights only what stands between it and its door. Burn it as it falls. On the night the dead are fed it is not burnt: fed at its own table, it goes back by itself (QUESTS.md, YR-6).
 - **Line.** "A dead neighbour walking home. It hits whoever stands in its way."
 - **Tip.** "Burn it as it falls or it stands again. Fire is the whole answer."
-- **Lore.** Buried properly, by people who loved them, and up again anyway. That is the curse at its plainest. The households of Mlini know each knock by name and do not open.
+- **Lore.** Buried properly, by people who loved them, and up again anyway. That is the curse at its plainest. The households of Mlini know each one by its walk, and do not open. It does not knock. The one who knocks is something else.
 - **Look.** Grave clothes, bare feet, earth on the hands; a face somebody knows.
 - **New.** Re-dress.
 
 ### Legion Dead
 `legion_dead` · *legionar* · Nav, rank II · striker · ground · 130
-- **Post.** In ranks of four on the High Street and in the Baths of Mirine. They keep the watches of a garrison eight hundred years gone.
+- **Post.** In ranks of four on the High Street and in the Baths of Mirine. They keep the watches of a garrison five hundred years gone.
 - **Fights.** `thrust`, `shield_wall`, `brace`.
 - **Answer.** Four shields move as one from the front. Take the end man from the side and the wall opens. They do not cross the boundary stones.
 - **Line.** "The empire's dead, still in rank. Four shields that move as one."
@@ -496,18 +502,18 @@ ground, a light, a stake of hawthorn, a furrow.
 
 ### Barrow-dead
 `barrow_dead` · *gomilnik* · Nav, rank III · striker · water · 200
-- **Post.** The Nameless Barrow in the Quarry Hills; the mounds on the Brow's shoulder. One in each, on his own slab.
+- **Post.** The Nameless Barrow in the Quarry Hills, which is Klukas's; the mounds on the Brow's shoulder. One in each, on his own slab.
 - **Fights.** `greatsword`, `overhead`, `chill_wave`, `fortify`.
-- **Answer.** On his slab nothing bites him. Knock him off it with a kick, a bash, a charge or a gust, then strike.
+- **Answer.** He rises when something of his is lifted: take nothing that is his and there is no fight. On his slab nothing bites him. Knock him off it with a kick, a bash, a charge or a gust, then strike.
 - **Line.** "A chief who would not leave his mound. Cold comes off him like breath."
 - **Tip.** "On his own slab nothing bites him. Knock him off it, then strike."
-- **Lore.** Chiefs of the peoples before the people, buried with what they owned and unwilling to stop owning it. The dog-heads dig for them and are sorry when they find them.
+- **Lore.** Most are chiefs of the peoples before the people, buried with what they owned and unwilling to stop owning it. The one in the Nameless Barrow is of the Seven, and lies still for whoever takes the people's own tally and nothing else (QUESTS.md, QH-S2). The dog-heads dig for them and are sorry when they find them.
 - **Look.** A tall dead man in a boar-tusk helm, frost on the blade, grave goods round his feet.
 - **New.** Re-dress.
 
 ### Screamer
 `screamer` · *drekavac* · Nav, rank III · infiltrator · air · 100
-- **Post.** Outside the light at lonely chapels, mills and fords. One haunts the mill road in the Vale.
+- **Post.** Outside the light at lonely chapels, mills and fords. One haunts the mill road in the Vale. One screams in the Baths of Mirine at dusk.
 - **Fights.** `shadow_slash`, `dash`, `screech`.
 - **Answer.** It is strong in the dark and Exposed in a light. Do not follow the cry: stand by a lamp or a shrine and let it come.
 - **Line.** "The cry in the dark is one who was buried without a name."
@@ -518,7 +524,7 @@ ground, a light, a stake of hawthorn, a furrow.
 
 ### Vampire
 `vampire` · *kudlak* · Nav, rank IV · infiltrator · air, water · 380, might 1.3
-- **Post.** A door in Mlini, at night: he knocks, and whoever answers sickens. Another keeps the upper town of Vala.
+- **Post.** A door in Mlini, at night: he knocks, and whoever answers sickens. Another keeps the upper town of Vala: the old prince, who lies under his own hall's threshold (QUESTS.md, US-T9).
 - **Fights.** `claw`, `blood_drink`, `vanish`, `rise_again` (unless his grave is staked).
 - **Answer.** Hurt enough, he goes to mist and is whole again at his grave. Find the grave first and stake it with hawthorn. Then he stays down.
 - **Line.** "Knocks at night and drinks from who answers. Blades open him and he closes."
@@ -550,7 +556,7 @@ ground, a light, a stake of hawthorn, a furrow.
 - **New.** Shapeless; `night_weight`; a fight that ends at cock-crow.
 
 ### Guard Rider
-`guard_rider` · *konjanik* · Nav, rank V · rider · water, ground · 1,500, might 1.8
+`guard_rider` · *konjanik* · Nav, rank V · striker, horse and man one body · water, ground · 1,500, might 1.8
 - **Post.** The King's Road by the Watch, and the Assembly Mound. The traitor's mounted guard, killed with him in 1089.
 - **Fights.** `spear`, `trample`, `greatsword`, `overhead`.
 - **Answer.** He rides a marked lane. Step out of it and root the horse; on foot he is slow.
@@ -575,7 +581,7 @@ ground, a light, a stake of hawthorn, a furrow.
 `kept` · *zadržani* · Nav, rank VI · caster · water · 3,000
 - **Post.** One behind each great wrong of the land. Sadron, who gave the Seal his face, sits under the Black Mill's stones; Keltuzar teaches at the School; Galdot talks. Fights in BOSSES.md.
 - **Line.** "The pupil the Black School kept as its fee. He has no shadow."
-- **Tip.** "He stands again while his name is in the School's book. Find the page."
+- **Tip.** "He stands again until his own name is read aloud to him. Find the page."
 - **Lore.** Twelve go into the School and eleven come out. The twelfth is kept. He does not die, he does not leave, and he takes a school-name that belongs to no tongue.
 - **Look.** A dried scholar, ink to the elbows, a wheel-bound book; lamplight goes through him and throws nothing.
 - **New.** Re-dress; a body with no shadow.
@@ -593,7 +599,7 @@ ground, a light, a stake of hawthorn, a furrow.
 `bone_dragon` · *koštani zmaj* · Nav, rank VII · colossus · ground, water · three bodies of 6,000
 - **Post.** Over the Five Churches by night, once all five doors are open. Fight in BOSSES.md.
 - **Line.** "A dragon's skull, flying on wings built from a Giant's hand."
-- **Tip.** "The wings are the hand. Break the fingers and the skull comes down."
+- **Tip.** "The great crossbows bring it down. Break the joints of both wings together."
 - **Lore.** The five mounds under the five churches are knuckles. The Thirteenth dug the hand out and hung a dragon's skull on it, a trophy from the fifth church. It is the one apex of the book that turns on a Giant.
 - **Look.** Finger bones as long as masts, webbed with fog; a horned skull between them.
 - **New.** Wings; several bodies; a fight in the air over marked ground.
@@ -645,13 +651,13 @@ cellar a bargain was struck in. Their lord is the Lame One.
 - **New.** Four legs.
 
 ### Orko
-`orko` · *orko* · the Pit, rank II · four legs · air · no fight
+`orko` · *orko* · the Pit, rank II · infiltrator · air · no fight
 - **Post.** The night road: between Mlini and the monastery, under Vala's cliff, by the Arena Gate. It was not there a moment ago.
 - **Fights.** It does not. Struck, it drops its rider from a height.
 - **Answer.** Mount it and it grows, and carries you somewhere you did not ask. Each one goes to one place. Learn which.
 - **Line.** "A small donkey on the night road. It was not there a moment ago."
 - **Tip.** "It drops whoever strikes it. Get off when it stops, not before."
-- **Lore.** The coast's own trickster. It has left people on the Bell Tower's roof and on the Stack. Nobody has been hurt who sat still.
+- **Lore.** The coast's own trickster. It has left people on the Bell Tower's roof, on the Stack and in the middle of the Hanging Bridge. Nobody has been hurt who sat still.
 - **Look.** A donkey no higher than a dog that stands between your knees and rises.
 - **New.** Four legs; a ride between two fixed places.
 
@@ -679,7 +685,7 @@ cellar a bargain was struck in. Their lord is the Lame One.
 
 ### Three-headed Hound
 `three_heads` · *troglavi pas* · the Pit, rank V · colossus · fire · three heads of 600
-- **Post.** The stair of the Pit's Mouth. One head always watches.
+- **Post.** The stair of the Pit's Mouth. One head always watches. Fight in BOSSES.md.
 - **Fights.** One head has `bite`, one `flame_burst`, one `howl`, which brings imps.
 - **Answer.** It need not die. Stagger all three heads within one breath of each other and it sleeps, and the stair is open until it wakes.
 - **Line.** "Three heads on the stair down. One of them is always awake."
@@ -888,7 +894,7 @@ by leaving, by paying or by keeping a promise. The men and women they have taugh
 `shepherds_wolf` · *vuk* · the Green Court, rank I · striker · grass · 60
 - **Post.** In packs of three to five on the Brow. Each hunts what the Wolf Shepherd gave it at his feast, and nothing else.
 - **Fights.** `bite`, `leap`, `howl`.
-- **Answer.** One of the pack howls for the rest: take that one first. A character with the Shepherd's leave is not hunted at all.
+- **Answer.** One of the pack howls for the rest: take that one first. A character with the Shepherd's leave, or the Court's, is not hunted at all.
 - **Line.** "A wolf of the Shepherd's count. It hunts what it was given, and no more."
 - **Tip.** "One of them howls for the rest. Take that one first."
 - **Lore.** Once a year the Wolf Shepherd calls every wolf and tells it what it may kill in the year to come. Somebody has been cutting oaks. The woodcutters' oxen are on this year's list.
@@ -1166,7 +1172,7 @@ people, met to talk to. What is fought is what they made or bound.
 
 ### Ifrit
 `ifrit` · *ifrit* · the East, rank V · colossus · fire · 1,800, might 2.0
-- **Post.** The inner halls of the Brass Caves. They serve Rangaros, who holds their deeds (BOSSES.md).
+- **Post.** The inner halls of the Brass Caves. They serve Rangaros, who holds their deeds. He is their lord, of rank VI, and has a hearing or a fight of his own in the counting hall (BOSSES.md).
 - **Fights.** `fire_blow`, `flame_burst`, `fireball`, `charge`.
 - **Answer.** It wears its flame like a coat, and the coat is what burns you. Water or frost puts it out for a while.
 - **Line.** "A spirit of smokeless fire. It keeps the letter of every bargain."
@@ -1201,12 +1207,12 @@ the snake-haired women, the bull-heads of the Maze, and a court of the vilas tha
 
 ### Cave-folk
 `cave_folk` · *špiljar* · the Deep, rank I · striker · ground · 55
-- **Post.** In fives in the lower galleries of the Old Lead Mine and the Under-Quarry, and all through the approach to the Maze.
+- **Post.** In fives in the lower galleries of the Old Lead Mine and the Under-Quarry, on the ledges of the Mouth, and all through the approach to the Maze.
 - **Fights.** `thrust`, `brace`.
 - **Answer.** They hunt by sound. A thunder weapon brings the next pack. A thunderclap or a roar staggers every one that hears it.
 - **Line.** "Eyeless and pale. It hears your heart from across the cave."
 - **Tip.** "They hunt by sound. A thunderclap staggers every one that hears it."
-- **Lore.** They trade with nobody and fear the dwarves' pipes above all things. Their priests carry the only eye the tribe has.
+- **Lore.** They trade with nobody who shouts, and fear the dwarves' pipes above all things. Salt left quietly at a fork is paid for with a line of white stones along the safe ledge. Their priests carry the only eye the tribe has.
 - **Look.** Hunched, white, smooth where the eyes should be, ears like a bat's.
 - **New.** Re-dress with a new head; creatures that sense sound.
 
@@ -1407,7 +1413,7 @@ the lizard-folk hold the reed channels and held them before there were salt pans
 
 ### Marsh Wyvern
 `marsh_wyvern` · *blatni šarkanj* · the Marsh-kin, rank V · infiltrator · water, grass · 1,400
-- **Post.** The Ship Graves. It nests in the ribs of the largest hull.
+- **Post.** The Ship Graves. It nests in the ribs of a broken hull beside the captain's, and hunts the mud between the wrecks.
 - **Fights.** `swoop`, `burrow` (through mud), `poison_cloud`, `bite`.
 - **Answer.** It dives into the mud and comes up under you. It cannot come up through timber: stand on the wreck.
 - **Line.** "A mud-coloured wyvern that nests in a wreck. It comes up from under you."
@@ -1464,7 +1470,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 
 ### Rime
 `rime_elemental` · *inje* · the Elements, rank II · caster · water · 130
-- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow.
+- **Post.** The spray of the Mouth in winter; frozen mill-races in the Twelve Days; the north side of the Brow. On the day the White Lady is drowned they walk beside the straw woman to the river (QUESTS.md, YR-2).
 - **Fights.** `water_blow`, `ice_shard`, `chill_wave`.
 - **Answer.** Count its breaths: the third freezes you. Step out before it, and bring fire.
 - **Line.** "Frost in the shape of something walking. Three of its breaths and you are ice."
@@ -1475,7 +1481,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 
 ### Thorn
 `thorn_elemental` · *trnjak* · the Elements, rank III · colossus · grass · 180
-- **Post.** The vineyard round Buga's stone, gone wild since the family that pruned it died. The edge of the Grove.
+- **Post.** The Lasnicici's vineyard beside Buga's stone, gone wild since the family that pruned it died. The edge of the Grove.
 - **Fights.** `grass_blow`, `briar_burst`, `entangle`.
 - **Answer.** It roots whoever comes near. Stay out of its ring; a blade cuts a rooted friend free.
 - **Line.** "A hedge that has pulled itself up and walks. It roots whoever comes near."
@@ -1569,7 +1575,7 @@ own tongue who took neither oath nor baptism: some are enemies, and many are not
 - **Answer.** He kicks sand, then stabs: guard after the kick. With his captain down he yields, and sparing him is remembered in Vala.
 - **Line.** "A sea-robber of your own tongue who swore to nobody."
 - **Tip.** "He kicks sand, then stabs. Guard after the kick."
-- **Lore.** The dukes' fleet was manned by their grandfathers. They say the kingdom left them, not the other way about, and their prince sails under an old duke's name.
+- **Lore.** The dukes' fleet was manned by their grandfathers. They say the kingdom left them, not the other way about, and three of their ships still sail under an old duke's name.
 - **Look.** A red cap, a short sword, bare feet, a tattooed cross or none.
 - **New.** Re-dress; enemies that yield.
 
@@ -1669,8 +1675,8 @@ to know which. It is winter: the snakes are awake only where the ground is warm.
 - **Answer.** They circle, and one comes from behind. Keep a fire or a wall at your back.
 - **Line.** "A hungry wolf in a hard winter. It is not alone."
 - **Tip.** "They circle and one comes from behind. Keep a fire or a wall at your back."
-- **Lore.** Not the Shepherd's wolves: these crossed the river on the ice and are in nobody's count.
-- **Look.** Thin, grey, ribs showing.
+- **Lore.** Not in the Shepherd's count: these crossed the river on the ice from the pens of the Ridge Camp. They were his once, taken as cubs. He wants them home, not dead.
+- **Look.** Thin, grey, ribs showing, both ears cropped short.
 - **New.** Four legs.
 
 ### Boar
@@ -1763,7 +1769,7 @@ to know which. It is winter: the snakes are awake only where the ground is warm.
 
 ### Shark
 `shark` · *morski pas* · beast, rank III · striker · water · 200
-- **Post.** The channel at the Siren Rocks; the mouth of the lagoon.
+- **Post.** The channel at the Siren Rocks; the mouth of the lagoon; the low gaps of the Giant's Causeway when a wave washes over.
 - **Fights.** `bite`, in a straight rush through the water.
 - **Answer.** It comes to blood in the water. Get out; if you cannot, do not bleed.
 - **Line.** "A grey fin in the channel. It comes to blood in the water."
@@ -1843,7 +1849,7 @@ and nothing in these places says it either.
 
 ### Bone Louse
 `bone_louse` · *koštana uš* · the Buried, rank I · infiltrator · ground · 45
-- **Post.** In fives in every gallery of Giant bone: the rib in the Quarry Hills, the hollow stones of the Causeway, the Jaw.
+- **Post.** In fives in every gallery of Giant bone: the rib in the Quarry Hills, the hollow stones of the Causeway, the Jaw, any hole dug in the Sleeper.
 - **Fights.** `bite`, and it holds on: each one holding leaves you Slowed.
 - **Answer.** Knock them off each other. Fire makes them let go.
 - **Line.** "A louse the size of a dog. It lived on a Giant and has not noticed the change."
@@ -1876,7 +1882,7 @@ and nothing in these places says it either.
 
 ### Clay Watchman
 `clay_watchman` · *glinenjak* · the Buried, rank III · colossus · ground · 210
-- **Post.** A niche beside one door of a buried house: the Sunken Court, the Footing under Pomer, the outer Maze.
+- **Post.** A niche beside one door of a buried house: the Sunken Court and the buried roof under the Dog-king's Mound, the Footing under Pomer, the outer Maze.
 - **Fights.** `slam`, `stomp`, `fortify`.
 - **Answer.** Blades skid off fired clay; a hammer cracks it. It guards one door and does not follow past it.
 - **Line.** "A figure of fired clay from a buried house. It guards one door."
@@ -1898,7 +1904,7 @@ and nothing in these places says it either.
 
 ### Marrow Worm
 `marrow_worm` · *moždinski crv* · the Buried, rank IV · colossus · water, ground · 500, might 1.4
-- **Post.** The marrow gallery of the great thigh-bone under the Quarry Hills, which is the diggers' deepest dig.
+- **Post.** The marrow gallery: the hollow of the great rib under the Quarry Hills, which is the diggers' deepest dig. The diggers work its near end. The worm has the far end, and they reach that only in a season with no tremors (Kamenjar, BOSSES.md).
 - **Fights.** `grasp`, `bite`, `murk`.
 - **Answer.** It is blind and follows warmth. Throw fire where you want it to go, and strike it in the open.
 - **Line.** "A pale worm in the marrow of a Giant's bone. It follows warmth."
@@ -1938,7 +1944,7 @@ and nothing in these places says it either.
 | Dragonkind | dragon_spawn | fire_newt, drake | old_serpent, basilisk | wyvern | hydra | pool_mother | the six great dragons |
 | The Green Court | sprite, shepherds_wolf | satyr | elf | centaur | unicorn, winged_horse, walking_oak | vila | vila_of_brow, old_oak |
 | The Stonefolk | kobold | gnome | dwarf_outcast, dwarf_shot | rune_cutter | gargoyle | golem | tvrdan |
-| The Tower and the East | homunculus | apprentice | automaton, walking_statue | wizard, bronze_lion | genie, ifrit | naga | titan |
+| The Tower and the East | homunculus | apprentice | automaton, walking_statue | wizard, bronze_lion | genie, ifrit | naga; Rangaros, lord of the ifrits | titan |
 | The Deep | cave_folk, cave_stalker | harpy | pale_archer, evil_eye | medusa | minotaur | manticore, dark_vila, medusa_queen | lord_of_maze |
 | The Marsh-kin | dragonfly, midge_cloud | psoglav, psoglav_digger | lizard_spear, lizard_skulker | pack_lord | dog_king, marsh_wyvern | marsh_hydra | bukavac |
 | The Elements | wisp | ember, rime | thorn, whirlwind | storm | stone, living_fog | firebird | ala |

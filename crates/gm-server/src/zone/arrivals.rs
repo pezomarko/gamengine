@@ -429,8 +429,7 @@ impl Run {
             self.director.human_left(&mut self.zone, id);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
-                s.send_control(FromZone::Kick(w(W::SaidKickedElsewhereText).into()));
-                s.conn.close(0, b"travelled");
+                s.kick(w(W::SaidKickedElsewhereText), 0);
             }
             self.hub_slots.remove(&id);
             self.hands_seen.remove(&id);

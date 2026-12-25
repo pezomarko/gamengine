@@ -416,7 +416,7 @@ fn where_a_stage_is_is_the_map_s_word() {
     let mut b = Bench::new("elder", 2);
     b.look();
     assert!(b.st.shows("The Gate, in the Dungeon"));
-    assert!(b.st.shows("The way there is 41 m from here."));
+    assert!(b.st.shows("The way there starts 41 m from here."));
     // An altar of this very map is where the Rite is, whatever place the pack names.
     let mut b = Bench::new("elder", 6);
     b.look();
