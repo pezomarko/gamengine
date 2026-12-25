@@ -1,0 +1,43 @@
+# In at the Dungeon's door and out by the stairs inside: `E` each time, and no list between
+# (CLIENT.md 4.7).
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+
+step at the Dungeon's door
+expect #notice.prompt says "Enter the Dungeon"
+pointer 4 4
+wait frames 3
+shot 49-dungeon-door
+
+step through it
+key E
+expect #game.zone says "Dungeon"
+wait screen game
+sleep 2
+
+step back to the stairs
+# (It arrives a few steps in, with its back to them.)
+hold S 1.6
+expect #notice.prompt says "Back to the Town"
+pointer 4 4
+wait frames 3
+shot 49-way-out
+
+step out by them
+key E
+expect #game.zone says "Town"
+wait screen game
+sleep 1
+shot 49-town-again
+quit

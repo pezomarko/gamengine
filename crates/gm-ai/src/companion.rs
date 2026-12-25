@@ -598,6 +598,15 @@ impl Companion {
         self.doing = Doing::Heal(id);
     }
 
+    /// One frame of coming straight back to its commander, whatever it was at.
+    pub fn come_back(&mut self, s: &Senses<'_>, c: &Body) -> Input {
+        if self.order != Order::Follow {
+            self.set_order(Order::Follow, s.pos(), s.tick);
+        }
+        (self.target, self.place, self.doing) = (None, None, Doing::Follow);
+        self.fighter.go(s, c.pos, 40.0).0
+    }
+
     /// One frame.
     pub fn think(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Input {
         self.fighter.courtesy.to = squad.commander.map(|c| c.id);
@@ -800,6 +809,7 @@ impl Companion {
                     &Engage {
                         target: t,
                         tether,
+                        within: &[],
                         flank: self.role != Role::Tank,
                         range,
                         artillery: None,

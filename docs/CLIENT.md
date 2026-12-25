@@ -464,24 +464,29 @@ a click gives the keyboard back to Next). The card: the body's name in the displ
 who it is in plain words (the blurb: sex, age and build, frankly), **what it starts with**
 (its weapon and what its left hand holds, read from `BodyDef::start`, by the table's names
 with the item's own line under each; its body skill), and its suggested element (or that it
-has none to begin with), with the word that it can be changed until the rite. The panel:
+has none to begin with), with what one does for this body (`body.<key>.element`, held to the
+content by a test: who casts, and what). The panel:
 the five attributes by their names with **five pips and a word** each (weak, low, fair,
 good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
 five), what each is for where there is room, what the body is good and weak at
 (`body.<key>.good`, `weak`), the word that the thirty points are placed for it and may be
-moved until the rite, and how it fights best. **No number, no frame, no group, no control
-style on this step.** Under the faces: the body and the name are for good. The button at the
+moved, and how it fights best. **No number, no frame, no group, no control
+style on this step.** Under the faces: the body and the name are for good, and what the Rite
+is that ends the changing of the rest (nothing above it on the step names the Rite: three
+people read "until the Rite" four times before a word said what it was, 2026-12-25). The button at the
 left is **Back** to the characters, or **Log out** for an account that has none.
 
 **2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
 this body". Each card: one sentence (`style.<mode>.line`; under fingers `line_touch` where the style has
-one, because nobody aims a phone with a mouse), four rows of what the hands do,
+one, because nobody aims a phone with a mouse), four rows of what the hands of **this body** do,
 each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
-show by themselves, and nothing here writes a key's name; one cap once a row: four skills
-under a finger are "bar", not "bar" four times), and what this body holds in that
-style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
+show by themselves, and nothing here writes a key's name): how to walk, a dash on Space for
+the body that has one, its own skill by name, the weapon in its hand on First Person's `1` and
+a scope where that has one. Under fingers the rows are sentences and have no caps
+(`ui.create_style.touch_*`: "bar" and "second" are names of nothing a player has seen). And
+what this body holds in that style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
 the body's own weapon is none that shoots, in the inventory beside one that does
 (`stage::Arrival`, the rule of the hub's grant, `gm-hub/src/starter.rs`: a weapon's model
 that a firearm or a shooting blow holds). **On a touch device Classic is first and picked,
@@ -500,7 +505,8 @@ says "Checking...", "Vesna is free." or why not. Under it: **what you begin as**
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
 grant does not give; a test holds it to the table of the hub's own test); the purse stands
-under the skin's coin, not under an item's picture. **Begin** (`create.begin`; also Enter)
+under the skin's coin, not under an item's picture. Under the buttons: that one begins unbound,
+and what that is (the word stands beside the name from the first second in the world). **Begin** (`create.begin`; also Enter)
 is the gold button, and gold says "go": it is off, with why beside it, while there is no
 name, while the name is no name by the rule, while the hub is being asked and when the name
 is taken; it is lit for a name the hub called free, and for one it would not say anything
@@ -578,7 +584,9 @@ The HUD as before, and:
   follows a change of style made while the page is up) on what the hands are on (a
   keyboard, a browser's keyboard where Shift and Ctrl trade places, or fingers once one
   has been seen), grouped Moving, Fighting, Windows, People, each key drawn as a key cap,
-  in two columns where the frame is 620 dots wide (else one); a key that cannot be
+  in two columns where the frame is 620 dots wide (else one); one key is one line, so
+  Space says what it does for this body (`Offers::dash`); under fingers a line is a sentence
+  and has no cap (`ui.fingers`); a key that cannot be
   pressed there is not listed, and `G` is listed for a game master only (and never in a
   browser, which has no such page). The
   window's close button and Escape go back to the menu. (Until 2026-12-23 it was one list
@@ -637,7 +645,8 @@ it says beside it what the point would change, every number as `build.preview` w
 "Suggested" places the thirty as the body suggests (where the character began), "Reset
 points" puts them all back in hand. Six elements (`sheet.element.<name>`: none, one or
 two; a third says "Two elements at most"), with the words of the one pointed at in the box
-under them; three control styles (`sheet.style.<action|rpg|fps>`). Every number is shown
+under them, and of one the build holds what it is on this character's own bar, by the names of
+what is made of it, or that nothing there uses it; three control styles (`sheet.style.<action|rpg|fps>`). Every number is shown
 once and has a tip that says what it means.
 
 **The live build** (`link.rs`, START.md 3.1, MATRIX.md 25). While the character is unbound,
@@ -800,10 +809,18 @@ character since PR 118, and not a setting of the program).
 
 ### 4.7 The ways out: travel, the signpost, the doors
 
-One card on paper (mockup 17) for three ways in: *Travel* in the menu, `E` at a signpost
-(a post the map's `gm_sign` boards hang on, within the stall's reach: the corner says
-"Read the sign") and `E` at a door (a `gm_travel` of the map, within its radius: "Enter
-the Dungeon", "Enter the Arena"). Opening asks the hub two things: the zones
+**A door is a door** (2026-12-25, the director; a player was asked twice at the Dungeon's
+gate, and the barred stairs inside it did not answer at all). `E` at one goes through it
+(`FromClient::Travel` at once, no card), and when the zone lets nobody through it says why
+in a toast ("The Arena opens after the Warden or the Rite."). A door is a `gm_travel` of the
+map, within its radius ("Enter the Dungeon", "Enter the Arena"), and a way out that is only
+marked, a `gm_goal` `to:<zone>`, where the map has no `gm_travel` to that zone: the stairs
+the Dungeon is entered by, "Back to the Town", from the mark at their foot up to the bars
+(`Bsp::door_at`: within 3 m of the mark, or within 10 m and in none of the map's places).
+
+**The list of places** is one card on paper (mockup 17) for two ways in: *Travel* in the
+menu, and `E` at a signpost (a post the map's `gm_sign` boards hang on, within the stall's
+reach: the corner says "Read the sign"). Opening asks the hub two things: the zones
 (`ListZones`) and the account's characters (`Characters`), whose journey says what this
 one has passed.
 
@@ -821,7 +838,8 @@ one has passed.
   "Locked" and never shown as its key. Until the hub has said what the character passed,
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
-  here; else the zone the door leads to; else the first place one can go to. Never a row
+  here; else the zone it was opened for (the journey's card names one); else the first
+  place one can go to. Never a row
   that is shut (here, locked, full, not from a browser); none at all when every row is.
 - **Beside the list**: the picked place's name and line, why it is shut if it is, and two
   buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
@@ -913,7 +931,9 @@ own lines in the chat, something bought, forged or worn whose window is no longe
 a fight gave (`loot.*`), what is in the hands after a change of gear, an invitation to a
 party and a request to trade (`said.party_invited`, `said.trade_asks`: chat lines with a
 literal `P` until now), the game master's grant, a stage passed again, a role's trial. A
-banner: the name of a zone newly come to, the first blow, a skill unlocked. A card: a
+banner: the name of where one newly comes to (the place of the journey one stands at, by the
+map's `gm_area`: a new character reads "The Yard"; else the zone's), the first blow, a skill
+unlocked. A card: a
 stage's result, the own death, the rite (4.8). The prompt: the shrine,
 the forge, the smith, a signpost or a door (4.6), a stall (`use.*`, `person.*`), a
 campfire with the key that sits. **An encounter's state is not said at all** (`yard:
@@ -1048,13 +1068,13 @@ table.
 | Lesson | Due | Ends | Says (Action, a keyboard) |
 |---|---|---|---|
 | `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again.) |
-| `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `LMB` (left mouse button) to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `LMB` again.) |
+| `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body skill. Use it up close. |
 | `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
-| `guard` (urgent) | one that fights would see the body two metres nearer | a blow blocked, or the guard held 2 s; a parry, where the guard is one; read, with no guard | Hold `X` to block, or step out of the red shape before the blow lands. / Tap `X` just before the blow lands to parry ... |
+| `guard` (urgent) | one that fights would see the body two metres nearer | a blow blocked, or the guard held 2 s; a parry, where the guard is one; read, with no guard | Hold `X` to guard, or step out of the red shape before the blow lands. / Tap `X` to guard just before the blow lands ... |
 | `kit` (urgent) | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
-| `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `Right click` to try Shield Bash, your second move. Use it up close. |
+| `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `RMB` to try Shield Bash, your second move. Use it up close. |
 | `build` | a stage that opened something was passed, unbound, calm | my character's window was opened | You are unbound: until the Rite, `C` changes your points and elements. |
 | `rest` | calm, health under 75% or mana under 40% | sat down | `Z` to sit down. Stay seated, and health and mana come back. |
 | `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
@@ -1084,7 +1104,8 @@ table.
   journey says no blow was ever landed, the marks say otherwise) and the marks of that name
   are dropped. A client that plays by itself (a script without the hub, `--autopilot`) has
   no lessons.
-- A sentence says "Left click" where the bar has room for `LMB` (`words::cap`).
+- A sentence draws a key as the bar does, `LMB` (`words::cap`; WORDS.md 2.14). It said "Left
+  click" until 2026-12-25: one key, two names.
 
 Rejected: the guard's lesson in one sentence for all ("Hold X to guard" is true of a shield
 and a focus alone: every other weapon a body begins with parries, a tap of 150 ms); a lesson

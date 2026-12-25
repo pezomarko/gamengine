@@ -308,12 +308,27 @@ fn rite_facts(
     };
     let around = rite::Around {
         pack,
+        rate: crate::describe::RATE,
         name: "Vesna",
         portrait: None,
         in_hand: "Wand".to_string(),
         key: Some(keys::Action::Skill(3)),
     };
     rite::Facts::of(&card, &around, |key| Some(format!("ability/{key}")))
+}
+
+/// The rite's page ties the words round the Essence together and says what the signature
+/// costs, the wait read from the content (PLAY-B, B-34, B-36).
+#[test]
+fn the_rite_says_what_the_signature_is_and_when_it_is_back() {
+    let pack = pack();
+    let facts = rite_facts(&pack, "sorceress", &["staff"], None, false);
+    let form = facts.forms.first().expect("a staff wakes one");
+    let def = pack.abilities.iter().find(|a| a.key == "seal_of_silence");
+    let back = crate::describe::cooldown(def.unwrap(), crate::describe::RATE).unwrap();
+    assert!(form.line.starts_with("Your signature. "), "{}", form.line);
+    let wait = format!("Ready again after {back}, hit or miss.");
+    assert!(form.line.ends_with(&wait), "{}", form.line);
 }
 
 #[test]
@@ -1125,6 +1140,22 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         Platform::Native,
     );
     assert!(own[0].starts_with("Your Purify"), "{own:?}");
+}
+
+/// Who falls in the Dungeon with nothing before him but the rite is told of the altar in the
+/// Town (B-29): nobody else is, and not where he is already.
+#[test]
+fn a_winner_who_falls_is_told_of_the_towns_altar() {
+    let pack = pack();
+    let mut passed: Vec<String> = pack.stages.iter().map(|s| s.trial.clone()).collect();
+    assert_eq!(passed.pop().as_deref(), Some(gm_net::control::RITE));
+    assert!(death::at_the_rite(&pack, "dungeon", &passed));
+    assert!(!death::at_the_rite(&pack, "town", &passed));
+    let warden = passed.pop();
+    assert!(!death::at_the_rite(&pack, "dungeon", &passed));
+    passed.extend(warden);
+    passed.push(gm_net::control::RITE.into());
+    assert!(!death::at_the_rite(&pack, "dungeon", &passed));
 }
 
 /// Getting up is the zone's timer: the button is off until one stands and says when; the

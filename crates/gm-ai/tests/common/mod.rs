@@ -3,7 +3,11 @@
 //! director. No network, no clock: five minutes of fighting take a fraction of a second.
 #![allow(dead_code)]
 
+pub mod rooms;
+
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use glam::Vec3;
@@ -169,6 +173,43 @@ pub fn starter(pack: &ContentPack, key: &str, passed: &[String]) -> (Build, Worn
     (build, worn)
 }
 
+/// The journey's rooms on the map called `map`, as the zone tells the director of them; none
+/// for a map that is not built.
+pub fn rooms_of(map: &str, pack: &ContentPack) -> Vec<gm_bsp::Room> {
+    static OF: Mutex<BTreeMap<String, Vec<gm_bsp::Room>>> = Mutex::new(BTreeMap::new());
+    let mut of = OF.lock().unwrap();
+    let rooms = of.entry(map.to_string()).or_insert_with(|| {
+        let bsp = gm_bsp::Bsp::load(&Path::new(MAPS).join(format!("{map}.bsp")));
+        bsp.map_or_else(|_| Vec::new(), |bsp| bsp.rooms(pack, map))
+    });
+    rooms.clone()
+}
+
+/// The director told of a map's rooms.
+pub fn set_rooms(director: &mut Director, zone: &mut Zone, rooms: &[gm_bsp::Room]) {
+    let of_it = rooms.iter().map(|r| gm_ai::Room {
+        encounter: r.encounter.clone(),
+        boxes: r.boxes.clone(),
+    });
+    director.set_rooms(zone, of_it.collect());
+}
+
+/// What the order says of a human that has passed `passed`, told to the director as the
+/// zone tells it (gm-server `keep_order`).
+pub fn set_order(
+    director: &mut Director,
+    zone: &mut Zone,
+    rooms: &[gm_bsp::Room],
+    human: EntityId,
+    passed: &[String],
+) {
+    let pack = zone.content.clone();
+    let shut = gm_bsp::shut_rooms(rooms, &pack, passed, false);
+    let shut = shut.iter().fold(0, |bits, (room, _)| bits | 1 << room);
+    let needs = gm_bsp::rooms::needed_room(rooms, &pack, passed);
+    director.set_order(zone, human, shut, needs.map_or(0, |room| 1 << room));
+}
+
 /// The commander is a body the harness drives with the raider brain: it walks to each
 /// encounter, takes the stance when a creature is in sight, orders the squad onto it and
 /// keeps out of its sight.
@@ -236,11 +277,19 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
         director.hold_ms = (gap, sustain);
     }
+    let rooms = rooms_of(setup.map, &pack);
+    set_rooms(&mut director, &mut zone, &rooms);
     // (A new character's journey is known to the zone; a preset has none, unless both of
     // two people are to be new to the dungeon.)
     let both_new = setup.ally.is_some_and(|a| a.new);
     if worn.is_some() || both_new {
         director.set_passed(commander, &passed);
+    }
+    // And with it the order. Not of two people: one who has missed a room goes back for it, which
+    // is a mind of the bots' (gm-bot `raid.rs`) and not of this harness.
+    let ordered = worn.is_some() && !both_new;
+    if ordered {
+        set_order(&mut director, &mut zone, &rooms, commander, &passed);
     }
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
@@ -553,6 +602,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         }
         if now_passed {
             director.set_passed(commander, &passed);
+            if ordered {
+                set_order(&mut director, &mut zone, &rooms, commander, &passed);
+            }
             if both_new {
                 director.set_passed(leaders[1].0, &also_passed);
             }
