@@ -877,7 +877,6 @@ fn ra3_what_a_frame_pays_with_sixteen_casting() {
 /// `when - last < HURT_GAP_SECS`, repeated here) it was heard on some ticks and not on
 /// others. A row without a set is heard by this rule too (the sword's `hit`).
 #[test]
-#[ignore = "RA3 S4: until its cure"]
 fn ra3_k7_a_hit_three_tenths_of_a_second_on_is_never_heard_at_20_hz() {
     let rate = TickRate::TOWN;
     let pack = test_content::pack(rate);
@@ -911,8 +910,12 @@ fn ra3_k7_a_hit_three_tenths_of_a_second_on_is_never_heard_at_20_hz() {
         // (Heard when not under the gap: the two are finite, so `>=` says it.)
         before += (second - first >= 0.3_f32) as u32;
     }
+    // (Cured: SOUND.md 3's "no oftener than every 0.3 s" hears a hit exactly 0.3 s on, on
+    // every tick: the base heard it on some by the rounding of singles, the doubles of a
+    // single's twentieth on none. The architect's "heard as before": heard.)
+    println!("a second hit 6 ticks on, at 20 Hz: heard on {before} of {ticks} before, {now} now");
     assert_eq!(
-        now, before,
+        now, ticks,
         "of {ticks} ticks at 20 Hz, a second hit 6 ticks (0.3 s) after the first was heard on \
          {before} before this branch and is heard on {now} now"
     );

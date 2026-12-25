@@ -357,7 +357,7 @@ number they show (`Scene::struck`):
 
 | The zone's word | Cue |
 |---|---|
-| a blow took health from a body whose health the wire carries (the own party, creatures, the target), not its death blow (that is the `death`), no oftener than every **0.3 s** a body by the words' stamps (a bleed is told four times a second) | the striker's ability's `hit` (`hit`, varied as 3.1), where it landed |
+| a blow took health from a body whose health the wire carries (the own party, creatures, the target), not its death blow (that is the `death`), no oftener than every **0.3 s** a body by the words' stamps (a bleed is told four times a second; a hit exactly 0.3 s on is heard, and a step exactly 150 ms on: the zone's clock in doubles of its rate, since 2026-12-25, review RA3's S4) | the striker's ability's `hit` (`hit`, varied as 3.1), where it landed |
 | a blow took health from the own body, not its death blow, as often | `hurt` |
 | the own parry turned a blow | its `parried` (`parry`) |
 

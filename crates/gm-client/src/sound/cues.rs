@@ -332,7 +332,7 @@ impl Seen {
             pos: s.pos,
             prev_pos: None,
             travel: 0.0,
-            last_step: at - STEP_GAP_SECS as f64,
+            last_step: at - secs(STEP_GAP_SECS),
             steps: 0,
             air_since: (!s.on_ground).then_some(at),
             peak_z: s.pos.z,
@@ -377,6 +377,10 @@ struct OwnSeen {
 /// What the scene remembers between frames.
 pub struct Scene {
     dt: f32,
+    /// A tick's seconds as a double, from the zone's rate (a sixty-fourth, a twentieth): the
+    /// zone's clock in seconds (review RA3, S4: a single's twentieth made six ticks less than
+    /// the 0.3 s of a body's hits, and a hit exactly 0.3 s on was never heard at 20 Hz).
+    dt64: f64,
     seen: HashMap<u32, Seen>,
     own: Option<OwnSeen>,
     /// When each body's hit was last heard, the own body's under its id, by the zone's
@@ -471,6 +475,7 @@ impl Scene {
     pub fn new(dt: f32) -> Scene {
         Scene {
             dt: dt.max(1e-3),
+            dt64: 1.0 / (1.0 / dt.max(1e-3) as f64).round().max(1.0),
             seen: HashMap::new(),
             own: None,
             hit_at: HashMap::new(),
@@ -657,7 +662,7 @@ impl Scene {
     /// sample of an entity reads no transition: nothing is inferred about what was not
     /// seen. Whether this was the first.
     pub fn sample(&mut self, s: Sample) -> bool {
-        let at = s.tick as f64 * self.dt as f64;
+        let at = s.tick as f64 * self.dt64;
         self.newest = self.newest.max(s.tick);
         let Some(mut seen) = self.seen.get(&s.id).copied() else {
             let predicted = s.kind == Kind::Projectile
@@ -882,7 +887,7 @@ impl Scene {
             && !seen.whiffed
             && seen
                 .parry_since
-                .is_some_and(|since| at - since >= PARRY_LANDED_SECS as f64)
+                .is_some_and(|since| at - since >= secs(PARRY_LANDED_SECS))
         {
             seen.whiffed = true;
             let maker = Maker::Verb(GUARD);
@@ -923,7 +928,7 @@ impl Scene {
             // wire: the guard's set.)
             if seen.anim == anim::PARRY
                 && let Some(since) = seen.parry_since.take()
-                && at - since < PARRY_LANDED_SECS as f64
+                && at - since < secs(PARRY_LANDED_SECS)
             {
                 let maker = Maker::Verb(GUARD);
                 self.beat(
@@ -950,7 +955,7 @@ impl Scene {
             seen.peak_z = seen.peak_z.max(s.pos.z);
         } else if let Some(since) = seen.air_since.take()
             && s.anim != anim::DEAD
-            && (seen.peak_z - s.pos.z >= FALL_UNITS || at - since >= AIR_SECS as f64)
+            && (seen.peak_z - s.pos.z >= FALL_UNITS || at - since >= secs(AIR_SECS))
         {
             self.cue(Rule::Landing, Cue::Land, here, s.id);
         }
@@ -961,7 +966,7 @@ impl Scene {
             seen.travel = 0.0;
         } else if walks {
             seen.travel += moved;
-            if seen.travel >= STRIDE && at - seen.last_step >= STEP_GAP_SECS as f64 {
+            if seen.travel >= STRIDE && at - seen.last_step >= secs(STEP_GAP_SECS) {
                 seen.travel -= STRIDE;
                 seen.last_step = at;
                 seen.steps += 1;
@@ -1315,11 +1320,11 @@ impl Scene {
                 return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own, own);
             }
         };
-        let when = tick as f64 * self.dt as f64;
+        let when = tick as f64 * self.dt64;
         if self
             .hit_at
             .get(&key)
-            .is_some_and(|&last| when - last < HURT_GAP_SECS as f64)
+            .is_some_and(|&last| when - last < secs(HURT_GAP_SECS))
         {
             return;
         }
@@ -1363,7 +1368,7 @@ impl Scene {
             .line(of, beat, Maker::First(MELEE), self.dt)
             .is_some()
         {
-            self.hit_at.insert(key, tick as f64 * self.dt as f64);
+            self.hit_at.insert(key, tick as f64 * self.dt64);
         }
     }
 
@@ -1532,6 +1537,14 @@ impl Scene {
         }
         taken
     }
+}
+
+/// A gap written in seconds as the decimal it is (`0.15`, not the single nearest it), less a
+/// nanosecond, against the zone's clock in doubles: a step 150 ms on and a hit 0.3 s on are
+/// heard whatever the last bit of two ticks' times (review RA3, S4); no time apart of two
+/// ticks at 64 Hz or 20 Hz lies within that nanosecond of a gap.
+fn secs(gap: f32) -> f64 {
+    (gap as f64 * 1e6).round() / 1e6 - 1e-9
 }
 
 /// A pitch of its own for a cue: within ±`vary` of 1, from whose it is and how many so far
