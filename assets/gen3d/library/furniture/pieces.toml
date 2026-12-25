@@ -122,11 +122,13 @@ grade = "holds"
 key = "bed_simple"
 height = 0.80
 motif = "a simple wooden bed: a thick frame with solid head and foot boards, a straw mattress, a green blanket and a white pillow."
+grade = "holds"
 
 [[piece]]
 key = "bed_fine"
 of = "bed_simple"
 change = "of dark polished wood with golden knobs, a deep red blanket with golden edges, two white pillows"
+grade = "holds"
 
 [[piece]]
 key = "desk_scribe"

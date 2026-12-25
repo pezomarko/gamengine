@@ -121,6 +121,7 @@ grade = "holds"
 key = "market_stand"
 height = 2.0
 motif = "a small market stand: a closed wooden counter with crates of red apples and green cabbages, a thick green and white striped cloth roof on four thick posts."
+grade = "holds"
 
 [[piece]]
 key = "bridge_wood"

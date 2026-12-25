@@ -120,11 +120,14 @@ grade = "holds"
 key = "basket_lidded"
 height = 0.50
 motif = "a tall round lidded wicker basket like a big jar: golden brown woven willow in broad bands, a domed lid with a knob, a leather strap round it."
+grade = "holds"
+note = "reads as a small keg"
 
 [[piece]]
 key = "basket_mushroom"
 height = 0.35
 motif = "a shallow wicker basket heaped with big forest mushrooms with brown and red caps and thick white stems, a few green leaves under them."
+grade = "holds"
 
 [[piece]]
 key = "basket_fruit"

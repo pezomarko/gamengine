@@ -111,6 +111,7 @@ grade = "holds"
 key = "ring_sapphire"
 of = "ring_ruby"
 change = "the ring silver, the gem deep blue"
+grade = "holds"
 
 [[piece]]
 key = "amulet"
@@ -124,6 +125,7 @@ note = "the loop of its chain is filled in"
 key = "chalice"
 height = 0.26
 motif = "a holy golden chalice with two handles, blue enamel bands and white pearls."
+grade = "holds"
 
 [[piece]]
 key = "skull"

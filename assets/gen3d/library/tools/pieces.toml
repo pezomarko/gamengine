@@ -135,6 +135,7 @@ note = "the gold has run over its glass"
 key = "compass"
 height = 0.12
 motif = "an open round brass compass with a cream dial, a red and blue needle and its lid standing open."
+grade = "holds"
 
 [[piece]]
 key = "spyglass"

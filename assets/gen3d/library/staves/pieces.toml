@@ -137,7 +137,7 @@ shaft = 0
 pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
-motif = "a fairy's wand: a thick white stick with a pink ribbon, a big chunky golden five-pointed star at the tip."
+motif = "a fairy's wand, short and very stout: a white stick as thick as a rolling pin, a big thick golden star as its head, a pink ribbon tied under the star."
 
 [[piece]]
 key = "wand_nature"

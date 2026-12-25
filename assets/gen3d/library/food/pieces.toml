@@ -120,6 +120,7 @@ grade = "holds"
 key = "cabbage"
 height = 0.22
 motif = "one big round green cabbage with thick curled outer leaves."
+grade = "holds"
 
 [[piece]]
 key = "carrots"

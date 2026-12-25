@@ -119,11 +119,13 @@ note = "a square box with a cross, not a coffin"
 key = "rune_stone"
 height = 1.7
 motif = "a tall rough standing stone with a rounded top and three big glowing light blue runes carved down its face, moss and grass at its foot."
+grade = "holds"
 
 [[piece]]
 key = "rune_stone_red"
 of = "rune_stone"
 change = "the stone nearly black, the runes glowing deep red, no moss"
+grade = "holds"
 
 [[piece]]
 key = "totem_wood"

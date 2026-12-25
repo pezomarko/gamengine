@@ -119,6 +119,7 @@ grade = "holds"
 key = "mushroom_blue"
 height = 0.80
 motif = "a group of tall glowing light blue mushrooms with round caps and thick pale stems of different heights on a mossy stone."
+grade = "holds"
 
 [[piece]]
 key = "mushroom_giant"
