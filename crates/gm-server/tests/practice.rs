@@ -1246,7 +1246,8 @@ async fn a_practising_body_passes_no_trial() {
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
     assert!(town.yard_pays() > 0);
     assert_eq!(hana.coin().await, town.purse());
-    assert_eq!(hand.kit().locked, 0, "practising still");
+    // (Whether she practises still is his doing: he comes to her, and a blow of his may put her
+    // over the ground's edge. `the_first_blow_counts_while_practising` holds that rule.)
 
     // For real: the practice over, the master up from his knee (five seconds), the same bow,
     // from the same place (the lesson led her down the lane, where a dummy stands between).
