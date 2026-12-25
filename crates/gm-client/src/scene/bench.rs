@@ -29,9 +29,11 @@ pub struct Ask {
     pub key: String,
     /// The rows, as `gm-tools scene-pack` wrote them.
     pub pack: PathBuf,
-    /// The anchor: `X,Y,Z,YAW` (a place on the floor and its front), `altar` (the map's
-    /// first altar: its stone, fronting where one stands at it), `area:KEY[:YAW]` (the
-    /// middle of a room of the map). Without it: the altar for a row about a post.
+    /// The anchor: `fixture:KEY` (a `gm_fixture` of the map: its place, its front, its
+    /// scale and the set of marks it names), `altar` (the map's first altar: its stone,
+    /// fronting where one stands at it), `area:KEY[:YAW]` (the middle of a room of the
+    /// map), `X,Y,Z,YAW` (a place on the floor and its front). Without it: the altar for
+    /// a row about a post.
     pub at: Option<String>,
     /// The players in the cast, and the companions of each.
     pub cast: u32,
@@ -152,13 +154,19 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
         return Err(format!("--scene {}: the pack has {}", ask.key, keys.join(", ")).into());
     };
     let row = &rows[index];
-    let frame = anchor(set.bsp, row, ask.at.as_deref())?;
-    let (members, moved) = cast_of(set.bsp, row, &frame, ask);
+    let (frame, named) = anchor(set.bsp, row, ask.at.as_deref())?;
+    // The set of marks: the one asked for, else the one the anchor's entity names.
+    let marks = if ask.set.is_empty() {
+        named
+    } else {
+        ask.set.clone()
+    };
+    let (members, moved) = cast_of(set.bsp, row, &frame, (ask, &marks));
     let staged = members.iter().filter(|m| m.staged).count();
     let start = Start {
         id: 1,
         row: index as u16,
-        set: row.set(&ask.set).0,
+        set: row.set(&marks).0,
         frame,
         cast: members.iter().map(|m| m.seat).collect(),
         words: ask.words.clone(),
@@ -455,13 +463,18 @@ fn free_near(world: &dyn CollisionWorld, at: Vec3, taken: &[Vec3]) -> Option<(Ve
 
 /// The cast as the zone would seat it, and how many were moved off their marks: so many
 /// players, each with so many companions, by `gm_core::scene::seating`.
-fn cast_of(bsp: &Bsp, row: &SceneDef, frame: &Frame, ask: &Ask) -> (Vec<Member>, usize) {
+fn cast_of(
+    bsp: &Bsp,
+    row: &SceneDef,
+    frame: &Frame,
+    (ask, marks): (&Ask, &str),
+) -> (Vec<Member>, usize) {
     let players = ask.cast.clamp(1, gm_core::scene::MAX_PLAYERS as u32);
     let squads = ask.squads.min(gm_core::scene::SQUAD as u32);
     let ids: Vec<(u32, Vec<u32>)> = (0..players)
         .map(|p| (1 + p, (0..squads).map(|k| 100 + p * 10 + k).collect()))
         .collect();
-    let (_, set) = row.set(&ask.set);
+    let (_, set) = row.set(marks);
     let mut members: Vec<Member> = Vec::new();
     let mut taken: Vec<Vec3> = Vec::new();
     let mut moved = 0;
@@ -512,12 +525,41 @@ fn cast_of(bsp: &Bsp, row: &SceneDef, frame: &Frame, ask: &Ask) -> (Vec<Member>,
     (members, moved)
 }
 
-/// The anchor's frame, from what `--scene-at` says.
-fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<Frame, Error> {
+/// The anchor's frame, and the set of marks its entity names, from what `--scene-at` says.
+fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<(Frame, String), Error> {
     let post = row.about == gm_core::scene::About::Post;
     let floor = |p: Vec3| on_floor(bsp, p).map_or(p, |o| o + Vec3::Z * Hull::Player.mins().z);
+    let plain = |frame: Frame| Ok((frame, String::new()));
+    let fixtures = || {
+        bsp.entities
+            .iter()
+            .filter(|e| e.classname() == "gm_fixture")
+    };
     match at {
-        None if !post => Err("--scene-at X,Y,Z,YAW | altar | area:KEY[:YAW] is needed".into()),
+        None if !post => {
+            let keys: Vec<&str> = fixtures().filter_map(|e| e.get("key")).collect();
+            let has = format!("the map's fixtures are: {}", keys.join(", "));
+            Err(
+                format!("--scene-at fixture:KEY | area:KEY[:YAW] | X,Y,Z,YAW is needed; {has}")
+                    .into(),
+            )
+        }
+        Some(text) if text.starts_with("fixture:") => {
+            let key = &text[8..];
+            let fixture = fixtures().find(|e| e.get("key") == Some(key));
+            let (Some(e), Some(origin)) = (fixture, fixture.and_then(|e| e.origin())) else {
+                let keys: Vec<&str> = fixtures().filter_map(|e| e.get("key")).collect();
+                return Err(format!(
+                    "--scene-at {text}: the map's fixtures are {}",
+                    keys.join(", ")
+                )
+                .into());
+            };
+            let yaw = e.f32("angle").unwrap_or(0.0);
+            let scale = e.f32("scale").filter(|s| *s > 0.0).unwrap_or(1.0);
+            let marks = e.get("marks").unwrap_or_default().to_string();
+            Ok((Frame::new(floor(origin), yaw, scale), marks))
+        }
         None | Some("altar") => {
             // An altar's stone is the `altar*` prop nearest the map's point of it (where
             // one stands to use it), and its front is the side of that point.
@@ -534,7 +576,7 @@ fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<Frame, Error> {
                 .min_by(|a, b| far(a).total_cmp(&far(b)))
                 .ok_or("no altar's stone stands at the map's gm_altar")?;
             let ground = floor(Vec3::new(point.x, point.y, point.z - 8.0));
-            Ok(Frame::of_post(stone, ground))
+            plain(Frame::of_post(stone, ground))
         }
         Some(text) if text.starts_with("area:") => {
             let mut parts = text[5..].split(':');
@@ -557,7 +599,7 @@ fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<Frame, Error> {
                 Vec3::new(middle.x, middle.y, area.min.z - 64.0),
                 tr.fraction,
             );
-            Ok(Frame::new(ground, yaw, 1.0))
+            plain(Frame::new(ground, yaw, 1.0))
         }
         Some(text) => {
             let n: Vec<f32> = text
@@ -565,11 +607,10 @@ fn anchor(bsp: &Bsp, row: &SceneDef, at: Option<&str>) -> Result<Frame, Error> {
                 .filter_map(|v| v.trim().parse().ok())
                 .collect();
             let [x, y, z, yaw] = n[..] else {
-                return Err(
-                    format!("--scene-at {text}: X,Y,Z,YAW, altar or area:KEY[:YAW]").into(),
-                );
+                let ways = "fixture:KEY, altar, area:KEY[:YAW] or X,Y,Z,YAW";
+                return Err(format!("--scene-at {text}: {ways}").into());
             };
-            Ok(Frame::new(floor(Vec3::new(x, y, z)), yaw, 1.0))
+            plain(Frame::new(floor(Vec3::new(x, y, z)), yaw, 1.0))
         }
     }
 }

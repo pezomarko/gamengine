@@ -427,11 +427,12 @@ fn while_one_watches_only_the_cast_and_living_creatures_are_drawn() {
 
 #[test]
 fn a_sentence_is_filled_with_the_starter_s_words_or_is_them() {
-    let words = ["The Hall's key".to_string()];
-    // A key the table does not have (a draft row): what it was handed.
-    assert_eq!(sentence("scene.nowhere.name", &words), "The Hall's key");
-    assert_eq!(sentence("scene.nowhere.name", &[]), "");
-    assert_eq!(sentence("nonsense", &words), "The Hall's key");
+    let words = ["The Hall's key".to_string(), "2 silver".to_string()];
+    // A key the table does not have (a draft row): what it was handed, in the row's order.
+    assert_eq!(sentence("scene.nowhere.name", &words, 0), "The Hall's key");
+    assert_eq!(sentence("scene.nowhere.share", &words, 1), "2 silver");
+    assert_eq!(sentence("scene.nowhere.name", &[], 0), "");
+    assert_eq!(sentence("nonsense", &words, 2), "");
 }
 
 #[test]

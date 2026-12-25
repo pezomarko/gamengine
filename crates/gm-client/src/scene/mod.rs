@@ -94,16 +94,19 @@ pub(crate) struct Playing {
 
 /// The sentence of a `words` beat: the words table's by its key (`scene.rite.name` is the
 /// family `scene`, the key `rite`, the field `name`) with what the starter handed the
-/// scene in `{0}`, `{1}`, `{2}`. A key the table does not have is the first of the
-/// starter's words alone: a draft row on the bench still names what it is given.
-pub(crate) fn sentence(key: &str, words: &[String]) -> String {
+/// scene in `{0}`, `{1}`, `{2}`. A key the table does not have is one of the starter's
+/// words alone (`nth`: the row's first sentence the first, its second the second): a
+/// draft row on the bench still names what it is given.
+pub(crate) fn sentence(key: &str, words: &[String], nth: usize) -> String {
     let mut parts = key.splitn(2, '.');
     let family = parts.next().unwrap_or_default();
     let (inner, field) = parts
         .next()
         .and_then(|rest| rest.rsplit_once('.'))
         .unwrap_or_default();
-    let template = gm_words::find(family, inner, field).unwrap_or("{0}");
+    let Some(template) = gm_words::find(family, inner, field) else {
+        return words.get(nth).cloned().unwrap_or_default();
+    };
     let names = ["0", "1", "2"];
     let args: Vec<(&str, gm_words::Arg<'_>)> = names
         .iter()
@@ -162,7 +165,7 @@ impl Playing {
                     playing.fires.push((n, fires));
                 }
                 BeatKind::Words { key, .. } => {
-                    let text = sentence(key, &playing.start.words);
+                    let text = sentence(key, &playing.start.words, playing.said.len());
                     playing.said.push((n, text));
                 }
                 _ => {}
