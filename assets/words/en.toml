@@ -1580,7 +1580,7 @@ line = "Where you train, trade and prepare."
 name = "Dungeon"
 the = "the Dungeon"
 line = "Four rooms down to the Warden. Your journey runs through it."
-line_bound = "The Warden stands again, and drops parts for the forge."      # for one whose journey is done (menu/travel.rs)
+line_bound = "The Warden stands again. He leaves parts for the smith."      # for one whose journey is done (menu/travel.rs)
 
 [place.arena]
 name = "Arena"
@@ -1915,12 +1915,12 @@ away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
 mark = "Altar"
-win = "You choose the weapon your Essence wakes in. Your build is then fixed for good."
+win = "Your Essence wakes in a weapon you carry. Each kind wakes another signature."
 done = "You are bound"
 
 [stage.after]
 name = "Bound"
-do = "The Arena is open. The smith and the Tavern have more now."
+do = "The rest is your own. Your Journey map says what there is."
 teaches = ""
 gives = "The Arena, crafting, hiring"
 done = ""
@@ -1929,9 +1929,29 @@ done = ""
 arena = "The Arena opens to you."
 arena_at = "Arena"
 arena_do = "Fight other bound characters."
+# The steps the objective goes on with, one after the other in the order of the rows, each until
+# the character has been shown it: `_step` where it is, `_away` from another place (a row without
+# a step is on the map alone). `_here`: the objective in the place itself; `_first`, `_rules`
+# and `_leave`: the banner of the first time there.
+arena_step = "The Arena is open to you. Bound characters fight each other there."
+arena_away = "The Arena is open to you. Its gate is in the Town, and Travel goes there."
+arena_here = "Strike whoever has a red name. Blue names are on your side."
+arena_first = "Blue names fight beside you. Strike whoever has a red one."
+arena_rules = "No rounds and no prize. Who falls is up again in a moment."
+arena_leave = "To leave: Escape, then Travel."
+tally = "Since you came: {a} felled, {b} times down."   # {a} by the own hand, {b} oneself
 smith = "Better weapons to forge."
 smith_at = "Smith"
 smith_do = "Forge better weapons, and move your Essence into one."
+smith_step = "Go to the forge beside the smith."
+smith_away = "Go to the forge beside the smith, in the Town."
+# Under it, from the hub: what can be made of the parts carried and for how much (`_bare`: of
+# one who carries none); in red what is lacking, and who leaves coin. `_essence`: what a new
+# weapon does not have by itself.
+smith_bare = "It makes weapons of the parts you find."
+smith_costs = "A new {item} of your {list} costs {coin} there. You have {have}."
+smith_coin = "{who} leaves {coin} each time he falls."
+smith_essence = "Your signature stays in the old one until the smith moves it, for {coin}."
 hire = "Companions for hire."
 hire_at = "Tavern"
 hire_do = "Hire other players' characters for your squad."
@@ -2408,8 +2428,15 @@ row_element = "Element"
 row_points = "Points"
 row_hand = "In hand"
 wakes_in = "Your Essence, the power in your {item}, wakes as"
-form = "Your signature. {line} Ready again after {secs}, hit or miss."
+form = "Your signature. {line}"
 kept = "Your Essence is awake already, as"
+# What it would become in the weapons one does not carry, behind a small button beside it (B-33).
+wakes_one = "Your Essence wakes in the weapon you choose here. You carry one: the {item}."
+again = "Ready again after {secs}, hit or miss"
+others = "Other weapons"
+others_back = "Your build"
+others_head = "What it wakes in another weapon"
+others_line = "It wakes in a weapon you carry. For another, choose Not yet and bring it here."
 late_lead = "You are bound. Your Essence is still to wake."
 late_once = "It wakes once, and what it becomes is for good."
 late_tick = "This is the weapon I want it in."

@@ -124,6 +124,16 @@ pub struct RiteForm {
     pub in_hand: bool,
 }
 
+/// What the Essence would become in a kind of weapon the character does not carry (START.md
+/// 3.2): said on the card and named by no `Bind`.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteOther {
+    /// The key of a template of that kind: the content's first.
+    pub template: String,
+    /// The key of the ability it would become.
+    pub form: String,
+}
+
 /// What the rite's card shows (START.md 3.2), from the hub, as it was when `Altar` was
 /// asked: whether the rite may be performed, what it will fix, and the forms the
 /// Essence may take. The zone remembers which build this card showed: a `Bind` fixes
@@ -146,6 +156,10 @@ pub struct RiteCard {
     /// hands of the build's control style take (a First Person build's: what shoots); the one
     /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
+    /// Every other form the Essence may take in the hands of the build's control style, with
+    /// a weapon it takes it in: none of `forms`, each once, in the content's order. One who
+    /// wants one of these goes and gets that weapon first. Empty when `essence` is some. v45.
+    pub others: Vec<RiteOther>,
     /// The weapon in hand takes none (a firearm), or the hand is empty: the place to
     /// say that one may bind without an Essence and wake it later.
     pub in_hand_takes_none: bool,
@@ -219,7 +233,7 @@ pub enum TrialFailure {
 
 /// What only a shrine takes off, in the fight of a stage that waits for a clean body
 /// (START.md 5, the Antechamber): not on it, on it and to be washed off, or washed off.
-/// v41; since v45 `Owed` stands only while the venom is on the body.
+/// v41; since v46 `Owed` stands only while the venom is on the body.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub enum Wash {
     #[default]
@@ -318,7 +332,7 @@ impl From<[u32; 4]> for PartMix {
 }
 
 /// The own acts that told in a fight (`gm_core::encounter::Entry::acts`), and how many of a kind
-/// make its stage one's own whatever the share (`TrialDef::acts`; 0: no number will). v45.
+/// make its stage one's own whatever the share (`TrialDef::acts`; 0: no number will). v46.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub struct Acts {
     /// Blows of its own that landed.
@@ -392,7 +406,7 @@ pub struct TrialResult {
     /// helped: `mix`), per mille of the work of its whole party (itself, its party's
     /// people, their companions): what the trial's `own` asks of.
     pub own_part: u16,
-    /// How much of it was asked of him (`TrialDef::asks`; 0: no part). v45.
+    /// How much of it was asked of him (`TrialDef::asks`; 0: no part). v46.
     pub need: u16,
     /// What that work was made of. v40.
     pub mix: PartMix,
@@ -401,14 +415,14 @@ pub struct TrialResult {
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
     /// Health its own blows took off its own side in the fight (friendly fire is always on): a
-    /// number of its own, never work. v45.
+    /// number of its own, never work. v46.
     pub own_side: u16,
     /// Who fought beside it, by damage, at most `MAX_HELPERS`.
     pub helpers: Vec<Helper>,
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
-    /// What the candidate's kit makes it (`SquadEntry::role`; 4: a tank without a guard, v45):
+    /// What the candidate's kit makes it (`SquadEntry::role`; 4: a tank without a guard, v46):
     /// which sentence says what would have counted. v41.
     pub role: u8,
     pub wash: Wash,
@@ -460,7 +474,7 @@ pub struct Death {
     pub advice: Advice,
     /// Kits left on the item bar.
     pub kits_left: u8,
-    /// The bandages it has used are given back where it gets up (START.md 5). v45.
+    /// The bandages it has used are given back where it gets up (START.md 5). v46.
     pub bandages: bool,
 }
 
@@ -593,11 +607,11 @@ pub enum Doing {
     /// It holds back from this body until its commander has opened the fight.
     Wait(u32),
     /// The fight with this body is on, and it holds the line in it for its commander: it
-    /// guards and heals and does no harm until he has taken part. v45.
+    /// guards and heals and does no harm until he has taken part. v46.
     Holds(u32),
-    /// Somebody of its party is hurt and it has no MP left to mend with, in a fight. v45.
+    /// Somebody of its party is hurt and it has no MP left to mend with, in a fight. v46.
     Spent,
-    /// The same with the fight over: it sits until it can. v45.
+    /// The same with the fight over: it sits until it can. v46.
     Rests,
 }
 
@@ -1549,6 +1563,10 @@ mod tests {
                     template: "sword".into(),
                     form: "break_armor".into(),
                     in_hand: true,
+                }],
+                others: vec![RiteOther {
+                    template: "bow".into(),
+                    form: "arrow_rain".into(),
                 }],
                 in_hand_takes_none: false,
                 essence: None,

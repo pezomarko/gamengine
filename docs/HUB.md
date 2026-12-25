@@ -558,7 +558,7 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
-  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 33, 2026-12-25,
+  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 34, 2026-12-25,
     migration 0029: `holders.bandages_used`). **`ZoneEconOp::Risen { character }`**, from the
     zone the character plays in (any other is `Unauthorized`) when it has got up at the door
     it came in by, answered `Gear` with the reading after. An unbound character's bandages are
@@ -576,7 +576,9 @@ it does not know goes on to the next: one stream, one notice.
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
       character's own inventory that are offered in no open trade, whose model has a
-      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `others`, since
+      `HUB_VERSION` 33 (2026-12-25): each form that is not in `forms` with the first weapon of
+      the content that has it and which that style can hold (`others_of`); `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound

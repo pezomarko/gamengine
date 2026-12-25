@@ -6,6 +6,7 @@
 // The browser build leaves the native-only flags and reports unused.
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
+mod act;
 mod app;
 mod art;
 mod avatars;

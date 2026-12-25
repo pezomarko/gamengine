@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v45 (the stairs teach, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v46 (the stairs teach, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1297,6 +1297,7 @@ section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
   | `bound` | the rite was performed | the card of the bound: nothing to confirm |
   | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
   | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade, and one the build's control style can hold | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `others` | since v45: the forms that are not in `forms`, each once, with the first weapon of the content that has it and that the style's hands take (`template`, `form`) | what another weapon would wake; named by no `Bind` |
   | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
   | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
 
@@ -1596,9 +1597,22 @@ no message told them:
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
 
-## 51. Changes in v45 (the stairs teach what the Warden asks, 2026-12-25)
+## 51. Changes in v45 (what other weapons wake, 2026-12-25)
 
-`PROTOCOL_VERSION` 45 (START.md 5, "The stairs teach what the Warden asks").
+`PROTOCOL_VERSION` 45, `HUB_VERSION` 33 (START.md 3.2; the card is the hub's, section 44).
+
+- **`RiteCard::others`**, after `forms`: `Vec<RiteOther { template, form }>`. What the Essence
+  would become in the kinds of weapon the character does not carry, so that one can know before
+  one binds that another weapon wakes another Signature. The hub fills it by the rule that
+  judges a `Bind` (the model's form, the hands of the build's style); a client says it and asks
+  for nothing by it. Empty when an Essence is awake.
+- *Rejected:* the table in the content pack or in the client's bundle (each client would then
+  repeat the hands' rule to leave out what its style cannot hold); every template of a form (ten
+  forms are eighteen weapons: the first of the content stands for its kind).
+
+## 52. Changes in v46 (the stairs teach what the Warden asks, 2026-12-25)
+
+`PROTOCOL_VERSION` 46 (START.md 5, "The stairs teach what the Warden asks").
 
 - **`Doing::Holds(id)`, `Doing::Spent`, `Doing::Rests`**, appended (`SquadEntry::doing`): the squad
   holds the line against that creature until its commander has taken part; its healer has no MP
@@ -1613,5 +1627,5 @@ no message told them:
   body, `Done` once it was washed off, `NotAsked` where none ever was.
 - **`Death::bandages`**: the bandages this body has used are given back where it gets up.
 - The pack's `TrialDef` gains `hold_s`, `squad_harm` and `acts`, the status `venom` (20) is new, and
-  a pack of v44 does not decode.
-- The hub's `ZoneEconOp::Risen` (HUB.md, `HUB_VERSION` 33).
+  a pack of v45 does not decode.
+- The hub's `ZoneEconOp::Risen` (HUB.md, `HUB_VERSION` 34).

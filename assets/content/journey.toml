@@ -116,7 +116,14 @@ trial = "rite"
 opens = ["signature", "arena"]
 
 # What the world offers once the rite is done: `needs` is the trial that lights the
-# pointer (none: always), `zone` where it is.
+# pointer (none: always), `zone` where it is. In this order they are also the steps the
+# objective goes on with, those that have a `stage.after.<key>_step` in the words table.
+
+[[after]]
+key = "smith"
+name = "The Smith"
+zone = "town"
+text = "Forge better weapons, and move your Essence into one."
 
 [[after]]
 key = "arena"
@@ -124,12 +131,6 @@ name = "The Arena"
 zone = "arena"
 text = "Fight other players."
 needs = "rite"
-
-[[after]]
-key = "smith"
-name = "The Smith"
-zone = "town"
-text = "Forge better weapons, and move your Essence into one."
 
 [[after]]
 key = "hire"

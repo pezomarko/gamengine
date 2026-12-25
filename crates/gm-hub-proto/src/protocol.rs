@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use bitcode::{Decode, Encode};
 use gm_core::build::Build;
 use gm_core::matrix::Gear;
-pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm};
+pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm, RiteOther};
 
 pub type AccountId = i64;
 pub type CharacterId = i64;
@@ -842,7 +842,7 @@ pub enum ZoneEconOp {
     },
     /// A character playing in this zone died and got up at the dungeon's door (START.md 5):
     /// the bandages it used are given back while it is unbound, up to what it started with;
-    /// answered `Gear`, the reading after. v33.
+    /// answered `Gear`, the reading after. v34.
     Risen { character: CharacterId },
     /// Two characters playing in this zone, standing together, both asked to trade with
     /// each other (PARTY.md 6): the zone vouches for that, and the hub opens the trade
@@ -1241,7 +1241,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v32.
+    /// since v32, what the weapons it does not carry would wake (`others`) since v33.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1503,7 +1503,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 33;
+pub const HUB_VERSION: u8 = 34;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.
