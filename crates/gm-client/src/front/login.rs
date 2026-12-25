@@ -107,6 +107,14 @@ impl Front {
             secret,
         );
         if new {
+            let at = col.take(ui.line_of(Style::Small));
+            ui.text(
+                Style::Small,
+                Ink::Dim,
+                at.x,
+                at.y,
+                w(W::UiLoginPasswordHint),
+            );
             ui.text_field(
                 id!("login.password_again"),
                 col.take(ui.field_height()),

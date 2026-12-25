@@ -334,12 +334,8 @@ pub(crate) fn dodge_slot(
     kit.actives.iter().enumerate().find_map(|(i, slot)| {
         let slot = (*slot)? as usize;
         let ab = kit.abilities.get(slot)?;
-        let dash = matches!(
-            ab.steps.first().map(|s| &s.verb),
-            Some(gm_core::vocab::Verb::MoveSelf(ms))
-                if matches!(ms.kind, gm_core::vocab::MoveKind::Dash { .. }) && ms.iframes > 0
-        );
-        (dash && gm_core::sim::tick_delta(now, mover.cooldowns[slot]) >= 0).then_some(i as u8 + 1)
+        (crate::keys::dodges(ab) && gm_core::sim::tick_delta(now, mover.cooldowns[slot]) >= 0)
+            .then_some(i as u8 + 1)
     })
 }
 

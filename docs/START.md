@@ -378,7 +378,7 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | Stage | What to do | Opens | Pays once |
 |---|---|---|---|
 | Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
-| The Yard | the Sparring Master's three rounds: land blows on him, turn one of his, use the body's skill | the Second move | 1 silver |
+| The Yard | the Sparring Master's three rounds: land blows on him, turn one of his, use the body skill | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | kill the venomers **and** wash at the shrine (or be cleansed): the pass asks for both | – (the cleanse lesson) | – |

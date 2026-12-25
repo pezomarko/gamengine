@@ -146,7 +146,7 @@ mod tests {
         let zone = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/zone");
         // What a closed connection carries as its reason is the transport's, and the
         // client's to word (`said.disconnected`).
-        let transport = ["malformed datagrams", "character joined again"];
+        let transport = ["malformed datagrams"];
         for file in [
             "market",
             "smithy",
@@ -160,6 +160,7 @@ mod tests {
             "travel",
             "practice",
             "rite",
+            "minds",
             "../hub_link",
         ] {
             let source = std::fs::read_to_string(zone.join(format!("{file}.rs"))).unwrap();
