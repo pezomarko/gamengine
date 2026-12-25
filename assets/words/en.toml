@@ -1451,7 +1451,7 @@ rack = "Try a weapon"
 signpost = "Read the sign"
 door_dungeon = "Enter the Dungeon"
 door_arena = "Enter the Arena"
-door_town = "Return to the Town"
+door_town = "Back to the Town"
 
 # ---------- the lent squad (builds.toml presets; zone/mod.rs:451 capitalises the key today) ----------
 [companion.ironclad]
@@ -1847,6 +1847,7 @@ teaches = "Getting around a guard; fighting with a squad"
 gives = "{cell}: {unlock}"
 win = "His shield covers only his front. Get behind him, or hit him as he swings."
 done = "The Gate is open"
+again = "The Shield-bearer is back at the Gate and whole again."
 
 [stage.hall]
 name = "The Hall"
@@ -1856,6 +1857,7 @@ gives = "Coin, and your bandages and shot refilled"
 short = "Coin, bandages and shot"
 win = "Three at once is too many. Stay with your squad, and drop them one at a time."
 done = "The Hall is clear"
+again = "The cutthroats are back in the Hall and whole again."
 
 [stage.antechamber]
 name = "The Antechamber"
@@ -1865,6 +1867,7 @@ teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
 win = "Bring them down quickly, then wash off their venom at the shrine: the room asks for both."
 done = "The Antechamber is clear"
+again = "The venomers are back in the Antechamber and whole again."
 
 [stage.warden]
 name = "The Warden"
@@ -1873,10 +1876,11 @@ teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
 win = "Every heavy blow shows on the ground before it lands. Step out of it."
 done = "The Warden is dead"
+again = "The Warden is back in the chamber and whole again."
 
 [stage.rite]
 name = "The Rite"
-do = "Go to the altar and begin the Rite."
+do = "Begin the Rite at the altar behind the Warden, or in the Town."   # in the Dungeon; elsewhere `away`
 away = "Begin the Rite at an altar, in the Town or behind the Warden."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
@@ -2280,6 +2284,7 @@ low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, dash or step back."
 close_in = "It hit you from range. Close the distance, or put a wall between you."
+town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
 # Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard,
 # CloseIn -> close_in. The others are the client's own, from what it saw.
@@ -3341,6 +3346,14 @@ text = "They carry nothing this time."                              # after eith
 text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
 [said.room_bare_fight]
 text = "The enemies of {place} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
+
+# ---------- a fight that is thrown away (COMPANIONS.md 9.4; the stages' `again` begin the sentence) ----------
+[said.fight_again_squad]
+text = "Your squad is on its feet."                               # after a stage's `again`, to one who has a squad
+[said.fight_undone]
+text = "Your side is out of the fight. What you did in {place} is undone, and others fight on there."
+[said.fight_from_nothing]
+text = "The fight begins again from nothing."                     # the tracker, right under the stage's task
 
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]

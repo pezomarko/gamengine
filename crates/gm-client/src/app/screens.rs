@@ -129,18 +129,13 @@ impl App {
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
     }
 
-    /// A way out of the zone within the body's reach (CLIENT.md 4.6): a door of the map
-    /// (a `gm_travel`, with the zone it leads to) or a signpost (the place its `gm_sign`
-    /// boards hang on, with no zone of its own).
+    /// A way out of the zone within the body's reach (CLIENT.md 4.7): a door of the map
+    /// (with the zone it leads to) or a signpost (the place its `gm_sign` boards hang on,
+    /// with no zone of its own).
     fn way_in_reach(&self) -> Option<Option<String>> {
         let c = self.online.as_ref()?.client.as_ref()?;
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
-        let door = self
-            .bsp
-            .travels()
-            .into_iter()
-            .find(|t| (t.origin - feet).truncate().length() <= t.radius);
-        match door {
+        match self.bsp.door_at(feet) {
             Some(door) => Some(Some(door.to)),
             None => self
                 .in_reach(self.bsp.signs().into_iter().map(|sign| sign.origin))
@@ -164,8 +159,16 @@ impl App {
         }
     }
 
-    /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
-    /// `want` is the zone a door leads to.
+    /// `E` at a door (CLIENT.md 4.7): through it, and no list first. When the zone lets
+    /// nobody through it says why (`FromZone::TravelRefused`).
+    fn go_through(&mut self, to: String) {
+        if let Some(o) = &mut self.online {
+            o.net.send_control(FromClient::Travel(to));
+        }
+    }
+
+    /// The card of the ways out (CLIENT.md 4.7), as `E` at a signpost opens it; `want` is the
+    /// zone the journey's card asked for.
     pub(super) fn open_ways(&mut self, want: Option<String>) {
         if let Some((hub, session, _)) = self.owner() {
             self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
@@ -198,7 +201,10 @@ impl App {
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy(smith);
         } else if let Some(way) = self.way_in_reach() {
-            self.open_ways(way);
+            match way {
+                Some(door) => self.go_through(door),
+                None => self.open_ways(None),
+            }
         } else {
             self.open_stall();
         }
