@@ -785,10 +785,147 @@ cost and its pop-in); distance alone (everything within 192 m through any wall).
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
-to 0.2 s to flood (computed), built when first needed, shared, and dropped when nothing
-uses it. A flood says when it was cut short. Long ways (a bot across nine zones, a signpost's
-road) go by a coarse graph of tiles and roads. A creature's post, leash and camp are inside
-its tiles.
+to 0.2 s to flood (computed; measured below: 1.1 to 1.3 MB and 0.2 to 0.25 s), built when
+first needed, shared, and dropped when nothing uses it. A flood says when it was cut short.
+Long ways (a bot across nine zones, a signpost's road) go by a coarse graph of tiles and
+roads. A creature's post, leash and camp are inside its tiles.
+
+**As built: nothing stops without a word (2026-12-24, package WN1).** A map's whole grid
+(`gm_nav::NavGrid`) stops its flood at 400,000 nodes and a search at 200,000 expansions, as
+before, and now says so: `NavGrid::cut`, and `NavGrid::search`, which answers a way, no way,
+or gave up (COMPANIONS.md 7). `map check` faults a cut flood. Every map's grid and ways are
+what they were, to the bit (below).
+
+**As built: the grid in tiles (2026-12-24, `gm_nav::tiles`, package WN1).** A tile of the
+grid is a tile of the land: its side over 32, at most 256 cells a side (a cell's index is a
+`u16`; the pair's tiles of 8,192 units are 256). Its nodes are found by the map's flood
+with the map's rules, the very functions (the lift, the sweep across, the settle, the
+drops, two floors a cell 28 units apart), bounded by the tile: a link that leaves it is
+kept as an **exit**, the height of the floor it lands on beyond the edge, and a way crosses
+it where the neighbouring tile has a node on that floor, so the flood on each side says
+where the edge is crossed. The flood is seeded at the places that stand in the tile (spawns,
+the start, creatures' posts), then at the ground of every one of its cells that no floor
+has yet (`LandWorld::ground_at`, a body's origin 24 over it), then at its **entries**: the
+floors of it that a neighbour's flood leads onto and its own did not reach (the half of a
+platform whose stairs are in the next tile). The first two seeds are the world's and the
+tile's alone, so what is found from them is the same to the bit whichever tiles were built
+before; the store remembers every entry it sees and builds a held tile again when a new one
+reaches it, so once the tiles around a floor have been built, every build of its tile has
+that floor. A tile is stored by cell, row by row, its floors in rising order: a node is its
+height (f32), its cell (u16), eight links of a byte (the floor of the neighbouring cell, an
+exit, or none) and a byte of drops, about 20 bytes a node with the cells' index and the
+exits. Its flood stops at four floors a cell on average and says so. One store a process
+(`Tiles`) builds a tile when it is first asked for, shares it (`Arc`), and drops it when
+nothing but the store holds it (`drop_unused`); a `Hold` keeps the tiles around a point. A
+search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs and its cap,
+building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
+tiles.
+
+Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
+to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
+across the edge between two rows, a house at 23 degrees across a column's edge, a wall with
+a door across a row's, a wood of 36 trunks, a kerb, and a platform across a column's edge
+whose six steps are all in its western tile): the map's flood of the whole land, seeded at
+the same places and every cell's ground, makes 9,333 nodes and 72,170 links; the tiles make
+the same nodes, cell for cell and floor for floor, and the same links with the same drops,
+4,439 of them across an edge; 60 nodes of the platform's eastern half come from entries. 376
+of the nodes lie in a ring of cells just outside the land, where a body's box rests on the
+land's very edge, which the collider leaves open as a face (section 4); the tiles beyond
+the land have them from their entries alone. Heights agree to 0.00003 units (1,149 of 9,333
+differ, by a few steps of the f32 at that height): a node's height is the end of the settle
+from whichever neighbour reached it first, and the map's flood itself, seeded the other way
+round, differs from itself by 0.000015 at 60 nodes. The tiles built in three orders (rows
+forward, backward, and columns from the east, which builds the platform's eastern tile
+before its stairs and builds it again for its entries) are the same to the bit, nodes,
+links, drops and exits, and every exit joins the same node. 60 ways between nodes of the
+land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
+committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
+`reachable`, `leads`) hash the same before and after the map's flood was put into the
+functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+
+Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
+by construction, but the half of a platform reached from a neighbour has no nodes, and the
+whole map's flood has); seeding a tile from every exit of its neighbours before its own
+ground (the heights it finds would depend on which neighbours were held when it was built);
+a node's x and y stored (they are its cell's centre, to the bit, and 8 bytes a node); links
+as node numbers (32 bytes a node where 8 name the floor of the neighbouring cell); a node's
+height made canonical by rounding (the map's grid would differ from the tiles' then, by
+design).
+
+**As built: the coarse graph and the long way (2026-12-24, `gm_nav::coarse`, package
+WN1).** A long way is found in two levels. The coarse graph's nodes are **areas**: the
+floors of a block of 32 by 32 cells (1,024 units, eight by eight a tile of the pair) that
+are joined within the block, each two neighbours by a link both ways; an area leads to
+another wherever a node of the one links to a node of the other, within a tile or across its
+edge, a drop one way. An area is stood for by its node nearest its middle and an edge costs
+the distance between the two. The graph is made from every tile the land's zones touch,
+each flooded once, in rows, two rows held at a time, and the tiles are dropped. A long way
+is the shortest over the areas from the area of the walker's nearest node to the goal's
+(each found on its own tile by the same rule, so a block that a wall cuts in two gives the
+right half); then the walker walks it **tile by tile**: on the tile it is in, to the way's
+first area beyond that tile, on the fine grid (`TiledNav`), and the next leg when it is in
+the next tile; on the last tile, to the goal. A walker that the fine way takes across the
+corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
+the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
+good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
+signs and their arms, goals), so the graph has none and a long way is the shortest; what a
+road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
+there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
+pairs of nodes the graph has a way exactly where the fine grid has (68 of them); four long
+ways walked leg by leg on the fine grid are 1.000, 1.000, 1.079 and 1.013 times the fine
+grid's shortest. On the pair: section 11.
+
+Rejected: areas of whole tiles (the City's streets cross a tile's edge a dozen times, and one
+area of a tile with a river or a wall through it is two places); the cost of an edge found by
+a search within its tile (a search for every pair of a tile's ways in and out, tens of them in
+the City); the graph made from the land's triangles, as the land's check floods them (cheaper,
+but other rules than the fine grid's: a coarse way the fine grid cannot walk); the graph made
+as the walker goes, from the tiles it has built (a way to the North Gate from the west would
+learn the City's wall a tile at a time).
+
+**As built: a mind on tiles (2026-12-24, `gm_nav::Nav`, package WN1).** What a mind asks
+of the grid is four questions (`gm_nav::Nav`): the floor nearest a point, whether a straight
+line can be walked, the way between two points, whether there is one at all. A map's whole
+grid and the tiles (`TiledNav`) both answer them; a mind is shown either (`Senses::nav`,
+`ZoneView::senses`), its `Navigator` steers on either, and so do a companion's places and a
+raider's objectives. On a map nothing changes: every mind asks the same `NavGrid` the same
+questions, and every test of gm-nav and gm-ai passes as it was. A creature's post holds the
+tiles within its leash and a chase's margin (`Tiles::hold`), a companion's would hold those
+around whom it follows. Measured (`cargo test -p gm-ai --test land`, `cargo test -p
+gm-nav`): a creature of the test content, leashed at a post in a wood of trunks 12 units
+across and about 64 apart (four by four tiles of 1,024 units), hurt by a body that runs out
+of the wood, chases it through the trunks to its tether (645 units, the tether 644) and holds
+there; with the body gone it walks back to its post in 4.2 s, never a whole second without
+coming on (its slowest second 23 units: a trunk held it until the navigator stepped it
+aside), and no tile is built but its post's 16. On the built pair (the same test with
+`GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
+a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
+besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+below). A navigator walking a body with
+gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
+where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
+director on land (it builds one whole grid at start and holds `NavGrid` for its orders), a
+bot's walk over the wire, creatures placed on land, the client's click-to-walk on land
+(section 13).
+
+**As built: minds on land keep off an edge (2026-12-24, package WN1).** On land a way pays
+64 units more for each node it passes at an edge, one that a wall, a face or a drop takes a
+link from (`TiledNav::edges`, `EDGE_COST`), so that where the ground is wider than the way
+it keeps a cell off a drop; and a body standing where no floor is within two rings of cells
+(on a face too steep to stand on, in the air) starts its way from the floor it comes down
+to, the nearest within four cells, a body's height above it or 300 units below it
+(`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
+(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
+was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
+ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
+crest and came down on the face (normal 0.50, no floor within two rings), from where the
+navigator had no way and pushed it into the face until it slid back to the pit's floor, and
+again. With both rules it walks that way to its end, and so do all 100 (section 11).
+Rejected: a navigator that slows over a crest (it is a map's too, and steering on maps does
+not change); a rule that a straight line keeps half a body from an edge (the way's nodes hug
+the face already, and a line between them is drawn over floor); the edge's cost on the
+map's grid (a map's ways would move).
 
 ## 8. Drawing
 
@@ -975,7 +1112,7 @@ the machine and its load.
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
-| Navigation | a tile's flood, a walk across both zones | |
+| Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -1098,6 +1235,37 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+- 2026-12-24, package WN1, navigation on land (team World, coder seat). Built as 7 says:
+  a map's grid says when its flood or a search was cut; the grid in tiles of the land's
+  tiles, joined at their edges, with entries for the floors only a neighbour leads to; a
+  coarse graph of areas and the long way, walked tile by tile; a mind asks any grid
+  (`gm_nav::Nav`); minds on land keep a cell off an edge. On a map nothing changes: every
+  map's grid and ways hash the same, every test of gm-nav and gm-ai and `map check` on the
+  seven built maps are as before. Chosen by the coder: a tile seeded at the ground of every
+  cell (on land a floor is walkable wherever a body can come to it); the entries and the
+  store that remembers them; 20 bytes a node; areas of 32-cell blocks; the cost of an edge.
+  Open, for the architect:
+  1. Where the coarse graph is made. Every tile the zones touch is flooded once for it: 66 s
+     on one thread for the pair's 301 tiles, so about 5 minutes for a country of nine zones
+     (some 1,300 tiles), 2.4 MB kept for the pair. Proposed: made by the land's build as a
+     file of the land beside its tiles, its hash in the manifest (the generator's track and
+     the pin); until then a process that walks long ways makes it at start, in threads.
+  2. The memory of the tiles in use: 1.1 to 1.3 MB a tile of the pair. A creature's post
+     holds one to four (one on the pair), a walker two to four (5.0 MB at most on the
+     designer's walk), a browser's click-to-walk would hold one to four (not built); a zone
+     of 64 bodies spread over nine zones, four tiles each, would hold 256 (330 MB, computed),
+     and a store that never drops held 234 tiles (269 MB) for the 100 ways. Proposed: the zone holds the tiles of its posts and of every body with a mind
+     about it and drops the rest each second; a `[land]` budget line of the tiles held.
+  3. Roads. The land's places name none, so a long way is the shortest and leaves the roads:
+     the designer's walk by up to 642 m, 3,007 m of its 3,692 more than 20 m off them. If
+     long ways should keep to roads (a signpost's road, a bot's walk that looks like a
+     traveller's), the land must say where roads are: a ground kind the palette marks as a
+     road, which the ways would pay less on, or roads as places.
+  4. The City's streets need nothing the grid does not give: 50 random ways through them,
+     every one found and walked to its end, none slower than 32 u in any second.
+  5. Two tiles of the pair (columns and rows -2, 13 and 6, 11) gained an entry after their
+     areas were taken while the coarse graph was made: what those entries reach is not in
+     the coarse graph (the fine grid has it). A second pass over those tiles would add it.
 - 2026-12-24, package WL4a, the land drawn (team World, coder seat, the track "the land in
   the client"). Built as 8 says, natively and offline; gm-land gains `shape` (one file, two
   lines of `lib.rs`) and nothing of its collider changes. Chosen by the coder: the steps'
