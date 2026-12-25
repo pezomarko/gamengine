@@ -211,11 +211,16 @@ pub struct Interest {
 
 /// A client that sends no input for this long is kicked (WEB.md 3.3): a QUIC connection
 /// stays alive on keep-alives alone, so a hidden browser tab or a frozen client would
-/// otherwise stand in the world for good.
-pub const INPUT_IDLE_SECS: u64 = 10;
+/// otherwise stand in the world for good. Two minutes: a player who answers a message in
+/// another tab comes back to his character where it stood. (Ten seconds until 2026-12-25;
+/// a client whose line is gone is still dropped after `transport::IDLE_TIMEOUT`.)
+pub const INPUT_IDLE_SECS: u64 = 120;
 /// A client that has joined may take this long to send its first input: a browser fetches
 /// the zone's map after `Welcome` and predicts nothing until it has it.
-pub const FIRST_INPUT_SECS: u64 = 60;
+pub const FIRST_INPUT_SECS: u64 = 120;
+/// A client that has sent no input for this long has gone quiet: its body lets go of what it
+/// was doing (`Zone::quiet`) and stands, to be hurt like any other.
+pub const QUIET_SECS: u64 = 2;
 /// How long a kicked client has to read its `Kick` before the connection is closed.
 pub const KICK_GRACE: Duration = Duration::from_millis(500);
 

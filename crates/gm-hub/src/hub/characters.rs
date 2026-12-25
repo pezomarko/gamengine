@@ -87,6 +87,27 @@ pub(super) async fn name_free(
     Ok(HubResponse::Name(answer))
 }
 
+/// `HubRequest::PlayHere`: the zone that has the character is told to drop it, and saves
+/// it as whoever played it goes. Where it is on its way into a zone there is nobody to
+/// send away: the ticket runs out by itself (HUB.md 3.3).
+pub(super) async fn play_here(
+    hub: &Arc<Hub>,
+    session: SessionId,
+    character: CharacterId,
+) -> Result<HubResponse, HubError> {
+    let account = hub.session_account(session)?;
+    let owner = hub.db.character(character).await?.map(|r| r.account_id);
+    if owner != Some(account) {
+        return Err(HubError::NotFound);
+    }
+    if let Some(zone) = hub.db.zone_of(character).await? {
+        let reason = w(W::SaidKickedTakenText).into();
+        hub.notify(&zone, HubNotice::Kick { character, reason })
+            .await;
+    }
+    Ok(HubResponse::Ok)
+}
+
 /// `HubRequest::Content`.
 pub(super) async fn content(hub: &Arc<Hub>, session: SessionId) -> Result<HubResponse, HubError> {
     hub.session_account(session)?;

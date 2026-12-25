@@ -2462,6 +2462,11 @@ new = "New character"
 log_out = "Log out"
 quit = "Quit"
 not_yet = "Not in the world yet"
+# the same character in a second window (front/roster.rs): what the card, the line under the faces and the button say
+playing = "In the game now, in another window."
+elsewhere = "Another window or device is playing {name}. Close the game there, or play here instead."
+play_here = "Play here instead"
+taking_over = "The other window is letting go..."
 played = "Played {time}"
 played_new = "New"
 state_unbound = "Unbound"
@@ -2498,6 +2503,7 @@ made_of = "What you are made of"
 levels = ["Weak", "Low", "Fair", "Good", "Great"]
 points_note = "This is the body itself. Thirty more points are spread over it for you; those you may move until the Rite."
 fights = "How you fight best"
+about = "?"                      # at the end of a row that says what a thing does when it is pressed (a phone's card has no room for all)
 
 # ---------- creation, step 2: how do you play? (character.rs:145: "mode" / action rpg fps) ----------
 [ui.create_style]
@@ -2554,6 +2560,7 @@ resume = "Resume"
 character = "My character"
 inventory = "Inventory"
 people = "People"
+chat = "Say something"           # under fingers alone: a keyboard opens the line with Enter
 journey = "Journey"
 travel = "Travel"
 settings = "Settings"
@@ -2561,6 +2568,7 @@ keys = "Controls"
 fullscreen = "Fullscreen"
 leave_fullscreen = "Leave fullscreen"
 to_characters = "Change character"
+to_title = "Back to the title"       # a browser's offline walk alone
 quit = "Quit game"
 gm = "Game master"
 live = "The world goes on while this is open."
@@ -2954,6 +2962,8 @@ ammo_low = "Low"
 
 # ---------- chat (menu.rs:593-664) ----------
 [ui.chat]
+send = "Send"                    # beside the line under fingers (a phone has no Enter of its own to send or Escape to close it with)
+close = "Close"
 hint = "{k.chat} Say something"
 system = "{text}"
 said = "{who}: {text}"
@@ -3115,6 +3125,8 @@ text = "You were away too long and were put out of the game. Press Play to go ba
 text = "This place is closing for a moment. Press Play again shortly."   # zone/run.rs:183 "zone stopped"
 [said.kicked_elsewhere]
 text = "Your character entered another place. This window is done."  # zone/arrivals.rs:388 "claimed by another zone"
+[said.kicked_taken]
+text = "You are playing this character in another window now."  # hub/characters.rs `play_here`: said where it was played before
 [said.disconnected]
 text = "You lost the connection to the game. Press Play to go back in."   # net/mod.rs `Ended::told`: whoever was in the game is back at the characters, still logged in
 

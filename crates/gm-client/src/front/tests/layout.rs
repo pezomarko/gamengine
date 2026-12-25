@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::ui::tests::SIZES;
+use gm_words::find;
 
 /// A run drawn with the bundle at `size`.
 fn at(size: (f32, f32), answers: Vec<Answer>) -> Run {
@@ -58,8 +59,13 @@ fn the_title_and_the_login_are_whole_at_every_size() {
 #[test]
 fn creation_is_whole_at_every_size_for_every_body() {
     let bodies = pack().bodies.len();
-    for size in SIZES {
+    // (And a tablet's, at the scale these screens have there: `ui::front_scale`.)
+    let tablet = (2048.0, 1536.0);
+    for size in SIZES.into_iter().chain([tablet]) {
         for touch in [false, true] {
+            if size == tablet && !touch {
+                continue;
+            }
             let mut run = at(
                 size,
                 vec![
@@ -75,6 +81,32 @@ fn creation_is_whole_at_every_size_for_every_body() {
                 run.front.screen = Screen::Create(CreateStep::Body);
                 run.frame(&UiInput::default());
                 whole(&mut run);
+                // Where the card has no room for what each thing does, each says it when it
+                // is pressed, on a card that is as whole as before; pressed again it goes.
+                for what in ["weapon", "off", "skill"] {
+                    let id = format!("create.about.{what}");
+                    if run.state.find_id(&id).is_none() {
+                        continue;
+                    }
+                    let line = {
+                        let (pack, start) = (pack(), pack().bodies[body].start.clone());
+                        let skill = &pack.abilities[pack.bodies[body].skill as usize].key;
+                        match what {
+                            "weapon" => find("item", &start.weapon, "line"),
+                            "off" => find("item", &start.off, "line"),
+                            _ => find("ability", skill, "line"),
+                        }
+                        .expect("a thing that answers has an answer")
+                    };
+                    assert!(!run.reads(line), "{what} of body {body} at {size:?}");
+                    run.click(&format!("#{id}"));
+                    run.frame(&UiInput::default());
+                    whole(&mut run);
+                    assert!(run.reads(line), "{line:?}: {:?}", run.said());
+                    run.click(&format!("#{id}"));
+                    run.frame(&UiInput::default());
+                    assert!(!run.reads(line));
+                }
                 run.click("#create.next");
                 for style in ["action", "rpg", "fps"] {
                     run.click(&format!("#create.style.{style}"));

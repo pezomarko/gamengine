@@ -1131,6 +1131,9 @@ async fn handle(
             character,
             zone,
         } => characters::enter(hub, conn, session, character, zone).await,
+        HubRequest::PlayHere { session, character } => {
+            characters::play_here(hub, session, character).await
+        }
         HubRequest::Logout { session } => accounts::logout(hub, session).await,
         HubRequest::NameFree { session, name } => characters::name_free(hub, session, name).await,
         HubRequest::Trials { session, character } => {

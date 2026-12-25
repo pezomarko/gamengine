@@ -331,6 +331,13 @@ fn goal_in_frame<C: ui::Canvas>(
             ("dist", num::metres(goal.dist).as_str().into()),
         ],
     );
+    if phone(ui) {
+        // A phone's frame has the tracker say where and how far, a hand's breadth away: the
+        // mark alone stands in the world.
+        let (mark, _) = way_clear((mark, mark), still, s, (fw, fh))?;
+        let words = Rect::new(mark.x, mark.y, mark.w, 0.0);
+        return Some(Way::There { mark, words, said });
+    }
     let tw = ui.measure(Style::Small, &said);
     let h = 13.0 * s;
     let px = (x - tw * 0.5 - 5.0 * s).clamp(0.0, (fw - tw - 10.0 * s).max(0.0));
@@ -440,6 +447,10 @@ fn goal_mark<C: HudCanvas>(ui: &mut Ui<'_, C>, at: Rect, plate: Rect, words: &st
         let inner = at.inset(5.0 * s);
         ui.canvas
             .rect(inner.x, inner.y, inner.w, inner.h, ui::FOCUS);
+    }
+    if plate.h <= 0.0 {
+        saw(ui, Id::lit("hud.goal"), words, at);
+        return;
     }
     ui.plate(plate);
     text_mid(

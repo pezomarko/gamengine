@@ -109,6 +109,7 @@ use backdrop::*;
 use doll::*;
 use faces::*;
 use frame::*;
+pub(crate) use hud_view::FINGER_COLUMN;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
 use input::*;
@@ -444,6 +445,9 @@ struct Web {
     /// value, or `None` for no field; and where the fields were, in CSS pixels.
     told_field: Option<String>,
     told_fields: Vec<f32>,
+    /// The browser asks whether it may keep the password, over the picture's corner, and stays
+    /// there until it is answered (WEB.md 3.9): the pointer is left free this once.
+    asks_to_save: bool,
 }
 
 /// The client: what it was started with, the map, the window and the renderer on it,

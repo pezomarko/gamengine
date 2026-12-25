@@ -64,10 +64,11 @@ impl Front {
         stage::centred(ui, Style::Small, Ink::Dim, under, w(W::BodycardPermanent));
         let empty = self.characters.is_empty();
         let mut picked = None;
+        let mut asked = None;
         if let Some(pack) = self.content.as_ref()
             && let Some(body) = pack.bodies.get(self.body)
         {
-            body_card(ui, st.left, pack, body, looks);
+            asked = body_card(ui, st.left, pack, body, looks, self.about);
             made_of(ui, st.right, body);
             stage::body(ui, st.body);
             picked = faces(ui, row, side, pack, self.body, looks);
@@ -79,6 +80,10 @@ impl Front {
             ));
             let words = w(W::UiCreateBodyWaiting);
             stage::centred(ui, Style::Text, Ink::Dim, inner, words);
+        }
+        if let Some(what) = asked {
+            // Asked again, the card is as it was.
+            self.about = Some(what).filter(|_| self.about != asked);
         }
         // Back to the characters; an account with none has nowhere to go back to but out.
         let (back_id, back) = if empty {
@@ -100,6 +105,7 @@ impl Front {
         // to body, round the ends.
         go |= off.is_none() && ui.key(Key::Enter);
         let count = self.content.as_ref().map_or(0, |p| p.bodies.len());
+        let shown = self.body;
         let mut step = 0;
         if ui.key(Key::Left) || ui.key(Key::Up) {
             step -= 1;
@@ -113,6 +119,9 @@ impl Front {
             ui.focus(&id!("create.next"));
         } else if step != 0 {
             self.body = stepped(self.body, step, count);
+        }
+        if self.body != shown {
+            self.about = None;
         }
         if leave {
             if empty {
@@ -174,36 +183,39 @@ fn faces<C: Canvas>(
 }
 
 /// The card on paper, left of the body: as tall as what it says, with as much as fits.
+/// `about`: the thing it was asked about. Returns the one a press asks about now.
 fn body_card<C: Canvas>(
     ui: &mut Ui<'_, C>,
     room: Rect,
     pack: &ContentPack,
     body: &BodyDef,
     looks: Looks<'_>,
-) {
+    about: Option<&'static str>,
+) -> Option<&'static str> {
     let pad = 10.0 * ui.scale;
     let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
     let (detail, high) = stage::most_that_fits(2, room.h - 2.0 * pad, |d| {
         ui.dry_run(|dry| {
-            body_words(dry, inner, pack, body, looks, d);
+            body_words(dry, inner, pack, body, looks, (d, about));
         })
         .1
     });
     ui.paper(Rect::new(room.x, room.y, room.w, high + 2.0 * pad));
     let at = Rect::new(room.x + pad, room.y + pad, inner.w, high);
-    body_words(ui, at, pack, body, looks, detail);
+    body_words(ui, at, pack, body, looks, (detail, about))
 }
 
 /// What the card says: the body's name, who it is, what it starts with, its element.
-/// `detail` 2 is all of it, 1 a smaller name, 0 no second lines.
+/// `detail` 2 is all of it, 1 a smaller name, 0 no second lines: what a thing does is then
+/// said when it is pressed (`about`), in the room of who the body is, which has been read.
 fn body_words<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
     pack: &ContentPack,
     body: &BodyDef,
     looks: Looks<'_>,
-    detail: u8,
-) {
+    (detail, about): (u8, Option<&'static str>),
+) -> Option<&'static str> {
     let s = ui.scale;
     let head = if detail >= 2 {
         Style::Display
@@ -213,28 +225,52 @@ fn body_words<C: Canvas>(
     let mut y = r.y;
     ui.text(head, Ink::Bone, r.x, y, &body.name);
     y += ui.line_of(head) + 2.0 * s;
-    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
+    let lines = detail >= 1;
+    let mut asked = None;
+    if lines || about.is_none() {
+        y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
+    }
     stage::rule(ui, r, y);
     y += 5.0 * s;
     ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
     y += ui.line_of(Style::Head) + 2.0 * s;
-    let lines = detail >= 1;
+    let mut row = |ui: &mut Ui<'_, C>,
+                   key: &'static str,
+                   y: f32,
+                   icon: (Option<&str>, &str),
+                   name: &str,
+                   line: Option<&str>| {
+        let line = line.filter(|l| !l.is_empty());
+        if lines || line.is_none() {
+            return stage::thing(ui, Rect { y, ..r }, icon, name, line);
+        }
+        let mark = 14.0 * s;
+        let room = Rect::new(r.x, y, r.w - mark - 4.0 * s, r.h);
+        let high = stage::thing(ui, room, icon, name, line.filter(|_| about == Some(key)));
+        let at = Rect::new(r.x + r.w - mark, y + 3.0 * s, mark, mark);
+        stage::question(ui, at, about == Some(key));
+        let id = Id::of("create.about", key);
+        if ui.pressed_on(&id, Rect::new(r.x, y, r.w, high - 1.0 * s), name) {
+            asked = Some(key);
+        }
+        high
+    };
     let start = &body.start;
-    for template in [&start.weapon, &start.off] {
+    for (key, template) in [("weapon", &start.weapon), ("off", &start.off)] {
         if template.is_empty() {
             continue;
         }
         let name = crate::words::item_name(template);
-        let line = find("item", template, "line").filter(|_| lines);
+        let line = find("item", template, "line");
         let icon = looks.item(template);
-        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "item"), &name, line);
+        y += row(ui, key, y, (icon.as_deref(), "item"), &name, line);
     }
     if let Some(def) = pack.abilities.get(body.skill as usize) {
         let name = crate::words::ability_name(&def.key, &def.ability.name);
         let name = say(W::BodycardSkill, &[("ability", name.as_str().into())]);
-        let line = find("ability", &def.key, "line").filter(|_| lines);
+        let line = find("ability", &def.key, "line");
         let icon = looks.ability(&def.key);
-        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line);
+        y += row(ui, "skill", y, (icon.as_deref(), "skill"), &name, line);
     }
     y += 1.0 * s;
     stage::rule(ui, r, y);
@@ -261,6 +297,7 @@ fn body_words<C: Canvas>(
         &name,
         Some(line),
     );
+    asked
 }
 
 /// The panel on wood, right of the body: what it is made of, and how it fights best.

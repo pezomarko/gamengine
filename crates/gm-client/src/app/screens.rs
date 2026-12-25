@@ -695,6 +695,11 @@ impl App {
                 crate::web::tell_page("fullscreen", "toggle");
                 self.screens.menu = None;
             }
+            MenuAction::PageTitle => {
+                #[cfg(target_arch = "wasm32")]
+                crate::web::tell_page("title", "");
+                self.screens.menu = None;
+            }
         }
         match front {
             Action::None => {}
@@ -731,6 +736,11 @@ impl App {
                 (false, _) => "screen ".to_string(),
             };
             if tell != self.web.told {
+                // The first time the form is asked for: whose name to fill in (the last
+                // account's, CLIENT.md 8), as the native login has it filled in.
+                if at_login && !self.settings.email.is_empty() {
+                    crate::web::tell_page("account", &self.settings.email);
+                }
                 if let Some((kind, text)) = tell.split_once(' ') {
                     crate::web::tell_page(kind, text);
                 }
@@ -738,8 +748,9 @@ impl App {
             }
             if at_login
                 && !front.busy()
-                && let Some((email, password, register)) = crate::web::take_login()
+                && let Some((email, password, register, asks)) = crate::web::take_login()
             {
+                self.web.asks_to_save = asks;
                 front.page_login(email, password, register);
             }
         }
@@ -1016,7 +1027,13 @@ impl App {
             .active
             .as_ref()
             .map_or(1.0, |a| a.window.scale_factor() as f32);
-        ui::touch_scale(dpr)
+        let touch = ui::touch_scale(dpr);
+        match self.active.as_ref() {
+            Some(a) if self.screens.front_up => {
+                ui::front_scale((a.config.width as f32, a.config.height as f32), touch)
+            }
+            _ => touch,
+        }
     }
 }
 
@@ -1503,6 +1520,7 @@ impl App {
                         && self.online.as_ref().is_some_and(|o| o.gm),
                     travel: playing && hub.is_some(),
                     leave: returns && self.online.is_some(),
+                    title: cfg!(target_arch = "wasm32") && self.online.is_none(),
                     fullscreen: cfg!(not(target_arch = "wasm32")),
                     #[cfg(target_arch = "wasm32")]
                     page_fullscreen: Some(crate::web::fullscreen_on()),

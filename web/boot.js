@@ -89,6 +89,8 @@ const tabs = [field("login.tab.log_in"), field("login.tab.new_account")];
 function tell(text, plain = false) {
   notice.textContent = text;
   notice.classList.toggle("plain", plain);
+  // With a keyboard over the page the form scrolls: what it answers is brought into sight.
+  if (text && !plain) notice.scrollIntoView({ block: "nearest" });
 }
 function form(shown, text = "", waiting = false) {
   front.hidden = !shown;
@@ -100,6 +102,16 @@ function form(shown, text = "", waiting = false) {
     canvas.focus();
   }
   fitView();
+  if (shown && !waiting) tell(text);
+}
+
+// The account that logged in here last (docs/CLIENT.md 8: the client keeps its name in this
+// browser's settings, and says it once). The login has it filled in, as the native one has;
+// a new account is another one, so that tab begins empty, until something is typed.
+let lastAccount = "";
+function remembered(name) {
+  lastAccount = name;
+  if (!account.value && !panel.classList.contains("new")) account.value = name;
 }
 
 // A new account types its password twice (there is no reset: a typo would lock it away),
@@ -112,12 +124,27 @@ function registering(on) {
 }
 tabs.forEach((tab, i) => tab.addEventListener("click", () => {
   registering(i === 1);
+  if (i === 1 && account.value === lastAccount) account.value = "";
+  else if (i === 0 && !account.value) account.value = lastAccount;
   tell("");
   (account.value ? password : account).focus();
 }));
 field("login.show_password").addEventListener("change", (e) => {
   password.type = again.type = e.target.checked ? "text" : "password";
 });
+
+// Whether the browser will ask if it may keep this password (docs/WEB.md 3.9): Chromium does,
+// of one that was typed and not filled in by itself. Its question stands over the picture's
+// top right corner, where the game says what to do, until it is answered, and a page cannot
+// take it away: so the game leaves the pointer free that once.
+function willAsk() {
+  if (coarse || !("PasswordCredential" in globalThis)) return false;
+  try {
+    return !password.matches(":autofill");
+  } catch {
+    return false;
+  }
+}
 
 panel.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -136,18 +163,23 @@ panel.addEventListener("submit", (e) => {
     tell(T("ui.login_error." + fault));
     return;
   }
-  globalThis.gmLogin = { user: account.value.trim(), password: password.value, register };
+  globalThis.gmLogin = { user: account.value.trim(), password: password.value, register, asks: willAsk() };
   // The client takes the password out of `gmLogin` once; the page keeps no copy.
   password.value = "";
   again.value = "";
   form(true, "", true);
 });
-field("login.offline").addEventListener("click", () => {
+// The walk around a bare map, for a page that cannot play the game: where it can, the
+// button is not shown (it was the one thing on a newcomer's first page that asked for
+// nothing, and it led to an empty room; docs/WEB.md 5).
+function walkOffline(on) {
   const q = new URLSearchParams(location.search);
-  q.set("offline", "1");
+  if (on) q.set("offline", "1");
+  else for (const key of ["offline", "map"]) q.delete(key);
   running = false;
   location.search = q.toString();
-});
+}
+field("login.offline").addEventListener("click", () => walkOffline(true));
 
 // What a player reads when the client has given up for a reason of the machine's (it names
 // files and devices, and is for whoever reads the console, `GM-ERROR`): one of the table's
@@ -187,6 +219,10 @@ async function start(options, build) {
       form(true, text);
       return;
     }
+    if (kind === "account") {
+      remembered(text);
+      return;
+    }
     if (kind === "login-wait") {
       form(true, "", true);
       return;
@@ -207,6 +243,11 @@ async function start(options, build) {
     }
     if (kind === "no-field") {
       keyboardFor(null);
+      return;
+    }
+    if (kind === "title") {
+      // The menu's way back from the offline walk.
+      walkOffline(false);
       return;
     }
     if (kind === "fullscreen") {
@@ -479,6 +520,7 @@ field("turn.go").hidden = !canFill;
     return;
   }
   takesLogin = true;
+  field("login.offline").hidden = true;
   // The client starts at once, behind the form: it asks for the form when it wants it.
   await start({ ...options, "third-person": options["third-person"] || "1" }, build);
 })();

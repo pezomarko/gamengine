@@ -350,6 +350,28 @@ impl Chat {
             &mut self.line,
             Field::text(gm_net::control::MAX_CHAT_CHARS),
         );
+        // Under fingers the two keys that end a line are buttons beside it.
+        let mut send = false;
+        if ui.touch {
+            let high = ui.button_height();
+            let y = field.y + label + (field.h - label - high) * 0.5;
+            let mut x = field.x + field.w + 4.0 * s;
+            let [sends, closes] = [
+                (id!("chat.send"), w(W::UiChatSend)),
+                (id!("chat.close"), w(W::UiChatClose)),
+            ]
+            .map(|(id, words)| {
+                let wide = ui.text_width(words) + 20.0 * s;
+                let at = Rect::new(x, y, wide, high);
+                x += wide + 4.0 * s;
+                ui.button(id, at, words)
+            });
+            send = sends;
+            if closes {
+                self.drop_line();
+                return None;
+            }
+        }
         // `/r ` becomes `/w NAME ` as it is typed: whom the answer goes to is on the
         // screen before it is sent, whatever whisper arrives meanwhile.
         if self.line == "/r "
@@ -362,7 +384,7 @@ impl Chat {
             self.drop_line();
             return None;
         }
-        if ui.key(Key::Enter) {
+        if ui.key(Key::Enter) || send {
             self.open = false;
             let said = std::mem::take(&mut self.line);
             return match said.trim().strip_prefix('/') {

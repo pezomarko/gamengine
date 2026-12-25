@@ -2363,6 +2363,58 @@ fn the_chains_window_closes_and_a_press_too_late_is_the_first_stage() {
     assert_eq!(running(&zone, a), Some(s1));
 }
 
+/// WEB.md 3.3: a body lives by its client's frames, and a client that stops in the middle of a
+/// dash (its page went into a hidden tab) would leave it untouchable for as long as it is
+/// quiet. `Zone::quiet` ends what it was doing, brings it down to its ground, and leaves what
+/// was done to it; with the client's next frame it is the client's again.
+#[test]
+fn a_quiet_clients_body_can_be_hit_and_is_the_clients_again() {
+    let (world, mut zone, a, b) = duel(0.0, 48.0);
+    let still = input(180.0, 0.0, 0);
+    let frames = [(a, input(0.0, 0.0, 0)), (b, still)];
+    run(&mut zone, &world, &frames, 2);
+    tick(
+        &mut zone,
+        &world,
+        &[(a, active(0.0, 0.0, 1)), (b, still)],
+        0,
+    );
+    run(&mut zone, &world, &frames, 1);
+    let p = zone.player(a).unwrap();
+    assert!(p.mover.invulnerable(p.last_input_tick), "in its dash");
+    // (As if it had leapt as well.)
+    zone.player_mut(a).unwrap().mover.mv.origin.z += 40.0;
+    // From here the other alone plays: a blow every second, for five seconds.
+    let blows = |zone: &mut Zone| {
+        for i in 0..5 * 64 {
+            let swing = if i % 64 == 0 { buttons::PRIMARY } else { 0 };
+            tick(zone, &world, &[(b, input(180.0, 0.0, swing))], 0);
+        }
+        hits(zone, HitKind::Melee)
+    };
+    assert_eq!(blows(&mut zone), 0, "its dash lasts as long as it is quiet");
+    zone.quiet(a, &world);
+    let p = zone.player(a).unwrap();
+    assert!(p.mover.script.is_none() && p.mover.mv.velocity == Vec3::ZERO);
+    assert!(
+        (p.mover.mv.origin.z - REST_Z).abs() < 1.0,
+        "it is on its ground"
+    );
+    assert!(blows(&mut zone) > 0, "and can be hit");
+    let was = zone.player(a).unwrap().mover.mv.origin;
+    run(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, -1.0, 0)), (b, still)],
+        40,
+    );
+    let is = zone.player(a).unwrap().mover.mv.origin;
+    assert!(
+        (is - was).length() > 20.0,
+        "and walks when its client is back"
+    );
+}
+
 #[test]
 fn a_dash_cuts_a_recovery_and_cannot_be_hit_in_its_first_150_ms() {
     let (world, mut zone, a, b) = duel(0.0, 48.0);

@@ -388,6 +388,15 @@ impl App {
         if self.screen_up() {
             return Zone::Ui;
         }
+        // The chat's line and the two buttons beside it, while it is open over the game.
+        let on_the_line = |s: &ui::Seen| {
+            s.id.as_ref()
+                .is_some_and(|id| id.as_str().starts_with("chat."))
+                && s.rect.contains(at)
+        };
+        if self.screens.chat.open && self.screens.ui.seen.iter().any(on_the_line) {
+            return Zone::Ui;
+        }
         if let Some((b, _)) = self
             .pointer
             .touch_buttons

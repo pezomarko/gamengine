@@ -92,6 +92,7 @@ const ALL: Offers = Offers {
     gm: false,
     travel: true,
     leave: true,
+    title: false,
     fullscreen: true,
     page_fullscreen: None,
     quit: true,

@@ -504,6 +504,9 @@ pub struct Zone {
     pub events: Vec<ZoneEvent>,
 }
 
+/// How far down a quiet client's body looks for its ground (`Zone::quiet`).
+const QUIET_FALL: f32 = 4096.0;
+
 impl Zone {
     /// `spawns` are hull-origin spawn points; an empty list spawns at the origin.
     pub fn new(rate: TickRate, seed: u64, spawns: Vec<Spawn>, content: ContentPack) -> Zone {
@@ -873,6 +876,27 @@ impl Zone {
                 p.mover.reset_actions();
             }
         }
+    }
+
+    /// A client that has gone quiet (a page in a hidden tab, WEB.md 3.3). A client's body
+    /// lives by the client's frames, so without them its time stands still, and what it was
+    /// in the middle of would last: a dash's untouchable moment, a raised guard, a leap.
+    /// They end here and it comes down where it is. It stands, sees nothing of its own and
+    /// can be hurt as before; with the client's next frame it is the client's again.
+    pub fn quiet(&mut self, id: EntityId, world: &dyn CollisionWorld) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if !p.alive || p.ghost || p.driver != Driver::Client {
+            return;
+        }
+        p.mover.let_go();
+        let mv = &mut p.mover.mv;
+        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
+        if !down.start_solid && down.fraction < 1.0 {
+            mv.origin = down.end;
+        }
+        mv.velocity = Vec3::ZERO;
     }
 
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {

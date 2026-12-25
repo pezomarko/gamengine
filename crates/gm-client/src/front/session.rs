@@ -65,6 +65,26 @@ impl Front {
             .map_or(SessionId([0; 16]), |a| a.session)
     }
 
+    /// Whether another window or device plays the character picked: the list says it is in
+    /// a zone, and not because this client has just left it there; or no zone let go of it
+    /// when Play was pressed.
+    pub(super) fn picked_elsewhere(&self) -> bool {
+        self.characters.get(self.picked).is_some_and(|c| {
+            self.elsewhere == Some(c.id) || (!self.left && c.location != LocationSummary::Offline)
+        })
+    }
+
+    /// Play a character here that another window plays: that one is sent away, and the
+    /// entry is asked for once the hub has told its zone.
+    pub(super) fn play_here(&mut self, character: CharacterId) {
+        self.ask(w(W::UiCharactersTakingOver));
+        let session = self.session();
+        self.send(
+            Step::PlayHere,
+            PlayerRequest::PlayHere { session, character },
+        );
+    }
+
     pub(super) fn enter(&mut self, character: CharacterId, zone: String) {
         self.ask(w(W::UiLoginWayIn));
         let session = self.session();
@@ -75,7 +95,12 @@ impl Front {
         };
         // A person's entry is tried again while the zone left is still saving.
         if self.auto.is_none() {
-            self.retry = Some((Instant::now(), Step::Enter, req, RETRIES));
+            let times = if self.left {
+                RETRIES
+            } else {
+                RETRIES_ELSEWHERE
+            };
+            self.retry = Some((Instant::now(), Step::Enter, req, times));
             self.retry_now();
         } else {
             self.send(Step::Enter, req);
@@ -161,6 +186,8 @@ impl Front {
         self.notice = why.to_string();
         self.entering.clear();
         self.retry = None;
+        // (Sent away because another window plays it now: nobody is saving, it is played.)
+        self.left = why != w(W::SaidKickedTakenText);
         if self.account.is_some() {
             self.screen = Screen::Characters;
             // Where the character is and how long it played have changed, once the zone
@@ -229,7 +256,7 @@ impl Front {
             _ => false,
         };
         if again && let Some((_, step, req, left)) = retry {
-            if step == Step::Enter {
+            if step == Step::Enter && self.left {
                 self.busy = w(W::UiLoginLeaving);
             }
             self.again_later(step, req, left - 1);
@@ -269,6 +296,23 @@ impl Front {
                 Action::None
             }
             (Step::Create, Ok(PlayerResponse::Character(c))) => self.created(c),
+            (Step::PlayHere, Ok(PlayerResponse::Ok)) => {
+                // Its zone was told: from here it is a character that is just leaving one.
+                self.elsewhere = None;
+                self.left = true;
+                if let Some(id) = self.characters.get(self.picked).map(|c| c.id) {
+                    self.enter(id, String::new());
+                    self.busy = w(W::UiCharactersTakingOver);
+                }
+                Action::None
+            }
+            (Step::Enter, Err(RpcError::Refused(HubError::Busy))) if self.auto.is_none() => {
+                // Nobody lets go of it: somebody plays it.
+                self.elsewhere = self.characters.get(self.picked).map(|c| c.id);
+                self.left = false;
+                self.screen = Screen::Characters;
+                Action::None
+            }
             (Step::Enter, Ok(PlayerResponse::Ticket(ticket))) => {
                 self.entering = ticket.zone.clone();
                 self.screen = Screen::Entering;
@@ -297,6 +341,12 @@ impl Front {
         self.picked = at(self.characters.iter().position(|c| Some(c.id) == was))
             .or_else(|| self.characters.iter().position(|c| c.name == self.prefer))
             .unwrap_or(0);
+        self.elsewhere = None;
+        // The zone this client left has let go, or is not going to be asked about again.
+        let away = |c: &CharacterSummary| c.location != LocationSummary::Offline;
+        if self.retry.is_none() || !self.characters.iter().any(away) {
+            self.left = false;
+        }
         match self.auto.clone() {
             Some(auto) if !auto.character.is_empty() => {
                 let found = self

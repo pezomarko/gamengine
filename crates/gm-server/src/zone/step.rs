@@ -22,7 +22,7 @@ impl Run {
             self.handle_event(ev);
         }
         self.settle_parties();
-        self.kick_idle();
+        self.quiet_clients();
         self.hub_bookkeeping();
         self.practice_bounds();
         self.expire_hires();
@@ -119,8 +119,10 @@ impl Run {
         }
     }
 
-    /// Once a second: a client that sent no input leaves (`INPUT_IDLE_SECS`, `FIRST_INPUT_SECS`).
-    pub(super) fn kick_idle(&mut self) {
+    /// Once a second: the body of a client that has gone quiet lets go of what it was doing
+    /// (`QUIET_SECS`), and a client that sent no input leaves (`INPUT_IDLE_SECS`,
+    /// `FIRST_INPUT_SECS`).
+    pub(super) fn quiet_clients(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             let hz = self.rate.hz() as u64;
             for (id, s) in &self.sessions {
@@ -134,6 +136,10 @@ impl Run {
                     .get(id)
                     .is_some_and(|h| h.ghost_since.is_some());
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
+                let quiet = crate::session::QUIET_SECS;
+                if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
+                    self.zone.quiet(*id, self.world.collision());
+                }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
                     s.kick(w(W::SaidKickedIdleText), 5);

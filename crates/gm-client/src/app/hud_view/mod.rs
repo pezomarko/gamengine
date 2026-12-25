@@ -76,6 +76,8 @@ impl HudCanvas for Hud {
 pub(crate) struct HudView<'a> {
     /// The names over the bodies in sight (LOOK.md 13), and the world's signs.
     pub tags: &'a [Tag],
+    /// The body whose plate stands at the top (`TargetSeen::id`).
+    pub picked: Option<u32>,
     /// The numbers floating over the bodies (LOOK.md 13.8).
     pub pops: &'a [crate::fx::Pop],
     /// The frame is seen from the own eyes: the own numbers have no head to float over
@@ -122,6 +124,8 @@ pub(crate) enum TagSide {
 /// one, and its health as a part of the whole when the frame knows both.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Tag {
+    /// The body's entity; `None` for a thing of the map.
+    pub of: Option<u32>,
     pub at: Vec3,
     pub name: String,
     pub side: TagSide,
@@ -200,7 +204,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         }
         None => Vec::new(),
     };
-    hud_tags(ui, vp, view.tags, &marks, &still.all);
+    hud_tags(ui, vp, (view.tags, view.picked), &marks, &still.all);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
         hud_goal(ui, goal, way);
     }

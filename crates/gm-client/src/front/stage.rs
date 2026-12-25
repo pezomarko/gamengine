@@ -204,6 +204,32 @@ pub fn thing<C: Canvas>(
     used.max(side) + 3.0 * s
 }
 
+/// The mark at the end of a row that answers when it is pressed: a question in a box; the
+/// box alone lit while the answer is out.
+pub fn question<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, open: bool) {
+    let s = ui.scale;
+    let words = w(W::UiCreateBodyAbout);
+    ui.canvas.layer(crate::ui::LAYER_PLATES);
+    let edge = if open {
+        crate::ui::palette::INK_RED
+    } else {
+        crate::ui::palette::PAPER_EDGE
+    };
+    for line in [
+        Rect::new(r.x, r.y, r.w, s),
+        Rect::new(r.x, r.y + r.h - s, r.w, s),
+        Rect::new(r.x, r.y, s, r.h),
+        Rect::new(r.x + r.w - s, r.y, s, r.h),
+    ] {
+        ui.canvas.rect(line.x, line.y, line.w, line.h, edge);
+    }
+    ui.canvas.layer(crate::ui::LAYER_INK);
+    let x = r.x + (r.w - ui.measure(Style::Text, words)) * 0.5;
+    let y = r.y + (r.h - ui.line_of(Style::Text)) * 0.5 + 2.0 * s;
+    let ink = if open { Ink::Gold } else { Ink::Dim };
+    ui.text(Style::Text, ink, x.round(), y.round(), words);
+}
+
 /// A sum of coin as a row of `thing`s is laid out: the skin's coin (12 dots, at its own
 /// size, in the middle of the picture's place) and the words beside it. Without the
 /// skin, the picture of an item's kind. Returns the row's height.

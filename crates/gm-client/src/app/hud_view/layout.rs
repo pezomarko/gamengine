@@ -15,6 +15,20 @@ pub(crate) const NARROW_DOTS: f32 = 760.0;
 /// The log beside the bar is no narrower than this many dots: a line of it is then some 25
 /// characters.
 const CHAT_LEAST: f32 = 150.0;
+/// A frame a finger plays in that is under this many dots wide is a phone's (780 to 932;
+/// a tablet's 1024 are a desk's room and more): it has a few names and not all of them
+/// (`few_tags`).
+const PHONE_DOTS: f32 = 950.0;
+
+/// Whether the frame is a phone's.
+pub(super) fn phone<C: ui::Canvas>(ui: &Ui<'_, C>) -> bool {
+    ui.touch && ui.size().0 < PHONE_DOTS * ui.scale
+}
+
+/// Under fingers the right edge is the thumb's (MODES.md 5.6): Menu and Sit stand there, one
+/// under the other in the corner, and the tracker and the banners keep this much left of it.
+/// A button a thumb has learned stays where it is, whatever a plate has to say.
+pub(crate) const FINGER_COLUMN: f32 = CELL + 8.0;
 /// The player's plate.
 const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;
@@ -85,7 +99,9 @@ impl HudPlaces {
         let own = Rect::new(m, m, OWN_W * s, OWN_H * s);
         let side_w = if narrow { 190.0 } else { OWN_W } * s;
         let squad = Rect::new(m, own.y + own.h, side_w, 0.0);
-        let tracker = Rect::new(w - m - side_w.min(200.0 * s), m, side_w.min(200.0 * s), 0.0);
+        let edge = w - m - if touch { FINGER_COLUMN * s } else { 0.0 };
+        let tracker_w = side_w.min(200.0 * s);
+        let tracker = Rect::new(edge - tracker_w, m, tracker_w, 0.0);
         // The one fought: in the middle; where the middle lies under the own plate or the
         // tracker (a narrow frame), between the two.
         let target = {
@@ -218,9 +234,10 @@ pub(crate) fn hotbar_rects(
         .collect()
 }
 
-/// The controls a finger may land on (MODES.md 5.6): the menu and the rest under the
-/// tracker's corner, top right (side by side where a long tracker leaves no room for one
-/// under the other); in the action and gun styles the jump and the second move bottom
+/// The controls a finger may land on (MODES.md 5.6): the menu in the top right corner and
+/// the rest under it, always there (until 2026-12-25 they hung under the tracker, and moved
+/// whenever it had more or less to say: a playtester's Sit was Menu in the middle of a
+/// fight); in the action and gun styles the jump and the second move bottom
 /// right, over the bar's line where the bar reaches under them; `E` above them while
 /// something is in reach to use (`use_in_reach`); and the bar's cells, where the last
 /// frame's HUD drew them (`last`). None is smaller than a cell of the bar: 44 dots, 7 to
@@ -236,7 +253,6 @@ pub(crate) fn touch_controls(
     let m = MARGIN * s;
     let mut out = Vec::new();
     let small = CELL * s;
-    let top = last.map_or(m, |l| l.tracker_bottom.max(m)) + 6.0 * s;
     // The objective's paper opens the journey's map.
     out.extend(
         last.and_then(HudPlaces::tracker_paper)
@@ -253,19 +269,11 @@ pub(crate) fn touch_controls(
     } else {
         h - m - side
     };
-    out.push((
-        TouchButton::Menu,
-        ui::Rect::new(w - m - small, top, small, small),
-    ));
-    // The rest stands under the menu, over whatever is lowest on that side; the room is
-    // counted with `E` there, so that it does not jump when something comes in reach.
     let step = small + 8.0 * s;
-    let sit = if top + step + small <= y - gap - side - 4.0 * s {
-        ui::Rect::new(w - m - small, top + step, small, small)
-    } else {
-        ui::Rect::new(w - m - small - step, top, small, small)
-    };
-    out.push((TouchButton::Sit, sit));
+    for (button, top) in [(TouchButton::Menu, m), (TouchButton::Sit, m + step)] {
+        let at = ui::Rect::new(w - m - small, top, small, small);
+        out.push((button, at));
+    }
     if rpg {
         out.push((
             TouchButton::Secondary,

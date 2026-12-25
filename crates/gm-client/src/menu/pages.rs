@@ -10,6 +10,7 @@ enum Does {
     Keys,
     Fullscreen,
     Leave,
+    Title,
     Quit,
 }
 
@@ -65,6 +66,16 @@ fn entries(offers: Offers) -> Vec<Entry> {
             Does::Open(action),
         )));
     }
+    // (A keyboard opens the line with a key, which the corner of the frame names.)
+    if offers.people && offers.platform == keys::Platform::Touch {
+        let action = A::Chat;
+        group.push(Some((
+            id!("menu.chat"),
+            W::UiMenuChat,
+            None,
+            Does::Open(action),
+        )));
+    }
     if offers.travel {
         group.push(Some((
             id!("menu.travel"),
@@ -91,6 +102,10 @@ fn entries(offers: Offers) -> Vec<Entry> {
             None,
             Does::Leave,
         )));
+    }
+    if offers.title {
+        let words = W::UiMenuToTitle;
+        last.push(Some((id!("menu.title"), words, None, Does::Title)));
     }
     if offers.quit {
         last.push(Some((id!("menu.quit"), W::UiMenuQuit, None, Does::Quit)));
@@ -280,6 +295,7 @@ impl GameMenu {
             }
             Some(Does::Fullscreen) => MenuAction::PageFullscreen,
             Some(Does::Leave) => MenuAction::Leave,
+            Some(Does::Title) => MenuAction::PageTitle,
             Some(Does::Quit) => MenuAction::Quit,
             None => MenuAction::None,
         }
@@ -510,6 +526,7 @@ mod tests {
                         gm: false,
                         travel: true,
                         leave: true,
+                        title: false,
                         fullscreen: true,
                         page_fullscreen: None,
                         quit: true,

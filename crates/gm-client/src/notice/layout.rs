@@ -78,7 +78,13 @@ impl HudLayout {
         // beside them, under the plate of the one fought; in a narrower frame under the own
         // plate, left of the tracker's column (over the end of the squad's plate, where
         // there is one, for its seconds).
-        let column = w - margin - if narrow { 190.0 * s } else { 200.0 * s } - 6.0 * s;
+        // (Under fingers the tracker leaves the corner to the thumb's buttons.)
+        let thumb = if touch {
+            crate::app::FINGER_COLUMN * s
+        } else {
+            0.0
+        };
+        let column = w - margin - thumb - if narrow { 190.0 * s } else { 200.0 * s } - 6.0 * s;
         let own = margin + 218.0 * s + 6.0 * s;
         let beside = 2.0 * (w * 0.5 - own).min(column - w * 0.5);
         let banner = if beside >= super::draw::BANNER_WIDE * s {
