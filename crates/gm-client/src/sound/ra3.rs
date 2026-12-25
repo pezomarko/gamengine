@@ -759,7 +759,6 @@ fn ra3_k3_a_cast_that_ran_its_course_is_cut_when_its_first_sample_was_lost() {
 /// eight (SOUND.md 3), and whatever else that frame would have started further off is not
 /// heard. (Her designer gave the Burn's `pulse` a `most = 2` for the same reason.)
 #[test]
-#[ignore = "RA3 S3: until its cure"]
 fn ra3_k5_eight_burns_end_in_one_frame() {
     use gm_core::vocab::Status;
     let (mut s, _) = scene(TickRate::COMBAT);

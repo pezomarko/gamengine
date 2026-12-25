@@ -98,6 +98,9 @@ hit = { patch = "hit", pitch = 1.00, gain = 0.80, at = "hit" }
 # the window closing on nothing (its last tick).
 whiff = { patch = "blunt_swing", pitch = 0.80, gain = 0.25, at = "feet" }
 
+# A status's `ends` keeps two a frame, the nearest (review RA3, S3): an area lays its status on
+# up to eight bodies on one tick, and they end on one tick, which took the frame's eight cues.
+
 # ---- Quickening (1.4) ----
 [[set]]
 key = "haste"
@@ -108,7 +111,7 @@ cast = { patch = "boon_land", pitch = 1.20, gain = 0.80, at = "feet", layer = { 
 [[set]]
 key = "status/haste"
 # Quickened ends: the bit cleared.
-ends = { patch = "boon_end", pitch = 1.20, gain = 0.50, at = "body" }
+ends = { patch = "boon_end", pitch = 1.20, gain = 0.50, at = "body", most = 2 }
 
 # ---- Fireball (1.5) ----
 [[set]]
@@ -142,7 +145,7 @@ caught = { patch = "blunt_hit", pitch = 0.80, gain = 0.50, at = "hit", most = 3 
 [[set]]
 key = "status/silence"
 # Silenced ends: the bit cleared; the voice back.
-ends = { patch = "boon_land", pitch = 1.50, gain = 0.45, at = "body" }
+ends = { patch = "boon_land", pitch = 1.50, gain = 0.45, at = "body", most = 2 }
 # a cast the own body presses while Silenced and the prediction refuses: its fizzle.
 refused = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "listener" }
 
@@ -170,7 +173,7 @@ key = "status/burn"
 # A pulse: a word of a hit on a Burning body stamped on a pulse tick; every Burning body
 # pulses on the same zone tick, so at most two in a frame, the nearest.
 pulse = { patch = "fire_impact", pitch = 1.70, gain = 0.25, at = "hit", most = 2 }
-ends = { patch = "fire_out", pitch = 1.20, gain = 0.40, at = "body" }
+ends = { patch = "fire_out", pitch = 1.20, gain = 0.40, at = "body", most = 2 }
 
 # ---- The Kick (First Person's key 2) ----
 [[set]]
