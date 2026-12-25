@@ -1221,6 +1221,18 @@ impl App {
         at
     }
 
+    /// On land, the zone of the land the own body is in for what the game says of it
+    /// (`land::zone_said`): `None` on a map and before the body is in the zone.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn land_zone(&self) -> Option<String> {
+        let land = self.land.as_ref()?;
+        let c = self.online.as_ref()?.client.as_ref()?;
+        let at = c.mover.mv.origin;
+        let was = self.screens.notices.here();
+        let zone = crate::land::zone_said(land.world.zones(), at.x, at.y, was);
+        Some(zone.unwrap_or_default().to_string())
+    }
+
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
     /// thing in reach, toasts, a banner, a lesson and the corner plate while nothing is
     /// over the game; with a window up, only a card. Nothing before the body is in the
@@ -1241,6 +1253,12 @@ impl App {
         self.screens.notices.prompt(prompt);
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
+        // On land the place is the land's zone the body stands in (WORLD.md 2.4): its
+        // name is said in a banner on entering it, as a zone's is on arrival.
+        #[cfg(not(target_arch = "wasm32"))]
+        let on_land = self.land_zone();
+        #[cfg(not(target_arch = "wasm32"))]
+        let here = on_land.as_deref().unwrap_or(here);
         if playing {
             self.screens.notices.arrive(here);
             #[cfg(not(target_arch = "wasm32"))]

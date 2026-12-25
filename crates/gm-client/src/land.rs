@@ -65,6 +65,29 @@ const SKIRT_MARGIN: f32 = 8.0;
 const TREE_REACH: f64 = 4096.0;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
+/// How far inside a zone's line a body stands before it is in that zone for what the
+/// game says (`zone_said`), units: four metres.
+const ZONE_EDGE: f64 = 128.0;
+
+/// The zone a body at `(x, y)` is in for what the game says of it (WORLD.md 2.4: its name
+/// in a banner on entering, the corner's line): the key of the zone that holds the point,
+/// once the point is `ZONE_EDGE` units inside that zone's line. Nearer a line than that,
+/// or outside every zone, the body is where it `was`, if that is a zone of this land: a
+/// body that stands on a line or walks along it is in one zone, and a zone's name is
+/// said once on entering. With no zone to have been in, the one that holds the point;
+/// `None` outside every zone.
+pub fn zone_said<'a>(
+    zones: &'a [gm_land::regions::Zone],
+    x: f32,
+    y: f32,
+    was: &str,
+) -> Option<&'a str> {
+    let was = zones.iter().find(|z| z.key == was);
+    match gm_land::regions::zone_at(zones, x, y) {
+        Some(at) if at.distance >= ZONE_EDGE || was.is_none() => Some(&zones[at.zone].key),
+        _ => was.map(|z| z.key.as_str()),
+    }
+}
 
 /// The world's one sun and its dome as they light a face nothing shades (WORLD.md 8): what
 /// `light` bakes from the same keys on a piece (`_sunlight`, `_sunlight2`, `light` and their
@@ -2023,6 +2046,54 @@ mod tests {
         // The sky and the sun are the zones' too.
         let here = airs.at(-32000.0, 32000.0);
         assert!(here.sky.is_some() && here.sun.is_some());
+    }
+
+    #[test]
+    fn a_zones_name_is_said_once_a_body_stands_inside_its_line() {
+        // Two zones that share the line x = 0.
+        let zones = [
+            zone(
+                "quarry_hills",
+                &[[-64000, 0], [0, 0], [0, 64000], [-64000, 64000]],
+                "0.00001",
+            ),
+            zone(
+                "city",
+                &[[0, 0], [64000, 0], [64000, 64000], [0, 64000]],
+                "0.00003",
+            ),
+        ];
+        let said = |x: f32, was: &str| zone_said(&zones, x, 32000.0, was);
+        // A body put down anywhere in a zone is in it at once, on the line's very edge
+        // too, whatever place it came from.
+        assert_eq!(said(-5000.0, ""), Some("quarry_hills"));
+        assert_eq!(said(-1.0, "town"), Some("quarry_hills"));
+        assert_eq!(said(0.0, ""), Some("city"));
+        // Walking east across the line: still the hills until four metres inside the
+        // City, then the City; and back the same way.
+        let mut here = "quarry_hills".to_string();
+        let mut entered = Vec::new();
+        for step in -100..=100 {
+            let x = step as f32 * 4.0;
+            let now = said(x, &here).unwrap().to_string();
+            if now != here {
+                entered.push((x, now.clone()));
+                here = now;
+            }
+        }
+        assert_eq!(entered, [(128.0, "city".to_string())]);
+        // A body that walks along the line, a step to either side of it, stays where it
+        // is: no name is said again.
+        for k in 0..200 {
+            let x = if k % 2 == 0 { -40.0 } else { 90.0 };
+            assert_eq!(said(x, "city"), Some("city"));
+            assert_eq!(said(x, "quarry_hills"), Some("quarry_hills"));
+        }
+        assert_eq!(said(-128.0, "city"), Some("quarry_hills"));
+        // Outside every zone the body is where it was; with nowhere to have been, nowhere.
+        assert_eq!(said(-70000.0, "quarry_hills"), Some("quarry_hills"));
+        assert_eq!(said(-70000.0, ""), None);
+        assert_eq!(zone_said(&[], 0.0, 0.0, "city"), None);
     }
 
     #[test]
