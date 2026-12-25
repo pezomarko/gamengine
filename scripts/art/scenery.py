@@ -595,12 +595,139 @@ def valley_growth(model):
           fill='near')
 
 
+# The valley's things (docs/CONTENT.md 14.6e): what its landmarks need to be read as what they
+# are, made of the kits' own sheets as the town's things are. More rectangles of the sheets:
+# the village kit's coursed stone (five courses) and its rough stone, its round tiles.
+ASHLAR = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.6, 1.0, 0.98), (3.75, 1.5))
+TILES = ('mv:T_RoundTiles_BaseColor.png', (0.0, 0.0, 1.0, 1.0), (1.5, 1.5))
+LOG = dict(tint=(0.597, 0.656, 0.718), hsv=(0.5, 0.72, 1.0))
+def rod(a, b, r, sheet, n=6, **kw):
+    """A round pole of radius r from the point a to the point b."""
+    v = [b[i] - a[i] for i in range(3)]
+    length = math.sqrt(sum(c * c for c in v))
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, v[2] / length))))
+    yaw = math.degrees(math.atan2(v[1], v[0]))
+    return cylinder(r, 0.0, length, sheet, n=n, turn=(0, tilt, yaw), move=tuple(a), **kw)
+
+
+def log_seat():
+    """A seat by a fire: a log 1.8 m long and 0.44 m across lying along the model's Y, its
+    ends cut, on two stones, so that its top is a seat's height (0.47 m: 15 units)."""
+    r = 0.22
+    return [cylinder(r, -0.9, 0.9, BARK, n=9, caps=False, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03), **LOG),
+            cylinder(r * 0.94, -0.905, -0.895, WOOD, n=9, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03)),
+            cylinder(r * 0.94, 0.895, 0.905, WOOD, n=9, turn=(0, 90, 0), move=(0.0, 0.0, r + 0.03)),
+            kit('sn:Pebble_Square_2', centre=True, scale=(0.9, 1.2, 1.0), move=(-0.55, 0.0, 0.0)),
+            kit('sn:Pebble_Round_2', centre=True, scale=(0.9, 1.1, 1.2), turn=(0, 0, 70), move=(0.6, 0.02, 0.0))]
+
+
+def camp_tripod():
+    """Three poles lashed together over the fire, a chain from where they meet and a pot on
+    it, its bottom 0.75 m up: the fire is the map's, under it (`campfire_logs`)."""
+    parts = []
+    for i in range(3):
+        a = math.radians(90 + 120 * i)
+        parts.append(rod((1.0 * math.cos(a), 1.0 * math.sin(a), 0.0), (0.12 * math.cos(a), 0.12 * math.sin(a), 1.92),
+                         0.035, BARK, n=5, **LOG))
+    parts.append(cylinder(0.06, 1.62, 1.82, ROPE, n=6))
+    parts.append(cylinder(0.012, 1.18, 1.75, IRON, n=4, tint=IRON_DARK))
+    parts.append(kit('fp:Cauldron', scale=0.42, move=(0.0, 0.0, 0.75)))
+    return parts
+
+
+def shrine():
+    """A wayside shrine, the rest place's sign: a pillar of coursed stone 0.8 m square on a
+    step, a niche in its front with a bowl and a candle (the light's thing: the flame stands
+    at the wick, below), a cornice, a small gabled roof of tiles 1.4 m square with its gable
+    to the front, a stone knob on the front gable."""
+    s = 0.4
+    parts = [box((-0.52, -0.52, 0.0), (0.52, 0.52, 0.16), STONE),
+             box((-s, -s, 0.16), (s, s, 1.2), ASHLAR),
+             # The niche, 0.5 wide, 0.55 high and 0.3 deep, its floor at 1.2 m.
+             box((-s, -s + 0.3, 1.2), (s, s, 1.75), ASHLAR),
+             box((-s, -s, 1.2), (-0.25, -s + 0.3, 1.75), ASHLAR),
+             box((0.25, -s, 1.2), (s, -s + 0.3, 1.75), ASHLAR),
+             box((-0.3, -s - 0.06, 1.14), (0.3, -s + 0.3, 1.2), STONE),
+             box((-s, -s, 1.75), (s, s, 2.3), ASHLAR),
+             box((-0.47, -0.47, 2.3), (0.47, 0.47, 2.4), STONE)]
+    # The roof: two slabs from a ridge along the model's X (Blender's Y) at 2.85 m to eaves
+    # 0.7 m out at 2.4 m; a gable of stone under each end.
+    pitch = math.degrees(math.atan2(0.45, 0.7))
+    run = math.hypot(0.7, 0.45) + 0.04
+    tile = dict(tint=(0.56, 0.6, 0.66), hsv=(0.5, 0.12, 0.85))
+    parts.append(box((0.0, -0.72, 0.0), (run, 0.72, 0.05), TILES, turn=(0, pitch, 0), move=(0.0, 0.0, 2.85), **tile))
+    parts.append(box((-run, -0.72, 0.0), (0.0, 0.72, 0.05), TILES, turn=(0, -pitch, 0), move=(0.0, 0.0, 2.85), **tile))
+    for y in (-0.47, 0.47):
+        parts.append(prism([(-0.47, 0.0), (0.47, 0.0), (0.47, 0.15), (0.0, 0.45), (-0.47, 0.15)], -0.03, 0.03, ASHLAR,
+                           turn=(90, 0, 0), move=(0.0, y, 2.4)))
+    parts.append(cylinder(0.07, 2.86, 3.02, STONE, n=6, r1=0.03, at=(0.0, -0.66)))
+    parts.append(box((-0.03, -0.72, 2.84), (0.03, 0.72, 2.9), STONE))
+    # In the niche: a bowl and a candle.
+    parts.append(kit('fp:Pot_1', scale=0.42, move=(0.08, -0.22, 1.2)))
+    parts.append(kit('fp:Candle_1', scale=1.5, move=(-0.13, -0.24, 1.2)))
+    return parts
+
+
+def mill_wheel():
+    """The mill's wheel, 5 m across and 1.2 m wide (W4's): two rims of sixteen felloes,
+    eight spokes a side, sixteen paddles between the rims, a hub and its axle. Its plane is
+    the model's XZ (along the race), its axle the model's Y (Blender's X); still (E20)."""
+    big, ring_t, half = 2.5, 0.2, 0.6
+    parts = []
+    n = 16
+    chord = 2 * big * math.sin(math.pi / n) + 0.04
+    for side in (-half + 0.05, half - 0.05):
+        for k in range(n):
+            a = 360.0 * (k + 0.5) / n
+            parts.append(box((-0.05, -chord / 2, big - ring_t), (0.05, chord / 2, big), WOOD_DARK,
+                             turn=(a, 0, 0), move=(side, 0.0, big)))
+        for k in range(8):
+            a = 360.0 * k / 8
+            parts.append(box((-0.045, -0.06, 0.3), (0.045, 0.06, big - ring_t + 0.02), WOOD_DARK,
+                             turn=(a, 0, 0), move=(side, 0.0, big)))
+    for k in range(n):
+        a = 360.0 * k / n
+        parts.append(box((-half + 0.1, -0.03, big - 0.62), (half - 0.1, 0.03, big + 0.04), WOOD,
+                         turn=(a, 0, 0), move=(0.0, 0.0, big)))
+    parts.append(cylinder(0.34, -0.45, 0.45, WOOD_DARK, n=8, turn=(0, 90, 0), move=(0.0, 0.0, big)))
+    parts.append(cylinder(0.11, -0.95, 0.95, IRON, n=8, turn=(0, 90, 0), move=(0.0, 0.0, big), tint=IRON_DARK))
+    return parts
+
+
+def sluice():
+    """The head race's sluice at the weir: two posts and a beam over an opening of 1.4 m,
+    a gate of planks raised a hand in the posts' grooves, its rod through the beam to a
+    windlass on it."""
+    w = 0.7
+    parts = [box((-w - 0.24, -0.12, 0.0), (-w, 0.12, 2.1), WOOD_DARK),
+             box((w, -0.12, 0.0), (w + 0.24, 0.12, 2.1), WOOD_DARK),
+             box((-w - 0.4, -0.16, 2.1), (w + 0.4, 0.16, 2.34), WOOD_DARK)]
+    for i in range(4):
+        x0 = -w + 0.35 * i
+        parts.append(box((x0, -0.05, 0.18), (x0 + 0.35, 0.05, 1.18), PLANK))
+    parts.append(box((-w, -0.07, 1.0), (w, 0.07, 1.12), WOOD_DARK))
+    parts.append(cylinder(0.03, 1.12, 2.62, IRON, n=5, tint=IRON_DARK))
+    parts.append(cylinder(0.09, -0.3, 0.3, WOOD, n=8, turn=(0, 90, 0), move=(0.0, 0.0, 2.5)))
+    for x in (-0.33, 0.33):
+        parts.append(box((x - 0.04, -0.1, 2.34), (x + 0.04, 0.1, 2.6), WOOD_DARK))
+    parts.append(box((0.3, -0.02, 2.48), (0.36, 0.02, 2.82), WOOD))
+    return parts
+
+
 def valley_things(model):
     """The valley's things (docs/CONTENT.md 14.6e), in the order a newcomer meets them."""
+    near = dict(fill='near')
     # The far crowns of the two pines the old family has, in their trees' own space (they are
     # not stored at half), so that the land may stand them with pine_c on the slopes.
     for t in ('pine_a', 'pine_b'):
         model(t + '_crown', conifer_crown(**PINE_CROWNS[t]), **CONE_MODEL)
+    # Rest here: the fire's seats and its pot; the shrine.
+    model('log_seat', log_seat(), foot=(0.0, 0.0), texture=128, **near)
+    model('camp_tripod', camp_tripod(), foot=(0.0, 0.0), texture=128, **near)
+    model('shrine', shrine(), foot=(0.0, 0.0), **near)
+    # The mill.
+    model('mill_wheel', mill_wheel(), foot=(0.0, 0.0), **near)
+    model('sluice', sluice(), foot=(0.0, 0.0), texture=128, **near)
 
 
 def sources_of(m):

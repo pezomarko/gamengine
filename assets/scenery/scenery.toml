@@ -1234,3 +1234,82 @@ mins = [-78, -72, 0]
 maxs = [51, 67, 236]
 blocks = false
 boxes = []
+
+[shrine]
+source = ["fp:Candle_1", "fp:Pot_1", "mv:T_RockTrim_BaseColor", "mv:T_RoundTiles_BaseColor"]
+licence = "CC0-1.0"
+place = "the valley's four wayside shrines (W10 5.10: R5, R7, R8, R11), in place of the pillar and roof solids and of `shrine_bowl`: the niche faces +X, to the way; the light's thing is its candle: a `gm_flame` of 0.5 at the wick, 8 units out, 4 right (-Y), 46 up, turned with the yaw; the `gm_shrine` 1.4 m before it"
+triangles = 1464
+texture = 256
+bytes = 58162
+etc_bytes = 57121
+cutout = false
+mins = [-24, -25, 0]
+maxs = [24, 25, 97]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-13, -13, 0], maxs = [13, 13, 74] },
+  { solid = "shadow_only", mins = [-23, -24, 74], maxs = [23, 24, 91] },
+]
+
+[log_seat]
+source = ["mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree", "sn:Pebble_Round_2", "sn:Pebble_Square_2"]
+licence = "CC0-1.0"
+place = "a campfire's seat (W10 5.10: two at each fire, 2.5 m off, in the benches' place): a log 1.8 m long along the model's Y on two stones, its top 15 units (a seat's height, walked over: no collider)"
+triangles = 274
+texture = 128
+bytes = 15688
+etc_bytes = 15535
+cutout = false
+mins = [-7, -29, 0]
+maxs = [7, 29, 15]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-6, -28, 0], maxs = [6, 28, 14] },
+]
+
+[camp_tripod]
+source = ["fp:Cauldron", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "over a camp's fire (the camps of Orchard Wood and Ridge Wood): stands at the `campfire_logs`' origin, the pot's bottom 24 units over the ground, in its flame; three poles 1 m out, no collider (the fire's row has one)"
+triangles = 1477
+texture = 128
+bytes = 34435
+etc_bytes = 34086
+cutout = false
+mins = [-33, -29, 0]
+maxs = [17, 29, 63]
+blocks = false
+boxes = []
+
+[mill_wheel]
+source = ["fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the mill's wheel (W10 5.4), in place of the wheel's plain volume: 5 m across, 1.2 m wide, its plane the model's XZ (along the race), its axle along Y (0.3 m of it into the house's wall); the origin under the rim's lowest point, 0.3 m over the tail race's bed; still (W6 E20)"
+triangles = 824
+texture = 256
+bytes = 50266
+etc_bytes = 47063
+cutout = false
+mins = [-82, -31, 0]
+maxs = [82, 31, 164]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-80, -19, 0], maxs = [80, 19, 160] },
+]
+
+[sluice]
+source = ["fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the head race's sluice at the mill's weir (W10 2.5, [mill] race: where the race leaves the pond): the opening across the model's Y, 1.4 m, its foot on the race's bed; the gate raised a hand"
+triangles = 176
+texture = 128
+bytes = 11835
+etc_bytes = 10986
+cutout = false
+mins = [-6, -36, 0]
+maxs = [6, 36, 91]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-5, -35, 0], maxs = [5, 35, 75] },
+]
