@@ -955,3 +955,195 @@ fn ra4_d_in_a_browser_the_notes_of_a_sleep_all_start_at_once() {
         "the valley's first bars start at once"
     );
 }
+
+/// RA4, a check that passes (what the maker's test leaves out): its orders `Set`, `Gain`,
+/// `Place`, `Holy` and `Danger` are taken by a render outside `assert_no_alloc`, and no
+/// change of place, death, rising, zone left, box, or layer going out is ever taken inside
+/// one. Here every kind of order is taken by the callback under the allocator that panics,
+/// at odd moments of 250 s of the valley, the dungeon, the round alone and the stings, with
+/// buffers that do not end on the music's blocks.
+#[test]
+fn ra4_ok_every_order_taken_in_the_callback_allocates_nothing() {
+    let mut m = Mixer::new(std::sync::Arc::new(hold_all(&render_all())), 44_100);
+    let q = Queue::default();
+    let mut out = vec![0.0f32; 2 * 441];
+    let dungeon = Order::Place {
+        piece: Some(n("dungeon")),
+        round: None,
+    };
+    let alone = Order::Place {
+        piece: None,
+        round: Some(n("danger-8")),
+    };
+    let script: Vec<(usize, Order)> = vec![
+        (0, Order::Set(SetRef(set()))),
+        (0, Order::Gain(0.49)),
+        (1, valley()),
+        (300, Order::Holy(true)),
+        (700, Order::Danger(true)),
+        (1_500, Order::Sting(UNLOCK)),
+        (1_600, Order::Sting(TRIAL)),
+        (1_700, Order::Holy(false)),
+        (1_750, Order::Holy(true)),
+        (2_000, Order::Danger(false)),
+        (2_100, Order::Danger(true)),
+        (2_600, dungeon),
+        (2_650, valley()),
+        (2_700, dungeon),
+        (2_750, valley()),
+        (3_300, Order::Died),
+        (3_700, Order::Stands),
+        (4_300, Order::Off(true)),
+        (4_500, Order::Off(false)),
+        (5_000, Order::Quiet),
+        (5_001, alone),
+        (5_100, Order::Danger(true)),
+        (6_000, Order::Danger(false)),
+        (6_050, Order::Danger(true)),
+        (6_100, Order::Danger(false)),
+        (6_150, Order::Danger(true)),
+        (6_200, Order::Danger(false)),
+        (6_250, Order::Danger(true)),
+        (7_000, Order::Quiet),
+        (7_001, valley()),
+        (7_500, Order::Gain(0.0)),
+        (7_600, Order::Gain(1.0)),
+    ];
+    let (mut most, mut peak) = (0, 0.0f32);
+    for b in 0..25_000 {
+        for (_, o) in script.iter().filter(|(at, _)| *at == b) {
+            q.send(Command::Music(*o));
+        }
+        assert_no_alloc::assert_no_alloc(|| m.render(&q, &mut out));
+        most = most.max(m.music.sounding());
+        peak = out.iter().fold(peak, |p, s| p.max(s.abs()));
+        assert!(out.iter().all(|s| s.is_finite()));
+    }
+    println!(
+        "RA4-ok: 25,000 buffers of 441 frames with every order taken inside the callback: no allocation; at most {most} of the music's voices; peak {peak:.3}; dropped {}",
+        m.music.conductor.waits.dropped
+    );
+}
+
+/// RA4, a check that passes: orders at random (every kind, at random moments, in buffers of
+/// random lengths, at three rates) through a mixer under the allocator that panics, in a
+/// build with overflow checks. Nothing panics, nothing allocates, every sample is finite and
+/// under 1; and after a zone left and five seconds nothing sounds and no piece is held.
+#[test]
+fn ra4_ok_orders_at_random_never_panic_or_leak() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let pieces = [n("title"), n("valley"), n("city"), n("dungeon")];
+    let (mut orders, mut most, mut ducked) = (0u32, 0usize, 0u32);
+    for run in 0..60 {
+        let rate = [22_050, 44_100, 48_000][run % 3];
+        let mut m = Mixer::new(std::sync::Arc::new(hold_all(&render_all())), rate);
+        let q = Queue::default();
+        q.send(Command::Music(Order::Set(SetRef(set()))));
+        q.send(Command::Music(Order::Gain(0.49)));
+        let mut out = vec![0.0f32; 2 * 4_096];
+        for _ in 0..(if run % 2 == 0 { 1_500 } else { 6_000 }) {
+            // An order every third buffer or so in one run, every sixtieth in the next
+            // (pieces then reach their loops, closes and rests), sometimes several at once.
+            while next(if run % 2 == 0 { 3 } else { 60 }) == 0 {
+                let o = match next(13) {
+                    0 | 1 => Order::Place {
+                        piece: (next(5) > 0).then(|| pieces[next(4) as usize]),
+                        round: (next(3) == 0)
+                            .then(|| n(["danger-6", "danger-8"][next(2) as usize])),
+                    },
+                    2 => Order::Holy(next(2) == 0),
+                    3 | 4 => Order::Danger(next(2) == 0),
+                    5 => Order::Sting([UNLOCK, TRIAL][next(2) as usize]),
+                    6 => Order::Died,
+                    7 => Order::Stands,
+                    8 => Order::Gain(next(101) as f32 / 100.0),
+                    9 => Order::Off(next(2) == 0),
+                    10 => Order::Quiet,
+                    _ => Order::Danger(true),
+                };
+                q.send(if o == Order::Quiet {
+                    Command::Quiet
+                } else {
+                    Command::Music(o)
+                });
+                orders += 1;
+            }
+            let frames = 1 + next(4_096) as usize;
+            let part = &mut out[..2 * frames];
+            assert_no_alloc::assert_no_alloc(|| m.render(&q, part));
+            assert!(part.iter().all(|s| s.is_finite() && s.abs() < 1.0));
+            most = most.max(m.music.sounding());
+        }
+        // Brought to rest (the body up, the box unticked, no fight, no holy place, the
+        // valley the place) and given twelve seconds: the place's piece plays at its full
+        // level with no round and no choir. (The stings' duck is left out here: M3.)
+        for o in [
+            Order::Stands,
+            Order::Off(false),
+            Order::Danger(false),
+            Order::Holy(false),
+            Order::Gain(1.0),
+            valley(),
+        ] {
+            q.send(Command::Music(o));
+        }
+        for _ in 0..(12 * rate as usize / 4_096 + 2) {
+            m.render(&q, &mut out);
+        }
+        {
+            let c = &m.music.conductor;
+            let now = m.music.now();
+            let i = c
+                .current
+                .unwrap_or_else(|| panic!("run {run}: no piece at rest"));
+            let slot = &c.slots[i];
+            assert!(
+                slot.stream == n("valley") && !slot.alone && slot.out.is_none(),
+                "run {run}: the place's piece is not the valley"
+            );
+            assert_eq!(
+                (
+                    slot.duck.at(now),
+                    slot.round.at(now),
+                    slot.holy.at(now),
+                    c.gain.at(now)
+                ),
+                (1.0, 0.0, 0.0, 1.0),
+                "run {run}: a duck, a round or a choir is left"
+            );
+            assert!(!c.engaged && !c.dead && !c.off && !c.holy);
+            assert_eq!(
+                m.music.pool.voices_tagged(0b110 << (3 * i)),
+                0,
+                "run {run}: voices of the round or the choir sound at rest"
+            );
+            if c.sting_duck.at(now) != 1.0 {
+                ducked += 1;
+            }
+        }
+        // The zone left: then nothing is left behind.
+        q.send(Command::Quiet);
+        for _ in 0..(5 * rate as usize / 4_096 + 2) {
+            m.render(&q, &mut out);
+        }
+        assert_eq!(
+            m.music.sounding(),
+            0,
+            "run {run}: voices left after a zone left"
+        );
+        let c = &m.music.conductor;
+        assert!(
+            c.current.is_none() && c.slots.iter().all(|s| !s.used) && c.waits.is_empty(),
+            "run {run}: a piece is held after a zone left"
+        );
+    }
+    println!(
+        "RA4-ok: {orders} orders at random in 60 runs of 1,500 and 6,000 buffers: no panic, no allocation, every sample finite and under 1; at most {most} of the music's voices; brought to rest, every run plays the valley at full level with no round and no choir, but in {ducked} of the 60 the stings' duck is still down (M3); nothing left 5 s after a zone left"
+    );
+}
