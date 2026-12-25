@@ -651,7 +651,7 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("It is yours when you strike, guard or heal in it yourself."),
+            .shows("Yours with 8 blows struck, 5 taken, 2 heals, or a tenth of the fight."),
         "{}",
         bench.st.dump()
     );
@@ -659,14 +659,20 @@ fn the_journey_is_a_record_of_its_stages() {
         bench.click("sheet.way").action,
         SheetAction::ShowWay("yard".into())
     );
-    // The Hall asks no part: nothing is said of one. A stage that another comes before
-    // has no way yet, and says which; one that is done has none any more.
+    // The Hall asks for less of a kind; the arrival is an act and asks no part: nothing is
+    // said of one. A stage that another comes before has no way yet, and says which; one
+    // that is done has none any more.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(!bench.st.shows("It is yours when"));
+    assert!(
+        bench
+            .st
+            .shows("Yours with 2 blows struck, 5 taken, 2 heals, or a tenth of the fight.")
+    );
     assert!(bench.st.shows("#sheet.way says \"Opens after the Yard.\""));
     bench.click("sheet.stage.0");
     bench.look();
+    assert!(!bench.st.shows("Yours with"));
     assert!(bench.st.shows("#sheet.way off"));
     // The map is a button away.
     assert_eq!(

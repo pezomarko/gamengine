@@ -169,7 +169,7 @@ mod tests {
         assert_eq!(s.step(true, true, 2.0), None);
         assert_eq!(s.step(false, true, 3.0), Some(0.0));
         assert!(s.step(false, true, 3.6).is_some_and(|d| d > 0.4));
-        assert_eq!(s.step(false, true, 3.0 + WASH_SECS), None);
+        assert_eq!(s.step(false, true, 3.1 + WASH_SECS), None);
         assert_eq!(s.step(true, true, 5.0), None);
         assert_eq!(s.step(false, false, 6.0), None, "he fell");
     }

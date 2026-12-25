@@ -583,7 +583,7 @@ mod tests {
     #[test]
     fn every_ability_s_rules_line_is_fit_to_draw() {
         let pack = test_content::pack(RATE);
-        assert_eq!(pack.abilities.len(), 97);
+        assert_eq!(pack.abilities.len(), 99);
         for def in &pack.abilities {
             let line = rules_line(def, RATE);
             assert!(!line.is_empty(), "{} has nothing to say", def.key);

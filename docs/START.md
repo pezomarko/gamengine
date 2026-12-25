@@ -451,7 +451,7 @@ After it the map points at what the world offers next: the arena, the smith, hir
     | Soldier who fights | 100 of 100; 33 s; 51% | 84 of 84; 18 s; 50% | 100 of 100; 19 s; 44% | 99 of 99; 123 s; 35% |
     | Huntress who fights | 100 of 100; 35 s; 32% | 74 of 75; 20 s; 29% | 99 of 100; 16 s; 44% | 94 of 94; 121 s; 9% |
     | Elder who fights | 100 of 100; 39 s; 36% | 69 of 72; 22 s; 29% | 100 of 100; 21 s; 38% | 99 of 100; 115 s; 14% |
-    | Veteran who fights (a crossbow) | @V@ |
+    | Veteran who fights (a crossbow) | 100 of 100; 44 s; 31% | 96 of 100; 23 s; 16% | 97 of 100; 19 s; 30% | 97 of 99; 110 s; 11% |
     | Elder who only heals | 99 of 100; 40 s; 18% | 70 of 70; 30 s; 21% | 98 of 100; 29 s; 29% | 98 of 99; 137 s; 8% |
     | Soldier who only guards | 87 of 87; 64 s; 38% | 61 of 61; 41 s; 27% | 87 of 87; 56 s; 16% | 68 of 68; 166 s; 11% |
     | Veteran who only guards | 66 of 66; 64 s; 32% | 60 of 60; 52 s; 22% | 66 of 66; 67 s; 20% | 5 of 5; 161 s; 6% |
@@ -469,8 +469,11 @@ After it the map points at what the world offers next: the arena, the smith, hir
   - **A commander who fights is worth more to his squad than one who hides** (B-24: ten fights of
     one player had shown neither). First tries at the Warden won, 40 raids each: the Soldier 38
     when he fights and 32 when he stays out of sight, the Huntress 35 and 25 of 39, the Elder 34 and
-    28 of 38, 38 when she only heals. On main the Soldier had 25 of 30 and 24 of 30: with him and
-    the tank at one foe the caster found no line of fire (COMPANIONS.md 9.2). His own blows are 4%
+    28 of 38, 38 when she only heals. On main the Soldier had 34 of 40 fighting and 24 of
+    30 hiding: with him and the tank at one foe the caster found no line of fire (COMPANIONS.md 9.2).
+    (Offline no room is shut: 16 of the 17 tries the Huntress and the Elder lost, of 60 each, had the
+    venomers still alive behind them, which the shut chamber does not let happen; with him alone
+    they won 83 of 84.) His own blows are 4%
     of what his squad loses, 8% when he swings at whatever stands there (B-48).
 
 - **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first

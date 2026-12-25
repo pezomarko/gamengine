@@ -441,9 +441,9 @@ fn the_cells_say_names_and_where_they_are_earned() {
     }
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
-    // What it is made of, in words, and no number that is not the player's.
+    // What it is made of, in words.
     assert!(
-        state.shows("This fight counts for you: you struck them."),
+        state.shows("This fight counts for you: you struck them and took their blows."),
         "{}",
         state.dump()
     );

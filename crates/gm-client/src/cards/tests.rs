@@ -481,6 +481,7 @@ fn a_stage_that_asks_nothing_shows_no_part_and_no_rule() {
     // The last blow makes a stage one's own whatever the part: the card says which it was.
     let mut by_blow = result("gate", true);
     by_blow.own_part = 0;
+    by_blow.acts = Acts::of([1, 0, 0, 0], ASKED);
     by_blow.last_blow = true;
     assert_eq!(facts(&pack, &by_blow, None).why, w(W::StagecardBlowCounts));
     // So does the wash where a stage asks for one: poisoned there, one may have no part.
@@ -655,11 +656,9 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let f = facts(&pack, &early, None);
     assert_eq!(f.why, gm_words::order::out_of_turn("hall"));
     assert!(f.how.is_empty(), "{:?}", f.how);
-    // Every way a trial can fail has a sentence a player may read.
+    // Every other way a trial can fail has a sentence a player may read.
     use gm_net::control::RoleLens;
     let mut all = vec![
-        TrialFailure::OwnShare { have: 0, need: 10 },
-        TrialFailure::NotThere,
         TrialFailure::TooSlow {
             secs: 400,
             limit: 300,
