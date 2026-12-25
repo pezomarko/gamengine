@@ -5,7 +5,7 @@ use gm_core::sim::Zone;
 use gm_core::trace::CollisionWorld;
 use gm_core::vocab::{EntityId, Status};
 
-use crate::nav::NavGrid;
+use crate::nav::Nav;
 use crate::sense::{AreaSight, Body, Senses};
 
 #[derive(Clone, Debug, Default)]
@@ -67,7 +67,7 @@ impl ZoneView {
         zone: &'a Zone,
         id: EntityId,
         world: &'a dyn CollisionWorld,
-        nav: &'a NavGrid,
+        nav: &'a dyn Nav,
     ) -> Option<Senses<'a>> {
         let p = zone.player(id)?;
         Some(Senses {
