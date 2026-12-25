@@ -90,13 +90,39 @@ impl Front {
         ui.panel(window, "");
         let inner = Rect::new(window.x + pad, window.y + pad, room.w, need);
         let (begin, back) = self.name_form(ui, inner, looks, detail);
+        let entered = self.entered(ui);
         if back || ui.key(Key::Escape) {
             self.screen = Screen::Create(CreateStep::Style);
             self.notice.clear();
-        } else if begin {
+            self.check.entered = None;
+        } else if begin || entered {
             self.begin();
         }
         Action::None
+    }
+
+    /// Enter on a name the hub is still asked about is kept until it has answered: free, and
+    /// the character is made; not free, and the line under the field has said why. A letter
+    /// more, and it is forgotten: it was for the name as it stood. Whether to begin now.
+    fn entered<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> bool {
+        let verdict = self.verdict();
+        if verdict == Verdict::Checking {
+            if ui.key(Key::Enter) {
+                self.check.entered = Some(self.name.clone());
+            }
+            return false;
+        }
+        if self.check.entered.as_ref() != Some(&self.name) {
+            self.check.entered = None;
+            return false;
+        }
+        let sound = matches!(verdict, Verdict::Free | Verdict::Unknown);
+        if sound && (self.draft.is_none() || self.busy_reason().is_some()) {
+            // (Something else is under way: it waits for that as well.)
+            return false;
+        }
+        self.check.entered = None;
+        sound
     }
 
     /// The window's form, from the top of `r` down: the field and what is known of the

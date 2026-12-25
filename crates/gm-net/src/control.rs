@@ -169,16 +169,43 @@ pub struct RiteCard {
     pub essence: Option<String>,
 }
 
-/// One who fought beside the candidate of a trial (START.md 5): its share of the damage
-/// the candidate's party dealt to the encounter and of the party's credited healing, per
-/// mille.
+/// What somebody did in a fight, in points of health, as `PartMix` counts its kinds: a row of
+/// "Who did what", whose four numbers are all of its work. v46.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Did {
+    pub damage: u32,
+    pub guarded: u32,
+    pub healed: u32,
+    pub helped: u32,
+}
+
+impl Did {
+    pub fn work(&self) -> u32 {
+        [self.guarded, self.healed, self.helped]
+            .into_iter()
+            .fold(self.damage, u32::saturating_add)
+    }
+}
+
+impl From<gm_core::encounter::Did> for Did {
+    fn from(did: gm_core::encounter::Did) -> Did {
+        Did {
+            damage: did.damage,
+            guarded: did.guarded,
+            healed: did.healed,
+            helped: did.helped,
+        }
+    }
+}
+
+/// One of the candidate's side in a trial's fight (START.md 5), itself among them. v46 (until
+/// then the others alone, each by a share of the damage and of the healing).
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
-pub struct Helper {
+pub struct OfSide {
     pub name: String,
     /// A companion (lent or hired), not a player.
     pub companion: bool,
-    pub damage: u16,
-    pub healing: u16,
+    pub did: Did,
 }
 
 /// Which share of a role trial was short (`TrialFailure::Role`), in `Lens`'s order.
@@ -372,8 +399,12 @@ pub struct TrialResult {
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
-    /// Who fought beside it, by damage, at most `MAX_HELPERS`.
-    pub helpers: Vec<Helper>,
+    /// Health its own blows took off its own side in the fight (friendly fire is always on): a
+    /// number of its own, never work. v46.
+    pub own_side: u16,
+    /// Who did what: the candidate first, then everybody of its party who was in the fight, by
+    /// what they did. v46.
+    pub side: Vec<OfSide>,
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
@@ -386,8 +417,8 @@ pub struct TrialResult {
     pub back: Option<u16>,
 }
 
-/// The most helpers a `TrialResult` names.
-pub const MAX_HELPERS: usize = 5;
+/// The most a side can be: a full party, each with all the companions one can lead.
+pub const MAX_SIDE: usize = 30;
 
 /// How a blow was delivered (`gm_core::sim::HitKind`), on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
@@ -1448,11 +1479,16 @@ mod tests {
                 },
                 last_blow: false,
                 party_deaths: 0,
-                helpers: vec![Helper {
+                own_side: 27,
+                side: vec![OfSide {
                     name: "Ironclad".into(),
                     companion: true,
-                    damage: 610,
-                    healing: 0,
+                    did: Did {
+                        damage: 98,
+                        guarded: 40,
+                        healed: 0,
+                        helped: 5,
+                    },
                 }],
                 reward: Reward {
                     coin: 30,

@@ -87,10 +87,14 @@ impl MyCharacter {
         let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if keys::screen_key(Action::OpenJourney).is_some() {
             let words = w(W::UiMeMap);
-            let cap = keys::cap(Action::OpenJourney, style, platform);
+            // (Under a finger the map is behind the objective's paper: that is no key's name.)
+            let cap = match platform {
+                keys::Platform::Touch => "",
+                _ => keys::cap(Action::OpenJourney, style, platform),
+            };
             let cap_w = match cap.is_empty() {
                 true => 0.0,
-                false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
+                false => ui.cap_width(cap) + 6.0 * s,
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());

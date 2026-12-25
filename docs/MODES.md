@@ -370,6 +370,10 @@ guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: sectio
 centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a
 cell of the bar a tip stands over it, LOOK.md 3.2.)
 
+A press on a companion's row in the squad's plate is one on the companion (it is picked, and
+a cast that waits goes to it), and one on the plate is never one on the ground behind it (until
+2026-12-25 the body walked off there).
+
 **That every click is a blow is told** (2026-12-25). Somebody new to the game picked a dummy,
 waited four seconds, clicked again, saw one blow and waited nine more: "thinks the game is
 stuck". What told him was a hand that turns into a thin cross 15 pixels wide, the ring, and on
@@ -1180,12 +1184,13 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `people` | P | P |  | P | P |  | P | P |  |
 | `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
+| `controls` | F1 | F1 |  | F1 | F1 |  | F1 | F1 |  |
 | `chat` | Enter | Enter |  | Enter | Enter |  | Enter | Enter |  |
 | `report` | F9 | F9 |  | F9 | F9 |  | F9 | F9 |  |
 | `stall_open` | B | B |  | B | B |  | B | B |  |
 | `stall_close` | N | N |  | N | N |  | N | N |  |
 | `travel` | T | T |  | T | T |  | T | T |  |
-| `preset1` | F1 | F1 |  | F1 | F1 |  | F1 | F1 |  |
+| `preset1` | F5 | F5 |  | F5 | F5 |  | F5 | F5 |  |
 | `preset2` | F2 | F2 |  | F2 | F2 |  | F2 | F2 |  |
 | `preset3` | F3 | F3 |  | F3 | F3 |  | F3 | F3 |  |
 | `preset4` | F4 | F4 |  | F4 | F4 |  | F4 | F4 |  |
@@ -1214,6 +1219,11 @@ master (natively: a browser build has neither the page nor the key). `C`, `O` an
 one window's tabs since 2026-12-24 (CLIENT.md 4.5.1), and `J` opens the journey's map since
 the same day (4.5.2), as a finger on the objective's paper does (`Button::Journey`: with it
 the fingers have one control more than the 64 pairs above).
+
+**F1 (2026-12-25)** is the Controls page, from the game, a window and the menu: the one key
+that was moved. It was `preset1`, which is F5 now; the four presets are the arena's (a build of
+the pack's, worn at the next respawn there) and are asked for nowhere else, where the zone only
+refused them. `the_table_is_the_pinned_pairs` has the move by name.
 
 **What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
 field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and
