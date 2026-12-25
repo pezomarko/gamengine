@@ -998,3 +998,57 @@ fn the_first_build_is_its_pin() {
         diff.join("\n")
     );
 }
+
+#[test]
+fn the_first_build_s_bytes_by_zone() {
+    // WORLD.md 11: the land's bytes a zone, packed and raw: the tiles that touch each zone
+    // (a node every 16 m in it), a tile that touches two counted with each.
+    let b = first();
+    let (files, _) = b.source.files().unwrap();
+    let s = &b.ground.sheet;
+    let per = s.per_tile();
+    let names: Vec<&str> = b.source.zones.iter().map(|z| z.key.as_str()).collect();
+    let index: Vec<i8> = ["qh", "city", "mv"]
+        .iter()
+        .map(|z| b.inputs.zone_index(z).unwrap() as i8)
+        .collect();
+    let mut by = [(0usize, 0u64, 0u64); 3];
+    let mut bare = (0usize, 0u64);
+    for (tile, data) in &b.source.tiles {
+        let at = tile.at();
+        let (i0, j0) = super::super::heights::tile_nodes(s, at);
+        let mut touch = [false; 3];
+        for jb in (0..=per).step_by(4) {
+            for ia in (0..=per).step_by(4) {
+                let z = b.ground.zone[s.idx(i0 + ia, j0 + jb)];
+                for (k, zi) in index.iter().enumerate() {
+                    touch[k] |= z == *zi;
+                }
+            }
+        }
+        let path = gm_land::land::tile_file(at);
+        let packed = files
+            .iter()
+            .find(|(p, _)| *p == path)
+            .map_or(0, |(_, bytes)| bytes.len() as u64);
+        let raw = super::super::check::raw_bytes(tile, data);
+        if !touch.iter().any(|t| *t) {
+            bare.0 += 1;
+            bare.1 += packed;
+        }
+        for k in 0..3 {
+            if touch[k] {
+                by[k].0 += 1;
+                by[k].1 += packed;
+                by[k].2 += raw;
+            }
+        }
+    }
+    for (k, (n, packed, raw)) in by.iter().enumerate() {
+        println!("{}: {n} tiles, {packed} bytes packed, {raw} raw", names[k]);
+    }
+    println!("bare land: {} tiles, {} bytes packed", bare.0, bare.1);
+    // W10 2.16 counts 135 tiles that touch the valley by every node; a node every 16 m
+    // (the pair's rule, WORLD.md 15) finds 134.
+    assert_eq!(by[2].0, 134);
+}

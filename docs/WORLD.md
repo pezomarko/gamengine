@@ -296,6 +296,16 @@ it yet: the collider does not, and water is no contents of the land's. It is dra
 package WL4b (8): each body flat at its level in a paint of the palette, a fall where its
 edge stands over a lower body's water.
 
+**A body's outline is its level's contour (the architect's decision of 2026-12-25, after
+WL4b's drawing found the pair's lake standing over the ground along 4.1 km of its outline;
+as built for the valley in package WV1, 16).** A body of water's outline is where its level
+meets the ground as built: the part of each triangle of the 4 m cells under the level,
+clipped to the body's own stretch, joined over the triangles (`land/contour.rs`), and cut
+straight only where the body meets the next one at a weir; no outline stands over dry
+ground. A weir's sill is a solid, not the bed's ramp cut by the 4 m cells. The pair's water
+is not yet so (its lake and its river's banks as WL4b found them): a later package, with the
+pair's corrected tables.
+
 ### 2.4 Zones
 
 A zone is a named region of the grid: an outline in the country's frame, and with it a
@@ -1557,6 +1567,15 @@ that every zone's inputs share.
   3. The lists that must name the three maps and are not this package's: CI's two loops
      (`ci.yml`: `map gen-piece assets/land/valley/<name>.csv --check` and the rebuild with
      `map same --light-drift`), and the land's pieces in the land's generator.
+- 2026-12-25, package WV1, the valley's land and the first build (team World, the tools
+  coder's seat). Built as 16 says: `land build first`, the pair and Monastery Valley in one
+  land, the West Pass open and the Narrows shut; the valley's ground the reference's own to
+  the quarter unit at every one of its 426,387 nodes; its water on its levels' contours, its
+  weirs' sills solids; its barriers by the rule as the generator's floor; its trees by W13's
+  rules with the understorey at 150 a hectare; its three pieces placed from their tables;
+  `land check` knowing the first build and passing on it; its pin. What the tables say and the
+  land does not, every time by the land as built: 16, "Where the land differs from the
+  tables".
 
 ## 14. The land on disk
 
@@ -2047,3 +2066,152 @@ built), and needs what the grid does not have: `Ground` holds tiles of one spaci
 a mix), so two spacings must agree along their shared edge, the fine tile's every other
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
+
+**The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
+and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
+
+## 16. The first build: Monastery Valley beside the pair (2026-12-25, package WV1)
+
+**What it is (the architect's decisions of 2026-12-25).** The country is one land in one frame
+(3, 5), and it grows. Its first build is the pair's two zones and the third, Monastery Valley,
+the starting valley around a monastery (study W10, its tables corrected by W13), joined to
+Quarry Hills at the West Pass, which is open; the Narrows into Lake Country are shut, Lake
+Country being bare land. `gm-tools land build first --out DIR` writes it: the pair from
+`assets/land/pair/` exactly as `land build pair` reads and builds it, the valley from
+`assets/land/valley/`. `land build pair` and its pin are untouched. As for the pair, the land
+is not committed: the generator, its inputs and a pin are. Rejected: a land of the valley's
+own (nobody could walk out of it); the pair's corrected tables in the same package (two
+moving pins); the coarse navigation graph here (the navigation seat's).
+
+**The inputs** (`assets/land/valley/`, the designer's corrected tables copied byte for byte,
+nothing edited by hand afterwards; SHA-256 of 2026-12-25):
+
+| File | What | SHA-256 |
+|---|---|---|
+| `params.toml` | every constant, seed and rule of W10 and W13 (`[barrier]`, `[trees]`) | `d24dc35d…e6247c24` |
+| `boxes.csv` | every solid of the valley, 1,170 rows, the first build's states | `f587fc08…8aa8a5f4` |
+| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `480845c2…7cbdc489`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
+| `entities.map.txt` | the places, 375 | `bcc58363…d36da7cc` |
+| `palette.csv` | the colours the valley wears, 11 new | `d4cf3ace…431c4860` |
+| `check-heights.csv`, `fixed-points.csv` | 1,193 heights and 27 points of the reference, for the tests | `218e0762…a7139dd4`, `395d5103…db717833` |
+| `trees.csv` | the trees by rule and model, counted at 40 a hectare, for the test | `5480b27e…b05335a5` |
+| `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
+| `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
+| `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
+
+**The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
+`city` and `monastery_valley` (its outline `zones.mv`'s whole-unit samples; its air W10 6.1's:
+`vale`, the music `valley`, its danger, and W4 5.3's sky, sun and fog, which `[zone]` gives in
+words and the generator holds to them). Its palette is the pair's 38 colours and after them
+the valley's 11 new (`bo_soil`, `bo_rough`, `bo_gravel`, `bo_earthbank`, `bo_mud`,
+`bo_clearing`, `bo_bone`, `bo_canvas`, `bo_thatch`, `bo_iron`, `bo_dungeon`), `unseen` last:
+the pair's kinds keep their indices.
+
+**The ground** (`land/valley/ground.rs`) is W10 section 2, its reference's `valley.mjs` rule
+for rule: the Old Quarry's tiers and heaps, sixteen ways by W5's template, nearest wins,
+with the area-edge rules and the two decks, the level areas, the Captain's hollow, the
+Spring's shelf and its cliff, Ridge Wood's shelf, 23 terraces on the land's contours with the
+east path over them, the door's cutting, the water's channels (the head reach, the pool,
+98 reaches with the mill's pond, the race, the fishpond) and the hollow fill last. They run
+after the pair's ground: no rule of the pair that comes between the valley's in W8's order
+(2.16 of W8) writes a node of the valley or of the band outside every zone by it, so the
+order is the reference's, and the pair's nodes are the pair's to the bit. Measured: every one
+of the 426,387 nodes the valley's rules decide is the reference's own first build's to the
+quarter unit, and of the same tag (an ignored test, against a dump of the reference;
+`GM_VALLEY_REF`); 1,189 of the 1,193 check heights within a quarter unit, the other four in
+Lake Country on W8's `road.eastN` (the table was written from the whole country's ground,
+W10's order B; the reference's own first build gives this build's heights there); 25 of the
+27 fixed points within a unit, the two whose cells hold nodes of Lake Country likewise. The
+kinds are W10 3's (`kinds10.mjs`) on every cell whose south-west node is the valley's.
+
+**Water.** Every body is its level's contour on the ground as built (2.3): the head reach cut
+at the lip, the pool at its outlet, each reach at its weirs, the races at the wheel and off the
+stream's channel. 156 regions, none of whose 3,802 corners stands over the ground by more
+than 5 cm. On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, is a chain of
+pools: water stands where the cells' triangles dip under the level (the reference's own
+levels hold 611 wet nodes, one every 4.5 m), so 31 reaches are in two to four pieces, the head
+reach in seven, and the tail race holds none. A weir's sill is a solid: at each of the 96
+weirs but the mill's (a row of the table) a stone sill across the channel by the mill weir's
+rule (1 m thick, 2 m into each bank, 0.1 m over the reach above).
+
+**What stands** (`land/valley/things.rs`). `boxes.csv` box for box: a closed building's walls
+and its roof on the same footprint one solid (25 gables, 5 pyramids), a wall's stretches
+mitred where one ends where the next begins, a shrine's wider roof and the bell tower's spire
+on their own: 1,140 solids. **A barrier's rule is the generator's floor, whatever the table
+says** (the architect's decision of 2026-12-25): a closing barrier's top is at least 96 units
+over the highest walkable ground within 12 m of it, the flat tops near it that a body gets
+onto with a crouch-jump from the ground beside them (or from such a top, twice over) counting
+as ground, and over every running jump at 320 u/s from a floor within 40 m (its arrival + 1
+u); its foot 32 u under the lowest ground under it. The closing barriers: the passes' walls,
+piers, shut block and grille, the two field walls, the precinct's wall, its gate's towers and
+beam, the east gate's piers (308 solids). On the first build's ground the rule raises six
+stretches over the table (four of the West Pass wall by 13 to 16 u, by the benches and the
+weapon stand of its watch post; two of the precinct wall by 10 u, by the fishpond's kerb).
+
+**The seam.** The valley's West Pass wall and its open gateway stand in place of the test
+edge's 26 West Pass rows (its 22 stretches on `border.qh_mv` from s 1,084 to 1,437 m and the
+shut gate's two posts and two leaves), which the first build leaves out; the beck's, the moor
+road gate's and the north-east corner's stay until the six zones' package. The Narrows'
+gateway is shut, as the table has it.
+
+**The pieces.** The church, the cloister and the smithy are maps of their own (#252), placed
+from their tables (`crate::piece::Table`) once their maps are built: the land holes the 515
+cells under their bounds and carries their records; a piece whose map is not built leaves the
+land whole there, its pad level at the piece's floor. The bell tower and the places (the
+altar, the Rite's goal, the forge) are the land's.
+
+**Growth** (`land/valley/trees.rs`): W13 4's rules and models (its `trees13.mjs`), each tree
+by its rule's draw (W5's) and a second draw at the same cell for its model and scale, placed
+at twice the rule's scale (bushes and ferns at their own), the origin at the lowest ground
+under the trunk, the trunk's box times the scale a solid, unseen (a bush's a clip box). The
+land names the ten models; it does not need their files. **The understorey is 150 a hectare**
+(the architect's decision of 2026-12-25): a clump of five every 17.7 m, every clump kept
+(`[trees] understorey`'s 25 m and half the clumps make 40). Measured: at 40 a hectare the
+rules give the table's 21,433 trees but two (an oak whose cell has a corner on a tile of half
+units, a bush 1.2 m off a trunk the reference measures from its trees' rounded places); at 150,
+33,502 instances, 51% of the cap of 65,536 a zone, 22,911 trunks' and bushes' boxes; the
+designer's eye-height test leaves 6 to 11% of the level lines of sight clear at 60 m in each
+wood (W13: 6 to 11%): the woods close.
+
+**Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
+a zone the first build does not have, waits for the package that builds Lake Country. A rest
+place's spawn whose body meets a solid as the land is built (six by the campfires' benches)
+moves out along its ray to the first clear place (`[rest_places] spawns`'s rule). Their names
+are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
+Captain's row waits for his creature's.
+
+**The check** (`land check`) knows the first build by its zones and reads the valley's inputs
+beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where
+a body crosses from one zone into another by design, as through the North Gate's piece (within
+40 m of the gateway, the three seconds a shot walks on). Measured (release, load 17 to 32):
+it passes in 7.6 s; 2,567,761 triangles reached in the three zones, none outside them but the
+tunnel's notch (62) and by the zones' lines (50); 234 of 234 places where a body walks, the same
+from the valley's first spawns; 1,504 sides of 640 solids close a zone, 37,724 shots at 64
+ticks a second and 36,268 at 20, none out of the land, none into another zone away from a gate.
+Planted faults are found: the Narrows' shut block taken away (64 triangles of Lake Country
+reached), a West Pass stretch 130 m from its gateway lowered to 40 u (99 of 320 shots over it).
+The designer's own check on the tables in the first build's world (`barrier13.mjs A`): no
+closing barrier under the rule, no running jump at 320 u/s landing on one (at 600, one West
+Pass stretch), every grille 32 u or more under its bed.
+
+**The walk** (a test): the loop through the valley (`walk-loop-valley.csv`, the West Pass to
+8 m before the shut Narrows) with gm-core's own movement on the land read back from its
+files: 1,927 m in 192.8 s at 64 and at 20 ticks a second, its slowest half second 318 and
+317 u/s, never more than 0.5 m off its line, never in anything, no fall.
+
+**The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
+pieces whose maps are built; a piece's map that changes moves it, and the package that changes
+it takes the pin again. Built twice from two places, the same bytes.
+
+**Measured** (release, load 32, 2026-12-25 03:00): the build 4.1 s; 1,491 files, 7,192,258
+bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
+tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
+bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
+bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
+trees and their trunks are most of them.
+
+**Where the land differs from the tables** (each by the land as built): the six barriers the
+rule raises (above); the 96 weirs' sills (not in the table); the six spawns moved off the
+benches; the goal beyond the Narrows left out; two trees by the tiles' half units and the
+reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
+check heights and two fixed points of Lake Country (bare in the first build).
