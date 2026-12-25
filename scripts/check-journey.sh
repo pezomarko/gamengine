@@ -35,6 +35,11 @@ WAITS="${WAITS-}"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/words.sh
+. scripts/words.sh
+# What a zone tells whoever comes back into a fight that goes on, by its key. (A key the
+# table does not have ends the gate here, `set -e`: an empty sentence is in every log.)
+NOT_OVER="$(words_of said.enter_fight_not_over.text)"
 BODIES=soldier,huntress,elder; CASES="dasher runner stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
 usage() { sed -n '2,25p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
@@ -362,7 +367,7 @@ enter() {
   local body=$1 log=$2 _; shift 2
   for _ in $(seq 1 30); do
     bot "$body" "$log" "$@" && return 0
-    grep -q "is not over" "$tmp/$body-$log.log" || return 1
+    grep -qF "$NOT_OVER" "$tmp/$body-$log.log" || return 1
     sleep 3
   done
   return 1
