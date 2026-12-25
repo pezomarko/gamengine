@@ -375,7 +375,8 @@ fn fight_with(sets: impl FnOnce(&mut Sound), beside: bool) -> (Vec<u8>, String) 
             }
         }
         // `App::hear`.
-        sound.feed(&tracks, t, &wall);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &wall);
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
         match frame {
@@ -584,7 +585,8 @@ fn a_dash_is_no_bolt_let_go() {
         for frame in 0..80u64 {
             let now = frame as f32 / FPS;
             sound.frame_begins(frame, now as f64);
-            sound.feed(&t, (now * HZ) as u32, &world);
+            let tick = (now * HZ) as u32;
+            sound.feed(&t, (tick, tick), &world);
             sound.end_frame(1.0 / FPS, listener);
         }
         let report = sound.report();
@@ -625,9 +627,13 @@ fn the_scripted_fight_sounds_as_it_did() {
         println!("  {} {} {} {}", f[0], f[4], f[5], f[6]);
     }
     assert_eq!((wav.len(), voices), (882_044, 39));
+    // (Pinned again 2026-12-25, review T5 and the architect's answer 5 to it: an area is
+    // heard as it comes, on the frame its ring is drawn, the render delay sooner; the fight's
+    // two areas start 8 frames sooner, every voice by the same rule, patch and gains, the
+    // spread ones a step apart by their new order. It was 0xc68e_8ce7_6d04_594f.)
     assert_eq!(
         hash(&wav),
-        0xc68e_8ce7_6d04_594f,
+        0xf33e_d96f_e611_84f4,
         "the fight sounds otherwise"
     );
 }

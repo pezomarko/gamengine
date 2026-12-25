@@ -126,7 +126,7 @@ fn t5_f1_a_far_body_s_death_is_heard_once() {
     let mut s = Scene::new(rate.dt());
     let mut deaths = 0;
     for t in 100..=165u32 {
-        read_tracks(&mut s, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut s, c.tracks(), (t, c.newest_tick), &|_, _| false);
         deaths += s
             .take(Vec3::ZERO)
             .iter()
@@ -172,6 +172,7 @@ mod m3 {
             def: 0,
             status: 0,
             radius: 0.0,
+            acted: 0,
         }
     }
 
@@ -298,4 +299,69 @@ mod m3 {
             "Ana's burst seen late: no Firebolt's end, the Fireball's burst"
         );
     }
+}
+
+/// T5's AREA (the architect's answer 5; FEEL.md 9's open item 2): an area's sound comes on the
+/// frame its ring is drawn. The client draws an entity from its first sample as it comes,
+/// before the render tick reaches it (`ClientState::others_at`); the sound read an area at the
+/// render tick, a render delay later (4 frames, 110 ms, in the tester's fight). Through the
+/// real client, a snapshot a tick, the render tick eight ticks behind: the frame the area is
+/// first drawn is the frame its `release` starts.
+#[test]
+fn t5_area_an_area_is_heard_on_the_frame_its_ring_is_drawn() {
+    use super::cues::Rule;
+    use super::sets::Book;
+    let rate = TickRate::COMBAT;
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN, rate, test_content::phase2_sheet(rate));
+    let own = EntityState {
+        health: Some(100),
+        ..record(OWN, Vec3::new(0.0, 0.0, 24.0), anim::IDLE)
+    };
+    let own_state = OwnState {
+        stamina: c.sheet.derived.stamina as u16,
+        focus: c.sheet.derived.focus as u16,
+        ..OwnState::default()
+    };
+    let caster = record(FAR, Vec3::new(300.0, 0.0, 24.0), anim::IDLE);
+    let area = EntityState {
+        id: 50,
+        spawn: SpawnInfo::Area {
+            owner: FAR,
+            def: 1,
+            radius: 128,
+            harmful: true,
+        },
+        anim: 0,
+        health: None,
+        flags: 0,
+        vel: None,
+        ..record(50, Vec3::new(400.0, 50.0, 0.0), 0)
+    };
+    let mut s = Scene::new(rate.dt());
+    s.book = Book::shipped(Some(&test_content::pack(rate)));
+    let (mut drawn, mut heard) = (None, None);
+    for tick in 100..=150u32 {
+        let mut snap = Snapshot::new(tick);
+        snap.own = own_state.clone();
+        snap.entities = if tick >= 120 {
+            vec![own, caster, area]
+        } else {
+            vec![own, caster]
+        };
+        snap.normalize(None);
+        c.on_snapshot(&world, &snap.encode(None))
+            .expect("a snapshot");
+        let t = tick - 8;
+        if drawn.is_none() && c.others_at(t).iter().any(|e| e.id == 50) {
+            drawn = Some(tick);
+        }
+        read_tracks(&mut s, c.tracks(), (t, c.newest_tick), &|_, _| false);
+        if heard.is_none() && s.take(Vec3::ZERO).iter().any(|h| h.rule == Rule::AreaMade) {
+            heard = Some(tick);
+        }
+    }
+    println!("AREA: drawn on frame {drawn:?}, heard on frame {heard:?}");
+    assert_eq!(drawn, Some(120), "drawn as it comes");
+    assert_eq!(heard, drawn, "heard on the frame it is drawn");
 }

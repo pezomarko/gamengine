@@ -3425,7 +3425,7 @@ impl App {
                 .iter()
                 .map(|(&id, l)| (id, props.get(l.off as usize).map(String::as_str))),
         );
-        self.sound.feed(c.tracks(), seen.t, &world);
+        self.sound.feed(c.tracks(), (seen.t, c.newest_tick), &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {
             let me = crate::sound::cues::OwnNow {

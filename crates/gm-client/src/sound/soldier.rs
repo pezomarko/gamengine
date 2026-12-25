@@ -261,7 +261,8 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
                 });
             }
         }
-        sound.feed(&tracks, t, &world);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &world);
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
         match frame {

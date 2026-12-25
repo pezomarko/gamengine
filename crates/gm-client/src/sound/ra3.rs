@@ -70,6 +70,7 @@ fn body(id: u32, tick: u32, pos: Vec3, stance: u8, acting: u16) -> Sample {
         def: 0,
         status: 0,
         radius: 0.0,
+        acted: 0,
     }
 }
 

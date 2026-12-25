@@ -90,7 +90,7 @@ pub fn ears_within(
 pub(crate) fn read_tracks(
     scene: &mut Scene,
     tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-    render_tick: u32,
+    (render_tick, newest): (u32, u32),
     hits_world: &dyn Fn(Vec3, Vec3) -> bool,
 ) -> [u32; 3] {
     use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
@@ -103,7 +103,15 @@ pub(crate) fn read_tracks(
             continue;
         }
         for &(tick, ref e) in &track.samples {
-            if tick > render_tick {
+            // An area is drawn from the snapshot that brings it (`ClientState::others_at`
+            // shows an entity from its first sample on, before the render tick reaches it),
+            // so its first sample is heard as it comes, on the frame its ring is drawn
+            // (review T5; FEEL.md 9's open item 2: it was a render delay after, 4 frames in
+            // the tester's fight). Its other samples wait for the render tick, as all do.
+            let early = tick > render_tick;
+            let arrived = gm_core::sim::tick_delta(tick, newest) <= 0;
+            if early && !(arrived && matches!(e.spawn, SpawnInfo::Area { .. }) && !scene.knows(id))
+            {
                 break;
             }
             let (kind, owner, harmful, shot, def, radius) = match e.spawn {
@@ -120,7 +128,19 @@ pub(crate) fn read_tracks(
                     radius,
                 } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
-            let first = scene.sample(Sample {
+            // What its maker acted by its first tick, from the maker's own track.
+            let acted = match kind {
+                cues::Kind::Body => 0,
+                _ => tracks.get(&owner).map_or(0, |t| {
+                    t.samples
+                        .iter()
+                        .take_while(|(at, _)| gm_core::sim::tick_delta(*at, tick) <= 0)
+                        .filter(|(_, m)| m.acting != 0)
+                        .last()
+                        .map_or(0, |(_, m)| m.acting)
+                }),
+            };
+            let sample = Sample {
                 id,
                 kind,
                 tick,
@@ -139,9 +159,18 @@ pub(crate) fn read_tracks(
                 def,
                 status: e.status,
                 radius: radius as f32,
-            });
+                acted,
+            };
+            let first = if early {
+                scene.arrived(sample)
+            } else {
+                scene.sample(sample)
+            };
             if first {
                 saw[e.spawn.kind() as usize] += 1;
+            }
+            if early {
+                break;
             }
         }
     }
@@ -401,15 +430,17 @@ impl Sound {
     }
 
     /// Every new sample of every entity, in tick order, up to the render tick, and the
-    /// removal of what the render tick has passed (SOUND.md 3); the scene itself knows
-    /// which samples it has read. `hits_world`: whether a segment hits the map.
+    /// removal of what the render tick has passed (SOUND.md 3); an area's first as it comes,
+    /// its tick no later than the newest snapshot's (`newest`), on the frame it is drawn;
+    /// the scene itself knows which samples it has read. `hits_world`: whether a segment
+    /// hits the map.
     pub fn feed(
         &mut self,
         tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
-        render_tick: u32,
+        (render_tick, newest): (u32, u32),
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
-        let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);
+        let saw = read_tracks(&mut self.scene, tracks, (render_tick, newest), hits_world);
         for (all, new) in self.saw.iter_mut().zip(saw) {
             *all += new;
         }

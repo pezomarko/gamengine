@@ -314,7 +314,12 @@ Which ability a beat is of:
   set and bursts flies (the own shot's, until its area comes).
 
 An area is a spell's `release` where it lands, and the `impact` of the bolt that made it
-when its ability's first step is a bolt (the Fireball's).
+when its ability's first step is a bolt (the Fireball's). It is heard as it comes, on the
+frame its ring is drawn (since 2026-12-25, review T5, the architect's answer 5): the client
+draws an entity from its first sample on, before the render tick reaches it
+(`ClientState::others_at`), so an area's first sample is read as soon as its snapshot has
+come (its tick no later than the newest snapshot's), its others at the render tick as any
+(it was heard a render delay after its ring: 4 frames, 110 ms, in the tester's fight).
 
 **A row that names a set of its own is heard by the rules of the beats** (since 2026-12-24,
 AP6a; FEEL.md 9): the own body's cast from its first tick (its `cast`: the tick its

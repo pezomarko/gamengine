@@ -118,6 +118,10 @@ pub struct Sample {
     pub status: u32,
     /// An area's largest extent, in units (0 for anything else).
     pub radius: f32,
+    /// A bolt's or an area's maker's acted ability on the thing's first tick, as the client's
+    /// track of the maker holds it (its last non-zero `acting` by then; 0: not known): what
+    /// made it, whatever order a frame reads the tracks in (review T5, M3).
+    pub acted: u16,
 }
 
 /// The own body this frame.
@@ -438,7 +442,7 @@ struct Seen {
     /// The tick of its newest sample not read as carried (each counted once).
     carried_tick: u32,
     /// A bolt whose area was heard as its burst before its own end was read (review T5,
-    /// M3): its end adds nothing.
+    /// M3): its end leaves no burst behind for another area of its maker's.
     burst: bool,
 }
 
@@ -921,10 +925,13 @@ impl Scene {
         if self.own_id == Some(s.owner) {
             return Of::Kit(s.def.min(u8::MAX as u32) as u8);
         }
-        let acted = self
-            .seen
-            .get(&s.owner)
-            .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)));
+        let acted = if s.acted != 0 {
+            Of::Pack(s.acted)
+        } else {
+            self.seen
+                .get(&s.owner)
+                .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)))
+        };
         if launched {
             if acted != Of::Unknown {
                 self.slots.insert((s.owner, s.def), acted);
@@ -1083,10 +1090,14 @@ impl Scene {
             self.burst_bolts.remove(&owner);
             return of;
         }
-        // A bolt of its maker's that bursts, its end not read yet, where the area is made
-        // (review T5, M3): the zone lists a thing gone only against the snapshot this client
-        // acked last, and lists it so again on every snapshot until a newer one is acked, so
-        // that its end is read up to a round trip after the area it made.
+        // A bolt of its maker's that bursts, its end not read yet (review T5, M3): the zone
+        // lists a thing gone only against the snapshot this client acked last, and lists it so
+        // again on every snapshot until a newer one is acked, so that its end is read up to a
+        // round trip after the area it made; and an area is read as it comes, when it is
+        // drawn, a render delay before its bolt is drawn there. An area a bolt made names its
+        // maker's slot 0 (PROTOCOL.md 5): any bolt of its maker's that bursts and flies (a
+        // Fireball is cast once in eight seconds and flies three), the nearest; another area
+        // the one whose last place is within its extent and `BURST_REACH`.
         let bursting = self
             .seen
             .iter()
@@ -1095,7 +1106,7 @@ impl Scene {
                     && o.owner == owner
                     && !o.burst
                     && self.book.bursts(o.of)
-                    && o.pos.distance(s.pos) <= s.radius + BURST_REACH
+                    && (s.def == 0 || o.pos.distance(s.pos) <= s.radius + BURST_REACH)
             })
             .min_by(|a, b| a.1.pos.distance(s.pos).total_cmp(&b.1.pos.distance(s.pos)))
             .map(|(&id, o)| (id, o.of));
@@ -1105,9 +1116,27 @@ impl Scene {
             }
             return of;
         }
+        if s.acted != 0 {
+            return Of::Pack(s.acted);
+        }
         self.seen
             .get(&owner)
             .map_or(Of::Unknown, |o| Of::acting(o.acting_at(s.tick)))
+    }
+
+    /// Whether this scene has read an entity (its first sample).
+    pub fn knows(&self, id: u32) -> bool {
+        self.seen.contains_key(&id)
+    }
+
+    /// A sample read as it came, before the render tick reaches it (an area's first, as it
+    /// is drawn: `read_tracks`): read as any, without moving the scene's newest tick, which
+    /// the words held for an area are let go by.
+    pub fn arrived(&mut self, s: Sample) -> bool {
+        let newest = self.newest;
+        let first = self.sample(s);
+        self.newest = newest;
+        first
     }
 
     /// Whether a word of `by`'s is held for an area to come though its ability catches nothing
@@ -1407,10 +1436,11 @@ impl Scene {
         let Some(seen) = self.seen.remove(&id) else {
             return;
         };
-        if seen.kind != Kind::Projectile || seen.predicted || seen.burst {
+        if seen.kind != Kind::Projectile || seen.predicted {
             return;
         }
-        if self.book.bursts(seen.of) {
+        // (A bolt whose area was already heard as its burst leaves no burst behind.)
+        if self.book.bursts(seen.of) && !seen.burst {
             self.burst_bolts.insert(seen.owner, (seen.of, seen.tick));
         }
         // A bolt that bursts into an area is heard once, by its area's beat, where its row
@@ -2198,6 +2228,7 @@ mod tests {
             def: 0,
             status: 0,
             radius: 0.0,
+            acted: 0,
         }
     }
 
@@ -2437,6 +2468,7 @@ mod tests {
             def: 0,
             status: 0,
             radius: 0.0,
+            acted: 0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -2567,6 +2599,7 @@ mod tests {
             def: 0,
             status: 0,
             radius: 0.0,
+            acted: 0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));

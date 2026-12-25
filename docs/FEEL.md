@@ -1165,11 +1165,10 @@ that is not marked "by design, because".
      orchestrator takes one at the merge); the manifest 18,481 to 21,635 bytes.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
-  2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
-     its first sample before the render tick reaches it), a render delay (94 to 250 ms)
-     before its burst is heard; drawing it from its tick, as a bolt is drawn since
-     2026-12-24, keeps rule 1 for areas and shows every area that much later, its
-     telegraph included;
+  2. (an area drawn from the snapshot that brings it, a render delay before its burst was
+     heard: closed 2026-12-25 by the sound, the architect's answer 5 to report T5, which
+     measured 4 frames, 110 ms, in a fight of sixteen: an area's first sample is heard as it
+     comes, on the frame its ring is drawn, SOUND.md 3; the picture is as it was);
   3. (the replay viewer's nearer sample: gone, above).
 - Open, for the owner:
   1. what "a sound of its own" means: families of patches by kind with each ability its

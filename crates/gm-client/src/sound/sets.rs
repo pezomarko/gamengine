@@ -555,6 +555,7 @@ mod tests {
             def: 0,
             status: 0,
             radius: 0.0,
+            acted: 0,
         }
     }
 

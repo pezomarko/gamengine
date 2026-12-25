@@ -699,7 +699,7 @@ fn other_case(o: &Other) -> Found {
         poses.resize(frame, None);
         poses.push(Some((pose, struck_pose, animator.state())));
         mark(&mut moments.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,
@@ -1567,7 +1567,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             let reacted = e.anim == anim::STAGGER || e.health == Some(100 - AMOUNT);
             mark(&mut found.reaction, frame, reacted);
         }
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let me = OwnNow {
             id: OWN_ID,
             pos: c.mover.mv.origin,
@@ -1815,7 +1815,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         );
         mark(&mut found.counted, frame, combo.0 > 0);
         // `App::hear`.
-        read_tracks(&mut scene, c.tracks(), t, &hits_world);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &hits_world);
         let mut actions = Vec::new();
         if !fired && now >= fired_at {
             fired = true;
@@ -3610,7 +3610,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
         let pose =
             animator.advance_motion(e.anim, false, frame_dt, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
         mark(&mut found.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,

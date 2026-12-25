@@ -235,7 +235,8 @@ pub(crate) fn scene() -> (Vec<u8>, String) {
                 }
             }
         }
-        sound.feed(&tracks, t, &world);
+        // (The newest snapshot's tick: the render delay on.)
+        sound.feed(&tracks, (t, t + DELAY as u32), &world);
         let mut casts = Vec::new();
         let mut actions: Vec<(u32, Action)> = Vec::new();
         let mut anims: Vec<(u32, u8)> = Vec::new();
@@ -359,10 +360,12 @@ fn the_first_kit_s_scene_sounds_as_pinned() {
     // tick before their areas' samples; they were 0x0448_4520_7591_ceeb stamped by the frame's
     // number, the same voices and patches seven and three ticks later. Again for its S2: her
     // Fireball's cut is asked at the frame's end, after the stagger of the same frame, whose
-    // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68.)
+    // spread by the count moves from 1.034 to 1.046; it was 0x0182_ae7c_1eb9_7c68. Again for
+    // review T5, the architect's answer 5: her two areas are heard as they come, the render
+    // delay sooner, the bodies they caught a frame sooner; it was 0x0753_4e8c_c955_7ea6.)
     assert_eq!(
         hash(&wav),
-        0x0753_4e8c_c955_7ea6,
+        0x7421_37ef_95fa_f2f0,
         "the kit's scene sounds otherwise"
     );
 }
