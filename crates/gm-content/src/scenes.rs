@@ -113,13 +113,15 @@ struct BeatRow {
     secs: Option<f32>,
     ease: Option<String>,
     look: Option<String>,
+    see: Option<Vec<String>>,
     behind: Option<String>,
+    back: Option<f32>,
     off: Option<f32>,
     draw: Option<f32>,
     zoom: Option<[f32; 2]>,
     own_eyes: Option<bool>,
     arc: Option<f32>,
-    up: Option<f32>,
+    up: Option<SizeRow>,
     spin: Option<f32>,
     roll: Option<f32>,
     size: Option<SizeRow>,
@@ -244,7 +246,9 @@ fn fields(kind: &str) -> &'static [&'static str] {
         "pose" => &["stance", "clip", "for"],
         "face" => &["to"],
         "state" => &["secs", "ease"],
-        "shot" => &["look", "behind", "off", "draw", "zoom", "secs", "own_eyes"],
+        "shot" => &[
+            "look", "see", "behind", "back", "off", "draw", "zoom", "secs", "own_eyes",
+        ],
         "thing" => &[
             "from", "to", "secs", "arc", "up", "spin", "roll", "size", "then",
         ],
@@ -281,7 +285,9 @@ impl BeatRow {
             ("secs", self.secs.is_some()),
             ("ease", self.ease.is_some()),
             ("look", self.look.is_some()),
+            ("see", self.see.is_some()),
             ("behind", self.behind.is_some()),
+            ("back", self.back.is_some()),
             ("off", self.off.is_some()),
             ("draw", self.draw.is_some()),
             ("zoom", self.zoom.is_some()),
@@ -321,7 +327,14 @@ impl BeatRow {
         Ok(Shot {
             stands: self.shot.clone().unwrap_or_default(),
             look: self.place(self.look.as_ref(), points)?,
+            see: self
+                .see
+                .iter()
+                .flatten()
+                .map(|text| place(text, points))
+                .collect::<Result<_, _>>()?,
             behind: self.behind.as_deref().map_or(Ok(Role::Opener), role)?,
+            back: self.back.unwrap_or(0.0),
             off: self.off.unwrap_or(0.0),
             draw: self.draw.unwrap_or(1.0),
             zoom: self.zoom.unwrap_or([1.0, 1.0]),
@@ -352,7 +365,11 @@ impl BeatRow {
             to: self.place(self.to.as_ref(), points)?,
             secs: self.secs.unwrap_or(0.0),
             arc: self.arc.unwrap_or(0.0),
-            up: self.up.unwrap_or(0.0),
+            up: match self.up {
+                None => [0.0, 0.0],
+                Some(SizeRow::One(up)) => [up, up],
+                Some(SizeRow::Two(up)) => up,
+            },
             spin: self.spin.unwrap_or(0.0),
             roll: self.roll.unwrap_or(0.0),
             size,
@@ -808,6 +825,72 @@ marks = [{ at = [56, 0] }, { at = [56, -40] }, { at = [56, 40] }, { at = [56, -8
             "about = \"fixture\"\nlasts = 4.4",
             "about = \"fixture\"\nstage = \"none\"\nlasts = 4.4",
             "stages nobody",
+        );
+    }
+}
+
+#[cfg(test)]
+mod shipped {
+    use super::*;
+
+    /// The game's own rows (`assets/content/scenes.toml`) are sound, name cues that exist
+    /// and stances a scene may name, and say only what the starter hands them: a zone
+    /// that could not read them would not start.
+    #[test]
+    fn the_game_s_rows_are_sound() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/content/scenes.toml"
+        );
+        let rows = load(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let keys: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "chest",
+                "chest_again",
+                "chest_warden",
+                "door",
+                "door_again",
+                "rite"
+            ]
+        );
+        for row in &rows {
+            for beat in &row.beats {
+                match &beat.kind {
+                    BeatKind::Cue { cue, .. } => {
+                        assert!(
+                            gm_model::sound::Cue::named(cue).is_some(),
+                            "{}: cue {cue}",
+                            row.key
+                        );
+                    }
+                    BeatKind::Words { key, .. } => {
+                        assert!(
+                            ["{0}", "{1}", "{2}"].contains(&key.as_str()),
+                            "{}: {key}",
+                            row.key
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            // Every set seats five players; the first row's own sixteen, the door's fifteen.
+            assert!(row.sets.iter().all(|s| s.marks.len() >= 5), "{}", row.key);
+        }
+        assert_eq!(rows[0].again, Some(1));
+        assert_eq!(
+            rows[2].again, None,
+            "the Warden's chest is whole every raid"
+        );
+        assert_eq!((rows[5].about, rows[5].within), (About::Post, 256.0));
+        assert_eq!(
+            rows[5].stance(gm_core::scene::Part::Opener, 1.0),
+            anim::KNEEL
+        );
+        assert_eq!(
+            rows[5].stance(gm_core::scene::Part::Player, 1.0),
+            anim::IDLE
         );
     }
 }
