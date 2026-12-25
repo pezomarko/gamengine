@@ -49,7 +49,10 @@ actives = ["quake", "stomp"]
 sight = 900
 leash = 1100
 boss = true
-respawn_s = 120
+# His men's ten minutes (the director, 2026-12-25; it was two): in his own time he stands again
+# for nobody in particular, and not at all while somebody who has beaten him is by; who still
+# needs him has him back in seconds (COMPANIONS.md 9.3, 9.5).
+respawn_s = 600
 [creature.loot]
 components = 3
 standard = ["core/iron", "frame/ash", "catalyst/basalt"]

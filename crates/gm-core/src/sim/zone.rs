@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, VecDeque};
 use glam::Vec3;
 
 use crate::build::{Build, BuildError, ContentPack, Kit, Sheet, Worn};
-use crate::collide::{Aabb, BodyGrid, EntityWorld};
+use crate::collide::{Aabb, BodyGrid, EntityWorld, WARD_SKIN};
 use crate::geom::{Capsule, ray_capsule, sweep_sphere_capsule};
 use crate::matrix::{
     Aspects, AttackerStats, DOT_PULSES_PER_S, DefenderStats, Gear, STAGGER_DECAY_PER_S,
@@ -133,8 +133,9 @@ pub struct Player {
     /// Nothing hurts it (COMPANIONS.md 8.1 `npc`): a packet lands for nothing, not even
     /// its triggers. The town's smith.
     pub unhurt: bool,
-    /// The rooms of the map shut to this body (START.md 5, "In order"): the boxes that are
-    /// walls to it alone (`collide::sweep_ward`).
+    /// The lines this body may not cross (START.md 5, "In order"): the boxes of the rooms
+    /// that are shut to it, walls to it alone (`collide::sweep_ward`). A companion has its
+    /// commander's, a creature those of whoever it fights (COMPANIONS.md 9.3).
     pub wards: Vec<Aabb>,
     /// The same rooms as bits, and the room a creature is posted in as its bit (0: none):
     /// a creature and somebody its room is shut to are nothing to each other
@@ -190,10 +191,31 @@ impl Player {
         self.queue.len()
     }
 
-    /// Whether the room one of the two is posted in is shut to the other (START.md 5, "In
-    /// order"): neither can hurt the other or put anything on it.
+    /// Whether the room one of the two is posted in is shut to the other, or a line that is
+    /// shut to one of them stands between them (START.md 5, "In order"): neither can hurt
+    /// the other or put anything on it.
     pub fn apart(&self, other: &Player) -> bool {
-        self.shut & other.room != 0 || other.shut & self.room != 0
+        self.shut & other.room != 0
+            || other.shut & self.room != 0
+            || self.beyond_a_line(other)
+            || other.beyond_a_line(self)
+    }
+
+    /// Whether it stands in a room that is shut to it (its own legs do not bring it there).
+    pub fn over_a_line(&self) -> bool {
+        let own = self.aabb();
+        self.wards.iter().any(|w| own.gap(w) < -WARD_SKIN)
+    }
+
+    /// Whether `other` stands in a room that is shut to this body, and it does not.
+    pub fn beyond_a_line(&self, other: &Player) -> bool {
+        if self.wards.is_empty() {
+            return false;
+        }
+        let (own, there) = (self.aabb(), other.aabb());
+        let within = |body: &Aabb, room: &Aabb| body.gap(room) < -WARD_SKIN;
+        let mut wards = self.wards.iter();
+        wards.any(|w| within(&there, w) && !within(&own, w))
     }
 
     pub fn max_health(&self) -> i32 {
@@ -743,10 +765,17 @@ impl Zone {
     }
 
     /// The rooms shut to a body (START.md 5, "In order"): their bits, and the boxes it
-    /// cannot walk into. (A companion has its commander's bits and no boxes: it follows.)
+    /// cannot walk into. (A companion has its commander's, both.)
     pub fn set_shut(&mut self, id: EntityId, shut: u32, wards: Vec<Aabb>) {
         if let Some(p) = self.players.get_mut(&id) {
             p.shut = shut;
+            p.wards = wards;
+        }
+    }
+
+    /// The lines a creature may not cross now: those of whoever it fights.
+    pub fn set_wards(&mut self, id: EntityId, wards: Vec<Aabb>) {
+        if let Some(p) = self.players.get_mut(&id) {
             p.wards = wards;
         }
     }

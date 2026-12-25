@@ -720,6 +720,7 @@ impl Raider {
                         &Engage {
                             target: t,
                             tether: None,
+                            within: &[],
                             flank: true,
                             range,
                             artillery: None,

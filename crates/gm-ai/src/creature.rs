@@ -4,11 +4,12 @@
 
 use glam::Vec3;
 use gm_core::build::Sheet;
+use gm_core::collide::Aabb;
 use gm_core::sim::{Input, anim, tick_delta};
 use gm_core::tick::Tick;
 use gm_core::vocab::EntityId;
 
-use crate::fighter::{Engage, Fighter};
+use crate::fighter::{Engage, Fighter, deep_in};
 use crate::kit::{KitPlan, Use};
 use crate::sense::{Body, Senses};
 
@@ -28,12 +29,17 @@ const PICK_EVERY: Tick = 8;
 pub const CHASE_MARGIN: f32 = 256.0;
 /// A shooting creature with no swing keeps this distance.
 const RANGE: f32 = 400.0;
+/// Whoever stands this near before the mouth of a creature's room is fought as if inside it.
+const AT_THE_MOUTH: f32 = 64.0;
 
 pub struct Creature {
     pub home: Vec3,
     pub home_yaw: f32,
     pub sight: f32,
     pub leash: f32,
+    /// The room of the journey it is posted in, and keeps to (COMPANIONS.md 9.4): it does
+    /// not follow anybody out of it. Empty: its leash alone holds it.
+    pub(crate) room: Vec<Aabb>,
     fighter: Fighter,
     threat: Vec<(EntityId, f32)>,
     target: Option<EntityId>,
@@ -46,6 +52,11 @@ pub struct Creature {
     /// director says who, before every frame.
     pub(crate) shut_out: Vec<EntityId>,
     next_pick: Tick,
+}
+
+/// Whether a body stands where a creature that keeps to `room` can go for it.
+fn in_its_room(room: &[Aabb], b: &Body) -> bool {
+    room.is_empty() || deep_in(room, b.pos) > -AT_THE_MOUTH
 }
 
 impl Creature {
@@ -62,6 +73,7 @@ impl Creature {
             home_yaw,
             sight,
             leash,
+            room: Vec::new(),
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), home_yaw),
             threat: Vec::new(),
             target: None,
@@ -179,7 +191,14 @@ impl Creature {
             let reach = self.fighter.plan.reach().max(64.0);
             let dist_of = |id: EntityId| s.body(id).map_or(f32::MAX, |b| s.dist(b));
             let seated = |id: EntityId| s.body(id).is_some_and(|b| b.anim == anim::SIT);
+            // Who has left its room is let go while somebody it fights is still in there.
+            let room = &self.room;
+            let here = |id: EntityId| s.body(id).is_some_and(|b| in_its_room(room, b));
+            let somebody = self.threat.iter().any(|(id, _)| here(*id));
             let weigh = |(id, t): (EntityId, f32)| {
+                if somebody && !here(id) {
+                    return (id, 0.0);
+                }
                 // A sitter holds no eye (SKILLS.md 2). (A reach of 400 u or more would
                 // divide by nothing.)
                 let near = if seated(id) {
@@ -286,6 +305,7 @@ impl Creature {
                 // It stops short of the leash's end, so whoever fights it within reach of its
                 // own weapons is still inside the arena (COMPANIONS.md 9).
                 tether: Some((self.home, (self.leash - CHASE_MARGIN).max(self.leash * 0.5))),
+                within: &self.room,
                 flank: false,
                 range,
                 artillery,

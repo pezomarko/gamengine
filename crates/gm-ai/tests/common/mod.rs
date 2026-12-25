@@ -3,6 +3,8 @@
 //! director. No network, no clock: five minutes of fighting take a fraction of a second.
 #![allow(dead_code)]
 
+pub mod rooms;
+
 use std::path::Path;
 use std::time::{Duration, Instant};
 

@@ -11,7 +11,7 @@ use gm_core::collide::Aabb;
 use gm_core::encounter::{Ledger, Rules, Who};
 use gm_core::loot;
 use gm_core::sim::{
-    Driver, GuardState, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta,
+    Driver, GuardState, HitKind, Input, Player, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta,
 };
 use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
@@ -26,6 +26,7 @@ use crate::sense::Body;
 use crate::view::ZoneView;
 
 mod order;
+mod peace;
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
 
@@ -271,8 +272,10 @@ struct CreatureSlot {
     def: u16,
     name: String,
     encounter: usize,
-    /// The journey's room its encounter is fought in, as a bit (0: none).
+    /// The journey's room its encounter is fought in, as a bit (0: none), and those it may
+    /// not enter now, whoever it fights being kept out of them (`draw_lines`).
     room: u32,
+    lines: u32,
     home: Vec3,
     yaw: f32,
     mind: Creature,
@@ -295,6 +298,8 @@ struct Encounter {
     phase: Phase,
     ledger: Ledger,
     last_damage: Tick,
+    /// When somebody of the fight last stood in its room (`somebody_is_in_there`).
+    last_there: Tick,
     /// Parties with nobody alive in the leash, and since when.
     out_since: Vec<(u32, Tick)>,
     /// Humans whose respawn this encounter holds.
@@ -394,10 +399,21 @@ fn led_against(
 /// Where a companion stands up beside a commander at `at` who faces `yaw`: the first of the
 /// arrival places that is free, on a floor and in a straight line from him; else wherever
 /// there is room.
-fn spot_beside(zone: &Zone, world: &dyn CollisionWorld, at: Vec3, yaw: f32) -> Vec3 {
+fn spot_beside(
+    zone: &Zone,
+    world: &dyn CollisionWorld,
+    at: Vec3,
+    yaw: f32,
+    wards: &[Aabb],
+) -> Vec3 {
+    let in_a_shut_room = |p: &Vec3| {
+        let there = Aabb::around(*p, Hull::Player);
+        wards.iter().any(|w| there.overlaps(w))
+    };
     ARRIVALS
         .iter()
         .map(|p| beside(at, yaw, *p))
+        .filter(|p| !in_a_shut_room(p))
         .filter(|p| world.trace(Hull::Point, at, *p).fraction >= 1.0)
         .find_map(|p| {
             let spot = zone.spot_near(world, p, Hull::Player);
@@ -474,6 +490,7 @@ impl Director {
                         phase: Phase::Idle,
                         ledger: Ledger::new(0),
                         last_damage: 0,
+                        last_there: 0,
                         out_since: Vec::new(),
                         held: Vec::new(),
                         respawn_at: None,
@@ -500,6 +517,7 @@ impl Director {
                 name: def.name.clone(),
                 encounter,
                 room: 0,
+                lines: 0,
                 home,
                 yaw: sp.yaw,
                 mind: Creature::new(
@@ -607,16 +625,17 @@ impl Director {
         if slot >= cap || spec.build.validate(&zone.content).is_err() {
             return None;
         }
-        let (at, yaw, team, party, shut) = {
+        let (at, yaw, team, party) = {
             let c = zone.player(commander)?;
-            (c.mover.mv.origin, c.mover.yaw, c.team(), c.party, c.shut)
+            (c.mover.mv.origin, c.mover.yaw, c.team(), c.party)
         };
+        let (shut, wards) = zone.player(commander).map(|c| (c.shut, c.wards.clone()))?;
         let sheet = Sheet::new(spec.build, &zone.content, team);
-        let spot = spot_beside(zone, world, at, yaw);
+        let spot = spot_beside(zone, world, at, yaw, &wards);
         let id = zone.add_body(sheet.clone(), spot, yaw, Driver::Mind);
         zone.set_party(id, party);
         zone.set_commander(id, commander);
-        zone.set_shut(id, shut, Vec::new());
+        zone.set_shut(id, shut, wards);
         zone.set_hold(id, true);
         self.owners.insert(id, commander);
         self.squads.entry(commander).or_default().push(Member {
@@ -955,13 +974,25 @@ impl Director {
                 .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         }
         let mut frames: Vec<(EntityId, gm_core::sim::Input)> = Vec::new();
-        let outsiders = self.outsiders();
+        self.draw_lines(zone);
+        let any_line = self.any_line();
         // Which squads wait for their commander, and in whose fight (`held_back`).
         let waiting: Vec<(EntityId, usize)> = self
             .squads
             .keys()
             .flat_map(|&c| (0..self.encounters.len()).map(move |enc| (c, enc)))
             .filter(|&(c, enc)| self.held_back(enc, c))
+            .collect();
+        // Who has beaten a boss, and whose fight with him is none of theirs (`peace`).
+        let victors = self.victors();
+        let out_of_it: Vec<(EntityId, usize)> = victors
+            .iter()
+            .copied()
+            .filter(|&(c, enc)| self.stays_out(enc, c))
+            .collect();
+        let theirs: BTreeMap<EntityId, Vec<EntityId>> = out_of_it
+            .iter()
+            .map(|&(c, _)| (c, self.left_alone(c)))
             .collect();
         let Director {
             view,
@@ -983,12 +1014,17 @@ impl Director {
                 .filter(|(p, _, _)| *p == party)
                 .map(|(_, f, _)| *f)
                 .collect();
-            let shut = zone.player(commander).map_or(0, |p| p.shut);
+            let own = zone.player(commander);
             // Whom the squad would fight and holds back from (`Doing::Wait`).
             let mut held: Vec<EntityId> = Vec::new();
             for c in creatures.iter() {
-                // (A fight in a room that is shut to its commander is not a squad's.)
-                if c.room & shut != 0 {
+                // (A fight in a room that is shut to its commander, or beyond a line that
+                // is, is not a squad's.)
+                if any_line && own.zip(zone.player(c.id)).is_some_and(|(p, c)| p.apart(c)) {
+                    continue;
+                }
+                // (Nor is somebody else's fight with a boss he has beaten.)
+                if out_of_it.contains(&(commander, c.encounter)) {
                     continue;
                 }
                 // (In a stage's room the commander has not passed, it opens the fight.)
@@ -1035,12 +1071,23 @@ impl Director {
                     continue;
                 };
                 let before = (m.mind.order(), m.mind.doing());
+                // One that is beyond a line its commander may not cross (it was there when the
+                // line came to be) has nothing to do there: it comes back to him.
+                if any_line
+                    && zone.player(m.id).is_some_and(Player::over_a_line)
+                    && let Some(c) = commander_body
+                {
+                    frames.push((m.id, m.mind.come_back(&s, c)));
+                    changed |= (m.mind.order(), m.mind.doing()) != before;
+                    continue;
+                }
                 let input = m.mind.think(
                     &s,
                     &Squad {
                         commander: commander_body,
                         foes: &party_foes,
                         held: &held,
+                        theirs: theirs.get(&commander).map_or(&[], Vec::as_slice),
                         taken: &taken,
                     },
                 );
@@ -1085,6 +1132,8 @@ impl Director {
                 .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss);
             let beaten_by = &encounters[c.encounter].beaten_by;
             c.mind.overlooks.extend(beaten_by);
+            let of_him = victors.iter().filter(|(_, enc)| *enc == c.encounter);
+            c.mind.overlooks.extend(of_him.map(|(human, _)| *human));
             for (&commander, members) in squads.iter() {
                 let unfaced = |b: &Body| {
                     let leader = view.bodies.iter().find(|x| x.id == commander);
@@ -1092,6 +1141,7 @@ impl Director {
                     !led_against(world, view, &c.mind, b, party, leader)
                 };
                 if beaten_by.contains(&commander)
+                    || victors.contains(&(commander, c.encounter))
                     || waiting.contains(&(commander, c.encounter))
                     || boss.is_some_and(unfaced)
                 {
@@ -1100,10 +1150,16 @@ impl Director {
                     c.mind.overlooks.extend(quiet);
                 }
             }
-            // Whom its room is shut to it is not shown.
+            // Whom its room is shut to, and who stands beyond a line, it is not shown.
             c.mind.shut_out.clear();
-            let out = outsiders.iter().filter(|(_, shut)| shut & c.room != 0);
-            c.mind.shut_out.extend(out.map(|(id, _)| *id));
+            if any_line && let Some(me) = zone.player(c.id) {
+                let apart = |b: &&Body| {
+                    b.creature.is_none() && zone.player(b.id).is_some_and(|p| p.apart(me))
+                };
+                c.mind
+                    .shut_out
+                    .extend(view.bodies.iter().filter(apart).map(|b| b.id));
+            }
             let Some(s) = view.senses(zone, c.id, world, nav) else {
                 continue;
             };
@@ -1520,7 +1576,7 @@ impl Director {
             zone.tick,
             Rules::holding(zone.rate.hz(), health, gap, sustain),
         );
-        e.last_damage = zone.tick;
+        (e.last_damage, e.last_there) = (zone.tick, zone.tick);
         e.out_since.clear();
         e.told.clear();
         // Nobody is on the ledger yet: who fights it is told as it gets there
@@ -1602,8 +1658,14 @@ impl Director {
                         self.party_out(zone, enc, party, now, hz);
                     }
                 }
+                // (No quiet while somebody it is fought by stands in its room: a chase, or a
+                // long breath behind a pillar, threw a whole fight away until 2026-12-25.)
+                if self.somebody_is_in_there(zone, enc) {
+                    self.encounters[enc].last_there = now;
+                }
                 let e = &self.encounters[enc];
-                let quiet = tick_delta(now, e.last_damage) >= ticks(QUIET_MS) as i32;
+                let still = |since: Tick| tick_delta(now, since) >= ticks(QUIET_MS) as i32;
+                let quiet = still(e.last_damage) && still(e.last_there);
                 let long = tick_delta(now, e.ledger.engaged) >= ticks(MAX_ENCOUNTER_MS) as i32;
                 // The last party went out, nothing has happened for a while, or it has
                 // gone on too long.
@@ -1619,8 +1681,10 @@ impl Director {
                 let due = self.encounters[enc]
                     .respawn_at
                     .is_some_and(|at| tick_delta(now, at) >= 0);
-                // (Or before that, for somebody who needs them: `order`.)
-                if !due && !self.called_back(zone, enc, now, hz) {
+                // (Or before that, for somebody who needs them: `order`. And a boss not
+                // while whoever has beaten him is by: `peace`.)
+                let called = self.called_back(zone, enc, now, hz);
+                if !called && (!due || self.a_victor_walks(zone, enc)) {
                     return;
                 }
                 // Not onto a body: a post that is stood on waits.
@@ -1950,7 +2014,10 @@ impl Director {
                 let c = zone.player(owner).expect("checked");
                 (c.mover.mv.origin, c.mover.yaw)
             };
-            let spot = spot_beside(zone, world, at, yaw);
+            let wards = zone
+                .player(owner)
+                .map_or_else(Vec::new, |c| c.wards.clone());
+            let spot = spot_beside(zone, world, at, yaw, &wards);
             zone.revive(id, spot, yaw, false);
             if let Some(m) = self
                 .squads

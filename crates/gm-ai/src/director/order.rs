@@ -7,8 +7,16 @@
 //!   that is found inside all the same is put back where it last stood outside. A creature
 //!   of the room and whoever is shut out of it are nothing to each other: it does not see
 //!   them, neither hurts the other (`gm_core::sim::Player::apart`), and nothing they do for
-//!   somebody who fights in there makes the fight theirs. A squad is its commander's: it
-//!   has no wall of its own and shares the rest.
+//!   somebody who fights in there makes the fight theirs. A squad is its commander's: the
+//!   same walls and the rest.
+//! - **A line holds the whole fight** (2026-12-25: the Warden and the squad had walked past
+//!   a player into the room behind his line and fought on where he could not go). A line
+//!   that is shut to somebody a creature fights is a wall to that creature as well
+//!   ([`Director::draw_lines`]), and nothing lands across a line, either way
+//!   (`gm_core::sim::Player::apart`): who stands beyond it is nobody to it.
+//!   A companion that is beyond one all the same comes back to its commander.
+//! - **A room keeps its own.** A creature of the journey does not follow anybody out of its
+//!   room (`Creature::room`): it stops at the mouth and turns to who is still in there.
 //! - **Called back.** A cleared encounter whose creatures are long in coming back is called
 //!   back by a human who needs its stage and stands in its room, or has run through it to
 //!   the door it opens: a few seconds after it is seen there, and not while whoever felled
@@ -66,6 +74,8 @@ struct Stand {
 pub(super) struct InOrder {
     rooms: Vec<Room>,
     humans: BTreeMap<EntityId, Stand>,
+    /// Some creature has a line of somebody it fights.
+    drawn: bool,
 }
 
 /// Creatures on their way back before their time.
@@ -111,6 +121,7 @@ impl Director {
             let base = encounter_base(&self.encounters[c.encounter].name);
             let at = rooms.iter().position(|r| r.encounter == base);
             c.room = at.map_or(0, |i| 1 << i);
+            c.mind.room = at.map_or_else(Vec::new, |i| rooms[i].boxes.clone());
             self.encounters[c.encounter].room = c.room;
             zone.set_room(c.id, c.room);
         }
@@ -123,15 +134,84 @@ impl Director {
     pub fn set_order(&mut self, zone: &mut Zone, human: EntityId, shut: u32, needs: u32) {
         let stand = self.in_order.humans.entry(human).or_default();
         (stand.shut, stand.needs) = (shut, needs);
-        let rooms = self.in_order.rooms.iter().enumerate();
-        let wards = rooms
-            .filter(|(i, _)| shut & (1 << i) != 0)
-            .flat_map(|(_, r)| r.boxes.iter().copied())
-            .collect();
-        zone.set_shut(human, shut, wards);
+        let wards = self.boxes_of(shut);
         for m in self.squads.get(&human).into_iter().flatten() {
-            zone.set_shut(m.id, shut, Vec::new());
+            zone.set_shut(m.id, shut, wards.clone());
         }
+        zone.set_shut(human, shut, wards);
+    }
+
+    /// The boxes of some rooms (bits).
+    fn boxes_of(&self, rooms: u32) -> Vec<Aabb> {
+        let of_them = self.in_order.rooms.iter().enumerate();
+        of_them
+            .filter(|(i, _)| rooms & (1 << i) != 0)
+            .flat_map(|(_, r)| r.boxes.iter().copied())
+            .collect()
+    }
+
+    /// The lines of whoever a creature fights are its own: the rooms shut to a human who is
+    /// on its table or on its fight's ledger, himself or by his squad, and is here and
+    /// alive. Not a room it stands in already (it was in there when that human came to the
+    /// fight): out of that it may walk, and the two are nothing to each other until it has.
+    pub(super) fn draw_lines(&mut self, zone: &mut Zone) {
+        if self.in_order.humans.values().all(|s| s.shut == 0) && !self.in_order.drawn {
+            return;
+        }
+        self.in_order.drawn = false;
+        for c in 0..self.creatures.len() {
+            let slot = &self.creatures[c];
+            let e = &self.encounters[slot.encounter];
+            let known = slot.mind.table().into_iter().map(|(id, _)| id);
+            let on_it = e.ledger.participants().map(|(id, _)| id);
+            let engaged = e.phase == Phase::Engaged;
+            let mut shut = 0;
+            for id in known.chain(on_it.filter(|_| engaged)) {
+                let human = self.owners.get(&id).copied().unwrap_or(id);
+                let stand = self.in_order.humans.get(&human);
+                if stand.is_some_and(|s| s.shut & !shut != 0) && present(zone, human).is_some() {
+                    shut |= stand.map_or(0, |s| s.shut);
+                }
+            }
+            shut &= !slot.room;
+            if let Some(p) = zone.player(slot.id) {
+                let own = p.aabb();
+                for (i, room) in self.in_order.rooms.iter().enumerate() {
+                    if room.boxes.iter().any(|b| own.gap(b) < -WARD_SKIN) {
+                        shut &= !(1 << i);
+                    }
+                }
+            }
+            self.in_order.drawn |= shut != 0;
+            if shut != slot.lines {
+                zone.set_wards(slot.id, self.boxes_of(shut));
+                self.creatures[c].lines = shut;
+            }
+        }
+    }
+
+    /// Whether a fight has somebody left in its room: on its ledger or on a creature's
+    /// table, alive, and with no line between them. (A room nobody stands in any more, and
+    /// a fight of no room, start again after a while with no blow.)
+    pub(super) fn somebody_is_in_there(&self, zone: &Zone, enc: usize) -> bool {
+        let e = &self.encounters[enc];
+        if e.room == 0 {
+            return false;
+        }
+        let known = e
+            .creatures
+            .iter()
+            .flat_map(|&c| self.creatures[c].mind.table());
+        let known = known.map(|(id, _)| id);
+        let on_it = e.ledger.participants().map(|(id, _)| id);
+        let one = e
+            .creatures
+            .first()
+            .and_then(|&c| zone.player(self.creatures[c].id));
+        known.chain(on_it).any(|id| {
+            self.within(zone, id, e.room, 0.0)
+                && !zone.player(id).zip(one).is_some_and(|(p, c)| p.apart(c))
+        })
     }
 
     pub(super) fn forget_order(&mut self, human: EntityId) {
@@ -144,23 +224,17 @@ impl Director {
         stand.is_some_and(|s| s.shut & self.encounters[enc].room != 0)
     }
 
-    /// Everybody some room is shut to, with those rooms: whom its creatures are not shown.
-    pub(super) fn outsiders(&self) -> Vec<(EntityId, u32)> {
-        let shut = self.in_order.humans.iter().filter(|(_, s)| s.shut != 0);
-        shut.flat_map(|(&human, s)| {
-            let squad = self.squads.get(&human).into_iter().flatten();
-            std::iter::once(human)
-                .chain(squad.map(|m| m.id))
-                .map(|id| (id, s.shut))
-        })
-        .collect()
+    /// Whether anything on this map is shut to anybody: nobody is kept from anybody else
+    /// otherwise.
+    pub(super) fn any_line(&self) -> bool {
+        self.in_order.drawn || self.in_order.humans.values().any(|s| s.shut != 0)
     }
 
     /// Whoever is found in a room that is shut to it (a place it was saved in, a spawn that
     /// overflowed; its own legs do not bring it there) is put back where it last stood
     /// outside, or at the map's entry.
     pub(super) fn put_back(&mut self, zone: &mut Zone, world: &dyn CollisionWorld) {
-        let InOrder { rooms, humans } = &mut self.in_order;
+        let InOrder { rooms, humans, .. } = &mut self.in_order;
         for (&human, stand) in humans.iter_mut().filter(|(_, s)| s.shut != 0) {
             let Some(p) = zone.player(human).filter(|p| p.alive && !p.ghost) else {
                 continue;
@@ -239,7 +313,7 @@ impl Director {
     }
 
     /// Whether a human, alive and in person, is in a room, or no further from it than `off`.
-    fn within(&self, zone: &Zone, human: EntityId, room: u32, off: f32) -> bool {
+    pub(super) fn within(&self, zone: &Zone, human: EntityId, room: u32, off: f32) -> bool {
         present(zone, human).is_some_and(|p| {
             let own = p.aabb();
             let rooms = self.in_order.rooms.iter().enumerate();
@@ -255,10 +329,13 @@ impl Director {
     pub(super) fn called_back(&mut self, zone: &Zone, enc: usize, now: Tick, hz: u32) -> bool {
         let call = (CALL_MS as u64 * hz as u64).div_ceil(1000) as i32;
         let near = |at: Tick| tick_delta(at, now) <= call;
+        // (They are there by themselves as soon, unless whoever has beaten them keeps them
+        // away: `peace`.)
+        let itself = self.encounters[enc].respawn_at.is_some_and(near);
+        let itself = itself && !self.a_victor_walks(zone, enc);
         let e = &self.encounters[enc];
         let by = match e.call {
-            // (They are there by themselves as soon.)
-            _ if e.respawn_at.is_some_and(near) || !self.comes_when_called(zone, enc) => None,
+            _ if itself || !self.comes_when_called(zone, enc) => None,
             // (The one it was begun for, while that one is still near.)
             Some(Call { by, .. })
                 if self.needs(by, enc) && self.within(zone, by, e.room, NEAR_BY) =>

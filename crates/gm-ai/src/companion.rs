@@ -78,6 +78,9 @@ pub struct Squad<'a> {
     /// Bodies the squad would fight and holds back from: their fight is the commander's
     /// to open ([`Doing::Wait`]).
     pub held: &'a [EntityId],
+    /// Bodies of its party in a fight that is none of its commander's: they are not mended
+    /// (`director::peace`).
+    pub theirs: &'a [EntityId],
     /// The places by the commander the others of the squad have taken ([`Companion::place`]).
     pub taken: &'a [u8],
 }
@@ -501,6 +504,15 @@ impl Companion {
         self.doing = Doing::Heal(id);
     }
 
+    /// One frame of coming straight back to its commander, whatever it was at.
+    pub fn come_back(&mut self, s: &Senses<'_>, c: &Body) -> Input {
+        if self.order != Order::Follow {
+            self.set_order(Order::Follow, s.pos(), s.tick);
+        }
+        (self.target, self.place, self.doing) = (None, None, Doing::Follow);
+        self.fighter.go(s, c.pos, 40.0).0
+    }
+
     /// One frame.
     pub fn think(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Input {
         let me = s.pos();
@@ -606,7 +618,7 @@ impl Companion {
                 .bodies
                 .iter()
                 .filter(|b| b.alive && b.party == party && b.id != my_id)
-                .filter(|b| s.dist(b) < SIGHT)
+                .filter(|b| s.dist(b) < SIGHT && !squad.theirs.contains(&b.id))
                 .filter_map(|b| Some((b.health_for(party)?, b)))
                 .filter(|(h, _)| *h < 800)
                 .min_by_key(|(h, _)| *h);
@@ -702,6 +714,7 @@ impl Companion {
                     &Engage {
                         target: t,
                         tether,
+                        within: &[],
                         flank: self.role != Role::Tank,
                         range,
                         artillery: None,
@@ -801,6 +814,7 @@ mod tests {
                         commander: commander.as_ref(),
                         foes: &[],
                         held: &[],
+                        theirs: &[],
                         taken: &taken,
                     },
                 );
@@ -1002,6 +1016,7 @@ mod tests {
                     commander: commander.as_ref(),
                     foes: &[],
                     held: &[],
+                    theirs: &[],
                     taken: &taken,
                 };
                 let input = mind.think(&s, &squad);
@@ -1102,6 +1117,7 @@ mod tests {
                 commander: commander.as_ref(),
                 foes: &[],
                 held: &[],
+                theirs: &[],
                 taken: &[],
             };
             let input = mind.think(&s, &squad);
@@ -1168,6 +1184,7 @@ mod tests {
                 commander: commander.as_ref(),
                 foes,
                 held,
+                theirs: &[],
                 taken,
             };
             mind.think(&s, &squad);
@@ -1202,6 +1219,7 @@ mod tests {
             commander: None,
             foes: &[foe],
             held: &[],
+            theirs: &[],
             taken: &[],
         };
         mind.think(&s, &squad);
