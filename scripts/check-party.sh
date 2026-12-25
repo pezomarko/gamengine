@@ -257,7 +257,10 @@ else
     equal "$(field "$raid" trials_passed | once)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
     # (To the log's end, not -q: a grep that leaves at its match kills the sed that still
     # writes, and pipefail calls that "not told": 7 to 16 of 300 readings of one log.)
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a "a party of people passes no role trial" > /dev/null; then
+    # (The sentence as the words table has it since 2026-12-25, `said.trials_for_one`:
+    # "The Warden's trials are for one player with a squad. A party of people passes none of
+    # them."; until then it ended "a party of people passes no role trial".)
+    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a "party of people passes none of them" > /dev/null; then
       both=$((both + 1))
     fi
   done
