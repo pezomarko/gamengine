@@ -3097,6 +3097,22 @@ fn a_shot_whose_sight_is_blocked_hits_what_blocks_it() {
 }
 
 #[test]
+fn a_first_person_shot_hits_nothing_beyond_a_line_that_is_shut() {
+    // START.md 5: the sight is clear, and between the two stands the line of a room shut to
+    // the shooter.
+    for shut in [false, true] {
+        let fps = crate::vocab::Mode::Fps;
+        let (world, mut zone, ids) = shooters("bow", fps, &[(300.0, 0.0)]);
+        if shut {
+            let room = Aabb::new(Vec3::new(200.0, -99.0, 0.0), Vec3::new(400.0, 99.0, 99.0));
+            zone.set_shut(ids[0], 0, vec![room]);
+        }
+        let hit = whom_it_hits(&world, &mut zone, ids[0], 0.0, 2);
+        assert_eq!(hit, vec![ids[1]; if shut { 0 } else { 2 }], "shut: {shut}");
+    }
+}
+
+#[test]
 fn a_first_person_shot_meets_the_world_its_shooter_saw() {
     // PROTOCOL.md 7.4: the shooter's picture is `BEHIND` ticks old. One body crosses close
     // before the shooter, another stands far behind, under the sight. What counts is where
