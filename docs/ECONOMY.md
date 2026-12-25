@@ -665,9 +665,10 @@ Nothing of what the game pays in coin was changed. One thing was added: the band
 carried, up to the five one carries and never beyond, never onto the ground, and a kill
 pays it once. It is worth a silver (below), so a later run is worth 3 and a first journey
 6, with the parts beside. Who uses one bandage a run pays for none; who uses three pays 2.
-A character that has not done the rite is to be filled up to three at the dungeon's door
-when it gets up there (the playtest's B-17: another change of the same day, not this
-one), so it will be the bound who buy.
+A character that has not done the rite is given back at the dungeon's door, when it gets
+up there, the bandages it used, up to three (the playtest's B-17; START.md 5, the same
+day's other change), and a bandage the Warden gave counts against that as the Hall's
+refill does (`ladder::bandages_back`): so it is the bound who buy.
 Rejected: the bandage only as something the coin buys (the owner's sentence, as the
 director read it back to him, has a run *pay* it; and at 2 silver a run a raider who pays
 for his own bandages earns nothing); a refill "up to three" at every kill (it would make
