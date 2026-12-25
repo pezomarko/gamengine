@@ -838,6 +838,23 @@ pose = [
 ]
 point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
 
+# Mend: the Wand's cast, the book brought up before her chest as the wand points, its cover toward
+# the one she mends.
+[[clip]]
+key = "mend_lift"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(29.8) ry(-36.3) rx(-129.3)", forearm_l = "rz(-39.7) ry(67.7) rx(-13.3)", hand_l = "rz(-23.8) ry(13.9) rx(-67.8)" },
+    { at = 0.20, upper_arm_l = "rz(35.9) ry(-28.9) rx(-138.3)", forearm_l = "rz(-19.1) ry(17) rx(-28.6)", hand_l = "rz(-10.8) ry(-24.5) rx(-69.7)" },
+    { at = 0.30, upper_arm_l = "rz(40.5) ry(-41.3) rx(-136.3)", forearm_l = "rz(-12.5) ry(8.6) rx(-28.6)", hand_l = "rz(-15.1) ry(-22.8) rx(-68.2)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
 # ---- the end of the Elder's kit ----
 
 # The shield arm's guard, standing.
@@ -1357,6 +1374,11 @@ clip = "fall"
 state = "idle"
 hold = "wand"
 clip = "idle_focus"
+
+[[play]]
+state = "cast"
+ability = "mend"
+clip = "mend_lift"
 
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
