@@ -341,6 +341,10 @@ impl App {
             self.open_journey_map(None);
             return;
         }
+        if self.on_prompt(self.pointer.cursor) {
+            self.open_use();
+            return;
+        }
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
@@ -595,6 +599,7 @@ impl App {
                     self.pointer.cursor = at;
                     self.rpg_click(true);
                 }
+                TouchEvent::Tap(Zone::Look, at) if !up && self.on_prompt(at) => self.open_use(),
                 TouchEvent::Tap(Zone::Look, _) if !up => {
                     self.input.mouse.insert(MouseButton::Left);
                     self.pointer.tap_fire = Some(Instant::now());
@@ -628,7 +633,7 @@ impl App {
     /// the arrow elsewhere; the arrow everywhere else.
     pub(super) fn show_cursor(&mut self) {
         let want = if self.rpg_mode() && !self.pointer.grabbed && !self.screen_up() {
-            if self.on_tracker(self.pointer.cursor) {
+            if self.on_tracker(self.pointer.cursor) || self.on_prompt(self.pointer.cursor) {
                 return self.set_cursor(CursorIcon::Pointer);
             }
             match self.rpg.hover(self.rpg_under(self.pointer.cursor)) {
@@ -877,7 +882,16 @@ impl App {
             .bag
             .as_ref()
             .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
-        let windows = inventory || up.character_page.is_some() || up.journey.is_some();
+        // (The rack's has the character's key on the way to another control style.)
+        let windows = inventory
+            || up.character_page.is_some()
+            || up.journey.is_some()
+            || (up.rack.is_some()
+                && text.eq_ignore_ascii_case(keys::cap(
+                    keys::Action::OpenCharacter,
+                    self.style(),
+                    self.input.platform(),
+                )));
         if !windows || up.menu.is_some() {
             return None;
         }

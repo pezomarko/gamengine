@@ -341,6 +341,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
 | `smithy/` | `mod.rs` (what the two screens share), `shop.rs`, `forge.rs` (what the forge does), `forge_view.rs` (how it is drawn), `tests.rs` |
+| `rack.rs` | the practice ground's weapon rack (4.5.3), its window; `app/rack_view.rs`: where the racks are, what is asked of the zone and what is said of its answers |
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
@@ -774,6 +775,45 @@ objective's line would name what cannot be done, and the room is closed to the c
 (a new stage would need a hand to place it); the card over a drawn HUD (at 1080p its plates
 stuck out round the edges).
 
+### 4.5.3 The weapon rack (2026-12-25)
+
+`E` at a rack of the practice ground (`rack.rs`, `app/rack_view.rs`, screen name `rack`; START.md
+3.3): the prompt "Try a weapon" stands wherever the zone lends (`control::is_rack`, a stall's
+reach, inside a `gm_area` with `practice`). `E` asks the zone what hangs there (`PracticeAsk::Look`)
+and the window opens on the answer; in a fight, or too far off, the zone's sentence is a toast.
+
+**The shelf** (`rack.thing.<template>`): every weapon and off-hand piece the content has, six
+across, its picture in a slot and its name under it, all of it in sight at once: a list that has
+to be scrolled is no use to a finger, which has no wheel. What the hands cannot take now hangs
+last and dim. The arrows go from thing to thing, a press picks, Enter or a second press takes.
+**The picked one**: its picture and name, one hand, both hands or the off hand, its line, and
+every move it puts on the bar with the move's picture, name, cell and sentence. For a thing of
+another control style the inventory's sentence stands there instead ("First Person has no use for
+Greataxe. It takes bows and guns.") and the way to it: *Change control style* (`rack.style`, `C`),
+my character's window. **Take it** (`rack.take`, the lead button) lends it and the window goes: the
+thing is in the hands, its moves are on the bar, its Signature with them. **Put it back**
+(`rack.back`) ends the practice; off, with its reason, while nothing is lent. Escape closes the
+window and changes nothing.
+
+**While something is lent** "Practice" stands in gold by the own name, in the place of "Unbound" or
+"Bound" (`hud.mark`). **It is said once each**, as a toast: when a thing is taken ("What you try stays
+here."), when it is put back, and when the practice ends by itself, with why: one walked out of
+the ground, died or travels, or changed to a control style that does not hold it
+(`Practice::told`, tested). The lesson `teach.rack` says it once beside a rack (4.10).
+
+**A rack reads as a thing to use from across the ground** (playtest C-36: walked past three times
+and taken for scenery): its name stands over it from 30 metres as a signpost's does over its
+boards (`HudMarks::racks`: racks side by side are one, a rack outside a practice ground has none),
+and the journey's map says of Arrival and of the Yard what else is there (`stage.<key>.also`).
+
+*Rejected:* taking at the first click with the window left open (what it brings is told before
+it is taken, and the hands are looked at in the world, not behind a window); the own weapon as a
+thing on the shelf (the rack has its like, which brings the same moves with every cell open); a
+switch for the Signature (START.md 3.3).
+
+A press on the prompt of the thing in reach, by a finger or by the Classic style's free pointer,
+does what the prompt says (`App::on_prompt`): at a rack, a stall, a shrine, a door.
+
 ### 4.6 Settings
 
 A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,
@@ -1094,8 +1134,10 @@ its place before the guard, the end of `cleanse` by the thing done, `stamina` an
 stay readable while the bar fills, and three sentences; not taken: a rest lesson for one who
 sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by the fight's end.
 
-Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
-the zone and no client asks for it yet), `teach.altar` (the rite).
+`rack` (2026-12-25): beside a weapon rack that lends (ten metres), in peace, with the first blow
+struck; it ends when the rack's window opens (4.5.3), or read.
+
+Waiting for what they teach: `teach.styles`, `teach.altar` (the rite).
 
 ## 5. Chat
 
@@ -1309,7 +1351,7 @@ Screens are named `login`, `characters`, `create body`, `create style`, `create 
 `menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `character` (my character's
 window, 4.5.1; `inventory` while the inventory's window is up beside it; `equipment` and `sheet` were the
 inventory's two panels until 2026-12-24), `storage`, `price`, `stall` (ITEMS.md 6),
-and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
+`rack` (4.5.3), and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
 `where`) gives up after 30 seconds (longer than the screens themselves keep trying): the
 script then fails with its line and what the screen showed instead, and the client exits
 with an error. After every line the script lets two drawn frames pass, so that the next
@@ -1350,6 +1392,9 @@ wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
 look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
+look at "Training Dummy" 20   the view turned to the nearest body of that name (`front`), and a pitch
+go to gm_rack 70              a walk straight at the nearest thing of that class of the map, or at a body
+                              by its name, until it is 70 units away: round nothing, gives up after 30 s
 hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
                               and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,

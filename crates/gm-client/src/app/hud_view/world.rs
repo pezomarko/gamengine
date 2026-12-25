@@ -3,6 +3,10 @@ use gm_words::{W, say, w};
 
 /// A sign's words are read from this near: 20 m.
 pub(crate) const SIGN_UNITS: f32 = 640.0;
+/// The name over the practice ground's racks reads from across the ground (30 m), and stands
+/// this high over them, in units.
+const RACK_UNITS: f32 = 960.0;
+const RACK_HIGH: f32 = 128.0;
 
 /// Hurt: the frame's edge goes red for a moment (LOOK.md 13): three thin bands, the
 /// widest a twenty-fifth of the frame's height, each fainter.
@@ -416,7 +420,7 @@ fn sign_words(key: &str) -> Option<&'static str> {
 
 /// The tags of the map's own things, added to the bodies' (LOOK.md 13): each board of
 /// a signpost within sight and twenty metres says its place, with the way its arm
-/// points; each stall says who keeps it under a coin, in place of the name over a
+/// points; the practice ground's racks say what they are; each stall says who keeps it under a coin, in place of the name over a
 /// keeper who stands at it. Returns how many of `tags` are the bodies' own (the first
 /// ones): the frame's tags are cut back to that once they are drawn.
 pub(crate) fn mark_tags(
@@ -457,6 +461,22 @@ pub(crate) fn mark_tags(
                 element: None,
                 health: None,
                 points: Some(forward),
+            });
+        }
+    }
+    // A rack full of weapons is a thing to use, and its name says so from afar (C-36,
+    // 2026-12-25: walked past three times and taken for scenery).
+    for rack in &marks.racks {
+        let at = *rack + Vec3::Z * RACK_HIGH;
+        if let Some(dist) = in_sight(at, RACK_UNITS) {
+            tags.push(Tag {
+                at,
+                name: crate::words::place("rack").0.to_string(),
+                side: TagSide::Sign,
+                dist,
+                element: None,
+                health: None,
+                points: None,
             });
         }
     }

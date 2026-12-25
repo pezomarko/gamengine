@@ -184,6 +184,7 @@ impl App {
             unbound: journey.is_some_and(|j| !j.bound),
             sheet: self.screens.character_page.is_some(),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
+            rack: self.rack_near(),
         })
     }
 

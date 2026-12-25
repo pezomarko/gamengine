@@ -38,6 +38,7 @@ mod notice;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
+mod rack;
 mod render;
 mod rpg;
 mod scenery;

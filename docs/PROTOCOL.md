@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v45 (what hangs on a practice rack, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1420,6 +1420,7 @@ client alone; what the body holds is told to everybody as ever (`Look`).
 | The client | The zone, in this order | `PracticeState` |
 |---|---|---|
 | `Begin`, inside a practice ground | `Worn` (the kit with `locked` 0: every cell; none if it was open already), `Practice(Ok(Some))` | `weapon` and `off` empty, `form` none, `rack`: what the rack in reach lends this body's hands now (weapons first, then the off-hand pieces), empty away from a rack |
+| `Look`, inside a practice ground (v45, section 51) | `Rack(Ok(things))`; no `Practice` | the state stands: nothing begins |
 | `Begin` again | `Practice(Ok(Some))` | the state as it is: how a client asks what the rack lends |
 | `Take { weapon, off }` at a rack (begins the practice if it has not begun) | `Worn` (the weapon's Attack, Second move, Weapon skill; `stamina_blows` 100), `Look` to everybody, `Practice(Ok(Some))` | `weapon`, `off` as asked (empty: the own in that hand), `rack` |
 | `Take { "", "" }`, anywhere in the ground | `Worn`, `Look`, `Practice(Ok(Some))` | both empty: the own again, still practising |
@@ -1595,3 +1596,30 @@ no message told them:
   card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
   later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
   a line of the zone alone (the card would wait on, with every button off and no word why).
+
+## 51. Changes in v45 (what hangs on a practice rack, 2026-12-25)
+
+`PROTOCOL_VERSION` 45 (START.md 3.3, CLIENT.md 4.5.3; the practice's exchange is in section 44).
+
+- **`PracticeAsk::Look`**, appended: what hangs on the racks in reach? Nothing begins by it and
+  no kit changes. It is refused where a `Take` would be refused whatever it named: outside a
+  practice ground, away from a rack, dead or on the way, in a fight with something that fights
+  back.
+- **`FromZone::Rack(Result<Vec<RackThing>, String>)`**, appended: the answer, always. A
+  `RackThing` is `template` (the key `Take` names), `left` (it goes into the left hand), `both`
+  (it takes both hands), `no` (`None`: `Take` gives it; `RackNo::Style`: the control style's hands
+  do not hold it; `RackNo::BothHands`: it is for the left hand and what is in the right takes
+  both) and `brings`: `attack`, `second`, `guard`, `skill` (by the body's element), `signature` (the form
+  an Essence would wake in it), each an index into the pack's abilities or `None`. What the hands
+  can take comes first, weapons before the pieces for the left hand, then the rest. What `brings`
+  says is what the kit is after the `Take` (and `Form(true)`): both are `gm_content::worn::worn_of`.
+- `control::is_rack(classname, model)`: which entities of a map are weapon racks, for the zone
+  that lends and the client that offers. A `gm_rack`, or a `gm_prop` of the models `rack_long` and
+  `weapon_stand` (START.md 3.3).
+
+*Why not the list of `PracticeState::rack`:* it names only what the hands hold now, so a client
+could show neither what another control style would hold nor why it is not offered; it comes only
+with a practice begun, which opens every cell and marks the fights of who does no more than read;
+and a client cannot say what a weapon brings, because it is told no item content (section 32's
+rule). *Rejected:* the relation of weapon and ability in the client's bundle (a second copy of
+`worn_of`'s rule, element, style and off hand with it).

@@ -55,6 +55,8 @@ pub(crate) struct OwnFacts {
     pub body: String,
     /// Whether the rite has bound the build; `None` where nothing says (a preset).
     pub bound: Option<bool>,
+    /// Something of the practice ground's rack is in hand: said where the binding is.
+    pub practice: bool,
     pub portrait: Option<String>,
     /// Health, stamina and mana: what there is and the whole.
     pub pools: [(f32, f32); 3],
@@ -187,6 +189,8 @@ pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
     pub shrines: Vec<Vec3>,
+    /// Where the practice ground's weapon racks stand, those side by side as one.
+    pub racks: Vec<Vec3>,
 }
 
 impl HudMarks {
@@ -195,8 +199,34 @@ impl HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
+            racks: rack_signs(bsp),
         }
     }
+}
+
+/// Racks nearer than this to one another are one thing to the eye, and have one name.
+const RACKS_APART: f32 = 256.0;
+
+/// The weapon racks of the map's practice grounds (START.md 3.3), as one names them from
+/// across the ground: the middle of each row of them. (A rack elsewhere lends nothing.)
+fn rack_signs(bsp: &Bsp) -> Vec<Vec3> {
+    let areas = bsp.areas();
+    let lends = |at: &Vec3| {
+        let body = *at - Vec3::Z * Hull::Player.mins().z;
+        areas.iter().any(|a| a.practice && a.contains(body))
+    };
+    let racks = bsp.entities.iter();
+    let racks = racks.filter(|e| gm_net::control::is_rack(e.classname(), e.get("model")));
+    let mut rows: Vec<Vec<Vec3>> = Vec::new();
+    for at in racks.filter_map(|e| e.origin()).filter(lends) {
+        let near = |row: &&mut Vec<Vec3>| row.iter().any(|r| (*r - at).length() < RACKS_APART);
+        match rows.iter_mut().find(near) {
+            Some(row) => row.push(at),
+            None => rows.push(vec![at]),
+        }
+    }
+    let middle = |row: Vec<Vec3>| row.iter().sum::<Vec3>() / row.len() as f32;
+    rows.into_iter().map(middle).collect()
 }
 
 /// What the HUD keeps beside the zone's own state: the toolkit's memory of its frame,
@@ -401,6 +431,7 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
             find("body", &b.key, "name").unwrap_or(&b.name).to_string()
         }),
         bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
+        practice: o.practice.lent(),
         portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
             (c.own_health.max(0) as f32, d.health.max(1) as f32),

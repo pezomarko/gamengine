@@ -71,6 +71,8 @@ pub(crate) struct Online {
     pub(super) build_link: crate::character::BuildLink,
     /// The last press of an item key that used nothing (MODES.md 11.3): a toast says why.
     pub(super) kit_note: Option<NotUsed>,
+    /// What a rack of the practice ground lends the own body (START.md 3.3).
+    pub(super) practice: rack_view::Practice,
     /// The item bar (LOOK.md 3.2): the template on each cell, as the hub holds it; asked
     /// when the zone's content arrives and whenever the inventory changed it.
     pub(super) bar: Vec<Option<String>>,
@@ -986,6 +988,7 @@ pub(super) fn online(
         map_hash,
         build_link: Default::default(),
         kit_note: None,
+        practice: Default::default(),
         bar: vec![None; gm_core::sim::BAR_CELLS],
         bar_wanted: false,
         bar_ask: None,
@@ -1296,6 +1299,10 @@ impl App {
                 stance: e.anim,
                 statuses: e.status,
                 distance: (e.pos - seen.centre).length(),
+                yaw: {
+                    let to = e.pos - seen.centre;
+                    to.y.atan2(to.x).to_degrees()
+                },
             })
             .collect();
         others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -1323,7 +1330,19 @@ impl App {
                 })
                 .map(|e| e.id)
         });
+        // The thing of the map a script walks to: the nearest of its class.
+        let sought = self.screens.ui_script.as_ref().and_then(|script| {
+            let class = script.seeks()?;
+            let way = |e: &gm_bsp::Entity| Some((e.origin()? - seen.centre).truncate());
+            let things = self.bsp.entities.iter();
+            things
+                .filter(|e| e.classname() == class)
+                .filter_map(way)
+                .min_by(|a, b| a.length().total_cmp(&b.length()))
+                .map(|to| (to.y.atan2(to.x).to_degrees(), to.length()))
+        });
         self.scene.script_seen = crate::script::stage::Game {
+            sought,
             // The tick the bodies were drawn at, with its part of a tick: where between two
             // samples the frame was drawn (CLIENT.md 9.1; review RA1, R3).
             render_tick: Some(seen.at),
@@ -1334,6 +1353,7 @@ impl App {
                 stance: own_anim,
                 statuses: c.mover.statuses.mask(),
                 distance: 0.0,
+                yaw: self.sim.yaw,
             }),
             others,
             front,
@@ -1673,6 +1693,8 @@ impl App {
             FromZone::Death(death) => self.on_death(death),
             FromZone::Rite(answer) => self.on_rite(answer),
             FromZone::Bound { form } => self.on_bound(form),
+            FromZone::Rack(answer) => self.on_rack(answer),
+            FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::RiteLate => self.on_rite_late(),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
@@ -1806,7 +1828,7 @@ impl App {
 
     /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
     /// is counted on its line, another has a line of its own.
-    fn refused(&mut self, why: &str) {
+    pub(super) fn refused(&mut self, why: &str) {
         self.toast(why, Tone::Bad, why);
     }
 

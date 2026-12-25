@@ -72,7 +72,14 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         small: part.map(str::to_string).into_iter().collect(),
         icon: None,
     };
-    let mut rows = vec![gives, win, place_said(v, i, stage)];
+    // What else there is to do at the place (the Yard: any weapon off the rack).
+    let also = Fact {
+        label: w(W::UiMapAlso),
+        words: find("stage", &stage.key, "also").unwrap_or("").to_string(),
+        small: Vec::new(),
+        icon: None,
+    };
+    let mut rows = vec![gives, win, place_said(v, i, stage), also];
     rows.retain(|row| !row.words.is_empty());
     let way = v.ways.get(i).copied().flatten();
     // No mark in this map for a stage in another place: the ways out are asked instead.

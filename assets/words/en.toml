@@ -1813,6 +1813,7 @@ line = "A smith's forge in the Smiths' Quarter."
 #   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
 #   short     the same under the stage's medallion on the map, where `gives` is too long for it
 #   win       the journey map's "to win it" (at most 90): how, not how much; true of every body
+#   also      what else its place is for, on the journey map's page of it (at most 70)
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
@@ -1826,6 +1827,7 @@ do = "Strike a training dummy."
 teaches = "Moving, looking, your attack and your body skill"
 gives = ""
 win = "Any blow counts: your Attack, or your body's own skill."
+also = "The weapon rack lends any weapon, to try with every move it has."
 done = "Your first blow"
 said = "Welcome. Now find the Sparring Master in the Yard and beat him."
 
@@ -1835,6 +1837,7 @@ do = "Beat the Sparring Master."
 teaches = "The guard and the second move"
 gives = "Second move: {unlock}"
 win = "His swing is slow. Block it, parry it or step out of it, then strike."
+also = "The weapon rack lends any weapon, to try with every move it has."
 done = "The Yard is behind you"
 
 [stage.gate]
@@ -2070,14 +2073,16 @@ text = "Your squad follows you. They wait for your first blow, then fight beside
 text = "You are unbound: until the Rite, {k.build} changes your points and elements."
 text_touch = "You are unbound: Menu, then My character, changes your points and elements."
 
+[teach.rack]
+text = "{k.use} at the rack to try any weapon. What you try stays here."
+text_touch = "Tap Use at the rack to try any weapon. What you try stays here."
+
 [teach.journey_map]
 text = "{k.journey} opens your journey: every stage and what it gives."
 text_touch = "Tap Journey at the top right: every stage and what it gives."
 
 # ---------- rows that wait for what they teach ----------
-# Nothing says these yet: the rack and the styles of the practice ground, the altar.
-[teach.rack]
-text = "{k.use} at the rack to try any weapon. What you try stays here."
+# Nothing says these yet: the styles of the practice ground, the altar.
 
 [teach.styles]
 text = "You can change your control style here too. Try each one."
@@ -2337,11 +2342,24 @@ done_line = "{ability} is on your bar. The Arena is open."
 
 # ---------- practice in the Yard (a zone-only state; nothing leaves the Yard) ----------
 [practice]
-enter = "Practice: everything is unlocked here. Nothing you try leaves the Yard."
-leave = "Practice over. Your own gear and build are back."
-rack_title = "Weapon rack"
-rack_line = "Take any weapon to try it, with the skills it would bring you."
-put_back = "Put back"
+mark = "Practice"                                                  # by the own name while something of the rack is in hand
+rack_line = "Take one and try it on the dummies, with every move it has. What you try stays here."
+one_hand = "One hand"
+take = "Take it"
+put_back = "Put it back"
+asking = "Asking..."
+in_hand = "You hold it now."
+own_too = "You hold your own. With the rack's you can try every move it has."
+holding = "From the rack: {item}. Put it back, or walk away and it goes back by itself."
+nothing_out = "You hold nothing from the rack."
+other_style = "Change control style"
+# Said once each (toasts): it is taken; it is put back; the practice ended by itself (he walked
+# out of the ground; he died or travels; the new control style does not hold it).
+took = "You hold the rack's {item}, with every move it has. What you try stays here."
+back = "The {item} is back on the rack. You hold your own again."
+left = "You left the practice ground. The {item} stays there. You hold your own again."
+over = "Practice is over. The {item} is back on the rack. You hold your own again."
+restyled = "The {item} is not for this control style. It is back on the rack."
 try_signature = "This is the signature this weapon would wake at the Rite."
 try_elements = "Try an element"
 try_points = "Try a spread"
@@ -2609,6 +2627,7 @@ in_place = "{place}, in {the}"
 way_there = "The way there starts {dist} from here."
 by_travel = "Travel, in the menu, takes you there."
 no_mark = "No marker leads there yet."
+also = "There too"                                                 # beside what else a stage's place is for
 follow = "Follow the gold marker to {the}."
 after = "After the Rite"
 after_do = "What opens to you once you are bound."

@@ -121,17 +121,19 @@ pub fn fit(item: &ItemSummary, style: Mode) -> Option<String> {
     if item.fits {
         return None;
     }
-    let name = item_name(item);
-    Some(match style {
+    Some(no_use(&item_name(item), style))
+}
+
+/// The sentence of it: what the hands of this control style have no use for, by its name
+/// (the inventory's, and the practice ground's rack).
+pub fn no_use(name: &str, style: Mode) -> String {
+    match style {
         Mode::Fps => say(
             W::UiInventoryWearStyle,
-            &[
-                ("style", w(W::StyleFpsName).into()),
-                ("item", (&name).into()),
-            ],
+            &[("style", w(W::StyleFpsName).into()), ("item", name.into())],
         ),
         Mode::Action | Mode::Rpg => w(W::SaidBuildGunStyleText).to_string(),
-    })
+    }
 }
 
 /// What is worn in the place a thing would take, for judging it against what one has

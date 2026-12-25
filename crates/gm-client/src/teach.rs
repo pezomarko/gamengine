@@ -182,6 +182,8 @@ pub(crate) struct Facts {
     pub sheet: bool,
     /// The journey's map opens on its key.
     pub map: bool,
+    /// How far the nearest weapon rack is that lends (START.md 3.3).
+    pub rack: Option<f32>,
 }
 
 /// What the body has done since its player came in: what ends the lessons.
@@ -214,6 +216,8 @@ struct Did {
     tag: Option<(bool, f32)>,
     /// My character's window was opened.
     sheet: bool,
+    /// The weapon rack was looked at.
+    racked: bool,
 }
 
 impl Did {
@@ -548,6 +552,13 @@ const LESSONS: &[Lesson] = &[
         |_, _| Rows::of(W::TeachReloadText),
     ),
     Lesson::new(
+        "rack",
+        // (Beside one, and in peace: it is the first thing the Yard is for.)
+        |f, d, up| f.struck && calm(d, up) && within(f.rack, if up { 14.0 } else { 10.0 }),
+        |_, d, up| d.racked || up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachRackText).touch(W::TeachRackTextTouch),
+    ),
+    Lesson::new(
         "objective",
         |f, d, up| f.struck && calm(d, up) && f.goal.is_some_and(|far| far > 8.0 * METRE || up),
         |f, _, up| up >= NEWS_SECS || within(f.goal, 5.0),
@@ -684,6 +695,11 @@ impl Lessons {
     /// The key was pressed at a shrine.
     pub(crate) fn washed(&mut self) {
         self.did.washed = true;
+    }
+
+    /// A weapon rack's window was opened.
+    pub(crate) fn racked(&mut self) {
+        self.did.racked = true;
     }
 
     /// The number of the own blow says "Weak!" (`strong`) or "Resisted". (The lesson that

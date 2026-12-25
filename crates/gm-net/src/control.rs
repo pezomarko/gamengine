@@ -96,6 +96,9 @@ pub enum PracticeAsk {
     /// Show the Essence form of the weapon in hand as the signature, or stop.
     Form(bool),
     End,
+    /// What hangs on the racks in reach, and what each thing would bring this body:
+    /// answered by `Rack`, and nothing begins by it. v45.
+    Look,
 }
 
 /// The practice state of the own body, as the zone holds it (START.md 3.3).
@@ -108,6 +111,44 @@ pub struct PracticeState {
     pub form: Option<u16>,
     /// What the rack in reach lends this body, template keys; empty away from a rack.
     pub rack: Vec<String>,
+}
+
+/// A thing on a practice rack, as the body that looks at it would have it (START.md 3.3).
+/// v45.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct RackThing {
+    /// Its template's key: what `PracticeAsk::Take` names.
+    pub template: String,
+    /// It goes into the left hand (a shield, a focus); else into the right.
+    pub left: bool,
+    /// It takes both hands: with it the left is empty.
+    pub both: bool,
+    /// Why this body's hands cannot take it now; `None`: `Take` gives it.
+    pub no: Option<RackNo>,
+    pub brings: Brings,
+}
+
+/// Why a thing on the rack is not for these hands. v45.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum RackNo {
+    /// The control style's hands do not hold it.
+    Style,
+    /// It is for the left hand, and what is in the right takes both.
+    BothHands,
+}
+
+/// What a thing in hand puts on the bar for one body: indexes into the pack's abilities,
+/// `None` where it changes nothing. (The zone knows which weapon brings what; a client reads
+/// no item content.) v45.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Brings {
+    pub attack: Option<u16>,
+    pub second: Option<u16>,
+    pub guard: Option<u16>,
+    /// The weapon's skill, by the body's element.
+    pub skill: Option<u16>,
+    /// The form the Essence would wake in it at the rite.
+    pub signature: Option<u16>,
 }
 
 /// A weapon the character carries that takes an Essence form (START.md 3.2): what a
@@ -637,6 +678,22 @@ pub fn stall_in_reach(stall: [f32; 3], feet: [f32; 3]) -> bool {
     dx * dx + dy * dy <= STALL_REACH * STALL_REACH && dz.abs() <= STALL_REACH_UP
 }
 
+/// The scenery that is a weapon rack to whoever sees it (`assets/scenery/scenery.toml`): the
+/// Yard's long rack, and the stands beside it. (`tool_rack` is a smith's.)
+const RACK_PROPS: [&str; 2] = ["rack_long", "weapon_stand"];
+
+/// Whether an entity of a map is a weapon rack (START.md 3.3): a `gm_rack`, or a `gm_prop` of
+/// a model one takes for a rack, marked or not (of the three in the Yard one was marked, and
+/// the other two answered nobody, 2026-12-25). The zone lends at each and the client offers
+/// each, by this one rule; both only inside a practice ground.
+pub fn is_rack(classname: &str, model: Option<&str>) -> bool {
+    match classname {
+        "gm_rack" => true,
+        "gm_prop" => model.is_some_and(|m| RACK_PROPS.contains(&m)),
+        _ => false,
+    }
+}
+
 /// What a client says to its zone (PROTOCOL.md 8).
 ///
 /// The two directions of the control stream are two types: each side carries the code to
@@ -1060,6 +1117,10 @@ pub enum FromZone {
     /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
     /// was done, or a line of the zone when it was not.
     RiteLate,
+    // v45 (START.md 3.3).
+    /// The answer to `PracticeAsk::Look`: everything on the racks in reach, what the hands
+    /// can take first; or why this body may take nothing now, in words for the player.
+    Rack(Result<Vec<RackThing>, String>),
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1475,6 +1536,26 @@ mod tests {
                 rack: vec!["sword".into(), "greatsword".into()],
             }))),
             FromZone::Practice(Err("walk up to the rack first".into())),
+            FromZone::Rack(Ok(vec![
+                RackThing {
+                    template: "sword".into(),
+                    brings: Brings {
+                        attack: pack.find("sword"),
+                        second: pack.find("kick"),
+                        guard: None,
+                        skill: pack.find("dash"),
+                        signature: Some(7),
+                    },
+                    ..RackThing::default()
+                },
+                RackThing {
+                    template: "shield".into(),
+                    left: true,
+                    no: Some(RackNo::BothHands),
+                    ..RackThing::default()
+                },
+            ])),
+            FromZone::Rack(Err("walk up to the rack first".into())),
             FromZone::Rite(Ok(RiteCard {
                 ready: true,
                 bound: false,

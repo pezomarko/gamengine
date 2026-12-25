@@ -63,6 +63,7 @@ fn quiet() -> Facts {
         unbound: true,
         sheet: false,
         map: false,
+        rack: None,
     }
 }
 

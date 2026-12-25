@@ -59,6 +59,7 @@ impl App {
         self.screens.bag = None;
         self.screens.smithy = None;
         self.screens.forge = None;
+        self.screens.rack = None;
         self.screens.people = None;
         self.screens.character_page = None;
         self.screens.close_gm();

@@ -12,7 +12,8 @@
 #                                        a settings file that names only the hub. By UI script:
 #                                        a new account, a new character, into the town, a line
 #                                        heard from a bot and one said to it, the menu and its
-#                                        pages, to the arena and back and there again, Leave,
+#                                        pages, a bow taken off the Yard's rack, a dummy shot
+#                                        with it and the bow put back, to the arena and back and there again, Leave,
 #                                        and rounds of Play and Leave. Then by real input
 #                                        (xdotool): the remembered email, the password pasted
 #                                        from the clipboard, Enter, a click on Play, Escape, a
@@ -233,6 +234,29 @@ key Down
 expect #journey.way says "Opens after Arrival."
 key Escape
 wait screen game
+go to gm_rack 70
+expect #notice.prompt says "Try a weapon"
+key E
+wait screen rack
+click #rack.thing.musket
+expect #rack.take off
+click #rack.thing.bow
+click #rack.take
+wait screen game
+expect #notice.toast.0 says "What you try stays here."
+expect #hud.mark says "Practice"
+go to "Training Dummy" 220
+look at "Training Dummy"
+hold Mouse1 0.5
+expect #hud.target says "Training Dummy"
+go to gm_rack 70
+key E
+wait screen rack
+click #rack.back
+wait screen game
+expect #notice.toast.0 says "The Bow is back on the rack."
+expect #hud.mark says "Unbound"
+say off the rack
 key Escape
 wait screen menu
 click #menu.settings
@@ -301,7 +325,7 @@ EOF
   t_r1="$(stamp "$tmp/cold.log" "ui-script: rounds end" $pid)" || t_r1=""
   rss1="$(of $pid VmRSS)"; threads1="$(of $pid Threads)"
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/cold.log"; then
-    ok "a cold start by script: account, character, town, chat, menu, arena, town, arena, Leave, $ROUNDS rounds of Play and Leave"
+    ok "a cold start by script: account, character, town, chat, menu, a bow off the rack and back, arena, town, arena, Leave, $ROUNDS rounds of Play and Leave"
   else
     show "$tmp/cold.log"
     fail "the cold start by script did not reach its end"
