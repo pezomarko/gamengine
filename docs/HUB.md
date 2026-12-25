@@ -788,6 +788,27 @@ it does not know goes on to the next: one stream, one notice.
   tavern's (`Tavern`, `Hires`, `HireListed`, `Hire`, `Dismiss`, `HireList`, `HireUnlist`);
   `PlayerEconReply` gains `TradeView`, `Trade`, `Tavern` and `Hires`.
 
+### 3.11 A zone on land (2026-12-25, package WS2; docs/WORLD.md 5)
+
+The country runs in one zone process (WORLD.md 5), and the hub knows it as one zone. No message
+changed, no column was added and no version moved.
+
+- **Registered as any zone.** A zone on land (`gm-server --land DIR`) says `ZoneHello` with the
+  land's directory's name as its `map` and the land's hash (its manifest's, WORLD.md 14) as its
+  `map_hash`. Its id is the stack's: `country` in `scripts/dev/land-stack.sh`. `ListZones` and
+  `Welcome` carry the same name and hash: a client finds the land by them, as it finds a map.
+- **Exactly one place** (1.4) holds as on a map. While the character plays there,
+  `location_zone` names the zone on land; every save (30 s, the leave, a handoff, the zone's
+  stop) writes `pos_zone` as that zone and `position` and `yaw` in the land's one frame
+  (WORLD.md 3). A claim hands the position to that zone alone (3.2). The hub keeps no place on
+  land of its own: which spot a returning body stands on is the zone's to say, from the record
+  (WORLD.md 5: where it left when a body can stand there now, else the rest place nearest to it).
+- **The first arrival.** `Enter` with no zone named takes the hub's `--start-zone` for a
+  character that has been nowhere (3.8). The land's stack names its zone there, so that a new
+  character arrives on the land, at its `first` spawns.
+- Rejected (the architect's, 2026-12-25): a place on land saved by the zone and not by the hub;
+  an arrival point the client chooses; a second zone process for the City.
+
 ## 4. Database (PLAN.md 11.4)
 
 ```
