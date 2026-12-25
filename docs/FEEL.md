@@ -244,11 +244,13 @@ that is not marked "by design, because".
   tick's snapshot, just before it (as the zone sends them: the outcomes, then the
   snapshots) or just after: 3,276 cases. Each frame shows what is due as `App::told`
   does (`Told::due`, `show_hit`) before the bodies are drawn; the spark (counted where it
-  is made), the light on the struck body (`Effects::flash`), the number, the own body's
-  red edge and the sound (`Scene::struck`) all fall on the frame of the drawn strike, one
-  spark, the sound once where the wire carries the struck body's health and never on a
-  stranger; the strike's own moments hold as before. All 3,276 failed before rule 5 was
-  kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
+  is made), the light on the struck body (`Effects::flash`), the number and the sound
+  (`Scene::struck`) all fall on the frame of the drawn strike, one spark, the sound once
+  where the wire carries the struck body's health and never on a stranger (by the verbs'
+  sets; a row that names a set is heard on a stranger too, 9); a blow on the own body, its
+  spark, number, red edge and `hurt`, as its word comes (rule 5, since review RA1's F2), its
+  striker held on the frame its slash is made (3.6); the strike's own moments hold as
+  before. All 3,276 failed before rule 5 was kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
   body in front of it whose health the wire carries; the zone a clock of its own, which
   runs the blow's first active tick once that client tick's input has come (40 ms on its
   way), says the hit then, and staggers the body and lowers its health from that tick:
