@@ -249,9 +249,10 @@ fn parse_args() -> Result<Args, String> {
     if args.sky.far.is_nan() || args.sky.far <= 0.0 {
         return Err("--sky-far must be positive".into());
     }
-    // Creatures and their minds on land are navigation's (WORLD.md 7): not yet.
+    // Creatures walk a land (WORLD.md 7, "Minds on land"); squads not yet: an order to walk
+    // to a point needs the zone's world, and a commander's tiles would be built in the tick.
     if args.land.is_some() && (args.squads || !args.recruits.is_empty()) {
-        return Err("--squads and --recruits need a map: minds do not walk a land yet".into());
+        return Err("--squads and --recruits need a map: squads do not walk a land yet".into());
     }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
