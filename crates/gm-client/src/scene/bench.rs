@@ -394,8 +394,11 @@ impl Reel<'_> {
         let mut boxes: Vec<EntityDraw> = Vec::new();
         avatars.begin_frame();
         for (n, (stance, at, facing)) in poses.iter().enumerate() {
-            // From his own eyes in the first person, the watcher's body is not drawn.
-            if n == 0 && own_eyes && self.ask.first_person {
+            // From his own eyes in the first person, the watcher's body is not drawn; nor,
+            // while he watches, one of the cast who kept his own place near the anchor.
+            let id = self.members[n].seat.id;
+            let kept = watching && n > 0 && !self.playing.shows(id, true, false);
+            if (n == 0 && own_eyes && self.ask.first_person) || kept {
                 continue;
             }
             let body = stand_in(self.members[n].seat.id, n, (*stance, *at, *facing), camera);
@@ -527,14 +530,19 @@ fn cast_of(bsp: &Bsp, row: &SceneDef, frame: &Frame, (ask, set): (&Ask, u8)) -> 
         Some((standable(bsp, frame, at)?, yaw))
     };
     let free = |mark: u8, slot: u8| place(mark, slot).is_some();
+    let all = (0..marks.marks.len() as u8).filter_map(|m| row.seat(marks, frame, m, 0));
+    let all: Vec<Vec3> = all.map(|(at, _)| at).collect();
+    let middle = all.iter().sum::<Vec3>() / all.len().max(1) as f32;
     let mut members: Vec<Member> = Vec::new();
     for (n, (id, part, on)) in seating(marks, &ids, &free).into_iter().enumerate() {
         let placed = on.and_then(|(mark, slot)| Some((mark, slot, place(mark, slot)?)));
-        // Where he stood when the scene was called: further out than his place in it and
-        // a little aside, as a party stands about a thing it has come to.
-        let from = placed.map_or(frame.at([120.0, 0.0, 0.0]), |(_, _, (at, _))| at);
+        // Where he stood when the scene was called: further out than his place in it (one
+        // without a place: than the middle of the set's marks) and a little aside, as a
+        // party stands about a thing it has come to.
+        let from = placed.map_or(middle, |(_, _, (at, _))| at);
         let (aside, _) = gm_core::movement::yaw_vectors(n as f32 * 137.5);
-        let loose = frame.origin() + (from - frame.origin()).truncate().extend(0.0) * 1.7;
+        let out = if placed.is_some() { 1.7 } else { 2.2 };
+        let loose = frame.origin() + (from - frame.origin()).truncate().extend(0.0) * out;
         let loose = loose + aside * 22.0;
         let stood = on_floor(bsp, loose).or(placed.map(|(_, _, (at, _))| at));
         let stood = stood.unwrap_or(loose - Vec3::Z * Hull::Player.mins().z);

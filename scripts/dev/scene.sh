@@ -28,10 +28,10 @@
 #   --bin DIR         where gm-client and gm-tools are (target/release, else target/debug)
 #   --keep            keep the film's frames beside film.mp4
 #
-# In each directory: f0000.png ... (a frame every --step seconds of the SCENE's clock, from
+# In each directory (DIR/KEY-MAP[-ANCHOR]-cNsK): f0000.png ... (a frame every --step seconds of the SCENE's clock, from
 # the call to half a second past the end), times.tsv, sheet.jpg, film.mp4, bench.log. The
 # client prints a line a film, which this script repeats and a gate reads:
-#   scene: chest cast 5+15: staged 20 of 20 (2 moved off a mark), shot 0 stand 3, cues 2, ended Done at 4.40, 21 frames
+#   scene: chest cast 1+3: staged 4 of 4 (players 1 of 1) on the row's marks, shot 0 stand 0, cues 3, ended Done at 4.40, 21 frames
 # Exit 0 only if every film was made, every frame is a picture, and every line says so.
 set -uo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -123,7 +123,10 @@ sys.exit(1 if bad else 0)
 failed=0
 film() { # CAST SQUADS
   local cast="$1" squads="$2" dir name args log line
-  name="$KEY-$MAP-c${cast}s${squads}${STYLE:+-$STYLE}${HANDS:+-$HANDS}${LEAVE:+-leave}"
+  # (The anchor in the name: a row filmed at four doors is four films.)
+  local where="${AT#fixture:}"; where="${where#area:}"; where="${where%%:*}"
+  [[ "$where" == altar || "$where" == *,* ]] && where=""
+  name="$KEY-$MAP${where:+-$where}-c${cast}s${squads}${STYLE:+-$STYLE}${HANDS:+-$HANDS}${LEAVE:+-leave}"
   dir="$OUT/$name"; mkdir -p "$dir"; log="$dir/bench.log"
   find "$dir" -maxdepth 1 -name 'f[0-9]*.png' -delete
   args=(--offline --headless --software --map "$BSP" --size "$SIZE"

@@ -1020,20 +1020,23 @@ scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 -
 | `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
 | `--out DIR`, `--bin DIR`, `--keep` | where (`target/scenes`); whose binaries (`target/release`, else `target/debug`); keep the film's frames |
 
-In `DIR/KEY-MAP-cNsK/`: `f0000.png` ... (a frame every `--step` seconds of the SCENE's
+In `DIR/KEY-MAP[-ANCHOR]-cNsK/`: `f0000.png` ... (a frame every `--step` seconds of the SCENE's
 clock, from the call, a `lead` before the cast is put on its marks, to half a second past
 the end), `times.tsv` (each frame's time and how dark the scene itself is there),
 `sheet.jpg` (those frames on one sheet, each with its time), `film.mp4`, `bench.log`. The
 client prints one line a film, which a gate reads (`scripts/check-scenes.sh`):
 
 ```
-scene: chest cast 1+3: staged 4 of 4 (0 moved off a mark), shot 0 stand 0, cues 3, ended Done at 4.40, 21 frames
+scene: chest cast 1+3: staged 4 of 4 (players 1 of 1) on the row's marks, shot 0 stand 0, cues 3, ended Done at 4.40, 21 frames
 ```
 
-(`staged`: bodies standing on a place of the set, of the cast; `moved off a mark`: those a
-wall, a ledge or another body moved by up to 48 units; a body with no place at all stays
-where it stood and is counted out of `staged`; `stand N`: which of the shot's stands the
-eye took, `own eyes` when none saw the scene.)
+(`staged`: the bodies of the cast that stand on a place of the set, seated as the zone's
+runner seats them: a place is taken when the floor is under it within a step and the
+anchor is in sight from it; a body no place is left for keeps its own, as in the game, and
+is not drawn for a watcher when that is near the anchor. `players`: how many of the players
+have a mark. `the row's marks`: the set, by its name; without `--set` and without one named
+by the anchor's entity, the first that seats the players here. `stand N`: which of the
+shot's stands the eye took, `own eyes` when none saw the scene.)
 
 What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
 are the runner's tests (`gm-server`); how a scene looks over a real connection is the live

@@ -137,7 +137,8 @@ for key in $keys; do
   # He leaves after a second: the scene ends for want of a watcher, and his picture is his own.
   read -r map at <<<"${anchors[0]}"
   film "$key in the $map, the watcher leaves" AllLeft -- "$key" --map "$map" --at "$at" --cast 1 --leave 1.0 --words "$words"
-  dir="$tmp/films/$key-$map-c1s0-leave"
+  where="${at#fixture:}"; [[ "$where" == altar ]] && where=""
+  dir="$tmp/films/$key-$map${where:+-$where}-c1s0-leave"
   if [[ -s "$dir/times.tsv" ]]; then
     python3 - "$dir" <<'EOF' && ok "$key: the frame after he left has no bars, and the frame before has them" || fail "$key: the bars did not go when he left"
 import sys, os
