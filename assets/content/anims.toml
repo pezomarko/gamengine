@@ -915,6 +915,22 @@ pose = [
     { at = 0.90, spine = "rx(0)", chest = "rz(15.9) ry(19.1) rx(5.4)", upper_arm_l = "rz(1) ry(-32.5) rx(-82.7)", forearm_l = "rz(-30.3) ry(46.7) rx(-23.6)", hand_l = "rz(-1.1) ry(13.2) rx(-11.9)", upper_arm_r = "rz(-47.5) ry(28.2) rx(69.4)", forearm_r = "rz(31.4) ry(-9.5) rx(15)", hand_r = "rz(42.7) ry(0.5) rx(10.8)" },
 ]
 
+# Thorn Flick, the bare hands' Grass bolt: `bolt_r` (the right palm thrust out) with the left arm
+# held as the carried idle holds it, so that a book in that hand stays at her hip.
+[[clip]]
+key = "flick_focus"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(0.1) ry(-30.2) rx(-88.1)", forearm_l = "rz(-24.5) ry(37) rx(-11.9)", hand_l = "rz(-2.2) ry(27.9) rx(-16.1)" },
+    { at = 0.20, upper_arm_l = "rz(1.8) ry(-29.7) rx(-88.5)", forearm_l = "rz(-23.6) ry(40.2) rx(-13)", hand_l = "rz(-2.6) ry(26.3) rx(-15.6)" },
+    { at = 0.4667, upper_arm_l = "rz(-15.9) ry(-27.2) rx(-69.3)", forearm_l = "rz(-30.2) ry(28.3) rx(-21.5)", hand_l = "rz(1.1) ry(15.6) rx(-10.6)" },
+    { at = 0.80, upper_arm_l = "rz(10.5) ry(-30.2) rx(-92.2)", forearm_l = "rz(-28.2) ry(42.2) rx(-18.7)", hand_l = "rz(-2.7) ry(30.2) rx(-16.8)" },
+    { at = 1.10, upper_arm_l = "rz(1.4) ry(-19.9) rx(-70.9)", forearm_l = "rz(-27.5) ry(21.8) rx(-17.7)", hand_l = "rz(-4.8) ry(10) rx(-5.8)" },
+]
+
 # ---- the end of the Elder's kit ----
 
 # The shield arm's guard, standing.
@@ -1454,6 +1470,11 @@ clip = "field_plant"
 state = "cast"
 ability = "sanctuary"
 clip = "field_raise"
+
+[[play]]
+state = "cast"
+ability = "grass_blow"
+clip = "flick_focus"
 
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
