@@ -38,7 +38,7 @@ impl Sim {
 
     /// Advance the simulation by `frame_dt` seconds of wall time in fixed ticks. Returns the
     /// number of ticks run.
-    pub fn advance(&mut self, bsp: &Bsp, input: &MoveInput, frame_dt: f32) -> u32 {
+    pub fn advance<W: CollisionWorld>(&mut self, bsp: &W, input: &MoveInput, frame_dt: f32) -> u32 {
         let dt = self.rate.dt();
         self.accumulator += frame_dt.min(0.25);
         let mut steps = 0;
