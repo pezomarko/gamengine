@@ -31,8 +31,8 @@ use gm_hub::{Db, HubClient, HubConfig, HubKey, IngestMode};
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
 use gm_net::control::{
-    self, ARRIVAL, FromClient, FromZone, Lesson, Look, PracticeAsk, PracticeState, TrialFailure,
-    TrialResult,
+    self, ARRIVAL, FromClient, FromZone, Lesson, Look, PracticeAsk, PracticeState, RackNo,
+    TrialFailure, TrialResult,
 };
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
@@ -1027,6 +1027,27 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     let hand = town.join(&hana, "Hana", NORTH).await;
     let own = hand.kit();
     assert_eq!(own.primary, hand.ability("bow"));
+
+    // A look at it: everything that hangs there, and nothing has begun.
+    let mark = hand.mark();
+    hand.say(FromClient::Practice(PracticeAsk::Look)).await;
+    let shelf = hand
+        .heard_since(mark, "what hangs on the rack", |m| match m {
+            FromZone::Rack(answer) => Some(answer.clone()),
+            _ => None,
+        })
+        .await
+        .expect("she stands at it");
+    let hangs = |key: &str| shelf.iter().find(|t| t.template == key).expect(key);
+    let greatsword = hangs("greatsword");
+    assert_eq!(greatsword.brings.attack, hand.ability("greatsword"));
+    assert_eq!(greatsword.brings.skill, hand.ability("whirlwind"));
+    assert_eq!(greatsword.no, None);
+    assert!(hangs("greataxe").both && !hangs("sword").both);
+    assert_eq!(hangs("musket").no, Some(RackNo::Style));
+    assert_eq!(hangs("shield").no, Some(RackNo::BothHands), "beside a bow");
+    assert!(!hand.heard(mark, |m| matches!(m, FromZone::Practice(_))));
+    assert_eq!(hand.kit(), own);
 
     // The rack's weapon: taking it begins the practice. Its attack, its weapon skill,
     // every cell open, and no make (the stamina of its blows as written).

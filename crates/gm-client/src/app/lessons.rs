@@ -265,6 +265,7 @@ impl App {
                 .as_ref()
                 .is_some_and(|page| page.tab == Tab::Me),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
+            rack: self.rack_near(),
             journey: self.screens.journey.is_some(),
         })
     }

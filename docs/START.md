@@ -278,7 +278,9 @@ turns it on and one turns it off.
   town has two that touch: the practice ground and the range's lane), and in no fight with
   something that fights back. Every cell the weapon and the body would have is on the bar
   (`Worn.locked` is 0). Asked again, it answers the state.
-- **Take**: a `gm_rack` within a stall's reach (120 units). It lends the weapons the content has
+- **Take**: a rack within a stall's reach (120 units): a `gm_rack`, and since 2026-12-25 every
+  prop one takes for a weapon rack, marked or not (`control::is_rack`: of the three that stood
+  in the Yard one was marked, and the other two answered nobody). It lends the weapons the content has
   a model and an Attack for that the body's control style holds (First Person: what shoots; the
   others: no gun), and out of First Person the pieces for the off hand (the shields, the
   focus); of the rack's `family` where the map names one. A two-handed weapon leaves the off
@@ -332,6 +334,15 @@ turns it on and one turns it off.
 - **A kit costs nothing there either**: one used while practising heals and is not spent at the
   hub (the bar counts what is carried again). Nothing is carried out by it but health, which a
   rest in the town gives for nothing too.
+- **The player's half** (2026-12-25, `gm-client/src/rack.rs`, `app/rack_view.rs`; CLIENT.md 4.5.3).
+  Until then only a bot asked, and a player who pressed `E` at a rack full of weapons got nothing
+  (playtest A-22). `E` at a rack opens its window: everything that hangs there, what each would
+  put on the bar, and why these hands cannot take one of another control style. *Take it* lends it
+  with its Signature (the client asks for `Form(true)` by itself: a player tries a weapon, not a
+  switch); *Put it back* ends the practice. "Practice" stands by the name for as long as something
+  is lent, and the end is said in a sentence with its reason. The client keeps no practice with
+  nothing in hand: the zone's `Begin` alone, or what a change of style leaves, opens every cell
+  and makes the next fight prove nothing, and nobody would see why.
 - **The man inside the practice ground is a Sparring Master like the others** (2026-12-25; until
   then this said "not built: the sparring partner as a creature of its own"). The map posts him
   as the encounter `spar`, three steps from the dummies, and no trial named that: he was the first
