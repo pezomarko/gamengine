@@ -2733,7 +2733,7 @@ mod tests {
             radius: 2.0,
             powder,
         };
-        let man = Capsule::upright(Vec3::new(494.0, 0.0, 0.0), 14.0, 56.0);
+        let man = Capsule::upright(Vec3::new(494.0, 0.0, 0.0), 14.0, 80.0);
         let mut fx = Effects::default();
         fx.launch_from_hand(shot, hand);
         let mut frames = Vec::new();

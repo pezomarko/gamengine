@@ -139,7 +139,7 @@ mod tests {
     fn the_sight_reaches_the_first_thing_in_its_line() {
         let mut world = BoxWorld::floor();
         world.push(Vec3::new(500.0, -50.0, 0.0), Vec3::new(520.0, 50.0, 200.0));
-        let eye = Vec3::new(0.0, 0.0, 46.0);
+        let eye = Vec3::new(0.0, 0.0, 30.0);
         let man = |x: f32, y: f32| Capsule::upright(Vec3::new(x, y, 0.0), 14.0, 56.0);
         let reach =
             |bodies: &[Capsule]| sight_reach(&world, eye, Vec3::X, 2000.0, bodies.iter().copied());
