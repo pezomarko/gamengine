@@ -746,9 +746,44 @@ like = "base"
                 );
             }
         }
-        // No cast is drawn yet, and no row names a recipe of its own.
+        // A verb draws no cast. The first kit's rows name recipes of their own (the
+        // Sorceress's, 2026-12-25, LOOK.md 13.15), each with the beats its ability is seen
+        // by: a cast with its telegraph, what it lets go, what it does where it lands.
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
-        assert!(looks.abilities.iter().all(|a| a.fx.is_none()));
+        let named = looks.abilities.iter().filter(|a| a.fx.is_some());
+        let mut named: Vec<&str> = named.map(|a| a.key.as_str()).collect();
+        named.sort_unstable();
+        assert_eq!(
+            named,
+            [
+                "fire_blow",
+                "fireball",
+                "firebolt",
+                "flame_burst",
+                "haste",
+                "parry",
+                "seal_of_silence",
+                "staff"
+            ]
+        );
+        use Beat::*;
+        for (key, beats) in [
+            ("firebolt", vec![Cast, Release, Travel, ImpactBody, Impact]),
+            ("flame_burst", vec![Cast, Release, Stands, Caught]),
+            ("fireball", vec![Cast, Release, Travel, Impact, Caught]),
+            ("seal_of_silence", vec![Cast, Release, Stands, Caught]),
+            ("fire_blow", vec![Cast, Release, Travel, ImpactBody, Impact]),
+            ("parry", vec![Open, Parried, Whiff]),
+            ("haste", vec![Release]),
+            ("staff", vec![Windup, Strike, Hit]),
+        ] {
+            for beat in beats {
+                assert!(table.beat(key, beat).is_some(), "{key} {beat:?}");
+            }
+        }
+        // (A kit's bolt writes its hit with no layers: its impact is its hit's look.)
+        let hit = table.beat("firebolt", Hit).expect("its own, of no layers");
+        assert!(hit.layers.is_empty());
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
         let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
         let sword = Row {

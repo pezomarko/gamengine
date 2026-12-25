@@ -2957,7 +2957,8 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
+        // (The verbs' seven recipes, 23 layers in 14 inks, and the first kit's eight.)
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (15, 152, 22));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -2971,7 +2972,12 @@ mod tests {
             (hit.beat.as_str(), hit.lasts.as_deref()),
             ("hit", Some("0.22"))
         );
-        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        // The first kit's rows carry their recipes' keys; every other row none.
+        let named = m.abilities.iter().filter(|a| a.fx.is_some()).count();
+        assert_eq!(named, 8);
+        let firebolt = m.ability("firebolt").expect("a row of the content");
+        assert_eq!(firebolt.fx.as_deref(), Some("firebolt"));
+        assert!(m.recipe("firebolt").is_some() && m.points.len() == 1);
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
     }

@@ -257,3 +257,433 @@ like = "base"
 [[fx]]
 key = "verb/guard"
 like = "base"
+
+# ======================================================================================
+# The Sorceress's kit (2026-12-25; the kit's design is kept outside the repository: "The
+# Sorceress's kit, beat by beat"). The first kit drawn by recipes of its own: every ability
+# shows what it is, the true shape and reach of what it will hit before it lands, and what
+# it did. Her rows name these by `fx`. A layer marked ~ is carried with a loss, said beside
+# it; what is not carried is said in docs/FEEL.md 9 with what it needs.
+# ======================================================================================
+
+# --- The identity's inks (docs/FEEL.md 5), sRGB: converted once to linear light. An ability
+# --- whose point is a status is drawn in the status's ink (the Seal in silence's).
+
+[[ink]]
+key = "fire"
+core = [255, 220, 140]
+main = [240, 105, 25]
+edge = [140, 30, 10]
+
+[[ink]]
+key = "blunt"
+core = [235, 228, 215]
+main = [158, 144, 130]
+edge = [60, 52, 45]
+
+[[ink]]
+key = "slash"
+core = [255, 255, 255]
+main = [235, 242, 250]
+edge = [80, 95, 125]
+
+[[ink]]
+key = "silence"
+core = [215, 205, 245]
+main = [125, 110, 170]
+edge = [45, 40, 65]
+
+[[ink]]
+key = "parry"
+core = [255, 255, 255]
+main = [255, 246, 220]
+edge = [120, 96, 60]
+
+[[ink]]
+key = "air"
+core = [245, 245, 255]
+main = [190, 185, 245]
+edge = [70, 60, 130]
+
+[[ink]]
+key = "smoke"
+main = [160, 155, 150]
+
+[[ink]]
+key = "scorch"
+main = [50, 20, 10]
+
+# --- The staff's head: a point of what her right hand holds (the built mesh's head's
+# --- middle); at rest where her bolts begin.
+
+[[point]]
+key = "staff_head"
+on = "right"
+at = [22.9, -7.9, 0.0]
+rest = [15.8, -4.2, 44.0]
+
+# (A glow on the staff's head or a palm stands a little before it, toward the eye: `fore`.
+# A bolt comes out of nothing over its first 0.08 s, so that it does not flash before the
+# eye that let it go.)
+
+# --- Firebolt: a glow at the staff's head that grows with the cast; a flash as it leaves;
+# --- a head in a halo with a streak, flames lying back and embers falling behind; a burst of
+# --- flames on what it meets, and on the world a scorch.
+
+[[fx]]
+key = "firebolt"
+like = "verb/projectile"
+
+[fx.cast]
+layers = [
+  { shape = "glint", at = "staff_head", fore = 8, r = "6 -> 12 in", ink = "fire", alpha = 0.55, fade = "0.636 -> 1" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "2.5 -> 4.5 in", ink = "fire.C" },
+  # ~ three tongues round the head at 3 units, not a row across the eye's line
+  { shape = "tongue", at = "staff_head", fore = 8, off = [0, 0, 2], n = 3, out = 3, height = "4 -> 9 in flicker", half = 1.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+  # ~ embers: a small flame for a streak, two a third of a second's loop, half a loop apart
+  { shape = "tongue", at = "staff_head", fore = 8, n = 2, rise = "0 -> 12 loop 3.33", height = 3, half = 0.8, ink = ["fire.C", "fire"], alpha = [0.9, 0] },
+  { shape = "glint", at = "palm_l", fore = 4, r = "3 -> 5 in", ink = "fire", alpha = 0.5 },
+]
+
+[fx.release]
+lasts = 0.12
+layers = [
+  { shape = "glint", at = "staff_head", fore = 8, r = 14, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.1" },
+  { shape = "tongue", at = "staff_head", fore = 8, n = 5, out = 4, lean = 90, height = "7 -> 0 in", half = 2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "glint", at = "bolt", r = "5 x radius", ink = "fire", alpha = 0.35, fade = "0 -> 1 over 0.08" },
+  { shape = "glint", at = "bolt", r = "2.4 x radius", ink = "fire.C", fade = "0 -> 1 over 0.08" },
+  { shape = "trail", at = "bolt", length = 96, half = "1.2 x radius", ink = ["fire", "fire.C"], alpha = [0, 0.9], fade = "0 -> 1 over 0.08" },
+  # ~ four flames lying back, 9 units apart and of one size (designed: at 6, 14, 24, 36, shrinking)
+  { shape = "tongue", at = "bolt", n = 4, behind = 9, height = "8 flicker", half = 2.2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "0 -> 1 over 0.08" },
+  # ~ embers at its places 0.05, 0.10, 0.15 s ago: a glint for a streak
+  { shape = "glint", at = "bolt", n = 3, back = 0.05, r = 1.6, ink = "fire.C", alpha = 0.8, fade = "0 -> 1 over 0.08" },
+]
+
+[fx.impact_body]
+lasts = 0.4
+layers = [
+  { shape = "glint", at = "impact", r = 16, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.12" },
+  { shape = "tongue", at = "impact", n = 6, out = "6 -> 14 out over 0.25", lean = 90, height = "12 -> 4 flare over 0.3", half = 2.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.2 over 0.1" },
+  { shape = "glint", at = "impact", n = 3, round = "floor", fling = [60, 80, 120], r = 1.6, ink = "fire.C", fade = "1 -> 0 over 0.4" },
+]
+
+[fx.impact]
+lasts = 3.0
+layers = [
+  { shape = "disc", at = "impact", r = 6, ink = "scorch", alpha = 0.55, fade = "1 -> 0 after 2 over 1" },
+  { shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8, fade = "1 -> 0 out over 0.1" },
+  { shape = "tongue", at = "impact", n = 4, out = "4 -> 10 out over 0.3", lean = 90, height = "9 -> 3 flare over 0.3", half = 2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.2 over 0.1" },
+]
+
+# (Its burst is its hit's look: the word of the hit adds no spark.)
+[fx.hit]
+lasts = 0.1
+layers = []
+
+# --- Flame Burst: the cone it will catch, on the floor from the cast's first tick, filling
+# --- to its rim as the cast runs; then the blast rolling out over it in three rows of flames.
+
+[[fx]]
+key = "flame_burst"
+like = "verb/area_effect"
+
+[fx.cast]
+layers = [
+  # The telegraph: the row's cone. A faint fill, the part the cast has covered, its front.
+  { shape = "sector", at = "feet", lift = 0.6, arc = "row", r = "reach", ink = "fire", alpha = [0.10, 0.14] },
+  { shape = "sector", at = "feet", lift = [0.6, 0.1], arc = "row", r = "0 -> reach", ink = "fire", alpha = [0.20, 0.34] },
+  { shape = "sector", at = "feet", lift = [0.6, 0.2], arc = "row", r = "0 -> reach", width = 4, ink = "fire.C", alpha = 0.75 },
+  # Its rim says whose it is: whole, in teeth for a foe's, in dashes for an ally's.
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [0, 4], ink = ["fire.E", "fire"], alpha = 0.85, for = ["own", "foe"] },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [0, 4], ink = ["fire.E", "fire"], alpha = 0.85, for = ["own", "foe"] },
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [4, 8], ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "own" },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [4, 8], ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "own" },
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [4, 12], teeth = 16, ink = ["fire", "fire.C"], alpha = 0.9, for = "foe" },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [4, 12], teeth = 16, ink = ["fire", "fire.C"], alpha = 0.9, for = "foe" },
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [0, 4], dash = [40, 24], ink = ["fire.E", "fire"], alpha = 0.85, for = "ally" },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [0, 4], dash = [40, 24], ink = ["fire.E", "fire"], alpha = 0.85, for = "ally" },
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [4, 8], dash = [40, 24], ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "ally" },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [4, 8], dash = [40, 24], ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "ally" },
+  # The glow, as the Firebolt's with four tongues.
+  { shape = "glint", at = "staff_head", fore = 8, r = "6 -> 12 in", ink = "fire", alpha = 0.55, fade = "0.636 -> 1" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "2.5 -> 4.5 in", ink = "fire.C" },
+  { shape = "tongue", at = "staff_head", fore = 8, off = [0, 0, 2], n = 4, out = 3, height = "4 -> 9 in flicker", half = 1.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+  { shape = "tongue", at = "staff_head", fore = 8, n = 2, rise = "0 -> 12 loop 3.33", height = 3, half = 0.8, ink = ["fire.C", "fire"], alpha = [0.9, 0] },
+  { shape = "glint", at = "palm_l", fore = 4, r = "3 -> 5 in", ink = "fire", alpha = 0.5 },
+]
+
+[fx.release]
+lasts = 0.45
+layers = [
+  { shape = "sector", at = "feet", lift = 0.6, arc = "row", r = "reach", ink = "fire.C", alpha = 0.5, fade = "1 -> 0 out over 0.15" },
+  # ~ the rim, going: one stripe for every side, the side's pattern not kept while it goes
+  { shape = "band", at = "feet", lift = 0.6, arc = "row", r = "reach", z = [0, 8], ink = ["fire.E", "fire.C"], alpha = 0.85, fade = "1 -> 0 over 0.1" },
+  { shape = "edges", at = "feet", lift = 0.6, r = "reach", z = [0, 8], ink = ["fire.E", "fire.C"], alpha = 0.85, fade = "1 -> 0 over 0.1" },
+  # The fan: three rows of flames standing on the floor, each 0.04 s after the one before.
+  { shape = "tongue", at = "feet", n = 5, round = "floor", arc = 48, out = 60, lean = 25, height = "24 -> 0 flare over 0.31", half = 5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.06 over 0.25" },
+  { shape = "tongue", at = "feet", n = 7, round = "floor", arc = 54, out = 130, lean = 25, height = "32 -> 0 flare after 0.04 over 0.31", half = 6, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.10 over 0.25" },
+  { shape = "tongue", at = "feet", n = 9, round = "floor", arc = 56, out = 200, lean = 25, height = "40 -> 0 flare after 0.08 over 0.31", half = 7, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.14 over 0.25" },
+]
+
+# (The area itself stands for a tick: the cone and the blast have said it.)
+[fx.stands]
+layers = []
+
+[fx.caught]
+lasts = 0.3
+layers = [
+  { shape = "glint", at = "hit", r = 12, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.1" },
+  { shape = "tongue", at = "hit", n = 4, out = "4 -> 10 out", lean = 90, height = "10 -> 3 flare", half = 2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+]
+
+[fx.hit]
+lasts = 0.1
+layers = []
+
+# --- Parry: the guard's band before her while the window is open; a star where the blow
+# --- was turned and the riposte's arc; a band that sinks, grey, when it met nothing.
+
+[[fx]]
+key = "parry"
+like = "verb/guard"
+
+[fx.open]
+layers = [
+  { shape = "band", at = "feet", arc = 90, r = 26, z = [30, 44], ink = ["parry", "parry.C"], alpha = [0.55, 0.6], fade = "1 -> 0 over 0.15" },
+]
+
+[fx.parried]
+lasts = 0.34
+layers = [
+  { shape = "rays", at = "feet", off = [26, 0, 36], n = 8, turn = 22.5, r = "6 -> 22 out over 0.15", half = 1.6, ink = ["parry.C", "parry"], alpha = [1, 0], fade = "1 -> 0 after 0.15 over 0.15" },
+  { shape = "glint", at = "feet", off = [26, 0, 36], r = 14, ink = "parry.C", fade = "1 -> 0 out over 0.1" },
+  # The riposte: a slash over its own arc (72 units, 90 degrees), swept in a tenth of a second.
+  { shape = "sector", at = "chest", arc = 90, sweep = "0 -> 1 over 0.1", r0 = 50, r = 72, ink = ["slash", "slash.C"], alpha = [0, 0.5], taper = [0.12, 0.88], fade = "1 -> 0 after 0.1 over 0.24" },
+  { shape = "band", at = "chest", arc = 90, sweep = "0 -> 1 over 0.1", r = 72, z = [-6, 0], ink = ["slash", "slash.C"], alpha = [0, 0.9], taper = [0.12, 0.88], fade = "1 -> 0 after 0.1 over 0.24" },
+  { shape = "band", at = "chest", arc = 90, sweep = "0 -> 1 over 0.1", r = 72, z = [0, 6], ink = ["slash.C", "slash"], alpha = [0.9, 0], taper = [0.12, 0.88], fade = "1 -> 0 after 0.1 over 0.24" },
+]
+
+[fx.whiff]
+lasts = 0.4
+layers = [
+  { shape = "band", at = "feet", arc = 90, r = 26, z = ["30 -> 24", "44 -> 38"], ink = "smoke", alpha = 0.35, fade = "1 -> 0" },
+]
+
+# --- Quickening: a ring that rises from her feet past her head, and wind lines with it.
+
+[[fx]]
+key = "haste"
+like = "verb/apply_status"
+
+[fx.release]
+lasts = 0.45
+layers = [
+  { shape = "wall", at = "feet", r = 20, height = 6, rise = "0 -> 56 out over 0.3", ink = "air.C", alpha = [0.6, 0], fade = "1 -> 0 after 0.35 over 0.1", seen = "outside" },
+  # ~ wind lines: a thin flame for a streak
+  { shape = "tongue", at = "feet", n = 6, round = "floor", out = 16, rise = "4 -> 50 out over 0.3", height = 12, half = 1, ink = "air.C", alpha = [0, 0.7], fade = "1 -> 0 after 0.35 over 0.1", seen = "outside" },
+]
+
+# --- Fireball: the kit's largest glow, sparks gathering to it; where it would burst now,
+# --- its footprint on the floor from the cast's first tick; a flame with a long trail; the
+# --- burst filling the footprint, a ring of flames running to its edge, a scorch.
+
+[[fx]]
+key = "fireball"
+like = "verb/projectile"
+
+[fx.cast]
+layers = [
+  # The telegraph: where its line ends now, the burst's size. (~ It goes with the cast's
+  # end and is not held through the flight.)
+  { shape = "sector", at = "aim", lift = 0.6, arc = "round", r = "radius", step = 15, ink = "fire", alpha = 0.14 },
+  { shape = "sector", at = "aim", lift = [0.6, 0.1], arc = "round", r = "0 -> radius", width = 4, step = 15, ink = "fire.C", alpha = 0.75 },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [0, 4], step = 15, ink = ["fire.E", "fire"], alpha = 0.85, for = ["own", "foe"] },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [4, 8], step = 15, ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "own" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [4, 12], teeth = 16, ink = ["fire", "fire.C"], alpha = 0.9, for = "foe" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [0, 4], step = 15, dash = [40, 24], ink = ["fire.E", "fire"], alpha = 0.85, for = "ally" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [4, 8], step = 15, dash = [40, 24], ink = ["fire", "fire.C"], alpha = [0.85, 0.9], for = "ally" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "8 -> 16 in", ink = "fire", alpha = 0.6, fade = "0.583 -> 1" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "3 -> 6 in", ink = "fire.C" },
+  { shape = "tongue", at = "staff_head", fore = 8, n = 5, out = 3, height = "5 -> 12 in flicker", half = 2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+  { shape = "tongue", at = "staff_head", fore = 8, n = 4, rise = "0 -> 16 loop 3.33", height = 4, half = 1, ink = ["fire.C", "fire"], alpha = [0.9, 0] },
+  # ~ the gathering: six glints coming in from 24 units, a fifth of a second's loop, for streaks
+  { shape = "glint", at = "staff_head", fore = 8, n = 6, out = "24 -> 0 loop 5", spin = 1.25, r = 1.5, ink = "fire.C", alpha = 0.8, fade = "0 -> 1" },
+  { shape = "glint", at = "palm_l", fore = 4, r = "3 -> 6 in", ink = "fire", alpha = 0.5 },
+]
+
+[fx.release]
+lasts = 0.15
+layers = [
+  { shape = "glint", at = "staff_head", fore = 8, r = 20, ink = "fire.C", fade = "1 -> 0 out over 0.12" },
+  { shape = "tongue", at = "staff_head", fore = 8, n = 8, out = 6, lean = 90, height = "10 -> 0 in", half = 2.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "glint", at = "bolt", r = "5 x radius", ink = "fire", alpha = 0.35, fade = "0 -> 1 over 0.08" },
+  { shape = "glint", at = "bolt", r = "2.4 x radius", ink = "fire.C", fade = "0 -> 1 over 0.08" },
+  { shape = "trail", at = "bolt", length = 63, half = "1.2 x radius", ink = ["fire", "fire.C"], alpha = [0, 0.9], fade = "0 -> 1 over 0.08" },
+  # ~ six flames lying back, 13 units apart and of one size (designed: at 8 to 78, 18 to 8 long)
+  { shape = "tongue", at = "bolt", n = 6, behind = 13, height = "13 flicker", half = 3.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "0 -> 1 over 0.08" },
+  { shape = "glint", at = "bolt", n = 5, back = 0.04, r = 2, ink = "fire.C", alpha = 0.8, fade = "0 -> 1 over 0.08" },
+]
+
+[fx.impact]
+lasts = 4.0
+layers = [
+  { shape = "disc", at = "impact", r = 30, ink = "scorch", alpha = 0.5, fade = "1 -> 0 after 2.5 over 1.5" },
+  { shape = "sector", at = "impact", lift = 0.8, arc = "round", r = "0 -> radius out over 0.12", ink = ["fire.C", "fire"], alpha = [0.6, 0.4], fade = "1 -> 0 over 0.35" },
+  { shape = "tongue", at = "impact", n = 16, round = "floor", out = "10 -> radius out over 0.2", lean = 30, height = "30 -> 10 flare over 0.4", half = 6, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "1 -> 0 after 0.25 over 0.15" },
+  { shape = "tongue", at = "impact", n = 4, round = "floor", out = 3, height = "40 -> 0 in over 0.4", half = 6, ink = ["fire.C", "fire"], alpha = [0.95, 0], fade = "1 -> 0 over 0.4" },
+  { shape = "glint", at = "impact", lift = 4, n = 8, round = "floor", fling = [120, 150, 120], r = 2, ink = "fire.C", fade = "1 -> 0 over 0.6" },
+  { shape = "glint", at = "impact", lift = 24, r = 40, ink = "fire.C", fade = "1 -> 0 out over 0.1" },
+]
+
+[fx.caught]
+lasts = 0.3
+layers = [
+  { shape = "glint", at = "hit", r = 12, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.1" },
+  { shape = "tongue", at = "hit", n = 4, out = "4 -> 10 out", lean = 90, height = "10 -> 3 flare", half = 2, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+]
+
+[fx.hit]
+lasts = 0.1
+layers = []
+
+# --- Seal of Silence: a violet glow with four motes circling it; the circle where it will
+# --- land, swept like a clock as the cast runs; a dark flash, a ring closing in and the
+# --- walls of its own height coming down as it strikes.
+
+[[fx]]
+key = "seal_of_silence"
+like = "verb/area_effect"
+
+[fx.cast]
+layers = [
+  { shape = "sector", at = "aim", lift = 0.6, arc = "round", r = "radius", step = 15, ink = "silence", alpha = 0.16 },
+  { shape = "sector", at = "aim", lift = [0.6, 0.1], arc = "round", sweep = "0 -> 1", r = "radius", step = 15, ink = "silence", alpha = 0.36 },
+  { shape = "edges", at = "aim", lift = [0.6, 0.2], arc = "round", sweep = "0 -> 1", r = "radius", width = 3, ink = "silence.C", alpha = 0.85 },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [0, 8], step = 15, ink = ["silence.E", "silence.C"], alpha = [0.85, 0.9], for = "own" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [0, 4], step = 15, ink = ["silence.E", "silence"], alpha = 0.85, for = "foe" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [4, 12], teeth = 16, ink = ["silence", "silence.C"], alpha = 0.9, for = "foe" },
+  { shape = "band", at = "aim", lift = 0.6, arc = "round", r = "radius", z = [0, 8], step = 15, dash = [40, 24], ink = ["silence.E", "silence.C"], alpha = [0.85, 0.9], for = "ally" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "6 -> 12 in", ink = "silence", alpha = 0.6, fade = "0.75 -> 1" },
+  { shape = "glint", at = "staff_head", fore = 8, r = "2.5 -> 4.5 in", ink = "silence.C" },
+  { shape = "glint", at = "staff_head", fore = 8, n = 4, out = 8, spin = 2.5, r = 1.5, ink = "silence.C", alpha = 0.9 },
+  { shape = "glint", at = "palm_l", fore = 4, r = "3 -> 5 in", ink = "silence", alpha = 0.5 },
+]
+
+[fx.release]
+lasts = 0.35
+layers = [
+  { shape = "sector", at = "impact", lift = 0.6, arc = "round", r = "radius", step = 15, ink = "silence.E", alpha = 0.6, fade = "1 -> 0 out over 0.3" },
+  { shape = "sector", at = "impact", lift = [0.6, 0.1], arc = "round", r = "radius -> 0 in over 0.2", width = 6, step = 15, ink = "silence.C", alpha = 0.85 },
+  { shape = "wall", at = "impact", lift = 0.6, r = "radius", height = "96 -> 0 in over 0.25", ink = "silence.C", alpha = [0.7, 0] },
+  { shape = "glint", at = "impact", lift = 4, r = 24, ink = "silence.C", alpha = 0.9, fade = "1 -> 0 out over 0.15" },
+]
+
+[fx.stands]
+layers = []
+
+[fx.caught]
+lasts = 0.2
+layers = [
+  { shape = "ring", at = "hit", n = 12, r = "4 -> 18 out over 0.15", half = 1, ink = "blunt.C", alpha = 0.85, fade = "1 -> 0" },
+  { shape = "glint", at = "hit", r = 10, ink = "blunt.C", alpha = 0.8, fade = "1 -> 0 over 0.08" },
+]
+
+[fx.hit]
+lasts = 0.1
+layers = []
+
+# --- Ember Flick: the Firebolt's weak cousin from the right palm.
+
+[[fx]]
+key = "fire_blow"
+like = "verb/projectile"
+
+[fx.cast]
+layers = [
+  { shape = "glint", at = "palm_r", fore = 4, r = "3 -> 7 in", ink = "fire", alpha = 0.4 },
+  { shape = "glint", at = "palm_r", fore = 4, r = "1.5 -> 3 in", ink = "fire.C" },
+  { shape = "tongue", at = "palm_r", fore = 4, n = 2, out = 1.5, height = "2 -> 5 in flicker", half = 1, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5 },
+]
+
+[fx.release]
+lasts = 0.08
+layers = [
+  { shape = "glint", at = "palm_r", fore = 4, r = 8, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out" },
+  { shape = "tongue", at = "palm_r", fore = 4, n = 3, out = 3, lean = 90, height = "5 -> 0 in", half = 1.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], fade = "1 -> 0" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "glint", at = "bolt", r = "5 x radius", ink = "fire", alpha = 0.35, fade = "0 -> 1 over 0.08" },
+  { shape = "glint", at = "bolt", r = "2.4 x radius", ink = "fire.C", fade = "0 -> 1 over 0.08" },
+  { shape = "trail", at = "bolt", length = 96, half = "1.2 x radius", ink = ["fire", "fire.C"], alpha = [0, 0.9], fade = "0 -> 1 over 0.08" },
+  { shape = "tongue", at = "bolt", n = 2, behind = 6, height = "6 flicker", half = 1.5, ink = ["fire.C", "fire"], alpha = [0.95, 0], dark = 0.5, fade = "0 -> 1 over 0.08" },
+  { shape = "glint", at = "bolt", n = 2, back = 0.05, r = 1.2, ink = "fire.C", alpha = 0.8, fade = "0 -> 1 over 0.08" },
+]
+
+[fx.impact_body]
+lasts = 0.2
+layers = [
+  { shape = "glint", at = "impact", r = 10, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.08" },
+  { shape = "tongue", at = "impact", n = 4, out = "4 -> 10 out", lean = 90, height = "7 -> 2 flare", half = 1.5, ink = ["fire.C", "fire"], alpha = [0.95, 0] },
+]
+
+[fx.impact]
+lasts = 2.0
+layers = [
+  { shape = "disc", at = "impact", r = 4, ink = "scorch", alpha = 0.55, fade = "1 -> 0 after 1 over 1" },
+  { shape = "glint", at = "impact", r = 8, ink = "fire.C", alpha = 0.9, fade = "1 -> 0 out over 0.08" },
+  { shape = "tongue", at = "impact", n = 4, out = "4 -> 10 out over 0.2", lean = 90, height = "7 -> 2 flare over 0.2", half = 3, ink = ["fire.C", "fire"], alpha = [0.95, 0], fade = "1 -> 0 after 0.1 over 0.1" },
+]
+
+[fx.hit]
+lasts = 0.1
+layers = []
+
+# --- The staff's plain blow: the wedge filled in blunt's light tone (its main ink does not
+# --- show on stone) and outlined dark and light side by side; a duller, shorter arc than a
+# --- blade's; a ring, dust and a dome where it lands.
+
+[[fx]]
+key = "staff"
+like = "base"
+
+[fx.windup]
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt.C", alpha = [0.05, 0.12] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "0 -> reach", ink = "blunt.C", alpha = [0.08, 0.22] },
+  # ~ the light outline lies under the dark one, 1.9 units of it showing inside the far edge
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "reach", width = 3.8, ink = "blunt.C", alpha = 0.8 },
+  { shape = "sector", at = "feet", lift = [0.7, 0.3], arc = "row", r = "reach", width = 1.9, ink = "blunt.E", alpha = 0.8 },
+  { shape = "edges", at = "feet", lift = [0.7, 0.2], r = "reach", width = 1.9, ink = "blunt.E", alpha = 0.8 },
+  # The side's band on the far edge: whole, in teeth for a foe's, in dashes for an ally's.
+  { shape = "band", at = "feet", lift = 0.7, arc = "row", r = "reach", z = [0, 4], ink = ["blunt.E", "blunt.C"], alpha = 0.85, for = "own" },
+  { shape = "band", at = "feet", lift = 0.7, arc = "row", r = "reach", z = [0, 4], teeth = 8, ink = ["blunt.E", "blunt.C"], alpha = 0.85, for = "foe" },
+  { shape = "band", at = "feet", lift = 0.7, arc = "row", r = "reach", z = [0, 4], dash = [12, 8], ink = ["blunt.E", "blunt.C"], alpha = 0.85, for = "ally" },
+]
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "blunt", alpha = [0.05, 0.12], fade = "0.9 -> 0 after sweep over 0.16" },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "reach", ink = "blunt", alpha = [0.08, 0.30], fade = "0.9 -> 0 after sweep over 0.16" },
+  { shape = "sector", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r0 = "0.7 x reach", r = "reach", ink = ["blunt", "blunt.C"], alpha = [0, 0.5], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "band", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r = "reach", z = [-6, 0], ink = ["blunt", "blunt.C"], alpha = [0, 0.9], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "band", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r = "reach", z = [0, 6], ink = ["blunt.C", "blunt"], alpha = [0.9, 0], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.16" },
+]
+
+[fx.hit]
+lasts = 0.4
+layers = [
+  { shape = "ring", at = "hit", n = 12, r = "4 -> 18 out over 0.15", half = 1, ink = "blunt.C", alpha = 0.85, fade = "1 -> 0 over 0.2" },
+  { shape = "rays", at = "hit", n = 6, r = "4 -> 14", length = 5, half = 1, ink = "blunt", alpha = 0.6, fade = "1 -> 0" },
+  { shape = "glint", at = "hit", r = 10, ink = "blunt.C", alpha = 0.8, fade = "1 -> 0 over 0.08" },
+]

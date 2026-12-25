@@ -972,6 +972,10 @@ pub(crate) mod tests {
     /// and the Hammer's none.
     pub(crate) fn own_recipes() -> Manifest {
         let mut m = shipped_manifest();
+        // (The test's own inks and point, whatever the bundle has of those keys.)
+        m.inks
+            .retain(|i| !gm_model::fx::DAMAGES.contains(&i.key.as_str()));
+        m.points.clear();
         for (i, key) in gm_model::fx::DAMAGES.into_iter().enumerate() {
             m.inks.push(InkEntry {
                 key: key.into(),
