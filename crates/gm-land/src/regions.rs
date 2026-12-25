@@ -6,9 +6,10 @@
 //! at least three corners. Whether a point is inside is decided exactly: the point is taken
 //! to the nearest 1/256 of a unit, and each crossing of a ray to the east is decided by the
 //! sign of a product of whole numbers. So a point on the line two zones share is in exactly
-//! one of them, the same on every machine. Distances are f64 `sqrt`. None of this is the
-//! collider's: what a zone changes is the air, the sound and where a character is saved
-//! (docs/WORLD.md 5).
+//! one of them (the one east of the line, or north of it where it runs level), the same on
+//! every machine and whichever way either outline turns. Distances are f64 `sqrt`. None of
+//! this is the collider's: what a zone changes is the air, the sound and where a character
+//! is saved (docs/WORLD.md 5).
 
 use gm_bsp::Entity;
 
@@ -112,7 +113,10 @@ pub fn water_at(waters: &[Water], x: f32, y: f32) -> Option<WaterAt> {
 
 /// Whether `(x, y)` is inside a closed outline, by the crossings of a ray to the east: an
 /// edge counts when it spans the point's y, its lower end included and its upper end not,
-/// and the point is west of it. In 256ths of a unit, whole numbers: exact.
+/// and the point is west of it, not on it. So a point on a line belongs to what lies east of
+/// the line (north of it, where it runs level), whichever way the outline turns: of two
+/// outlines that share the line, exactly one holds it. In 256ths of a unit, whole numbers:
+/// exact.
 pub fn inside(outline: &[[i32; 2]], x: f32, y: f32) -> bool {
     let snap = |v: f32| (f64::from(v) * 256.0).round() as i128;
     let (px, py) = (snap(x), snap(y));
@@ -129,9 +133,11 @@ pub fn inside(outline: &[[i32; 2]], x: f32, y: f32) -> bool {
         if (ay <= py) == (by <= py) {
             continue;
         }
-        // West of the edge: the sign of the cross product, the edge taken upward.
+        // West of the edge: the sign of the cross product, the edge taken upward. On the
+        // edge (no sign) is not west of it, whichever way the edge runs.
         let cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-        if (cross > 0) == (by > ay) {
+        let west = if by > ay { cross > 0 } else { cross < 0 };
+        if west {
             odd = !odd;
         }
     }
@@ -173,7 +179,7 @@ mod tests {
 
     #[test]
     fn a_point_on_the_line_two_zones_share_is_in_one_of_them() {
-        // Two squares sharing the line x = 0, and a third turning the other way.
+        // Two squares sharing the line x = 0, the east one turning the other way.
         let west = zone("west", &[[-100, -100], [0, -100], [0, 100], [-100, 100]]);
         let east = zone("east", &[[0, -100], [0, 100], [100, 100], [100, -100]]);
         let zones = [west, east];
@@ -190,6 +196,51 @@ mod tests {
         assert_eq!((at.zone, at.distance), (1, 5.0));
         assert_eq!(zone_at(&zones, 0.0, 101.0), None);
         assert_eq!(zone_at(&zones, 150.0, 0.0), None);
+    }
+
+    #[test]
+    fn a_point_on_the_line_two_zones_share_is_in_one_of_them_whichever_way_they_turn() {
+        // Review RW1, F5: with both outlines turning one way a point on their line was in
+        // both (clockwise) or in neither (counter-clockwise). The line is the zone's east
+        // of it, or north of it where it runs level, whichever way either turns.
+        let turned = |outline: &[[i32; 2]]| outline.iter().rev().copied().collect::<Vec<_>>();
+        // Each pair: the two outlines counter-clockwise, points on the line they share, and
+        // which of the two holds them.
+        let upright = (
+            vec![[-100, -100], [0, -100], [0, 100], [-100, 100]],
+            vec![[0, -100], [100, -100], [100, 100], [0, 100]],
+            vec![[0.0f32, -50.25], [0.0, 0.0], [0.0, 33.0], [0.0, -100.0]],
+            1,
+        );
+        let level = (
+            vec![[-100, -100], [100, -100], [100, 0], [-100, 0]],
+            vec![[-100, 0], [100, 0], [100, 100], [-100, 100]],
+            vec![[-50.25, 0.0], [0.0, 0.0], [33.0, 0.0], [-100.0, 0.0]],
+            1,
+        );
+        // A line at a slant, from (0, -100) to (50, 100), with a corner on it at (25, 0).
+        let slant = (
+            vec![[-100, -100], [0, -100], [25, 0], [50, 100], [-100, 100]],
+            vec![[0, -100], [200, -100], [200, 100], [50, 100], [25, 0]],
+            vec![[25.0, 0.0], [12.5, -50.0], [37.5, 50.0], [6.25, -75.0]],
+            1,
+        );
+        for (first, second, points, holder) in [upright, level, slant] {
+            for (name, a, b) in [
+                ("both counter-clockwise", first.clone(), second.clone()),
+                ("both clockwise", turned(&first), turned(&second)),
+                ("the first clockwise", turned(&first), second.clone()),
+                ("the second clockwise", first.clone(), turned(&second)),
+            ] {
+                let zones = [zone("first", &a), zone("second", &b)];
+                for p in &points {
+                    let holders: Vec<usize> =
+                        (0..2).filter(|&k| zones[k].holds(p[0], p[1])).collect();
+                    assert_eq!(holders, [holder], "{name}: {p:?}");
+                    assert_eq!(zone_at(&zones, p[0], p[1]).map(|z| z.zone), Some(holder));
+                }
+            }
+        }
     }
 
     #[test]

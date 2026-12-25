@@ -514,8 +514,17 @@ impl Ground {
         // Products, not quotients: these only pick tiles and cells, a unit wider than needed.
         let (per_tile, per_cell) = (1.0 / self.side() as f32, 1.0 / s);
         let tiles = |a: f32, b: f32| (floor(a * per_tile), floor(b * per_tile));
-        let (cx0, cx1) = tiles(lo[0], hi[0]);
-        let (cy0, cy1) = tiles(lo[1], hi[1]);
+        let (mut cx0, mut cx1) = tiles(lo[0], hi[0]);
+        let (mut cy0, mut cy1) = tiles(lo[1], hi[1]);
+        // A box across more tiles than a piece of a sweep reaches goes far, or to a place
+        // that is not finite (`floor` saturates: 2^32 columns): it is looked for only in the
+        // columns and rows the land has, so that it returns. (Asked only then: the lookup of
+        // the land's extent on every sweep cost a short one 2 ns of its 29, measured.)
+        if cx1.wrapping_sub(cx0) as u32 > 2 || cy1.wrapping_sub(cy0) as u32 > 2 {
+            let (low, high) = self.extent();
+            (cx0, cx1) = (cx0.max(low[0]), cx1.min(high[0]));
+            (cy0, cy1) = (cy0.max(low[1]), cy1.min(high[1]));
+        }
         for row in cy0..=cy1 {
             for column in cx0..=cx1 {
                 let Some(k) = self.index([column, row]) else {
@@ -572,9 +581,12 @@ impl Ground {
         let (i, j, last) = (cell.i, cell.j, tile.cells() - 1);
         let across = |dx: i32, dy: i32, here: Option<(u32, u32)>, there: (u32, u32)| match here {
             Some((x, y)) => tile.is_hole(x, y),
-            None => self
-                .tile([column + dx, row + dy])
-                .is_none_or(|t| t.is_hole(there.0, there.1)),
+            None => match self.tile([column + dx, row + dy]) {
+                Some(t) => t.is_hole(there.0, there.1),
+                // No tile there: the land's end, open; unless the land lists one there that
+                // has not come, which stands solid: the side is the ground's and its.
+                None => !self.is_unheld([column + dx, row + dy]),
+            },
         };
         [
             across(0, -1, j.checked_sub(1).map(|y| (i, y)), (i, last)),
@@ -615,7 +627,110 @@ impl Ground {
                 }
             }
         });
+        // Asked here whether there is any, so that a ground that holds every tile its land
+        // lists pays one comparison and no call (a call each cost a sweep 3 to 12 ns).
+        found || (!self.unheld().is_empty() && self.in_unheld(reach, p))
+    }
+
+    /// The tiles the land lists and this ground does not hold whose squares the box `lo..hi`
+    /// (x and y, the land's frame) can reach: each one's place in their list, its
+    /// south-west corner in the land's frame and the sides it shares with another of them.
+    fn unheld_near(&self, lo: [f32; 2], hi: [f32; 2], mut visit: impl FnMut(usize, [f32; 3], u8)) {
+        let (unheld, shared) = (self.unheld(), self.unheld_shared());
+        let (side, per_tile) = (i64::from(self.side()), 1.0 / self.side() as f32);
+        let (cx0, cx1) = (floor(lo[0] * per_tile), floor(hi[0] * per_tile));
+        let (cy0, cy1) = (floor(lo[1] * per_tile), floor(hi[1] * per_tile));
+        // Row by row of the box, from the first of them at or past its first column: one
+        // search a row that has any, so a box in the middle of what is held pays one, and
+        // a box that goes far, or to a place that is not finite, passes each row once.
+        let (mut k, mut row) = (0, cy0);
+        loop {
+            k += unheld[k..].partition_point(|t| (t[1], t[0]) < (row, cx0));
+            let Some(t) = unheld.get(k) else { break };
+            if t[1] > cy1 {
+                break;
+            }
+            if t[1] > row {
+                row = t[1];
+            } else if t[0] > cx1 {
+                if row >= cy1 {
+                    break;
+                }
+                row += 1;
+            } else {
+                // Whole numbers within the land's reach: exact.
+                let corner = [i64::from(t[0]) * side, i64::from(t[1]) * side];
+                visit(k, [corner[0] as f32, corner[1] as f32, 0.0], shared[k]);
+                k += 1;
+            }
+        }
+    }
+
+    /// Whether the box of a hull at `p` is in a tile the land lists and this ground does not
+    /// hold.
+    #[inline(never)]
+    fn in_unheld(&self, reach: &Reach, p: Vec3) -> bool {
+        let lo = [p.x + reach.mins[0] - PAD, p.y + reach.mins[1] - PAD];
+        let hi = [p.x + reach.maxs[0] + PAD, p.y + reach.maxs[1] + PAD];
+        let side = self.side() as f32;
+        let mut found = false;
+        self.unheld_near(lo, hi, |_, corner, shared| {
+            let q = [p.x - corner[0], p.y - corner[1]];
+            found = found || matches!(sweep_square(side, shared, reach, q, q), Contact::Inside);
+        });
         found
+    }
+
+    /// What the tiles the land lists and this ground does not hold make of a sweep
+    /// (docs/WORLD.md 4): the one that stops it soonest, as the world orders stops, ties to
+    /// the first in their list; `rank` is the first one's place in the world's order. Asked
+    /// only by a ground that has any ([`Ground::unheld`]).
+    #[inline(never)]
+    pub(crate) fn unheld_contact(
+        &self,
+        reach: &Reach,
+        start: Vec3,
+        end: Vec3,
+        rank: u64,
+    ) -> Unheld {
+        let lo = [
+            start.x.min(end.x) + reach.mins[0] - PAD,
+            start.y.min(end.y) + reach.mins[1] - PAD,
+        ];
+        let hi = [
+            start.x.max(end.x) + reach.maxs[0] + PAD,
+            start.y.max(end.y) + reach.maxs[1] + PAD,
+        ];
+        let side = self.side() as f32;
+        let mut best: Option<Hit> = None;
+        let mut inside = false;
+        self.unheld_near(lo, hi, |k, corner, shared| {
+            let q1 = [start.x - corner[0], start.y - corner[1]];
+            let q2 = [end.x - corner[0], end.y - corner[1]];
+            match sweep_square(side, shared, reach, q1, q2) {
+                Contact::Miss => {}
+                Contact::Inside => inside = true,
+                Contact::Enter { plane, d1, d2, .. } => {
+                    let hit = Hit {
+                        rank: rank + k as u64,
+                        plane,
+                        d1,
+                        d2,
+                        origin: corner,
+                        frame: corner,
+                    };
+                    let sooner = |b: &Hit| (hit.fraction(), hit.rank) < (b.fraction(), b.rank);
+                    if best.as_ref().is_none_or(sooner) {
+                        best = Some(hit);
+                    }
+                }
+            }
+        });
+        match best {
+            _ if inside => Unheld::StartInside,
+            Some(hit) => Unheld::Hit(hit),
+            None => Unheld::Clear,
+        }
     }
 
     /// The first prism the sweep enters, or that its start is in one. Inlined into both
@@ -764,6 +879,64 @@ impl Ground {
     }
 }
 
+/// What the tiles the land lists and the ground does not hold make of a sweep.
+pub(crate) enum Unheld {
+    Clear,
+    /// The start is in one of them.
+    StartInside,
+    /// The sweep is stopped at the side of one, as [`stopped`] ends it.
+    Hit(Hit),
+}
+
+/// What a tile that has not come makes of a sweep from `q1` to `q2` (x and y from its
+/// south-west corner): it stands solid over its square of `side` units at every height, so
+/// it is its four sides, each pushed out by the hull's reach, swept as a prism's upright
+/// planes are. A side it shares with another such tile (`shared`: bit 0 its west side, 1 its
+/// east, 2 its south, 3 its north) is closed, as a side two prisms share, so nothing passes
+/// between the two, even exactly along their line; a side that faces held land or the
+/// land's end is open, as a face: a start or an end exactly on it is outside.
+fn sweep_square(side: f32, shared: u8, reach: &Reach, q1: [f32; 2], q2: [f32; 2]) -> Contact {
+    let [west, east, south, north, ..] = reach.upright;
+    let sides = [
+        ([-1.0, 0.0], west, -q1[0], -q2[0]),
+        ([1.0, 0.0], side + east, q1[0], q2[0]),
+        ([0.0, -1.0], south, -q1[1], -q2[1]),
+        ([0.0, 1.0], side + north, q1[1], q2[1]),
+    ];
+    let (mut enter, mut leave) = (-1.0f32, 1.0f32);
+    let mut first = None;
+    for (k, ([nx, ny], d, at1, at2)) in sides.into_iter().enumerate() {
+        let plane = Plane {
+            n: [nx, ny, 0.0],
+            d,
+            closed: (shared >> k) & 1 == 1,
+        };
+        let (d1, d2) = (at1 - d, at2 - d);
+        if plane.out(d1) && plane.out(d2) {
+            return Contact::Miss;
+        }
+        if plane.out(d1) {
+            let t = d1 / (d1 - d2);
+            if t > enter {
+                enter = t;
+                first = Some((plane, d1, d2));
+            }
+        } else if plane.out(d2) {
+            leave = leave.min(d1 / (d1 - d2));
+        }
+    }
+    match first {
+        None => Contact::Inside,
+        Some((plane, d1, d2)) if enter < leave => Contact::Enter {
+            t: enter,
+            plane,
+            d1,
+            d2,
+        },
+        Some(_) => Contact::Miss,
+    }
+}
+
 /// The trace of a sweep that entered something solid first at `hit`: the end `DIST_EPSILON`
 /// in front of the plane, along the sweep, as the hull tracer puts it; if that end is in
 /// anything solid after all (`inside`: rounding at a crease), backed up a tenth of the sweep
@@ -842,9 +1015,44 @@ fn corner_of(tile: &Tile) -> [f32; 3] {
     [x as f32, y as f32, 0.0]
 }
 
+impl Ground {
+    /// A sweep's trace where the land lists tiles this ground does not hold: the ground's
+    /// own first contact and theirs, the sooner stop of the two, as the world orders stops,
+    /// the ground's at a tie. Apart, so that a ground that holds every tile sweeps as it did.
+    #[inline(never)]
+    fn trace_with_unheld(&self, reach: &Reach, start: Vec3, end: Vec3) -> Trace {
+        let ground = match self.first_contact(reach, start, end) {
+            Found::Nothing => None,
+            Found::StartInside => return started_inside(start, end, self.inside(reach, end)),
+            Found::Hit(first) => Some(self.hit_of(&first)),
+        };
+        let hit = match (ground, self.unheld_contact(reach, start, end, 1)) {
+            (_, Unheld::StartInside) => {
+                return started_inside(start, end, self.inside(reach, end));
+            }
+            (ground, Unheld::Clear) => ground,
+            (None, Unheld::Hit(wall)) => Some(wall),
+            (Some(ground), Unheld::Hit(wall)) => {
+                let sooner = (wall.fraction(), wall.rank) < (ground.fraction(), ground.rank);
+                Some(if sooner { wall } else { ground })
+            }
+        };
+        match hit {
+            None => Trace::clear(start, end),
+            Some(hit) => stopped(start, end, &hit, |p| self.inside(reach, p)),
+        }
+    }
+}
+
 impl CollisionWorld for Ground {
     fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
         let reach = Reach::of(hull);
+        // Asked before the sweep, and answered apart, so that a ground that holds every
+        // tile its land lists sweeps by the very code it did (the answer kept until after
+        // the sweep cost a short one on level land 4 ns of 33, and one that stops 12 of 93).
+        if !self.unheld().is_empty() {
+            return self.trace_with_unheld(&reach, start, end);
+        }
         match self.first_contact(&reach, start, end) {
             Found::Nothing => Trace::clear(start, end),
             Found::StartInside => started_inside(start, end, self.inside(&reach, end)),
