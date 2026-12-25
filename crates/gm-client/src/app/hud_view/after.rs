@@ -8,7 +8,6 @@
 
 use super::*;
 use gm_core::build::AfterDef;
-use gm_hub_proto::protocol::ESSENCE_FEE;
 use gm_words::{W, find, say};
 
 /// What the client keeps of a step the character has been shown (`settings::Taught`).
@@ -103,7 +102,9 @@ pub(super) fn tracker(
     let (costs, lacks) = offer.map_or((None, None), |offer| {
         let drops = smith::drops(pack);
         let drops = drops.as_ref().map(|(who, coin)| (who.as_str(), *coin));
-        smith::said(offer, drops, o.worn.essence.map(|_| ESSENCE_FEE))
+        // (What the smith takes to move the Essence: the pack's row, journey.toml `[essence]`.)
+        let essence = i64::from(pack.essence_fee);
+        smith::said(offer, drops, o.worn.essence.map(|_| essence))
     });
     let named = |row: &AfterDef| word(&row.key, "at").unwrap_or(&row.name).to_string();
     Some(match at {

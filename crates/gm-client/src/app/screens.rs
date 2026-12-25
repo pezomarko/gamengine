@@ -1437,8 +1437,11 @@ impl App {
         };
         let now = Instant::now();
         let essence = self.online.as_ref().and_then(essence_of);
+        // What the smith takes to move it: the pack's row (journey.toml, `[essence] fee`).
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let fee = pack.map_or(0, |p| i64::from(p.essence_fee));
         if let (Some(smithy), Some(hub)) = (&mut self.screens.smithy, &self.session.hub) {
-            actions.smithy = smithy.frame(ui, hub, looks, essence, now);
+            actions.smithy = smithy.frame(ui, hub, looks, (essence, fee), now);
         } else if let (Some(forge), Some(hub)) = (&mut self.screens.forge, &self.session.hub) {
             actions.forge = forge.frame(ui, hub, looks, now);
         }

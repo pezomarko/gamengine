@@ -115,6 +115,13 @@ lesson = "The rite fixes your build for good and wakes your Essence in a weapon 
 trial = "rite"
 opens = ["signature", "arena"]
 
+# What the smith takes to move an Essence into another weapon of its form (SKILLS.md 4), in
+# silver, burned. It was defined as "a plain sword's forging" and stood at 20, a constant of
+# the code, while that forging came down to 2 (ECONOMY.md 12.1); since 2026-12-25 it is this
+# row, at its own definition: one run of the dungeon moves an Essence.
+[essence]
+fee = 2
+
 # What the world offers once the rite is done: `needs` is the trial that lights the
 # pointer (none: always), `zone` where it is. In this order they are also the steps the
 # objective goes on with, those that have a `stage.after.<key>_step` in the words table.

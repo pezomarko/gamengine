@@ -286,9 +286,12 @@ judge_dungeon() {
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
   check "$body" "the Hall pays $HALL silver, once" "" "$(is "$(paid "$body" 4)" "$HALL")" "$(paid "$body" 4) silver"
   # (A refill, up to three, ECONOMY.md 12.1: a body that came with the starter's three and
-  # used none is given none. Until 2026-12-24 it was three more, to the stack's five.)
-  check "$body" "the Hall leaves the kits at three" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 3)" \
-    "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits"
+  # used none is given none. Until 2026-12-24 it was three more, to the stack's five. And a
+  # run pays a bandage, 12.2, 2026-12-25: the Warden drops one at every kill to each one he
+  # pays, up to the five one carries.)
+  local falls; falls="$(ledger "$body" "count(*)" "and l.reason = 'drop'")"
+  check "$body" "the Hall leaves the kits at three, and the Warden's fall adds one a kill" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" "$((3 + falls > 5 ? 5 : 3 + falls))")" \
+    "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits after $falls kills"
   # The whole journey's coin: every kill of the Warden paid this body his whole drop, no
   # payment was above the scale's two silver, and the purse is the sum (7 after one kill;
   # a body that needed a second dungeon and felled him twice has his drop twice).

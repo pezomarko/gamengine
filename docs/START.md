@@ -416,7 +416,7 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | kill the venomers **and** wash their venom off at the shrine | – (the lesson of the shrine) | – |
-| The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
+| The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's; and a bandage to each one he pays (2026-12-25) |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
 After it the map points at what the world offers next: the smith, the arena, hiring.
@@ -463,9 +463,14 @@ arriving (somebody was struck in his first).
   | The Hall | 3 |
   | The Warden's drop | 5 (4 each for two who fell him together) |
 
-  What that buys is ECONOMY.md 12.1: the forging of found parts (1 to 10 silver by the made
-  thing's tier, ITEMS.md 6.6), one tin or oak part at the smith, and no gear. A healing kit is
-  sold at one stall of the play stacks, for 10 silver: the owner's to price (section 14).
+  What that buys is ECONOMY.md 12.2, the price ladder of 2026-12-25 (the owner: "2-5s for a
+  run + health kit sounds ok, for 5s player should be able to buy some rounds"): after the
+  Yard a bandage or ten balls (a silver a lot at the supplier's stall); after the Hall a
+  piece of armour of the starter's make for an empty place (3: at the armour seller's, or
+  tin, oak and the forging at the smith's); after the Warden the forging of his three
+  parts into a weapon of 85 (5, exactly the purse). Every later run pays 2 silver and a
+  bandage, which the Warden drops to each one he pays. (Until then: no gear, the forging of
+  those parts at 10, and a bandage at 10 at the one stall that sold them.)
   The journey gate (`scripts/check-journey.sh`) holds every number of this table on the hub's
   books, for three bodies.
 
@@ -1179,10 +1184,11 @@ Nothing below is built, and nothing waits for it.
   Bounded since the same day by ECONOMY.md 9.2 (a stage's coin once an account, five accounts a
   day an address). The kits a character hands on once it is past the Yard are the best that is left
   to a farmer: a mark on them, or a price of a silver? The Warden pays his 2 silver at every kill, and he stands
-  again after two minutes: his coin once a character a day (recommended), or every time? The stall that
-  sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
-  (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes
-  the dear parts a third of what the smith asks?
+  again after two minutes: his coin once a character a day (recommended), or every time?
+  *Answered 2026-12-25 by the price ladder* (ECONOMY.md 12.2, at the owner's word "we are on
+  nice, good track here"): a bandage is a silver; the top is the sentence of 2026-12-24 (the
+  best of everything 30 gold 55, a hundred gold three times over, the dear parts a third of
+  what they were).
 - **The game's name.**
 - **An end date for the WebGL2 build**, the one the browser's code cap presses on.
 

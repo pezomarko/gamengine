@@ -94,9 +94,11 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   bound already."
 - **Once.** A character whose Essence is awake keeps it, and its form is for good.
   Moving it into another weapon of the same form stays the smith's:
-  `ZoneEconOp::Infuse { character, fee }` for `ESSENCE_FEE` (20 silver, a plain sword's
-  forging when it was set; that forging is 2 silver since 2026-12-24 and this fee has not
-  followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
+  `ZoneEconOp::Infuse { character, fee }` for the content's fee, to the sink: **2 silver**
+  since 2026-12-25 (`journey.toml`, `[essence] fee`; in the pack, so the client shows what
+  the hub asks: ECONOMY.md 12.2). It was `ESSENCE_FEE`, a constant both sides held, set at
+  20 as "a plain sword's forging" and left there when that forging came down to 2; the
+  row is at that definition again, one run of the dungeon's coin.
 - **Who woke at the Warden keeps it** (decided 2026-12-24). For some hours of that day
   (from the ladder's deploy to this one) a character that felled the Warden had its
   Essence woken in the weapon it held and no `rite`. Such a character is unbound with

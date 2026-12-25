@@ -159,6 +159,12 @@ pub struct ItemTemplate {
     pub cap: Option<u32>,
     #[serde(default)]
     pub heals: Option<i32>,
+    /// A stack's place on the ladder (ECONOMY.md 12.2): `lot` of it are sold together for
+    /// `price` silver (one bandage, ten balls). Both or neither; a lot is within the cap.
+    #[serde(default)]
+    pub lot: Option<u32>,
+    #[serde(default)]
+    pub price: Option<i64>,
     /// The look fields (CONTENT.md 3): the prop drawn in the hand of whoever wears an item
     /// of this template, its picture (baked from the model when absent), which hand, how
     /// the file is fitted into the hand and into the first-person view, and whether the
@@ -766,6 +772,41 @@ impl ItemContent {
         tier.or(self.fees.last()).map(|t| t.fee)
     }
 
+    /// A stack's place on the ladder (ECONOMY.md 12.2): how many are sold together, and
+    /// for how much silver; `None` for what is no stack, or one with no price.
+    pub fn lot(&self, template: &str) -> Option<(u32, i64)> {
+        let t = self.templates.iter().find(|t| t.id == template)?;
+        (t.kind == "stack").then_some(())?;
+        Some((t.lot?.max(1), t.price?))
+    }
+
+    /// What a thing is worth in silver: the one price ladder (ECONOMY.md 12.2). A stack
+    /// of `quantity`: its lots' price, a begun lot counted whole. A loose part: what the
+    /// smith sells it for. A made thing: its parts at the smith and its forging, which is
+    /// what making it costs anybody. `None` where the ladder has no price: a part the
+    /// smith does not sell, a stack without a lot, a template this content does not know.
+    /// The stack's own sellers ask this (`gm-bot --sell-at ladder`), so a stall, the
+    /// smith and the forge never disagree about a thing.
+    pub fn worth<'a>(
+        &self,
+        template: &str,
+        materials: impl IntoIterator<Item = &'a str>,
+        quantity: u32,
+    ) -> Option<i64> {
+        if self.stack(template).is_some() {
+            let (lot, price) = self.lot(template)?;
+            let lots = i64::from(quantity.max(1).div_ceil(lot));
+            return Some(lots * price);
+        }
+        let parts: Vec<&str> = materials.into_iter().collect();
+        let price = |m: &&str| self.materials.iter().find(|k| k.id == **m)?.price;
+        let sum = parts.iter().map(price).sum::<Option<i64>>()?;
+        match self.template(template) {
+            Some(_) => Some(sum + self.craft_fee(template, parts.iter().copied())?),
+            None => (parts.len() == 1).then_some(sum),
+        }
+    }
+
     /// What a material does in a craft, in words (ITEMS.md 6.6: said before anything is
     /// bought or made of it): its edge, then its layer's job (GEAR.md 6).
     pub fn material_words(&self, material: &str) -> Vec<String> {
@@ -836,9 +877,52 @@ impl ItemContent {
         Ok(())
     }
 
+    /// The ladder holds together (ECONOMY.md 12.2): a price is a silver at least; a
+    /// stack has a lot and a price or neither, and the lot is within what one carries;
+    /// and within a layer nothing better is cheaper.
+    fn validate_prices(&self) -> Result<(), ContentError> {
+        let bad = |s: String| Err(ContentError::Invalid(s));
+        for t in &self.templates {
+            match (t.lot, t.price) {
+                (None, None) => {}
+                (Some(lot), Some(price)) if t.kind == "stack" => {
+                    if lot < 1 || lot > t.cap.unwrap_or(1) || price < 1 {
+                        return bad(format!(
+                            "template {:?}: a lot is 1 to the cap, for a silver at least",
+                            t.id
+                        ));
+                    }
+                }
+                _ => {
+                    return bad(format!(
+                        "template {:?}: `lot` and `price` are a stack's, and come together",
+                        t.id
+                    ));
+                }
+            }
+        }
+        for m in &self.materials {
+            let Some(price) = m.price else { continue };
+            if price < 1 {
+                return bad(format!("material {:?}: a price is a silver at least", m.id));
+            }
+            let cheaper_and_better = self.materials.iter().find(|o| {
+                o.layer() == m.layer() && o.edge > m.edge && o.price.is_some_and(|p| p < price)
+            });
+            if let Some(o) = cheaper_and_better {
+                return bad(format!(
+                    "material {:?} is better than {:?} and cheaper: the ladder goes up",
+                    o.id, m.id
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), ContentError> {
         let bad = |s: String| Err(ContentError::Invalid(s));
         self.validate_fees()?;
+        self.validate_prices()?;
         for (i, m) in self.materials.iter().enumerate() {
             let Some((layer, name)) = m.id.split_once('/') else {
                 return bad(format!("material {:?} is not layer/name", m.id));
@@ -1134,9 +1218,10 @@ mod tests {
         assert_eq!(best, 195);
     }
 
-    /// ECONOMY.md 12, the owner's scale of 2026-12-24: the forge's fee is the content's,
-    /// by the made thing's tier. The starter's make is forged for a silver and the
-    /// standard for two; the tiers above the first days keep the size they had.
+    /// ECONOMY.md 12, the owner's scale: the forge's fee is the content's, by the made
+    /// thing's tier, about a tenth of what its parts cost at the smith. The starter's make
+    /// is forged for a silver, the standard for two, and the Warden's own three parts for
+    /// the five silver a first journey leaves (12.2, the price ladder of 2026-12-25).
     #[test]
     fn the_forge_s_fee_is_the_content_s_by_the_made_thing_s_tier() {
         let items = load_items(Path::new(DIR)).expect("items load");
@@ -1149,13 +1234,13 @@ mod tests {
         assert_eq!(fee("sword", &["core/bronze", "frame/oak"]), Some(2));
         assert_eq!(fee("sword", &["core/iron", "frame/oak"]), Some(2));
         // A better mount, 48 and 55; then an element stone: the Warden's own parts, 85.
-        assert_eq!(fee("sword", &["core/iron", "frame/yew"]), Some(5));
-        assert_eq!(fee("sword", &["core/iron", "frame/ash"]), Some(5));
+        assert_eq!(fee("sword", &["core/iron", "frame/yew"]), Some(3));
+        assert_eq!(fee("sword", &["core/iron", "frame/ash"]), Some(3));
         let wardens = ["core/iron", "frame/ash", "catalyst/basalt"];
-        assert_eq!((whole(&wardens), fee("sword", &wardens)), (85, Some(10)));
+        assert_eq!((whole(&wardens), fee("sword", &wardens)), (85, Some(5)));
         // What a party of people takes from him, 135, and the best there is, 195.
         let top = ["core/dragonbone", "frame/whalebone", "catalyst/basalt"];
-        assert_eq!((whole(&top), fee("sword", &top)), (135, Some(50)));
+        assert_eq!((whole(&top), fee("sword", &top)), (135, Some(15)));
         let best = [
             "core/dragonbone",
             "catalyst/ember",
@@ -1163,7 +1248,7 @@ mod tests {
             "gem/opal",
             "gem/opal",
         ];
-        assert_eq!((whole(&best), fee("sword", &best)), (195, Some(100)));
+        assert_eq!((whole(&best), fee("sword", &best)), (195, Some(40)));
         // No fee for what is no craft; and every craft under the cap has a row.
         assert_eq!(fee("component", &["core/iron"]), None);
         assert!(items.fees.last().unwrap().edge >= MAX_EDGE_PER_MILLE);
@@ -1173,8 +1258,8 @@ mod tests {
         for (from, to) in [
             ("edge = 40\nfee = 2", "edge = 20\nfee = 2"),
             ("edge = 20\nfee = 1", "edge = 20\nfee = 0"),
-            ("edge = 250\nfee = 100", "edge = 249\nfee = 100"),
-            ("edge = 250\nfee = 100", "edge = 250\nfee = 49"),
+            ("edge = 250\nfee = 40", "edge = 249\nfee = 40"),
+            ("edge = 250\nfee = 40", "edge = 250\nfee = 14"),
         ] {
             assert!(text.contains(from), "{from}");
             assert!(load_items_str(&text.replace(from, to)).is_err(), "{to}");
@@ -1185,6 +1270,133 @@ mod tests {
             ..items.clone()
         };
         assert_eq!(none.craft_fee("sword", ["core/iron", "frame/oak"]), None);
+    }
+
+    /// The one price ladder (ECONOMY.md 12.2): what each thing is worth, which is what the
+    /// stack's sellers ask for it and what making it costs at the smith and the forge.
+    #[test]
+    fn a_thing_is_worth_its_lots_or_its_parts_and_its_forging() {
+        let items = load_items(Path::new(DIR)).expect("items load");
+        let made = |template: &str, parts: &[&str]| items.worth(template, parts.iter().copied(), 1);
+        // The owner, 2026-12-25: "for 5s player should be able to buy some rounds ... few
+        // base rounds maybe should be purchasable for that". A silver a lot: one bandage,
+        // ten balls; a begun lot is a whole one; five silver are a full pouch of thirty
+        // balls and two bandages.
+        assert_eq!(items.lot("kit"), Some((1, 1)));
+        assert_eq!(items.lot("ball"), Some((10, 1)));
+        assert_eq!(items.worth("kit", [], 1), Some(1));
+        assert_eq!(items.worth("kit", [], 3), Some(3));
+        assert_eq!(items.worth("ball", [], 10), Some(1));
+        assert_eq!(items.worth("ball", [], 11), Some(2));
+        assert_eq!(items.worth("pistol_round", [], 16), Some(1));
+        assert_eq!(items.worth("carbine_round", [], 30), Some(1));
+        let pouch = items
+            .worth("ball", [], items.stack("ball").unwrap().0)
+            .unwrap();
+        assert_eq!(pouch + items.worth("kit", [], 2).unwrap(), 5);
+        // A loose part: the smith's price. One the smith does not sell has none.
+        assert_eq!(made("component", &["core/iron"]), Some(15));
+        assert_eq!(made("component", &["core/nothing"]), None);
+        // A made thing: its parts and its forging. The starter's make is within the
+        // Hall's coin, the Warden's three parts are forged for a first journey's five.
+        assert_eq!(made("cuirass", &["core/tin", "frame/oak"]), Some(3));
+        assert_eq!(made("sword", &["core/iron", "frame/oak"]), Some(18));
+        assert_eq!(made("staff", &["core/iron", "frame/ash"]), Some(33));
+        let wardens = ["core/iron", "frame/ash", "catalyst/basalt"];
+        assert_eq!(made("sword", &wardens), Some(65));
+        assert_eq!(items.craft_fee("sword", wardens), Some(5));
+        assert_eq!(made("cape", &["catalyst/rime", "gem/quartz"]), Some(37));
+        let best = [
+            "core/dragonbone",
+            "catalyst/ember",
+            "frame/whalebone",
+            "gem/opal",
+            "gem/opal",
+        ];
+        assert_eq!(made("sword", &best), Some(570));
+        // A template the content does not know is worth nothing to anybody.
+        assert_eq!(made("halberd", &["core/iron", "frame/oak"]), None);
+        // The rows are checked: a lot over the cap, a price of nothing, a lot without a
+        // price, a price on what is no stack, and a better part that is cheaper.
+        let text = std::fs::read_to_string(Path::new(DIR).join("items.toml")).unwrap();
+        for (from, to) in [
+            ("lot = 1\nprice = 1", "lot = 6\nprice = 1"),
+            ("lot = 10\nprice = 1", "lot = 10\nprice = 0"),
+            ("lot = 16\nprice = 1", "lot = 16"),
+            (
+                "id = \"sword\"\nkind = \"weapon\"",
+                "id = \"sword\"\nprice = 3\nkind = \"weapon\"",
+            ),
+            (
+                "id = \"core/iron\"\nicon = \"mat_iron\"\nprice = 15",
+                "id = \"core/iron\"\nicon = \"mat_iron\"\nprice = 4",
+            ),
+        ] {
+            assert!(text.contains(from), "{from}");
+            assert!(load_items_str(&text.replace(from, to)).is_err(), "{to}");
+        }
+    }
+
+    /// The owner's sentence, held as a number (ECONOMY.md 12.1): "20 silver should be a
+    /// lot in game ... like 100g should be buy everything few times over money". The
+    /// dearest make of every worn place, bought at the smith and forged once, is under a
+    /// third of a hundred gold; and everything of the first days is under a lot.
+    #[test]
+    fn a_hundred_gold_buys_everything_a_few_times_over() {
+        let items = load_items(Path::new(DIR)).expect("items load");
+        let dearest = |layer: &str| {
+            let of = items.materials.iter().filter(|m| m.layer() == layer);
+            of.max_by_key(|m| m.price.unwrap_or(0))
+                .expect("a material a layer")
+        };
+        // The dearest craft of a template: the dearest part in every layer, two gems.
+        let best = |t: &ItemTemplate| -> i64 {
+            let mut parts: Vec<&str> = Vec::new();
+            for layer in &t.layers {
+                let m = dearest(layer).id.as_str();
+                let times = if layer == "gem" { MAX_GEMS } else { 1 };
+                parts.extend((0..times).map(|_| m));
+            }
+            items.worth(&t.id, parts, 1).expect("a craft has its worth")
+        };
+        let mut places = [0i64; PLACES];
+        for t in items.templates.iter().filter(|t| !t.layers.is_empty()) {
+            let place = items.place(&t.id).expect("a craft is worn somewhere");
+            places[place.index()] = places[place.index()].max(best(t));
+        }
+        assert!(places.iter().all(|p| *p > 0), "{places:?}");
+        let everything: i64 = places.iter().sum();
+        assert_eq!(everything, 3055, "the best of every worn place: {places:?}");
+        assert!(
+            everything * 3 <= 100 * 100,
+            "a hundred gold buys it three times"
+        );
+        // Under a lot: every part of the first days, each forging of them, and a lot of
+        // every stack.
+        const A_LOT: i64 = 20;
+        for part in [
+            "core/tin",
+            "core/bronze",
+            "core/iron",
+            "frame/oak",
+            "frame/yew",
+            "frame/ash",
+        ] {
+            assert!(
+                items.worth("component", [part], 1).unwrap() < A_LOT,
+                "{part}"
+            );
+        }
+        for fee in items.fees.iter().filter(|t| t.edge <= 140) {
+            assert!(fee.fee < A_LOT, "{fee:?}");
+        }
+        for t in items.templates.iter().filter(|t| t.kind == "stack") {
+            assert!(
+                items.lot(&t.id).is_some_and(|(_, price)| price == 1),
+                "{}",
+                t.id
+            );
+        }
     }
 
     #[test]
