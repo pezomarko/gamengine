@@ -250,7 +250,7 @@ mod tests {
             run.note_fights(&[]);
             assert!(run.fights.contains_key(&a), "kept within the lock");
         }
-        while run.scheduler.tick() % 64 != 0 || run.scheduler.tick() <= 9 + lock {
+        while !run.scheduler.tick().is_multiple_of(64) || run.scheduler.tick() <= 9 + lock {
             run.scheduler.advance();
         }
         run.note_fights(&[]);

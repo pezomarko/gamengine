@@ -115,12 +115,10 @@ fn churn(n: u32, radius: f32, speed: f32, sky: OpenSky, secs: u32, viewers: u32)
                             }
                         }
                     }
-                    (true, false) => {
-                        if tick >= HZ {
-                            exits += 1;
-                            exit_dist += (at[k] - at[v]).length() as f64;
-                            left_at[v][k] = Some(tick);
-                        }
+                    (true, false) if tick >= HZ => {
+                        exits += 1;
+                        exit_dist += (at[k] - at[v]).length() as f64;
+                        left_at[v][k] = Some(tick);
                     }
                     _ => {}
                 }
