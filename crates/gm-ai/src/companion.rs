@@ -226,8 +226,8 @@ pub struct Companion {
     /// Where it rests out of a narrow way it would shut to others ([`shuts_a_way`]), when no
     /// place by its commander is left; until he moves.
     aside: Option<Vec3>,
-    /// Where it stood when it last asked whether it shuts a way, and the answer: a squad at
-    /// rest asks once.
+    /// Where it stood when it last asked whether it shuts a way, and whether it does and
+    /// there is a spot to go to: a squad at rest asks once, and looks for a spot once.
     shuts: Option<(Vec3, bool)>,
     next_place: Tick,
     /// On its way there, or going beside him; and, once there, the way it looks.
@@ -436,7 +436,9 @@ impl Companion {
                 length < OUT_OF_IT * 1.5
             })
         };
-        spots.filter(good).find(walk)
+        let spot = spots.filter(good).find(walk);
+        self.shuts = Some((me, spot.is_some()));
+        spot
     }
 
     /// One frame of following with nobody to fight.
@@ -869,6 +871,34 @@ mod tests {
             open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
         }
         false
+    }
+
+    /// Where every spot in its reach shuts the way (a passage 100 wide), it stays, and does not
+    /// look for another every eighth of a second: a hundred spots, each asked a hundred traces.
+    #[test]
+    fn a_squad_that_finds_no_better_spot_looks_once() {
+        let mut world = BoxWorld::floor();
+        for y in [[-600.0, -50.0], [50.0, 600.0]] {
+            world.push(
+                Vec3::new(-2000.0, y[0], 0.0),
+                Vec3::new(2000.0, y[1], 200.0),
+            );
+        }
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let at = |x: f32| Vec3::new(x, 0.0, 24.0);
+        let leader = zone.add_player_at(build.clone(), 0, at(0.0), 0.0);
+        let me = zone.add_player_at(build, 0, at(-60.0), 0.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut mind = Companion::new(1, &sheet, 0.0);
+        let nav = NavGrid::build(&world, &[at(0.0)]);
+        let view = ZoneView::of(&zone, &|_| None);
+        let s = view.senses(&zone, me, &world, &nav).unwrap();
+        assert!(s.body(leader).is_some() && shuts_a_way(&world, s.pos()));
+        assert_eq!(mind.step_aside(&s), None);
+        assert_eq!(mind.shuts, Some((s.pos(), false)), "it has its answer");
+        assert_eq!(mind.step_aside(&s), None);
     }
 
     /// The Antechamber's shrine stands in an alcove, 224 by 128, with a way in 92 wide, and
