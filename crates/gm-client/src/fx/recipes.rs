@@ -25,6 +25,7 @@ use super::{FxMesh, Rgba, Side};
 pub const MELEE: u8 = 0;
 pub const PROJECTILE: u8 = 1;
 pub const AREA: u8 = 2;
+pub const GUARD: u8 = 5;
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
 /// own kit, a recipe by its place in the table (the offline crowd's, a test's), or nobody
@@ -172,6 +173,9 @@ pub struct Book {
     points: Vec<(bool, Vec3, Vec3)>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
+    /// The pack's parry (its first ability whose first step is one): what a body's guard
+    /// is drawn by, since the stance names no ability.
+    parry: Option<u16>,
 }
 
 const WHITE: Tones = [[1.0; 3]; 3];
@@ -310,13 +314,41 @@ impl Book {
                     }
                 })
                 .collect();
+            let parries = |d: &gm_core::build::AbilityDef| {
+                matches!(
+                    d.ability.steps.first().map(|s| &s.verb),
+                    Some(Verb::Guard(gm_core::vocab::Guard::Parry(_)))
+                )
+            };
+            book.parry = pack
+                .abilities
+                .iter()
+                .position(parries)
+                .map(|i| i as u16 + 1);
         }
         book
+    }
+
+    /// The pack's parry, as whose a body's guard is.
+    pub fn parry(&self) -> Of {
+        self.parry.map_or(Of::Unknown, Of::Pack)
     }
 
     /// The area the ability's cast makes: a cone's length and whole angle, a disc's radius.
     pub fn area(&self, of: Of) -> Option<(f32, f32, f32)> {
         self.known(of).and_then(|k| k.area)
+    }
+
+    /// Whether the ability catches bodies in an area: its first step is one, or its bolt
+    /// bursts in one.
+    pub fn catches(&self, of: Of) -> bool {
+        self.area(of).is_some()
+    }
+
+    /// Whether the ability is a bolt that bursts in an area where it meets something.
+    pub fn bursts(&self, of: Of) -> bool {
+        self.known(of)
+            .is_some_and(|k| k.verb == PROJECTILE && k.area.is_some())
     }
 
     /// The own kit, by the pack's ids of its slots; cheap when it has not changed.
@@ -1959,5 +1991,201 @@ pub(crate) mod tests {
             assert!((off - k as f32 * 12.0).abs() < 0.01, "{off}");
             assert!(((*p - place().feet).length() - 60.0).abs() < 1e-3);
         }
+    }
+
+    /// FEEL.md 2, LOOK.md 13.15: the moments of a kit, made from what a client receives. A
+    /// cast that ran its time is let go (its `release` on the body) and one that ended
+    /// sooner is cut; a bolt that ends has its `impact_body` on a body and its `impact` on
+    /// the world; a bolt that bursts has one burst at its area's size, and the zone's area
+    /// of it makes no second; a word of a hit by an ability that has just made an area is
+    /// a body it `caught`; a beat with no layers of its own draws nothing, whatever the
+    /// recipe is like; a guard is `open` while it is up, a `whiff` after a quarter of a
+    /// second, and one that came down sooner was `parried`.
+    #[test]
+    fn the_moments_of_a_kit_are_made_from_what_a_client_receives() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| Of::acting(pack.find(key).expect("in the test pack") + 1);
+        let mut m = own_recipes();
+        let glint = |at: &'static str, r: &'static str| {
+            vec![("shape", "glint"), ("at", at), ("r", r), ("ink", "fire")]
+        };
+        m.fx.push(FxEntry {
+            key: "test/kit".into(),
+            like: Some("verb/projectile".into()),
+            beats: vec![
+                beat("release", Some("0.12"), &[&glint("spawn", "14")]),
+                beat("cut", Some("0.3"), &[&glint("chest", "6")]),
+                beat("impact", Some("0.3"), &[&glint("impact", "radius")]),
+                beat("impact_body", Some("0.3"), &[&glint("impact", "16")]),
+                beat("caught", Some("0.3"), &[&glint("hit", "5")]),
+                beat("hit", Some("0.1"), &[]),
+                beat(
+                    "open",
+                    None,
+                    &[&[
+                        ("shape", "band"),
+                        ("at", "feet"),
+                        ("arc", "90"),
+                        ("r", "26"),
+                        ("z", "30 | 44"),
+                        ("ink", "fire"),
+                    ]],
+                ),
+                beat("whiff", Some("0.4"), &[&glint("chest", "3")]),
+                beat("parried", Some("0.3"), &[&glint("chest", "9")]),
+            ],
+        });
+        for key in ["firebolt", "fireball", "parry"] {
+            let row = m.abilities.iter_mut().find(|a| a.key == key);
+            row.expect("a row of the content").fx = Some("test/kit".into());
+        }
+        let mut fx = Effects::default();
+        fx.know(Some(&m), Some(&pack));
+        // The radius of the one glint a frame draws, about its middle.
+        let drew = |verts: &[FxVertex]| -> Vec<f32> {
+            let glints = verts.chunks(12);
+            glints.map(|g| (at(&g[1]) - at(&g[0])).length()).collect()
+        };
+        let near = |got: &[f32], want: &[f32]| {
+            got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-2)
+        };
+        let has = |v: &[FxVertex], want: f32| drew(v).iter().any(|r| (r - want).abs() < 1e-2);
+        // A Firebolt cast for its 0.2 s, then let go: the release, for its 0.12 s.
+        for _ in 0..13 {
+            frame(&mut fx, &body(2, anim::CAST, None), id("firebolt"), 0.2);
+        }
+        let released = frame(&mut fx, &body(2, anim::IDLE, None), Of::Unknown, 0.0);
+        assert!(near(&drew(&released), &[14.0]), "{:?}", drew(&released));
+        // Cut after five frames: no release, the cut.
+        for _ in 0..20 {
+            frame(&mut fx, &body(2, anim::IDLE, None), Of::Unknown, 0.0);
+        }
+        for _ in 0..5 {
+            frame(&mut fx, &body(2, anim::CAST, None), id("firebolt"), 0.2);
+        }
+        let cut = frame(&mut fx, &body(2, anim::STAGGER, None), Of::Unknown, 0.0);
+        assert!(near(&drew(&cut), &[6.0]), "{:?}", drew(&cut));
+        for _ in 0..30 {
+            frame(&mut fx, &body(2, anim::IDLE, None), Of::Unknown, 0.0);
+        }
+        // An own Firebolt that ends on a body, and one that ends on the floor.
+        let world = gm_core::collide::BoxWorld::floor();
+        let shot = |of: Of, vel: Vec3| super::super::Shot {
+            tick: 9,
+            from: Vec3::new(0.0, 0.0, 40.0),
+            vel,
+            fall: 0.0,
+            radius: 4.0,
+            life: 3.0,
+            pierce: 0,
+            ink: super::super::By {
+                of,
+                damage: Some(DamageType::Fire),
+                side: Side::Own,
+            },
+        };
+        let flown = |fx: &mut Effects, bodies: &[(u32, gm_core::geom::Capsule)]| {
+            let mut all = Vec::new();
+            for _ in 0..40 {
+                let mut mesh = FxMesh::default();
+                fx.begin(DT);
+                fx.fly(&world, bodies);
+                fx.draw(EYE, &mut mesh);
+                fx.end();
+                all.push(mesh.verts);
+            }
+            all
+        };
+        let dummy = gm_core::geom::Capsule::upright(Vec3::new(200.0, 0.0, 0.0), 14.0, 56.0);
+        fx.launch(shot(id("firebolt"), Vec3::X * 1400.0));
+        let frames = flown(&mut fx, &[(5, dummy)]);
+        assert!(frames.iter().any(|v| has(v, 16.0)), "on a body");
+        assert!(frames.iter().all(|v| !has(v, 4.0)), "not the world's");
+        fx.launch(shot(id("firebolt"), Vec3::new(1000.0, 0.0, -400.0)));
+        let frames = flown(&mut fx, &[]);
+        assert!(
+            frames.iter().any(|v| near(&drew(v), &[4.0])),
+            "on the world"
+        );
+        // A Fireball bursts once, at its area's size (the test pack's), and the zone's
+        // area of it adds no burst; a hit told then is a body the area caught.
+        let (_, _, radius) = fx.book.area(id("fireball")).expect("it bursts");
+        fx.launch(shot(id("fireball"), Vec3::X * 900.0));
+        let frames = flown(&mut fx, &[(5, dummy)]);
+        let bursts = frames.iter().filter(|v| has(v, radius)).count();
+        assert!(bursts > 0 && frames.iter().all(|v| !has(v, 16.0)));
+        fx.launch(shot(id("fireball"), Vec3::X * 900.0));
+        flown(&mut fx, &[(5, dummy)]);
+        let mut mesh = FxMesh::default();
+        fx.begin(DT);
+        fx.area(
+            77,
+            Vec3::new(186.0, 0.0, 0.0),
+            radius,
+            true,
+            id("fireball"),
+            &mut mesh,
+        );
+        fx.hit_as(id("fireball"));
+        fx.seen_hit(Vec3::new(200.0, 0.0, 30.0), 5, 3);
+        mesh.clear();
+        fx.draw(EYE, &mut mesh);
+        fx.end();
+        let radii = drew(&mesh.verts);
+        let burst = |radii: &[f32]| radii.iter().any(|r| (r - radius).abs() < 1e-2);
+        assert!(!burst(&radii), "no second burst: {radii:?}");
+        assert!(
+            radii.iter().any(|r| (r - 5.0).abs() < 1e-2),
+            "caught: {radii:?}"
+        );
+        // (An area of it that comes when no bolt of it has just burst makes its burst.)
+        for _ in 0..80 {
+            fx.begin(DT);
+            fx.end();
+        }
+        let mut mesh = FxMesh::default();
+        fx.begin(DT);
+        fx.area(
+            78,
+            Vec3::new(186.0, 0.0, 0.0),
+            radius,
+            true,
+            id("fireball"),
+            &mut mesh,
+        );
+        mesh.clear();
+        fx.draw(EYE, &mut mesh);
+        fx.end();
+        assert!(burst(&drew(&mesh.verts)), "{:?}", drew(&mesh.verts));
+        // The Firebolt's hit has no layers of its own: no spark, whatever it is like.
+        for _ in 0..80 {
+            fx.begin(DT);
+            fx.end();
+        }
+        let mut mesh = FxMesh::default();
+        fx.begin(DT);
+        fx.hit_as(id("firebolt"));
+        fx.seen_hit(Vec3::new(200.0, 0.0, 30.0), 5, 6);
+        fx.draw(EYE, &mut mesh);
+        fx.end();
+        assert!(mesh.verts.is_empty(), "{:?}", drew(&mesh.verts));
+        // A guard: open while it is up; its whiff once it is still up a quarter of a
+        // second on; one that came down sooner met a blow.
+        let open = frame(&mut fx, &body(3, anim::PARRY, None), Of::Unknown, 0.0);
+        assert!(!open.is_empty() && open.iter().all(|v| v.pos[2] >= 30.0));
+        let mut whiffs = 0;
+        for _ in 0..40 {
+            let v = frame(&mut fx, &body(3, anim::PARRY, None), Of::Unknown, 0.0);
+            whiffs += usize::from(has(&v[v.len() - 12..], 3.0));
+        }
+        assert!(whiffs > 0 && whiffs <= 26, "for its 0.4 s: {whiffs}");
+        for _ in 0..40 {
+            frame(&mut fx, &body(3, anim::IDLE, None), Of::Unknown, 0.0);
+        }
+        for _ in 0..6 {
+            frame(&mut fx, &body(3, anim::PARRY, None), Of::Unknown, 0.0);
+        }
+        let met = frame(&mut fx, &body(3, anim::IDLE, None), Of::Unknown, 0.0);
+        assert!(near(&drew(&met), &[9.0]), "{:?}", drew(&met));
     }
 }

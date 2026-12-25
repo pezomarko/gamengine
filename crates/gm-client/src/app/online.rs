@@ -2260,7 +2260,11 @@ impl App {
                     o.heals
                         .push((on, amount.min(u16::MAX as u32) as u16, w.by == me));
                 }
-                crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
+                crate::fx::Said::Parried => {
+                    self.sound.struck(crate::sound::cues::Struck::Parried);
+                    // (And seen: the own guard's `parried`, turned to the attacker.)
+                    effects.parried(w.by);
+                }
             }
         }
     }

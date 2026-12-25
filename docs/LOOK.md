@@ -1948,6 +1948,32 @@ Rejected: a telegraph beat (decided with 13.14); a list of sizes a copy ("each o
 size": a bolt's trailing tongues are carried at one size); pieces kept and stepped between
 frames (LOOK.md 13.1: nothing is kept); the pitched footprint, above.
 
+**The moments a kit's recipes dress are made from what a client already receives** (nothing
+is added to the wire; FEEL.md 2). Each is made only by a recipe that has the beat, so a row
+drawn by its verb's recipe is drawn as before, to the bit (the pins of 13.14 hold).
+
+| Beat | Made when | Drawn on |
+|---|---|---|
+| `release`, the body's part | a body drawn casting in the frame before is drawn in another stance, and its cast ran its time less a slack: 0.05 s for the own body, whose script is its prediction's; 0.1 s for another's, whose first and last samples of the cast come up to a far band's interval late | the body, with the numbers of the area it cast (a flash where the bolt leaves; a blast over the cone it showed) |
+| `cut` | the same, sooner than that | the body |
+| `release` or `impact`, an area's part | as before: the first frame the area is in | its place |
+| `impact_body`, `impact` | a bolt ended on a body, or on the world. One's own: where its drawn flight ends (FEEL.md 3.4), with the facing of the surface it met, for a mark. The zone's bolt of another: the frame after it is gone from the frames, where its way within 0.15 s more meets a body of the picture (the own body among them) or the world. A bolt that meets neither (its time was up, or it left this client's sight) has none | where it ended |
+| a bolt that bursts | one burst (`impact`), at its area's size, on the ground under where it ended: when the drawn bolt ends, or with the zone's area when that comes first; whichever is second within a second makes none | the ground there |
+| `caught` | the zone's word of a hit, now due, whose striker's ability catches bodies in an area (its first step is one, or its bolt bursts in one) and names a recipe with the beat, while an area of that ability appeared no more than 0.65 s ago: the sound's 0.4 s by the zone's clock (FEEL.md 9) and the most a frame shows an area before its tick. Every other word is a `hit`, as before | where the blow landed |
+| a beat with no layers | a recipe may write a beat with `layers = []`: it draws nothing, whatever the recipe is `like`. A kit's bolt has its `impact_body` and no white spark from the word of its hit | |
+| `open` | a body is drawn in its guard. The stance names no ability, so it is drawn by the recipe of the pack's parry row, as it is heard by that row's set | the body, while the guard is up |
+| `whiff` | the guard is still up a quarter of a second on (SOUND.md 3): once a guard | the body |
+| `parried` | one's own: the zone's word that the parry turned a blow, drawn turned to the attacker. Another's: its guard came down before a whiff's time, and it neither died nor staggered (no word of another's parry reaches a client) | the body |
+
+Not made, each with what it needs: `mark`, `pulse` and `ends` (a body's statuses handed to
+the effects, and a place on a body across the eye's line: the status marks' package; a
+pulse told by its tick needs the wire); `refused` (the own press the prediction refuses is
+known to the input, not yet handed on); `recovery` (no kit's recipe has it yet). A cast
+shorter than a frame that no frame drew (a one-tick cast at 64 Hz under 64 frames a second)
+has no `release`: the stance is the only sign of it. Another body's bolt and area are drawn
+by what their owner last acted (13.14), so a body that casts two kinds of bolt within one
+flight's time has the second's impact on the first's bolt.
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that

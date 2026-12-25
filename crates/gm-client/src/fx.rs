@@ -19,7 +19,7 @@ use gm_model::fx::{Beat, Row, Subject};
 
 pub mod aim;
 pub mod recipes;
-use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
+use recipes::{AREA, Book, Ctx, GUARD, MELEE, Maker, PROJECTILE, Pass, Place};
 pub use recipes::{Lands, Of};
 
 #[repr(C)]
@@ -492,6 +492,13 @@ struct Seen {
     frame: u64,
     /// The ability it was last told to act, while it has stayed in the frames.
     acted: Of,
+    /// The seconds of the cast it was last told to act, and where its area was to land.
+    cast: f32,
+    lands: Lands,
+    /// Where it stood in the last frame: what a word about it is drawn on.
+    place: Place,
+    /// Its guard, still up after `WHIFF_SECS`, met nothing: said once a guard.
+    whiffed: bool,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -508,6 +515,19 @@ struct Moment {
     /// pose's points as they were when it was made (none: at rest), once the body was posed.
     owner: Option<u32>,
     points: Option<Option<Vec<Vec3>>>,
+}
+
+/// One of the zone's bolts as the frames draw it: where it was first seen, in which frame
+/// last and for how long now; where, how fast, how large and by what it was drawn last.
+#[derive(Clone, Copy)]
+struct Flight {
+    first: Vec3,
+    frame: u64,
+    age: f32,
+    pos: Vec3,
+    vel: Vec3,
+    radius: f32,
+    by: By,
 }
 
 /// A lasting beat of a body whose layers on its pose wait for the frame to pose it.
@@ -569,6 +589,10 @@ struct Tracer {
     /// zone's bolt met before its time was up (`heard`); and whether that was heard yet.
     met: bool,
     sounded: bool,
+    /// What it met was a body (the zone's word of an end this picture's world does not
+    /// have is of one); else the facing of the surface it met.
+    on_body: bool,
+    normal: Vec3,
 }
 
 impl Tracer {
@@ -584,6 +608,8 @@ impl Tracer {
             over: false,
             met: false,
             sounded: false,
+            on_body: false,
+            normal: Vec3::ZERO,
             shot,
         }
     }
@@ -637,7 +663,8 @@ impl Tracer {
         }
         let was = self.pos;
         let next = self.at(self.age.min(self.end));
-        let wall = world.trace(Hull::Point, was, next).fraction;
+        let trace = world.trace(Hull::Point, was, next);
+        let wall = trace.fraction;
         let mut met: Vec<(f32, u32)> = bodies
             .iter()
             .filter(|(id, _)| !self.through.contains(id))
@@ -659,6 +686,7 @@ impl Tracer {
         if stop < 1.0 {
             self.end = self.age;
             self.met = true;
+            (self.on_body, self.normal) = (stop < wall, trace.plane_normal);
         }
         if self.age >= self.end {
             self.landed()
@@ -721,6 +749,21 @@ const BEND_SECS: f32 = 0.1;
 const TRACER_KEPT_SECS: f32 = 2.0;
 /// A body that was hit is lit for this long.
 const FLASH_SECS: f32 = 0.14;
+/// A word of a hit is of a body an area caught when an area of its ability appeared no
+/// longer ago than this (FEEL.md 9): 0.4 s by the zone's clock, as the sound has it, and
+/// the most a frame shows an area before its tick, a quarter of a second.
+const CAUGHT_SECS: f32 = 0.65;
+/// How long an area that appeared, and a bolt that burst, are remembered.
+const BURST_KEPT_SECS: f32 = 1.0;
+/// A guard still up this long after it opened met nothing: its whiff (SOUND.md 3).
+const WHIFF_SECS: f32 = 0.25;
+/// A cast that ended this much short of its time is still let go, not cut: the own
+/// body's by its prediction (three frames), another's by its band's interval (six ticks at
+/// 64 Hz, two at 20 Hz: its first and last samples of the cast come that much late).
+const OWN_SLACK: f32 = 0.05;
+const BAND_SLACK: f32 = 0.1;
+/// One of the zone's bolts that is gone met what stood within this long of its way on.
+const GONE_SECS: f32 = 0.15;
 /// A number floats this long, and fades over the last part of it.
 const NUMBER_SECS: f32 = 1.1;
 const NUMBER_FADE: f32 = 0.35;
@@ -864,9 +907,18 @@ pub struct Effects {
     /// Where the area each body casts will land this frame (`aimed`): forgotten with `acts`.
     aims: HashMap<u32, Lands>,
     areas: HashMap<u32, (f32, u64)>,
-    /// Where each of the zone's bolts was first seen, when last, and for how long now: its
-    /// streak reaches no further back than that.
-    bolts: HashMap<u32, (Vec3, u64, f32)>,
+    /// The zone's bolts in the frames: its streak reaches no further back than where each
+    /// was first seen.
+    bolts: HashMap<u32, Flight>,
+    /// The zone's bolts that the last frame no longer had: what each met is asked of the
+    /// world in the next (`fly`).
+    gone: Vec<Flight>,
+    /// The areas that appeared a moment ago, by their ability, and for how long now: a
+    /// word of a hit of that ability within `CAUGHT_SECS` is of a body the area caught.
+    caught: Vec<(Of, f32)>,
+    /// The bolts that burst where their drawn flight ended a moment ago, by their
+    /// ability: the zone's area of one makes no second burst.
+    burst: Vec<(Of, f32)>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
     moments: [Vec<Moment>; 3],
@@ -932,6 +984,11 @@ impl Effects {
             d.age += dt;
         }
         self.decals.retain(|d| d.age < DECAL_SECS);
+        for (_, age) in self.caught.iter_mut().chain(&mut self.burst) {
+            *age += dt;
+        }
+        self.caught.retain(|(_, age)| *age < BURST_KEPT_SECS);
+        self.burst.retain(|(_, age)| *age < BURST_KEPT_SECS);
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
     }
 
@@ -994,7 +1051,7 @@ impl Effects {
     }
 
     /// A moment of `beat` is made: by the recipe of `of`, else of the verb that makes it;
-    /// nothing where neither draws the beat.
+    /// nothing where neither draws the beat. Returns whether one was made.
     #[allow(clippy::too_many_arguments)]
     fn moment(
         &mut self,
@@ -1005,9 +1062,9 @@ impl Effects {
         row: Row,
         ctx: Ctx,
         owner: Option<u32>,
-    ) {
+    ) -> bool {
         let Some(look) = self.book.find(of, beat, maker) else {
-            return;
+            return false;
         };
         let list = match beat.subject() {
             Subject::Body | Subject::Bolt => 0,
@@ -1026,6 +1083,70 @@ impl Effects {
             owner: owner.filter(|_| self.book.posed(look)),
             points: None,
         });
+        true
+    }
+
+    /// A lasting beat of a body, this frame: its layers that stand on the body are drawn
+    /// now, those on its pose once the frame has posed it (`posed`).
+    #[allow(clippy::too_many_arguments)]
+    fn lasting(
+        &mut self,
+        look: u16,
+        key: u32,
+        place: Place,
+        row: Row,
+        (t, own): (f32, f32),
+        ctx: Ctx,
+        mesh: &mut FxMesh,
+    ) {
+        let eye = self.eye.get();
+        self.book
+            .draw(look, &place, &row, t, own, &ctx, eye, Pass::Unposed, mesh);
+        if self.book.posed(look) {
+            self.pending.push(Pending {
+                key,
+                look,
+                place,
+                row,
+                t,
+                own,
+                ctx,
+            });
+        }
+    }
+
+    /// The zone's word that the own parry turned the blow of the body `by` (FEEL.md 2):
+    /// the guard's `parried`, on the own body, turned to the attacker where the frames
+    /// have it.
+    pub fn parried(&mut self, by: u32) {
+        let Some(own) = self.seen.get(&crate::avatars::OWN).map(|s| s.place) else {
+            return;
+        };
+        let toward = self
+            .seen
+            .get(&by)
+            .map(|s| (s.place.feet - own.feet).truncate())
+            .filter(|d| d.length_squared() > 1.0);
+        let place = Place {
+            yaw: toward.map_or(own.yaw, |d| d.y.atan2(d.x).to_degrees()),
+            ..own
+        };
+        let ctx = Ctx {
+            side: Side::Own,
+            harmful: true,
+            damage: None,
+        };
+        let (of, row) = (self.book.parry(), Row::default());
+        let owner = Some(crate::avatars::OWN);
+        self.moment(
+            Beat::Parried,
+            of,
+            Maker::Verb(GUARD),
+            place,
+            row,
+            ctx,
+            owner,
+        );
     }
 
     /// The bodies whose beats have layers standing on their pose this frame (LOOK.md
@@ -1079,10 +1200,19 @@ impl Effects {
             harmful: true,
             damage: self.book.bolt(of).0,
         };
+        // A blow of an ability that catches bodies in an area, told while an area of it
+        // has just appeared, is of a body that area caught (FEEL.md 9).
+        // (Of a row that names a recipe with that beat: a verb's recipe keeps its spark.)
+        let appeared = |(by, age): &(Of, f32)| *by == of && *age <= CAUGHT_SECS;
+        let maker = Maker::First(MELEE);
+        let catches = self.book.named(of) && self.book.catches(of);
+        let caught = catches
+            && self.caught.iter().any(appeared)
+            && self.book.find(of, Beat::Caught, maker).is_some();
         self.moment(
-            Beat::Hit,
+            if caught { Beat::Caught } else { Beat::Hit },
             of,
-            Maker::First(MELEE),
+            maker,
             place,
             Row::default(),
             ctx,
@@ -1222,6 +1352,10 @@ impl Effects {
             health: f.health,
             frame,
             acted: Of::Unknown,
+            cast: 0.0,
+            lands: Lands::Untold,
+            place: Place::default(),
+            whiffed: false,
         });
         if of != Of::Unknown {
             seen.acted = of;
@@ -1233,9 +1367,18 @@ impl Effects {
         // slash is made on the frame its clip passes the strike (FEEL.md 3.2).
         let unseen_swing =
             seen.frame + 1 == frame && seen.anim == anim::WINDUP && f.anim == anim::RECOVER;
+        // The stance it was drawn in the frame before and has left, for how long it was in
+        // it by now, and whether its guard had whiffed: what a cast or a guard that ends
+        // is judged by.
+        let left = (seen.frame + 1 == frame && seen.anim != f.anim).then_some((
+            seen.anim,
+            seen.since + dt,
+            seen.whiffed,
+        ));
         if entered {
             seen.anim = f.anim;
             seen.since = 0.0;
+            seen.whiffed = false;
         } else {
             seen.since += dt;
         }
@@ -1267,11 +1410,88 @@ impl Effects {
             lands,
             ..Place::default()
         };
+        if f.anim == anim::CAST && cast > 0.0 {
+            (seen.cast, seen.lands) = (cast, lands);
+        }
+        let (acted, was_cast, was_lands) = (seen.acted, seen.cast, seen.lands);
+        let whiff = f.anim == anim::PARRY && since >= WHIFF_SECS && !seen.whiffed;
+        seen.whiffed |= whiff;
+        seen.place = place;
         let ctx = Ctx {
             side: f.side,
             harmful: true,
             damage: self.book.bolt(of).0,
         };
+        // A cast that ended (FEEL.md 2): let go when it ran its time, cut when it ended
+        // sooner. Its release is the body's part of the beat (a flash where the bolt
+        // leaves, a blast from its feet); an area that lands makes its own part.
+        if let Some((anim::CAST, ran, _)) = left
+            && was_cast > 0.0
+        {
+            let slack = match f.key == crate::avatars::OWN {
+                true => OWN_SLACK,
+                false => BAND_SLACK,
+            };
+            let beat = match ran >= was_cast - slack {
+                true => Beat::Release,
+                false => Beat::Cut,
+            };
+            let (reach, arc_deg, radius) = self.book.area(acted).unwrap_or_default();
+            let row = Row {
+                cast: was_cast,
+                reach,
+                arc_deg,
+                radius,
+                ..Row::default()
+            };
+            let ctx = Ctx {
+                damage: self.book.bolt(acted).0,
+                ..ctx
+            };
+            let place = Place {
+                lands: was_lands,
+                ..place
+            };
+            let maker = Maker::First(PROJECTILE);
+            self.moment(beat, acted, maker, place, row, ctx, Some(f.key));
+        }
+        // A guard (FEEL.md 2): the stance names no ability, so it is the pack's parry's.
+        // Its `open` while it is up; its `whiff` once, when it is still up after a whiff's
+        // time; another body's that came down sooner met a blow (the own body's is told
+        // by the zone: `parried`).
+        if f.anim == anim::PARRY {
+            let of = self.book.parry();
+            if let Some(look) = self.book.find(of, Beat::Open, Maker::Verb(GUARD)) {
+                self.lasting(look, f.key, place, Row::default(), (since, 0.0), ctx, mesh);
+            }
+            if whiff {
+                let row = Row::default();
+                self.moment(
+                    Beat::Whiff,
+                    of,
+                    Maker::Verb(GUARD),
+                    place,
+                    row,
+                    ctx,
+                    Some(f.key),
+                );
+            }
+        }
+        if let Some((anim::PARRY, _, false)) = left
+            && f.key != crate::avatars::OWN
+            && !matches!(f.anim, anim::DEAD | anim::STAGGER | anim::DOWN)
+        {
+            let (of, row) = (self.book.parry(), Row::default());
+            self.moment(
+                Beat::Parried,
+                of,
+                Maker::Verb(GUARD),
+                place,
+                row,
+                ctx,
+                Some(f.key),
+            );
+        }
         // A cast shows from its first tick, while it lasts (FEEL.md 1.1): the glow on the
         // body, and on the floor the area it will make, where it will land (its telegraph).
         if f.anim == anim::CAST && cast > 0.0 {
@@ -1284,29 +1504,7 @@ impl Effects {
                 ..Row::default()
             };
             if let Some(look) = self.book.find(of, Beat::Cast, Maker::First(PROJECTILE)) {
-                self.book.draw(
-                    look,
-                    &place,
-                    &row,
-                    since,
-                    cast,
-                    &ctx,
-                    self.eye.get(),
-                    Pass::Unposed,
-                    mesh,
-                );
-                if self.book.posed(look) {
-                    let (key, t, own) = (f.key, since, cast);
-                    self.pending.push(Pending {
-                        key,
-                        look,
-                        place,
-                        row,
-                        t,
-                        own,
-                        ctx,
-                    });
-                }
+                self.lasting(look, f.key, place, row, (since, cast), ctx, mesh);
             }
         }
         let Some(swing) = f.swing else { return };
@@ -1320,29 +1518,7 @@ impl Effects {
         match f.anim {
             anim::WINDUP => {
                 if let Some(look) = self.book.find(of, Beat::Windup, Maker::Verb(MELEE)) {
-                    self.book.draw(
-                        look,
-                        &place,
-                        &row,
-                        since,
-                        swing.windup,
-                        &ctx,
-                        self.eye.get(),
-                        Pass::Unposed,
-                        mesh,
-                    );
-                    if self.book.posed(look) {
-                        let (key, t, own) = (f.key, since, swing.windup);
-                        self.pending.push(Pending {
-                            key,
-                            look,
-                            place,
-                            row,
-                            t,
-                            own,
-                            ctx,
-                        });
-                    }
+                    self.lasting(look, f.key, place, row, (since, swing.windup), ctx, mesh);
                 }
             }
             _ if (f.anim == anim::SWING && entered) || unseen_swing => {
@@ -1380,12 +1556,21 @@ impl Effects {
         mesh: &mut FxMesh,
     ) {
         let (frame, dt) = (self.frame, self.dt);
-        let seen = self.bolts.entry(id).or_insert((pos, frame, 0.0));
-        if seen.1 != frame {
-            seen.2 += dt;
+        let seen = self.bolts.entry(id).or_insert(Flight {
+            first: pos,
+            frame,
+            age: 0.0,
+            pos,
+            vel,
+            radius,
+            by: ink,
+        });
+        if seen.frame != frame {
+            seen.age += dt;
         }
-        seen.1 = frame;
-        let (flown, age) = ((pos - seen.0).length(), seen.2);
+        (seen.frame, seen.pos, seen.vel) = (frame, pos, vel);
+        (seen.radius, seen.by) = (radius, ink);
+        let (flown, age) = ((pos - seen.first).length(), seen.age);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -1436,21 +1621,115 @@ impl Effects {
     /// Returns where the drawn flights that ended on the world or on a body this frame
     /// ended, each with the client tick that let its bolt go (`Shot::tick`): the own bolts'
     /// impacts, heard there and then by the ability of that shot (FEEL.md 3.4).
+    ///
+    /// A bolt that ended on something has its ability's `impact_body` or `impact` there
+    /// (FEEL.md 2): an own bolt where its drawn flight ended, and one of the zone's that
+    /// the last frame no longer had where it met a body or the world on its way within a
+    /// moment more (one whose time was up, or that left this client's sight, met nothing).
     pub fn fly(
         &mut self,
         world: &dyn CollisionWorld,
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        self.tracers
-            .iter_mut()
-            .filter_map(|t| t.fly(dt, world, bodies).map(|at| (at, t.shot.tick)))
-            .collect()
+        let mut landed = Vec::new();
+        let mut ends = Vec::new();
+        for t in &mut self.tracers {
+            if let Some(at) = t.fly(dt, world, bodies) {
+                landed.push((at, t.shot.tick));
+                ends.push((at, t.shot.ink, t.shot.radius, t.on_body, t.normal));
+            }
+        }
+        // (The own body stands where the frames have it: another's bolt may have met it.)
+        let own = self.seen.get(&crate::avatars::OWN);
+        let own = own.map(|s| Capsule::upright(s.place.feet, 14.0, 56.0));
+        for b in std::mem::take(&mut self.gone) {
+            let on = b.pos + b.vel * GONE_SECS;
+            let trace = world.trace(Hull::Point, b.pos, on);
+            let others = bodies.iter().map(|(_, cap)| cap);
+            let body = others
+                .chain(own.iter().filter(|_| b.by.side != Side::Own))
+                .filter_map(|cap| sweep_sphere_capsule(b.pos, on, b.radius, cap))
+                .fold(f32::INFINITY, f32::min);
+            let stop = trace.fraction.min(body);
+            if stop < 1.0 {
+                let on_body = body < trace.fraction;
+                ends.push((
+                    b.pos.lerp(on, stop),
+                    b.by,
+                    b.radius,
+                    on_body,
+                    trace.plane_normal,
+                ));
+            }
+        }
+        for (at, by, radius, on_body, normal) in ends {
+            self.landed(at, by, radius, on_body, normal, world);
+        }
+        landed
     }
 
-    /// Whether an own bolt is in the air, or was a moment ago.
+    /// A bolt ended on something at `at`: its `impact_body` on a body, its `impact` on the
+    /// world (a mark may lie on the surface, which faces `normal`), by its ability's
+    /// recipe. A bolt that bursts in an area bursts there, on the ground under it, at the
+    /// area's size, once: the zone's area of it makes no second burst, and an area of it
+    /// that already appeared has made it.
+    fn landed(
+        &mut self,
+        at: Vec3,
+        by: By,
+        radius: f32,
+        on_body: bool,
+        normal: Vec3,
+        world: &dyn CollisionWorld,
+    ) {
+        let ctx = Ctx {
+            side: by.side,
+            harmful: true,
+            damage: by.damage,
+        };
+        let maker = Maker::Verb(PROJECTILE);
+        match self.book.area(by.of).filter(|_| self.book.bursts(by.of)) {
+            Some((_, _, radius)) => {
+                if self.caught.iter().any(|(of, _)| *of == by.of) {
+                    return;
+                }
+                let down = world.trace(Hull::Point, at, at - Vec3::Z * 1024.0);
+                let place = Place {
+                    at: if down.start_solid { at } else { down.end },
+                    ..Place::default()
+                };
+                let row = Row {
+                    radius,
+                    ..Row::default()
+                };
+                if self.moment(Beat::Impact, by.of, maker, place, row, ctx, None) {
+                    self.burst.push((by.of, 0.0));
+                }
+            }
+            None => {
+                let beat = match on_body {
+                    true => Beat::ImpactBody,
+                    false => Beat::Impact,
+                };
+                let place = Place {
+                    at,
+                    normal: if on_body { Vec3::ZERO } else { normal },
+                    ..Place::default()
+                };
+                let row = Row {
+                    radius,
+                    ..Row::default()
+                };
+                self.moment(beat, by.of, maker, place, row, ctx, None);
+            }
+        }
+    }
+
+    /// Whether an own bolt is in the air, or was a moment ago, or a bolt of the zone's is
+    /// gone whose end is still to be asked of the world (`fly`).
     pub fn flying(&self) -> bool {
-        !self.tracers.is_empty()
+        !self.tracers.is_empty() || !self.gone.is_empty()
     }
 
     /// The own bolts this frame draws: what the strike test and a script's `wait bolt` ask
@@ -1505,7 +1784,10 @@ impl Effects {
             let stopped = t.time_to(last) + more;
             if stopped < t.end {
                 t.end = stopped;
-                t.met |= stopped < t.shot.life - more * 0.5;
+                let met = stopped < t.shot.life - more * 0.5;
+                // (What this picture's world did not stop was stopped by a body.)
+                t.on_body |= met && !t.met;
+                t.met |= met;
             }
         }
     }
@@ -1545,7 +1827,12 @@ impl Effects {
             } else {
                 Beat::Release
             };
-            self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
+            // (A bolt that burst where its drawn flight ended has made this burst.)
+            match self.burst.iter().position(|(by, _)| *by == of) {
+                Some(i) => drop(self.burst.remove(i)),
+                None => drop(self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None)),
+            }
+            self.caught.push((of, 0.0));
             0.0
         } else {
             self.areas[&id].0 + self.dt
@@ -1607,7 +1894,10 @@ impl Effects {
         self.acts.clear();
         self.aims.clear();
         self.areas.retain(|_, (_, last)| *last == frame);
-        self.bolts.retain(|_, (_, last, _)| *last == frame);
+        // (A bolt of the zone's that this frame did not have is gone: `fly` asks what it met.)
+        let gone = self.bolts.values().filter(|b| b.frame != frame);
+        self.gone.extend(gone.copied());
+        self.bolts.retain(|_, b| b.frame == frame);
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
