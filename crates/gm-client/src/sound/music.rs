@@ -609,8 +609,11 @@ impl Conductor {
         let fresh = || Reader::new(piece, self.rate, at as f64);
         let round = round.or_else(|| set.round_for(stream));
         let mut reader = match round.and_then(|r| set.streams.get(usize::from(r))) {
+            // (Over a piece only: a round alone is the place's own stream, and laid over itself
+            // every note would start twice. Review RA4's S1.)
             Some(r)
-                if piece.danger.is_some()
+                if piece.kind == StreamKind::Piece
+                    && piece.danger.is_some()
                     && r.danger.is_some()
                     && r.units_per_bar == piece.units_per_bar
                     && r.ticks_per_unit == piece.ticks_per_unit

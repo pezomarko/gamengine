@@ -506,3 +506,54 @@ fn ra4_g_a_loop_of_no_ticks_is_refused() {
     }
     assert!(read.is_err(), "a loop of no ticks is read as a piece");
 }
+
+// ---------------------------------------------------------------------------------------
+// RA4 (review, 2026-12-25): tests that show faults. Each failed on 5c19d987 and passes with its cure.
+// ---------------------------------------------------------------------------------------
+
+/// RA4-A. MUSIC.md 8.2, 13.3: a round alone is "its own level" (the reference render of
+/// `danger-8` alone). The player lays the round over itself (`Conductor::reader` asks
+/// `Set::round_for` for the round of a stream that is itself the round), so every note is
+/// started twice on the same sample.
+#[test]
+fn ra4_a_round_alone_starts_every_note_once() {
+    let mut p = player(22_050);
+    p.apply(Order::Place {
+        piece: None,
+        round: Some(n("danger-8")),
+    });
+    p.apply(Order::Danger(true));
+    let got = run(&mut p, 20.0, 512);
+    let voices: Vec<(i64, u8, u32)> = said(&mut p)
+        .iter()
+        .filter_map(|(at, s)| match s {
+            Said::Voice { note, ratio, .. } => Some((*at, *note, ratio.to_bits())),
+            _ => None,
+        })
+        .collect();
+    let mut twice = 0;
+    for (i, v) in voices.iter().enumerate() {
+        if voices[..i].contains(v) {
+            twice += 1;
+        }
+    }
+    // The reference: the round alone on its own clock, as `gm-tools music render danger-8`.
+    let set = set();
+    let round = &set.streams[usize::from(n("danger-8"))];
+    let o = gm_model::music::render::Options {
+        rate: 22_050,
+        pre_secs: 3_308.0 / 22_050.0,
+        passes: Some(8),
+        ..Default::default()
+    };
+    let want = gm_model::music::render::render(round, None, &set.bank, &o).unwrap();
+    let peak = |x: &[f32]| x.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    let k = (15.0 * 22_050.0) as usize * 2;
+    println!(
+        "RA4-A: {} voices in 20 s, {twice} of them a second voice of the same note on the same sample; peak {:.4} against the reference render's {:.4}",
+        voices.len(),
+        peak(&got[..k]),
+        peak(&want.samples[..k])
+    );
+    assert_eq!(twice, 0, "every note of the round alone is started twice");
+}
