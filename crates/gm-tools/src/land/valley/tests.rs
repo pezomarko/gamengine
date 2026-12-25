@@ -372,3 +372,272 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
         );
     }
 }
+
+#[test]
+fn every_place_of_the_valley_is_named_in_the_words_table() {
+    // docs/WORDS.md: a place is named by its key: every area's key and every sign's text
+    // (`place.<key>.name`) of the first build is a row of assets/words/en.toml.
+    let b = first();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/words/en.toml");
+    let words: toml::Table = std::fs::read_to_string(path).unwrap().parse().unwrap();
+    let place = |k: &str| words["place"].get(k).and_then(|r| r.get("name")).is_some();
+    let mut missing = Vec::new();
+    let (mut areas, mut signs) = (0, 0);
+    for e in &b.places {
+        match e.classname() {
+            "gm_area" => {
+                areas += 1;
+                let k = e.get("key").unwrap();
+                if !place(k) {
+                    missing.push(format!("area {k}"));
+                }
+            }
+            "gm_sign" => {
+                signs += 1;
+                let t = e.get("text").unwrap();
+                let k = t
+                    .strip_prefix("place.")
+                    .and_then(|r| r.strip_suffix(".name"))
+                    .unwrap_or(t);
+                if !place(k) {
+                    missing.push(format!("sign {t}"));
+                }
+            }
+            _ => {}
+        }
+    }
+    println!("{areas} areas and {signs} signs named");
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[test]
+fn the_valley_s_trees_are_the_reference_s_by_rule() {
+    // W13 4.1 (trees13.mjs, `trees.csv`): every rule's count by model at the table's
+    // understorey (a 25 m grid, half the clumps: 40 a hectare); then the decided 150 a
+    // hectare (a 17.7 m grid, every clump: the architect's of 2026-12-25), the count against
+    // the cap of 65,536 a zone.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, fp)| fp)
+        .collect();
+    let pieces = super::piece_places(v).unwrap();
+    let at = |cell: f64, chance: f64| {
+        super::trees::trees(
+            &b.inputs,
+            v,
+            &b.ground,
+            &b.heights,
+            vg,
+            &water,
+            &fps,
+            &pieces,
+            (cell, chance),
+        )
+        .unwrap()
+    };
+    let table = at(25.0, 0.5);
+    if let Ok(out) = std::env::var("GM_VALLEY_TREES") {
+        let rows: Vec<String> = table
+            .trees
+            .iter()
+            .map(|t| {
+                format!(
+                    "{},{:.2},{:.2},{}",
+                    t.rule, t.at[0], t.at[1], table.models[t.model].key
+                )
+            })
+            .collect();
+        std::fs::write(out, rows.join("\n")).unwrap();
+    }
+    let got = super::trees::counts(&table);
+    let text = std::fs::read_to_string(v.dir.join("trees.csv")).unwrap();
+    let mut off = Vec::new();
+    let mut want_all = 0;
+    for row in text.lines().skip(1) {
+        let c = quoted(row);
+        let want: usize = c[2].parse().unwrap();
+        want_all += want;
+        let have = got.get(&(c[0].clone(), c[1].clone())).copied().unwrap_or(0);
+        if have != want {
+            off.push(format!("{} {}: {have} against {want}", c[0], c[1]));
+        }
+    }
+    println!(
+        "at 40 a hectare: {} trees against the table's {want_all}; off: {off:?}",
+        table.trees.len()
+    );
+    // Two trees stand in the first build that the table refuses: an oak at (2,656.6, 4,094.3
+    // m) under the northern mountains, whose cell's north-east node lies on the south edge of
+    // a tile of half units (column 10, row 16) and is rounded to them: the reference's cell
+    // (quarter units everywhere) is 35.04 degrees steep, the land's as built 34.97, either
+    // side of the rule's 35; and a bush of the understorey at (2,264.0, 4,043.0 m), 1.2 m off a
+    // trunk by the trees' true places, which the reference measures from its trees' places
+    // rounded to the centimetre and their yaws to a tenth of a degree.
+    let by_half_units = [
+        "woods wood.06 oak_b: 461 against 460",
+        "understorey bush: 1334 against 1333",
+    ];
+    off.retain(|o| !by_half_units.contains(&o.as_str()));
+    assert!(
+        b.heights.half.contains(&[10, 16]),
+        "tile 10, 16 is of half units"
+    );
+    let decided = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
+    let under = decided
+        .trees
+        .iter()
+        .filter(|t| t.rule == "understorey")
+        .count();
+    let ha: f64 = ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
+        .iter()
+        .map(|w| super::super::contour::area(&b.inputs.pts(w).unwrap()).abs() / 10_000.0)
+        .sum();
+    let tall = decided
+        .trees
+        .iter()
+        .map(|t| decided.models[t.model].height_m * t.scale)
+        .fold(0.0f64, f64::max);
+    let wide = decided
+        .trees
+        .iter()
+        .map(|t| decided.models[t.model].crown_m * t.scale)
+        .fold(0.0f64, f64::max);
+    println!(
+        "at 150 a hectare: {} trees, {under} of the understorey ({:.0} a hectare of the woods' \
+         {ha:.1} ha), the tallest {tall:.1} m, the widest crown {wide:.1} m",
+        decided.trees.len(),
+        under as f64 / ha
+    );
+    assert!(off.is_empty(), "{off:?}");
+    assert!(decided.trees.len() < 65_536);
+}
+
+#[test]
+fn a_wood_closes_at_eye_height() {
+    // The designer's test (W13 4.3, canopy13.mjs): 300 level lines of sight a wood at 1.44 m
+    // from points inside it, stopped by the trunks (taller than the eye) and the bushes (a
+    // disc of 0.8 of their crown), or by the ground; at the decided 150 a hectare about a
+    // tenth stays clear at 60 m (W13: 6 to 11 %), where 40 a hectare left 16 to 19 %.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, fp)| fp)
+        .collect();
+    let pieces = super::piece_places(v).unwrap();
+    let t = super::trees::trees(
+        &b.inputs,
+        v,
+        &b.ground,
+        &b.heights,
+        vg,
+        &water,
+        &fps,
+        &pieces,
+        (super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE),
+    )
+    .unwrap();
+    let s = &b.ground.sheet;
+    let gz = |x: f64, y: f64| {
+        let i = ((x - s.x0) / s.step).round() as usize;
+        let j = ((y - s.y0) / s.step).round() as usize;
+        f64::from(b.heights.q[s.idx(i, j)]) / 128.0
+    };
+    let mut blockers: std::collections::HashMap<(i64, i64), Vec<super::things::Footprint>> =
+        Default::default();
+    for tr in &t.trees {
+        let m = &t.models[tr.model];
+        let fp = match m.key.as_str() {
+            "fern" => continue,
+            "bush" | "bush_flowers" => {
+                let r = m.crown_m / 2.0 * tr.scale * 0.8;
+                super::things::Footprint {
+                    c: tr.at,
+                    hl: r,
+                    hw: r,
+                    cos: 1.0,
+                    sin: 0.0,
+                }
+            }
+            _ => match super::trees::trunk_box(m, tr) {
+                Some((fp, top)) if top / 32.0 >= 1.44 => fp,
+                _ => continue,
+            },
+        };
+        blockers
+            .entry((
+                (fp.c[0] / 8.0).floor() as i64,
+                (fp.c[1] / 8.0).floor() as i64,
+            ))
+            .or_default()
+            .push(fp);
+    }
+    let mut worst: f64 = 0.0;
+    for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
+        let pts = b.inputs.pts(w).unwrap();
+        let bb = super::lines::bbox(&pts);
+        let mut d = Vec::new();
+        let mut k = 0;
+        while d.len() < 300 && k < 20_000 {
+            let [a, bv, c, _] = super::super::surface::draw(0x5743, k, 7);
+            k += 1;
+            let (x, y) = (bb[0] + a * (bb[1] - bb[0]), bb[2] + bv * (bb[3] - bb[2]));
+            if !super::super::geom::in_poly(&pts, x, y) {
+                continue;
+            }
+            let ang = std::f64::consts::TAU * c;
+            let (dx, dy) = (ang.cos(), ang.sin());
+            let eye = gz(x, y) + 1.44;
+            let mut free = 150.0;
+            let mut r = 1.0;
+            while r <= 150.0 {
+                let (px, py) = (x + dx * r, y + dy * r);
+                if gz(px, py) > eye + 0.3 {
+                    free = r;
+                    break;
+                }
+                let (bx, by) = ((px / 8.0).floor() as i64, (py / 8.0).floor() as i64);
+                let hit = (-1..=1).any(|a2| {
+                    (-1..=1).any(|b2| {
+                        blockers.get(&(bx + a2, by + b2)).is_some_and(|l| {
+                            l.iter().any(|o| {
+                                let u = (px - o.c[0]) * o.cos + (py - o.c[1]) * o.sin;
+                                let v = -(px - o.c[0]) * o.sin + (py - o.c[1]) * o.cos;
+                                u.abs() <= o.hl && v.abs() <= o.hw
+                            })
+                        })
+                    })
+                });
+                if hit {
+                    free = r;
+                    break;
+                }
+                r += 0.5;
+            }
+            d.push(free);
+        }
+        d.sort_by(f64::total_cmp);
+        let clear = |m: f64| d.iter().filter(|v| **v >= m).count() as f64 / d.len() as f64;
+        println!(
+            "{w}: {} lines, median {} m, clear at 40, 60, 100 m: {:.2}, {:.2}, {:.2}",
+            d.len(),
+            d[d.len() / 2],
+            clear(40.0),
+            clear(60.0),
+            clear(100.0)
+        );
+        worst = worst.max(clear(60.0));
+    }
+    assert!(
+        worst <= 0.12,
+        "a wood is seen through at 60 m: {worst:.2} of its lines clear"
+    );
+}

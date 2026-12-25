@@ -334,15 +334,13 @@ fn assemble(
     };
     let heights = heights::round(&ground)?;
     let kinds = Kinds::new(&inputs, &ground)?;
-    let vkinds = match (&valley, &vground) {
-        (Some(v), Some(vg)) => {
-            let water = valley::water::levels(&ground, v, vg)?;
-            Some(valley::kinds::ValleyKinds::new(
-                &inputs,
-                v,
-                vg,
-                water.level,
-            )?)
+    let vwater = match (&valley, &vground) {
+        (Some(v), Some(vg)) => Some(valley::water::levels(&ground, v, vg)?.level),
+        _ => None,
+    };
+    let vkinds = match (&valley, &vground, &vwater) {
+        (Some(v), Some(vg), Some(w)) => {
+            Some(valley::kinds::ValleyKinds::new(&inputs, v, vg, w.clone())?)
         }
         _ => None,
     };
@@ -387,7 +385,17 @@ fn assemble(
             },
         ));
     }
-    let places = read_places(&inputs)?;
+    let mut places = read_places(&inputs)?;
+    let mut left = Vec::new();
+    if let Some(v) = &valley {
+        let zones: Vec<Vec<P>> = ["qh", "city", v.str(&["frame", "zone"])?]
+            .iter()
+            .map(|z| inputs.zone(z).map(<[P]>::to_vec))
+            .collect::<Result<_>>()?;
+        let (theirs, out) = valley::places(v, &zones)?;
+        places.extend(theirs);
+        left = out;
+    }
     let paints = Paints::new(&inputs);
     let mut b = Builder {
         inp: &inputs,
@@ -408,9 +416,41 @@ fn assemble(
         for s in valley::water::sills(v, vg, &b.surf)? {
             b.put("weir", s, "bo_stone", "bo_stone")?;
         }
-        valley_things(&mut b, v, &heights).context("what stands on the valley")?;
+        let footprints = valley_things(&mut b, v, &heights).context("what stands on the valley")?;
+        let trees = valley::trees::trees(
+            &inputs,
+            v,
+            &ground,
+            &heights,
+            vg,
+            vwater.as_deref().unwrap_or_default(),
+            &footprints,
+            &valley::piece_places(v)?,
+            (valley::trees::UNDER_CELL_M, valley::trees::UNDER_CHANCE),
+        )
+        .context("the valley's trees")?;
+        let base = b.out.models.len() as u8;
+        b.out
+            .models
+            .extend(trees.models.iter().map(|m| m.key.clone()));
+        let (inst, trunks) = valley::trees::place(&trees, &b.surf, base)?;
+        let n = (inst.len(), trunks.len());
+        b.out.instances.extend(inst);
+        for s in trunks {
+            b.put("trunk", s, UNSEEN, UNSEEN)?;
+        }
+        b.out.notes.push(format!(
+            "the valley's growth: {} instances, {} trunks and bushes' boxes",
+            n.0, n.1
+        ));
     }
-    let things = b.out;
+    let mut things = b.out;
+    if !left.is_empty() {
+        things.notes.push(format!(
+            "the valley's places in no zone of the land, left out: {}",
+            left.join(", ")
+        ));
+    }
     let mut palette: Vec<Paint> = inputs
         .palette
         .iter()
@@ -460,7 +500,11 @@ fn assemble(
 /// What stands on the valley (W10 4, 5): `boxes.csv`'s rows, the closing barriers by the
 /// barrier's rule over the ground as built and the tops of the solids near them that a body
 /// gets onto (the pair's and the valley's), as the generator's floor (docs/WORLD.md 16).
-fn valley_things(b: &mut Builder, v: &valley::Valley, heights: &Heights) -> Result<()> {
+fn valley_things(
+    b: &mut Builder,
+    v: &valley::Valley,
+    heights: &Heights,
+) -> Result<Vec<valley::things::Footprint>> {
     use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
     let rule = Rule::of(v)?;
     let sheet = b.g.sheet;
@@ -527,8 +571,10 @@ fn valley_things(b: &mut Builder, v: &valley::Valley, heights: &Heights) -> Resu
         }
     }
     let n_tops = tops.len();
-    for (m, _) in ruled {
+    let mut footprints = Vec::with_capacity(ruled.len());
+    for (m, fp) in ruled {
         b.put(m.kind, m.solid, &m.walls, &m.roof)?;
+        footprints.push(fp);
     }
     b.out.notes.push(format!(
         "the valley's closing barriers: {} solids, {} raised over the table by the rule \
@@ -537,7 +583,7 @@ fn valley_things(b: &mut Builder, v: &valley::Valley, heights: &Heights) -> Resu
         raised.len(),
         raised.join(", ")
     ));
-    Ok(())
+    Ok(footprints)
 }
 
 /// The tiles of the pair (W5 1.2): those that touch Quarry Hills or the City, as the

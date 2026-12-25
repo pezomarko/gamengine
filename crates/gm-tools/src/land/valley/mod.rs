@@ -13,6 +13,7 @@ pub mod ground;
 pub mod kinds;
 pub mod lines;
 pub mod things;
+pub mod trees;
 pub mod water;
 
 #[cfg(test)]
@@ -247,4 +248,33 @@ pub fn pieces(v: &Valley, maps: &Path) -> Result<Vec<gm_land::land::PieceSource>
         });
     }
     Ok(out)
+}
+
+/// The valley's places (W10 6, `entities.map.txt`), in the land manifest's form: every one
+/// that lies in a zone of the land; one beyond a zone the land does not have yet (the goal
+/// `to:lake_country`, 8 m past the shut Narrows in Lake Country, bare land in the first
+/// build) is left for the package that builds that zone.
+pub fn places(v: &Valley, zones: &[Vec<P>]) -> Result<(Vec<gm_bsp::Entity>, Vec<String>)> {
+    let path = v.dir.join("entities.map.txt");
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let all =
+        gm_bsp::entity::parse_entities(&text).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+    let (mut kept, mut left) = (Vec::new(), Vec::new());
+    for e in all {
+        let inside = e.origin().is_none_or(|o| {
+            let (x, y) = (f64::from(o.x) / 32.0, f64::from(o.y) / 32.0);
+            zones.iter().any(|z| super::geom::in_poly(z, x, y))
+        });
+        if inside {
+            kept.push(e);
+        } else {
+            left.push(format!(
+                "{} {}",
+                e.classname(),
+                e.get("key").or_else(|| e.get("model")).unwrap_or("")
+            ));
+        }
+    }
+    Ok((kept, left))
 }
