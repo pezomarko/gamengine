@@ -1,0 +1,129 @@
+# Bows, crossbows, muskets, pistols, quivers and ammunition.
+[family]
+title = "Bows, crossbows and guns"
+kind = "prop"
+beside = "bow"
+grip = 0.5
+
+[[piece]]
+key = "bow_ash"
+height = 1.3
+pose = "standing upright, seen flat from the side"
+motif = "an archer's bow curved like a crescent moon: one strongly bent very thick limb of pale ash wood, thickest at the brown leather grip in its middle and tapering to dark horn tips, a straight white string between the two tips."
+grade = "holds"
+note = "pictured without its string: the game would draw one"
+
+[[piece]]
+key = "bow_yew"
+of = "bow_ash"
+change = "of deep red-brown yew wood with green leather at the grip and golden tips"
+grade = "holds"
+
+[[piece]]
+key = "bow_whalebone"
+height = 1.3
+pose = "standing upright, seen flat from the side"
+motif = "an archer's bow curved like a crescent moon: one strongly bent very thick limb of ivory-white whalebone bound with blue cord, a dark leather grip in its middle, tips that curl outwards, without any string."
+grade = "holds"
+
+[[piece]]
+key = "bow_elven"
+height = 1.4
+pose = "standing upright, seen flat from the side"
+motif = "an elven archer's bow curved like a crescent moon: one strongly bent very thick limb of silver-green wood carved with golden leaves, a white leather grip with a green gem in its middle, tips like curled leaves, without any string."
+grade = "holds"
+
+[[piece]]
+key = "bow_dragon"
+height = 1.4
+pose = "standing upright, seen flat from the side"
+motif = "an archer's bow curved like a crescent moon, standing upright: one gently bent very thick limb of black dragon horn turning red at both tips, a golden grip shaped like a dragon's head in its middle, without any string."
+grade = "holds"
+
+[[piece]]
+key = "crossbow_oak"
+height = 0.75
+grip = 0.3
+pose = "standing upright on the end of its stock, the bow at the top, seen from the front and a little from the left"
+seed = 2
+motif = "a chunky toy-like crossbow: a very thick heavy brown oak stock, across its front end a dark steel bow whose two arms are as thick as the stock, no string."
+grade = "failed"
+note = "three pictures: the shape model does not know the thing"
+
+[[piece]]
+key = "crossbow_steel"
+of = "crossbow_oak"
+change = "a master's: the stock of black wood inlaid with silver, the bow of bright polished steel, fittings of brass"
+grade = "failed"
+note = "its base is no crossbow"
+
+[[piece]]
+key = "musket_flint"
+height = 1.45
+grip = 0.3
+pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
+motif = "a flintlock musket: a thick reddish-brown wooden stock with a broad butt, a stout dark steel barrel, brass bands and a big brass flintlock hammer."
+grade = "holds"
+
+[[piece]]
+key = "blunderbuss"
+height = 0.95
+grip = 0.35
+pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
+motif = "a blunderbuss: one straight line from bottom to top, a chunky dark wooden stock with a broad butt below, above it in the same line a thick straight brass barrel whose muzzle at the very top flares out like a trumpet, a big steel flintlock hammer at its side."
+grade = "holds"
+
+[[piece]]
+key = "pistol_flint"
+height = 0.42
+grip = 0.25
+pose = "standing upright, its muzzle at the top, seen flat from the side"
+motif = "a flintlock pistol: a thick short steel barrel, a chunky curved reddish-brown wooden grip with a round brass cap, a big brass flintlock hammer and trigger guard."
+grade = "holds"
+
+[[piece]]
+key = "pistol_gold"
+of = "pistol_flint"
+change = "a captain's: the barrel and lock of gold with engraved lines, the grip of white bone"
+grade = "holds"
+
+[[piece]]
+key = "quiver"
+height = 0.62
+kind = "scenery"
+beside = "crate"
+motif = "a leather quiver standing upright, full of thick arrows with big red and white feather ends: brown stitched leather with a brass rim and a broad strap."
+grade = "holds"
+
+[[piece]]
+key = "arrow_bundle"
+height = 0.70
+kind = "scenery"
+beside = "crate"
+motif = "a thick bundle of twelve arrows tied together with rope at the middle, standing on their steel points, big white feather ends at the top."
+grade = "holds"
+
+[[piece]]
+key = "bolt_box"
+height = 0.22
+kind = "scenery"
+beside = "crate"
+motif = "a small open wooden box full of short thick crossbow bolts with grey steel points lying side by side."
+grade = "holds"
+
+[[piece]]
+key = "shot_pouch"
+height = 0.20
+kind = "scenery"
+beside = "crate"
+motif = "an open brown leather pouch lying on its side with round grey lead balls spilling out of it, a brass powder horn beside it."
+grade = "weak"
+note = "the shot and the horn run together"
+
+[[piece]]
+key = "cannon"
+height = 0.95
+kind = "scenery"
+beside = "barrel"
+motif = "a ship's cannon: a fat short black iron barrel with raised rings on a low red wooden carriage with four small thick wheels."
+grade = "holds"

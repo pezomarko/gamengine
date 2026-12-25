@@ -1380,6 +1380,253 @@ the nearest point never does); painting the back by the first thing the viewer s
 the same line (a crate's far wall came out as fish); levelling by the least height (it
 lays an amphora down).
 
+### 7.9 The library of generated pieces: `assets/gen3d/library/` (2026-12-24, GEN-2)
+
+The owner saw what 7.8 made of nine pictures and asked for it in volume: chests, weapons,
+goods, furniture, what a forest town needs. The library is 452 pieces in
+22 families, made unattended on his GTX 1060 in a night and a morning. **Nothing of it is in
+the game**: no content table, no map, no budget names a piece of it. It is a shelf to choose
+from, and the page it is judged on is built by `looks.py page`.
+
+The recipe is not 7.8's any more. Its three weak points were the shapes (lumpy, tipped, a
+guessed back), the paint (blotchy, taken from the shape generator) and the price of a
+picture; each has another answer now, and 7.8 stays as the record of what the Ironclad's
+plates and the two weapons were made with.
+
+#### 7.9.1 The chain, and whose it is
+
+| Step | Made by | Licence, as read on 2026-12-24 |
+|---|---|---|
+| the picture | **FLUX.2 [klein] 4B** (Black Forest Labs, `black-forest-labs/FLUX.2-klein-4B`, in unsloth's 6-bit GGUF) with its text encoder **Qwen3-4B** (Alibaba, `Qwen/Qwen3-4B-GGUF`, 6-bit), run by **stable-diffusion.cpp** (leejet, release `master-1300-43c763e`, the prebuilt Vulkan binary) | the model card: "Open weights available for commercial use under the Apache 2.0 license"; Qwen3-4B: Apache-2.0; the runner: MIT |
+| the shape | **TripoSG** (VAST-AI-Research, commit `a2fce335`, weights `VAST-AI/TripoSG`), with DINOv2-large as its eye | the readme: "TripoSG Code & Model Weights: Released under the MIT License (including the released checkpoints ...)"; DINOv2: Apache-2.0 |
+| the finished piece | `scripts/art/gen3d/pc/model.py`: ours, on numpy, scipy, Pillow, fast_simplification (MIT), xatlas (MIT), trimesh (MIT), Embree (Apache-2.0) | ours |
+
+**Kept out, though they lie in the same repositories**: TripoSG's `flashvdm` decoder (Tencent's
+community licence, which "excludes the European Union, United Kingdom, and South Korea", and
+`diso`, CC BY-NC 4.0) and its demo's background remover (BRIA's RMBG-1.4, non-commercial).
+Neither is installed nor called. FLUX.3 Image Klein, the painter's successor, is under a
+licence with a revenue cap: not used. The pieces are this project's (CC-BY-SA 4.0 with the
+content).
+
+**The painter, against the yardstick.** The same ten pieces were painted by klein and by
+Gemini (`gemini-3.1-flash-image`, 7.8's). Gemini's are more painterly; klein's have cleaner
+outlines, flatter colours and fewer liberties, which is what a shape is made from and what the
+kits look like. klein is used for everything: 26 to 32 s a picture on the 1060 and nothing to
+pay, against 9 to 14 s and $0.067. Gemini cost this package $0.68 in all (ten pictures: 2,210
+tokens in, 11,200 of image, 3,106 of text).
+
+#### 7.9.2 What each step does
+
+1. **The picture** (`paint.py`): the row's `motif` in one style sentence, 512 pixels, four
+   steps, one seed. A **variant** (`of` and `change`) is the base's picture repainted by the
+   same model in its editing mode ("the same chest of iron"): outline and camera stay.
+2. **The cut** (`cut.py`): the ground is a plane fitted to the picture's border, so a slow
+   gradient is still ground; what the border reaches is cut away, and enclosed ground (the eye
+   of a key) too. A variant is cut to its base's outline.
+3. **The shape** (`shape.py`): 20 steps, 1,024 tokens, guidance 7. TripoSG's authors ask for
+   8 GB; it runs in **3.0 GB** here because the eye, the transformer and the decoder take turns
+   on the card, and because the decoder is asked only round the surface (a 65-cube whole, then
+   129 and 257 where a surface is near: 2 to 2.5 million points in the place of 17). What
+   comes out is closed, crisp, upright, with its front to the front and a back that is right:
+   7.8's `tilt`, `level` and `turn` have no use here.
+4. **The finish** (`model.py`): crumbs off, Taubin smoothing, quadric decimation to what the
+   piece's size allows (7.9.5), one atlas (xatlas). Then the paint, **which no generator makes**: the camera
+   the picture was painted from is found (`find_eye`: 200 views tried, the best four climbed;
+   the outlines' overlap plus how the shape's creases lie on the picture's edges), and the
+   picture itself is laid on the shape through it. Its light is taken out first (within one
+   paint, what of the lightness goes with the way the surface faces). What the picture did not
+   see is painted by the shape's own sameness: an unseen point is turned and mirrored (left for
+   right, front for back, quarters and twelfths of a turn for a round thing) and takes the paint
+   where it lands on a surface that lies and faces as its own; the neighbours have a say, so a
+   side is of one piece. What no turn explains takes the paint round it. Ambient occlusion last.
+   The atlas is written in 256 colours: BC1 keeps no more, and the file is half as large.
+
+Tried and dropped: **painting a clay model with the painter's editing mode** (four grey views
+on one sheet, the picture as the second reference). It keeps the outlines (0.98 overlap) but
+its colours wander from view to view (gold planks on one side of the chest, grey on the next),
+and a sheet costs 227 s against nothing.
+
+#### 7.9.3 The tables
+
+`assets/gen3d/library/<family>/pieces.toml`: a `[family]` with what its pieces share, and a
+`[[piece]]` each: `key`; `motif` and `height` (metres), or `of` and `change`; and where the
+family's word does not do: `pose` (how the picture shows it), `kind` (`scenery` stands in a
+map, `prop` is held: grip at the origin, length along +Z, the fist at `grip` of its length),
+`triangles` and `texture` (where 7.9.5's class does not do), `seed`, `shape_seed`, `flat` (a blade, a sign: seen from its face), `back` (what
+the unseen back is: a colour, or `"side"`: as at its sides), `girth`, `unlit`, `vivid`, `ao`,
+`smooth`, `beside` (the kit's piece it is pictured with), `shaft`, `neck` and `head` (a staff or
+a spear, which TripoSG breaks when it is as thin as it should be: it is pictured and shaped
+stout, and the finish draws it out to a shaft of that radius below its neck), and **`grade`** with its `note`: the
+builder's judgement, `holds`, `weak` or `failed`. Only what holds or is weak has its files
+beside the table: `<key>.glb` and a small `<key>.jpg` of its picture. `sources.json` has the
+SHA-256 of every picture and raw mesh; they stay outside the repository.
+`scripts/art/build.py check` (CI's art lane) holds the files to the rows and the whole to
+40 MB.
+
+#### 7.9.4 The commands
+
+```sh
+scripts/art/gen3d/setup.sh user@host && scripts/art/gen3d/setup-library.sh user@host    # once
+export GM_GEN3D_HOST=user@host GM_ART_LIBRARY=DIR
+scripts/art/gen3d/library.py check                 # the tables
+scripts/art/gen3d/library.py start [KEY...]        # the queue there; a running one takes the new plan
+scripts/art/gen3d/library.py tend                  # all night: starts it again whenever it can, pulls
+scripts/art/gen3d/library.py status | stop | pull
+gm-tools map build court.map --out ...             # any sunlit map to look at things in
+export GM_CLIENT=.../gm-client GM_TOOLS=.../gm-tools GM_LOOK_MAP=.../court.bsp
+scripts/art/gen3d/looks.py shoot                   # pictures from the game's renderer
+scripts/art/gen3d/looks.py sheet OUT.jpg KEY...    # to grade by
+scripts/art/gen3d/looks.py page DIR                # the catalogue
+scripts/art/gen3d/looks.py file                    # what the grades keep, into the repository
+```
+
+**The queue** (`pc/run.py`) remembers nothing but files: beside each result lies a stamp of
+what it was made from, so it goes on where it stopped and makes again what a changed row
+changes. Every job on the card goes through `gpu-job.sh`, which waits for the card, holds the
+campaign's lock, and since this package also **watches**: when a program that is not the job's
+puts the card to work (a quarter of it, three looks running) or takes a gigabyte of it, the
+job is stopped and asked for again later. The machine is its owner's.
+
+**The fitting room**: `gm-client --headless --pieces FILE` (`pieces.rs`) stands loose `.gmm`
+files in a map, or puts one in a body's hand, and writes a picture a line of the file, all in
+one run: four pictures a piece, half a second a piece on the build machine's iGPU. `gm-tools
+gen3d ingest` makes the `.gmm` files without a row in any table.
+
+#### 7.9.5 What a piece may cost
+
+The first hundred pieces had their triangles by family: a potion of 22 cm had 899, a coin 700,
+a shield of a metre 697. The owner asked whether a thousand was not excessive for a small
+potion, and it was. What a piece may cost goes by **its longest side and how it is seen**,
+never nearer than two metres; a weapon is seen in a hand (`CLASSES` in `model.py`):
+
+| Class | Longest side | Steps of triangles | Atlas | Outline to keep |
+|---|---|---|---|---|
+| tiny | to 0.35 m | 150, 200, 250, 300 | 128² | 0.955 |
+| hand | to 0.60 m, and every weapon | 300, 400, 500, 600 | 128² (shields and signs 256²) | 0.97 |
+| furniture | to 1.40 m | 400, 500, 650, 800 | 256² | 0.98 |
+| large | above | 1,000, 1,250, 1,500 | 256² | 0.98 |
+
+The first step is taken that keeps the outline: from eight sides, the share both the cut and
+the full shape cover of what either covers, the worst side. That test is a second of rays, and
+on the sixteen pieces it was set by it says what the game's renderer says to within 0.025.
+
+**How the numbers were found**: four pieces a class cut in five steps, each in two or three
+atlas sides, 153 models, pictured by the game from two metres and laid side by side.
+
+- **A potion, a pie, a key, a book are the same thing at 200 as at 900** (a potion of 22 cm is
+  2,500 pixels of a 1080p screen, a key 500). At 120 the potion's flask is a polygon (outline
+  0.91) and the pie's rim a zigzag.
+- **What breaks first is what is thin**: a lantern keeps its ring at 500, has a bent one at 300
+  (0.955) and none at 120; a sword of iron is itself at 300 and has steps in its edge at 200.
+  An axe and a shield would do with 200.
+- **A chest's round lid turns to flats at 300** and passes at 500; a barrel would pass at 300.
+- **The lumpy floor of the large ones is at 700**, though their outlines still pass there: a
+  statue's hands melt into the bowl they hold and her elbow turns square. The cart's wheels want
+  1,500, the shrine and the well 1,000.
+- **The atlas**: 64² is blurred on everything (a book's corners are gone). 128² cannot be told
+  from 256² on the tiny ones, a weapon or a stump; a chest's lock and a shield's lion smear in
+  it. 512², which thirty large pieces had, cannot be told from 256² at two metres.
+- **The bytes are mostly the atlas's**: 256² is about 28 KB of a file of 40, 128² about 7 of 14.
+
+A first-person view stands nearer than two metres to the weapon in one's own hand. Nothing of
+the library is a view model; one that becomes one takes its own `triangles` and `texture`.
+
+#### 7.9.6 What was found
+
+398 of the 452 hold, 51 are weak, 3 failed. 372 have a shape of their own, 80 are repaints of one
+(`of`). A finished piece has 489 triangles on the average (the middle one 400) and 49 KB with its
+small picture; the whole is 22.1 MB in the repository.
+
+| Family | Pieces | Hold | Weak | Failed | Triangles | KB in git | Shape, s | Finish, s |
+|---|---|---|---|---|---|---|---|---|
+| axes | 13 | 13 |  |  | 300–599 | 32 | 51 | 9 |
+| books and scrolls | 16 | 12 | 4 |  | 148–400 | 22 | 62 | 17 |
+| chests and coffers | 19 | 19 |  |  | 150–650 | 50 | 69 | 22 |
+| barrels, crates, sacks, baskets | 28 | 26 | 2 |  | 298–792 | 54 | 67 | 24 |
+| daggers and knives | 13 | 12 | 1 |  | 200–600 | 28 | 51 | 8 |
+| food and drink | 29 | 23 | 6 |  | 147–799 | 26 | 62 | 17 |
+| forest | 33 | 27 | 6 |  | 398–1000 | 66 | 62 | 23 |
+| furniture | 28 | 25 | 3 |  | 297–1000 | 67 | 60 | 21 |
+| wells, carts, camps and yards | 26 | 19 | 7 |  | 399–1500 | 76 | 64 | 23 |
+| hammers and maces | 14 | 13 | 1 |  | 300–400 | 30 | 53 | 9 |
+| lanterns, braziers, candles | 18 | 18 |  |  | 197–1496 | 53 | 60 | 20 |
+| the smith's materials | 24 | 22 | 2 |  | 143–648 | 23 | 64 | 18 |
+| spears and polearms | 10 | 9 |  | 1 | 300–572 | 29 | 50 | 6 |
+| potions, bottles and kits | 18 | 15 | 3 |  | 147–799 | 25 | 62 | 16 |
+| bows, crossbows and guns | 16 | 13 | 1 | 2 | 198–999 | 44 | 55 | 14 |
+| shields | 18 | 14 | 4 |  | 292–399 | 38 | 56 | 17 |
+| shrines, altars and statues | 26 | 25 | 1 |  | 400–1445 | 77 | 61 | 24 |
+| signs and banners | 16 | 15 | 1 |  | 396–1000 | 66 | 55 | 17 |
+| staves and wands | 21 | 20 | 1 |  | 299–600 | 36 | 51 | 10 |
+| swords | 19 | 19 |  |  | 300–597 | 27 | 51 | 8 |
+| tools and keys | 23 | 19 | 4 |  | 149–1000 | 39 | 57 | 15 |
+| coins, gems and trophies | 24 | 20 | 4 |  | 150–1248 | 36 | 61 | 19 |
+
+`holds` means: at two metres in the game's renderer it is the thing its row names, from the
+front and from behind. `weak` pieces are in the repository with what is wrong with them; what
+`failed` has its row and its reason and no files.
+
+- **What the chain does well**: anything stout and closed. Chests, barrels, furniture, stones,
+  food, shields, swords, hammers, statues, signs come out right, most the first time, with a back.
+- **What it cannot do: thin things.** The shape model works in a cube that the whole thing must
+  fit; what is a fiftieth of the length across is a stub or a row of crumbs. Staves and spears
+  are got round it (`shaft`: pictured stout, drawn out after); a pitchfork's tines, a crossbow
+  and a bow's string are not. A tent's canvas is thin as well: it was torn until the surface was
+  taken at level 1 of the model's field (`--level` in `shape.py`), which also mended hafts.
+- **Heaps of small things run together** at what they may cost: grapes, scrolls in a pile, a
+  rack of bottles, shot and its horn. One of the thing, or a heap painted on a sack, holds.
+- **The word is not always the thing**: the painter's sickle was a trowel, its first finger ring
+  a bolt, its bandages a cake. A look at the picture before the shape costs nothing: the
+  picture is the cheap half (36 s against 60).
+- **Bright on the ground's grey is lost**: polished steel and white were cut out with the ground
+  until the rows said silver-grey and the cut learnt that a window has an edge all round it.
+- **Backs are the painter's weak half**: the turn that explains a side is a guess. A chest and a
+  barrel get theirs from their own sides, a board one colour (`back`); a thing with a different
+  back (a throne, a pile of logs) is smeared from behind.
+- **The time**: a picture 36 s, a repaint 50 to 60, a shape 45.6 s and 13 to carve, on the
+  GTX 1060; a finish 15 s of one processor core. A shape is dreamt with 3.0 GB of its memory.
+
+#### 7.9.7 Two proposals: icons from the models, and pictures
+
+**An item's icon drawn from its own model** (`icons.py`): the glb, no GPU, a second or two each,
+in the icon sheets' manner (section 8): lit from the upper left, a dark outline with a bright
+edge, a long thing from the lower left to the upper right. Beside ten painted icons at 128, 76
+and 38 pixels they are plainer (no sweep, no glow) and they are the thing itself: what is in the
+bag is what is in the hand. The proposal is to draw the **items** so (weapons, shields, potions,
+materials) once the game's items wear models of their own, and to keep the painted ones for
+**abilities**, where the sweep says what the thing does. Nothing is wired.
+
+**Ten pictures for their own sake** (`pictures.toml`, painted by the same queue): seven medallions
+for the stages on the map, an item, two for a loading screen, in the skin's style (section 8's
+prompts, without its Gemini references). They lie in the library's store, not in the repository.
+
+#### 7.9.8 What a 6 GB card can do, and what a 24 GB one would change (2026-12-25)
+
+**The GTX 1060 does everything in this chapter.** Its memory was a matter of taking turns (3.0 GB
+at most for the shape, the painter in 6 bits), not of doing less; what it lacks is time. At
+1:40 a piece these took a night and a morning, and that is too slow to try three pictures and
+three shapes of each thing and keep the best, which is what most of the `weak` ones want.
+
+**A 24 GB card (an RTX 3090)**, in the order of what it is sure to give:
+
+1. *Speed*, with the same programs. Not measured; the card has about eight times the arithmetic
+   and none of the 1060's slowness in 16-bit attention, so a guess is ten to twenty seconds a
+   piece, and the finish, which is the processor's, becomes the slow half.
+2. *The painter whole* and not in 6 bits (its card says 13 GB), larger pictures, and room to
+   teach it a style from our own pictures. Neither was tried.
+3. *A larger shape model.* TRELLIS.2 (Microsoft, MIT, "at least 24GB") makes the paint of every
+   side with the shape and says it handles open and thin surfaces: our two weak halves, the backs
+   and the thin things. Not tried either, and there is a catch: as it is shipped it bakes its
+   textures with nvdiffrast (and nvdiffrec), whose licence allows "research or evaluation purposes
+   only and not ... any direct or indirect monetary gain". Its shapes would have to go through our
+   own finish, or that step be written anew, before a piece of it may be in the game.
+
+**What it would not change.** A piece at two metres is 150 to 1,500 triangles and 128 to 256
+pixels: most of what a better model adds is cut away again, and what holds today holds already.
+Nothing here makes a body that moves: a character needs limbs that bend, a skeleton and our
+proportions, and no card gives those. And somebody has to look: one picture in twenty was not the
+thing its words asked for.
+
 ## 8. Pictures: icons and the skin
 
 Same indifference: a PNG is a PNG. The baked icons (5.3) are the floor for items and

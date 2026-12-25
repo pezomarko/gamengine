@@ -1,0 +1,184 @@
+# Tables, benches, shelves, racks, beds.
+[family]
+title = "Furniture"
+kind = "scenery"
+beside = "table"
+
+[[piece]]
+key = "table_round"
+height = 0.80
+motif = "a round tavern table: a very thick round top of brown planks with an iron band round its edge on one thick turned pillar with a cross foot."
+grade = "holds"
+
+[[piece]]
+key = "table_long"
+height = 0.80
+motif = "a long heavy oak dining table: a very thick plank top on two wide solid carved end boards joined by a beam."
+grade = "holds"
+
+[[piece]]
+key = "table_elven"
+height = 0.80
+motif = "an elven table: an oval pale wood top edged with a golden vine, standing on one thick twisted living tree trunk with roots."
+grade = "holds"
+
+[[piece]]
+key = "table_stump"
+height = 0.60
+motif = "a table made of a huge flat tree stump with bark and roots, a smooth polished top showing its rings."
+grade = "holds"
+
+[[piece]]
+key = "stool_round"
+height = 0.48
+motif = "a small round wooden stool: a very thick round seat on three thick short legs."
+grade = "holds"
+
+[[piece]]
+key = "chair_wood"
+height = 1.0
+motif = "a chunky tavern chair: a thick square seat, four thick legs, a solid high back board with a heart-shaped hole."
+grade = "holds"
+
+[[piece]]
+key = "chair_elven"
+of = "chair_wood"
+change = "of pale silvery birch wood with green leaves carved on the back, edged with gold"
+grade = "holds"
+
+[[piece]]
+key = "armchair"
+height = 1.05
+motif = "a soft old armchair: thick deep red padded cloth with big buttons, chunky rolled arms, short dark wooden feet."
+grade = "holds"
+
+[[piece]]
+key = "throne"
+height = 1.9
+motif = "a king's throne: a tall back and wide arms of gold with a red velvet seat and back, two golden lion heads at the arms, a crown on top, a stone step under it."
+grade = "weak"
+note = "the velvet runs round to its back"
+
+[[piece]]
+key = "throne_dark"
+of = "throne"
+change = "a dungeon lord's: all the gold parts black iron, the velvet dark purple, skulls in the place of the lion heads"
+grade = "holds"
+
+[[piece]]
+key = "bench_wood"
+height = 0.46
+motif = "a long simple wooden bench: one very thick plank on two thick solid end boards."
+grade = "holds"
+
+[[piece]]
+key = "bench_stone"
+height = 0.48
+motif = "a garden bench of grey stone: a thick slab with rounded edges on two carved solid feet, a little moss."
+grade = "holds"
+
+[[piece]]
+key = "bench_log"
+height = 0.50
+motif = "a bench made of half a thick log, flat side up, lying on two short round logs, brown bark below, pale wood on top."
+grade = "holds"
+
+[[piece]]
+key = "bookcase"
+back = "side"
+height = 1.9
+motif = "a tall solid dark wooden bookcase with a closed back and four shelves packed full of thick red, blue, green and brown books, a few scrolls."
+grade = "holds"
+
+[[piece]]
+key = "bookcase_empty"
+of = "bookcase"
+change = "old and dusty: grey cracked wood, only a few torn grey and brown books, cobwebs"
+grade = "holds"
+note = "grey and old, but not empty"
+
+[[piece]]
+key = "shelf_potion"
+back = "side"
+height = 1.7
+motif = "an alchemist's wooden shelf with a closed back and three shelves full of round bottles of red, blue, green and yellow potions, a skull on top."
+grade = "holds"
+
+[[piece]]
+key = "cupboard"
+back = "side"
+height = 1.7
+motif = "a heavy oak cupboard with two closed doors with iron hinges and round knobs, a carved top edge, thick short feet."
+grade = "holds"
+
+[[piece]]
+key = "dresser"
+back = "side"
+height = 1.0
+motif = "a chest of drawers: brown wood, three wide drawers with round brass knobs, thick short feet, a white cloth and a candle on top."
+grade = "holds"
+
+[[piece]]
+key = "bed_simple"
+height = 0.80
+motif = "a simple wooden bed: a thick frame with solid head and foot boards, a straw mattress, a green blanket and a white pillow."
+grade = "holds"
+
+[[piece]]
+key = "bed_fine"
+of = "bed_simple"
+change = "of dark polished wood with golden knobs, a deep red blanket with golden edges, two white pillows"
+grade = "holds"
+
+[[piece]]
+key = "desk_scribe"
+height = 1.1
+motif = "a scribe's desk with a slanted top and solid sides, an open book and an ink bottle with a feather on it, brown wood."
+grade = "holds"
+
+[[piece]]
+key = "desk_alchemy"
+back = "side"
+height = 1.2
+motif = "an alchemist's work table: a thick wooden top on solid sides, on it a round glass flask with green liquid, a stone mortar, a red bottle, an open book."
+grade = "holds"
+
+[[piece]]
+key = "rack_weapon"
+back = "side"
+height = 1.4
+motif = "a solid wooden weapon rack with a closed back board holding three swords and two axes hung on it side by side."
+grade = "holds"
+
+[[piece]]
+key = "rack_armour"
+height = 1.7
+motif = "an armour stand: a thick wooden post on a cross foot wearing a grey steel breastplate, a steel helmet with a red plume and shoulder plates."
+grade = "holds"
+
+[[piece]]
+key = "barrel_seat"
+height = 0.55
+motif = "a seat made of a short cut barrel with a round red cushion on top, iron hoops."
+grade = "holds"
+
+[[piece]]
+key = "counter_shop"
+back = "side"
+height = 1.0
+motif = "a shop counter: a wide heavy closed wooden counter with a thick top, panelled front, a brass scale and a small stack of coins on it."
+grade = "weak"
+note = "one end of it is ragged"
+
+[[piece]]
+key = "cradle"
+height = 0.70
+motif = "a wooden baby cradle on curved rockers with a solid carved hood, a blue blanket inside."
+grade = "holds"
+
+[[piece]]
+key = "loom"
+height = 1.5
+motif = "a weaver's loom: a thick wooden frame with a half-finished red and yellow striped cloth stretched solid across it, a wooden bench beam."
+grade = "weak"
+note = "a stool with a cloth on it, not a loom"

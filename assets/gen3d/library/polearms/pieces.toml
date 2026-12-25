@@ -1,0 +1,71 @@
+# Spears, halberds, scythes, tridents. Long and thin: the generator's weak side.
+[family]
+title = "Spears and polearms"
+kind = "prop"
+beside = "spear"
+grip = 0.4
+pose = "standing upright, its head at the top, seen flat from the front, a short stout version with a very thick straight shaft only three times as long as its head"
+shaft = 0.055
+flat = true
+
+[[piece]]
+key = "spear_iron"
+neck = 0.5
+height = 2.0
+motif = "a war spear: a big broad leaf-shaped grey iron head with a thick socket, a red cloth tied under it, a thick straight brown ash wood shaft with an iron butt cap."
+grade = "holds"
+
+[[piece]]
+key = "spear_bronze"
+of = "spear_iron"
+change = "the head and butt cap of warm golden brown bronze, the cloth under it blue"
+grade = "holds"
+
+[[piece]]
+key = "spear_steel"
+of = "spear_iron"
+change = "the head of bright polished silver-grey steel, the shaft of black wood, the cloth under it white"
+grade = "holds"
+
+[[piece]]
+key = "spear_bone"
+height = 1.9
+motif = "a tribal spear: a big jagged ivory-white bone head tied with hide and three feathers to a thick crooked wooden shaft."
+grade = "holds"
+
+[[piece]]
+key = "halberd"
+height = 2.1
+motif = "a guard's halberd: a big steel head with an axe blade on one side, a hook on the other and a broad spike on top, a thick dark wooden shaft with iron bands."
+grade = "holds"
+
+[[piece]]
+key = "halberd_gold"
+of = "halberd"
+change = "a palace guard's: the head of gilded bright metal with a blue enamel sun, a thick white shaft with golden bands, a blue tassel"
+grade = "holds"
+
+[[piece]]
+key = "trident"
+height = 1.9
+motif = "a sea king's trident: three very thick stubby barbed prongs of golden bronze as wide as a hand, a big blue pearl at their root, a sea-green shaft as thick as an arm with golden rings."
+grade = "holds"
+
+[[piece]]
+key = "scythe_reaper"
+height = 1.8
+motif = "a reaper's scythe shaped like the number seven: one single huge thick black steel blade with a bright edge at the very top, curving out and down to the left side only, nothing on the right side, a thick dark wooden shaft wrapped with grey cloth."
+grade = "holds"
+
+[[piece]]
+key = "pitchfork"
+height = 1.6
+motif = "a farmer's hay fork: three very thick stubby dark iron tines, each as thick as a wrist, on a pale wooden shaft as thick as an arm."
+grade = "failed"
+note = "three pictures, and the shape is a spike each time: tines this thin are not seen"
+
+[[piece]]
+key = "glaive_elven"
+height = 2.0
+motif = "an elven glaive: a long broad curved silver-green blade with a gold leaf at its base, a thick pale wooden shaft with golden rings."
+grade = "holds"

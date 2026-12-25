@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3, Vec4};
-use gm_bsp::{Bsp, When};
+use gm_bsp::{Bsp, PropPost, When};
 use gm_core::trace::{Contents, Hull};
 use gm_model::Model;
 use gm_model::format::{TextureFormat, Vertex};
@@ -652,7 +652,7 @@ impl Scenery {
     pub fn set_map(&mut self, gpu: &Gpu, bsp: &Bsp, base: &str) {
         self.base = base.to_string();
         let posts = bsp.props();
-        let mut keys: Vec<String> = posts.iter().map(|p| p.model.clone()).collect();
+        let mut keys: Vec<String> = Vec::new();
         // A market's stalls stand where their keepers open them: the light of every tile
         // is read now, and the stalls' models are the map's as its props' are.
         self.spots.clear();
@@ -669,6 +669,42 @@ impl Scenery {
         if !self.spots.is_empty() {
             keys.extend(STALLS.map(String::from));
         }
+        self.place(bsp, posts, keys);
+        for (i, key) in self.keys.clone().iter().enumerate() {
+            // A model that only `detail` props are of is never drawn where none is (a
+            // phone): it is not fetched there.
+            let mut of_it = self.placed.iter().filter(|p| p.model == i);
+            let dressing = self.reach.detail == 0.0
+                && !STALLS.contains(&key.as_str())
+                && of_it.all(|p| p.detail);
+            if !dressing && !self.slots.contains_key(key) {
+                self.ask(gpu, key);
+            }
+        }
+    }
+
+    /// Loose models stood in the map in the place of its own props (`pieces.rs`): a post's
+    /// model is a key of the pack or the path of a scenery `.gmm`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn stand(&mut self, gpu: &Gpu, bsp: &Bsp, posts: Vec<PropPost>) {
+        for post in &posts {
+            if self.slots.contains_key(&post.model) {
+                continue;
+            }
+            if post.model.ends_with(".gmm") {
+                let bytes = std::fs::read(&post.model).ok();
+                self.arrived(gpu, &post.model, bytes.as_deref());
+            } else {
+                self.ask(gpu, &post.model);
+            }
+        }
+        self.place(bsp, posts, Vec::new());
+    }
+
+    /// `posts` are the props from here on, of their own models and of `keys`: the light
+    /// around each read, and which leaves see it.
+    fn place(&mut self, bsp: &Bsp, posts: Vec<PropPost>, mut keys: Vec<String>) {
+        keys.extend(posts.iter().map(|p| p.model.clone()));
         keys.sort();
         keys.dedup();
         let mut placed: Vec<Placed> = posts
@@ -692,17 +728,6 @@ impl Scenery {
         self.placed = placed;
         self.keys = keys;
         self.uploaded.clear();
-        for (i, key) in self.keys.clone().iter().enumerate() {
-            // A model that only `detail` props are of is never drawn where none is (a
-            // phone): it is not fetched there.
-            let mut of_it = self.placed.iter().filter(|p| p.model == i);
-            let dressing = self.reach.detail == 0.0
-                && !STALLS.contains(&key.as_str())
-                && of_it.all(|p| p.detail);
-            if !dressing && !self.slots.contains_key(key) {
-                self.ask(gpu, key);
-            }
-        }
     }
 
     /// On land (WORLD.md 8) the props that stand within a piece take their light from the

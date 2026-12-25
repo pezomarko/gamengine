@@ -1,0 +1,87 @@
+# Axes, by the smith's cores and by shape.
+[family]
+title = "Axes"
+kind = "prop"
+beside = "axe"
+grip = 0.22
+pose = "standing upright, its head at the top, seen flat from the side"
+flat = true
+
+[[piece]]
+key = "axe_iron"
+height = 0.85
+motif = "a one-handed battle axe: a broad curved single grey iron blade with a bright edge, a short square hammer back, a thick brown ash wood haft with a leather-wrapped grip and an iron cap."
+grade = "holds"
+
+[[piece]]
+key = "axe_bronze"
+of = "axe_iron"
+change = "the head and cap of warm golden brown bronze, the haft of pale wood"
+grade = "holds"
+
+[[piece]]
+key = "axe_steel"
+of = "axe_iron"
+change = "the head of bright polished silver-grey steel with an engraved dark line, the haft of black wood, the grip wrapped in red leather"
+grade = "holds"
+
+[[piece]]
+key = "axe_dragonbone"
+height = 0.90
+motif = "an axe of dragonbone: a broad ivory-white bone blade with a jagged edge tied with red leather strips to a dark thick wooden haft, a dragon claw at the back of the head."
+grade = "holds"
+
+[[piece]]
+key = "axe_stone"
+height = 0.80
+motif = "a primitive stone axe: a big chipped grey flint head lashed with thick rope and hide to a crooked thick branch."
+grade = "holds"
+
+[[piece]]
+key = "axe_wood"
+height = 0.85
+motif = "a woodcutter's felling axe: a plain wedge-shaped steel head painted red with a bright edge, a long gently curved thick pale wooden haft."
+grade = "holds"
+
+[[piece]]
+key = "axe_double"
+height = 1.0
+motif = "a double-bladed battle axe: two big matching crescent blades of grey steel with bright edges, an iron spike between them, a thick dark wood haft with iron rings and a leather grip."
+grade = "holds"
+
+[[piece]]
+key = "axe_double_gold"
+of = "axe_double"
+change = "a dwarf king's: blades of pale steel inlaid with gold, spike, rings and cap of bright gold, the haft of deep red wood"
+grade = "holds"
+
+[[piece]]
+key = "great_axe"
+height = 1.55
+grip = 0.3
+motif = "a giant two-handed great axe: one enormous half-moon blade of dark iron with a bright ragged edge, a heavy spike at the back, a long thick wooden haft wrapped with brown hide."
+grade = "holds"
+
+[[piece]]
+key = "great_axe_fire"
+of = "great_axe"
+change = "the blade of black iron with glowing orange cracks and a glowing orange edge, the haft of charred black wood"
+grade = "holds"
+
+[[piece]]
+key = "hatchet"
+height = 0.50
+motif = "a small camp hatchet: a little wedge steel head, a short thick curved wooden haft with a leather loop at the end."
+grade = "holds"
+
+[[piece]]
+key = "axe_elven"
+height = 0.95
+motif = "an elven axe: a slender crescent blade of silver-green metal pierced by one leaf-shaped hole, a pale curved wooden haft with golden rings, a green gem at its end."
+grade = "holds"
+
+[[piece]]
+key = "cleaver"
+height = 0.45
+motif = "a big butcher's cleaver: a rectangular thick steel blade with a hole in the corner and a few red stains, a chunky wooden handle with brass rivets."
+grade = "holds"

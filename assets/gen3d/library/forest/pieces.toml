@@ -1,0 +1,210 @@
+# For the forest town: stumps, logs, rocks, mushrooms, and what elves build there.
+[family]
+title = "Forest"
+kind = "scenery"
+beside = "rock_a"
+
+[[piece]]
+key = "stump"
+height = 0.60
+motif = "a wide old tree stump with thick spreading roots, brown rough bark, a pale flat top with rings, a little green moss."
+grade = "holds"
+note = "the roots behind are plainer than those in front"
+
+[[piece]]
+key = "stump_mushroom"
+height = 0.70
+motif = "a mossy tree stump with thick roots and a cluster of big orange-capped mushrooms growing on its side and top."
+grade = "holds"
+
+[[piece]]
+key = "stump_axe"
+height = 0.95
+motif = "a chopping block: a wide tree stump with a woodcutter's axe stuck in its flat top, split firewood lying round it."
+grade = "holds"
+
+[[piece]]
+key = "stump_hollow"
+height = 1.1
+motif = "a tall broken hollow tree stump with a jagged top, a dark hole in its front like a little cave, thick roots, green moss."
+grade = "holds"
+
+[[piece]]
+key = "log_fallen"
+height = 0.60
+motif = "a thick fallen tree trunk lying on its side, broken jagged ends, brown bark with big patches of bright green moss and a few white mushrooms."
+grade = "weak"
+note = "white flecks of the picture's ground on its bark"
+
+[[piece]]
+key = "log_hollow"
+height = 0.75
+motif = "a thick hollow log lying on its side, its open round end showing a dark hole, brown bark, green moss on top."
+grade = "holds"
+
+[[piece]]
+key = "log_pile"
+height = 0.85
+motif = "a neat stack of nine thick round logs lying on each other in a pyramid, brown bark, pale round cut ends with rings to the front."
+grade = "weak"
+note = "its back is smeared"
+
+[[piece]]
+key = "firewood"
+height = 0.50
+motif = "a small neat stack of split firewood between two short posts, pale yellow wood with brown bark."
+grade = "weak"
+note = "its back is smeared"
+
+[[piece]]
+key = "branch_big"
+height = 0.40
+motif = "a thick crooked broken branch lying on the ground with three short stubby side branches, brown bark, moss."
+grade = "holds"
+
+[[piece]]
+key = "roots_arch"
+height = 1.6
+motif = "a low natural arch made of thick twisted brown tree roots growing out of a round mound of dark brown earth, green moss on top, the opening filled with dark earth."
+grade = "holds"
+
+[[piece]]
+key = "rock_round"
+height = 0.60
+motif = "one big smooth rounded grey boulder with flat facets and a cap of bright green moss."
+grade = "holds"
+
+[[piece]]
+key = "rock_sharp"
+height = 1.2
+motif = "one tall angular grey rock with big flat facets and a pointed top."
+grade = "holds"
+
+[[piece]]
+key = "rock_sharp_moss"
+of = "rock_sharp"
+change = "covered with thick bright green moss on its top and shoulders, the stone brownish"
+grade = "holds"
+
+[[piece]]
+key = "rock_group"
+height = 0.80
+motif = "a group of four grey boulders of different sizes with flat facets lying close together, grass tufts and moss between them."
+grade = "holds"
+
+[[piece]]
+key = "rock_flat"
+height = 0.35
+motif = "three wide flat grey stone slabs lying on each other like steps, moss on their edges."
+grade = "holds"
+
+[[piece]]
+key = "rock_pillar"
+height = 2.6
+motif = "a tall natural stone pillar of stacked brown-grey rock layers, wider at the top than in the middle, moss and small ferns on its ledges."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_red"
+height = 0.60
+motif = "one big red mushroom with large white dots on its wide domed cap, a thick white stem, two tiny ones beside it."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_brown"
+height = 0.45
+motif = "a group of three big brown mushrooms with wide round caps and very thick white stems growing from a patch of moss."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_blue"
+height = 0.80
+motif = "a group of tall glowing light blue mushrooms with round caps and thick pale stems of different heights on a mossy stone."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_giant"
+height = 2.8
+motif = "one giant fairy-tale mushroom as tall as a house: a very thick cream stem with a skirt ring, a huge wide purple domed cap with pale spots."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_shelf"
+height = 0.70
+motif = "a short thick piece of tree trunk standing upright with big orange shelf mushrooms growing in steps up its side."
+grade = "holds"
+
+[[piece]]
+key = "bush_berry"
+height = 0.70
+motif = "a dense round solid green bush like a ball of big chunky leaves with many large red berries."
+grade = "holds"
+
+[[piece]]
+key = "bush_flower"
+of = "bush_berry"
+change = "with large pink flowers in the place of the berries"
+grade = "holds"
+
+[[piece]]
+key = "flower_giant"
+height = 0.90
+motif = "one big fairy-tale flower: five thick wide violet petals round a yellow middle, on a thick green stem with two very large leaves."
+grade = "holds"
+
+[[piece]]
+key = "fern_clump"
+height = 0.60
+motif = "a dense clump of thick broad green fern leaves arching outwards from the middle."
+grade = "holds"
+
+[[piece]]
+key = "bird_nest"
+height = 0.30
+motif = "a big thick round twig nest with three large light blue spotted eggs."
+grade = "weak"
+note = "the eggs are angular"
+
+[[piece]]
+key = "beehive"
+height = 0.60
+motif = "a round golden straw beehive of thick stacked rings on a small wooden stool, a small dark door hole, two big bees on it."
+grade = "holds"
+
+[[piece]]
+key = "elven_arch"
+height = 3.2
+motif = "an elven garden gate: a tall pointed arch grown of two thick pale tree trunks that twist together at the top round a big green gem, leaves along them."
+grade = "holds"
+
+[[piece]]
+key = "elven_bench"
+height = 0.95
+motif = "an elven garden bench: a wide thick pale wooden seat and high solid back carved as one big leaf, edged with gold, curled feet."
+grade = "weak"
+note = "a scrap of the picture's ground is left under it"
+
+[[piece]]
+key = "elven_house_small"
+height = 3.4
+motif = "a tiny elven house grown inside one huge fat tree stump: a round green door, two round glowing yellow windows, a pointed roof of big overlapping leaves, a crooked chimney."
+grade = "holds"
+
+[[piece]]
+key = "elven_fountain"
+height = 1.6
+motif = "an elven fountain: a wide pale stone basin shaped like an open flower full of light blue water, a thick stone stem in its middle with a smaller flower bowl on top."
+grade = "holds"
+
+[[piece]]
+key = "elven_planter"
+height = 0.90
+motif = "a big pale stone flower pot carved with leaves, full of a round ball of green leaves with white and violet flowers."
+grade = "holds"
+
+[[piece]]
+key = "elven_pillar"
+height = 2.6
+motif = "an elven pillar: a thick white stone column with golden vines wound round it, leaf-shaped carving at its top and foot, a round glowing pale green stone on top."
+grade = "weak"
+note = "its white was cut out with the ground and the gold ran over it"

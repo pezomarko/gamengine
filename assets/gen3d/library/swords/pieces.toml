@@ -1,0 +1,124 @@
+# Swords, by the smith's cores (tin, bronze, iron, steel, dragonbone) and by shape.
+[family]
+title = "Swords"
+kind = "prop"
+beside = "sword"
+grip = 0.13
+pose = "standing upright, its point straight up, seen flat from the front"
+flat = true
+
+[[piece]]
+key = "sword_iron"
+height = 1.0
+motif = "a plain broad arming sword: a wide straight double-edged grey iron blade with one groove down the middle, a thick straight iron crossguard, a brown leather-wrapped grip, a round iron pommel."
+grade = "holds"
+
+[[piece]]
+key = "sword_tin"
+of = "sword_iron"
+change = "the blade, guard and pommel of dull light grey tin with dents, the grip wrapped in rough rope"
+grade = "holds"
+
+[[piece]]
+key = "sword_bronze"
+of = "sword_iron"
+change = "the blade, guard and pommel of warm golden brown bronze, the grip wrapped in red leather"
+grade = "holds"
+
+[[piece]]
+key = "sword_steel"
+of = "sword_iron"
+change = "the blade of bright polished silver-grey steel, guard and pommel of dark blued steel, the grip wrapped in black leather with silver wire"
+grade = "holds"
+
+[[piece]]
+key = "sword_dragonbone"
+height = 1.05
+motif = "a sword of dragonbone: a wide ivory-white bone blade with a jagged back edge of small teeth and a dark red vein down the middle, a guard of two curved horns, a grip wrapped in dark red leather, a small claw for a pommel."
+grade = "holds"
+
+[[piece]]
+key = "sword_rusty"
+of = "sword_iron"
+change = "old and ruined: the blade orange brown with rust and chipped along both edges, the leather of the grip torn"
+grade = "holds"
+
+[[piece]]
+key = "sword_gold"
+of = "sword_iron"
+change = "a king's: polished pale steel blade, guard and pommel of bright gold with a big red gem in the pommel, the grip wrapped in blue leather"
+grade = "holds"
+
+[[piece]]
+key = "short_sword"
+height = 0.75
+motif = "a short leaf-shaped sword: a wide steel blade swelling towards the point, a small curved brass guard, a dark wooden grip with brass rings, a flat brass pommel."
+grade = "holds"
+
+[[piece]]
+key = "falchion"
+height = 0.95
+motif = "a heavy falchion: a very wide single-edged steel blade that grows broader towards its slanted tip, a thick S-shaped iron guard, a brown leather grip, an iron ball pommel."
+grade = "holds"
+
+[[piece]]
+key = "scimitar"
+height = 0.95
+motif = "a curved scimitar: a broad strongly curved dark blue-grey steel blade widening near the tip, a golden cross guard, a black leather grip bent to a hook at the end."
+grade = "holds"
+
+[[piece]]
+key = "pirate_cutlass"
+height = 0.90
+motif = "a pirate's cutlass: a wide slightly curved steel blade, a big solid brass bowl-shaped hand guard, a black grip."
+grade = "holds"
+
+[[piece]]
+key = "elven_blade"
+height = 1.05
+motif = "an elven sword: a slender but thick gently S-curved silver-green blade with a gold leaf inlay at its base, a guard like two spread green leaves, a pale wooden grip, a teardrop green gem pommel."
+grade = "holds"
+
+[[piece]]
+key = "wooden_sword"
+height = 0.90
+motif = "a child's wooden training sword: one thick rounded blade of pale wood with a blunt tip, a short crosspiece tied on with rope, a cloth-wrapped grip."
+grade = "holds"
+
+[[piece]]
+key = "ember_sword"
+height = 1.05
+motif = "a fire sword: a broad black iron blade with glowing orange cracks and a bright orange edge, a guard shaped like flames of dark bronze, a red leather grip, a glowing orange stone pommel."
+grade = "holds"
+
+[[piece]]
+key = "rime_sword"
+shape_seed = 2
+height = 1.05
+motif = "an ice sword: a broad blade cut from pale blue solid ice with sharp facets, a guard of dark blue steel with white frost, a white leather grip, a round blue stone pommel."
+grade = "holds"
+
+[[piece]]
+key = "thunder_sword"
+height = 1.05
+motif = "a storm sword: a wide steel blade whose edge steps like a lightning bolt, a yellow glowing crystal set in the middle of a purple guard, a purple leather grip, a brass pommel."
+grade = "holds"
+
+[[piece]]
+key = "great_sword"
+height = 1.55
+grip = 0.16
+motif = "a huge two-handed great sword: a very long and very wide thick steel slab of a blade with a bevelled edge and a square notch above the guard, a wide iron crossguard, a long brown leather grip, a big square pommel."
+grade = "holds"
+
+[[piece]]
+key = "great_sword_black"
+of = "great_sword"
+change = "the blade of black iron with a dark red edge, the guard and pommel of black iron with spikes painted red, the grip wrapped in black leather"
+grade = "holds"
+
+[[piece]]
+key = "bone_saw_sword"
+height = 1.2
+motif = "a brutish orc sword: a wide crude dark iron cleaver blade with big saw teeth down one side and two holes, a grip wrapped in dirty cloth strips, a small skull tied to the pommel."
+grade = "holds"

@@ -1,0 +1,118 @@
+# Lanterns, braziers, candles, torches, fires.
+[family]
+title = "Lanterns, braziers, candles"
+kind = "scenery"
+beside = "brazier"
+
+[[piece]]
+key = "lantern_iron"
+height = 0.42
+motif = "a chunky square iron lantern with a pointed roof and a thick ring handle on top, thick corner posts, solid glowing warm yellow glass panes."
+grade = "holds"
+
+[[piece]]
+key = "lantern_brass"
+of = "lantern_iron"
+change = "the metal of bright polished brass, the glass glowing orange"
+grade = "holds"
+
+[[piece]]
+key = "lantern_elven"
+height = 0.55
+motif = "an elven lantern: a teardrop-shaped solid glowing pale green glass held by four thick curved golden leaves, a leaf-shaped hook on top."
+grade = "holds"
+
+[[piece]]
+key = "lantern_elven_blue"
+of = "lantern_elven"
+change = "the glass glowing pale blue, the leaves silver"
+grade = "holds"
+
+[[piece]]
+key = "lantern_elven_post"
+shape_seed = 2
+height = 2.4
+motif = "an elven lamp post: a thick living twisted pale tree trunk that curls over at the top like a shepherd's crook, a big teardrop-shaped glowing pale green lantern hanging close under the curl, roots at its foot."
+grade = "holds"
+note = "two lanterns where its picture has one"
+
+[[piece]]
+key = "lantern_mushroom"
+height = 0.60
+motif = "a glowing mushroom lamp: a thick white mushroom stem on a small mossy stone, a big round glowing light blue cap with pale spots."
+grade = "holds"
+
+[[piece]]
+key = "lantern_stone"
+height = 1.1
+motif = "a garden stone lantern of grey stone: a square foot, a thick post, a square light box with a warm yellow glow in its window, a wide curved roof with moss."
+grade = "holds"
+
+[[piece]]
+key = "lantern_skull"
+height = 0.45
+motif = "a dungeon lantern made of a big yellowed skull with glowing orange eyes and mouth, an iron cap with a thick ring handle on top."
+grade = "holds"
+
+[[piece]]
+key = "brazier_iron"
+height = 0.95
+motif = "an iron brazier: a wide black iron bowl on three thick curved legs, filled with a heap of glowing orange coals."
+grade = "holds"
+
+[[piece]]
+key = "brazier_stone"
+height = 1.1
+motif = "a temple fire bowl: a wide carved grey stone bowl on a thick round pillar foot, filled with a heap of glowing orange coals."
+grade = "holds"
+
+[[piece]]
+key = "brazier_blue"
+of = "brazier_stone"
+change = "the stone black, the coals glowing cold blue"
+grade = "holds"
+
+[[piece]]
+key = "candle_single"
+height = 0.22
+motif = "one thick cream candle with melted wax running down its sides in a small round brass dish with a ring handle, a small yellow flame."
+grade = "holds"
+
+[[piece]]
+key = "candle_group"
+height = 0.26
+motif = "a group of five thick cream candles of different heights standing close together in a pool of melted wax, small yellow flames."
+grade = "holds"
+
+[[piece]]
+key = "candle_stand"
+height = 1.3
+motif = "a tall floor candle stand: a thick black iron post on three feet, a wide round plate on top with five thick cream candles with small yellow flames."
+grade = "holds"
+
+[[piece]]
+key = "candelabra_gold"
+height = 0.50
+motif = "a golden candelabra with three thick curved arms, three thick cream candles with small yellow flames, a wide round foot."
+grade = "holds"
+
+[[piece]]
+key = "torch_hand"
+height = 0.62
+kind = "prop"
+grip = 0.25
+pose = "standing upright, its burning end at the top"
+motif = "a hand torch: a thick wooden stick, its top wrapped in dark cloth and burning with one big simple teardrop-shaped orange and yellow flame."
+grade = "holds"
+
+[[piece]]
+key = "campfire"
+height = 0.55
+motif = "a campfire: a ring of round grey stones, thick brown logs leaning together in the middle, a big simple orange and yellow flame."
+grade = "holds"
+
+[[piece]]
+key = "fire_pit"
+height = 0.40
+motif = "a cold fire pit: a ring of round grey stones with charred black logs and grey ash in the middle."
+grade = "holds"

@@ -1,0 +1,185 @@
+# Food and drink.
+[family]
+title = "Food and drink"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "bread_loaf"
+height = 0.14
+motif = "a big round loaf of golden brown crusty bread with a cross cut in the top, a little flour on it."
+grade = "holds"
+
+[[piece]]
+key = "bread_long"
+height = 0.14
+motif = "three long golden brown loaves of bread stacked in a pyramid with slanted cuts on their tops."
+grade = "weak"
+note = "the loaves run into one another at two metres"
+
+[[piece]]
+key = "pie"
+height = 0.14
+motif = "a round golden brown pie in a brown clay dish with a thick crimped crust, one slice cut out showing red berries inside."
+grade = "holds"
+
+[[piece]]
+key = "cake"
+height = 0.24
+motif = "a round two-layer cake with white icing dripping down its sides and big red strawberries on top, on a round wooden board."
+grade = "holds"
+
+[[piece]]
+key = "ham"
+height = 0.22
+motif = "a big smoked ham leg lying on a round wooden board: dark pink meat with a golden brown crust and a white bone end."
+grade = "holds"
+
+[[piece]]
+key = "chicken_roast"
+height = 0.20
+motif = "a whole roast chicken, golden brown and shiny, on a round pewter plate with green leaves round it."
+grade = "holds"
+
+[[piece]]
+key = "meat_raw"
+height = 0.12
+motif = "a thick raw red steak with a white fat rim and a round white bone in it, lying on a wooden board."
+grade = "holds"
+
+[[piece]]
+key = "meat_drumstick"
+height = 0.24
+motif = "one big cartoon roast drumstick standing on its meat end: glazed golden brown meat, a thick white bone sticking up."
+grade = "holds"
+
+[[piece]]
+key = "sausages"
+height = 0.14
+motif = "a coiled string of six fat reddish-brown sausages on a round wooden board."
+grade = "weak"
+note = "the rings are lumps from close by"
+
+[[piece]]
+key = "fish_plate"
+height = 0.12
+motif = "one big whole grilled fish with dark stripes on an oval clay plate with two yellow lemon halves."
+grade = "holds"
+
+[[piece]]
+key = "cheese_wheel"
+height = 0.16
+motif = "one whole wheel of yellow cheese with an orange waxed rind and a big wedge cut out showing round holes."
+grade = "holds"
+
+[[piece]]
+key = "eggs_nest"
+height = 0.14
+motif = "a round straw nest with five big eggs, white, cream and light brown."
+grade = "weak"
+note = "the eggs are faceted like stones"
+
+[[piece]]
+key = "apple"
+height = 0.12
+motif = "one big shiny red apple with a short thick stem and one green leaf."
+grade = "holds"
+
+[[piece]]
+key = "apple_green"
+of = "apple"
+change = "the apple bright green with a faint yellow side"
+grade = "holds"
+
+[[piece]]
+key = "pear"
+height = 0.15
+motif = "one big yellow-green pear with a short thick stem and one green leaf."
+grade = "holds"
+
+[[piece]]
+key = "grapes"
+height = 0.20
+motif = "a big bunch of round purple grapes with a thick stem and one large green leaf."
+grade = "weak"
+note = "the berries are angular"
+
+[[piece]]
+key = "pumpkin"
+height = 0.36
+motif = "a big round orange pumpkin with deep ribs, a thick curled green stem and one green leaf."
+grade = "holds"
+
+[[piece]]
+key = "watermelon"
+height = 0.30
+motif = "a big striped dark and light green watermelon with one large wedge cut out showing the red inside and black seeds."
+grade = "holds"
+
+[[piece]]
+key = "cabbage"
+height = 0.22
+motif = "one big round green cabbage with thick curled outer leaves."
+grade = "holds"
+
+[[piece]]
+key = "carrots"
+height = 0.20
+motif = "a bunch of five fat orange carrots tied together with string, short bushy green tops."
+grade = "holds"
+
+[[piece]]
+key = "mushroom_stew"
+height = 0.16
+motif = "a thick wooden bowl full of brown stew with big pieces of carrot, meat and mushroom, a wooden spoon standing in it."
+grade = "holds"
+
+[[piece]]
+key = "soup_pot"
+height = 0.40
+motif = "a round-bellied black iron cooking pot on three short legs, full of orange soup, a wooden ladle in it."
+grade = "holds"
+
+[[piece]]
+key = "honey_jar"
+height = 0.20
+motif = "a round clay honey jar with golden honey dripping over its rim, a wooden honey dipper standing in it, a bee painted on its front."
+grade = "holds"
+
+[[piece]]
+key = "mug_ale"
+height = 0.18
+motif = "a big wooden tankard with iron hoops and a chunky handle, white beer foam overflowing its rim."
+grade = "holds"
+
+[[piece]]
+key = "mug_pewter"
+height = 0.18
+motif = "a grey pewter tankard with a hinged lid, a chunky handle and a raised band round it."
+grade = "holds"
+
+[[piece]]
+key = "goblet_gold"
+height = 0.20
+motif = "a heavy golden goblet with a wide bowl set with three big red gems, a thick stem and a round foot, filled with red wine."
+grade = "holds"
+
+[[piece]]
+key = "teapot"
+height = 0.20
+motif = "a round-bellied white clay teapot with blue flowers, a thick spout and a chunky handle, a lid with a knob."
+grade = "weak"
+note = "its flowers are smeared at so small an atlas"
+
+[[piece]]
+key = "fruit_bowl"
+height = 0.24
+motif = "a wide wooden bowl piled with fruit: red apples, yellow pears, an orange and a bunch of purple grapes."
+grade = "weak"
+note = "the fruit is angular and its colours run"
+
+[[piece]]
+key = "feast_platter"
+height = 0.26
+motif = "a big oval silver platter with a whole roast pig with an apple in its mouth on green leaves."
+grade = "holds"

@@ -1,0 +1,164 @@
+# Tools, keys, small gear.
+[family]
+title = "Tools and keys"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "key_iron"
+height = 0.16
+pose = "standing upright, its ring at the top, seen flat from the front"
+motif = "a big old iron key: a thick round shaft, a round ring bow with a hole, two chunky square teeth."
+grade = "holds"
+
+[[piece]]
+key = "key_gold"
+of = "key_iron"
+change = "of bright polished gold with a small red gem in the ring"
+grade = "holds"
+
+[[piece]]
+key = "key_rusty"
+of = "key_iron"
+change = "orange brown with rust"
+grade = "holds"
+
+[[piece]]
+key = "key_skull"
+height = 0.18
+pose = "standing upright, its head at the top, seen flat from the front"
+motif = "a dungeon key of yellowed bone: a skull for its bow, a thick shaft, three jagged teeth."
+grade = "holds"
+
+[[piece]]
+key = "key_crystal"
+height = 0.18
+pose = "standing upright, its head at the top, seen flat from the front"
+motif = "a magic key cut from thick light blue crystal with a silver heart-shaped bow and two square teeth."
+grade = "holds"
+
+[[piece]]
+key = "key_ring"
+height = 0.22
+motif = "a big thick iron ring with five chunky old keys of iron and brass hanging together from it, lying flat."
+grade = "holds"
+
+[[piece]]
+key = "padlock"
+height = 0.18
+motif = "a big chunky iron padlock: a square body with a brass keyhole plate and rivets, a thick closed shackle."
+back = "#3c3d42"
+grade = "holds"
+
+[[piece]]
+key = "pickaxe"
+height = 0.85
+kind = "prop"
+grip = 0.25
+pose = "standing upright, its head at the top, seen flat from the side"
+motif = "a miner's pickaxe: a thick curved steel head with a point at each end, a thick straight wooden haft."
+grade = "holds"
+
+[[piece]]
+key = "shovel"
+height = 1.0
+pose = "standing upright, its blade at the bottom, seen flat from the front"
+motif = "a digger's shovel: a broad rounded steel blade, a thick wooden shaft with a T-shaped handle at the top."
+grade = "holds"
+
+[[piece]]
+key = "hoe"
+height = 1.2
+kind = "prop"
+grip = 0.4
+shaft = 0.05
+pose = "standing upright, its head at the top, seen from the side, a short stout version with a very thick straight shaft only three times as long as its head"
+motif = "a farmer's hoe: a thick square steel blade, a thick straight wooden shaft."
+grade = "holds"
+
+[[piece]]
+key = "saw"
+height = 0.55
+pose = "lying on its side, seen flat from the front"
+motif = "a carpenter's hand saw: a wide steel blade with big teeth, a chunky wooden handle with a hole."
+grade = "holds"
+
+[[piece]]
+key = "tongs"
+height = 0.55
+kind = "prop"
+grip = 0.25
+pose = "standing upright, its jaws at the top, seen flat from the front"
+motif = "a blacksmith's tongs of thick black iron, a glowing orange piece of metal held in the jaws."
+grade = "weak"
+note = "a scrap of the picture's ground is left between its jaws"
+
+[[piece]]
+key = "bellows"
+height = 0.28
+motif = "a forge bellows lying flat: two thick teardrop-shaped wooden boards with folded brown leather between them, a brass nozzle, two handles."
+grade = "holds"
+
+[[piece]]
+key = "tool_box"
+height = 0.34
+motif = "a carpenter's open wooden tool box with a round bar handle over it, a hammer, a chisel and a saw sticking out."
+grade = "holds"
+
+[[piece]]
+key = "lute"
+height = 0.95
+pose = "standing upright, seen flat from the front"
+motif = "a bard's lute: a big pear-shaped body of warm orange wood with a round dark hole, a short thick neck with a bent head."
+grade = "holds"
+
+[[piece]]
+key = "drum"
+height = 0.45
+motif = "a war drum: a wide round wooden drum painted red with a white hide top laced with thick rope, two drumsticks lying on it."
+grade = "holds"
+
+[[piece]]
+key = "horn_war"
+height = 0.35
+motif = "a war horn: a thick curved ivory ox horn with golden bands and a brown leather strap, lying on its side."
+grade = "holds"
+
+[[piece]]
+key = "hourglass"
+height = 0.30
+motif = "a big hourglass: two round glass bulbs with yellow sand between two round golden plates joined by three thick posts."
+grade = "weak"
+note = "the gold has run over its glass"
+
+[[piece]]
+key = "compass"
+height = 0.12
+motif = "an open round brass compass with a cream dial, a red and blue needle and its lid standing open."
+grade = "holds"
+
+[[piece]]
+key = "spyglass"
+height = 0.16
+motif = "a short thick brass spyglass with three sections wrapped in dark red leather, lying on its side."
+grade = "holds"
+
+[[piece]]
+key = "rope_coil"
+height = 0.22
+motif = "a thick coil of tan rope lying flat with one loose end on top."
+grade = "holds"
+
+[[piece]]
+key = "fishing_net"
+height = 0.45
+motif = "a round pile of folded brown fishing net with round cork floats, a big silver fish lying on top."
+grade = "weak"
+note = "a nest with a fish on it, not a net"
+
+[[piece]]
+key = "bear_trap"
+height = 0.28
+motif = "a heavy iron bear trap lying open: two half-round jaws with big triangular teeth, a round plate in the middle, a short thick chain."
+grade = "weak"
+note = "one jaw of the two"

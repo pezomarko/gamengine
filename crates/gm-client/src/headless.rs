@@ -201,6 +201,18 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         }
         None => sim.advance(&bsp, &idle, 2.0),
     };
+    // `--pieces FILE`: loose models stood and pictured one after another, and nothing else.
+    if let Some(book) = &opts.pieces {
+        let mut studio = crate::pieces::Studio {
+            gpu: &gpu,
+            renderer: &mut renderer,
+            avatars: &mut avatars,
+            bsp: &bsp,
+            target: &target,
+            at: (sim.feet(), sim.yaw),
+        };
+        return crate::pieces::run(opts, book, &mut studio);
+    }
     let yaw0 = sim.yaw;
     let frames = opts.bench_frames.unwrap_or(120);
     let dt = 1.0 / 60.0;

@@ -1,0 +1,152 @@
+# The smith's nineteen materials (items.toml, [[material]]) as things on a counter: five
+# cores, five frames, six catalysts, three gems. And what he makes them from.
+[family]
+title = "The smith's materials"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "core_iron"
+height = 0.14
+motif = "a small pyramid of three metal ingots, two lying side by side below and one on top: each a plain thick brick-shaped bar of dark grey iron with sloped sides."
+grade = "holds"
+
+[[piece]]
+key = "core_tin"
+of = "core_iron"
+change = "of dull light grey tin"
+grade = "holds"
+
+[[piece]]
+key = "core_bronze"
+of = "core_iron"
+change = "of warm golden brown bronze"
+grade = "holds"
+
+[[piece]]
+key = "core_steel"
+of = "core_iron"
+change = "of bright polished silver-grey steel"
+grade = "holds"
+
+[[piece]]
+key = "core_dragonbone"
+height = 0.20
+motif = "a thick piece of dragon bone: a massive ivory-white knuckle bone with a dark red crack and two small horns on it."
+grade = "weak"
+note = "a lump more than a bone"
+
+[[piece]]
+key = "frame_oak"
+height = 0.16
+motif = "three thick square billets of brown oak wood tied together with rope, their cut ends showing pale rings."
+grade = "holds"
+
+[[piece]]
+key = "frame_ash"
+of = "frame_oak"
+change = "of pale cream ash wood"
+grade = "holds"
+
+[[piece]]
+key = "frame_yew"
+of = "frame_oak"
+change = "of deep orange-red yew wood with a pale stripe along one side"
+grade = "holds"
+
+[[piece]]
+key = "frame_ironwood"
+of = "frame_oak"
+change = "of nearly black heavy ironwood, tied with an iron chain"
+grade = "holds"
+
+[[piece]]
+key = "frame_whalebone"
+height = 0.18
+motif = "three thick smooth curved ribs of ivory-white whalebone tied together with blue cord."
+grade = "weak"
+note = "the ribs and their cord run together"
+
+[[piece]]
+key = "stone_ember"
+height = 0.20
+motif = "a rough fist-sized black stone split by wide glowing orange cracks, a small flame-shaped orange crystal growing on top."
+grade = "holds"
+
+[[piece]]
+key = "stone_rime"
+height = 0.20
+motif = "a rough fist-sized block of light blue ice with sharp facets and white frost on its top."
+grade = "holds"
+
+[[piece]]
+key = "stone_thunder"
+height = 0.20
+motif = "a rough fist-sized dark violet stone with a thick bright yellow zigzag vein like a lightning bolt round it."
+grade = "holds"
+
+[[piece]]
+key = "stone_umbra"
+height = 0.20
+motif = "a fist-sized jagged black glass stone with a deep purple glow inside and sharp points."
+grade = "holds"
+
+[[piece]]
+key = "stone_basalt"
+height = 0.20
+motif = "a fist-sized bundle of thick six-sided dark grey basalt columns of different heights with a little brown earth at the foot."
+grade = "holds"
+
+[[piece]]
+key = "stone_zephyr"
+height = 0.20
+motif = "a fist-sized smooth pale teal stone carved with one big white spiral like a curl of wind."
+grade = "holds"
+
+[[piece]]
+key = "gem_quartz"
+height = 0.16
+motif = "three thick pointed clear white quartz crystals growing from a small grey rock."
+grade = "holds"
+
+[[piece]]
+key = "gem_garnet"
+height = 0.14
+motif = "one big round cut dark red garnet with large flat facets set on a small dark rock."
+grade = "holds"
+
+[[piece]]
+key = "gem_opal"
+height = 0.14
+motif = "one big smooth egg-shaped milky white opal with soft patches of pink, green and blue on a small dark rock."
+grade = "holds"
+
+[[piece]]
+key = "ore_iron"
+height = 0.30
+motif = "a big lump of rough brown-grey rock with thick shiny dark grey metal veins."
+grade = "holds"
+
+[[piece]]
+key = "ore_gold"
+of = "ore_iron"
+change = "the metal veins of bright yellow gold"
+grade = "holds"
+
+[[piece]]
+key = "ore_copper"
+of = "ore_iron"
+change = "the metal veins of orange copper with green spots"
+grade = "holds"
+
+[[piece]]
+key = "coal_heap"
+height = 0.35
+motif = "a heap of big angular black coal lumps."
+grade = "holds"
+
+[[piece]]
+key = "hide_roll"
+height = 0.25
+motif = "a thick roll of brown leather hide tied with two straps, the loose end showing its pale rough side."
+grade = "holds"

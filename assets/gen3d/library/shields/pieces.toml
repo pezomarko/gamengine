@@ -1,0 +1,122 @@
+# Shields: a plate held in front of a body, seen from its face. The best fit of the method.
+[family]
+title = "Shields"
+kind = "prop"
+texture = 256
+beside = "shield"
+grip = 0.5
+pose = "standing upright, its painted face to the viewer, seen from the front and a little from the side"
+back = "#5e462f"
+flat = true
+
+[[piece]]
+key = "shield_round"
+height = 0.85
+motif = "a round wooden shield: thick brown planks, a wide iron rim with rivets, a big round iron boss in the middle."
+grade = "holds"
+
+[[piece]]
+key = "shield_round_red"
+of = "shield_round"
+change = "the planks painted in quarters of deep red and cream white"
+grade = "holds"
+
+[[piece]]
+key = "shield_round_worn"
+of = "shield_round"
+change = "old and battered: grey splintered planks with deep axe cuts, rim and boss orange with rust"
+grade = "holds"
+
+[[piece]]
+key = "shield_kite"
+height = 1.05
+motif = "a knight's kite shield: a tall curved steel shield, rounded at the top and pointed at the foot, painted royal blue with one big golden lion, a thick steel rim."
+grade = "holds"
+
+[[piece]]
+key = "shield_kite_red"
+of = "shield_kite"
+change = "painted deep red with one big white eagle in the place of the lion, the rim gold"
+grade = "holds"
+
+[[piece]]
+key = "shield_kite_plain"
+of = "shield_kite"
+change = "unpainted plain grey iron with a raised ridge down the middle and no picture on it, scratched"
+grade = "holds"
+
+[[piece]]
+key = "shield_heater"
+height = 0.95
+motif = "a heater shield, flat at the top and pointed at the foot, painted in halves of white and dark green with a green oak tree, a thick iron rim with rivets."
+grade = "holds"
+
+[[piece]]
+key = "shield_tower"
+height = 1.3
+motif = "a tower shield: a tall broad curved rectangle of thick dark steel with a raised cross of brighter steel and big rivets along the rim."
+grade = "holds"
+
+[[piece]]
+key = "shield_tower_wood"
+of = "shield_tower"
+change = "of thick brown oak planks with a cross and rim of black iron"
+grade = "holds"
+
+[[piece]]
+key = "shield_buckler"
+height = 0.45
+motif = "a small round steel buckler: a domed bright steel disc with a raised ring and a pointed boss in the middle, a thick brass rim."
+grade = "weak"
+note = "as thick as a drum"
+
+[[piece]]
+key = "shield_buckler_bronze"
+of = "shield_buckler"
+change = "of warm golden brown bronze with a green patina, the rim dark iron"
+grade = "weak"
+note = "as thick as a drum"
+
+[[piece]]
+key = "shield_elven"
+height = 1.0
+motif = "an elven shield shaped like one big broad leaf: silver-green metal with raised golden veins and a green gem in the middle."
+grade = "holds"
+
+[[piece]]
+key = "shield_dragon"
+height = 1.05
+motif = "a dragon scale shield: a tall pointed shield covered with big overlapping dark red scales, a black iron rim, a golden dragon eye in the middle."
+grade = "holds"
+
+[[piece]]
+key = "shield_skull"
+height = 0.95
+motif = "a dark knight's shield: black iron with a big white horned skull in the middle and a spiked rim."
+grade = "holds"
+
+[[piece]]
+key = "shield_bone"
+height = 0.95
+motif = "a savage's shield: stretched brown hide on a frame of big yellowed bones, a red painted hand on the hide, two horns on top."
+grade = "weak"
+note = "a head on a board more than a shield"
+
+[[piece]]
+key = "shield_turtle"
+height = 0.85
+motif = "a shield made of a big green and brown turtle shell with thick six-sided plates and a rope-bound rim."
+grade = "weak"
+note = "a turtle more than a shield"
+
+[[piece]]
+key = "shield_sun"
+height = 0.95
+motif = "a paladin's round shield: polished white and gold metal, a big golden sun with thick rays in the middle, a thick golden rim."
+grade = "holds"
+
+[[piece]]
+key = "shield_ice"
+height = 1.0
+motif = "a frost shield: a pointed shield cut from thick faceted light blue ice with a rim of dark blue steel."
+grade = "holds"

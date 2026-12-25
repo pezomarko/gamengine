@@ -1,0 +1,116 @@
+# Potions, bottles, bandage kits. Small things: seen on a counter or as an icon.
+[family]
+title = "Potions, bottles and kits"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "potion_red"
+height = 0.22
+motif = "a round-bellied glass potion bottle filled with bright red liquid, a short thick neck, a big cork, a brown cord with a small tag round the neck."
+grade = "holds"
+
+[[piece]]
+key = "potion_blue"
+of = "potion_red"
+change = "the liquid bright blue"
+grade = "holds"
+
+[[piece]]
+key = "potion_green"
+of = "potion_red"
+change = "the liquid bright green"
+grade = "holds"
+
+[[piece]]
+key = "potion_gold"
+of = "potion_red"
+change = "the liquid glowing golden yellow, the cord and cork wrapped in gold foil"
+grade = "holds"
+
+[[piece]]
+key = "potion_purple"
+of = "potion_red"
+change = "the liquid deep purple, the cork sealed with black wax"
+grade = "holds"
+
+[[piece]]
+key = "potion_big"
+height = 0.32
+motif = "a big heart-shaped glass flask filled with bright red liquid, golden bands round it, a golden stopper with a small red gem."
+grade = "holds"
+
+[[piece]]
+key = "potion_big_blue"
+of = "potion_big"
+change = "the liquid bright blue, the bands and stopper silver with a small blue gem"
+grade = "holds"
+
+[[piece]]
+key = "vial_small"
+height = 0.15
+motif = "a small straight glass vial with thick walls half filled with light green liquid, a round cork."
+grade = "holds"
+
+[[piece]]
+key = "flask_square"
+height = 0.24
+motif = "a square-shouldered dark green glass bottle with a paper label showing a white skull, a cork sealed with red wax."
+grade = "holds"
+
+[[piece]]
+key = "flask_cone"
+height = 0.24
+motif = "an alchemist's cone-shaped glass flask with a wide foot, filled with bright orange liquid with a few bubbles, a thick rim."
+grade = "holds"
+
+[[piece]]
+key = "bottle_wine"
+height = 0.32
+motif = "a dark green wine bottle with a cream paper label with a red grape mark and a red wax top."
+grade = "holds"
+
+[[piece]]
+key = "bottle_rum"
+height = 0.28
+motif = "a squat brown glass rum bottle with a rope net round its belly and a cork."
+grade = "holds"
+
+[[piece]]
+key = "potion_rack"
+height = 0.35
+motif = "a small wooden rack holding six round potion bottles in two rows: red, blue, green, yellow, purple and orange liquids, big corks."
+grade = "weak"
+note = "the bottles' colours run into each other"
+
+[[piece]]
+key = "bandage_kit"
+height = 0.22
+motif = "a healer's kit: an open brown leather bag with a white patch with a red heart on its front, white bandage rolls and a small red bottle standing in it."
+grade = "weak"
+note = "its patch is painted twice"
+
+[[piece]]
+key = "bandage_roll"
+height = 0.14
+motif = "three thick rolls of white linen bandage stacked in a pyramid, one with a loose end, a red ribbon round one."
+grade = "weak"
+note = "reads as a cake"
+
+[[piece]]
+key = "salve_jar"
+height = 0.14
+motif = "a small squat white clay salve jar with a wooden lid lying against it, full of green ointment, a leaf painted on its side."
+grade = "holds"
+
+[[piece]]
+key = "herb_bundle"
+height = 0.30
+motif = "a thick bundle of dried green and purple herbs tied with string, lying on its side."
+grade = "holds"
+
+[[piece]]
+key = "mortar"
+height = 0.24
+motif = "a thick grey stone mortar bowl with a stone pestle standing in it and green crushed leaves inside."
+grade = "holds"

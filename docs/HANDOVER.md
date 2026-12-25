@@ -516,6 +516,15 @@ reference is `docs/CONTENT.md` 7.8 (the chain and every licence in it, the table
 what the Blender step does, every measurement). This section is the short of it for whoever
 wants to go on.
 
+**The recipe above all this has moved on** (2026-12-24, the same evening: `docs/CONTENT.md`
+7.9): another painter, another shape generator, no Blender, and paint that is the picture's
+own, all with licences as free as before, and it runs on a 6 GB card. The library it made is
+`assets/gen3d/library/`: chests, barrels, weapons, furniture, and for a forest town stumps,
+logs, rocks, mushrooms, elven lanterns, wells, a gate. To use one in a map: copy its `.glb` to
+`assets/scenery/src/`, give it a row in `scenery.toml` (1.8) and a line in `LICENSES.md`, and
+build it like any other. For anything new start from 7.9; what follows is the record of the
+first try and of the two models from it that the game wears.
+
 ### 4.1 The process
 
 1. **A concept picture**, 512 pixels, of one thing on a plain ground. `scripts/art/gen3d/concept.py`

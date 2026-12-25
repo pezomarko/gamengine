@@ -1,0 +1,159 @@
+# Staves and wands, by the smith's catalysts (ember, rime, thunderstone, umbra, basalt, zephyr).
+[family]
+title = "Staves and wands"
+kind = "prop"
+beside = "staff"
+grip = 0.38
+pose = "standing upright, its head at the top, seen from the front, a short stout version with a very thick straight shaft only three times as long as its head"
+shaft = 0.07
+
+[[piece]]
+key = "staff_oak"
+height = 1.7
+motif = "a novice wizard's staff: a very thick straight brown oak shaft whose top end is bent over into one big round hook like a shepherd's crook, a small amber stone hanging in the hook, a leather-wrapped grip in the middle."
+grade = "holds"
+
+[[piece]]
+key = "staff_ember"
+height = 1.75
+motif = "a fire mage's staff: a thick charred dark wooden shaft, at the top a big glowing orange faceted crystal held in four thick black iron claws, copper rings below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_rime"
+height = 1.75
+motif = "a frost mage's staff: a thick pale grey wooden shaft, at the top a big cluster of thick light blue ice crystals growing out of a silver crown, silver rings below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_thunder"
+height = 1.75
+motif = "a storm mage's staff: a thick dark blue shaft, at the top a round yellow glowing stone between two thick golden prongs shaped like lightning bolts, golden rings below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_umbra"
+height = 1.75
+motif = "a dark mage's staff: a thick black twisted shaft, at the top a purple glowing orb held in a black claw hand with four thick fingers, a ragged violet ribbon tied under it."
+grade = "holds"
+
+[[piece]]
+key = "staff_basalt"
+height = 1.75
+motif = "an earth mage's staff: a thick rough brown wooden shaft with roots at the top that grip a big angular dark grey boulder with glowing amber cracks."
+grade = "holds"
+
+[[piece]]
+key = "staff_zephyr"
+height = 1.75
+motif = "a wind mage's staff: a thick white wooden shaft, at the top a pale teal crystal between two spread white wings, silver rings and a light blue ribbon below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_nature"
+height = 1.75
+motif = "a druid's staff: a thick gnarled living brown branch, at the top a bushy ball of big green leaves with one large pink flower in front."
+grade = "holds"
+
+[[piece]]
+key = "staff_skull"
+height = 1.75
+motif = "a necromancer's staff: a thick dark bone shaft, at the top a horned animal skull with glowing green eyes, a torn dark cloth hanging below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_priest"
+height = 1.75
+motif = "a priest's staff: a thick white shaft with gold bands, at the top a big golden sun disc with thick rays and a round white gem in the middle."
+grade = "holds"
+
+[[piece]]
+key = "staff_moon"
+height = 1.75
+motif = "a moon staff: a thick dark blue shaft with silver bands, at the top a big silver crescent moon holding a round pale blue gem between its horns."
+grade = "holds"
+
+[[piece]]
+key = "staff_shaman"
+height = 1.7
+motif = "a shaman's staff: a thick crooked brown branch, at the top a round hide drum with a red hand painted on it, three big feathers and bone beads tied below it."
+grade = "holds"
+
+[[piece]]
+key = "staff_elven"
+height = 1.75
+motif = "an elven staff: a thick smooth pale birch shaft, its top divided into two leaf-shaped golden-green arms round a big teardrop green gem."
+grade = "holds"
+
+[[piece]]
+key = "wand_oak"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.42
+grip = 0.2
+motif = "a short wizard's wand: a thick smooth brown wooden stick, thicker at the handle, with a carved spiral groove, a brass ring and a small round amber stone at the tip."
+grade = "weak"
+note = "the ball at its tip came out a peg"
+
+[[piece]]
+key = "wand_ember"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a short fire wand: a thick black wooden stick with copper rings, a big glowing orange crystal at the tip held in small claws, a red leather handle."
+grade = "holds"
+
+[[piece]]
+key = "wand_rime"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a short frost wand: a thick white wooden stick with silver rings, a big faceted light blue ice crystal at the tip, a blue leather handle."
+grade = "holds"
+
+[[piece]]
+key = "wand_thunder"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a short storm wand: a thick dark blue stick with golden rings, a big golden lightning bolt at the tip, a purple handle."
+grade = "holds"
+
+[[piece]]
+key = "wand_umbra"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a short dark wand: a thick twisted black stick, a small horned skull with glowing purple eyes at the tip, a black leather handle with a silver ring."
+grade = "holds"
+
+[[piece]]
+key = "wand_star"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a fairy's wand, short and very stout: a white stick as thick as a rolling pin, a big thick golden star as its head, a pink ribbon tied under the star."
+grade = "holds"
+
+[[piece]]
+key = "wand_nature"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.45
+grip = 0.2
+motif = "a short druid's wand: a thick knotty brown twig with a green vine wound round it, a big closed pink flower bud with two green leaves at the tip."
+grade = "holds"
+
+[[piece]]
+key = "wand_bone"
+shaft = 0
+pose = "standing upright, its tip at the top, seen from the front"
+height = 0.42
+grip = 0.2
+motif = "a short bone wand: a thick yellowed bone with dark carved rings, a glowing green stone set in its split tip, a handle wrapped with hide."
+grade = "holds"

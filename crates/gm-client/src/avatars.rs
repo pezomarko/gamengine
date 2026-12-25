@@ -914,6 +914,13 @@ impl Avatars {
         draws
     }
 
+    /// The feet and the yaw of a member of the offline crowd.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn crowd_feet(&self, i: usize) -> Option<(Vec3, f32)> {
+        let m = self.crowd.get(i)?;
+        Some((m.origin + Vec3::Z * Hull::Player.mins().z, m.yaw))
+    }
+
     /// The offline crowd: every member stands in place and cycles through the animations,
     /// or, with `--crowd-fx`, fights (LOOK.md 13.6): its stance, its effects and the light
     /// of a blow on it are those of the frame `n` of its round, and nothing else.
