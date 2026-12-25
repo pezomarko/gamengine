@@ -817,8 +817,8 @@ one has passed.
 
 - **Rows**, a zone each (`travel.row.<zone>`): the place's name and what it is for, both
   from the words table (`place.<zone>`); at the right "You are here", "Your next stage",
-  "Full", or who is there ("7 players", "Nobody there"). A row is as high as its two lines,
-  and under a finger 48 dots.
+  "Full", or who is there ("7 players", "Nobody there"). A row is 40 dots high (a
+  name and two lines of small print), under a finger 48.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
