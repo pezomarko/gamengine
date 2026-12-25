@@ -341,7 +341,7 @@ const LEG_R: [usize; 3] = [THIGH_R, SHIN_R, FOOT_R];
 /// The leaning arm is this straight.
 const STRAIGHT: f32 = 0.985;
 /// The most the body leans further back, or less, to bring its hand to the ground.
-const LEAN_MORE: f32 = 24.0;
+const LEAN_MORE: f32 = 34.0;
 /// The leaning hand's fingers point this far round from straight ahead: out and back.
 const FINGERS_DEG: f32 = 128.0;
 
@@ -415,7 +415,7 @@ impl Fit {
             {
                 if low < f32::MAX {
                     // (Bounded: a coat's hem is no reason to float.)
-                    *off = (*off - low).clamp(0.0, 0.5 * pivots[HIPS].z);
+                    *off = (*off - low).clamp(-0.1 * pivots[HIPS].z, 0.5 * pivots[HIPS].z);
                 }
             }
         }
@@ -586,7 +586,9 @@ impl Maker<'_> {
         // Off the knee where it stands out most: between the two bones' lines.
         let top = (thigh - shin).normalize_or(Vec3::Z);
         let knee = self.at[SHIN_R] + top * self.fit.skin.lap;
-        let to = hang.lerp(knee, s.laid);
+        // (Never quite straight: an elbow that comes back from its end flies.)
+        let way = hang.lerp(knee, s.laid) - self.at[UPPER_ARM_R];
+        let to = self.at[UPPER_ARM_R] + way.clamp_length_max(0.96 * arm);
         self.reach(ARM_R, to, Vec3::new(-0.35, -1.0, -0.55), Vec3::NEG_X);
         let ahead = (to - self.at[FOREARM_R]).truncate();
         let yaw = ahead.y.atan2(ahead.x).to_degrees();
@@ -757,5 +759,264 @@ impl Rest {
             *pose = pose.blend(&self.from, ease(self.left, 0.0, 1.0));
         }
         self.last = *pose;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mannequin::{self, Shape as Figure};
+    use crate::rig::FRAMES;
+
+    const FRAME: f32 = 1.0 / 60.0;
+
+    /// The four frames' mannequins, each with its fit.
+    fn bodies() -> Vec<(mannequin::MeshData, Fit)> {
+        FRAMES
+            .into_iter()
+            .map(|frame| {
+                let mesh = mannequin::build(frame, &Figure::MANNEQUIN);
+                let fit = Fit::of_mesh(mesh.pivots, mesh.bone_mask, || {
+                    let bones = mesh.joints.iter().zip(&mesh.weights);
+                    let all = mesh.positions.iter().zip(bones);
+                    all.map(|(p, (j, w))| (*p, *j, *w))
+                });
+                (mesh, fit)
+            })
+            .collect()
+    }
+
+    /// Where the joint `b` is in a pose.
+    fn joint(fit: &Fit, pose: &Pose, b: usize) -> Vec3 {
+        skin_matrices(&fit.pivots, fit.mask, pose)[b].transform_point3(fit.pivots[b])
+    }
+
+    /// The lowest of the skin that goes mostly with the bones `of`.
+    fn lowest(mesh: &mannequin::MeshData, pose: &Pose, of: &[usize]) -> f32 {
+        let skin = skin_matrices(&mesh.pivots, mesh.bone_mask, pose);
+        let mut low = f32::MAX;
+        for (p, (j, w)) in mesh
+            .positions
+            .iter()
+            .zip(mesh.joints.iter().zip(&mesh.weights))
+        {
+            let main = (0..4).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap();
+            if of.contains(&(j[main] as usize)) {
+                let z: f32 = (0..4)
+                    .map(|i| skin[j[i] as usize].transform_point3(*p).z * w[i])
+                    .sum();
+                low = low.min(z);
+            }
+        }
+        low
+    }
+
+    /// The owner's sentence, on every frame of body and either way round: a foot stretched
+    /// ahead, the other leg bent with its knee up, that side's hand on the knee, the other hand
+    /// on the ground behind; and the body leans back.
+    #[test]
+    fn one_foot_ahead_one_knee_up_a_hand_on_it_and_the_other_behind() {
+        for (_, fit) in bodies() {
+            for mirrored in [false, true] {
+                let p = fit.resting(1.0, 0.0, 0.0, mirrored, &Ground::LEVEL);
+                let at = |b: usize| joint(&fit, &p, if mirrored { twin(b) } else { b });
+                let leg = fit.leg();
+                let bend = |up: usize, mid: usize, end: usize| {
+                    (at(mid) - at(up))
+                        .angle_between(at(end) - at(mid))
+                        .to_degrees()
+                };
+                assert!(bend(THIGH_L, SHIN_L, FOOT_L) < 35.0, "stretched");
+                assert!(at(FOOT_L).x - at(HIPS).x > 0.85 * leg, "ahead");
+                let up = bend(THIGH_R, SHIN_R, FOOT_R);
+                assert!(up > 80.0, "bent {up}");
+                assert!(at(SHIN_R).z > 0.38 * leg, "the knee is up");
+                let on_knee = (at(HAND_R) - at(SHIN_R)).length();
+                assert!(on_knee < 0.36 * leg, "a hand on it: {on_knee} of {leg}");
+                assert!(at(HAND_R).z > at(SHIN_R).z, "over it");
+                assert!(at(HAND_L).x < at(HIPS).x - 0.3 * leg, "the other behind");
+                let back = at(NECK) - at(HIPS);
+                let lean = (-back.x).atan2(back.z).to_degrees();
+                assert!((6.0..45.0).contains(&lean), "it leans back {lean}");
+            }
+        }
+    }
+
+    #[test]
+    fn what_touches_the_ground_is_on_it() {
+        for (mesh, fit) in bodies() {
+            for ground in [
+                Ground::LEVEL,
+                on_a_slope(&fit, 12.0),
+                on_a_slope(&fit, -12.0),
+            ] {
+                let p = fit.resting(1.0, 0.0, 0.0, false, &ground);
+                // (On a slope the skin is measured along it, by the marks' heights.)
+                let give = if ground == Ground::LEVEL { 0.3 } else { 2.5 };
+                for (k, of) in [
+                    [THIGH_L, THIGH_R],
+                    [FOOT_R, TOE_R],
+                    [FOOT_L, TOE_L],
+                    [HAND_L, HAND_L],
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let over = lowest(&mesh, &p, of) - ground.over[k];
+                    assert!(over.abs() < give, "part {k} is {over} over the ground");
+                }
+            }
+        }
+    }
+
+    /// A floor that falls ahead by `deg` degrees.
+    fn on_a_slope(fit: &Fit, deg: f32) -> Ground {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        Ground {
+            over: fit.marks(false).map(|m| -m.x * sin / cos),
+            normal: Vec3::new(sin, 0.0, cos),
+        }
+    }
+
+    /// The standing body's own pose, as the animator has it.
+    fn standing(fit: &Fit) -> Pose {
+        crate::anim::pose(&crate::anim::AnimInput {
+            hips_z: fit.pivots[HIPS].z,
+            ..Default::default()
+        })
+    }
+
+    /// `secs` seconds in the stance `state`, frame by frame.
+    fn run(rest: &mut Rest, fit: &Fit, state: u8, secs: f32) -> Vec<Pose> {
+        (0..(secs / FRAME).round() as usize)
+            .map(|_| {
+                let mut p = standing(fit);
+                rest.lay(state, FRAME, &mut p, |u, t| {
+                    fit.resting(u, t, 3.0, false, &Ground::LEVEL)
+                });
+                p
+            })
+            .collect()
+    }
+
+    #[test]
+    fn it_goes_down_and_gets_up_without_a_jump_and_never_through_the_floor() {
+        for (mesh, fit) in bodies() {
+            let mut rest = Rest::first(anim::IDLE);
+            let mut all = vec![standing(&fit)];
+            all.extend(run(&mut rest, &fit, anim::SIT, 2.0));
+            let sat = all.last().copied().unwrap();
+            all.extend(run(&mut rest, &fit, anim::RISE, UP_SECS));
+            assert!(!rest.drawn(anim::IDLE), "up when the mover is");
+            all.extend(run(&mut rest, &fit, anim::IDLE, 0.2));
+            let end = *all.last().unwrap();
+            assert_eq!(end, standing(&fit));
+            assert!(joint(&fit, &sat, HEAD).z < 0.75 * joint(&fit, &end, HEAD).z);
+            for (i, two) in all.windows(2).enumerate() {
+                for b in 0..BONES {
+                    let turned = two[0].rot[b].angle_between(two[1].rot[b]).to_degrees();
+                    assert!(turned < 24.0, "frame {i}: bone {b} turns {turned}");
+                    let moved = joint(&fit, &two[0], b).distance(joint(&fit, &two[1], b));
+                    assert!(moved < 4.0, "frame {i}: joint {b} goes {moved}");
+                }
+                let low = lowest(&mesh, &two[1], &[FOOT_L, TOE_L, FOOT_R, TOE_R, HAND_L]);
+                assert!(low > -1.3, "frame {i}: {low} under the floor");
+            }
+        }
+    }
+
+    #[test]
+    fn a_blow_and_a_kneel_let_go_of_it_smoothly() {
+        let (_, fit) = bodies().remove(1);
+        let mut rest = Rest::first(anim::SIT);
+        let sat = *run(&mut rest, &fit, anim::SIT, 1.0).last().unwrap();
+        let first = run(&mut rest, &fit, anim::STAGGER, FRAME)[0];
+        assert!((first.offset - sat.offset).length() < 4.0, "no jump");
+        run(&mut rest, &fit, anim::STAGGER, 0.2);
+        assert!(!rest.drawn(anim::STAGGER));
+        // Who knelt is down already: he does not get up to sit down.
+        run(&mut rest, &fit, anim::KNEEL, 0.5);
+        let back = run(&mut rest, &fit, anim::SIT, 0.3);
+        assert!((back.last().unwrap().offset - sat.offset).length() < 0.5);
+    }
+
+    /// It lives: the chest breathes and the head turns now and then, the hand stays where it is
+    /// planted, and two who sat down together do not do it together.
+    #[test]
+    fn a_body_at_rest_breathes_and_looks_about_on_a_planted_hand() {
+        let (_, fit) = bodies().remove(1);
+        let at = |t: f32, seed: f32| fit.resting(1.0, t, seed, false, &Ground::LEVEL);
+        let palm = joint(&fit, &at(0.0, 0.0), HAND_L);
+        let yaw = |p: &Pose| {
+            let skin = skin_matrices(&fit.pivots, fit.mask, p);
+            let ahead = skin[HEAD].transform_vector3(Vec3::X);
+            ahead.y.atan2(ahead.x).to_degrees()
+        };
+        let looks: Vec<f32> = (0..600).map(|k| yaw(&at(k as f32 * 0.1, 0.0))).collect();
+        let (least, most) = looks
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(*y), b.max(*y)));
+        assert!(most - least > 20.0 && most < 45.0 && least > -45.0);
+        let still = looks
+            .windows(2)
+            .filter(|w| (w[1] - w[0]).abs() < 0.25)
+            .count();
+        assert!(still > 300, "the head is still for half the time: {still}");
+        // Nothing comes round in ten seconds.
+        let again = (0..500).map(|k| (looks[k] - looks[k + 100]).abs());
+        assert!(again.fold(0.0f32, f32::max) > 10.0);
+        for k in 0..600 {
+            let p = at(k as f32 * 0.1, 0.0);
+            let slid = joint(&fit, &p, HAND_L).distance(palm);
+            assert!(slid < 0.35, "the planted hand slides {slid}");
+        }
+        assert_ne!(at(5.0, 0.0), at(5.0, 7.3));
+    }
+
+    /// What hangs down a standing back is laid across a sitting one.
+    #[test]
+    fn a_long_blade_on_the_back_stays_out_of_the_ground() {
+        let blade = (Vec3::new(-14.0, -1.0, -3.0), Vec3::new(46.0, 1.0, 3.0));
+        let low = |m: &Mat4| {
+            let ends = [blade.0, blade.1, Vec3::new(blade.1.x, 0.0, 0.0)];
+            let ends = ends.map(|p| m.transform_point3(p).z);
+            ends.into_iter().fold(f32::MAX, f32::min)
+        };
+        for (_, fit) in bodies() {
+            let p = fit.resting(1.0, 0.0, 0.0, false, &Ground::LEVEL);
+            let skin = skin_matrices(&fit.pivots, fit.mask, &p);
+            let before = crate::pose::prop_attach_back(&fit.pivots, &skin);
+            assert!(low(&before) < 0.0, "it would stand in the floor");
+            for left in [false, true] {
+                let at = attach_back(&fit.pivots, &skin, blade, left, &Ground::LEVEL);
+                assert!(low(&at) > 0.0, "left {left}: {}", low(&at));
+                assert!((at.determinant() - 1.0).abs() < 1e-3);
+            }
+            // A dagger needs no turn: it hangs as it does on a standing back.
+            let dagger = (Vec3::new(-3.0, -1.0, -1.0), Vec3::new(8.0, 1.0, 1.0));
+            let at = attach_back(&fit.pivots, &skin, dagger, false, &Ground::LEVEL);
+            assert!(at.abs_diff_eq(before, 1e-4));
+        }
+    }
+
+    /// The animator's own stances: SIT is this pose, KNEEL the one a sitting body had until
+    /// 2026-12-25, to the degree.
+    #[test]
+    fn to_sit_is_to_rest_and_to_kneel_is_what_sitting_was() {
+        let pose = |state: u8| {
+            crate::anim::pose(&crate::anim::AnimInput {
+                state,
+                hips_z: 29.0,
+                ..Default::default()
+            })
+        };
+        let knee = |p: &Pose, b: usize| p.rot[b].angle_between(Quat::IDENTITY).to_degrees();
+        let kneel = pose(anim::KNEEL);
+        assert!((knee(&kneel, SHIN_L) - 120.0).abs() < 0.1);
+        assert!((knee(&kneel, SHIN_R) - 115.0).abs() < 0.1);
+        assert!((kneel.offset.z + 29.0 * 0.78).abs() < 1e-3);
+        let sit = pose(anim::SIT);
+        assert!(knee(&sit, SHIN_L) < 35.0 && knee(&sit, SHIN_R) > 80.0);
+        assert_eq!(sit, pose(anim::RISE));
     }
 }

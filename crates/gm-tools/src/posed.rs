@@ -136,8 +136,8 @@ pub fn sheet(asked: &Asked<'_>) -> Result<(u32, u32, Vec<u8>)> {
     Ok((w as u32, h as u32, out))
 }
 
-/// The lowest of each part of the body in its pose, over the ground, printed.
-fn measured(key: &str, model: &Model, pose: &Pose) {
+/// The lowest of each part of the body in its pose.
+fn lowest(model: &Model, pose: &Pose) -> [f32; rig::BONES] {
     let skin = skin_matrices(&model.pivots.map(Vec3::from), model.bone_mask, pose);
     let mut low = [f32::MAX; rig::BONES];
     for (p, j, w) in vertices(model) {
@@ -148,7 +148,12 @@ fn measured(key: &str, model: &Model, pose: &Pose) {
         let b = j[b] as usize;
         low[b] = low[b].min(z);
     }
-    let line: Vec<String> = low
+    low
+}
+
+/// How far over the ground each part of the body is, printed.
+fn measured(key: &str, model: &Model, pose: &Pose) {
+    let line: Vec<String> = lowest(model, pose)
         .iter()
         .enumerate()
         .filter(|(_, z)| **z < 4.0)
@@ -239,6 +244,44 @@ fn draw(out: &mut [u8], cell: &Cell, model: &Model, pose: &Pose, prop: Option<&M
                 }
             } else if z < floor {
                 out[o..o + 3].copy_from_slice(&[40, 42, 48]);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bodies the game ships, each on its own mesh: the seat, the sole, the heel and the
+    /// palm are on the ground in the resting pose, and neither limb goes under it.
+    #[test]
+    fn every_body_of_the_game_sits_on_the_ground() {
+        let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/built/content");
+        for key in BODIES {
+            let model = load(&built, &format!("avatars/{key}.gmm")).unwrap();
+            let fit = Fit::of_model(&model);
+            for mirrored in [false, true] {
+                let pose = fit.resting(1.0, 0.0, 0.0, mirrored, &Ground::LEVEL);
+                let low = lowest(&model, &pose);
+                use rig::bone::*;
+                let foot = |f: usize, t: usize| low[f].min(low[t]);
+                for (what, z) in [
+                    ("seat", low[THIGH_L].min(low[THIGH_R])),
+                    ("left foot", foot(FOOT_L, TOE_L)),
+                    ("right foot", foot(FOOT_R, TOE_R)),
+                    ("hand", low[HAND_L].min(low[HAND_R])),
+                ] {
+                    // (The mirrored one is fitted to its other side's skin.)
+                    let give = if mirrored { 0.9 } else { 0.2 };
+                    assert!(
+                        z.abs() < give,
+                        "{key}, mirrored {mirrored}: its {what} at {z}"
+                    );
+                }
+                for b in [FOREARM_L, FOREARM_R, SHIN_L, SHIN_R] {
+                    assert!(low[b] > -0.9, "{key}: {} at {}", rig::NAMES[b], low[b]);
+                }
             }
         }
     }
