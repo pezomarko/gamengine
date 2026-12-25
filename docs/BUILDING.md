@@ -1568,7 +1568,9 @@ levels' contours, the West Pass's seam, its own checks (a minute in a test's bui
 planted faults of its own (the Narrows' block taken away, a West Pass stretch lowered, the
 fishpond's kerb raised 1 m), every water's bed walked out of, the tester's walk across the
 pair's river and up its far bank, the loop through the valley walked at 64 and 20 ticks a
-second, and its pin (WORLD.md 16).
+second, and its pin (WORLD.md 16). An ignored test measures the valley's ways as the cells
+paint them and as a distance a node would (`cargo test -p gm-tools --release
+land::valley::tests::the_ways_by_cells -- --ignored --nocapture`, WORLD.md 16).
 
 The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
 `land nav` shows what it costs and proves it on a land's directory: what a tile costs in a

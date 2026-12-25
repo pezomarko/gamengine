@@ -1274,3 +1274,157 @@ fn a_body_walks_across_the_pair_s_river_and_up_its_far_bank() {
         assert!(ground > 420.0, "{hz}: not up on the quay");
     }
 }
+
+/// A point's distance from a way's line and its signed distance (left of the way positive).
+fn way_distance(pts: &[[f64; 2]], p: [f64; 2]) -> (f64, f64) {
+    let mut best = (f64::MAX, 0.0);
+    for w in pts.windows(2) {
+        let (a, c) = (w[0], w[1]);
+        let d = [c[0] - a[0], c[1] - a[1]];
+        let l2 = d[0] * d[0] + d[1] * d[1];
+        if l2 == 0.0 {
+            continue;
+        }
+        let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0);
+        let e = (p[0] - a[0] - d[0] * t).hypot(p[1] - a[1] - d[1] * t);
+        if e < best.0 {
+            let cross = d[0] * (p[1] - a[1]) - d[1] * (p[0] - a[0]);
+            best = (e, if cross >= 0.0 { e } else { -e });
+        }
+    }
+    best
+}
+
+#[test]
+#[ignore = "a measurement for docs/WORLD.md 16 (the ways' edges), not a check: --nocapture"]
+fn the_ways_by_cells_and_by_a_distance_a_node() {
+    // Each of the valley's ways as the first build's cells paint it (a kind a cell, by its
+    // south-west node), by its cells' middles, and by a signed distance a node interpolated
+    // across the triangles: how much of its line lies over its own paint, and the area painted
+    // wrong (the way's where none runs, or none where it does), every 0.25 m within 6 m of
+    // its edge.
+    let b = first();
+    let view = first_view();
+    let vg = b.vground.as_ref().unwrap();
+    let s = &b.ground.sheet;
+    let roads: Vec<u8> = view
+        .manifest
+        .palette
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.key == "bo_road" || p.key == "bo_gravel")
+        .map(|(k, _)| k as u8)
+        .collect();
+    let tiles: std::collections::HashMap<[i32; 2], &gm_land::file::TileData> =
+        view.tiles.iter().map(|(t, d, _)| (t.at(), d)).collect();
+    let painted = |x: f64, y: f64| {
+        let (tx, ty) = ((x / 256.0).floor() as i32, (y / 256.0).floor() as i32);
+        let i = ((x - f64::from(tx) * 256.0) / 4.0).floor() as usize;
+        let j = ((y - f64::from(ty) * 256.0) / 4.0).floor() as usize;
+        tiles
+            .get(&[tx, ty])
+            .and_then(|d| d.kinds.get(j * 64 + i))
+            .is_some_and(|k| roads.contains(k))
+    };
+    println!(
+        "way: width m, length m; line over its paint %, longest stretch off it m; cells, their \
+         area / the way's, farthest past the edge m; wrong m² a 100 m: by cells, by middles, \
+         by a distance a node"
+    );
+    for (k, w) in vg.ways.iter().enumerate() {
+        let len: f64 = w
+            .pts
+            .windows(2)
+            .map(|p| super::super::geom::dist(p[0], p[1]))
+            .sum();
+        if len < 20.0 {
+            continue;
+        }
+        let (mut on, mut all, mut run, mut longest) = (0usize, 0usize, 0.0f64, 0.0f64);
+        for p in w.pts.windows(2) {
+            let l = super::super::geom::dist(p[0], p[1]);
+            let n = (l / 0.25).ceil().max(1.0) as usize;
+            for q in 0..n {
+                let t = q as f64 / n as f64;
+                all += 1;
+                if painted(
+                    p[0][0] + (p[1][0] - p[0][0]) * t,
+                    p[0][1] + (p[1][1] - p[0][1]) * t,
+                ) {
+                    on += 1;
+                    run = 0.0;
+                } else {
+                    run += l / n as f64;
+                    longest = longest.max(run);
+                }
+            }
+        }
+        let (mut cells, mut far) = (0usize, 0.0f64);
+        for n in 0..b.ground.z.len() {
+            if usize::from(vg.road_of[n]) == k + 1 && f64::from(vg.road_at[n]) <= w.half {
+                cells += 1;
+                let (i, j) = (n % s.w, n / s.w);
+                for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    far = far.max(way_distance(&w.pts, [s.x(i + di), s.y(j + dj)]).0 - w.half);
+                }
+            }
+        }
+        let bb = super::super::geom::bounds(&w.pts);
+        let m = w.half + 6.0;
+        let node = |i: i64, j: i64| way_distance(&w.pts, [i as f64 * 4.0, j as f64 * 4.0]).1;
+        let mut wrong = [0.0f64; 3];
+        for cj in ((bb[2] - m) / 4.0).floor() as i64..=((bb[3] + m) / 4.0).floor() as i64 {
+            for ci in ((bb[0] - m) / 4.0).floor() as i64..=((bb[1] + m) / 4.0).floor() as i64 {
+                let middle = [ci as f64 * 4.0 + 2.0, cj as f64 * 4.0 + 2.0];
+                let dm = way_distance(&w.pts, middle).0;
+                if dm > m + 3.0 {
+                    continue;
+                }
+                let d = [
+                    node(ci, cj),
+                    node(ci + 1, cj),
+                    node(ci, cj + 1),
+                    node(ci + 1, cj + 1),
+                ];
+                for q in 0..256 {
+                    let (u, v) = (
+                        (q % 16) as f64 / 16.0 + 1.0 / 32.0,
+                        (q / 16) as f64 / 16.0 + 1.0 / 32.0,
+                    );
+                    let (x, y) = (ci as f64 * 4.0 + u * 4.0, cj as f64 * 4.0 + v * 4.0);
+                    let dt = way_distance(&w.pts, [x, y]).0;
+                    if dt > m {
+                        continue;
+                    }
+                    let truth = dt <= w.half;
+                    let di = if u >= v {
+                        d[0] + (d[1] - d[0]) * u + (d[3] - d[1]) * v
+                    } else {
+                        d[0] + (d[3] - d[2]) * u + (d[2] - d[0]) * v
+                    };
+                    for (slot, got) in [painted(x, y), dm <= w.half, di.abs() <= w.half]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if got != truth {
+                            wrong[slot] += 0.0625;
+                        }
+                    }
+                }
+            }
+        }
+        println!(
+            "{}: {:.1}, {:.0}; {:.0}, {:.1}; {cells}, {:.2}, {:.1}; {:.0}, {:.0}, {:.0}",
+            w.id,
+            2.0 * w.half,
+            len,
+            100.0 * on as f64 / all.max(1) as f64,
+            longest,
+            cells as f64 * 16.0 / (len * 2.0 * w.half),
+            far,
+            wrong[0] * 100.0 / len,
+            wrong[1] * 100.0 / len,
+            wrong[2] * 100.0 / len
+        );
+    }
+}

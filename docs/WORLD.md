@@ -1586,7 +1586,8 @@ that every zone's inputs share.
   tables". After TW3 (the architect's answer 4): `land check` walks a body out of every
   reached triangle of a water's bed (15), the fishpond's ground raised at its kerb so that a
   body steps out over it, the pair's river found walked out of as it is (16, "Water a body
-  walks out of").
+  walks out of"); the ways' paint by cells measured and a finer edge proposed (16, "The
+  ways' edges").
 
 ## 14. The land on disk
 
@@ -2203,6 +2204,30 @@ the 20 m bed and walks up the south bank onto the quay at both rates (a test); t
 body stood still 9.8 m short of the bank's foot when its key was let go (its height never over
 the north quay's again), not at the bank. The water is 0.9 m deep there, as W5 designed: a
 body's hips, its eye 0.5 m over it.
+
+**The ways' edges** (the architect's question of 2026-12-25, after TW3: the road's paint in
+big rectangles beside the body). A tile holds a kind a cell (64 a side, 4 m: 14) and the
+client paints each cell flat in it; a valley cell is a way's when its south-west node lies on
+the way's formation within its half width (`bo_road`, the precinct's `bo_gravel`; `bo_verge`
+on to the formation's edge). The valley's 13 paths are 3 or 4 m wide and the heart's street 6:
+narrower than a cell or barely wider, each is a chain of whole cells about as many as its own
+area (0.96 to 1.10 of it; the street 1.35), but a cell reaches 4 m north and east of its node,
+so the chain lies off the line by up to a cell: it reaches 3.0 to 5.6 m past the way's edge,
+and only 12 to 80% of a way's line lies over its own paint (stretches of 4.9 to 136 m off it,
+where the line runs between two rows of nodes). Measured over every way (an ignored test, the
+package's log): the paint is wrong, a way's where none runs or none where one does, over 224 to
+608 m² a 100 m of way, as much as the ways' own 300 to 600 m². A kind by the cell's middle
+would halve that (184 to 223 m²) and keep the staircase. **A way's edge can follow its line**
+if the tile holds at its nodes (65 by 65) each node's signed distance from the nearest way's
+line (eighths of a metre, a byte: 16 m either side) and which way (a byte; the land's table
+holding each way's half width, formation and paints): the client interpolates the distance
+across each triangle and paints the way where it is under the half width, the verge on to the
+formation's. Measured on the same ways: wrong over 2 to 25 m² a 100 m, 14 to 230 times less,
+a straight stretch exact; the errors left are at the ways' ends and where two meet (a node
+holds one distance: the nearer way's). Two bytes a node, 8,450 a tile raw where a way runs, in
+a section of its own that an older reader passes over (14). Not written yet: the client's
+wearing of tiles reads it, and the land writes it when that package is decided (it moves the
+pins).
 
 **What stands** (`land/valley/things.rs`). `boxes.csv` box for box: a closed building's walls
 and its roof on the same footprint one solid (25 gables, 5 pyramids), a wall's stretches
