@@ -14,6 +14,10 @@ docs/BUILDING.md "Maps", `budgets.toml`); they are listed in section 13.
 
 Code follows this document; a change to either goes in one commit.
 
+Where this document names a log (`logs/WL2/...`), a working document or a folder of pictures
+(`gamengine-teams/...`), it names files kept outside the repository by the team that
+measured: evidence for the one who measured, not something a reader can open here.
+
 ## 1. Principles
 
 1. **A country that is walked.** On foot across any line between two outdoor zones there
@@ -444,7 +448,7 @@ The seven points, tested in `crates/gm-land/tests` (a test's name says its rule)
    **Measured again with solids (2026-12-24, package WL2).** WL1's commit and this one
    built and benched alternately on the same machine, twice each, within 16 minutes (load
    2.7 to 13.4, Ryzen 9 9950X, 53 GB free; the lower of the two runs, nanoseconds for the
-   player hull; `/home/jrakic/.cache/gamengine/logs/WL2/37-bench-after-fix.txt`). `street`
+   player hull; `logs/WL2/37-bench-after-fix.txt`). `street`
    is the bench's street of a city of 1,552 houses with gable roofs on level land, the body
    between the two rows (its `up` a step onto a kerb along the street); `wall` is beside the
    curved wall of 247 mitred stretches, the body walking along it pressing into it, so its
@@ -560,7 +564,7 @@ one change (when a bump of its slide stops at once against a plane, the body ste
 `DIST_EPSILON` off it along the plane's normal, by a trace, so it never enters anything):
 of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
 at the full speed, and on the cliffs the same; without the change the same copy held the
-same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
+same 12 walks as gm-core does (`logs/WL2/39-nudge-experiment.txt`).
 
 **As built: the slide steps off, where the world asks (2026-12-24, package WL2b).** The
 architect's decision of 2026-12-24: the cure is gm-core's, asked for by the world.
@@ -574,7 +578,7 @@ does any map. The rule, in gm-core's slide (`fly_move`): when a bump stops at on
 stopped dead), the body is moved `DIST_EPSILON` off the plane along its normal, if a sweep
 from where it stands to there meets nothing. A body pushed straight at a wall, whose clipped
 velocity is nothing, is not moved: it stands still as before. Measured (`cargo test -p
-gm-land`; logs in `/home/jrakic/.cache/gamengine/logs/WL2b/`, 03 before, 05 after):
+gm-land`; logs in `logs/WL2b/`, 03 before, 05 after):
 
 - The brief's 768 walks (section 3): none held, before 70. A slide settles where friction (4
   a second, doubled by gm-core's edge friction, whose trace starts in the floor: 13) meets
@@ -847,7 +851,7 @@ links, drops and exits, and every exit joins the same node. 60 ways between node
 land are as long on the tiles as on the whole grid (54 found, 6 none in both). Every
 committed map's grid and 400 ways on each (`path`, `path_between`, `walkable_line`,
 `reachable`, `leads`) hash the same before and after the map's flood was put into the
-functions the tiles share (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 07 and 08).
+functions the tiles share (`logs/WN1/` logs 07 and 08).
 
 Rejected: a tile made of its own seeds alone, without entries (its joins agree in any order
 by construction, but the half of a platform reached from a neighbour has no nodes, and the
@@ -873,7 +877,7 @@ first area beyond that tile, on the fine grid (`TiledNav`), and the next leg whe
 the next tile; on the last tile, to the goal. A walker that the fine way takes across the
 corner of a tile the long way does not pass through keeps to the leg it is on (sent back to
 the way from there, 17 walkers of 100 on the pair crossed such a corner back and forth for
-good: `/home/jrakic/.cache/gamengine/logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
+good: `logs/WN1/` log 16). The land's places name no roads (2.5: spawns,
 signs and their arms, goals), so the graph has none and a long way is the shortest; what a
 road would change is section 13's to decide. Measured on the tests' land (blocks of 8 cells
 there): its 9 tiles make 153 areas and 1,003 edges (17 KB), six tiles held at most; for 80
@@ -906,7 +910,7 @@ coming on (its slowest second 23 units: a trunk held it until the navigator step
 aside), and no tile is built but its post's 16. On the built pair (the same test with
 `GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
 a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
-besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+besides (`logs/WN1/` logs 25 and 26, with the edge's cost
 below). A navigator walking a body with
 gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
 where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
@@ -921,7 +925,7 @@ it keeps a cell off a drop; and a body standing where no floor is within two rin
 (on a face too steep to stand on, in the air) starts its way from the floor it comes down
 to, the nearest within four cells, a body's height above it or 300 units below it
 (`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
-(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+(the tests' equal ways), cost what they did. Why (`logs/WN1/`
 logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
 was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
 ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
@@ -1072,7 +1076,7 @@ its 1,310,720 packed, before anything that fetches a tile. The native client gro
 274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
 
 **What it lacks to the eye** (looked at on 19 captures at 1920x1080,
-`/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
+`gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
 the ground without a foot and a street is as bright as a field; ground of one kind is one
 colour with no grain, and nothing on a level square says how far a thing is but the
 horizon; a kind's border is a cell's staircase, large beside the eye; the gatehouse is a
@@ -1181,7 +1185,7 @@ package was rebased: its commits there are 9788addd to 6ae86b9c, and the build m
 above is ed5ce390's).
 
 **What it lacks to the eye** (37 captures at 1920x1080 and the walk's 14,
-`/home/jrakic/Documents/gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
+`gamengine-teams/captures/WL4b/`). *Where the land's sun meets the
 piece's baked light*: the gatehouse is a darker, greyer, textured stone (the tile
 `stone_wall` under a lightmap that knows the towers' shade and dirt: 0.66 of its paint on
 the north faces) between stretches of wall in one flat paler paint under a light with no
@@ -1419,7 +1423,7 @@ that every zone's inputs share.
      after it (8): its two caps move before land is drawn in a browser.
 - 2026-12-24, review RW1 and its fixes, package RWF1 (team World, the reviewer's seat and a
   coder's). The land was read cold on `main` and attacked; the review is
-  `/home/jrakic/Documents/gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
+  `gamengine-teams/drafts/review/RW1/REVIEW.md`, its tests are the
   crate's own, and what each fix makes true is written where it belongs (4 and 14, "After
   the first review"; 15, the pin). Here, what belongs to no other section:
   1. **A zone's line** (F5, `regions.rs`; 2.4). A point on the line two zones share is in
@@ -1622,7 +1626,7 @@ in the suite, the whole count as ignored tests) and found one fault in the two r
 
 **As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
 `gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
-study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
+study W5 (`gamengine-teams/drafts/world/W5-test-pair-spec.md` and
 its reference implementation), as a land's directory (14). The same inputs give the same
 bytes on every run. The land itself is not committed (the architect's decision of
 2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
@@ -1670,7 +1674,7 @@ specification's table says, where the reference paints bed below its designed su
 1.5 m.
 
 Measured against the reference (`cargo test -p gm-tools land`, logs in
-`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+`logs/WL3/` 05 to 09): the natural ground and the relief are
 the reference's to the bit at every node probed. Of the 1,374 heights of
 `check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
 each listed in the test with its reason: the reference read the plan's lines at their
