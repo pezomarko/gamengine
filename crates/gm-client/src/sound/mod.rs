@@ -193,6 +193,12 @@ pub struct Sound {
     /// What was started by beat (a line's or a layer's, `gm_model::sound::Beat`'s order):
     /// what a set chooses the patch of, counted as the events they are (review RA1, M3).
     pub beats: [u32; gm_model::sound::BEATS],
+    /// What was started of a bolt or an area made or let go (its line, by the rules that
+    /// make them: `bolt-made`, `area-made`, `own-shot`, `own-area`; not its flight): the
+    /// gate's "bolts and areas heard let go" (review RA3's edge of RA1's M3: `b_release`
+    /// counts a dash's `release` too). Native: the rule is the trace's.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub let_go: u32,
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
@@ -256,6 +262,8 @@ impl Sound {
             web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
             beats: [0; gm_model::sound::BEATS],
+            #[cfg(not(target_arch = "wasm32"))]
+            let_go: 0,
             dropped: 0,
             started: 0,
             volume,
@@ -353,6 +361,19 @@ impl Sound {
             .filter(|_| !heard.layer)
         {
             *n += 1;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !heard.layer
+            && heard.beat != gm_model::sound::Beat::Travel as u8
+            && matches!(
+                heard.rule,
+                cues::Rule::BoltMade
+                    | cues::Rule::AreaMade
+                    | cues::Rule::OwnShot
+                    | cues::Rule::OwnArea
+            )
+        {
+            self.let_go += 1;
         }
         // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
         // set's charge over a cast of a tick or two is the same step in both.)
@@ -600,6 +621,8 @@ impl Sound {
         for (beat, n) in gm_model::sound::Beat::ALL.iter().zip(self.beats) {
             line.push_str(&format!(" b_{}={n}", beat.name()));
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        line.push_str(&format!(" let_go={}", self.let_go));
         line.push_str(&format!(
             " saw_bodies={} saw_bolts={} saw_areas={}",
             self.saw[0], self.saw[1], self.saw[2]

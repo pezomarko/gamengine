@@ -581,11 +581,14 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    6.3–7.0 s) at least **60 dB under full scale**, the loudest window while running (1–6 s)
    no more than **35 dB under**, and the report line `sound: cues=N … steps=N` with steps
    ≥ 20, nothing dropped, the block cost within 8; then the arena with fifteen duelists
-   (`--script fight`, 20 s, as the web gate does): swings ≥ 1, staggers + hits + hurts ≥ 1,
-   launches ≥ 1, nothing dropped, the loudest window no more than 35 dB under.
+   (`--script fight`, 20 s, as the web gate does): by beat, since a row's set chooses the
+   patch (review RA1's M3), strikes ≥ 1 (`b_strike`), staggers + hits + caught + hurts ≥ 1,
+   bolts and areas let go ≥ 1 (`let_go`: a bolt or an area made or let go, by the rules that
+   make them; a dash's `release` is not one, review RA3), nothing dropped, the loudest
+   window no more than 35 dB under.
 4. **Both browser builds** in headless Chromium: the same fight with a click on the canvas
    three seconds in (which both takes the pointer and allows the sound), the page's
-   `GM-DONE` line carrying `sound: …`: `context=running`, `started ≥ 1`, swings ≥ 1, no
+   `GM-DONE` line carrying `sound: …`: `context=running`, `started ≥ 1`, strikes ≥ 1, no
    more than half the cues stolen, and `patches=` equal to the native run's hash.
 5. **The sizes**: what the phase added to the WebGPU wasm and to the native client, against
    8 (the client built alone, as the size baseline is).

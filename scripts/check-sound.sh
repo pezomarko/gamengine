@@ -137,7 +137,8 @@ else
   # By beat, not by patch: a row's set chooses the patch (SOUND.md 2.1; review RA1, M3).
   check_min "$(f "$fight" b_strike)" 1 "strikes heard in the fight"
   check_min "$(( $(f "$fight" staggers) + $(f "$fight" b_hit) + $(f "$fight" b_caught) + $(f "$fight" hurts) ))" 1 "blows heard landing in the fight (staggers + hits + caught + hurts)"
-  check_min "$(f "$fight" b_release)" 1 "bolts and areas heard let go in the fight"
+  # (Not `b_release`: a dash's `release` is one too. Review RA3's edge of M3.)
+  check_min "$(f "$fight" let_go)" 1 "bolts and areas heard let go in the fight"
   check_max "$(f "$fight" dropped)" 0 "cues dropped in the fight"
   check_max "$(f "$fight" block_us_mean)" "$(budget sound max_block_us)" "microseconds per 512-frame block in the fight"
   check_max "$(below "$tmp/fight.wav" 0 "$SECS")" "$(budget sound max_steps_db)" "dB under full scale of the loudest window of the fight"
