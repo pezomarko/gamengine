@@ -402,6 +402,26 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
         // The kill: three components from the standard list (a party with companions never
         // draws from the top list), a bandage after them (what he gives everybody he pays,
         // ECONOMY.md 12.2) and the coin, all to the one human.
+        // START.md 5, "Doors": a room's chest is opened when the room is won, then the
+        // door its key is for, in the order of the rooms; none before its room's fight.
+        let opened: Vec<&str> = o.opened.iter().map(|(key, _)| key.as_str()).collect();
+        let in_order = [
+            "chest_gate",
+            "door_hall",
+            "chest_hall",
+            "door_antechamber",
+            "chest_antechamber",
+            "door_warden",
+            "chest_warden",
+            "door_altar",
+        ];
+        assert_eq!(opened, in_order, "seed {seed}");
+        assert!(
+            o.opened[6].1 > o.secs - 30.0,
+            "seed {seed}: the Warden's chest was opened {:?} of {} s",
+            o.opened[6],
+            o.secs
+        );
         assert_eq!(o.loot.len(), 1, "seed {seed}: one recipient");
         let (_, items, coin) = &o.loot[0];
         assert_eq!(
@@ -539,14 +559,29 @@ fn roles_matter() {
         ("no healer", ["ironclad", "blade", "frostweaver"]),
         ("three blades", ["blade", "blade", "blade"]),
     ] {
-        let mut kills = 0;
-        for seed in 1..=3 {
+        // `GM_SEEDS`: more of them, for the number in COMPANIONS.md 14.
+        let seeds: u64 = std::env::var("GM_SEEDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3);
+        let (mut kills, mut first) = (0, 0);
+        for seed in 1..=seeds {
             let o = run(&squad, "blade", false, seed, 600);
             report(&format!("{label} seed {seed}"), &o);
             if o.cleared_in("warden").is_some() {
                 kills += 1;
+                first += u64::from(o.resets == 0);
             }
         }
-        assert_eq!(kills, 0, "{label} beat the Warden {kills} times of 3");
+        println!("{label}: the Warden beaten in {kills} of {seeds}, {first} at the first try");
+        // (Until the dungeon had doors, 2026-12-26, none of them ever was: offline no room
+        // was shut, and the Warden came up his stair into the Antechamber's fight. Behind
+        // his door he is met alone, and one such squad in a few gets him down at a later
+        // try. None does at the first.)
+        assert_eq!(first, 0, "{label} beat the Warden at the first try");
+        assert!(
+            kills * 2 <= seeds,
+            "{label} beat the Warden {kills} times of {seeds}"
+        );
     }
 }

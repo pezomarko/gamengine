@@ -6,7 +6,7 @@
 mod common;
 
 use common::rooms::{G, GATE, H, HALL, K, KEEP, Scene, forward, room};
-use gm_ai::director::{CALL_MS, DOWN_MS, DirectorEvent};
+use gm_ai::director::DirectorEvent;
 use gm_core::sim::{Input, ZoneEvent, buttons};
 use gm_core::tick::TickRate;
 use gm_core::vocab::EntityId;
@@ -156,80 +156,11 @@ fn a_squad_stays_with_a_commander_who_is_held() {
     );
 }
 
-#[test]
-fn a_room_that_is_down_stands_again_for_one_who_needs_it() {
-    let mut s = Scene::new(TickRate::COMBAT, &[("cutthroat", "hall", 1700.0)]);
-    let done = s.human(1300.0, K, 0);
-    s.fell(done, "hall");
-    // Somebody who has it behind him stands there: they take their time, ten minutes.
-    assert_eq!(s.back_after("hall", 60.0), None);
-    // Somebody who needs it, outside: nothing yet. In it: a few seconds.
-    let needs = s.human(1100.0, K, H);
-    assert_eq!(s.back_after("hall", 10.0), None);
-    assert!(s.director.returning(&s.zone).is_empty());
-    s.stand(needs, 1300.0);
-    s.step(&[]);
-    {
-        let returning = s.director.returning(&s.zone);
-        let [r] = returning.as_slice() else {
-            panic!("{returning:?}")
-        };
-        assert_eq!((r.encounter, r.by, r.bare), ("hall", needs, false));
-        assert_eq!(r.here, [(done, false), (needs, true)]);
-        let left = r.at.wrapping_sub(s.zone.tick);
-        assert_eq!(left, s.rate.ms_to_ticks(CALL_MS));
-    }
-    // He goes away again before they are there: nobody comes.
-    s.run(3.0, &[]);
-    s.stand(needs, 500.0);
-    assert_eq!(s.back_after("hall", 10.0), None);
-    s.stand(needs, 1300.0);
-    let secs = s.back_after("hall", 10.0).expect("they come back");
-    assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
-    assert!(s.director.returning(&s.zone).is_empty());
-
-    // He has run through the empty room to the door it opens: they come back behind him.
-    s.fell(done, "hall");
-    s.run(30.0, &[]);
-    s.stand(needs, 500.0);
-    s.fell(done, "hall");
-    s.run(30.0, &[]);
-    s.stand(needs, KEEP.0 - 17.0);
-    let secs = s.back_after("hall", 10.0).expect("they come back");
-    assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
-    s.stand(needs, 1300.0);
-
-    // Right after a fight whoever did not pass has time to read why, and no longer; and what
-    // he reads says how soon.
-    s.fell(done, "hall");
-    let told = |id| s.director.returns_for(&s.zone, id, "hall");
-    assert_eq!(told(needs), Some(DOWN_MS / 1000));
-    let ordinary = told(done);
-    assert!(ordinary > Some(300), "{ordinary:?} s: he calls nobody");
-    let secs = s.back_after("hall", 60.0).expect("they come back");
-    assert!((secs - DOWN_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
-    // A body on the post keeps them waiting, but not for ever; and what comes stands beside
-    // it, not in it (half a unit in each other, both were held there until one of them died).
-    for on in [1700.0, 1700.0 - 31.5] {
-        s.fell(done, "hall");
-        s.stand(done, on);
-        let secs = s.back_after("hall", 60.0).expect("they come back");
-        assert!((29.0..=31.0).contains(&secs), "{secs} s");
-        let foe = s.director.creatures_of(&s.zone, "hall")[0].0;
-        let own = |id: EntityId| s.zone.player(id).unwrap().aabb();
-        let off = own(foe).gap(&own(done));
-        assert!(
-            (0.0..=64.0).contains(&off),
-            "{off} from whoever is on its post"
-        );
-    }
-}
-
 /// The Antechamber is won and its wash is left (START.md 5): his stage is not passed, and
-/// the venomers are not raised over his head while he looks for the shrine. For another who
-/// has not fought them they are.
+/// nobody is raised over his head while he looks for the shrine: in a raid nothing stands
+/// up by itself (START.md 5, "Doors"; the dungeon's creatures have no return of their own).
 #[test]
-fn who_owes_only_the_wash_needs_nobody_again() {
+fn who_owes_only_the_wash_is_owed_it_and_nothing_stands_up() {
     let mut s = Scene::new(TickRate::COMBAT, &[("venomer", "antechamber", 1500.0)]);
     let rooms = vec![
         room("gate", GATE),
@@ -242,15 +173,9 @@ fn who_owes_only_the_wash_needs_nobody_again() {
     common::poison(&mut s.zone, me, venomer);
     s.fell(me, "antechamber");
     assert!(s.director.owes(me, "antechamber"));
-    assert_eq!(
-        s.director.returns_for(&s.zone, me, "antechamber"),
-        Some(600)
-    );
+    assert_eq!(s.director.returns_for(&s.zone, me, "antechamber"), None);
     assert_eq!(s.back_after("antechamber", 60.0), None);
-    let other = s.human(1250.0, K, H);
-    let secs = s.back_after("antechamber", 10.0).expect("they come back");
-    assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
-    assert!(!s.director.owes(other, "antechamber"));
+    assert!(s.director.returning(&s.zone).is_empty());
 }
 
 /// "No farm" (START.md 5): an hour of somebody who fells the Warden whenever he stands, and
