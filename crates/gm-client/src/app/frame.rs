@@ -559,22 +559,26 @@ impl App {
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
     /// where they are hit.
     fn touch_frame(&mut self, watching: bool, bench: bool) {
-        self.pointer.touch_buttons =
-            if self.pointer.fingers.seen && !watching && !bench && !self.screen_up() {
-                let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
-                    (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
-                });
-                let use_in_reach = self.use_prompt().is_some();
-                touch_controls(
-                    size,
-                    self.ui_scale(),
-                    self.hud_kept.layout.as_ref(),
-                    self.rpg_mode(),
-                    use_in_reach,
-                )
-            } else {
-                Vec::new()
-            };
+        self.pointer.touch_buttons = if self.pointer.fingers.seen
+            && !watching
+            && !bench
+            && !self.screen_up()
+            && !self.screens.moments.acting()
+        {
+            let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
+                (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
+            });
+            let use_in_reach = self.use_prompt().is_some();
+            touch_controls(
+                size,
+                self.ui_scale(),
+                self.hud_kept.layout.as_ref(),
+                self.rpg_mode(),
+                use_in_reach,
+            )
+        } else {
+            Vec::new()
+        };
     }
 
     /// The world is drawn from the camera's leaf; then the frame's texture from the
@@ -731,6 +735,7 @@ impl App {
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
             );
         }
+        let acting = self.screens.moments.acting();
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
@@ -759,7 +764,9 @@ impl App {
                         BodySide::Neutral => crate::fx::Ring::Chosen,
                     })
             };
-            if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
+            // (No ring while the rite is played: a ring is the HUD's.)
+            let standing = body.anim != gm_core::sim::anim::DEAD && !acting;
+            if let Some(ring) = ring.filter(|_| standing) {
                 crate::fx::side_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
@@ -767,7 +774,7 @@ impl App {
                 );
             }
             // The ring of its aspects at its feet (MODELS.md 9, LOOK.md 13).
-            if body.anim != gm_core::sim::anim::DEAD && body.aspects != 0 {
+            if standing && body.aspects != 0 {
                 crate::fx::aspect_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
@@ -836,7 +843,8 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        if watching || bench || self.screens.front_up || self.screens.title.is_some() {
+        let acting = self.screens.moments.acting();
+        if watching || bench || acting || self.screens.front_up || self.screens.title.is_some() {
             self.hud_kept.ui.seen.clear();
             self.hud_kept.layout = None;
             return;

@@ -1232,7 +1232,6 @@ impl App {
         event_loop: &ActiveEventLoop,
     ) -> Option<(Vec3, f32, f32)> {
         self.respec_hotkeys();
-        self.viewport_of_mode();
         let o = self.online.as_mut()?;
         // The camera's jolts of the frames before return; one made in this frame (a word as
         // it comes, a word shown, the own contact) is whole in this frame's camera, which
@@ -1252,6 +1251,9 @@ impl App {
         if !self.in_zone() {
             return Some(self.here());
         }
+        // (The rite is over before anything of the frame is seen from its eye.)
+        self.act_step();
+        self.viewport_of_mode();
         self.face_as_placed();
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
@@ -1274,7 +1276,8 @@ impl App {
         self.at_the_door();
         #[cfg(not(target_arch = "wasm32"))]
         self.script_seen(&seen, own_anim);
-        Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
+        let own = self.own_view(frame_dt, &predicted, &seen, own_anim);
+        Some(self.act_view(own))
     }
 
     /// What a UI script reads of this frame (CLIENT.md 9.1, `script::stage::Game`): the
@@ -1418,7 +1421,7 @@ impl App {
     /// The camera is the character's mode's (MODES.md 2).
     fn viewport_of_mode(&mut self) {
         if let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) {
-            self.view.viewport = if c.sheet.kit.mode.third_person() {
+            self.view.viewport = if c.sheet.kit.mode.third_person() || self.act_seen() {
                 Viewport::Third
             } else {
                 Viewport::First
@@ -2586,6 +2589,7 @@ impl App {
         let viewport = self.view.viewport;
         let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
+        let act = self.act_holds();
         let bsp = &self.bsp;
         // The other bodies, for the RPG mode's orders.
         let o = self.online.as_ref()?;
@@ -2616,9 +2620,12 @@ impl App {
             .flatten();
         let gun = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
         // The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
-        // without one they wait for a click.
+        // without one they wait for a click. (Not while the rite is played: a press then is
+        // no order for after it.)
         if rpg {
-            Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
+            if act.is_none() {
+                Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
+            }
             // Whoever gets up again does not go back at them by himself.
             if self.rpg.fights() && !c.own_alive {
                 self.rpg.halt();
@@ -2687,6 +2694,16 @@ impl App {
             } else {
                 self.input
                     .sim_input(yaw, self.sim.yaw, pitch, dodge, gun, rpg_frame)
+            };
+            // The rite holds still what the keys would do (`crate::act`).
+            let input = match act {
+                Some((yaw, t)) => SimInput {
+                    buttons: crate::act::presses(t, c.mover.seated()),
+                    yaw,
+                    held: input.held,
+                    ..SimInput::default()
+                },
+                None => input,
             };
             // A press of an item key that begins no use is said why (MODES.md 11.3):
             // what the predicted body knows (an empty cell, the air, the hands, a
@@ -2986,7 +3003,10 @@ impl App {
                 self.view.rig.forget();
                 eye
             }
-            Viewport::Third => self.outside(&seat, frame_dt),
+            Viewport::Third => match self.act_eye() {
+                Some(eye) => eye,
+                None => self.outside(&seat, frame_dt),
+            },
         };
         Seen {
             centre,
@@ -3884,6 +3904,7 @@ impl App {
         }
         self.scene.effects.draw(seen.camera, &mut self.scene.fx);
         self.fires(seen.camera);
+        self.act_light(seen.camera);
         if predicted.rpg {
             let waits = self.rpg.waits_for_a_click(frame_dt);
             if let Some(goal) = self.rpg.walk {
@@ -4123,7 +4144,9 @@ impl App {
         let build = &c.sheet.build;
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
-        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
+        // (Before the altar he faces it, whatever his style: `crate::act`.)
+        let acting = self.screens.moments.acting();
+        let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked && !acting;
         // (In the air it goes where it jumped, whatever is held.)
         let wish = if c.mover.mv.on_ground {
             self.view.wish

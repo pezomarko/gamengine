@@ -26,6 +26,8 @@ impl App {
             self.screens.moments.struck = self.seconds();
         }
         if me == Some(target) {
+            // (He has his hands back at once: the rite holds nobody down under a blow.)
+            self.act_ends();
             self.took_blow(attacker, amount);
         }
     }

@@ -97,7 +97,7 @@ pub enum PracticeAsk {
     Form(bool),
     End,
     /// What hangs on the racks in reach, and what each thing would bring this body:
-    /// answered by `Rack`, and nothing begins by it. v45.
+    /// answered by `Rack`, and nothing begins by it. v46.
     Look,
 }
 
@@ -114,7 +114,7 @@ pub struct PracticeState {
 }
 
 /// A thing on a practice rack, as the body that looks at it would have it (START.md 3.3).
-/// v45.
+/// v46.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub struct RackThing {
     /// Its template's key: what `PracticeAsk::Take` names.
@@ -128,7 +128,7 @@ pub struct RackThing {
     pub brings: Brings,
 }
 
-/// Why a thing on the rack is not for these hands. v45.
+/// Why a thing on the rack is not for these hands. v46.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum RackNo {
     /// The control style's hands do not hold it.
@@ -139,7 +139,7 @@ pub enum RackNo {
 
 /// What a thing in hand puts on the bar for one body: indexes into the pack's abilities,
 /// `None` where it changes nothing. (The zone knows which weapon brings what; a client reads
-/// no item content.) v45.
+/// no item content.) v46.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub struct Brings {
     pub attack: Option<u16>,
@@ -165,6 +165,16 @@ pub struct RiteForm {
     pub in_hand: bool,
 }
 
+/// What the Essence would become in a kind of weapon the character does not carry (START.md
+/// 3.2): said on the card and named by no `Bind`.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteOther {
+    /// The key of a template of that kind: the content's first.
+    pub template: String,
+    /// The key of the ability it would become.
+    pub form: String,
+}
+
 /// What the rite's card shows (START.md 3.2), from the hub, as it was when `Altar` was
 /// asked: whether the rite may be performed, what it will fix, and the forms the
 /// Essence may take. The zone remembers which build this card showed: a `Bind` fixes
@@ -187,6 +197,10 @@ pub struct RiteCard {
     /// hands of the build's control style take (a First Person build's: what shoots); the one
     /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
+    /// Every other form the Essence may take in the hands of the build's control style, with
+    /// a weapon it takes it in: none of `forms`, each once, in the content's order. One who
+    /// wants one of these goes and gets that weapon first. Empty when `essence` is some. v45.
+    pub others: Vec<RiteOther>,
     /// The weapon in hand takes none (a firearm), or the hand is empty: the place to
     /// say that one may bind without an Essence and wake it later.
     pub in_hand_takes_none: bool,
@@ -1117,7 +1131,7 @@ pub enum FromZone {
     /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
     /// was done, or a line of the zone when it was not.
     RiteLate,
-    // v45 (START.md 3.3).
+    // v46 (START.md 3.3).
     /// The answer to `PracticeAsk::Look`: everything on the racks in reach, what the hands
     /// can take first; or why this body may take nothing now, in words for the player.
     Rack(Result<Vec<RackThing>, String>),
@@ -1565,6 +1579,10 @@ mod tests {
                     template: "sword".into(),
                     form: "break_armor".into(),
                     in_hand: true,
+                }],
+                others: vec![RiteOther {
+                    template: "bow".into(),
+                    form: "arrow_rain".into(),
                 }],
                 in_hand_takes_none: false,
                 essence: None,
