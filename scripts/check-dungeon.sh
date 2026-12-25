@@ -34,6 +34,9 @@ RAIDS="$(budget companions raids)"
 MAP=assets/maps/built/dungeon.bsp
 RECRUITS=ironclad,mender,frostweaver
 DROP=core/iron,frame/ash,catalyst/basalt
+# And what he gives everybody he pays, beside the share (creatures.toml, `each`: a bandage,
+# ECONOMY.md 12.2): told after the parts; in an inventory it is a stack, not a component.
+EACH=kit
 
 mode=offline
 for a in "$@"; do
@@ -88,7 +91,7 @@ raid_checks() {
   [[ -n "$warden" ]] || { fail "the Warden was not cleared: $(field "$line" cleared)"; return; }
   atleast "$warden" "$MIN_CLEAR" "seconds the Warden took"
   atmost "$warden" "$MAX_CLEAR" "seconds the Warden took"
-  equal "$(field "$line" loot)" "[$DROP]" "the drop"
+  equal "$(field "$line" loot)" "[$DROP,$EACH]" "the drop"
   # (The Warden's coin: 2 silver, all of it the one leader's, at the owner's scale of
   # 2026-12-24, ECONOMY.md 12; it was 30.)
   equal "$(field "$line" coin)" 2 "the coin"

@@ -379,13 +379,23 @@ layers = ["catalyst", "gem"]
 
 # Stacks (MODES.md 11.1): one row and one slot, merged up to the cap, which is the strict
 # limit of what a body carries. A firearm names the stack its reserve is drawn from
-# (`ammo` in abilities.toml); a kit heals. Bought at the quartermaster's stall in town.
+# (`ammo` in abilities.toml); a kit heals. Bought at the supplier's stall in town.
+#
+# `lot` and `price` are a stack's place on the price ladder (ECONOMY.md 12.2): so many are
+# sold together for so much silver, and a seller of the stack asks that (`gm-bot --sell-at
+# ladder`; `scripts/dev/play.sh` hands the supplier one lot a slot). The owner, 2026-12-25:
+# "for 5s player should be able to buy some rounds, as FPS might have used all up in the
+# run, few base rounds maybe should be purchasable for that": a silver buys one bandage, or
+# ten balls; a first journey's five buy a full pouch of thirty and two bandages. (Until
+# then the supplier asked 10 silver a lot, and a gold before that.)
 [[template]]
 id = "ball"               # the musket's: the root's AWP carries 30
 icon = "it_ball"
 kind = "stack"
 layers = []
 cap = 30
+lot = 10
+price = 1
 
 [[template]]
 id = "pistol_round"
@@ -393,6 +403,8 @@ icon = "it_ball"          # one picture for the three kinds of shot: a pouch of 
 kind = "stack"
 layers = []
 cap = 64
+lot = 16
+price = 1
 
 [[template]]
 id = "carbine_round"      # the root's rifles carry 90
@@ -400,6 +412,8 @@ icon = "it_ball"
 kind = "stack"
 layers = []
 cap = 90
+lot = 30
+price = 1
 
 [[template]]
 id = "kit"                # used with F, in every mode
@@ -408,14 +422,15 @@ kind = "stack"
 layers = []
 cap = 5
 heals = 30               # a third of a body of 100 (MATRIX.md: 50 + 4 × con)
+lot = 1
+price = 1
 
 # The forge's fee (ITEMS.md 6.6), by the made thing's tier: a craft whose whole edge (the
 # sum of its parts', per mille) is `edge` or less, and above the row before, is forged for
-# `fee` silver, burned. At the owner's scale of 2026-12-24 (ECONOMY.md 12: "20 silver
-# should be a lot in game"): about a tenth of what the made thing is worth. The first four
-# rows are what the first days make and were set then; the last two keep the size the old
-# rule gave them (a silver per two of edge: 20 for iron on oak, 98 for the best) and wait
-# for the owner with the prices below.
+# `fee` silver, burned. At the owner's scale (ECONOMY.md 12: "20 silver should be a lot in
+# game"), and on the price ladder of 2026-12-25 (12.2): about a tenth of what the made
+# thing's parts cost at the smith, a silver at least. The row a newcomer meets is the
+# fourth: the Warden's own three parts are forged for what a first journey leaves him.
 
 # The starter's make: tin on oak.
 [[forge]]
@@ -430,35 +445,59 @@ fee = 2
 # The standard on a better mount, or with a plain gem.
 [[forge]]
 edge = 60
-fee = 5
+fee = 3
 
 # With an element stone: the Warden's own parts make 85.
 [[forge]]
 edge = 90
-fee = 10
+fee = 5
 
-# Steel and ironwood; what a party of people takes from a boss, 135.
+# Steel and ironwood with a stone; what a party of people takes from a boss, 135.
 [[forge]]
 edge = 140
-fee = 50
+fee = 15
 
 # The best there is (195 today; 250 is the cap on a craft).
 [[forge]]
 edge = 250
-fee = 100
+fee = 40
 
-# Every material carries `price`, what the smith sells it for in silver (ITEMS.md 6.6; the
-# ladder of GEAR.md 8: by edge, the bosses' two dear so the test shop has them too). NOT
-# at the owner's scale of 2026-12-24 yet, by his word ("current NPCs selling stuff is just
-# proof of concept"): ECONOMY.md 12 lists each beside what that scale would make it.
+# Every material carries `price`, what the smith sells it for in silver, burned (ITEMS.md
+# 6.6). The price ladder of 2026-12-25 (ECONOMY.md 12.2), at the owner's scale ("20 silver
+# should be a lot in game ... 100g should be buy everything few times over"): five steps
+# of whole silver, each about three times the one before, by what a part adds.
+#
+#   1    the starter's make: tin, oak
+#   5    the first better part: bronze, yew, quartz
+#   15   the standard, and what the Warden drops: iron, ash
+#   30   an element stone (the Warden drops basalt)
+#   50   steel, ironwood, garnet
+#   100  opal
+#   150  a boss's own for a party of people: dragonbone, whalebone
+#
+# A made thing is worth its parts and its forging: tin on oak 3, iron on oak 18, the
+# Warden's three 65, the best sword 5 gold 70. The best of every worn place, bought and
+# forged once, is 30 gold 55 (a test of gm-content holds it under a third of 100 gold).
+# Within a layer nothing better is cheaper (checked at load), and each layer stands
+# cheapest first, as the smith's shelves show it. (Until then: tin 5, bronze 10, iron 15,
+# steel 150, dragonbone 500; oak 5, yew 30, ash 60, ironwood 150, whalebone 500; a stone
+# 100; quartz 20, garnet 150, opal 300: GEAR.md 8's ladder of 2026-10-16, a proof of
+# concept by the owner's word.)
 
 # Cores: weight and physical bias.
 [[material]]
 id = "core/tin"
 icon = "mat_tin"
-price = 5
+price = 1
 edge = 10
 tint = [0.80, 0.82, 0.78]
+
+[[material]]
+id = "core/bronze"
+icon = "mat_bronze"
+price = 5
+edge = 20
+tint = [0.80, 0.56, 0.32]
 
 [[material]]
 id = "core/iron"
@@ -467,23 +506,16 @@ price = 15
 edge = 30
 
 [[material]]
-id = "core/bronze"
-icon = "mat_bronze"
-price = 10
-edge = 20
-tint = [0.80, 0.56, 0.32]
-
-[[material]]
 id = "core/steel"
 icon = "mat_steel"
-price = 150
+price = 50
 edge = 45
 tint = [0.74, 0.78, 0.84]
 
 [[material]]
 id = "core/dragonbone"
 icon = "mat_dragonbone"
-price = 500
+price = 150
 edge = 60
 tint = [0.92, 0.88, 0.76]
 
@@ -492,35 +524,35 @@ tint = [0.92, 0.88, 0.76]
 [[material]]
 id = "frame/oak"
 icon = "mat_oak"
-price = 5
+price = 1
 edge = 10
 stamina = 100
 
 [[material]]
-id = "frame/ash"
-icon = "mat_ash"
-price = 60
-edge = 25
-stamina = 90
-
-[[material]]
 id = "frame/yew"
 icon = "mat_yew"
-price = 30
+price = 5
 edge = 18
 stamina = 95
 
 [[material]]
+id = "frame/ash"
+icon = "mat_ash"
+price = 15
+edge = 25
+stamina = 90
+
+[[material]]
 id = "frame/ironwood"
 icon = "mat_ironwood"
-price = 150
+price = 50
 edge = 35
 stamina = 100
 
 [[material]]
 id = "frame/whalebone"
 icon = "mat_whalebone"
-price = 500
+price = 150
 edge = 45
 stamina = 75
 
@@ -530,7 +562,7 @@ stamina = 75
 [[material]]
 id = "catalyst/ember"
 icon = "mat_ember"
-price = 100
+price = 30
 edge = 30
 element = "fire"
 status = "burn"
@@ -541,7 +573,7 @@ magnitude = 1.0
 [[material]]
 id = "catalyst/rime"
 icon = "mat_rime"
-price = 100
+price = 30
 edge = 30
 element = "water"
 status = "chill"
@@ -552,7 +584,7 @@ magnitude = 1.0
 [[material]]
 id = "catalyst/thunderstone"
 icon = "mat_thunderstone"
-price = 100
+price = 30
 edge = 30
 element = "electric"
 status = "shock"
@@ -563,7 +595,7 @@ magnitude = 1.0
 [[material]]
 id = "catalyst/umbra"
 icon = "mat_umbra"
-price = 100
+price = 30
 edge = 30
 element = "grass"
 status = "weaken"
@@ -574,7 +606,7 @@ magnitude = 0.10
 [[material]]
 id = "catalyst/basalt"
 icon = "mat_basalt"
-price = 100
+price = 30
 edge = 30
 element = "ground"
 status = "slow"
@@ -585,7 +617,7 @@ magnitude = 0.20
 [[material]]
 id = "catalyst/zephyr"
 icon = "mat_zephyr"
-price = 100
+price = 30
 edge = 30
 element = "air"
 status = "expose"
@@ -604,19 +636,19 @@ magnitude = 1.0
 [[material]]
 id = "gem/quartz"
 icon = "mat_quartz"
-price = 20
+price = 5
 edge = 10
 
 [[material]]
 id = "gem/garnet"
 icon = "mat_garnet"
-price = 150
+price = 50
 edge = 20
 ward = "fire"
 
 [[material]]
 id = "gem/opal"
 icon = "mat_opal"
-price = 300
+price = 100
 edge = 30
 ward = "catalyst"

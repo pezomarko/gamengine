@@ -111,11 +111,27 @@ started $town_pid "the town" "$tmp/town.log"
 BY_SMITH="-580,-32,25 180"
 AT_FORGE="-780,64,25 180"
 # (The operator adds to the purse a new character arrives with, journey.toml [start],
-# START.md 4, 2026-12-24: 2 silver at the owner's scale, so nearly all of the 3 gold is
-# the operator's. The smith's prices are the proof of concept's still, ECONOMY.md 12.)
+# START.md 4: nothing since 2026-12-24, so all of the 3 gold is the operator's.)
 PURSE=300
 START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
 [[ "$START_PURSE" =~ ^[0-9]+$ ]] || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
+# The smith's prices and the forge's fee are the content's (items.toml: a material's
+# `price`, the `[[forge]]` rows; ECONOMY.md 12.2, the price ladder): what the screens must
+# show is worked out from them, so that no amount is written into a step.
+price_of() { awk -v id="\"$1\"" '$1 == "id" { t = $3 } t == id && $1 == "price" { print $3; exit }' assets/content/items.toml; }
+fee_for() { awk -v e="$1" '/^\[\[forge\]\]/ { f = 1 } f && $1 == "edge" { edge = $3 } f && $1 == "fee" && e <= edge { print $3; exit }' assets/content/items.toml; }
+IRON="$(price_of core/iron)"; OAK="$(price_of frame/oak)"; FEE="$(fee_for 40)"
+for n in "$IRON" "$OAK" "$FEE"; do
+  [[ "$n" =~ ^[0-9]+$ ]] || { echo "FAIL: items.toml names no price for iron or oak, or no fee for a craft of 40"; exit 1; }
+done
+# An amount of silver as the screens say it (WORDS.md 3.5: "2 gold 70 silver", "30 silver").
+coins() { # silver
+  local g=$(($1 / 100)) s=$(($1 % 100))
+  if (( g > 0 && s > 0 )); then echo "$g gold $s silver"
+  elif (( g > 0 )); then echo "$g gold"
+  elif (( s > 0 )); then echo "$s silver"
+  else echo "No coin"; fi
+}
 # The operator's hand: a place for a character made by a client, and coin.
 place() { # character, spot
   local out="" placed=0
@@ -183,31 +199,31 @@ EOS
   "${hub[@]}" --grant-coin Crafter $((PURSE - START_PURSE)) > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for the crafter"; return; }
 
   # 4. The shop: by the smith, E, iron and oak bought at the prices shown.
-  { echo "$login"; cat <<'EOS'
+  { echo "$login"; cat <<EOS
 wait screen game
 expect #notice.prompt says "Smith"
 say shot by-the-smith
 sleep 2
 key E
 wait screen smithy
-expect "You have 3 gold"
+expect "You have $(coins $PURSE)"
 expect "Cores"
 expect "Gems"
 expect #smithy.buy off
 expect #smithy.essence off
 click #smithy.shelf.core.core_iron
 expect "The standard. What most things are made of."
-expect "Price 15 silver"
+expect "Price $(coins "$IRON")"
 say shot shop
 sleep 2
 click #smithy.buy
 expect "Bought: Iron. It is in your inventory."
-expect "You have 2 gold 85 silver"
+expect "You have $(coins $((PURSE - IRON)))"
 click #smithy.shelf.frame.frame_oak
-expect "Price 5 silver"
+expect "Price $(coins "$OAK")"
 click #smithy.buy
 expect "Bought: Oak. It is in your inventory."
-expect "You have 2 gold 80 silver"
+expect "You have $(coins $((PURSE - IRON - OAK)))"
 hover #smithy.shelf.gem.gem_opal
 say shot shop-tooltip
 sleep 2
@@ -221,7 +237,7 @@ EOS
   pid=$!; pids+=("$pid")
   n="$(shots "$tmp/shop.log" $pid by-the-smith shop shop-tooltip)"
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/shop.log"; then
-    ok "by script: the smith's wares by the smith, iron and oak bought at the prices shown, the purse 20 silver lighter ($n captures)"
+    ok "by script: the smith's wares by the smith, iron and oak bought at the prices shown, the purse $(coins $((IRON + OAK))) lighter ($n captures)"
   else
     show "$tmp/shop.log"; fail "the shop by script did not reach its end"; return
   fi
@@ -231,7 +247,7 @@ EOS
   #    the sword forged, found in the inventory (the second one there: a new soldier
   #    arrives with a sword, START.md 4).
   place Crafter "$AT_FORGE" || return
-  { echo "$login"; cat <<'EOS'
+  { echo "$login"; cat <<EOS
 wait screen game
 expect #notice.prompt says "Forge"
 say shot at-the-forge
@@ -248,12 +264,12 @@ click #forge.part.frame_oak
 expect #forge.slot.frame says "Oak"
 expect "Makes: Sword"
 expect "Quality 40 of 250"
-expect "Fee 2 silver"
+expect "Fee $(coins "$FEE")"
 say shot forge
 sleep 2
 click #forge.make
 expect "Forged: Sword. It is in your inventory."
-expect "You have 2 gold 78 silver"
+expect "You have $(coins $((PURSE - IRON - OAK - FEE)))"
 expect #forge.slot.core says "nothing"
 say shot forged
 sleep 2
@@ -272,20 +288,20 @@ EOS
   pid=$!; pids+=("$pid")
   n="$(shots "$tmp/forge.log" $pid at-the-forge forge forged inventory)"
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/forge.log"; then
-    ok "by script: the forge at the hearth, iron and oak put in by a click each, a sword of 40 for a fee of 2 silver forged, in the inventory ($n captures)"
+    ok "by script: the forge at the hearth, iron and oak put in by a click each, a sword of 40 for a fee of $(coins "$FEE") forged, in the inventory ($n captures)"
   else
     show "$tmp/forge.log"; fail "the forge by script did not reach its end"; return
   fi
   quiet "$tmp/forge.log" "the desktop client, at the forge"
 
-  # 6. The books: 22 silver burned (15 + 5 for the parts, 2 the forge's fee: the standard's
-  #    tier, items.toml [[forge]], at the owner's scale of 2026-12-24, ECONOMY.md 12; the
-  #    fee was 20 and the sum 40), nothing astray.
+  # 6. The books: what the two parts and the forging cost is burned (18 silver on the price
+  #    ladder of 2026-12-25, ECONOMY.md 12.2: iron 15, oak 1, the standard's fee 2; it was
+  #    22 with oak at 5, and 40 while the fee was 20), nothing astray.
   local line; line="$("${hub[@]}" --audit 2>/dev/null | /usr/bin/grep -a "^audit:" || true)"
   [[ -n "$line" ]] || { fail "the hub's audit said nothing"; return; }
   echo "$line"
   equal "$(echo "$line" | sed -n 's/.* unsound=\([0-9-]*\).*/\1/p')" 0 "balances that disagree with the ledger"
-  equal "$(echo "$line" | sed -n 's/.* burned=\([0-9]*\).*/\1/p')" 22 "silver burned by the smith and the forge"
+  equal "$(echo "$line" | sed -n 's/.* burned=\([0-9]*\).*/\1/p')" "$((IRON + OAK + FEE))" "silver burned by the smith and the forge"
 }
 desktop
 echo "captures and logs: $tmp"

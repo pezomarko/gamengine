@@ -226,7 +226,7 @@ pub(crate) async fn bandage_used(
 }
 
 /// `given` bandages came back to the inventory `inv` for those used out of it.
-async fn bandages_back(tx: &mut Tx<'_>, inv: i64, given: u32) -> Result<(), EconError> {
+pub(crate) async fn bandages_back(tx: &mut Tx<'_>, inv: i64, given: u32) -> Result<(), EconError> {
     sqlx::query("update holders set bandages_used = greatest(bandages_used - $2, 0) where id = $1")
         .bind(inv)
         .bind(given.min(i32::MAX as u32) as i32)

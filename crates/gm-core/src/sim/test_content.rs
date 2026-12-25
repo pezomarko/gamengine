@@ -4033,6 +4033,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     "catalyst/basalt".into(),
                 ],
                 coin: 2,
+                each: vec!["kit".into()],
             }),
             still: false,
             npc: false,

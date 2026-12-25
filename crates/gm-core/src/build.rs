@@ -74,6 +74,10 @@ pub struct Loot {
     pub top: Vec<String>,
     /// Silver, split among the recipients.
     pub coin: u32,
+    /// What each recipient is given beside its share, one of each (ECONOMY.md 12.2: a
+    /// run pays its coin and a healing kit): stacks of `items.toml`, by template. The
+    /// hub puts one onto the stack carried, up to its cap, and makes nothing beyond it.
+    pub each: Vec<String>,
 }
 
 /// A creature (COMPANIONS.md 8.1): a build without a budget, with its health set by content.
@@ -490,6 +494,10 @@ pub struct ContentPack {
     pub stages: Vec<StageDef>,
     pub after: Vec<AfterDef>,
     pub start: StartDef,
+    /// What the smith takes to move an Essence into another weapon of its form, in silver,
+    /// burned (SKILLS.md 4; `journey.toml`, `[essence] fee`). The client shows it and the
+    /// hub asks for it: both read this row.
+    pub essence_fee: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

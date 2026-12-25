@@ -917,6 +917,15 @@ Built as 11.1–11.5 say, with these readings:
   one) whenever it carries nothing; a keeper bot lists every stack it carries beside
   what can be worn. The prices of 11.4 are approximated: every listing is the same (a kit
   included) until the bot's `--sell-at` takes a price per template.
+  **Since 2026-12-25 it does** (`--sell-at ladder`: ECONOMY.md 12.2, the price ladder): a
+  lot and its price are rows of items.toml (`lot`, `price`), the supplier is handed a lot a
+  slot and asks a silver a lot: one bandage, ten balls, sixteen pistol rounds, thirty
+  carbine rounds. 11.4's table had the bandage at twice ten balls and thirty carbine
+  rounds at one and a half times; the bandage is at one because it heals 30 now (50 then)
+  and a newcomer's first silver is one, and there is no half silver. The owner, that day:
+  "for 5s player should be able to buy some rounds, as FPS might have used all up in the
+  run, few base rounds maybe should be purchasable for that": five silver are a full pouch
+  of thirty balls and two bandages.
 - Tests: `gm-hub` `stacks_merge_to_the_cap_and_are_spent_through_the_zone` (the grant
   onto the stack and at the cap, the inventory's words, the reading, `Consume` and its
   refusal, a stall's sale onto the buyer's stack, the refusal past the buyer's cap with

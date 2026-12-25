@@ -621,7 +621,7 @@ pub enum HubRequest {
     /// Whoever plays this character of the session's account now, in another window or on
     /// another device, is sent away: its zone is told to drop it (`HubNotice::Kick`), saves
     /// it and lets it go, as at a `Logout`; an `Enter` is let in as soon as it has (`Busy`
-    /// until then). Answered `Ok`, also when nobody played it. v35.
+    /// until then). Answered `Ok`, also when nobody played it. v36.
     PlayHere {
         session: SessionId,
         character: CharacterId,
@@ -788,6 +788,9 @@ pub enum ZoneEconOp {
     /// one only per `reference`, so the zone may repeat it until it is answered. A
     /// recipient who is no longer playing in the zone gets no coin, and its components lie
     /// on the zone's ground. Answered `Ids`, or `Done` when the kill was paid before.
+    /// Since v35 a `components` entry may name a stack's template in place of a material
+    /// (a kit: what the kill gives everybody it pays, ECONOMY.md 12.2): one more onto the
+    /// stack carried, nothing at its cap or for one who has gone, and no id answered.
     GrantKill {
         reference: i64,
         components: Vec<(CharacterId, String)>,
@@ -1058,10 +1061,6 @@ pub struct GearReading {
     /// a build of a smaller number asks for the build (`HubRequest::Build`). v27.
     pub build_seq: u64,
 }
-
-/// What the smith takes to move an Essence into another weapon of its form, in silver
-/// (SKILLS.md 4): a plain sword's forging.
-pub const ESSENCE_FEE: i64 = 20;
 
 /// The Essence: the form it took at the rite, and whether the weapon in hand holds it.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
@@ -1511,7 +1510,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 35;
+pub const HUB_VERSION: u8 = 36;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.
