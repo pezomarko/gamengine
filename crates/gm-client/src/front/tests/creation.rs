@@ -122,8 +122,8 @@ fn a_done_step_leads_back_to_it_and_one_to_come_does_not_lead_on() {
 fn the_words_of_a_style_s_keys_stand_in_one_column() {
     for size in crate::ui::tests::SIZES {
         let mut run = newcomer(Vec::new());
-        run.size = size;
-        run.bundle = true;
+        (run.size, run.bundle) = (size, true);
+        run.frame(&UiInput::default());
         run.click("#create.next");
         run.frame(&UiInput::default());
         for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
