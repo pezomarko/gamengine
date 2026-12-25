@@ -37,7 +37,7 @@ mod fingers;
 use fingers::*;
 mod sight;
 pub(crate) use sight::SightFacts;
-use sight::hud_sight;
+use sight::{hud_sight, sight_on};
 
 /// What the HUD asks of its canvas beside what the toolkit's has: a disc or a part of
 /// one (a finger's stick and its round buttons), and one layer for everything. A canvas
@@ -205,7 +205,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     };
     hud_tags(ui, vp, view.tags, &marks, &still.all);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
-        hud_goal(ui, goal, way);
+        hud_goal(ui, goal, way, facts.sight.is_some());
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);

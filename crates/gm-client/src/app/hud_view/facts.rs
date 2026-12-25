@@ -22,7 +22,7 @@ pub(crate) struct HudFacts {
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
     pub gun: Option<GunFacts>,
-    /// The First Person style's sight.
+    /// The sight of a style that aims with the middle of the frame.
     pub sight: Option<SightFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
@@ -238,6 +238,8 @@ pub(crate) struct FrameSeen<'a> {
     pub target: Option<TargetSeen>,
     pub own_name: &'a str,
     pub scoped: bool,
+    /// The body under the sight is out of the weapon's reach.
+    pub falls_short: bool,
     pub fingers: bool,
     /// The cell under a free pointer, as the last frame laid the bar out.
     pub hovered: Option<usize>,
@@ -380,7 +382,7 @@ impl HudFacts {
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: tracker_facts(o, pack, stage, goal.as_ref()),
             goal,
-            sight: SightFacts::of(c, gun.as_ref()),
+            sight: SightFacts::of(c, gun.as_ref(), seen.falls_short),
             gun,
             commanding: c.mover.commanding(c.tick),
             cells,

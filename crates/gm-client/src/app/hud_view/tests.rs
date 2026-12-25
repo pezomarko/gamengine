@@ -128,7 +128,13 @@ fn fight() -> HudFacts {
         }),
         goal: None,
         gun: None,
-        sight: None,
+        // (A bow's.)
+        sight: Some(SightFacts {
+            cone: 0.3,
+            falls: [0.04, 0.06],
+            fov: 75.0,
+            falls_short: false,
+        }),
         commanding: false,
     }
 }

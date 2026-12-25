@@ -1,6 +1,6 @@
-//! What the First Person style adds to the frame (MODES.md 3.3, 3.8): the own shot drawn out
-//! of the weapon to the point under the sight, and the closer look of a weapon that has no
-//! sights of its own.
+//! What aiming with the middle of the frame adds to it (MODES.md 15): the own shot of the
+//! First Person style drawn out of the weapon to the point under the sight, the closer look
+//! of a weapon that has no sights of its own, and what the weapon in hand does not reach.
 
 use super::*;
 
@@ -20,6 +20,48 @@ pub(super) fn looked_closer(zoom: f32, held: Option<bool>, dt: f32) -> f32 {
         Some(false) => (zoom - step).clamp(1.0, CLOSER),
         None => 1.0,
     }
+}
+
+/// What the weapon in hand shoots, in a style that aims with the middle of the frame.
+pub(super) fn sight_bolt(c: &ClientState) -> Option<&gm_core::vocab::Projectile> {
+    let kit = &c.sheet.kit;
+    if kit.mode == gm_core::vocab::Mode::Rpg {
+        return None;
+    }
+    let hand = kit.abilities.get(c.mover.in_hand(kit)? as usize)?;
+    hand.steps.iter().find_map(|s| match &s.verb {
+        gm_core::vocab::Verb::Projectile(p) => Some(p),
+        _ => None,
+    })
+}
+
+/// How far a sight is asked about a body under it.
+const SIGHT_FAR: f32 = 8192.0;
+
+/// Whether the shot at the body under the sight does not get there: `sight` is where the frame
+/// is seen from and the way it looks, `eye` the body's own, `bolt` what is shot and the seconds
+/// it flies. It is over before it is there, or it has dropped under the body's feet by then.
+/// `false` with no body under the sight.
+pub(super) fn falls_short(
+    world: &dyn CollisionWorld,
+    sight: (Vec3, Vec3),
+    eye: Vec3,
+    (bolt, secs): (&gm_core::vocab::Projectile, f32),
+    bodies: impl Iterator<Item = gm_core::geom::Capsule>,
+) -> bool {
+    let (from, look) = sight;
+    let wall = SIGHT_FAR * world.trace(Hull::Point, from, from + look * SIGHT_FAR).fraction;
+    let under = bodies.fold(None, |near: Option<(f32, _)>, body| {
+        let reach = near.map_or(wall, |(reach, _)| reach);
+        let met = gm_core::geom::ray_capsule(from, look, reach, &body);
+        met.map(|reach| (reach, body)).or(near)
+    });
+    under.is_some_and(|(reach, body)| {
+        let at = from + look * reach;
+        let there = (at - eye).length() / bolt.speed.max(1.0);
+        let drop = 0.5 * MoveVars::QUAKE.gravity * bolt.gravity_scale * there * there;
+        there > secs || at.z - drop < body.a.z.min(body.b.z) - body.radius
+    })
 }
 
 /// How far the look from `eye` along `dir` goes to the first thing it meets within `range`:
@@ -121,6 +163,39 @@ mod tests {
         // Before a wall at arm's length it is on this side of it.
         let near = from_the_weapon(bow, (0.0, 0.0), 12.0);
         assert!(near.x < 7.0 && near.y < 0.0, "{near}");
+    }
+
+    #[test]
+    fn a_shot_that_drops_falls_short_of_a_man_too_far_off() {
+        let rate = TickRate::COMBAT;
+        let pack = gm_core::sim::test_content::pack(rate);
+        let bolt = |key: &str| {
+            let steps = &pack.abilities[pack.find(key).unwrap() as usize].ability.steps;
+            let bolt = steps.iter().find_map(|s| match &s.verb {
+                gm_core::vocab::Verb::Projectile(p) => Some(p.clone()),
+                _ => None,
+            });
+            bolt.unwrap()
+        };
+        let world = BoxWorld::floor();
+        let eye = Vec3::new(0.0, 0.0, 46.0);
+        let short = |key: &str, metres: f32, look: Vec3| {
+            let bolt = bolt(key);
+            let secs = bolt.lifetime as f32 * rate.dt();
+            let man = Capsule::upright(Vec3::new(metres * 32.0, 0.0, 0.0), 14.0, 56.0);
+            falls_short(&world, (eye, look), eye, (&bolt, secs), [man].into_iter())
+        };
+        // Level at his face: the arrow is 6 units low at ten metres, 26 at twenty, 58 at thirty.
+        assert!(!short("bow", 10.0, Vec3::X) && !short("bow", 20.0, Vec3::X));
+        assert!(short("bow", 30.0, Vec3::X));
+        // At his feet it falls short sooner (the playtest's B-47: a crossbow at 24 metres).
+        let feet = |metres: f32| (Vec3::new(metres * 32.0 - 10.0, 0.0, 10.0) - eye).normalize();
+        assert!(!short("crossbow", 10.0, feet(10.0)));
+        assert!(short("crossbow", 24.0, feet(24.0)));
+        assert!(!short("crossbow", 24.0, Vec3::X) && !short("musket", 100.0, Vec3::X));
+        // A knife is thrown three hundred units. Nobody under the sight: nothing to say.
+        assert!(short("throwing_knife", 12.0, Vec3::X));
+        assert!(!short("bow", 30.0, Vec3::Y));
     }
 
     #[test]

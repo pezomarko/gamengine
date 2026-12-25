@@ -248,6 +248,8 @@ struct Scene {
     /// The party's other members: `None` when no body of that name is here, else the
     /// health the wire carries for it, when it does.
     party_view: Vec<(String, Option<Option<u16>>)>,
+    /// The body under the sight is out of the reach of what the hand shoots.
+    falls_short: bool,
     /// The script's aim (`--script fight`): the nearest living enemy as of the last frame,
     /// its id, position and velocity, and when it was seen.
     script_target: Option<(u32, Vec3, Vec3, Instant)>,

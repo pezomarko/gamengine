@@ -1,5 +1,5 @@
 use super::facing::Facing;
-use super::first_person::{from_hand, looked_closer};
+use super::first_person::{falls_short, from_hand, looked_closer, sight_bolt};
 use super::*;
 use crate::net::Ended;
 use crate::notice::Tone;
@@ -1254,6 +1254,7 @@ impl App {
         self.told(&seen);
         self.own_held(&predicted);
         self.script_target(&predicted, &seen);
+        self.scene.falls_short = self.sight_falls_short(&seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
         self.hear(frame_dt, &predicted, &seen);
@@ -2856,6 +2857,23 @@ impl App {
         }
     }
 
+    /// Whether the weapon in hand shoots, and the body under the sight is out of its reach
+    /// (MODES.md 15.3): the sight says so.
+    fn sight_falls_short(&self, seen: &Seen) -> bool {
+        let Some(o) = self.online.as_ref() else {
+            return false;
+        };
+        let Some((c, bolt)) = o.client.as_ref().and_then(|c| Some((c, sight_bolt(c)?))) else {
+            return false;
+        };
+        let look = gm_core::sim::view_dir(self.sim.yaw, self.sim.pitch);
+        let bodies = rpg_bodies_of(c, o.team);
+        let capsules = bodies.iter().map(crate::rpg::Body::capsule);
+        let secs = bolt.lifetime as f32 * c.rate.dt();
+        let sight = (seen.camera, look);
+        falls_short(&self.bsp, sight, seen.eye, (bolt, secs), capsules)
+    }
+
     /// `--script fight`: the nearest living enemy, its velocity from where it stood a
     /// frame ago if it is the same body.
     fn script_target(&mut self, predicted: &Predicted, seen: &Seen) {
@@ -3616,14 +3634,17 @@ impl App {
                     pierce: p.pierce,
                     ink: damage_ink(&p.damage),
                 };
-                if c.sheet.kit.mode != gm_core::vocab::Mode::Fps {
+                if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
+                    // The First Person style's flies from the eye (3.3), seen from the weapon.
+                    let at = (*ability, *step);
+                    let hand = from_hand(o.pack.as_ref(), c, at, p, (bsp, eye, dir), o.team);
+                    self.scene.effects.launch_from_hand(shot, hand);
+                } else {
                     self.scene.effects.launch(shot);
-                    continue;
                 }
-                // The First Person style's flies from the eye (3.3) and is seen from the weapon.
-                let at = (*ability, *step);
-                let hand = from_hand(o.pack.as_ref(), c, at, p, (bsp, eye, dir), o.team);
-                self.scene.effects.launch_from_hand(shot, hand);
+                if p.damage.dtype == gm_core::vocab::DamageType::Pierce {
+                    self.scene.effects.it_sticks();
+                }
             }
         }
     }

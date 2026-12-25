@@ -1343,10 +1343,15 @@ musket's cloud, as it was). Any other's bolt is drawn smaller the nearer it is t
 
 ### 15.3 The sight
 
-A dot of bone on a dark edge, four arms as far from it as the shot may stray (the firearm's cone,
-3.4; a bow's `spread`), 5 dots long, the whole under a sixteenth of the frame's height; for the
-knife the dot alone. Under it, for what drops, two short marks: where the shot is at twenty
-metres and at thirty. (`hud_view/sight.rs`; until now the four arms were a firearm's alone.)
+One sight for the two styles that aim with the middle of the frame, First Person and Action
+(the page's playtester on a phone, in Action: "I looked for it in the picture for a minute";
+it was two pixels wide whatever the screen). A dot and four arms, bone on a dark edge, drawn at
+the interface's scale: 18 dots across and its edge, 40 pixels at 1920 by 1080, 58 at 2560 by
+1440 and on a phone's glass (three of its pixels to one of the page's).
+The arms stand as far from the dot as the shot may stray (the firearm's cone, 3.4; a bow's
+`spread`), and never nearer than 4 dots. In First Person, under it, for what drops, two short
+marks: where the shot is at twenty metres and at thirty. Classic has a pointer and no sight.
+(`hud_view/sight.rs`; until now the four arms were a firearm's alone.)
 
 ### 15.4 The right button
 
@@ -1356,7 +1361,24 @@ a crossbow, a staff, a wand): **a closer look while it is held**, the frame half
 nothing of it is on the wire. With a pistol or the knife: nothing, as the root (no iron sights,
 section 8).
 
-### 15.5 The numbers
+### 15.5 What was not hit
+
+Two bolts at the Shield-bearer 24 metres off, "and a bolt that misses says nothing" (the
+playtest's B-47). Now:
+
+- **Where an own bolt meets the world it is seen to**: a breath of dust, eight pixels at 1080 at
+  the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
+  itself, standing the way it flew for twelve seconds. In every style; the client's alone, from
+  the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
+  wire says that it is gone and not what it met.
+- **The sight says what is out of reach.** With a body under it that the shot would not get to
+  (its flight is over before, or it has dropped under the body's feet: `falls_short`), the sight
+  opens: no dot, the arms' ends alone, dim. The crossbow's bolt at a man's feet 24 metres off is
+  such a shot, at his chest it is not.
+- **The way's mark gives way under the sight** in First Person and Action: within 18 dots of it
+  the plate goes and the mark is a third as strong. It stood on the man one aimed at.
+
+### 15.6 The numbers
 
 ARENA_TABLE
 
