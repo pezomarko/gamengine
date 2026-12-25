@@ -1596,6 +1596,19 @@ scripts/dev/land-stack.sh stop
 A client on it is the client's package ("the client online on land"): the zone's `Welcome`
 names the land by its directory's name (`pair`) and carries its hash.
 
+`scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the
+run's own (`PORT`, 26440 by default, and the nineteen after it), a bot that logs in as a player
+does, arrives at the West Pass, walks the first 200 m of the designer's walk and leaves, then
+comes back; it passes when the bot stands within a unit of where the hub's record says it left,
+facing as it faced, and prints the record before and after with the zone's word on each
+arrival. Where a body gets up on the pair is measured by an ignored test that needs the built
+land (its directory as an absolute path: a test runs in its crate's directory):
+
+```sh
+scripts/check-land-stack.sh
+GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
+```
+
 ## Music (2026-12-24)
 
 The music's contract is `docs/MUSIC.md`; its sources are the scores in
