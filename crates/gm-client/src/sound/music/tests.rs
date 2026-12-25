@@ -471,3 +471,38 @@ fn the_no_music_box_reads_nothing_and_unticked_the_piece_begins() {
     let _ = run(&mut p, 1.0, 512);
     assert!(said(&mut p).contains(&(now + p.conductor.ahead, Said::Began(n("city")))));
 }
+
+/// RA4-G (a note: a stream nobody builds). MUSIC.md 2.1 refuses "a loop that is not a
+/// stretch of the stream"; `Stream::read` takes a loop of no ticks (its start its end, not
+/// 0). Engaged, the reader of such a piece goes round its empty loop for ever without its
+/// time moving (`Reader::end_of_stretch`), and `Conductor::read_slot` reads on until a
+/// happening lies past its horizon: it would never return (natively the device's callback,
+/// in a browser the frame). Shown on the reader alone: a hundred thousand happenings, all
+/// on one sample.
+#[test]
+fn ra4_g_a_loop_of_no_ticks_is_refused() {
+    let mut bytes = b"GMS2".to_vec();
+    bytes.extend([0, 48, 6]); // a piece, 48 ticks a unit, 6 units a bar
+    bytes.extend(144u16.to_le_bytes());
+    bytes.extend([0, 0, 0, 0, 1, 1]); // gain, no danger notes, plays 1, rest 1
+    for _ in 0..3 {
+        bytes.extend([0xa0, 0x02]); // length 288, the loop 288 to 288
+    }
+    bytes.extend([1, 0, 0, 0, 0]); // one track: the harp, base
+    bytes.extend([1, 0, 0, 60, 48, 64]); // one note at tick 0
+    let read = Stream::read(&bytes);
+    if let Ok(s) = &read {
+        let mut r = Reader::new(s, 22_050, 0.0);
+        r.set_danger(true, 0);
+        let at: Vec<i64> = std::iter::from_fn(|| r.next())
+            .take(100_000)
+            .map(|h| h.at())
+            .collect();
+        println!(
+            "RA4-G: the reader took the stream; engaged, its happenings 1,000 to 100,000 lie on the samples {} to {}",
+            at[1_000..].iter().min().unwrap(),
+            at[1_000..].iter().max().unwrap()
+        );
+    }
+    assert!(read.is_err(), "a loop of no ticks is read as a piece");
+}
