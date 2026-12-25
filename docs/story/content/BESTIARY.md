@@ -731,7 +731,7 @@ lucky and pays what is owed. The mud took most of them. The few that were left w
 caves, the people say, and their young are still there: the blind white newts of the cave
 pools. Six great ones lie in six lands, one for each element.
 
-### Dragon-spawn
+### Dragon's Young
 `dragon_spawn` · *zmajevo mlado* · Dragonkind, rank I · infiltrator · water · 40
 - **Post.** Every pool of the Dragon Pools in the Ponor, in fives; the holy-water stoup of the Hermit's Cave, once.
 - **Fights.** `bite`.
