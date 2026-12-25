@@ -458,7 +458,10 @@ impl Land {
             waters: land.manifest.waters.clone(),
             places: places.clone(),
         })
-        .map_err(|e| format!("--land {}: {e}", dir.display()))?;
+        .map_err(|e| format!("--land {}: {e}", dir.display()))?
+        // The tiles the land lists and this world does not hold have not come: a body
+        // that walks to one meets its side as a wall, not the land's end (WORLD.md 4).
+        .with_listed(land.manifest.tiles.iter().map(|t| t.at));
         let opened = Opened {
             world_ms: making.elapsed().as_secs_f32() * 1000.0,
             ..opened
@@ -2170,6 +2173,45 @@ mod tests {
                 .to_string()
                 .contains("no tile of the land")
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_body_that_walks_past_what_is_held_meets_a_wall_and_not_the_lands_end() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let (dir, whole) = small_land("listed");
+        assert_eq!(whole.opened.tiles, 2);
+        // Opened 300 units about a start in the west tile: the east tile is listed by the
+        // land and not held.
+        let land = Land::open(&dir, Some([100.0, 512.0, 200.0, 0.0]), 300.0).unwrap();
+        assert_eq!((land.opened.tiles, land.opened.tiles_of_land), (1, 2));
+        let walk = |world: &LandWorld, from: Vec3, yaw: f32| {
+            let mut body = PlayerState::new(from);
+            let input = MoveInput {
+                yaw,
+                forward: 1.0,
+                ..Default::default()
+            };
+            // Six seconds at 320 units a second: 1,920 units if nothing stops it.
+            for _ in 0..64 * 6 {
+                player_move(world, &MoveVars::QUAKE, &mut body, &input, 1.0 / 64.0);
+            }
+            body
+        };
+        // East, towards the tile that has not come: the body stops half its width from
+        // the tile's side and stands there on the ground.
+        let from = Vec3::new(700.0, 512.0, 100.0);
+        let east = walk(&land.world, from, 0.0);
+        assert!(
+            (east.origin.x - (1024.0 - 16.0)).abs() < 0.2 && east.on_ground,
+            "{east:?}"
+        );
+        // The same walk on the land held whole goes on over the east tile.
+        let on = walk(&whole.world, from, 0.0);
+        assert!(on.origin.x > 2000.0, "{on:?}");
+        // West, where the land lists no tile, is the land's end, as it was: no wall.
+        let west = walk(&land.world, Vec3::new(300.0, 512.0, 100.0), 180.0);
+        assert!(west.origin.x < -16.0, "{west:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
