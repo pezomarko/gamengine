@@ -996,11 +996,13 @@ impl Lessons {
     /// (a wall holds it).
     pub(crate) fn looked(&mut self) {
         self.did.hands.turned = self.did.hands.turned.max(LOOK_DEGREES);
+        self.did.there = true;
     }
 
     /// It was dragged so many dots. (More than a hand moves at a click.)
     pub(crate) fn dragged(&mut self, dots: f32) {
         self.did.hands.turned += dots * LOOK_DEGREES / DRAG_DOTS;
+        self.did.there = true;
     }
 
     /// The key was pressed at a shrine.
@@ -1162,9 +1164,10 @@ impl Lessons {
             }
             self.take_down(notices, "its moment passed");
         } else {
-            // (Its words follow the hands: a first finger, a target chosen meanwhile.)
+            // (Its words follow the hands: a first finger, a target chosen meanwhile. Its first
+            // second counts with nobody there as well: what is then done ends it at once.)
             let seen = if idle {
-                self.up.map_or(0.0, |u| u.1)
+                self.up.map_or(0.0, |u| u.1).max(secs.min(LEAST_SECS))
             } else {
                 secs
             };

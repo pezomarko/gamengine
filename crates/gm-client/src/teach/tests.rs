@@ -827,6 +827,15 @@ fn a_small_turn_is_a_look() {
     p.lessons.dragged(30.0);
     p.run(1.0);
     assert!(p.had("look"));
+    // The wheel is the first thing he touches at all.
+    let mut p = Play::grown(quiet(), "look");
+    p.facts.style = Style::Rpg;
+    p.there = false;
+    p.run(4.0);
+    assert_eq!(p.up().as_deref(), Some("look"));
+    p.lessons.looked();
+    p.run(0.2);
+    assert!(p.had("look") && p.up().is_none());
     // Put into another place, turned another way: nobody's hand.
     let mut p = Play::grown(quiet(), "look");
     p.run(1.0);
