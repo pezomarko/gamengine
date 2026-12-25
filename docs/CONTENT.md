@@ -1501,7 +1501,7 @@ front and from behind. `weak` pieces are in the repository with what is wrong wi
 `failed` has its row and its reason and no files.
 
 - **What the chain does well**: anything stout and closed. Chests, barrels, furniture, stones,
-  food, shields, swords, hammers, statues, signs come out right the first time, with a back.
+  food, shields, swords, hammers, statues, signs come out right, most the first time, with a back.
 - **What it cannot do: thin things.** The shape model works in a cube that the whole thing must
   fit; what is a fiftieth of the length across is a stub or a row of crumbs. Staves and spears
   are got round it (`shaft`: pictured stout, drawn out after); a pitchfork's tines, a crossbow
