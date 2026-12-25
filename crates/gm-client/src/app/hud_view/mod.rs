@@ -37,6 +37,9 @@ mod tracker;
 use tracker::*;
 mod fingers;
 use fingers::*;
+mod sight;
+pub(crate) use sight::SightFacts;
+use sight::{hud_sight, sight_on};
 mod waits;
 pub(crate) use waits::WaitFacts;
 use waits::hud_waits;
@@ -92,7 +95,7 @@ pub(crate) struct HudView<'a> {
     pub chosen: u8,
     /// The combo counter (MODES.md 4.6): hits in the chain, and seconds since the last.
     pub combo: (u32, f32),
-    /// The scope's zoom this frame (1 without).
+    /// The frame's zoom: a scope's, or a closer look's (1 without).
     pub zoom: f32,
     /// A finger's controls (MODES.md 5.6): the buttons and which are held, and the
     /// stick's centre and knob while one holds it.
@@ -206,11 +209,17 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         None => Vec::new(),
     };
     hud_tags(ui, vp, view.tags, &marks, &still.all);
+    // The Classic style aims with the pointer: no sight, and no way's mark that fades under it.
+    let aims = facts.style != gm_core::vocab::Mode::Rpg;
+    let sight = facts.sight.as_ref().filter(|_| aims);
     if let (Some(goal), Some(way)) = (&facts.goal, way) {
-        hud_goal(ui, goal, way);
+        hud_goal(ui, goal, way, sight.is_some());
     }
     hud_pops(ui, vp, view.pops, view.first_person);
-    hud_aim(ui, view.combo, facts.style != gm_core::vocab::Mode::Rpg);
+    hud_aim(ui, view.combo);
+    if let Some(sight) = sight {
+        hud_sight(ui, sight, view.zoom);
+    }
     hud_touch(ui, &view.touch, facts);
     if let Some(gun) = &facts.gun {
         hud_gun(ui, gun, view.zoom, &layout);

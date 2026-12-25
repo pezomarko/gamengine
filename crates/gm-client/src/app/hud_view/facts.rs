@@ -22,6 +22,8 @@ pub(crate) struct HudFacts {
     pub tracker: Option<TrackerFacts>,
     pub goal: Option<GoalFacts>,
     pub gun: Option<GunFacts>,
+    /// The sight of a style that aims with the middle of the frame.
+    pub sight: Option<SightFacts>,
     /// The squad is being commanded: the line that says how.
     pub commanding: bool,
     /// A cast waits for its click.
@@ -44,6 +46,7 @@ impl Default for HudFacts {
             tracker: None,
             goal: None,
             gun: None,
+            sight: None,
             commanding: false,
             waits: None,
         }
@@ -181,9 +184,8 @@ pub(crate) struct GoalFacts {
 /// The firearm in hand (MODES.md 3.8).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct GunFacts {
-    /// The cone's angle in degrees, and the degrees the frame is high.
+    /// The cone's angle in degrees.
     pub cone: f32,
-    pub fov: f32,
     pub magazine: u8,
     pub reserve: u16,
     pub low: bool,
@@ -266,6 +268,8 @@ pub(crate) struct FrameSeen<'a> {
     pub target: Option<TargetSeen>,
     pub own_name: &'a str,
     pub scoped: bool,
+    /// The body under the sight is out of the weapon's reach.
+    pub falls_short: bool,
     pub fingers: bool,
     /// The cell under a free pointer, as the last frame laid the bar out.
     pub hovered: Option<usize>,
@@ -409,6 +413,7 @@ impl HudFacts {
             }
             _ => None,
         };
+        let gun = gun_facts(c, seen.scoped);
         HudFacts {
             style: c.sheet.kit.mode,
             platform: if seen.fingers {
@@ -427,7 +432,8 @@ impl HudFacts {
                 None => tracker_facts(o, pack, stage, goal.as_ref()),
             },
             goal,
-            gun: gun_facts(c, seen.scoped),
+            sight: Some(SightFacts::of(c, gun.as_ref(), seen.falls_short)),
+            gun,
             commanding: c.mover.commanding(c.tick),
             waits: seen.waits.and_then(|act| {
                 let pointer = (!seen.fingers).then_some(seen.pointer);
@@ -793,7 +799,6 @@ fn gun_facts(c: &ClientState, scoped: bool) -> Option<GunFacts> {
     );
     Some(GunFacts {
         cone,
-        fov: crate::render::fov_y_deg(),
         magazine: g.magazine,
         reserve: g.reserve,
         low: (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0,

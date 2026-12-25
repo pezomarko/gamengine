@@ -2633,7 +2633,7 @@ rows_action = ["Walk, look and aim", "Attack, second move", "Guard, jump", "{bod
 guard_dash = "Guard, dash or jump"              # a body with Dash: Space is the dash while it is ready
 rows_rpg = ["Walk, pick an enemy, strike", "Attack, second move, guard", "{body_skill}, then the skills you earn", "Turn and zoom the camera"]
 rows_fps = ["Walk, look and aim", "Shoot, scope", "{item}, second move, knife", "{body_skill}, then the skills you earn"]
-no_scope = "Shoot"                              # a weapon with no scope: a bow, a crossbow, a staff
+no_scope = "Shoot, look closer"                 # a weapon with no scope: a bow, a crossbow, a staff
 # under fingers there is no cap to draw: a row is a sentence that says what a finger does
 touch_action = ["Drag on the left to walk, on the right to look.", "Tap on the right to attack.", "The bar at the bottom holds your skills. Tap one.", "Hold your guard on the bar while a blow comes."]
 touch_rpg = ["Tap the ground to walk there.", "Hold a finger on an enemy for your second move.", "The bar at the bottom holds your skills. Tap one.", "Drag to turn the camera. Pinch to zoom."]
@@ -2977,7 +2977,7 @@ guard = "Guard"
 skills = "Skills: your body skill first"
 items = "Items on the bar"
 reload = "Reload"
-scope = "Scope, on a gun that has one"
+scope = "Scope, or a closer look"
 weapon_in_hand = "Take in hand: weapon, second move, knife"
 target = "Walk there; pick an enemy, then strike it"
 next_target = "Pick the next enemy in sight"

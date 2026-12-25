@@ -1390,6 +1390,15 @@ impl Kit {
         {
             kit.knife = Some(kit.push(def.ability.clone(), def.aspect.is_some()));
         }
+        // What the sight shows is what is hit (MODES.md 3.3): whoever reads the kit, the
+        // zone, the client's prediction, a mind, a bot, reads the bolt as it is tested.
+        if build.mode == Mode::Fps {
+            for step in kit.abilities.iter_mut().flat_map(|a| &mut a.steps) {
+                if let crate::vocab::Verb::Projectile(bolt) = &mut step.verb {
+                    bolt.along_the_sight();
+                }
+            }
+        }
         kit
     }
 
@@ -1517,6 +1526,15 @@ impl Sheet {
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
         sheet.derived.scale = def.scale;
+        if def.still {
+            // What stands and does nothing takes a blow as the post it is, a colossus's way,
+            // however narrow its hull (the dummy's is its picture's: MODES.md 15.1).
+            let post = Derived::compute(def.build.attributes, ArchetypeFrame::Colossus);
+            sheet.derived.armour = post.armour;
+            sheet.derived.ward = post.ward;
+            sheet.derived.evasion = post.evasion;
+            sheet.derived.knockback_taken = post.knockback_taken;
+        }
         sheet
     }
 }
@@ -1552,6 +1570,36 @@ mod journey_tests {
 mod tests {
     use super::*;
     use crate::sim::test_content;
+
+    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes; what a bolt is otherwise,
+    /// its speed, its drop and its thickness, is the pack's, and in the other two styles all of
+    /// it.
+    #[test]
+    fn an_fps_kit_s_bolts_go_along_the_sight() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let bow = pack.find("bow").expect("bow");
+        let bolt = |a: &Ability| match &a.steps[0].verb {
+            Verb::Projectile(p) => p.clone(),
+            other => panic!("a bow shoots: {other:?}"),
+        };
+        let row = bolt(&pack.abilities[bow as usize].ability);
+        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }));
+        for mode in Mode::ALL {
+            let mut build = pack.build("musketeer").expect("musketeer").clone();
+            (build.mode, build.primary) = (mode, bow);
+            let kit = Kit::from_build(&build, &Worn::NONE, &pack);
+            let shot = bolt(&kit.abilities[kit.primary.unwrap() as usize]);
+            if mode == Mode::Fps {
+                let along = crate::vocab::Projectile {
+                    spawn: crate::vocab::Origin::SelfEyes,
+                    ..row.clone()
+                };
+                assert_eq!(shot, along);
+            } else {
+                assert_eq!(shot, row, "{mode:?}");
+            }
+        }
+    }
 
     /// GEAR.md 5.1: an FPS build's hands take what shoots, a firearm or a bow, and the
     /// body's own melee; an action or RPG build's take anything but a firearm.

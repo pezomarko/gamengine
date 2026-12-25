@@ -392,6 +392,7 @@ primary, secondary, guard, actives       # abilities, slot-typed like a build's;
 sight, leash                             # units (a `still` one needs none)
 boss = true|false
 still = true|false                       # stands and does nothing: no mind (the training dummy)
+                                         # (a blow does to it what it does to a colossus, whatever its frame)
 npc = true|false                         # nothing hurts it; `E` speaks to it (the trainer, MATRIX.md 9.1)
 role = "trainer" | "smith" | ""          # what an npc is for (ITEMS.md 6.6): the trainer, the smith
 wears = { chest, head, legs }            # an npc's look alone (ITEMS.md 6.6): a template a body place

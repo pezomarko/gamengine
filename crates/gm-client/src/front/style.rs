@@ -64,13 +64,15 @@ fn rows(view: &Cards<'_>, mode: Mode, hand: &str) -> [(&'static [Does], String);
         ],
         Mode::Fps => {
             let item = crate::words::item_name(hand);
-            let shoot: (&[Does], W) = match view.looks.scoped(view.pack, hand) {
-                true => (&[Does::Attack, Does::Scope], W::UiCreateStyleRowsFps1),
-                false => (&[Does::Attack], W::UiCreateStyleNoScope),
+            // (The right button is a gun's scope, and a closer look with what has none: MODES.md
+            // 15.4.)
+            let shoot = match view.looks.scoped(view.pack, hand) {
+                true => W::UiCreateStyleRowsFps1,
+                false => W::UiCreateStyleNoScope,
             };
             [
                 (WALK, w(W::UiCreateStyleRowsFps0).into()),
-                (shoot.0, w(shoot.1).into()),
+                (&[Does::Attack, Does::Scope], w(shoot).into()),
                 (
                     &[Does::Weapon(1), Does::Weapon(2), Does::Weapon(3)],
                     say(W::UiCreateStyleRowsFps2, &[("item", item.as_str().into())]),

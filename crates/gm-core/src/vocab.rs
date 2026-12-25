@@ -467,6 +467,15 @@ pub struct Projectile {
     pub on_expire: Vec<Trigger>,
 }
 
+impl Projectile {
+    /// The bolt as the First Person style lets it go (MODES.md 15.1): from the eye, so that
+    /// what the sight is on is what it meets (and near the eye as thin as the sight:
+    /// [`crate::sim::aim::sight_radius`]). All the rest of it stays its own.
+    pub fn along_the_sight(&mut self) {
+        self.spawn = Origin::SelfEyes;
+    }
+}
+
 /// What a projectile hit or expiry triggers (VOCABULARY.md 5.2): a status on the entity hit
 /// (`target: Hit`) or on the shooter (`Actor`), or an area at the impact point.
 #[derive(Clone, Debug, PartialEq)]

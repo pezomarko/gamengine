@@ -14,6 +14,7 @@ use crate::matrix::{
 };
 use crate::movement::{MoveVars, yaw_vectors};
 use crate::rng::Rng;
+use crate::sim::aim::sight_radius;
 use crate::sim::mover::{
     Action, Company, GuardState, Input, Mover, Nearby, anim, capsule_at, melee_hit_point,
     step_mover,
@@ -309,6 +310,9 @@ pub struct Projectile {
     pub hit: Vec<EntityId>,
     /// The multiplier in the head band (MODES.md 3.5): a firearm's, 1 for anything else.
     pub headshot: f32,
+    /// The eye a First Person shot left (MODES.md 15.1): near it the bolt is thinner
+    /// ([`crate::sim::aim::sight_radius`]). `None` for one that left the weapon.
+    pub sight: Option<Vec3>,
 }
 
 /// How long an instant area (one pulse, no duration) stays on the wire after its pulse,
@@ -1522,10 +1526,11 @@ impl Zone {
         };
         let lag = tick_delta(self.tick, view_tick).clamp(0, p.max_rewind as i32) as Tick;
         // Where the bolt goes: at a target, led as a mind leads (MODES.md 5.3), when the
-        // target is in sight (the range was the client's to judge); else at the point the eye
-        // ray meets, turned by the spray so far (3.3): the bolt leaves the muzzle, beside
-        // and below the eye, toward the crosshair's point, so it lands there and not a
-        // hand's width to its side (the director 2026-10-07, 10.2). The lead is taken
+        // target is in sight (the range was the client's to judge); else along the look, turned
+        // by the spray so far (3.3): from the eye in the First Person style (`Kit::from_build`),
+        // whose sight is what is hit, and from the weapon beside it toward the point the eye's
+        // ray meets in the others, so it lands there and not a hand's width to its side (the
+        // director 2026-10-07, 10.2). The lead is taken
         // from where the target was at the tick the attacker saw, as the forward step
         // below spawns the bolt there: led from where the target stands now, the bolt
         // got to the point `lag` ticks before the target did and missed every walker
@@ -1545,8 +1550,12 @@ impl Zone {
                 let (ky, kp) = shot.turn;
                 let look =
                     crate::sim::view_dir(p.mover.yaw + ky, (p.mover.pitch - kp).clamp(-89.0, 89.0));
-                let point = self.eye_ray_point(world, p, eye, look, CONVERGE_RANGE);
-                (point - origin).normalize_or_zero()
+                if origin == eye {
+                    look
+                } else {
+                    let point = self.eye_ray_point(world, p, eye, look, CONVERGE_RANGE);
+                    (point - origin).normalize_or_zero()
+                }
             }
         };
         let dir = if dir.length_squared() < 0.5 {
@@ -1591,6 +1600,7 @@ impl Zone {
                 bounces_left: def.bounce.count,
                 hit: Vec::new(),
                 headshot: shot.headshot,
+                sight: matches!(def.spawn, Origin::SelfEyes).then_some(origin),
                 def: def.clone(),
             };
             self.events.push(ZoneEvent::ProjectileSpawned {
@@ -1673,7 +1683,11 @@ impl Zone {
                 Some((origin, crouched)) => target.capsule_then(origin, crouched),
                 None => target.capsule(),
             };
-            if let Some(t) = sweep_sphere_capsule(start, end, proj.def.radius, &cap)
+            let radius = match proj.sight {
+                Some(eye) => sight_radius(proj.def.radius, eye, &cap),
+                None => proj.def.radius,
+            };
+            if let Some(t) = sweep_sphere_capsule(start, end, radius, &cap)
                 && t <= world_hit.fraction
                 && best.is_none_or(|(bt, _)| t < bt)
             {
