@@ -755,7 +755,11 @@ that is not marked "by design, because".
   `Mover::guard`), is drawn over the zone's `DASH`, `GUARD` and `PARRY` (`own_anim_of`); a
   dash's or a guard's own script is not, and `STAGGER`, `DEAD`, `DOWN` and the command
   stance stay the zone's (a script the zone stopped leaves the prediction by the same
-  snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`).
+  snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`). Since
+  2026-12-25 (review RA3's edge of this cure, package AP6b) a reload's and an item's use's as
+  well: once the prediction's own reload and use are over (`Mover::reloading`,
+  `Mover::using_item`), drawn over the zone's `RELOAD` and `USE`; the same test with the
+  zone's word saying `RELOAD` or `USE` until the press: 168 of 504 wrong before, 0 now.
 - 2026-12-25. The first kit heard (package AP6a, coder seat; SOUND.md 2.1, 3, 4, 5). The
   architect's decisions as built, and what the coder decided, for the architect to confirm:
   1. **A voice can be stopped**: natively `Command::Stop` fades that voice over 8 ms, a step

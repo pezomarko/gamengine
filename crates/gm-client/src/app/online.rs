@@ -736,18 +736,27 @@ fn own_anim_of(c: &ClientState) -> u8 {
     use gm_core::sim::anim;
     use gm_core::vocab::Verb;
     let said = c.own_anim;
-    // A blow or a cast the prediction runs once its dash, guard or parry is over is drawn
-    // before the zone's word of that, which is a round trip old: else a blow pressed as a
-    // dash ends is heard at its strike and drawn late or never (FEEL.md 9; review RA1, F6).
+    // A blow or a cast the prediction runs once its dash, guard, parry, reload or an item's
+    // use is over is drawn before the zone's word of that, which is a round trip old: else a
+    // blow pressed as a dash ends is heard at its strike and drawn late or never (FEEL.md 9;
+    // review RA1, F6; the reload and the use since review RA3's edge of it).
     // (A dash's or a guard's own script is the zone's word's: it is not drawn over it.)
-    let over = c.mover.dash.is_none() && c.mover.guard == gm_core::sim::GuardState::None;
+    let over = c.mover.dash.is_none()
+        && c.mover.guard == gm_core::sim::GuardState::None
+        && !c.mover.reloading(c.tick)
+        && c.mover.using_item(c.tick).is_none();
     let runs = own_script_of(c).is_some_and(|(a, _)| {
         !matches!(
             a.steps.first().map(|s| &s.verb),
             Some(Verb::MoveSelf(_) | Verb::Guard(_)) | None
         )
     });
-    let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
+    let drawn_over = over
+        && runs
+        && matches!(
+            said,
+            anim::DASH | anim::GUARD | anim::PARRY | anim::RELOAD | anim::USE
+        );
     if !c.synced() {
         anim::IDLE
     } else if !c.own_alive

@@ -4060,9 +4060,16 @@ fn ra1_a_blow_on_the_own_body_is_one_moment() {
 /// word over the predicted script while it says `DASH` (`GUARD`, `PARRY`); the strike's
 /// sound goes by the prediction alone (`Scene::predicted`). The primary is pressed at
 /// local tick `WINDUP_AT`; every local tick the snapshot that acknowledges the tick `rtt`
-/// ticks before comes, saying what the zone's body did on that tick: the dash until the
-/// press, then the blow's own stances.
-fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Moments, u32, u32) {
+/// ticks before comes, saying what the zone's body did on that tick: `said` (the dash; a
+/// reload or an item's use, since review RA3's edge of F6) until the press, then the
+/// blow's own stances.
+fn own_after_dash_case(
+    rate: TickRate,
+    fps: f32,
+    phase: f32,
+    rtt: u32,
+    said: u8,
+) -> (Moments, u32, u32) {
     let world = BoxWorld::floor();
     let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
@@ -4133,7 +4140,7 @@ fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Momen
                 };
                 let mut own = EntityState {
                     health: Some(100),
-                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(anim::DASH), 0)
+                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(said), 0)
                 };
                 if script.is_some() {
                     own.flags |= flags::SCRIPT;
@@ -4196,13 +4203,16 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
         let pack = test_content::pack(rate);
         let index = pack.find("sword").expect("in the pack") as usize;
         let (windup, _, _) = blow_ticks(&pack.abilities[index].ability);
-        for rtt_ms in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0] {
+        for (rtt_ms, said) in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0]
+            .into_iter()
+            .flat_map(|r| [anim::DASH, anim::RELOAD, anim::USE].map(|s| (r, s)))
+        {
             let rtt = (rtt_ms / 1000.0 / dt).round().max(1.0) as u32;
             let (mut cases, mut late, mut never, mut worst) = (0, 0, 0, 0.0_f32);
             for fps in FPS {
                 for p in 0..PHASES {
                     let (m, slashes, cues) =
-                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt);
+                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt, said);
                     cases += 1;
                     assert_eq!(cues, 1, "the strike is heard once");
                     assert_eq!(m.cue, m.reached, "on the frame its tick is reached");
@@ -4217,9 +4227,10 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
                 }
             }
             println!(
-                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms), a round trip of {rtt} \
-                 ticks ({:.0} ms): of {cases} blows heard at their strike, the slash a frame or \
-                 more after its sound in {late} (up to {worst:.0} ms), never made in {never}",
+                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms) after stance {said}, a \
+                 round trip of {rtt} ticks ({:.0} ms): of {cases} blows heard at their strike, \
+                 the slash a frame or more after its sound in {late} (up to {worst:.0} ms), \
+                 never made in {never}",
                 windup as f32 * dt * 1000.0,
                 rtt as f32 * dt * 1000.0
             );
