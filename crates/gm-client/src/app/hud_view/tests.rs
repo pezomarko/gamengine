@@ -203,6 +203,42 @@ fn lesson() -> HudFacts {
     facts
 }
 
+/// A bound character on its way to the smith (START.md 5): the longest the paper after the
+/// journey gets, in the purse's two cases, and what it says in the Arena.
+fn after_the_rite(which: usize) -> HudFacts {
+    let mut facts = arrival();
+    let offer = |have| smith::Offer {
+        item: "Greatsword".into(),
+        have,
+        makes: vec![smith::Make {
+            parts: vec!["Iron".into(), "Ash".into(), "Basalt".into()],
+            fee: 10,
+        }],
+    };
+    let word = |key: &str| {
+        let word = gm_words::find("stage", "after", key);
+        word.unwrap_or_else(|| panic!("no {key}")).to_string()
+    };
+    let (costs, lacks) = match which {
+        0 => smith::said(&offer(12), Some(("The Warden", 2)), Some(20)),
+        1 => smith::said(&offer(3), Some(("The Warden", 2)), Some(20)),
+        _ => (None, None),
+    };
+    facts.tracker = Some(TrackerFacts {
+        title: word(if which < 2 { "smith_at" } else { "arena_at" }),
+        task: word(if which < 2 {
+            "smith_away"
+        } else {
+            "arena_here"
+        }),
+        notes: lacks.into_iter().collect(),
+        share: costs.map(|line| ShareFacts { line, part: None }),
+        place: (which < 2).then(|| ("Smith".to_string(), Some(1280.0))),
+        ..TrackerFacts::default()
+    });
+    facts
+}
+
 /// The same from some way off: the way's mark stands on his head, under what he says.
 fn lesson_from_afar() -> HudFacts {
     let mut facts = lesson();
@@ -348,6 +384,9 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("held", held()),
             ("lesson", lesson()),
             ("lesson from afar", lesson_from_afar()),
+            ("to the smith", after_the_rite(0)),
+            ("to the smith, poor", after_the_rite(1)),
+            ("in the arena", after_the_rite(2)),
         ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);

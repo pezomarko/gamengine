@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod companion;
+mod courtesy;
 pub mod creature;
 pub mod director;
 pub mod fighter;

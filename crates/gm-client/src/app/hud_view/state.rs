@@ -27,6 +27,10 @@ pub(crate) struct HudState {
     pub struck: bool,
     /// What the Yard's teacher said last (START.md 5).
     pub taught: Option<Taught>,
+    /// The steps after the journey the character has been shown (`after.rs`), by their keys.
+    pub shown: Vec<String>,
+    /// What the smith would make of what is carried, while the step to him is on.
+    pub smith: super::smith::Smith,
     /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
     /// order").
     pub order: OrderState,

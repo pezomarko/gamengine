@@ -124,6 +124,16 @@ pub struct RiteForm {
     pub in_hand: bool,
 }
 
+/// What the Essence would become in a kind of weapon the character does not carry (START.md
+/// 3.2): said on the card and named by no `Bind`.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteOther {
+    /// The key of a template of that kind: the content's first.
+    pub template: String,
+    /// The key of the ability it would become.
+    pub form: String,
+}
+
 /// What the rite's card shows (START.md 3.2), from the hub, as it was when `Altar` was
 /// asked: whether the rite may be performed, what it will fix, and the forms the
 /// Essence may take. The zone remembers which build this card showed: a `Bind` fixes
@@ -146,6 +156,10 @@ pub struct RiteCard {
     /// hands of the build's control style take (a First Person build's: what shoots); the one
     /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
+    /// Every other form the Essence may take in the hands of the build's control style, with
+    /// a weapon it takes it in: none of `forms`, each once, in the content's order. One who
+    /// wants one of these goes and gets that weapon first. Empty when `essence` is some. v45.
+    pub others: Vec<RiteOther>,
     /// The weapon in hand takes none (a firearm), or the hand is empty: the place to
     /// say that one may bind without an Essence and wake it later.
     pub in_hand_takes_none: bool,
@@ -218,7 +232,7 @@ pub enum TrialFailure {
 }
 
 /// The round of a teacher's fight that is on, or comes when he gets up (START.md 5, the Yard):
-/// which of how many, from one, and what it asks for. v45.
+/// which of how many, from one, and what it asks for. v46.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct Round {
     pub n: u8,
@@ -231,7 +245,7 @@ pub struct Round {
 
 /// What a teacher says to a body (START.md 5, the Yard): the client has the words, by the
 /// guard and the skill its body has. The last four are about the own guard, and stand over the
-/// own head. v45.
+/// own head. v46.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum Lesson {
     /// The stage before his comes first: the blow did nothing.
@@ -265,7 +279,7 @@ pub enum Lesson {
     Aside,
 }
 
-/// How a teacher's shown blow was turned. v45.
+/// How a teacher's shown blow was turned. v46.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum Turned {
     /// It was not (a trial whose rounds are in another order).
@@ -405,7 +419,7 @@ pub struct TakingPart {
     pub wash: Wash,
     /// The fight is won, and the stage waits for the wash: this stands until it is done.
     pub over: bool,
-    /// The round of a teacher's fight. v45.
+    /// The round of a teacher's fight. v46.
     pub round: Option<Round>,
 }
 
@@ -1131,7 +1145,7 @@ pub enum FromZone {
     /// be taken back any more, and nothing is refused. Said once; `Bound` follows when it
     /// was done, or a line of the zone when it was not.
     RiteLate,
-    // v45 (START.md 5, the Yard).
+    // v46 (START.md 5, the Yard).
     /// The teacher `by` has something to say to this body.
     Teaches {
         by: u32,
@@ -1561,6 +1575,10 @@ mod tests {
                     template: "sword".into(),
                     form: "break_armor".into(),
                     in_hand: true,
+                }],
+                others: vec![RiteOther {
+                    template: "bow".into(),
+                    form: "arrow_rain".into(),
                 }],
                 in_hand_takes_none: false,
                 essence: None,
