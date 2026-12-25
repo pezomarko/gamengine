@@ -6,6 +6,12 @@
 #
 # --skip-by-hand leaves out what needs a source only a hand can put in the cache, and says so
 # with a warning: today that is the sword alone.
+#
+# The people are made here and not judged by their bytes: Blender's decimation gives other
+# last bits on another processor (CONTENT.md 7.4). The run fails when one cannot be made, and
+# says in a warning how many of their files are the committed bytes. A change to a person is
+# verified where the committed files are made:
+#     scripts/art/build.py people --verify
 name: art
 
 on:
@@ -39,14 +45,22 @@ jobs:
           key: art-sources-${{ hashFiles('scripts/art/sources.toml', 'scripts/art/requirements.txt') }}
       - name: gm-tools (the ingest check, the imported and the synthesised props)
         run: cargo build -p gm-tools --locked
-      - name: The props and the people, rebuilt and compared
+      - name: The tiles and the props, rebuilt and compared
         run: |
           set -o pipefail
           export GM_ART_WORK="$RUNNER_TEMP/art-work"
           scripts/art/build.py textures --verify | tee "$RUNNER_TEMP/art.log"
           scripts/art/build.py props --verify --skip-by-hand | tee -a "$RUNNER_TEMP/art.log"
-          scripts/art/build.py people --verify --skip-by-hand --jobs 2 | tee -a "$RUNNER_TEMP/art.log"
           grep '^build: SKIPPED' "$RUNNER_TEMP/art.log" | sed 's/^/::warning title=not rebuilt::/' || true
+      - name: The people, every one made; how many files are the committed bytes is said
+        run: |
+          export GM_ART_WORK="$RUNNER_TEMP/art-work"
+          log="$RUNNER_TEMP/people.log"
+          scripts/art/build.py people --verify --jobs 2 2>&1 | tee "$log" || true
+          # It must have come to its end with nobody failed; differing bytes are a warning.
+          grep '^build: [0-9]* files of ' "$log" | sed 's/^/::warning title=the people on this processor::/'
+          grep -q '^build: [0-9]* files of ' "$log"
+          ! grep -q '^build: FAILED' "$log"
       - name: The work directory, when it failed
         if: failure()
         uses: actions/upload-artifact@v4
