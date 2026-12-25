@@ -538,6 +538,7 @@ fn every_key_drawn_on_a_card_does_what_its_button_does() {
             CardAction::Open(keys::Action::OpenJourney),
         ),
         ("rite.not_yet", "Esc", CardAction::Done),
+        ("squad.go", "Enter", CardAction::Done),
     ];
     let tried: Vec<_> = tried
         .iter()
@@ -557,6 +558,7 @@ fn a_cards_title_keeps_the_games_letter_at_every_length() {
                 Body::Result(facts) => facts.title.clone(),
                 Body::Death(_) => w(W::DeathTitle).to_string(),
                 Body::Rite(_) => w(W::RiteTitle).to_string(),
+                Body::Squad(_) => w(W::SquadcardTitle).to_string(),
             };
             let (mut cards, card, _notices) = hold(body);
             let mut state = UiState::default();

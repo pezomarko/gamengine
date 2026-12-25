@@ -27,6 +27,7 @@ pub(crate) use world::mark_tags;
 use world::*;
 mod own;
 use own::*;
+pub(crate) use own::{MateRow, mate_row_at};
 mod bar;
 use bar::*;
 mod foe;

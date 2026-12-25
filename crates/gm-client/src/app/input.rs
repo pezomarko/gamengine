@@ -356,6 +356,10 @@ impl App {
             self.open_journey_map(None);
             return;
         }
+        if let Some(row) = mate_row_at(&self.hud_kept.ui.seen, self.pointer.cursor) {
+            self.press_mate(row);
+            return;
+        }
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
@@ -364,6 +368,20 @@ impl App {
         };
         let on = self.rpg_on(self.pointer.cursor, finger);
         self.rpg.press_on(&self.bsp, from, dir, on.as_ref());
+    }
+
+    /// A press on a row of the squad's plate is one on the companion it tells of (a cast that
+    /// waits goes to it), when it is alive and in sight; and never one on the ground that
+    /// happens to lie behind the plate, where the body would walk off to.
+    fn press_mate(&mut self, row: MateRow) {
+        let MateRow::Companion(n) = row else { return };
+        let id = self.online.as_ref().and_then(|o| Some(o.squad.get(n)?.id));
+        let on = self.rpg_bodies().into_iter().find(|b| Some(b.id) == id);
+        if on.is_some() {
+            // (On a body a press asks nothing of its ray.)
+            let ray = (Vec3::ZERO, Vec3::X);
+            self.rpg.press_on(&self.bsp, ray.0, ray.1, on.as_ref());
+        }
     }
 
     /// The body a press at a pixel is on: the one under it, or under a finger the enemy

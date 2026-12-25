@@ -367,6 +367,10 @@ guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: sectio
 centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a
 cell of the bar a tip stands over it, LOOK.md 3.2.)
 
+A press on a companion's row in the squad's plate is one on the companion (it is picked, and
+a cast that waits goes to it), and one on the plate is never one on the ground behind it (until
+2026-12-25 the body walked off there).
+
 **That every click is a blow is told** (2026-12-25). Somebody new to the game picked a dummy,
 waited four seconds, clicked again, saw one blow and waited nine more: "thinks the game is
 stuck". What told him was a hand that turns into a thin cross 15 pixels wide, the ring, and on
