@@ -17,13 +17,13 @@ themselves.
 | | Count | Waits for |
 |---|---|---|
 | Places | 18 words rows | an island, a spring, a mine, an estate and a hall of ribs, of which nothing is built |
-| Creatures | 26 kinds at their posts: 1 built, 18 from earlier sheets, 7 new rows | the looks of section 11 |
+| Creatures | 27 kinds at their posts: 1 built, 19 from earlier sheets, 7 new rows | the looks of section 11 |
 | Bosses | 2 | the rules of section 10 |
 | New abilities | 4 rows, 4 of which load today | the verbs of section 10 |
 | People | 8 rows and their words | the quest table |
 | Quests | 10 | the quest table (SLICE-QUEENS-VALE.md 8) |
 | Materials | none new | nothing |
-| Posts | 51 bodies at 22 posts | the map |
+| Posts | 52 bodies at 23 posts | the map |
 
 **Waits for** is as SLICE-QUEENS-VALE.md 1 has it. That sheet is the Vale's smallest set:
 eighteen quests, two fights and seventeen posts. This one is everything else that
@@ -190,6 +190,7 @@ post of the same name.
 | the monastery's bee-yard | `hives` | `bear` × 1 | any | no quest |
 | the Sleeper's ribs, the paper nests | `paper_nests` | `rib_wasp` × 3 | any | the nest sends more until it is smoked |
 | the Robbers' Wood, by the pay-chest | `pay_night` | `paymaster` × 1, `robber` × 4 | pay night | fell him, or kick the chest over |
+| one door of Mlini | `knock` | `vampire` × 1 | night | QV-T7: he is whole again at his grave until it is staked |
 | a door in Mlini | `milk` | `wizard` × 1 | high summer | a ragged scholar asks for milk |
 | the river ice, then the track north | `uncounted` | `wolf` × 4 | for a Huntress on PM-B8 | followed, and not one killed |
 | the Sleeper's ribs | `thorn_dragon` | `thorn_dragon` × 1, `thorn_dragon_claw` × 2, `thorn_dragon_tail` × 1 | unless QV-S4 is done | Trnovita |
@@ -199,19 +200,20 @@ post of the same name.
 By kind: `cave_folk` 5, `kobold` 4, `robber` 4, `wolf` 4, `drowned` 3, `cutthroat` 3,
 `rib_wasp` 3, `old_serpent` 2, `bat_swarm` 2, `cave_spider` 2, `cave_stalker` 2,
 `thorn_dragon` 2, `thorn_dragon_claw` 2, `plague_maiden` 1, `screamer` 1, `vukodlak` 1, `orko`
-1, `gilded` 1, `scraper` 1, `thorn_elemental` 1, `bear` 1, `paymaster` 1, `wizard` 1,
-`thorn_dragon_tail` 1, `ala` 1, `ala_cloud` 1.
+1, `gilded` 1, `scraper` 1, `thorn_elemental` 1, `bear` 1, `paymaster` 1, `vampire` 1,
+`wizard` 1, `thorn_dragon_tail` 1, `ala` 1, `ala_cloud` 1.
 
 `old_serpent`, `cave_spider` and `cave_stalker` are rows of SLICE-PONOR.md; `kobold`,
-`cave_folk` and `rib_wasp` of SLICE-QUARRY-HILLS.md; `drowned` and `gilded` of
-SLICE-SALTMARSH.md; `screamer`, `orko` and `paymaster` of SLICE-MIRINE.md; `vukodlak`,
-`thorn_elemental`, `bear` and `wizard` of SLICE-PERUNS-BROW.md; `scraper` of SLICE-PONOR.md.
-The wolf and the robbers are the first sheet's. Each post is where BESTIARY.md puts the
-kind in the Vale. The sick of Mlini, the plough-team and the vine-dressers are people and
-beasts that do not fight. As with captives on the earlier sheets, they have no row: each is
-a look (section 11). The bone-digger's cart meets the first sheet's posts on its road and
-needs none of its own. The satyr that BESTIARY.md puts in the monastery's cellar is Silvan,
-who is a person (section 7).
+`cave_folk`, `rib_wasp` and `paymaster` of SLICE-QUARRY-HILLS.md; `drowned` and `gilded` of
+SLICE-SALTMARSH.md; `screamer` and `orko` of SLICE-MIRINE.md; `vukodlak`, `thorn_elemental`,
+`bear` and `wizard` of SLICE-PERUNS-BROW.md; `scraper` of SLICE-PONOR.md. The wolf, the
+robbers and the one who knocks are the first sheet's. It wrote his row (its 4.4) and left
+his post for when he is built: the post is here, `knock`. Each post is where BESTIARY.md
+puts the kind in the Vale. The sick of Mlini, the plough-team and the vine-dressers are
+people and beasts that do not fight. As with captives on the earlier sheets, they have no
+row: each is a look (section 11). The bone-digger's cart meets the first sheet's posts on
+its road and needs none of its own. The satyr that BESTIARY.md puts in the monastery's
+cellar is Silvan, who is a person (section 7).
 
 ### 4.2 The rows
 
@@ -234,8 +236,9 @@ These kinds have rows already and need only posts.
 | `thorn_elemental` | SLICE-PERUNS-BROW.md 4 |
 | `bear` | SLICE-PERUNS-BROW.md 4 |
 | `rib_wasp` | SLICE-QUARRY-HILLS.md 4 |
-| `paymaster` | SLICE-MIRINE.md 4 |
+| `paymaster` | SLICE-QUARRY-HILLS.md 4 |
 | `robber` | SLICE-QUEENS-VALE.md 4 |
+| `vampire` | SLICE-QUEENS-VALE.md 4 |
 | `wizard` | SLICE-PERUNS-BROW.md 4 |
 | `wolf` | SLICE-QUEENS-VALE.md 4 |
 
@@ -1137,7 +1140,7 @@ From earlier sheets, needed here too.
 | A nest | SLICE-QUARRY-HILLS.md 10 | the paper nests in the ribs |
 | A light that weakens | SLICE-MIRINE.md 10 | the screamer on the mill road |
 | `mends` | SLICE-QUARRY-HILLS.md 10 | the night wolf, unless thorn holds him |
-| `rises` | SLICE-QUEENS-VALE.md 10 | the drowned, unless they are fought on dry ground |
+| `rises` | SLICE-QUEENS-VALE.md 10 | the drowned, unless they are fought on dry ground; the one who knocks, until his grave is staked |
 | A sense | SLICE-PONOR.md 10 | the cave-folk in the lower galleries, who hunt by sound |
 | A blow turned back | SLICE-UNSWORN-SHORE.md 10 | the Gilded at the wheel-house |
 | A neighbour covered | SLICE-GVOZD.md 10 | why the man on the left matters (PM-B2, then PM-B18) |

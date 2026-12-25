@@ -16,7 +16,7 @@ themselves.
 | | Count | Waits for |
 |---|---|---|
 | Places | 14 words rows | a map of the dead city; the Arena is built |
-| Creatures | 29 kinds at their posts: 1 built, 5 from earlier sheets, 23 new rows | the looks of section 11 |
+| Creatures | 29 kinds at their posts: 1 built, 6 from earlier sheets, 22 new rows | the looks of section 11 |
 | Bosses | 6 | the rules of section 10 |
 | New abilities | 9 rows, 9 of which load today | nothing |
 | People | 9 rows and their words | the quest table |
@@ -208,8 +208,9 @@ These kinds have rows already and need only posts.
 | `basilisk` | SLICE-QUARRY-HILLS.md 4 |
 | `restless` | SLICE-QUEENS-VALE.md 4 |
 | `slaver` | SLICE-SALTMARSH.md 4 |
+| `paymaster` | SLICE-QUARRY-HILLS.md 4 |
 
-23 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
+22 new rows. Health and might are BESTIARY.md's. Attributes are free for a creature
 (COMPANIONS.md 8.1) and follow the body: quick and thin for an infiltrator, heavy for what
 holds ground. A model named here is a stand-in from the bodies that are built. The table wants
 two weapon blows on every body, and four skills at most.
@@ -224,7 +225,6 @@ Where a row departs from its Fights line in BESTIARY.md:
 - `screamer`: `kick` added as the second blow the table wants.
 - `automaton`: `kick` added as the second blow the table wants.
 - `skeleton`: `kick` added as the second blow the table wants.
-- `paymaster`: `kick` added as the second blow the table wants.
 - `market_master`: `kick` added as the second blow the table wants.
 
 The Titan is four bodies in three rows: two of `titan_foot`, the head and hand as `titan`,
@@ -390,23 +390,6 @@ sight = 500
 leash = 800
 respawn_s = 600
 # rises = { after_s = 8 }             # unless its answer is met: BESTIARY.md, and section 10
-
-[[creature]]
-key = "paymaster"
-name = "Paymaster"
-model = "venomer"            # a stand-in until it has a look of its own
-frame = "caster"
-aspects = ["fire"]
-attributes = { str = 6, agi = 8, con = 8, int = 19, spr = 15 }
-health = 300
-might = 1.3
-primary = "crossbow"
-secondary = "kick"
-actives = ["slip", "war_standard", "tail_wind"]
-sight = 800
-leash = 600
-respawn_s = 600
-# chest = "overturn"                   # the hirelings leave when the pay is in the dust (section 10)
 
 [[creature]]
 key = "market_master"
@@ -728,12 +711,6 @@ name = "Skeleton"
 a = "a skeleton"
 line = "Bones in old mail. Cut down, they pull themselves together."
 tip = "A hammer or a mace scatters them for good. A blade only knocks them over."
-
-[creature.paymaster]
-name = "Paymaster"
-a = "a paymaster"
-line = "Carries the foreign pay-chest. Men fight hard beside it."
-tip = "Go for him and the chest. Unpaid men remember they have homes."
 
 [creature.market_master]
 name = "The Market-master"
@@ -1774,7 +1751,7 @@ other half.
 | A made giant in four bodies | `titan_foot`, `titan`, `titan_hoops` | the body's own mannequin |
 | A shapeless body | `ember_elemental` | the body's own mannequin |
 | A dragon whole | `zeravac`, `zeravac_claw`, `zeravac_tail` | nothing: it needs it |
-| 9 looks on built rigs | `legion_dead`, `apprentice`, `walking_statue`, `screamer`, `automaton`, `paymaster`, `market_master`, `hand_pen`, `prefect` | the built bodies named in the rows |
+| 8 looks on built rigs | `legion_dead`, `apprentice`, `walking_statue`, `screamer`, `automaton`, `market_master`, `hand_pen`, `prefect` | the built bodies named in the rows |
 | 9 faces | the people | the six townspeople that are built |
 | Props | boundary stones, a lead curse, a marble arm, twelve jars and a scaffold, cages and three sluice wheels, a ledger, a writ, a seal ring, a charter, a brazier, a feather | none |
 | The map | a street from a gate to a dead harbour, a forum, baths, a cistern on three levels, a house with cellars, a street of tombs, an aqueduct, a camp outside the stones | the Arena, which is built |
@@ -1785,7 +1762,7 @@ BESTIARY.md's Look line is the brief for each.
 
 The checks are SLICE-QUEENS-VALE.md 12's, by the same code, and three more.
 
-- **Words.** 257 strings, each under its key, against `assets/words/lint.toml` as it stands
+- **Words.** 253 strings, each under its key, against `assets/words/lint.toml` as it stands
   in the tree: banned terms, the shapes, the characters, the lower-case start with its
   allow-list, and each key's limit. No finding. No key here is in the table or on an
   earlier sheet, and no creature or ability name is taken.

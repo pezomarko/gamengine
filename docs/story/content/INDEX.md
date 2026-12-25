@@ -26,9 +26,9 @@ Section 13 is what the third round made: a build sheet for every land.
 | QUESTS.md | quests, in chains, by land | 225 | 33,900 | 676 |
 | GRAPH.md | what each quest needs and what it opens | 225 rows | 7,800 | none |
 | SLICE-QUEENS-VALE.md | one land as rows to type: the Vale's smallest set | 59 rows, and 2 that can wait | 11,900 | 268, by key |
-| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 77 rows | 15,300 | 358, by key |
+| SLICE-QUARRY-HILLS.md | The Quarry Hills, whole, as rows to type | 78 rows | 15,400 | 362, by key |
 | SLICE-SALTMARSH.md | The Saltmarsh, whole, as rows to type | 59 rows | 12,200 | 289, by key |
-| SLICE-MIRINE.md | Mirine, whole, as rows to type | 56 rows | 12,200 | 257, by key |
+| SLICE-MIRINE.md | Mirine, whole, as rows to type | 55 rows | 12,100 | 253, by key |
 | SLICE-PERUNS-BROW.md | Perun's Brow, whole, as rows to type | 79 rows | 15,300 | 362, by key |
 | SLICE-UNSWORN-SHORE.md | The Unsworn Shore, whole, as rows to type | 58 rows | 12,600 | 276, by key |
 | SLICE-PONOR.md | The Ponor, whole, as rows to type | 68 rows | 14,800 | 330, by key |
@@ -732,11 +732,6 @@ Vala), the restless's other answer and the rime's post (the year), the kam's pos
 - **The words table.** The strings of twelve sheets are rows now: 3,083 of them. None is in
   `assets/words/en.toml`.
 - **Every quest is on a sheet.** All 225, each once.
-- **Two posts BESTIARY.md names are on no sheet.** A paymaster on the Ridge road in the
-  Quarry Hills, where he buys the Horde's goodwill (his row is SLICE-MIRINE.md's); and the
-  one who knocks, at his door in Mlini by night (QV-T7; his row is SLICE-QUEENS-VALE.md 4.4,
-  which leaves the post for when he is built). The last check of the round read every Post
-  line against the posts of its land's sheet and found these. Neither was begun.
 - **129 things rows cannot say** (the sheets' section 10; section 13 has the list). Until
   the first three exist there is nobody to ask and nothing to prove. Many of the rest are
   one field on a row.
@@ -763,9 +758,9 @@ changed elsewhere.
 | Sheet | Places | Kinds posted | Creature rows | Bosses | Ability rows | People rows | Quests | New rules | Strings | Bodies at posts |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SLICE-QUEENS-VALE.md | 10 | 12 | 13 | 2 | 11 | 18 | 18 | 18 | 268 | 56 at 17 |
-| SLICE-QUARRY-HILLS.md | 20 | 36 | 33 | 5 | 11 | 12 | 21 | 20 | 358 | 106 at 35 |
+| SLICE-QUARRY-HILLS.md | 20 | 38 | 34 | 5 | 11 | 12 | 21 | 20 | 362 | 111 at 36 |
 | SLICE-SALTMARSH.md | 16 | 27 | 25 | 5 | 4 | 11 | 19 | 12 | 289 | 121 at 31 |
-| SLICE-MIRINE.md | 14 | 29 | 23 | 6 | 9 | 9 | 15 | 14 | 257 | 134 at 36 |
+| SLICE-MIRINE.md | 14 | 29 | 22 | 6 | 9 | 9 | 15 | 14 | 253 | 134 at 36 |
 | SLICE-PERUNS-BROW.md | 16 | 51 | 37 | 8 | 7 | 12 | 23 | 8 | 362 | 157 at 44 |
 | SLICE-UNSWORN-SHORE.md | 19 | 27 | 18 | 6 | 11 | 9 | 20 | 11 | 276 | 70 at 25 |
 | SLICE-PONOR.md | 21 | 36 | 29 | 11 | 8 | 11 | 20 | 7 | 330 | 203 at 37 |
@@ -773,8 +768,8 @@ changed elsewhere.
 | SLICE-POMER.md | 20 | 11 | 2 | 2 | 3 | 28 | 40 | 8 | 383 | 24 at 12 |
 | SLICE-GVOZD.md | 7 | 8 | 2 | 1 | 0 | 1 | 13 | 6 | 86 | 51 at 4 |
 | SLICE-THE-YEAR.md | 7 | 7 | 1 | 0 | 0 | 1 | 6 | 9 | 54 | 28 at 6 |
-| SLICE-QUEENS-VALE-REST.md | 18 | 26 | 7 | 2 | 4 | 8 | 10 | 7 | 170 | 51 at 22 |
-| **All** | **187** | | **205** | **55** | **72** | **129** | **225** | **129** | **3,083** | **1078 at 280** |
+| SLICE-QUEENS-VALE-REST.md | 18 | 27 | 7 | 2 | 4 | 8 | 10 | 7 | 170 | 52 at 23 |
+| **All** | **187** | | **205** | **55** | **72** | **129** | **225** | **129** | **3,083** | **1084 at 282** |
 
 A kind posted on two sheets counts on both, and its row is on the first. The Vale's line is
 the second round's sheet, which is its smallest set. Of BESTIARY.md's 166 creatures, 166 are
@@ -958,7 +953,7 @@ them to speak wrote the row. The place named is where each was found.
 
 After the last sheet every TOML block was read back out of the twelve published sheets, 115
 blocks, and the union was checked as one set of tables against the tree's own: 205 creature
-rows and 129 people, 72 ability rows, 225 quest rows, 187 places, 280 posts with 1,078
+rows and 129 people, 72 ability rows, 225 quest rows, 187 places, 282 posts with 1,084
 bodies, and 3,083 strings under their keys. No key is there twice. Every ability a body
 holds exists, sits in a slot it may sit in, and has its element on the body. Every model
 named is built, and every piece of loot is in `items.toml`. Every giver is a person, every
