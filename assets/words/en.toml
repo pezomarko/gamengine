@@ -425,6 +425,7 @@ line = "Removes every helpful effect."
 
 [status.venom]
 name = "Venom"
+being = "full of venom"      # "You are {being}", where the name is no word for that (the other harms' are)
 line = "You lose health every second for each dose, until a shrine washes it off."
 
 [statusword]

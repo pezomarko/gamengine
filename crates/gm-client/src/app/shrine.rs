@@ -61,6 +61,21 @@ fn at_alpha([r, g, b]: [f32; 3], alpha: f32) -> [f32; 4] {
     [r, g, b, alpha]
 }
 
+/// A drop of light on its way up: a bright head and a thin tail of `long` under it. (Wider
+/// than this it is a plank to an eye an arm's length off.)
+fn mote(fx: &mut crate::fx::FxMesh, at: Vec3, long: f32, eye: Vec3, ink: [f32; 3], alpha: f32) {
+    let tail = at - Vec3::Z * long;
+    fx.streak(
+        tail,
+        at,
+        0.35,
+        eye,
+        at_alpha(ink, 0.0),
+        at_alpha(ink, alpha),
+    );
+    fx.glint(at, 1.8, eye, at_alpha(ink, alpha));
+}
+
 impl App {
     /// The bowls and the washing of this frame.
     pub(super) fn waters(&mut self, eye: Vec3) {
@@ -103,8 +118,8 @@ impl App {
             fx.wall(
                 bowl,
                 12.0,
-                16.0 + 40.0 * flash,
-                at_alpha(WATER, 0.45 * lit),
+                16.0 + 30.0 * flash,
+                at_alpha(WATER, 0.3 * lit),
                 at_alpha(WATER, 0.0),
             );
             for k in 0..8 {
@@ -114,8 +129,7 @@ impl App {
                 let at = bowl
                     + Vec3::new(turn.cos(), turn.sin(), 0.0) * (3.0 + 6.0 * up)
                     + Vec3::Z * (52.0 * up);
-                let ink = at_alpha(WATER, 0.8 * (1.0 - up));
-                fx.streak(at - Vec3::Z * 5.0, at, 1.2, eye, at_alpha(WATER, 0.0), ink);
+                mote(fx, at, 7.0, eye, WATER, 0.8 * (1.0 - up));
             }
         }
         let Some(done) = washing else {
@@ -146,14 +160,7 @@ impl App {
             let at = feet
                 + Vec3::new(turn.cos(), turn.sin(), 0.0) * (14.0 + 6.0 * done)
                 + Vec3::Z * rise;
-            fx.streak(
-                at - Vec3::Z * 9.0,
-                at,
-                1.6,
-                eye,
-                at_alpha(ink, 0.0),
-                at_alpha(ink, 0.9 * left),
-            );
+            mote(fx, at, 14.0, eye, ink, 0.9 * left);
         }
     }
 }
