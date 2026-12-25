@@ -1200,8 +1200,13 @@ impl App {
         if self.input.take(style, keys::Action::StallClose) {
             o.net.send_control(FromClient::StallClose);
         }
+        // In the arena alone (a zone the journey has no stage in): one of the pack's builds, worn
+        // at the next respawn there. Elsewhere a character's build is its own, and the keys do
+        // nothing: the zone would only refuse them.
+        let arena = !crate::cards::death::is_a_card(&pack.stages, &o.zone_name);
         for i in 0..4 {
             if self.input.take(style, keys::Action::Preset(i as u8 + 1))
+                && arena
                 && let Some(b) = pack.builds.get(i)
             {
                 log::info!("respec {} requested", b.name);
@@ -1870,6 +1875,7 @@ impl App {
             })
             .collect();
         let list = names.join(", ");
+        let silver = coin;
         let coin = gm_words::num::coin(coin.into());
         let text = match (items.is_empty(), coin.is_empty()) {
             (true, true) => return,
@@ -1883,7 +1889,19 @@ impl App {
                 ],
             ),
         };
-        self.fight_gave(&encounter, &text);
+        // (Its picture is the inventory's own: a material's, or a thing's.)
+        let manifest = self.content.manifest.as_ref();
+        let picture = |key: &String| {
+            let material = |m: &gm_model::manifest::Manifest| m.material(key)?.icon.clone();
+            let thing = |m: &gm_model::manifest::Manifest| m.template(key)?.icon.clone();
+            manifest.and_then(|m| material(m).or_else(|| thing(m)))
+        };
+        let dropped = crate::cards::pay::Dropped {
+            list: text.clone(),
+            things: names.into_iter().zip(items.iter().map(picture)).collect(),
+            coin: silver,
+        };
+        self.fight_gave(&encounter, dropped);
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
     }
 

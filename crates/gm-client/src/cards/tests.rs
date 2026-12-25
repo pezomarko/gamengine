@@ -2,7 +2,7 @@
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
 use gm_core::vocab::{DamageType, Mode, Status};
-use gm_net::control::{Advice, Helper, PartMix, TrialFailure, TrialResult, Wash};
+use gm_net::control::{Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
 use gm_words::{W, lint, part, w};
 
 use super::death::{Blows, By, Rise, Row, Who};
@@ -53,12 +53,18 @@ pub(super) fn frame_of(
 }
 
 fn result(key: &str, passed: bool) -> TrialResult {
-    let helper = |name: &str, damage, healing| Helper {
+    let of_side = |name: &str, damage, guarded, healed| OfSide {
         name: name.to_string(),
-        companion: true,
-        damage,
-        healing,
+        companion: name != "Vesna",
+        did: Did {
+            damage,
+            guarded,
+            healed,
+            helped: 0,
+        },
     };
+    // (Of 200 points of work the player's 82, or none.)
+    let own = if passed { (57, 25) } else { (0, 0) };
     TrialResult {
         key: key.to_string(),
         passed,
@@ -76,10 +82,11 @@ fn result(key: &str, passed: bool) -> TrialResult {
         },
         last_blow: false,
         party_deaths: 0,
-        helpers: vec![
-            helper("Ironclad", 260, 0),
-            helper("Frostweaver", 220, 0),
-            helper("Mender", 110, 1000),
+        side: vec![
+            of_side("Vesna", own.0, own.1, 0),
+            of_side("Ironclad", 30, 32, 0),
+            of_side("Frostweaver", 44, 0, 0),
+            of_side("Mender", 0, 0, 12),
         ],
         reward: Reward::default(),
         failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 10 }),
@@ -99,6 +106,15 @@ fn passed_before(pack: &ContentPack, key: &str) -> Vec<String> {
 
 /// `back`: when the zone says its keepers stand there again.
 fn facts(pack: &ContentPack, r: &TrialResult, back: Option<u16>) -> result::Facts {
+    facts_with(pack, r, back, None)
+}
+
+fn facts_with(
+    pack: &ContentPack,
+    r: &TrialResult,
+    back: Option<u16>,
+    dropped: Option<&pay::Dropped>,
+) -> result::Facts {
     let passed = passed_before(pack, &r.key);
     let r = &TrialResult { back, ..r.clone() };
     let around = result::Around {
@@ -106,7 +122,7 @@ fn facts(pack: &ContentPack, r: &TrialResult, back: Option<u16>) -> result::Fact
         passed: &passed,
         here: "dungeon",
         now: 0.0,
-        dropped: None,
+        dropped,
         kit: Some("item/kit".to_string()),
         held: Some(3),
     };
@@ -402,6 +418,93 @@ fn one_frame(
     frame_of(cards, card, (1280.0, 720.0), false, &f, &input, state).1
 }
 
+/// B-14, and every card there is or will be (`every_card`): a key drawn on a thing of a card
+/// that is on asks for something, and a click on the same thing for the same.
+#[test]
+fn every_key_drawn_on_a_card_does_what_its_button_does() {
+    let pack = pack();
+    let mut tried = std::collections::BTreeMap::new();
+    for (name, body) in every_card(&pack) {
+        let first = |time: f32| {
+            let (mut cards, card, notices) = hold(body.clone());
+            let mut state = UiState::default();
+            one_frame(&mut cards, card, time, UiInput::default(), &mut state);
+            one_frame(&mut cards, card, time + 1.0, UiInput::default(), &mut state);
+            (cards, card, notices, state)
+        };
+        let (.., state) = first(1.0);
+        for cap in state
+            .caps
+            .iter()
+            .filter(|c| c.heard == crate::ui::Heard::Here)
+        {
+            let on = |s: &&crate::ui::Seen| s.id.is_some() && s.rect.meet(cap.rect).is_some();
+            let button = state.seen.iter().find(on).expect("a button under the cap");
+            let id = button.id.as_ref().unwrap().as_str().to_string();
+            if button.off {
+                continue;
+            }
+            let (mut cards, card, _notices, mut st) = first(1.0);
+            let press = crate::ui::tests::cap(&cap.cap);
+            let by_key = one_frame(&mut cards, card, 2.1, press, &mut st);
+            let (mut cards, card, _notices, mut st) = first(1.0);
+            let press = click(&st, &id);
+            let by_hand = one_frame(&mut cards, card, 2.1, press, &mut st);
+            assert_ne!(by_key, CardAction::None, "{name}: {} on {id}", cap.cap);
+            assert_eq!(by_key, by_hand, "{name}: {} on {id}", cap.cap);
+            tried.insert((id, cap.cap.clone()), by_key);
+        }
+    }
+    let want = [
+        (
+            "death.build",
+            "C",
+            CardAction::Open(keys::Action::OpenCharacter),
+        ),
+        ("death.close", "Esc", CardAction::Done),
+        ("death.up", "Enter", CardAction::Done),
+        ("result.go", "Enter", CardAction::Done),
+        (
+            "result.journey",
+            "J",
+            CardAction::Open(keys::Action::OpenJourney),
+        ),
+        ("rite.not_yet", "Esc", CardAction::Done),
+    ];
+    let tried: Vec<_> = tried
+        .iter()
+        .map(|((id, cap), action)| (id.as_str(), cap.as_str(), action.clone()))
+        .collect();
+    assert_eq!(tried, want);
+}
+
+/// B-13: a card's title is in the game's own letter whatever its length, smaller where it is
+/// long and never in another face; so is a banner's that names a stage or a place.
+#[test]
+fn a_cards_title_keeps_the_games_letter_at_every_length() {
+    let pack = pack();
+    for size in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+        for (name, body) in every_card(&pack) {
+            let title = match &body {
+                Body::Result(facts) => facts.title.clone(),
+                Body::Death(_) => w(W::DeathTitle).to_string(),
+                Body::Rite(_) => w(W::RiteTitle).to_string(),
+            };
+            let (mut cards, card, _notices) = hold(body);
+            let mut state = UiState::default();
+            let f = hands(1.0, Keys::Action, Platform::Native);
+            let input = UiInput::default();
+            frame_of(&mut cards, card, size, false, &f, &input, &mut state);
+            let seen = state.seen.iter().find(|s| s.text == title);
+            let style = seen.unwrap_or_else(|| panic!("{name}: no {title:?}")).style;
+            assert!(
+                matches!(style, Style::Display | Style::Title),
+                "{name} at {size:?}: {title:?} in {style:?}"
+            );
+        }
+    }
+}
+
 fn pressed(key: Key) -> UiInput {
     UiInput {
         keys: vec![key],
@@ -537,12 +640,11 @@ fn every_pass_says_what_it_paid_or_why_not() {
     assert_eq!(warden.pay.sentences(), ["This stage pays no coin."]);
     // Unless the fight itself gave some.
     let stage = pack.stage_of("warden").expect("a stage").1;
-    let pay = pay::Pay::of(
-        &result("warden", true),
-        stage,
-        Some("Iron and 2 silver"),
-        None,
-    );
+    let gave = pay::Dropped {
+        list: "Iron and 2 silver".to_string(),
+        ..pay::Dropped::default()
+    };
+    let pay = pay::Pay::of(&result("warden", true), stage, Some(&gave), None);
     assert_eq!(pay.sentences(), ["From the fight: Iron and 2 silver."]);
     // Again: nothing, and why.
     let mut again = result("yard", true);
@@ -569,25 +671,39 @@ fn every_pass_says_what_it_paid_or_why_not() {
     }
 }
 
-/// What the own part was made of, behind "Who did what": a tank and a healer find their work
-/// in it.
+/// What each did stands in the table by its kinds: a tank and a healer find their work in it,
+/// and support has a column where anybody gave some.
 #[test]
-fn the_own_work_is_named_by_what_it_was() {
+fn a_tank_and_a_healer_find_their_work_in_the_table() {
     let pack = pack();
-    let mut r = result("gate", true);
-    r.mix = PartMix {
-        fought: 200,
-        guarded: 0,
-        mended: 750,
-        helped: 50,
+    let shown = |r: &TrialResult| -> Vec<String> {
+        let mut f = facts(&pack, r, None);
+        f.open = true;
+        let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+        let mut state = UiState::default();
+        one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+        texts(&state).into_iter().map(str::to_string).collect()
     };
-    let f = facts(&pack, &r, None);
-    assert_eq!(
-        f.mix,
-        "Your own work: Healing 75% \u{b7} Fighting 20% \u{b7} Helping 5%"
-    );
-    r.mix = PartMix::default();
-    assert_eq!(facts(&pack, &r, None).mix, "");
+    let mut r = result("gate", true);
+    r.side[0].did = Did {
+        damage: 0,
+        guarded: 47,
+        healed: 35,
+        helped: 0,
+    };
+    let said = shown(&r);
+    for words in [
+        "Damage", "Guarding", "Healing", "Part", "You", "47", "35", "41%",
+    ] {
+        assert!(
+            said.iter().any(|s| s == words),
+            "{words:?} is not in {said:?}"
+        );
+    }
+    assert!(!said.iter().any(|s| s == "Helping"), "{said:?}");
+    r.side[0].did.helped = 9;
+    let said = shown(&r);
+    assert!(said.iter().any(|s| s == "Helping") && said.iter().any(|s| s == "9"));
 }
 
 #[test]
@@ -778,6 +894,114 @@ fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
         (lost.name.as_str(), lost.line.as_str()),
         ("The Gate: not yet", part::why_not(true))
     );
+}
+
+/// B-6 and B-27: one table, the player's row the first, always, at nothing as well; every
+/// row's kinds are all of its work, and the parts add up to a hundred and say of the player
+/// what the card says above.
+#[test]
+fn who_did_what_begins_with_the_player_and_adds_up() {
+    let pack = pack();
+    let shares = |r: &TrialResult| facts(&pack, r, None).shares;
+    let names = |r: &TrialResult| -> Vec<(String, u32)> {
+        shares(r).iter().map(|s| (s.name.clone(), s.part)).collect()
+    };
+    let row = |name: &str, part: u32| (name.to_string(), part);
+    let won = result("gate", true);
+    let rows = shares(&won);
+    assert!(rows[0].own && rows[1..].iter().all(|s| !s.own));
+    assert_eq!(rows[0].did, won.side[0].did);
+    assert_eq!(
+        names(&won),
+        [
+            row("You", 41),
+            row("Ironclad", 31),
+            row("Frostweaver", 22),
+            row("Mender", 6)
+        ]
+    );
+    // He stood by, and it says so.
+    let lost = result("gate", false);
+    assert_eq!(names(&lost)[0], row("You", 0));
+    // The Warden of PLAY-B: 3% of the work, which was half blows taken.
+    let mut warden = result("warden", true);
+    warden.own_part = 34;
+    warden.side[0].did = Did {
+        damage: 21,
+        guarded: 29,
+        healed: 0,
+        helped: 9,
+    };
+    warden.side[1].did.damage = 675;
+    warden.side[2].did.damage = 780;
+    warden.side[3].did.healed = 190;
+    assert_eq!(names(&warden)[0], row("You", 3));
+    // Whatever the numbers are, the column adds up, and the own part is the card's own.
+    for own in [0, 1, 4, 5, 34, 333, 995, 1000] {
+        for work in [[1, 1, 1], [0, 0, 7], [5, 90, 13], [1000, 1, 1]] {
+            let mut r = result("gate", true);
+            r.own_part = own;
+            for (of, work) in r.side[1..].iter_mut().zip(work) {
+                of.did = Did {
+                    damage: work,
+                    ..Did::default()
+                };
+            }
+            let rows = names(&r);
+            let sum: u32 = rows.iter().map(|(_, part)| part).sum();
+            assert_eq!(
+                (rows[0].1, sum),
+                ((own as u32 + 5) / 10, 100),
+                "{own} {work:?}"
+            );
+        }
+    }
+    // A full party: the five who did the most beside him.
+    let mut many = result("gate", true);
+    let one = many.side[1].clone();
+    many.side.extend(std::iter::repeat_n(one, 12));
+    assert_eq!(names(&many).len(), 6);
+    // Alone there is nobody to tell apart.
+    let mut alone = result("yard", true);
+    alone.side.truncate(1);
+    assert!(shares(&alone).is_empty());
+}
+
+/// B-26: what the fight gave stands on the card by its own picture and name, with what it is
+/// good for under it; in a banner and in the log it is a sentence.
+#[test]
+fn what_the_fight_gave_has_its_pictures() {
+    let pack = pack();
+    let icon = |key: &str| Some(format!("material/{key}"));
+    let dropped = pay::Dropped {
+        list: "Iron, Ash and 2 silver".to_string(),
+        things: vec![
+            ("Iron".to_string(), icon("iron")),
+            ("Ash".to_string(), icon("ash")),
+        ],
+        coin: 2,
+    };
+    let f = facts_with(&pack, &result("warden", true), None, Some(&dropped));
+    let said = "From the fight: Iron, Ash and 2 silver.";
+    assert!(
+        f.pay.sentences().iter().any(|s| s == said),
+        "{:?}",
+        f.pay.sentences()
+    );
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    let shown = texts(&state);
+    for words in [
+        w(W::StagecardDroppedHead),
+        "Iron",
+        "Ash",
+        "2 silver",
+        w(W::StagecardDroppedFor),
+    ] {
+        assert!(shown.contains(&words), "{words:?} is not in {shown:?}");
+    }
+    assert!(!shown.contains(&said), "once, not twice: {shown:?}");
 }
 
 #[test]

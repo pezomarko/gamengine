@@ -100,6 +100,9 @@ pub struct Place<'a> {
 pub struct GameMenu {
     pub page: Page,
     pub travel: Travel,
+    /// Its page was opened from the game (`F1`): put away, it leads back there and not to
+    /// the menu's first page.
+    alone: bool,
 }
 
 impl Default for GameMenu {
@@ -107,6 +110,7 @@ impl Default for GameMenu {
         GameMenu {
             page: Page::Main,
             travel: Travel::default(),
+            alone: false,
         }
     }
 }
@@ -120,6 +124,16 @@ impl GameMenu {
         GameMenu {
             page: Page::Travel,
             travel,
+            alone: false,
+        }
+    }
+
+    /// The page of the keys alone, as `F1` opens it. Closing it closes the menu.
+    pub fn at_controls() -> GameMenu {
+        GameMenu {
+            page: Page::Keys,
+            alone: true,
+            ..GameMenu::default()
         }
     }
 

@@ -2148,13 +2148,17 @@ no_coin = "This stage pays no coin."
 again_done = "{stage}: done again."
 again_pays = "Passed before, so it pays nothing."
 dropped = "From the fight: {list}."
+# The same on the card, before the things' own pictures; and what they are good for.
+dropped_head = "From the fight:"
+dropped_for = "The smith makes weapons and armour of these."
 next = "Next: {stage}."
 who = "Who did what"
 back = "Back"
-beside = "Beside you"
+beside = "Your side"                                 # over the names of who fought: the player (you), then the others
+you = "You"
 damage = "Damage"
 healing = "Healing"
-mix = "Your own work: {list}"
+part = "Part"                                        # of all that the side did: the column adds up to 100%
 time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
@@ -2178,10 +2182,9 @@ back_now = "They stand there again."
 # The Antechamber's lesson, while its fight is on and venom may be on him.
 wash = "This room asks for the shrine too: it washes off venom."
 your_share = "Your part of the fight: {pct}"
-# What a part is made of (J15's `PartMix`: fought, guarded, mended, helped), as labels.
-mix_fought = "Fighting"
+# Two of the kinds of work, at the head of their columns of "Who did what" beside "Damage" and
+# "Healing": the blows taken while one held the fight, and support.
 mix_guarded = "Guarding"
-mix_mended = "Healing"
 mix_helped = "Helping"
 last_blow = "The last blow was yours."
 # What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own

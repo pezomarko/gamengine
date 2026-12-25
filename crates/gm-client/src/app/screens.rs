@@ -427,6 +427,15 @@ impl App {
 
     /// A key the screens act on was pressed, by a person or by a script (CLIENT.md 6).
     pub(super) fn ui_key(&mut self, key: Key) {
+        if key == Key::Controls {
+            self.open_controls();
+            return;
+        }
+        // A card stands alone over the windows (4.8): what is under it hears nothing.
+        if self.card_up() {
+            self.screen_key_press(key);
+            return;
+        }
         // The keys of my character's window and of the inventory while one of them is
         // up (CLIENT.md 4.5): each shows, turns to or hides its own.
         let inventory = self
@@ -459,7 +468,7 @@ impl App {
             return;
         }
         if self.capturing() {
-            self.screens.ui_input.keys.push(key);
+            self.screen_key_press(key);
             return;
         }
         // In the game: Enter opens the chat line, Escape the menu (a replay has the menu too:
@@ -496,6 +505,54 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// The press of `key` for the screen that is up: as the key, and by the name on its cap
+    /// for the thing that has it drawn on it. (Enter's and Escape's are their keys.)
+    fn screen_key_press(&mut self, key: Key) {
+        let typing = self.typing();
+        let input = &mut self.screens.ui_input;
+        input.keys.push(key);
+        let cap = key.cap();
+        if !typing && !cap.is_empty() && !matches!(key, Key::Enter | Key::Escape) {
+            input.caps.push(cap.to_string());
+        }
+    }
+
+    /// `F1`, where a player looks for help: the menu on its page of the keys, wherever the
+    /// menu may open, every other window giving way; again, and it is put away. It says and
+    /// changes nothing else. (Until 2026-12-25 it asked the zone for another build, which the
+    /// zone refused in red everywhere but in the arena.)
+    fn open_controls(&mut self) {
+        if self.screens.front_up
+            || self.screens.title.is_some()
+            || self.screens.chat.open
+            || self.card_up()
+            || self.opts.bench_frames.is_some()
+        {
+            return;
+        }
+        match &mut self.screens.menu {
+            Some(menu) if menu.page == crate::menu::Page::Keys => self.screens.menu = None,
+            Some(menu) => menu.page = crate::menu::Page::Keys,
+            None => {
+                self.close_windows();
+                self.screens.menu = Some(GameMenu::at_controls());
+                self.release_keys();
+            }
+        }
+    }
+
+    /// Every window of the game's put away, for the one that takes the frame.
+    pub(super) fn close_windows(&mut self) {
+        self.screens.journey = None;
+        self.screens.menu = None;
+        self.screens.bag = None;
+        self.screens.smithy = None;
+        self.screens.forge = None;
+        self.screens.people = None;
+        self.screens.character_page = None;
+        self.screens.close_gm();
     }
 
     /// Characters were typed.

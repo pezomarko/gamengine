@@ -425,7 +425,7 @@ fn buttons<C: Canvas>(
     if !up {
         let id = id!("death.close");
         let words = w(W::DeathClose);
-        if plain(ui, &id, foot, false, words, super::ESCAPE, unarmed(armed)) {
+        if plain(ui, &id, foot, false, words, keys::ESCAPE, unarmed(armed)) {
             action = CardAction::Done;
         }
     }

@@ -591,9 +591,11 @@ of an old client said that the game server did not answer.)
 
 **A key that asks the zone for something answers on the screen.** F9 (report), B and N (a stall
 of one's own) are a player's, stand on the Controls page and answer in a toast; their answers
-were in the window's title and the log. T (travel to the zone the command line names) and F1 to
-F4 (the pack's builds, which only a team's arena grants) are a developer's: no page offers
-them, and what was asked is in the log.
+were in the window's title and the log. T (travel to the zone the command line names) and F5
+and F2 to F4 (the pack's builds, which only a team's arena grants) are a developer's: no page
+offers them, and what was asked is in the log. The four ask for nothing outside the arena since
+2026-12-25: until then the first of them was F1, where a player looks for help, and the zone's
+refusal was his answer. F1 is the Controls page.
 
 ### 5.5 Plurals
 

@@ -264,7 +264,7 @@ fn buttons<C: Canvas>(
     }
     let close = asking.or(unarmed(armed));
     let words = w(W::RiteNotYet);
-    if plain(ui, &not_yet, &mut row, false, words, super::ESCAPE, close) {
+    if plain(ui, &not_yet, &mut row, false, words, keys::ESCAPE, close) {
         action = CardAction::Done;
     }
     tick(facts, ui, row, armed && !facts.asking);
@@ -477,7 +477,7 @@ fn essence<C: Canvas>(
     );
     if let Some(cap) = cap {
         let cy = (top + (side - 16.0 * s) * 0.5).round();
-        ui.keycap(r.x + r.w - cap_w, cy, cap);
+        ui.keycap_told(r.x + r.w - cap_w, cy, cap);
     }
     (y - r.y).max(top + side - r.y)
 }

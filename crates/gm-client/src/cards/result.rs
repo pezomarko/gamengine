@@ -3,7 +3,7 @@
 //! (`TrialResult`).
 
 use gm_core::build::{ContentPack, StageDef};
-use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult, Wash};
+use gm_net::control::{ARRIVAL, Did, RoleLens, TrialFailure, TrialResult, Wash};
 use gm_words::{P, W, count, find, num, part, say, w};
 
 use super::pay::Pay;
@@ -11,22 +11,27 @@ use super::{CardAction, height, lead, middle, plain, rule, unarmed};
 use crate::id;
 use crate::keys::{self, Action};
 use crate::notice::{Banner, Frame};
-use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
+use crate::ui::{self, Canvas, Ink, Key, Rect, Style, Ui};
 
 /// Foes that are back within this can be waited for; for longer the card says so, and that
 /// one may go on (a stage may be passed out of its order: START.md 5).
 const SOON_SECS: u32 = 60;
 /// The least own part that is a number on the card, per mille: under it a player reads "0%".
 const LEAST_SAID: u16 = 5;
+/// The rows of "Who did what": the player's, and the five who did the most.
+const ROWS: usize = 6;
 /// The tick at the head of a stage passed, in dots: the skin's own size.
 const MARK: f32 = 32.0;
 
-/// One who fought on the own side: a name, and its shares of the side's damage and healing.
+/// A row of "Who did what": a name; what it did, in points of health (`Did`); and its part of
+/// all its side did, in percent.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Share {
     pub name: String,
-    pub damage: String,
-    pub healing: String,
+    pub did: Did,
+    pub part: u32,
+    /// The player's own.
+    pub own: bool,
 }
 
 /// What the card says, made once from the verdict.
@@ -56,8 +61,6 @@ pub(crate) struct Facts {
     /// The next stage: its name, and what to do there.
     pub next: Option<(String, String)>,
     pub shares: Vec<Share>,
-    /// What the own part was made of, a sentence.
-    pub mix: String,
     /// "Who did what" is unfolded.
     pub open: bool,
 }
@@ -72,7 +75,7 @@ pub(crate) struct Around<'a> {
     /// The frames' own seconds now.
     pub now: f32,
     /// What the fight itself gave (`FromZone::Loot`), in words.
-    pub dropped: Option<&'a str>,
+    pub dropped: Option<&'a super::pay::Dropped>,
     /// The bandage's picture, and how many one had, where that is known.
     pub kit: Option<String>,
     pub held: Option<u16>,
@@ -170,7 +173,6 @@ impl Facts {
             title,
             tiles: tiles(r, asks),
             shares: shares(r),
-            mix: mix(r.mix),
             ..Facts::default()
         };
         if r.passed {
@@ -287,38 +289,58 @@ fn tiles(r: &TrialResult, asks: bool) -> Vec<(String, String)> {
     tiles
 }
 
-/// Who fought beside one, by the zone's own list. (The own shares are not on it: what is
-/// the player's is the own part, on its tile.)
+/// Who did what: the player first, always, whatever it was ("You 0%" is the point of the page
+/// where a fight did not count), then the others by what they did. Empty for one who fought
+/// alone.
 fn shares(r: &TrialResult) -> Vec<Share> {
-    r.helpers
-        .iter()
-        .map(|h| Share {
-            name: h.name.clone(),
-            damage: pct(h.damage),
-            healing: pct(h.healing),
+    if r.side.len() <= 1 {
+        return Vec::new();
+    }
+    let parts = parts(
+        r.own_part,
+        &r.side[1..]
+            .iter()
+            .map(|of| of.did.work())
+            .collect::<Vec<_>>(),
+    );
+    let rows = r.side.iter().zip(parts).enumerate();
+    rows.take(ROWS)
+        .map(|(i, (of, part))| Share {
+            name: match i {
+                0 => w(W::StagecardYou).to_string(),
+                _ => of.name.clone(),
+            },
+            did: of.did,
+            part,
+            own: i == 0,
         })
         .collect()
 }
 
-/// What the own part was made of, the most of it first; nothing for one who did nothing.
-fn mix(mix: PartMix) -> String {
-    let mut parts = [
-        (mix.fought, W::StagecardMixFought),
-        (mix.guarded, W::StagecardMixGuarded),
-        (mix.mended, W::StagecardMixMended),
-        (mix.helped, W::StagecardMixHelped),
-    ];
-    parts.sort_by_key(|(per_mille, _)| std::cmp::Reverse(*per_mille));
-    let list: Vec<String> = parts
-        .into_iter()
-        .filter(|(per_mille, _)| *per_mille > 0)
-        .map(|(per_mille, of)| format!("{} {}", w(of), pct(per_mille)))
-        .collect();
-    if list.is_empty() {
-        return String::new();
+/// The parts of the whole in percent, the own first, that add up to a hundred: the own is what
+/// the card says above (`own_part`, per mille), the others share the rest by their work, the
+/// ones the rounding cut most getting what it left. All nothing where nobody did anything.
+fn parts(own: u16, others: &[u32]) -> Vec<u32> {
+    let all: u64 = others.iter().map(|work| *work as u64).sum();
+    let mine = (own as u32 + 5) / 10;
+    let rest = if all == 0 {
+        0
+    } else {
+        100 - mine.min(100) as u64
+    };
+    let mut out: Vec<u32> = vec![mine];
+    let share = |work: &u32| (*work as u64 * rest, all.max(1));
+    out.extend(others.iter().map(share).map(|(n, of)| (n / of) as u32));
+    let left = rest - out[1..].iter().map(|p| *p as u64).sum::<u64>();
+    let mut cut: Vec<usize> = (0..others.len()).collect();
+    cut.sort_by_key(|i| {
+        let (n, of) = share(&others[*i]);
+        std::cmp::Reverse(n % of)
+    });
+    for i in cut.into_iter().take(left as usize) {
+        out[i + 1] += 1;
     }
-    let list = list.join(w(W::RulesJoin));
-    say(W::StagecardMix, &[("list", list.as_str().into())])
+    out
 }
 
 /// Draw the card; its height is the taller of its two faces, so that unfolding who did what
@@ -492,44 +514,51 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     y - r.y
 }
 
-/// Who did what, from `y`: a row a fighter, the shares of the side's damage and healing at
-/// the right. Returns where it ends.
+/// Who did what, from `y`: a row each, the player's on a band of its own; the points of what
+/// each did by its kinds, which are all of its work, and its part of the whole. (A kind nobody
+/// did anything of is no column, but for the first three: that a side healed nothing is
+/// news.) Returns the foot.
 fn table<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, y: f32) -> f32 {
     let s = ui.scale;
     let mut y = rule(ui, r, y);
     let row = ui.line_of(Style::Text);
-    let columns = [r.x + r.w - 78.0 * s, r.x + r.w];
-    let cells = |ui: &mut Ui<'_, C>, y: f32, ink: Ink, cells: [&str; 3]| {
-        ui.text(Style::Text, ink, r.x, y, cells[0]);
-        for (text, right) in cells[1..].iter().zip(columns) {
+    type Kind = (W, fn(&Did) -> u32);
+    let kinds: [Kind; 4] = [
+        (W::StagecardDamage, |did| did.damage),
+        (W::StagecardMixGuarded, |did| did.guarded),
+        (W::StagecardHealing, |did| did.healed),
+        (W::StagecardMixHelped, |did| did.helped),
+    ];
+    let helped = facts.shares.iter().any(|share| share.did.helped > 0);
+    let kinds = &kinds[..if helped { 4 } else { 3 }];
+    let columns = kinds.len() + 1;
+    let wide = (62.0 * s).min((r.w * 0.7 / columns as f32).floor());
+    let cells = |ui: &mut Ui<'_, C>, y: f32, ink: Ink, name: &str, cells: &[String]| {
+        ui.text(Style::Text, ink, r.x, y, name);
+        for (i, text) in cells.iter().enumerate() {
+            let right = r.x + r.w - (columns - 1 - i) as f32 * wide;
             let x = (right - ui.measure(Style::Text, text)).round();
             ui.text(Style::Text, ink, x, y, text);
         }
     };
-    let heads = [
-        w(W::StagecardBeside),
-        w(W::StagecardDamage),
-        w(W::StagecardHealing),
-    ];
-    cells(ui, y, Ink::Gold, heads);
+    let heads = kinds.iter().map(|(head, _)| w(*head).to_string());
+    let heads: Vec<String> = heads.chain([w(W::StagecardPart).to_string()]).collect();
+    cells(ui, y, Ink::Gold, w(W::StagecardBeside), &heads);
     y += row;
     for share in &facts.shares {
-        cells(
-            ui,
-            y,
-            Ink::Bone,
-            [&share.name, &share.damage, &share.healing],
-        );
+        if share.own {
+            let band = Rect::new(r.x - 4.0 * s, y - 2.0 * s, r.w + 8.0 * s, row);
+            ui.canvas.layer(ui::LAYER_PLATES);
+            ui.canvas
+                .frame(band.x, band.y, band.w, band.h, "row_on_paper", s, [1.0; 4]);
+            ui.canvas.layer(ui::LAYER_INK);
+        }
+        let points = kinds.iter().map(|(_, of)| of(&share.did).to_string());
+        let points: Vec<String> = points
+            .chain([num::pct(share.part as f32 / 100.0)])
+            .collect();
+        cells(ui, y, Ink::Bone, &share.name, &points);
         y += row;
-    }
-    if !facts.mix.is_empty() {
-        y = rule(ui, r, y);
-        y += ui.words(
-            Style::Text,
-            Ink::Bone,
-            Rect::new(r.x, y, r.w, 0.0),
-            &facts.mix,
-        );
     }
     y
 }
