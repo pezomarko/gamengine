@@ -14,7 +14,7 @@
     scripts/art/gen3d/library.py grade < LINES      "KEY holds|weak|failed what is wrong with it", a
                                                     piece a line, written into its row
     scripts/art/gen3d/library.py stop               the queue stopped (it goes on with `start`)
-    scripts/art/gen3d/library.py pull               the results to $GM_ART_LIBRARY
+    scripts/art/gen3d/library.py pull [raw]         the results to $GM_ART_LIBRARY (raw: the raw meshes too)
 
 The tables are assets/gen3d/library/<family>/pieces.toml; CONTENT.md 7.9 is the reference of
 a row. $GM_GEN3D_HOST is user@host of the machine with the GPU
@@ -163,8 +163,13 @@ def start(words):
     there(". ~/gm-ai/env.sh; cd ~/gm-ai; nohup nice -n 19 python3 gen3d/run.py work/plan.json " + " ".join(flags) + " >> work/queue.log 2>&1 < /dev/null & sleep 2; tail -n 2 ~/gm-ai/work/queue.log")
 
 
-def pull():
+def pull(raw=False):
+    """What the queue made, here; with `raw` the raw meshes and what the shape model dreamt too
+    (a shape is carved again from that in seconds)."""
     ok = True
+    if raw:
+        ok &= subprocess.run(["rsync", "-a", "--include", "*.ply", "--include", "steps/", "--include", "steps/*.latent.pt", "--exclude", "*",
+                              f"{host()}:gm-ai/work/library/raw/", f"{STORE}/raw/"]).returncode == 0
     for d in ("done", "cut", "pic", "clay", "logs"):
         ok &= subprocess.run(["rsync", "-a", "--exclude", "*.want", f"{host()}:gm-ai/work/library/{d}/", f"{STORE}/{d}/"]).returncode == 0
     return ok & (subprocess.run(["rsync", "-a", "--include", "*.json", "--exclude", "*", f"{host()}:gm-ai/work/library/low/", f"{STORE}/low/"]).returncode == 0)
@@ -209,7 +214,7 @@ def main():
         # The queue and all it started are one process group; gpu-job.sh ends its job itself.
         there("g=$(ps -o pgid= -p $(cat ~/gm-ai/work/library/queue.pid) | tr -d ' '); [ -n \"$g\" ] && kill -TERM -- -$g; sleep 4; tail -n 1 ~/gm-ai/work/queue.log")
     elif what == "pull":
-        sys.exit(0 if pull() else 1)
+        sys.exit(0 if pull("raw" in keys) else 1)
     elif what == "tend":
         tend()
     else:
