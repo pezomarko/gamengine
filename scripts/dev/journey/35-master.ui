@@ -14,12 +14,7 @@ wait screen game
 expect #game.zone says "Town"
 sleep 1.5
 
-# Somebody who fights is near: the lesson of the guard is up before his first blow, by
-# what the own hands can do about it (CLIENT.md 4.10).
 step the ring
-@action expect #notice.teach says "red shape"
-@rpg expect #notice.teach says "red shape"
-@fps expect #notice.teach says "You have no guard"
 wait frames 3
 shot 35-yard-ring
 
@@ -28,7 +23,11 @@ step the sparring master
 @action hold W 0.3
 @rpg hold W 0.3
 @fps hold W 0.12
-sleep 1
+# With a blow in the air, and not before, what the own hands can do about it (CLIENT.md 4.10).
+@action expect #notice.teach says "red shape"
+@rpg expect #notice.teach says "red shape"
+@fps expect #notice.teach says "You have no guard"
+wait frames 3
 shot 36-yard-master
 
 step the fight with him
@@ -81,7 +80,8 @@ expect #hud.tracker says "The Gate"
 wait frames 3
 shot 37-yard-won
 
-# What the pass opened, once its banner was read; then what being unbound is.
+# What the pass opened, once its banner was read. (What being unbound is comes after it, and
+# the journey's map: not to one who has opened both windows already, as part 20 did.)
 step the lesson of the second move
 expect #notice.teach says "your second move"
 wait frames 3
@@ -98,18 +98,4 @@ shot 38-lesson-second
 @rpg hold Mouse1 0.2
 # (She walks to where it was clicked and does it there; a key of walking would call it off.)
 @rpg wait gone "your second move"
-
-# (He stands again after a moment, and fights whoever is still in his ring: out of it. One
-# who is hurt is told first how to rest.)
-step the lesson of the free build
-look 90
-hold W 2.2
-expect #notice.teach says "You are unbound"
-wait frames 3
-shot 39-lesson-build
-key C
-wait screen character
-key Escape
-wait screen game
-wait gone "You are unbound"
 quit

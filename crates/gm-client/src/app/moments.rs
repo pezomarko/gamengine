@@ -5,6 +5,7 @@
 
 mod altar;
 mod own_death;
+mod squad;
 
 use super::*;
 use crate::cards::later::{self, Later, Now, Tell};
@@ -63,6 +64,25 @@ pub(super) struct Moments {
     /// its dead.
     fights: Vec<String>,
     fight_over: f32,
+    /// When a creature's blow at the body was last under way.
+    swung: Option<f32>,
+}
+
+impl Moments {
+    /// A creature that fights swings at the own body now.
+    pub(super) fn swung(&mut self, now: f32) {
+        self.swung = Some(now);
+    }
+
+    /// Seconds since one did.
+    pub(super) fn since_swung(&self, now: f32) -> Option<f32> {
+        self.swung.map(|at| (now - at).max(0.0))
+    }
+
+    /// An encounter the own body is in goes on.
+    pub(super) fn fight_on(&self) -> bool {
+        !self.fights.is_empty()
+    }
 }
 
 impl App {
@@ -108,6 +128,7 @@ impl App {
         if let Some(cell) = self.screens.cards.opened(card) {
             self.hud_unlocked(cell);
         }
+        self.squad_met(card);
         let stage = self.screens.cards.stage_of(card).map(str::to_string);
         self.screens.notices.answer(card);
         self.screens.cards.forget(card);
