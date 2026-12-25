@@ -226,7 +226,9 @@ impl Rpg {
                 ((x + 1.0) * 0.5 * size.0, (1.0 - y) * 0.5 * size.1)
             })
         };
-        let mut best: Option<(f32, u32)> = None;
+        // (By a name, how far, whose: a body under the finger goes before a name, which may
+        // be one nobody drew; a dummy's reached over the Sparring Master behind it.)
+        let mut best: Option<(bool, f32, u32)> = None;
         for b in bodies.iter().filter(|b| b.enemy) {
             let cap = b.capsule();
             let up = Vec3::Z * cap.radius;
@@ -241,15 +243,16 @@ impl Rpg {
             let along = |top: f32, foot: f32| (top - at.1).max(at.1 - foot).max(0.0);
             let body = across((head.0 + feet.0) * 0.5, 0.0).hypot(along(head.1, feet.1));
             let name = across(head.0, NAME.0 * dot).hypot(along(head.1 - NAME.1 * dot, head.1));
-            let far = body.min(name);
-            if far > REACH * dot || best.is_some_and(|(d, _)| d <= far) {
+            let named = body > REACH * dot;
+            let far = if named { name } else { body };
+            if far > REACH * dot || best.is_some_and(|(n, d, _)| (n, d) <= (named, far)) {
                 continue;
             }
             if world.trace(Hull::Point, from, cap.center()).fraction >= 1.0 {
-                best = Some((far, b.id));
+                best = Some((named, far, b.id));
             }
         }
-        best.map(|(_, id)| id)
+        best.map(|(.., id)| id)
     }
 
     /// What the pointer would do where it is (MODES.md 5.5): the cursor says so.
@@ -541,6 +544,13 @@ mod tests {
             .map(|up| mid.1 - up as f32)
             .find(|y| near((mid.0 + 150.0, *y), &[far]).is_some());
         assert!(head.is_some(), "a tap on the end of its name is at it");
+        // A nearer one to the side, whose name's room reaches over the first (drawn or not):
+        // the body beside the finger is meant, not the name over it.
+        let (close, at) = (dummy(8, 700.0, 60.0), (mid.0 + 20.0, mid.1));
+        assert_eq!(near(at, &[close]), Some(8), "alone, its name is enough");
+        for both in [[far, close], [close, far]] {
+            assert_eq!(near(at, &both), Some(7), "a body goes before a name");
+        }
         far.enemy = false;
         assert_eq!(near(mid, &[far]), None);
     }
