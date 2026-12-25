@@ -191,7 +191,7 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
     for n in 0..=steps {
         let t = from + n as f32 * ask.step;
         let name = format!("f{n:04}.png");
-        reel.frame(t, &ask.film.join(&name), true)?;
+        reel.frame((t, ask.step), &ask.film.join(&name), true)?;
         let dark = if reel.watching(t) { row.dark(t) } else { 0.0 };
         times.push_str(&format!("{name}\t{t:.3}\t{dark:.2}\n"));
     }
@@ -202,7 +202,11 @@ pub(crate) fn film(opts: &Options, set: Set<'_>) -> Result<(), Error> {
         let frames = ((to - from) * ask.fps as f32).floor() as usize;
         for n in 0..=frames {
             let t = from + n as f32 / ask.fps as f32;
-            reel.frame(t, &dir.join(format!("{n:05}.png")), false)?;
+            reel.frame(
+                (t, 1.0 / ask.fps as f32),
+                &dir.join(format!("{n:05}.png")),
+                false,
+            )?;
         }
     }
     let squads = reel.members.len() - ask.cast.min(5) as usize;
@@ -281,8 +285,9 @@ impl Reel<'_> {
         }
     }
 
-    /// One frame of the film, written to `path`. `counted`: its cues count for the line.
-    fn frame(&mut self, t: f32, path: &Path, counted: bool) -> Result<(), Error> {
+    /// One frame of the film, `step` seconds after the one before, written to `path`.
+    /// `counted`: its cues count for the line.
+    fn frame(&mut self, (t, step): (f32, f32), path: &Path, counted: bool) -> Result<(), Error> {
         let (w, h) = self.set.size;
         let watching = self.watching(t);
         self.playing.choose(t, self.set.bsp, &[]);
@@ -311,14 +316,12 @@ impl Reel<'_> {
         };
         // Until every model a stand-in wears is on the GPU, the frame is drawn again.
         let waited = std::time::Instant::now();
+        let mut step = step;
         loop {
-            self.draw(
-                t,
-                (camera, yaw, pitch, zoom),
-                &poses,
-                scene_eye.is_none(),
-                &picture,
-            );
+            let eye = (camera, yaw, pitch, zoom);
+            self.draw((t, step), eye, &poses, scene_eye.is_none(), &picture);
+            // (Drawn again, the bodies' poses have had their time.)
+            step = 0.0;
             let loading = self
                 .set
                 .avatars
@@ -337,7 +340,7 @@ impl Reel<'_> {
 
     fn draw(
         &mut self,
-        t: f32,
+        (t, step): (f32, f32),
         (camera, yaw, pitch, zoom): (Vec3, f32, f32, f32),
         poses: &[(u8, Vec3, f32)],
         own_eyes: bool,
@@ -362,8 +365,8 @@ impl Reel<'_> {
                 continue;
             }
             let body = stand_in(self.members[n].seat.id, n, (*stance, *at, *facing), camera);
-            // (A stepped clock: every frame is a thirtieth of a second after the last.)
-            avatars.push(&body, 1.0 / 30.0, bsp, &renderer.characters, &mut boxes);
+            // (A stepped clock: the poses move by the film's own step.)
+            avatars.push(&body, step, bsp, &renderer.characters, &mut boxes);
         }
         crate::fx::blobs(bsp, &avatars.shadows, camera, &mut renderer.fx);
         if watching {
