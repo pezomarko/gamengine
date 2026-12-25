@@ -3,6 +3,7 @@
 //! its inputs in `assets/land/pair/`; the same inputs give the same bytes on every run.
 
 mod check;
+mod contour;
 mod geom;
 mod ground;
 mod heights;
@@ -395,6 +396,11 @@ fn assemble(
     b.test_edge().context("the test's edge")?;
     b.trees(table).context("the trees")?;
     b.props(&places, table).context("the props' colliders")?;
+    if let (Some(v), Some(vg)) = (&valley, &vground) {
+        for s in valley::water::sills(v, vg, &b.surf)? {
+            b.put("weir", s, "bo_stone", "bo_stone")?;
+        }
+    }
     let things = b.out;
     let mut palette: Vec<Paint> = inputs
         .palette
@@ -419,7 +425,13 @@ fn assemble(
         instances: things.instances.clone(),
         models: things.models.clone(),
         zones: zones(&inputs, valley.as_ref())?,
-        waters: waters(&inputs, &ground)?,
+        waters: {
+            let mut w = waters(&inputs, &ground)?;
+            if let (Some(v), Some(vg)) = (&valley, &vground) {
+                w.extend(valley::water::bodies(&ground, &heights, v, vg)?);
+            }
+            w
+        },
         places: places_text(&places)?,
         palette,
         pieces: vec![gate],

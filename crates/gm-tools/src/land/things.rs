@@ -191,7 +191,7 @@ pub struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
+    pub fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
         let look = self.paints.look(walls, roof)?;
         self.out.solids.push(Placed { solid, look, kind });
         Ok(())

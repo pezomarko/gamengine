@@ -270,3 +270,57 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     );
     assert_eq!(c.ax.len(), c.s.len());
 }
+
+#[test]
+fn the_valley_s_water_stands_on_its_level_s_contour() {
+    // The architect's rule (2026-12-25): a body of water's outline is its level's contour
+    // on the ground as built, so no outline stands over dry ground (the pair's lake stands
+    // over the ground along 4.1 km of its outline, WL4b): every corner of every outline of
+    // the valley's water is on the ground at its level (to the whole unit it is rounded to)
+    // or under it (where a weir's cross line cuts the water).
+    let b = first();
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let pair = super::super::tests::pair().source.waters.len();
+    let ours = &b.source.waters[pair..];
+    let (mut corners, mut over, mut most) = (0usize, 0usize, 0.0f64);
+    for w in ours {
+        let level = f64::from(w.level) / 128.0;
+        for p in &w.outline {
+            corners += 1;
+            let g = surf.metres(f64::from(p[0]) / 32.0, f64::from(p[1]) / 32.0);
+            if g > level + 0.05 {
+                over += 1;
+                most = most.max(g - level);
+            }
+        }
+    }
+    let keys: Vec<&str> = ours.iter().map(|w| w.key.as_str()).collect();
+    println!(
+        "the valley's water: {} bodies ({}), {corners} corners, {over} over the ground by more \
+         than 5 cm (the most {most:.2} m)",
+        ours.len(),
+        keys.join(" ")
+    );
+    assert_eq!(over, 0);
+    // On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, is a chain of
+    // pools: water stands where the ground's triangles dip under the level (611 nodes of
+    // the reference's, one every 4.5 m of the stream), so a reach may be in pieces; the tail
+    // race has none (the reference's levels hold two nodes of the race, both of its head).
+    let reaches = |p: &str| {
+        let mut k: Vec<&str> = keys
+            .iter()
+            .filter(|k| k.starts_with(p))
+            .map(|k| k.splitn(3, '.').take(2).last().unwrap_or(""))
+            .collect();
+        k.dedup();
+        k.len()
+    };
+    println!(
+        "reaches with water: {} of the stream's 97 and the pond; head reach in {} pieces",
+        reaches("stream."),
+        keys.iter().filter(|k| k.starts_with("head")).count()
+    );
+    for k in ["pool", "pond", "fishpond", "stream.00.1"] {
+        assert!(keys.contains(&k), "no {k}");
+    }
+}
