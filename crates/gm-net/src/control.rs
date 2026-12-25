@@ -1023,6 +1023,9 @@ pub enum GmOp {
     Heal { everyone: bool },
     /// This build now, not at the next respawn (validated as a respec is).
     Respec(Build),
+    /// Play a row of the scene table, by its key, before the own body, with whoever its
+    /// cast's rule names (docs/SCENES.md 8.1; v51).
+    Scene { key: String },
 }
 
 /// What the zone answers a game master (GM.md 2).

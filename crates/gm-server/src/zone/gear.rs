@@ -82,6 +82,7 @@ impl Run {
                 }
                 r
             }
+            GmOp::Scene { key } => self.gm_scene(id, &key),
         };
         (result, tuned)
     }
