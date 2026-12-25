@@ -268,6 +268,93 @@ pub fn zone_ambience<'a>(zones: &'a [gm_land::regions::Zone], key: &str) -> Opti
     Some(named.1.as_str())
 }
 
+/// How long a body takes to dissolve in when the zone first sends it, and out when the
+/// zone lets it go, seconds.
+const DISSOLVE_SECS: f32 = 0.25;
+
+/// The other bodies of a zone on land at the edge of what the zone sends (WORLD.md 6 and
+/// 8). Under an open sky a client is sent the nearest bodies within a radius; one that
+/// comes into that or goes out of it would stand there, or be gone, from one frame to the
+/// next. Here each body has a share of itself that is drawn: it rises to the whole over
+/// `DISSOLVE_SECS` from the frame the body is first sent, and falls to nothing as fast
+/// once the body is sent no more, while what was last kept of it (`T`: its drawing, its
+/// way) is still handed back; a body sent again while it dissolves goes on from the share
+/// it has. What the zone sends is not changed: a body is not kept longer than its
+/// dissolve, and a pop becomes a dissolve, no more.
+#[derive(Clone, Debug)]
+pub struct Edge<T> {
+    stays: HashMap<u32, Stay<T>>,
+    frame: u64,
+}
+
+#[derive(Clone, Debug)]
+struct Stay<T> {
+    share: f32,
+    kept: T,
+    /// The frame it was last sent in, and the seconds since.
+    seen: u64,
+    gone_for: f32,
+}
+
+impl<T> Default for Edge<T> {
+    fn default() -> Edge<T> {
+        Edge {
+            stays: HashMap::new(),
+            frame: 0,
+        }
+    }
+}
+
+impl<T: Clone> Edge<T> {
+    /// A frame of the zone begins.
+    pub fn begin(&mut self) {
+        self.frame += 1;
+    }
+
+    /// Nobody is kept: the zone was left, or is not a land's.
+    pub fn clear(&mut self) {
+        self.stays.clear();
+    }
+
+    /// The body `key` is sent in this frame, `dt` seconds after the last: what is kept
+    /// of it, and the share of it that is drawn.
+    pub fn sent(&mut self, key: u32, kept: T, dt: f32) -> f32 {
+        let stay = self.stays.entry(key).or_insert_with(|| Stay {
+            share: 0.0,
+            kept: kept.clone(),
+            seen: 0,
+            gone_for: 0.0,
+        });
+        stay.share = (stay.share + dt / DISSOLVE_SECS).min(1.0);
+        stay.kept = kept;
+        stay.seen = self.frame;
+        stay.gone_for = 0.0;
+        stay.share
+    }
+
+    /// The bodies that were sent and are not in this frame: for each what was kept of
+    /// it, the seconds since it was last sent and the share of it still drawn. One whose
+    /// share has come to nothing is forgotten.
+    pub fn gone(&mut self, dt: f32) -> Vec<(u32, T, f32, f32)> {
+        let frame = self.frame;
+        let mut out = Vec::new();
+        self.stays.retain(|&key, stay| {
+            if stay.seen == frame {
+                return true;
+            }
+            stay.share -= dt / DISSOLVE_SECS;
+            stay.gone_for += dt;
+            if stay.share <= 0.0 {
+                return false;
+            }
+            out.push((key, stay.kept.clone(), stay.gone_for, stay.share));
+            true
+        });
+        out.sort_by_key(|g| g.0);
+        out
+    }
+}
+
 /// A corner of a tile's ground at one step (land.wgsl `GroundIn`): 12 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -2111,6 +2198,72 @@ mod tests {
         assert_eq!(zone_ambience(&zones, "city"), Some("murmur,wind"));
         assert_eq!(zone_ambience(&zones, "quarry_hills"), None);
         assert_eq!(zone_ambience(&zones, "town"), None);
+    }
+
+    #[test]
+    fn a_body_at_the_edge_of_what_the_zone_sends_dissolves_in_and_out() {
+        let mut edge: Edge<&str> = Edge::default();
+        let dt = 1.0 / 64.0;
+        // First sent: a sixteenth of it in the first frame, all of it a quarter of a
+        // second on, and all of it from then on.
+        edge.begin();
+        assert_eq!(edge.sent(7, "at the gate", dt), 1.0 / 16.0);
+        assert!(edge.gone(dt).is_empty());
+        let mut share = 0.0;
+        for _ in 0..15 {
+            edge.begin();
+            share = edge.sent(7, "on the road", dt);
+            assert!(edge.gone(dt).is_empty());
+        }
+        assert_eq!(share, 1.0);
+        edge.begin();
+        assert_eq!(edge.sent(7, "by the well", dt), 1.0);
+        // Sent no more: what was last kept of it is handed back for a quarter of a
+        // second, less of it in every frame, and then it is forgotten.
+        let mut shares = Vec::new();
+        for frame in 1..=20 {
+            edge.begin();
+            let gone = edge.gone(dt);
+            if let [(key, kept, secs, share)] = gone[..] {
+                assert_eq!((key, kept), (7, "by the well"));
+                assert!((secs - frame as f32 * dt).abs() < 1e-6);
+                shares.push(share);
+            } else {
+                assert!(gone.is_empty());
+            }
+        }
+        assert_eq!(shares.len(), 15);
+        assert!(shares.windows(2).all(|w| w[1] < w[0]) && shares[0] == 15.0 / 16.0);
+        // A body that comes and goes with every snapshot (two about as far as each other
+        // changing rank) is never whole and never pops: its share goes up and down by a
+        // frame's worth, from where it was.
+        let mut edge: Edge<u8> = Edge::default();
+        let mut last = 0.0;
+        for frame in 0..64 {
+            edge.begin();
+            let share = if frame % 8 < 4 {
+                edge.sent(9, 0, dt)
+            } else {
+                edge.gone(dt).first().map_or(0.0, |g| g.3)
+            };
+            assert!(
+                (share - last).abs() <= 1.0 / 16.0 + 1e-6,
+                "{frame}: {last} {share}"
+            );
+            last = share;
+        }
+        // Two bodies let go in one frame come back in the order of their keys; nobody is
+        // kept once the zone is left.
+        let mut edge: Edge<u8> = Edge::default();
+        edge.begin();
+        edge.sent(5, 0, 1.0);
+        edge.sent(3, 0, 1.0);
+        edge.begin();
+        let keys: Vec<u32> = edge.gone(dt).iter().map(|g| g.0).collect();
+        assert_eq!(keys, [3, 5]);
+        edge.clear();
+        edge.begin();
+        assert!(edge.gone(dt).is_empty());
     }
 
     #[test]

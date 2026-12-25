@@ -148,6 +148,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             facings: HashMap::new(),
             wish: Vec3::ZERO,
             course: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            edge: Default::default(),
         },
         sim,
         online: start.online,

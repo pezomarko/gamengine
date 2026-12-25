@@ -591,6 +591,9 @@ impl App {
             return Some(self.here());
         }
         if !self.in_zone() {
+            // (Nobody of the zone before is kept to dissolve in the next.)
+            #[cfg(not(target_arch = "wasm32"))]
+            self.view.edge.clear();
             return Some(self.here());
         }
         self.face_as_placed();
@@ -2273,12 +2276,47 @@ impl App {
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
     fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let first = self.scene.bodies.len();
         for e in seen.others.iter().copied() {
             match e.kind {
                 EntityKind::Player => self.other_body(e, frame_dt, predicted, seen),
                 EntityKind::Projectile => self.other_projectile(e, seen),
                 EntityKind::Area => self.other_area(e),
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.edge_of_the_rule(frame_dt, seen, first);
+    }
+
+    /// On land (WORLD.md 6 and 8): the bodies staged from `first` on are those the zone
+    /// sends in this frame. One that is new among them dissolves in; one that was sent
+    /// and is no more is drawn on for a quarter of a second, going on its last way and
+    /// dissolving out (`land::Edge`). On a map nothing of this is done: what is in sight
+    /// there is the map's rooms'.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn edge_of_the_rule(&mut self, frame_dt: f32, seen: &Seen, first: usize) {
+        let Some(a) = self.active.as_mut() else {
+            return;
+        };
+        a.avatars.shown.clear();
+        if self.land.is_none() {
+            self.view.edge.clear();
+            return;
+        }
+        self.view.edge.begin();
+        for body in &self.scene.bodies[first..] {
+            let way = seen.others.iter().find(|e| e.id == body.key);
+            let way = way.map_or(Vec3::ZERO, |e| e.vel);
+            let share = self.view.edge.sent(body.key, (*body, way), frame_dt);
+            if share < 1.0 {
+                a.avatars.shown.insert(body.key, share);
+            }
+        }
+        for (key, (mut body, way), secs, share) in self.view.edge.gone(frame_dt) {
+            body.origin += way * secs;
+            a.avatars.shown.insert(key, share);
+            self.scene.bodies.push(body);
         }
     }
 

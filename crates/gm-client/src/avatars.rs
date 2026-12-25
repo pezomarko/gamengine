@@ -259,6 +259,11 @@ pub struct Avatars {
     /// a map gives it the lightmap under its feet.
     #[cfg(not(target_arch = "wasm32"))]
     pub land_light: Option<[f32; 3]>,
+    /// The share of a body that is drawn this frame, by its key, where it is not all of
+    /// it: one that has just come into what a zone on land sends, or has just gone out of
+    /// it, dissolves (`land::Edge`). Whoever stages the frame says.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub shown: HashMap<u32, f32>,
 }
 
 /// The ambient light at a body's feet.
@@ -423,6 +428,8 @@ impl Avatars {
             fx_reported: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             land_light: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            shown: HashMap::new(),
         })
     }
 
@@ -724,6 +731,14 @@ impl Avatars {
             self.veils.0
         } else {
             self.veils.1
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let veil = match self.shown.get(&body.key) {
+            Some(&share) => Veil {
+                drawn: veil.drawn * share,
+                ..veil
+            },
+            None => veil,
         };
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's

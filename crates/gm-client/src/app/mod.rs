@@ -196,6 +196,10 @@ struct View {
     /// its drawing makes of it.
     wish: Vec3,
     course: facing::Course,
+    /// The other bodies of a zone on land as they come into what the zone sends and go
+    /// out of it (WORLD.md 8): each as it was last drawn, and its way.
+    #[cfg(not(target_arch = "wasm32"))]
+    edge: crate::land::Edge<(Body, Vec3)>,
 }
 
 /// The fitting rooms of the command line (CONTENT.md 9), and where the own body was at
