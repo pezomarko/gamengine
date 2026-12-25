@@ -1007,4 +1007,51 @@ mod tests {
         assert_eq!(l.standing(5, 5).unwrap().damage, 1000);
         assert!(l.remove_party(1).is_empty());
     }
+
+    /// START.md 5, "The stairs teach": what a body did, counted beside what it was worth. A
+    /// swing that met three is one blow, and a patch on the ground one for a while; a heal
+    /// counts once, when it has mended something; a blow taken counts while one holds the
+    /// fight; and what wounds one's own is told and is no work.
+    #[test]
+    fn acts_that_told_are_counted_and_nobody_s_idleness_is() {
+        let mut l = Ledger::new(0);
+        let (me, mate, idle) = (human(1), companion(2, 1), human(3));
+        for creature in [BOSS, ADD] {
+            l.dealt(&me, creature, 5, false);
+            l.landed(&me, false, 64);
+        }
+        l.landed(&me, false, 128);
+        for pulse in [200, 264, 328] {
+            l.landed(&me, true, pulse);
+        }
+        l.landed(&me, true, 200 + l.rules().area_act);
+        let acts = |l: &Ledger, id| l.standing(id, 1).unwrap().acts;
+        assert_eq!(acts(&l, 1), [4, 0, 0, 0]);
+        // One heal, three pulses of it; the next one finds him whole.
+        l.struck(&mate, 20, 20, true, 300);
+        l.mends(1, 2);
+        for _ in 0..3 {
+            l.healed(&me, 2, 5);
+        }
+        assert_eq!(acts(&l, 1), [4, 0, 1, 0]);
+        l.mends(1, 2);
+        l.healed(&me, 2, 5);
+        assert_eq!(acts(&l, 1), [4, 0, 2, 0]);
+        l.mends(1, 2);
+        assert_eq!(l.healed(&me, 2, 5), 0);
+        l.mends(1, 1);
+        assert_eq!(acts(&l, 1), [4, 0, 2, 0]);
+        // Struck while it holds the fight, and struck standing there.
+        holds(&mut l, &me);
+        l.struck(&me, 3, 9, true, HELD);
+        l.struck(&idle, 9, 9, true, HELD);
+        assert_eq!(acts(&l, 1), [4, 1, 2, 0]);
+        assert_eq!(acts(&l, 3), [0; 4]);
+        let work = l.standing(1, 1).unwrap().own;
+        l.wounded(1, 30);
+        l.wounded(9, 30);
+        let after = l.standing(1, 1).unwrap();
+        assert_eq!((after.wounded, after.own), (30, work));
+        assert!(l.standing(9, 1).is_none(), "a wound is no way into a fight");
+    }
 }

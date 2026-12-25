@@ -55,8 +55,13 @@ pub fn it_counts(mix: [u16; 4]) -> String {
 fn share(need: u16) -> String {
     match need {
         100 => w(W::StagecardATenth).to_string(),
-        _ => pct(need),
+        _ => pct(asked(need)),
     }
+}
+
+/// What is asked, in whole per cent: never less than it is (2.5 is "3%").
+fn asked(need: u16) -> u16 {
+    need.div_ceil(10) * 10
 }
 
 /// The rule of a stage before its fight (the journey's map): so many `acts` of a kind (blows
@@ -166,7 +171,10 @@ impl Own {
                 &[("n", u32::from(self.asked[i]).into())],
             ),
             (None, 100) => w(W::StagecardMakesItTenth).to_string(),
-            (None, need) => say(W::StagecardMakesIt, &[("pct", pct(need).as_str().into())]),
+            (None, need) => say(
+                W::StagecardMakesIt,
+                &[("pct", pct(asked(need)).as_str().into())],
+            ),
         }
     }
 
@@ -294,6 +302,7 @@ mod tests {
             rule(50, [25, 12, 6], false),
             "Yours with 25 blows struck, 12 taken, 6 heals, or 5% of the fight."
         );
+        assert!(rule(25, [0; 3], false).contains("when 3% of the fight"));
         assert!(rule(100, [6, 6, 3], true).ends_with("a tenth of it, once washed."));
     }
 }

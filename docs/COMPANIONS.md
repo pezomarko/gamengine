@@ -639,7 +639,8 @@ or a parried blow in full), what it **mended** (healing that was needed) and wha
 **helped** (support that mattered),
 against the same of its whole party, or the blow that felled the encounter's last creature
 ("Taking part, the measure", below, has the rules and their numbers). The squad's work is not its commander's; each of a party's people
-is asked the same number. **`own` is 100 at the four steps before the Warden and 50 at his**
+is asked his share of the number (two: half, since each brings a squad: `TrialDef::asks`,
+2026-12-25). **`own` is 100 at the four steps before the Warden and 50 at his**
 (decided 2026-12-25; START.md 5, "The stairs teach what the Warden asks", has why and the
 table; until then 10 and, at the Hall and the Antechamber, 1, "any work at all": the tables
 below are of those numbers). **Or `acts`**: so many of the candidate's own acts that told, of
@@ -982,8 +983,9 @@ or the last blow), before and after
 | Elder | 4.0% (96) → 11.4% (100) | 6.0% (96) → 13.6% (99) | 5.0% (91) → 9.1% (92) | 8.1% (93 of 93) → 12.5% (98 of 98) |
 
 The four that close in play as they did and passed the Gate in 100 of 100. `cargo test --release
--p gm-ai --test dungeon -- --ignored every_starter` holds the Gate and the Warden at seven of
-eight for every body. In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
+-p gm-ai --test dungeon -- --ignored every_starter` holds every stage at seven of
+eight of the fights won, for every body, an Elder who only heals and two who only guard
+(2026-12-25; until then the Gate and the Warden, for the eight who fight). In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
 of 100, because the squad is done in ten seconds: a reason to go on asking nothing there. (The
 Sorceress's Attack is the staff's Firebolt, a shot: she was not swinging the staff, as the
 paragraph above has it, but standing behind her squad.)

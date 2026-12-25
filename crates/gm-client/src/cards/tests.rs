@@ -65,6 +65,7 @@ fn result(key: &str, passed: bool) -> TrialResult {
         first: passed,
         secs: 35,
         own_part: if passed { 410 } else { 0 },
+        need: 100,
         mix: if passed {
             PartMix {
                 fought: 700,

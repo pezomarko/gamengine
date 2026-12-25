@@ -418,7 +418,9 @@ After it the map points at what the world offers next: the arena, the smith, hir
   - **A stage is his by one of two ways** (`trials.toml`: `own` and `acts`; "The player's own
     part", below, has the measure of a share). A tenth of his party's work, 5% at the Warden; or
     so many of his own acts that told, of one kind: blows that landed, blows he took while he
-    held the fight, heals that were needed. Or the last blow, as before. The second way is the
+    held the fight, heals that were needed. Or the last blow, as before. The row is what one with
+    his squad is asked; of several people of one party each is asked his share of it (two: half,
+    rounded up; `TrialDef::asks`), since each brings a squad to the same foes. The second way is the
     owner's rule kept ("Tank and healer should really not have to deal damage for 'pass'"): next
     to a tank and two who strike, an Elder who heals from the first second of the Warden's fight
     to the last does @EM@ of its work.
@@ -464,8 +466,8 @@ After it the map points at what the world offers next: the arena, the smith, hir
     have to deal damage for 'pass', taking damage and healing should also count towards
     contribution." So a tank that never deals damage and a healer that only heals have taken
     part. A body that never acts has not, wherever it stands and whatever hits it, and one
-    press of a button is not holding a fight. Each of a party's people is asked the same. The
-    last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
+    press of a button is not holding a fight. Of a party's people each is asked his share of the
+    number (above). The last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
     also dealt damage or healed (that morning's rule: it kept the idle body out by making a
     tank swing first).
   - **What is no part**: what a body gives itself. A kit drunk, one's own Regen, one's own

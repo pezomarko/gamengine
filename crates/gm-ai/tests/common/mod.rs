@@ -283,10 +283,21 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     raider.late_ms = setup.late_ms;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
-        let build = pack.build(ally.commander).expect(ally.commander).clone();
-        let sheet = Sheet::new(build, &pack, 1);
+        let (sheet, worn) = match ally.commander.strip_prefix("body:") {
+            Some(key) => {
+                let (build, worn) = starter(&pack, key, &passed);
+                (Sheet::wearing(build, worn.clone(), &pack, 1), Some(worn))
+            }
+            None => {
+                let build = pack.build(ally.commander).expect(ally.commander);
+                (Sheet::new(build.clone(), &pack, 1), None)
+            }
+        };
         let at = zone.spot_near(world, spawn, gm_core::trace::Hull::Player);
         let second = zone.add_body(sheet.clone(), at, setup.yaw, Driver::Mind);
+        if let Some(worn) = worn {
+            zone.set_worn(second, worn);
+        }
         for (i, name) in ally.squad.iter().enumerate() {
             let spec = CompanionSpec {
                 name: format!("ally-{name}-{i}"),

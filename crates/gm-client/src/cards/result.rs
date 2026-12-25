@@ -204,8 +204,7 @@ impl Facts {
 
     fn won(&mut self, r: &TrialResult, stage: &StageDef, around: &Around<'_>, asks: bool) {
         if asks {
-            let trial = around.pack.trials.iter().find(|t| t.key == r.key);
-            let own = crate::words::own(r.own_part, trial.map_or(0, |t| t.own), &r.acts);
+            let own = crate::words::own(r.own_part, r.need, &r.acts);
             let by_blow = r.last_blow && !own.enough();
             // The last blow makes it one's own whatever the part; the wash is what a stage
             // that asks for one was about (who was only poisoned there and washed it off has
@@ -239,8 +238,8 @@ impl Facts {
                     .stages
                     .get(first as usize)
                     .map_or_else(String::new, |s| gm_words::order::out_of_turn(&s.key)),
-                TrialFailure::OwnShare { need, .. } => {
-                    crate::words::own(r.own_part, need, &r.acts).why_not(true)
+                TrialFailure::OwnShare { .. } => {
+                    crate::words::own(r.own_part, r.need, &r.acts).why_not(true)
                 }
                 TrialFailure::NotThere => part::Own::default().why_not(false),
                 failure => why_not(failure),

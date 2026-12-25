@@ -128,12 +128,13 @@ impl Run {
                 .iter()
                 .find(|t| t.own > 0 && t.map == self.world.name && t.encounter == base);
             if let Some(trial) = asks {
+                let (need, acts) = trial.asks(standing.humans);
                 let told = control::TakingPart {
                     key: trial.key.clone(),
                     part: pm(standing.own),
-                    need: trial.own,
+                    need,
                     mix: standing.mix.into(),
-                    acts: control::Acts::of(standing.acts, trial.acts),
+                    acts: control::Acts::of(standing.acts, acts),
                     holding: part.holding,
                     role: role_of(&self.zone, part.human),
                     wash: control::Wash::of(trial.wash, &standing),
@@ -382,6 +383,7 @@ impl Run {
                 healing: pm(h.healing),
             })
             .collect();
+        let (need, acts) = trial.map(|t| t.asks(standing.humans)).unwrap_or_default();
         let result = control::TrialResult {
             key: key.clone(),
             passed,
@@ -389,8 +391,9 @@ impl Run {
             first: false,
             secs,
             own_part: pm(standing.own),
+            need,
             mix: standing.mix.into(),
-            acts: control::Acts::of(standing.acts, trial.map(|t| t.acts).unwrap_or_default()),
+            acts: control::Acts::of(standing.acts, acts),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             own_side: standing.wounded.min(u16::MAX as u32) as u16,
@@ -415,10 +418,10 @@ impl Run {
             Some(_) => words::w(words::W::SaidPracticeHelpedText).to_string(),
             None => match verdict {
                 Ok(()) => standing.to_string(),
-                Err(Failure::OwnShare { need, .. }) => {
+                Err(Failure::OwnShare { .. }) => {
                     let own = gm_words::part::Own {
                         part: result.own_part,
-                        need: pm(need),
+                        need: result.need,
                         acts: result.acts.did(),
                         asked: result.acts.need(),
                     };

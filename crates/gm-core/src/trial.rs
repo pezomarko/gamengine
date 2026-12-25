@@ -34,7 +34,7 @@ pub struct TrialDef {
     /// The candidate's own part (START.md 5, 2026-12-24), per mille of its party's work
     /// (`Standing::own`: damage dealt, healing credited, blows taken): this much, or the
     /// last blow, so that a step is not cleared for somebody who does nothing; 0 = not
-    /// asked. The same number of each of a party's people.
+    /// asked. Of several people of one party each is asked his share (`TrialDef::asks`).
     pub own: u16,
     /// Or so many of its own acts that told: any one of the kinds.
     pub acts: Acts,
@@ -52,6 +52,21 @@ pub struct TrialDef {
     /// What such a squad's harm to the stage's creatures is then, per mille of what it would
     /// be: the room is there to be won by its commander. 1000: all of it.
     pub squad_harm: u16,
+}
+
+impl TrialDef {
+    /// What a step asks of each of `people` who fight it as one party: the row's numbers are
+    /// of one with his squad; two who come together have two squads at the same foes, and
+    /// each is asked half (rounded up).
+    pub fn asks(&self, people: u32) -> (u16, Acts) {
+        let share = |n: u16| n.div_ceil(people.clamp(1, 100) as u16);
+        let acts = Acts {
+            struck: share(self.acts.struck),
+            guarded: share(self.acts.guarded),
+            mended: share(self.acts.mended),
+        };
+        (share(self.own), acts)
+    }
 }
 
 /// How many of one kind of act make a stage one's own whatever they were worth beside the
@@ -243,10 +258,11 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             limit: def.max_humans as u32,
         });
     }
-    if def.own > 0 && s.own < def.own as u32 && !s.last_blow && !def.acts.done(&s.acts) {
+    let (own, acts) = def.asks(s.humans);
+    if own > 0 && s.own < own as u32 && !s.last_blow && !acts.done(&s.acts) {
         return Err(Failure::OwnShare {
             have: s.own,
-            need: def.own as u32,
+            need: own as u32,
         });
     }
     let l = &def.lens;
@@ -423,7 +439,7 @@ mod tests {
     }
 
     /// START.md 5: its part of its party's work, or the last blow; a bystander whose
-    /// squad did the work has neither. Each of a party's people is asked the same.
+    /// squad did the work has neither. Each of a party's people is asked his share of it.
     #[test]
     fn a_candidate_with_its_share_or_the_last_blow_passes_and_a_bystander_does_not() {
         let def = TrialDef {
@@ -465,18 +481,18 @@ mod tests {
                 need: 250
             })
         );
-        // Two people in one party: the same is asked of each.
+        // Two people in one party: half is asked of each.
         let of_two = Standing {
-            own: 250,
+            own: 125,
             humans: 2,
             ..bystander
         };
         assert_eq!(judge(&def, &of_two), Ok(()));
         assert_eq!(
-            judge(&def, &Standing { own: 249, ..of_two }),
+            judge(&def, &Standing { own: 124, ..of_two }),
             Err(Failure::OwnShare {
-                have: 249,
-                need: 250
+                have: 124,
+                need: 125
             })
         );
         // The share of everybody's damage is a role's lens, not the own hand's measure:
@@ -544,5 +560,56 @@ mod tests {
         let plain = TrialDef { wash: false, ..def };
         assert_eq!(judge(&plain, &fought), Ok(()));
         assert!(!owes_the_wash(&plain, &fought));
+    }
+
+    /// START.md 5, 2026-12-25: a share of the work, or enough of any one kind of act, or the last
+    /// blow; and one who did a little of everything has not done enough of anything.
+    #[test]
+    fn a_stage_is_ones_own_by_its_share_or_by_what_one_did() {
+        let def = TrialDef {
+            own: 50,
+            acts: Acts {
+                struck: 20,
+                guarded: 8,
+                mended: 0,
+            },
+            time_limit_s: 0,
+            max_party_deaths: None,
+            max_humans: 0,
+            ..trial(Lens::default())
+        };
+        let did = |own, acts| Standing {
+            own,
+            acts,
+            ..Standing::default()
+        };
+        for (standing, passes) in [
+            (did(50, [0; 4]), true),
+            (did(49, [0; 4]), false),
+            (did(10, [20, 0, 0, 0]), true),
+            (did(10, [0, 8, 0, 0]), true),
+            (did(49, [19, 7, 0, 9]), false),
+            (did(10, [0, 0, 99, 0]), false),
+            (
+                Standing {
+                    last_blow: true,
+                    ..did(1, [1, 0, 0, 0])
+                },
+                true,
+            ),
+        ] {
+            assert_eq!(judge(&def, &standing).is_ok(), passes, "{standing:?}");
+        }
+        // Two people, two squads: each is asked half.
+        let two = |own, acts| Standing {
+            humans: 2,
+            ..did(own, acts)
+        };
+        assert!(judge(&def, &two(25, [0; 4])).is_ok());
+        assert!(judge(&def, &two(24, [10, 0, 0, 0])).is_ok());
+        assert_eq!(
+            judge(&def, &two(24, [9, 3, 0, 0])),
+            Err(Failure::OwnShare { have: 24, need: 25 })
+        );
     }
 }

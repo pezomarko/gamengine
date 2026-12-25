@@ -17,8 +17,8 @@
 #     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
 #   (--cases: these alone; with --bodies none a case plays by itself, for whoever works on it.)
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
-#   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
-#   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
+#   Before it, offline (SKIP_TESTS=1 leaves it out): who plays his part passes at every stage in seven
+#   of eight fights won (the eight bodies, one who only heals, two who only guard); who does nothing never.
 #   Environment: SKIP_BUILD=1, SKIP_TESTS=1, BIN (target/release), TRIES (times a body may go at the dungeon)
 #   and DUNGEON_LIMIT (seconds a try; budgets.toml [journey] has both), KEEP=DIR (logs and tables kept there), WAITS (below),
 #   STRICT=1 (a budget of seconds missed is a failure whatever the load says; so it is on GitHub's runners).
@@ -77,9 +77,9 @@ fi
 status=0
 if [[ "${SKIP_TESTS:-}" != 1 ]]; then
   if offline="$(cargo test --release --locked -q -p gm-ai --test dungeon -- --ignored --nocapture every_starter 2>&1)"; then
-    echo "OK: offline, every body's own hand at the Gate and the Warden"
-  else status=1; echo "FAIL: offline, a body's own hand at the Gate or the Warden"; fi
-  echo "$offline" | grep -E "^[a-z]+: the Gate|panicked|under seven|^error" || true
+    echo "OK: offline, who plays his part passes every stage, and who does nothing none"
+  else status=1; echo "FAIL: offline, somebody who plays his part is refused, or somebody who does nothing passes"; fi
+  echo "$offline" | grep -E "^[a-z]+ (fights|only [a-z]+):|panicked|under seven|^error" || true
 fi
 
 tmp="$(mktemp -d)"

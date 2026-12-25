@@ -363,8 +363,8 @@ pub struct TakingPart {
     pub key: String,
     /// Its own work, per mille of its party's work, now.
     pub part: u16,
-    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too, and
-    /// `acts`).
+    /// What the trial asks of him (`TrialDef::asks`): `part >= need` is "you took part" (the
+    /// last blow would be too, and `acts`).
     pub need: u16,
     pub mix: PartMix,
     pub acts: Acts,
@@ -392,6 +392,8 @@ pub struct TrialResult {
     /// helped: `mix`), per mille of the work of its whole party (itself, its party's
     /// people, their companions): what the trial's `own` asks of.
     pub own_part: u16,
+    /// How much of it was asked of him (`TrialDef::asks`; 0: no part). v45.
+    pub need: u16,
     /// What that work was made of. v40.
     pub mix: PartMix,
     pub acts: Acts,
@@ -1478,6 +1480,7 @@ mod tests {
                 first: true,
                 secs: 35,
                 own_part: 120,
+                need: 250,
                 mix: PartMix {
                     fought: 0,
                     guarded: 700,

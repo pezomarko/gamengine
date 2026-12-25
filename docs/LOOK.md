@@ -387,8 +387,12 @@ that holds:
 |---|---|
 | its health is 0 | "Down", in red |
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
-| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
+| `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v45) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v45) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v45) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |
@@ -454,7 +458,10 @@ cell shown; a locked one does nothing.
 The own statuses as chips from the bar's left end, over the key caps: the status's picture
 (20 dots; it brings its own red or green rim), its name from the table (`status.<key>.name`:
 "Slowed"), the whole seconds it still lasts, the stacks as `×2`; a harm's chip in the red
-line and a boon's in the green (`chip_bad`, `chip_good`). A row that would pass the bar's
+line and a boon's in the green (`chip_bad`, `chip_good`). Several of one effect are one chip
+with their number and the time of the longest (2026-12-25, B-51: five "Bleeding" in a row);
+one that does not pass by itself says what takes it off in place of a time ("Venom ×2 to the
+shrine"). A row that would pass the bar's
 right end goes on above.
 
 ### 3.4 Top middle: the one fought
@@ -494,26 +501,36 @@ The first stage (`arrival`: strike a dummy) is taken as done once the own hand h
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+**The own part** (START.md 5; as it is since 2026-12-25, package J18). Only while the
 stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
-`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+`HudState::part`; the client counts nothing). Three states (`ShareFacts`):
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
   on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
-- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
-  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
-  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
-  sentence is the shrine's.
+- Something does, and not enough: how far he is, by the way he is nearest to (`Own::by`). By
+  the share: "Your part 4%", a bar of the whole with a mark where the stage is his, "A tenth
+  makes it yours."; by his acts: "5 of 8", a bar of those, "8 make it yours."
+- It is his: "Your part 31%" with its bar, and the sentence that says so by the one or two
+  things most of the part is made of ("you healed your side and took their blows"); or, by his
+  acts, "You healed 9 times. That makes it yours." In the Antechamber, while there is venom on
+  him, the sentence is the shrine's.
 
-The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
-trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
-said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+A part is never rounded up to what is asked (9.9 is "9%"), and one that is not nothing is 1% at
+the least. The sentences are `gm_words::part`'s, which the zone and the result card say too.
+(For a day what the trial asks was never drawn, and a player had a green tick at 3%: B-7,
+B-25.) Between fights nothing is said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
 is `stage.antechamber.do_2` and the way leads to the nearest shrine.
 Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
 it yours") under the part of the *last* verdict, which stood there until the zone was left:
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
+
+**The shrine at work** (2026-12-25, B-11; `app/shrine.rs`): while there is venom on the own body
+the water in the map's bowls (`shrine_bowl`, by a `gm_shrine`) shines and motes rise off it;
+when the venom goes, a ring of that light climbs the body and what was in him goes up off him,
+green and then clear, for the second the zone keeps the stage's card back. Drawn of what a
+fire and a blast are drawn of (`fx.rs`), every frame, kept nowhere.
 
 **What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
 task, in the red ink, a line each while it is true: in the room of its own stage while that room's

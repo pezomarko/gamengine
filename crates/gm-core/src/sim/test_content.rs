@@ -4251,7 +4251,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         },
         acts: match encounter {
             "" => Default::default(),
-            "warden" => acts(20, 8, 5),
+            "warden" => acts(20, 8, 3),
             "yard" | "gate" => acts(8, 5, 2),
             _ => acts(6, 6, 2),
         },

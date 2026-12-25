@@ -49,7 +49,7 @@ name = "The Warden"
 map = "dungeon"
 encounter = "warden"
 own = 50
-acts = { struck = 20, guarded = 8, mended = 5 }
+acts = { struck = 20, guarded = 8, mended = 3 }
 hold_s = 30
 
 # The ladder (SKILLS.md 5): each step's pass opens a cell of the kit or pays (START.md 5,
@@ -57,8 +57,8 @@ hold_s = 30
 # its party's work in that fight (what it fought, what it guarded while it held the fight,
 # what it mended and what it helped: COMPANIONS.md 11, "Taking part, the measure"; a tank
 # and a healer need deal no damage; its squad's work is not its own), or the blow that
-# felled the encounter's last creature. The same number of each of a
-# party's people; 0: not asked.
+# felled the encounter's last creature. The row is what one with his squad is asked; of
+# several people of one party each is asked his share of it (two: half); 0: not asked.
 # A candidate who is a party of one is measured against everybody who fought the encounter.
 # Decided 2026-12-25 (START.md 5, "The stairs teach what the Warden asks"): a tenth, at every
 # step but the Warden, where it is 5%: of 100 Wardens won a Huntress who shoots from first to
