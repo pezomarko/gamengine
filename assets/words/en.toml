@@ -2348,7 +2348,7 @@ wakes_in = "Your Essence, the power in your {item}, wakes as"
 form = "Your signature. {line}"
 kept = "Your Essence is awake already, as"
 # What it would become in the weapons one does not carry, behind a small button beside it (B-33).
-wakes_one = "Your Essence, the power in your weapon, wakes in the one you choose. You carry one: the {item}."
+wakes_one = "Your Essence wakes in the weapon you choose here. You carry one: the {item}."
 again = "Ready again after {secs}, hit or miss"
 others = "Other weapons"
 others_back = "Your build"

@@ -215,11 +215,11 @@ by the zone (a body that cannot act for three seconds by a rule is one that can 
 them); a card with the name on it (one more card is what was wrong with it).
 
 **What another weapon would wake is on the card (2026-12-25, B-33).** One chooses among the kinds
-of weapon carried, and most carry one: the card says so ("Your Essence, the power in your weapon,
-wakes in the one you choose. You carry one: the Sword."), says how long the signature needs until
-it is ready again (B-36), and "Other weapons" puts what each of the others would wake in the
-build's place, those alone that his control style holds. Whoever wants one of them chooses "Not
-yet" and comes back with it.
+of weapon carried, and most carry one: the card says so ("Your Essence wakes in the weapon you
+choose here. You carry one: the Sword."), says how long the signature needs until it is ready
+again (B-36), and "Other weapons" puts what each of the others would wake in the build's place,
+those alone that his control style holds. Whoever wants one of them chooses "Not yet" and comes
+back with it.
 
 For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
 character unasked; migration 0023 took those rows back (HUB.md 3.9).
