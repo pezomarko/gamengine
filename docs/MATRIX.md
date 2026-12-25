@@ -881,7 +881,8 @@ The plan is docs/SKILLS.md; each step adds its numbers here.
   Silence 8 s in 128 u; 35 s, MP), Healing Spring (wand: Regen 4 and a cleanse a pulse for
   10 s; 40 s, MP). A rearm keeps the cooldown of whatever stays in the kit.
 - **Step 5, the ladder.** The sparring master: 30 HP, a 1-point Drill after a 700 ms
-  windup. The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
+  windup (until 2026-12-25: he teaches in three rounds since and has no health to beat,
+  START.md 5). The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
   three cutthroats (60 HP; dagger, Throwing Knife, Dash; leashed at 400, so the pack holds
   its hall: at 800 a body that walked back down the passage never left the fight), two
   venomers (50 HP; Venom Thorn: 2 and a bleed of 1 a second for 12 s, three deep). The

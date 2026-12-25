@@ -50,6 +50,13 @@ to the target than a human attacker's rewound swing (PROTOCOL.md 7.4); what late
 costs the target is seeing the windup late, and content answers that with windups: a
 creature's own melee and telegraphs take at least 400 ms to land.
 
+*Found 2026-12-25 (YARD-2), and not so in the code:* a mind's swing carries the tick it **began**
+as its view tick, and is tested against the bodies there, or at the oldest of the 32 ticks of
+history when its wind-up is longer than those (`Zone::resolve_swings`). A body that leaves a
+creature's shape in the last half second before the blow lands is hit all the same. The Yard's
+teacher is tested at the present since then, as this section says; for every other mind it
+waits for the acting director's word, because it changes the dungeon's balance.
+
 ### 2.2 What a mind perceives
 
 - **Bodies**: every living body within its sight radius (companions 1,400 u; creatures per
@@ -532,10 +539,13 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
 - **Nobody rests on the commander's line** (2026-12-25, B-48): friendly fire is always on
   (VOCABULARY.md 8), so a companion that fights stands a shoulder off the way between its
   commander and the foe he faces (`Engage::lane`, 34 units).
-- **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
-  pass, 30 s, in place of his creature's `respawn_s` (5 s), and does not strike first at who
-  beat him, or at that one's companions, while they stay in the zone; struck, he fights as
-  ever. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
+- **A teacher** (a trial with `rounds`: the Yard's master; START.md 5, 2026-12-25) is an
+  encounter of another kind: he has one pupil, whose blows alone he takes and whom alone his
+  touch; no blow fells him, and the last round's end clears the encounter
+  (`director/teacher.rs`, `gm_core::sim::Sparring`). He is not put back on his post: he gets up
+  where he knelt, and walks there.
+- **He rests** (a trial with `rest_s`) that long after a
+  pass, 30 s, in place of his creature's `respawn_s` (5 s), on his knee. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
   somebody practised in (`Director::spoil`) is no pass: he is back after the 5 s.
 - **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s
   while nobody of the fight stands in its room (9.4), or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).

@@ -153,6 +153,25 @@ impl Creature {
         self.fighter.pitch = 0.0;
     }
 
+    /// Fight nobody any more, and stand as it stands (a teacher whose fight is over): the way
+    /// back to its post it walks.
+    pub fn calm(&mut self) {
+        self.threat.clear();
+        self.target = None;
+        self.taunted_by = None;
+    }
+
+    /// Down on a knee, or on the way there (the seat of SKILLS.md 2).
+    pub fn kneel(&mut self, s: &Senses<'_>) -> Input {
+        self.fighter.sit(s)
+    }
+
+    /// Stand and look at `body`, following it nowhere.
+    pub fn watch(&mut self, s: &Senses<'_>, body: EntityId) -> Input {
+        let at = s.body(body).map(Body::centre);
+        self.fighter.idle(s, at)
+    }
+
     /// Drop one body from the table (it left the zone, or its party went out).
     pub fn forget(&mut self, body: EntityId) {
         self.threat.retain(|(e, _)| *e != body);

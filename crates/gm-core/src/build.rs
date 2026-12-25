@@ -117,6 +117,9 @@ pub struct CreatureDef {
     /// What its blows and spells are multiplied by beyond its attributes (1 = a player's
     /// numbers): a creature's health is set apart from the bands, and so is its damage.
     pub might: f32,
+    /// The share of a body's whole health its blows always leave (0..=1; 0: they kill): a
+    /// teacher's (`TrialDef::rounds`, START.md 5).
+    pub spares: f32,
 }
 
 /// A character build (MATRIX.md 9). Ability references are indices into the content pack.
@@ -1132,9 +1135,13 @@ impl ContentPack {
             if c.health == 0 || c.health > MAX_CREATURE_HEALTH {
                 return Err(err(format!("health must be 1..={MAX_CREATURE_HEALTH}")));
             }
-            // One that stands still has no sight and no leash to speak of.
-            if !c.still && !(c.sight > 0.0 && c.leash > 0.0) {
-                return Err(err("sight and leash must be positive".into()));
+            // One that stands still has no sight and no leash to speak of; one with a mind and
+            // no sight (0) strikes nobody first.
+            if !c.still && !(c.sight >= 0.0 && c.leash > 0.0) {
+                return Err(err("sight is 0 or more, and leash is positive".into()));
+            }
+            if !(0.0..=1.0).contains(&c.spares) {
+                return Err(err("what its blows spare is a share (0..=1)".into()));
             }
             if c.scale != 1.0 && !c.boss {
                 return Err(err("only a boss is larger than its frame (scale)".into()));
@@ -1164,6 +1171,16 @@ impl ContentPack {
             }
             if t.own > 1000 {
                 return Err(err("the own share is per mille (0..=1000)"));
+            }
+            if t.rounds.contains(&crate::trial::Round::Strike) && t.blows == 0 {
+                return Err(err("a round of striking asks for a number of blows"));
+            }
+            // (A teacher's fight is whoever he is: the rule reads his posts by his kind.)
+            if !t.rounds.is_empty() && t.creature.is_empty() {
+                return Err(err("a trial of rounds names its creature"));
+            }
+            if !t.creature.is_empty() && !self.creatures.iter().any(|c| c.key == t.creature) {
+                return Err(err("a trial's creature is one of the pack's"));
             }
             let l = &t.lens;
             if [l.damage, l.tank, l.healing, l.command]

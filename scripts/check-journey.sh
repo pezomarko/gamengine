@@ -211,6 +211,8 @@ goes() { # BODY STAGE THE-STAGE-BEFORE
 # What a body's plays say of its build and of being bound (the bot's `build` line), of the
 # play in which the Warden fell to it, else of the last.
 wore() { first_or_last "build New$1:" ' warden_bound=[tf]' "$1"; }
+# What the Yard's master asked of it, and how it turned his blow: the visit in which he yielded.
+taught() { first_or_last "lesson New$1:" ' yielded=true ' "$1"; }
 # The last time it asked at an altar, if it ever did.
 altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
 # 1 when some play of its says it asked an altar for the rite and was told that it is done.
@@ -256,6 +258,11 @@ judge_town() {
   check "$body" "nothing of the rack left at the hub" J6 \
     "$(is "$(field "$l" practice) $(cat "$tmp/$body.items")" "done $(holds "$body" "string_agg(i.template, ',' order by i.id)" "and i.id <= $(cat "$tmp/$body.last")")")" \
     "it came with $(cat "$tmp/$body.items")"
+  # What the Yard is for (START.md 5, "The Sparring Master teaches").
+  local t; t="$(taught "$body")"
+  check "$body" "the Yard: nobody strikes first" "" "$(is "$(field "$t" struck_first)" 0)" "$(field "$t" struck_first) blows before he had a pupil"
+  check "$body" "the Yard: a blow landed, one turned, a skill used" "" "$(is "$(field "$t" rounds)" "strike,turn,skill")" "he asked for $(field "$t" rounds)"
+  check "$body" "the Yard: his blow is turned" "" "$([[ "$(field "$t" turned)" =~ ^(blocked|parried|left)$ ]] && echo 1 || echo 0)" "$(field "$t" turned)"
   check "$body" "the Yard: a master beaten" "" "$(passed "$body" yard)" "told: $(field "$y" secs) s, $(field "$y" tries) tries, why $(field "$y" why)"
   within "$body" "the Yard in time" "$(field "$y" at)" "$MAX_YARD"
   check "$body" "the Yard opens the second move" "" "$(is "$(field "$y" opened)" second)" "the next reading opened $(field "$y" opened)"

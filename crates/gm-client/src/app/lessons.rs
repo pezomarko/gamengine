@@ -146,6 +146,8 @@ impl App {
     /// The creatures round the own body, by kind.
     fn creatures_near(o: &Online, c: &ClientState, pack: &ContentPack) -> Near {
         let mut near = Near::default();
+        // (One that strikes nobody first, the Yard's teacher, is a foe to his pupil alone.)
+        let teacher = o.hud.taught.filter(|_| o.hud.in_a_round()).map(|t| t.by);
         for e in c.others_at(c.render_tick(0.0)) {
             let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
                 continue;
@@ -161,10 +163,12 @@ impl App {
                         let (sin, cos) = e.yaw.to_radians().sin_cos();
                         let faces = way.x * cos + way.y * sin >= SWING_FACES * far;
                         near.swing |= e.acting != 0 && far <= SWING_NEAR && faces;
+                    }
+                    if !d.still && (d.sight > 0.0 || teacher == Some(e.id)) {
                         let unseen = far - d.sight;
                         near.foes += usize::from(unseen <= 0.0);
                         near.foe = Some(near.foe.map_or(unseen, |was| was.min(unseen)));
-                    } else if near.dummy.as_ref().is_none_or(|(_, was)| far < *was) {
+                    } else if d.still && near.dummy.as_ref().is_none_or(|(_, was)| far < *was) {
                         near.dummy = Some((whom(o, e.id), far));
                     }
                 }
