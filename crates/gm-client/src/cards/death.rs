@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use gm_core::build::{AbilityDef, StageDef};
+use gm_core::build::{AbilityDef, ContentPack, StageDef};
 use gm_core::sim::tick_delta;
 use gm_core::vocab::{AreaEffect, DamageType, Status, Trigger, Verb};
 use gm_net::client::ClientState;
@@ -16,6 +16,16 @@ use crate::id;
 use crate::keys::{self, Action, Platform};
 use crate::notice::Frame;
 use crate::ui::{Canvas, IconState, Ink, Key, LAYER_INK, LAYER_PLATES, Rect, Style, Ui};
+
+/// Whether a character that fell in `zone` has nothing before it but the rite, which is
+/// performed there: the Town has an altar as well, and it is told so.
+pub(crate) fn at_the_rite(pack: &ContentPack, zone: &str, passed: &[String]) -> bool {
+    let next = pack.current_stage(passed);
+    next.is_some_and(|(_, s)| s.trial == gm_net::control::RITE && s.zone == zone)
+}
+
+/// The most lines of advice the card has.
+pub(crate) const TRIES: usize = 2;
 
 /// The rows of "What hit you", and how many blows the log keeps for them.
 pub(crate) const ROWS: usize = 3;

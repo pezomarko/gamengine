@@ -5,13 +5,15 @@
 # the bot, and the first one that broke is named.
 #
 #   scripts/check-journey.sh [--bodies soldier,huntress,elder | --bodies all] [--mode action|rpg|fps]
-#                            [--port P] [--seed N] [--cases "dasher stands sips tester pair"]
+#                            [--port P] [--seed N] [--cases "dasher runner stands sips tester pair"]
 #       --bodies: body keys of assets/content/bodies.toml (default soldier,huntress,elder: a melee
 #       body, one with a bow, and the weakest). They play side by side: a town for all, a dungeon each.
 #       --port: the first of the ports used (hub, town, arena, a dungeon a body and one each for
 #       the others below); default random. --mode: the control style (default: what each body is offered first).
 #   Beside them, for what three who play alone and pass cannot show (the review of 2026-12-24, S-12):
 #     dasher      somebody in a hurry, who must get nowhere (START.md 5, "In order")
+#     runner      somebody who runs from the Gate's fight to the next room's line, and leaves by the stairs
+#                 (COMPANIONS.md 9.4): nobody of the fight goes past the line, and the door is a door
 #     stands, sips  two who must not pass: one does nothing in the Gate's fight, one drinks its kits there
 #     tester      "test, then commit" (START.md 3.1): a point, the element and the style changed at the rack
 #     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
@@ -33,7 +35,7 @@ WAITS="${WAITS-}"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BODIES=soldier,huntress,elder; CASES="dasher stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
+BODIES=soldier,huntress,elder; CASES="dasher runner stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
 usage() { sed -n '2,25p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -50,7 +52,7 @@ done
 [[ "$BODIES" == none ]] && BODIES=""
 IFS=, read -ra BODY <<<"$BODIES"
 for case in $CASES; do
-  [[ " dasher stands sips tester pair " == *" $case "* ]] || { echo "check-journey: no case $case"; usage; }
+  [[ " dasher runner stands sips tester pair " == *" $case "* ]] || { echo "check-journey: no case $case"; usage; }
 done
 : "${GM_TEST_DATABASE_URL:?needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 command -v psql >/dev/null || { echo "check-journey: psql is needed (postgresql-client)"; exit 1; }
@@ -390,6 +392,29 @@ dasher() { # DUNGEON-PORT
   closed "$body"
 }
 
+# ---- somebody who runs from the fight ----
+# COMPANIONS.md 9.4 (a new player, 2026-12-25: "the Warden fought on in a room I could not
+# enter"): one who has begun the Gate's fight runs on to the Hall, which is shut to it, and
+# waits there with its back to the line. The Shield-bearer comes after it as far as his room
+# goes and turns (a shove or a lunge may put him a step out of it; the way to the Hall is
+# 256 units); neither he nor one of the squad is seen in the Hall. Then it goes back past
+# him to the stairs it came in by, and that door takes it to the town, with no list.
+runner() { # DUNGEON-PORT
+  local body=runner l zones
+  : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
+  dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
+  made "$body" soldier "$body" || { closed "$body"; return; }
+  enter "$body" line --zone "dungeon-$body" --secs 120 --behaviour lure --seed "$SEED" || true
+  l="$(plain "$tmp/$body-line.log" | grep '^lure ' | head -1 || true)"
+  check "$body" "runs to the Hall's line and waits there" "" "$([[ "$(field "$l" held_at)" == "[hall]" ]] && awk -v s="$(field "$l" stood)" 'BEGIN { exit !(s > 5) }' && echo 1 || echo 0)" "at $(field "$l" held_at) for $(field "$l" stood) s"
+  check "$body" "the Shield-bearer comes after it" "" "$(awk -v n="$(field "$l" came)" 'BEGIN { print (n > 60) ? 1 : 0 }')" "$(field "$l" came) units from his post"
+  check "$body" "and turns where his room ends" "" "$(awk -v n="$(field "$l" out)" 'BEGIN { print (n != "" && n <= 64) ? 1 : 0 }')" "$(field "$l" out) units out of it"
+  check "$body" "nobody of the fight is past the line" "" "$(awk -v n="$(field "$l" over)" 'BEGIN { print (n != "" && n <= 1.5) ? 1 : 0 }')" "$(field "$l" over) units past it"
+  zones="$(plain "$tmp/$body-line.log" | sed -n 's/^hub flow: .* zones \(\[.*\]\) login.*/\1/p' | head -1)"
+  check "$body" "the stairs take it to the town" "" "$([[ "$zones" == '["dungeon-runner:dungeon", "town:town"]' ]] && echo 1 || echo 0)" "${zones:-nowhere}"
+  closed "$body"
+}
+
 # ---- two who must not pass ----
 # START.md 5: a step is not cleared for somebody who does nothing. One walks into the Gate's
 # fight and stands there; one stands there and drinks its kits (until 2026-12-24 two kits
@@ -527,7 +552,7 @@ done
 next=$((PORT + 3 + ${#BODY[@]}))
 for case in $CASES; do
   case "$case" in
-    dasher | pair) (set +e; "$case" "$next") & ;;
+    dasher | runner | pair) (set +e; "$case" "$next") & ;;
     stands | sips) (set +e; bystander "$case" "$next") & ;;
     tester) (set +e; tester) & ;;
   esac

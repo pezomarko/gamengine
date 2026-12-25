@@ -727,6 +727,7 @@ impl Raider {
                             lane: None,
                             target: t,
                             tether: None,
+                            within: &[],
                             flank: true,
                             range,
                             artillery: None,

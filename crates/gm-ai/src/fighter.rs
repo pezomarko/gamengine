@@ -3,6 +3,7 @@
 //! by the shape of its abilities without hitting its friends.
 
 use glam::Vec3;
+use gm_core::collide::Aabb;
 use gm_core::geom::closest_point_on_segment;
 use gm_core::movement::yaw_vectors;
 use gm_core::rng::Rng;
@@ -43,6 +44,10 @@ pub struct Engage<'a> {
     pub target: &'a Body,
     /// Fight only within this radius of the point (a `Hold` order, a creature's leash).
     pub tether: Option<(Vec3, f32)>,
+    /// The room it keeps to (a creature of the journey's, COMPANIONS.md 9.4): it goes no
+    /// further than the edge of these boxes, and from outside back to its post. Empty:
+    /// anywhere.
+    pub within: &'a [Aabb],
     /// Work round to the target's back instead of standing in its face.
     pub flank: bool,
     /// The distance to keep when the kit shoots; 0 fights in reach.
@@ -119,6 +124,35 @@ pub struct Fighter {
     /// companion, which has a fight of its own to mind; more for somebody who does nothing
     /// but mend.
     pub mends_below: u16,
+}
+
+/// A creature that keeps to a room stops this short of its edge.
+const EDGE: f32 = 24.0;
+
+/// How deep in one of `rooms` a point is, by their floor plans: how far from the nearest
+/// edge; less than nothing: how far outside.
+pub(crate) fn deep_in(rooms: &[Aabb], at: Vec3) -> f32 {
+    let along = |b: &Aabb, k: usize| (at[k] - b.mins[k]).min(b.maxs[k] - at[k]);
+    let depths = rooms.iter().map(|b| along(b, 0).min(along(b, 1)));
+    depths.fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// The part of `wish` that does not lead a body at `me` out of its rooms: at their edge it
+/// goes along it. `None`: it is outside.
+fn held_in(rooms: &[Aabb], me: Vec3, wish: Vec3) -> Option<Vec3> {
+    let deep = deep_in(rooms, me);
+    if deep < 0.0 {
+        return None;
+    }
+    let keep = |way: Vec3| {
+        let there = deep_in(rooms, me + way.normalize_or_zero() * 8.0);
+        if there >= deep.min(EDGE) {
+            way
+        } else {
+            Vec3::ZERO
+        }
+    };
+    Some(keep(Vec3::X * wish.x) + keep(Vec3::Y * wish.y))
 }
 
 /// Yaw and pitch that look from `eye` at `point` (positive pitch looks down).
@@ -816,6 +850,14 @@ impl Fighter {
             } else if out > radius - 24.0 && f.wish.dot((me - post).normalize_or_zero()) > 0.0 {
                 f.wish = Vec3::ZERO;
             }
+        }
+
+        // ---- its room: to the edge and no further ----
+        if !e.within.is_empty() {
+            f.wish = match held_in(e.within, me, f.wish) {
+                Some(wish) => wish,
+                None => self.walk(s, e.tether.map_or(me, |(post, _)| post), 16.0),
+            };
         }
 
         // ---- what is coming ----
