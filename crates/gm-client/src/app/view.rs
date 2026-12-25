@@ -331,22 +331,12 @@ pub(crate) fn dodge_slot(
     mover: &gm_core::sim::Mover,
     now: u32,
 ) -> Option<u8> {
-    (1..=kit.actives.len() as u8).find(|n| {
-        let slot = kit.actives[*n as usize - 1];
-        let ready = |slot| gm_core::sim::tick_delta(now, mover.cooldowns[slot as usize]) >= 0;
-        is_dodge(kit, *n) && slot.is_some_and(ready)
+    kit.actives.iter().enumerate().find_map(|(i, slot)| {
+        let slot = (*slot)? as usize;
+        let ab = kit.abilities.get(slot)?;
+        (crate::keys::dodges(ab) && gm_core::sim::tick_delta(now, mover.cooldowns[slot]) >= 0)
+            .then_some(i as u8 + 1)
     })
-}
-
-/// Whether the kit's active `n` (from one) is a dash that dodges.
-pub(crate) fn is_dodge(kit: &gm_core::build::Kit, n: u8) -> bool {
-    use gm_core::vocab::{MoveKind, Verb};
-    let slot = kit.actives.get(n as usize - 1).copied().flatten();
-    let first = slot
-        .and_then(|slot| kit.abilities.get(slot as usize))
-        .and_then(|ability| ability.steps.first());
-    matches!(first.map(|step| &step.verb), Some(Verb::MoveSelf(go))
-        if matches!(go.kind, MoveKind::Dash { .. }) && go.iframes > 0)
 }
 
 #[cfg(test)]

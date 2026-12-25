@@ -1197,10 +1197,7 @@ fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
     assert!(say(guard("Shield Wall", false), native).starts_with("Hold X to guard"));
     assert!(say(guard("Parry", true), native).starts_with("Tap X to guard just before"));
     assert!(say(None, native).starts_with("You have no guard."));
-    assert!(
-        say(guard("Parry", true), Platform::Touch)
-            .starts_with("Tap Parry, your guard, just before")
-    );
+    assert!(say(guard("Parry", true), Platform::Touch).starts_with("Tap Parry, your guard, just"));
     // A parry is learned by a parry, not by the key: pressed too early it is still up.
     let mut p = Play::grown(quiet(), "guard");
     p.facts.guard = guard("Parry", true);

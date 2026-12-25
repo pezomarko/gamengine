@@ -69,7 +69,7 @@ pub fn damage_kind(def: &AbilityDef) -> Option<DamageType> {
     })
 }
 
-/// What a blow deals: `6 Slash damage`, and `Stagger 20` beside it (against Poise).
+/// What a blow deals: `6 Slash damage`, and `20 toward a stagger` beside it (against Poise).
 fn damage(chips: &mut Vec<String>, d: &DamagePacket) {
     if d.amount > 0 {
         chips.push(damage_of(d.amount as u32, d.dtype));
@@ -596,7 +596,7 @@ mod tests {
         for (key, line) in [
             (
                 "fists",
-                "2 Blunt damage \u{b7} Stagger 8 \u{b7} arm's length \u{b7} Cooldown 0.5 s",
+                "2 Blunt damage \u{b7} 8 toward a stagger \u{b7} arm's length \u{b7} Cooldown 0.5 s",
             ),
             (
                 "charge",
@@ -608,7 +608,7 @@ mod tests {
             ),
             (
                 "fireball",
-                "2 Fire damage \u{b7} Stagger 10 \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} Stagger 15 \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
             ),
             (
                 "sanctuary",
@@ -616,7 +616,7 @@ mod tests {
             ),
             (
                 "musket",
-                "11 Pierce damage \u{b7} Stagger 15 \u{b7} Slowed 50% for 1.5 s \u{b7} range 47 m \u{b7} 1 shot \u{b7} Reload 2.8 s \u{b7} Head \u{d7}4 \u{b7} Cooldown 1.2 s",
+                "11 Pierce damage \u{b7} 15 toward a stagger \u{b7} Slowed 50% for 1.5 s \u{b7} range 47 m \u{b7} 1 shot \u{b7} Reload 2.8 s \u{b7} Head \u{d7}4 \u{b7} Cooldown 1.2 s",
             ),
         ] {
             assert_eq!(line_of(key), line, "{key}");

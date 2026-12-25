@@ -1,4 +1,3 @@
-use super::view::is_dodge;
 use super::*;
 use crate::teach::{Attack, Cell, Facts, Guard, How};
 use gm_core::build::StageDef;
@@ -100,7 +99,9 @@ fn used_to(j: &Journey, pack: &ContentPack) -> u8 {
 
 /// The body's kit has a dash the jump's key would dodge with, ready or not.
 fn dashes(kit: &gm_core::build::Kit) -> bool {
-    (1..=kit.actives.len() as u8).any(|n| is_dodge(kit, n))
+    let slots = kit.actives.iter().flatten();
+    let mut skills = slots.filter_map(|slot| kit.abilities.get(*slot as usize));
+    skills.any(keys::dodges)
 }
 
 fn guard(c: &ClientState, cells: &[HotbarCell]) -> Option<Guard> {

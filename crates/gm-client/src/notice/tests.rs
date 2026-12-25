@@ -477,7 +477,8 @@ fn an_offline_walk_says_what_it_is_and_names_the_way_back() {
         tidy_in(&canvas, &state, PANEL_HIGH, true);
         let said = state.find_id("notice.teach").expect("the sentence");
         assert!(said.text.starts_with("You are offline"), "{}", said.text);
-        let key = if touch { "menu" } else { "Esc" };
+        // (Under fingers no key: the word on the button.)
+        let key = if touch { "Menu" } else { "Esc" };
         assert!(said.text.ends_with(key), "{}", said.text);
         let r = said.rect;
         assert!(r.x >= 0.0 && r.x + r.w <= size.0, "{size:?}: {r:?}");
@@ -527,8 +528,8 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
 #[test]
 fn a_zone_newly_come_to_is_named_once() {
     let mut n = Notices::default();
-    n.arrive("town");
-    n.arrive("town");
+    n.arrive("town", "town");
+    n.arrive("town", "yard");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
     let mut canvas = Recorder::with_bundle(1280.0, 720.0);
@@ -539,17 +540,22 @@ fn a_zone_newly_come_to_is_named_once() {
     );
     assert_eq!(n.take_said(), ["You arrive at the Town."]);
     n.tick(PLACE_SECS + 0.1, all);
-    n.arrive("town");
+    n.arrive("town", "town");
     n.tick(0.0, all);
     assert!(ids(&n, Lane::Banner).is_empty());
-    n.arrive("dungeon");
+    n.arrive("dungeon", "dungeon");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner), [("place.dungeon".to_string(), 1)]);
-    // Left and come back to: it is said again.
+    // Left and come back to: it is said again; and a body that arrives at a place of the
+    // journey's reads that place's one name, on the sign and in the log.
     n.clear();
-    n.arrive("dungeon");
+    n.take_said();
+    n.arrive("town", "yard");
     n.tick(0.0, all);
-    assert_eq!(ids(&n, Lane::Banner).len(), 1);
+    let (state, _) = lanes_on(&mut canvas, &mut n, &open(30.0), false);
+    let sign = state.find_id("notice.banner").map(|b| b.text.as_str());
+    assert_eq!(sign, Some("The Yard"));
+    assert_eq!(n.take_said(), ["You arrive at the Yard."]);
 }
 
 #[test]
