@@ -156,12 +156,12 @@ fn arrival() -> HudFacts {
         notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
-        place: Some(("Training Yard".to_string(), Some(1024.0))),
+        place: Some(("Sparring Master".to_string(), Some(1024.0))),
     });
     // Behind the camera of the test's view: the plate at the edge.
     facts.goal = Some(GoalFacts {
         at: Vec3::new(0.0, -900.0, 0.0),
-        name: "Training Yard".to_string(),
+        name: "Sparring Master".to_string(),
         dist: 1024.0,
     });
     facts
@@ -949,7 +949,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                     .collect();
                 let goal = GoalFacts {
                     at: at - Vec3::Z * 40.0,
-                    name: "Training Yard".to_string(),
+                    name: "Sparring Master".to_string(),
                     dist: 1024.0,
                 };
                 // The way first, then the names, which keep clear of it too.

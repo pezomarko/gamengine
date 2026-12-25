@@ -222,7 +222,7 @@ wait screen menu
 click #menu.keys
 wait screen keys
 expect "Control style: Action"
-expect "First skill, held"
+expect "Body skill"
 expect "Say something"
 click #keys.close
 wait screen menu

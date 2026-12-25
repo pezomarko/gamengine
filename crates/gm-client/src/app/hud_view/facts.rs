@@ -191,6 +191,8 @@ pub(crate) struct HudMarks {
     pub shrines: Vec<Vec3>,
     /// Where the practice ground's weapon racks stand, those side by side as one.
     pub racks: Vec<Vec3>,
+    /// The map's places by their keys (`yard`, `square`), as boxes.
+    pub areas: Vec<gm_bsp::Area>,
 }
 
 impl HudMarks {
@@ -200,7 +202,24 @@ impl HudMarks {
             signs: bsp.signs(),
             shrines: bsp.points("gm_shrine"),
             racks: rack_signs(bsp),
+            areas: bsp.areas(),
         }
+    }
+
+    /// The place of the journey's `at` lies in: the key of a stage of this zone that is a
+    /// place of the map too. (A map's other places are not on the journey, and a sign with
+    /// one more name helps nobody who has just come.)
+    pub(crate) fn place_of(
+        &self,
+        at: Vec3,
+        zone: &str,
+        stages: &[gm_core::build::StageDef],
+    ) -> Option<&str> {
+        let on_the_way = |key: &str| stages.iter().any(|s| s.key == key && s.zone == zone);
+        self.areas
+            .iter()
+            .find(|area| area.contains(at) && on_the_way(&area.key))
+            .map(|area| area.key.as_str())
     }
 }
 
@@ -625,7 +644,11 @@ pub(crate) fn goal_of(
         ),
         None => return None,
     };
-    let name = find("place", place, "name")
+    // The marker says what it stands on (the Sparring Master, the altar) where the table has
+    // a word for it, else the place's one name.
+    let name = own
+        .and_then(|_| find("stage", &stage.key, "mark"))
+        .or_else(|| find("place", place, "name"))
         .or_else(|| find("stage", &stage.key, "name"))
         .unwrap_or(&stage.name);
     Some(GoalFacts {

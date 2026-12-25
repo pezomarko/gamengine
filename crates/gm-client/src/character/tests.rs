@@ -667,7 +667,7 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("It is yours when you strike, guard or heal in it yourself."),
+            .shows("You earn this stage by fighting in it yourself."),
         "{}",
         bench.st.dump()
     );
@@ -679,8 +679,8 @@ fn the_journey_is_a_record_of_its_stages() {
     // has no way yet, and says which; one that is done has none any more.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(!bench.st.shows("It is yours when"));
-    assert!(bench.st.shows("#sheet.way says \"Opens after the Yard.\""));
+    assert!(!bench.st.shows("You earn this stage by"));
+    assert!(bench.st.shows("#sheet.way says \"Opens after the Gate.\""));
     bench.click("sheet.stage.0");
     bench.look();
     assert!(bench.st.shows("#sheet.way off"));
