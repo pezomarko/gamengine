@@ -552,6 +552,22 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   all of it from 100. It no longer slides.
 - **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
   inside `[strike, rest)`; a parry is up at three times the speed.
+- **A hold of the pose** (2026-12-24, FEEL.md 3.6: the hit-stop shown). A blow's landing
+  holds the poses of its striker and of the body struck for the row's `hit_stop`
+  (`Animator::hold`, `gm_model::anim::Hold`): from the end of the frame it is told in, the
+  animator is advanced by nothing (the stance's clock, its fade, the stride and the ground
+  it covers), a frame that ends past the hold moving by what is left of it; a change of
+  stance ends it at once, so the next stance begins on its own frame and its own tick. The
+  timing is the server's still: a hold eats drawn motion, never time.
+- **A flinch, a fall, a getting up** (2026-12-24, FEEL.md 3.6). Three clips are played by
+  their keys, not by a row, since no stance chooses them: `hit` is a struck body's flinch
+  and `hit_heavy` its flinch under a heavy blow or a shove (the light one where the set has
+  no heavy one), laid over whatever it is doing for the clip's own length, whole for 60% of
+  it and let go over the rest (`Animator::flinch`; not on a thing, a body on the ground or
+  a stance whose own row is laid over, the stagger's); `get_up` is played at 2.5 times its
+  speed when a knockdown ends into the idle or the stride, and cut by any other stance. The
+  fall is the `down` stance's row, `[[play]] state = "down"`, whose clip plays once and holds
+  its last frame lying; without one the procedural knockdown stays.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
 - **A look's own rows** (2026-12-24, CH-11: nobody in town stands in a fighting stance).

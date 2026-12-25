@@ -781,7 +781,8 @@ said as "70%" (a volume written by hand lands on the steps), and a box, *No soun
 (SOUND.md 3.2). *Mouse speed*: 1 to 10 between a minus and a plus, the ten steps of
 `SENSITIVITY_RANGE` (0.01 to 0.20 degrees per count; a sensitivity written by hand is said
 as the nearest step and stays what it was until a step is taken), and a box, *Invert mouse
-up and down*. A minus or a plus at its end is off and says so. *Text size*: one of four
+up and down*, and a box, *Camera jolt on heavy blows* (on to begin with: FEEL.md 3.6). A
+minus or a plus at its end is off and says so. *Text size*: one of four
 side by side, *Fits the window* or *Small*, *Medium*, *Large* (the scales 1 to 3; a file
 that says 4 is shown as the largest; a size the window has no room for gives way, 3).
 *World detail*: one of three side by side, *Fits the device*, *Low* or *High*: how fine
@@ -1237,6 +1238,7 @@ client itself:
 | `email`, `character` | the last successful login and the character played last: remembered only when a person went through the screens |
 | `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
+| `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had (4.10): `Ana: look move; Brann: look` |
 
