@@ -2060,7 +2060,7 @@ impl App {
         self.input.scoped = false;
         self.view.tilt_to = Some(first_look(now, self.sim.yaw, 0.0).1);
         if !was.third_person() && now.third_person() {
-            self.view.rig.from_the_head();
+            self.view.rig.leave_the_head();
         }
     }
 

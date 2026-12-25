@@ -347,7 +347,7 @@ fn answer(world: &dyn CollisionWorld, seat: &Seat, o: Orbit) -> (f32, f32) {
         (STEEP - seat.pitch).max(0.0),
         (STEEPEST - seat.pitch).max(0.0),
     );
-    let close = (CLOSE / o.dist).max(CLOSE_SHARE).min(1.0);
+    let close = (CLOSE / o.dist).clamp(CLOSE_SHARE, 1.0);
     let way = |t: f32| match t {
         ..1.0 => (steep * t, 1.0),
         1.0..2.0 => (steep, 1.0 + (close - 1.0) * (t - 1.0)),
@@ -574,7 +574,7 @@ impl Rig {
     }
 
     /// The first person's style was left for this one: the eye comes out of the head.
-    pub fn from_the_head(&mut self) {
+    pub fn leave_the_head(&mut self) {
         self.last = None;
         self.settle = Some((Vec3::ZERO, 0.0));
     }

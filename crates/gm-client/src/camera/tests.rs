@@ -502,7 +502,7 @@ fn another_style_s_eye_is_gone_to_and_not_jumped_to() {
     let mut rig = Rig::default();
     let k = of(orbit(240.0), 30.0);
     rig.forget();
-    rig.from_the_head();
+    rig.leave_the_head();
     let first = rig.frame(&world, &k, DT);
     assert!(first.eye.distance(k.head) < 12.0, "{first:?}");
     assert_eq!(first.body, 0.0, "nothing of the body from within it");
