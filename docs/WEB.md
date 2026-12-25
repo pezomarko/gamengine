@@ -370,6 +370,10 @@ up covered the fields, so he typed blind. Two things, both in the page:
   box's (a character the field did not take: a space in a name, a letter in an amount) the
   box takes the field's, unless a composition is under way. `no-field` empties the box and
   lets the keyboard go. A mouse never focuses the box: the canvas keeps its keyboard.
+  A finger on anything beside the field (2026-12-25, the chat's Send) takes the focus from
+  the box by its press; until it is off, and for two frames after, the page moves neither the
+  view nor the focus. (Either lost its release: the button sank from under the finger, or the
+  canvas lost the focus, at which the client lets go of every finger.)
 - **The view.** The stage holds a `#view`, and everything is placed in that. When the
   visual viewport is shorter than the window (a keyboard up) the page sizes the view to it
   (`visualViewport` resize and scroll, `fitView`), and the form, centred in the view with

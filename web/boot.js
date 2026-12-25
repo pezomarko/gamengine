@@ -339,8 +339,28 @@ function fieldUnderFinger(x, y) {
   }
   return false;
 }
+// A finger on something beside the field, with the keyboard up (the chat's Send): its press
+// takes the focus from the box, and two things would lose its release: the picture sinking
+// back from under it, and the box taking the focus again, at which the game lets go of every
+// finger. Both wait until the finger is off and the game has drawn a frame since.
+let pressed = false;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" || document.activeElement !== keys) return;
+  pressed = !(e.target === canvas && fieldUnderFinger(e.offsetX, e.offsetY));
+}, true);
+for (const kind of ["pointerup", "pointercancel"]) {
+  addEventListener(kind, () => {
+    if (!pressed) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      pressed = false;
+      keyboardFor(fieldValue);
+      fitView();
+    }));
+  }, true);
+}
 function keyboardFor(value) {
   fieldValue = value;
+  if (pressed) return;
   if (value === null) {
     keys.value = "";
     if (document.activeElement === keys) keys.blur();
@@ -390,20 +410,6 @@ const canFill = !!document.fullscreenEnabled;
 const isField = (el) => !!el && panel.contains(el) && el.matches("input:not([type=checkbox])");
 // The view as it was when a field of the game's took the keyboard.
 let whole = null;
-// A finger on the picture over a keyboard: its press takes the focus from the box, and the
-// picture would sink back from under it, so that a button beside the field (Send) never got
-// its release. The picture holds until the finger is off, and until the game has read where
-// that was (an event's place on the canvas is worked out when it is asked for).
-let pressed = false;
-stage.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "touch" && document.activeElement === keys) pressed = true;
-}, true);
-for (const kind of ["pointerup", "pointercancel"]) {
-  addEventListener(kind, () => {
-    if (!pressed) return;
-    setTimeout(() => { pressed = false; fitView(); });
-  }, true);
-}
 function fitView() {
   if (pressed) return;
   const vv = visualViewport;
