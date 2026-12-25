@@ -162,18 +162,24 @@ grade = "holds"
 key = "goblet_gold"
 height = 0.20
 motif = "a heavy golden goblet with a wide bowl set with three big red gems, a thick stem and a round foot, filled with red wine."
+grade = "holds"
 
 [[piece]]
 key = "teapot"
 height = 0.20
 motif = "a round-bellied white clay teapot with blue flowers, a thick spout and a chunky handle, a lid with a knob."
+grade = "weak"
+note = "its flowers are smeared at so small an atlas"
 
 [[piece]]
 key = "fruit_bowl"
 height = 0.24
 motif = "a wide wooden bowl piled with fruit: red apples, yellow pears, an orange and a bunch of purple grapes."
+grade = "weak"
+note = "the fruit is angular and its colours run"
 
 [[piece]]
 key = "feast_platter"
 height = 0.26
 motif = "a big oval silver platter with a whole roast pig with an apple in its mouth on green leaves."
+grade = "holds"

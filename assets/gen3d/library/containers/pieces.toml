@@ -163,13 +163,16 @@ grade = "holds"
 key = "amphora_broken"
 height = 0.60
 motif = "the lower half of a big broken terracotta jar standing upright with a jagged rim, three thick curved shards lying against its foot."
+grade = "holds"
 
 [[piece]]
 key = "jar_clay"
 height = 0.60
 motif = "a squat clay storage jar with a wide belly, a cloth cover tied over its mouth with thick cord: ochre brown clay, white cloth."
+grade = "holds"
 
 [[piece]]
 key = "urn_stone"
 height = 0.85
 motif = "a carved grey stone urn on a square foot with a domed lid and two thick ring handles, a band of simple leaf carving round it."
+grade = "holds"

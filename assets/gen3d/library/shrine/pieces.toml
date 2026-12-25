@@ -155,8 +155,10 @@ grade = "holds"
 key = "gong"
 height = 1.6
 motif = "a big round golden bronze gong hanging in a thick red wooden frame with curved top beam, a mallet leaning on it."
+grade = "holds"
 
 [[piece]]
 key = "cauldron_witch"
 height = 0.95
 motif = "a witch's big round black iron cauldron on three thick legs over glowing logs, full of bubbling bright green brew."
+grade = "holds"

@@ -33,7 +33,8 @@ grade = "holds"
 key = "core_dragonbone"
 height = 0.20
 motif = "a thick piece of dragon bone: a massive ivory-white knuckle bone with a dark red crack and two small horns on it."
-grade = "holds"
+grade = "weak"
+note = "a lump more than a bone"
 
 [[piece]]
 key = "frame_oak"

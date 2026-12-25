@@ -49,7 +49,8 @@ grade = "holds"
 key = "book_stack"
 height = 0.36
 motif = "a stack of five thick old books lying on each other, turned a little: red, blue, green, brown and purple covers, cream page edges, a candle stub on top."
-grade = "holds"
+grade = "weak"
+note = "its candle melted when it was cut to its size"
 
 [[piece]]
 key = "book_pile"

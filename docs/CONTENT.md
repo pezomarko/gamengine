@@ -1317,8 +1317,8 @@ lays an amphora down).
 ### 7.9 The library of generated pieces: `assets/gen3d/library/` (2026-12-24, GEN-2)
 
 The owner saw what 7.8 made of nine pictures and asked for it in volume: chests, weapons,
-goods, furniture, what a forest town needs. The library is TABLE_PIECES pieces in
-TABLE_FAMILIES families, made unattended on his GTX 1060 in one night. **Nothing of it is in
+goods, furniture, what a forest town needs. The library is 452 pieces in
+22 families, made unattended on his GTX 1060 in a night and a morning. **Nothing of it is in
 the game**: no content table, no map, no budget names a piece of it. It is a shelf to choose
 from, and the page it is judged on is built by `looks.py page`.
 
@@ -1467,7 +1467,34 @@ the library is a view model; one that becomes one takes its own `triangles` and 
 
 #### 7.9.6 What was found
 
-TABLE_FOUND
+398 of the 452 hold, 51 are weak, 3 failed. 372 have a shape of their own, 80 are repaints of one
+(`of`). A finished piece has 489 triangles on the average (the middle one 400) and 49 KB with its
+small picture; the whole is 22.1 MB in the repository.
+
+| Family | Pieces | Hold | Weak | Failed | Triangles | KB in git | Shape, s | Finish, s |
+|---|---|---|---|---|---|---|---|---|
+| axes | 13 | 13 |  |  | 300–599 | 32 | 51 | 9 |
+| books and scrolls | 16 | 12 | 4 |  | 148–400 | 22 | 62 | 17 |
+| chests and coffers | 19 | 19 |  |  | 150–650 | 50 | 69 | 22 |
+| barrels, crates, sacks, baskets | 28 | 26 | 2 |  | 298–792 | 54 | 67 | 24 |
+| daggers and knives | 13 | 12 | 1 |  | 200–600 | 28 | 51 | 8 |
+| food and drink | 29 | 23 | 6 |  | 147–799 | 26 | 62 | 17 |
+| forest | 33 | 27 | 6 |  | 398–1000 | 66 | 62 | 23 |
+| furniture | 28 | 25 | 3 |  | 297–1000 | 67 | 60 | 21 |
+| wells, carts, camps and yards | 26 | 19 | 7 |  | 399–1500 | 76 | 64 | 23 |
+| hammers and maces | 14 | 13 | 1 |  | 300–400 | 30 | 53 | 9 |
+| lanterns, braziers, candles | 18 | 18 |  |  | 197–1496 | 53 | 60 | 20 |
+| the smith's materials | 24 | 22 | 2 |  | 143–648 | 23 | 64 | 18 |
+| spears and polearms | 10 | 9 |  | 1 | 300–572 | 29 | 50 | 6 |
+| potions, bottles and kits | 18 | 15 | 3 |  | 147–799 | 25 | 62 | 16 |
+| bows, crossbows and guns | 16 | 13 | 1 | 2 | 198–999 | 44 | 55 | 14 |
+| shields | 18 | 14 | 4 |  | 292–399 | 38 | 56 | 17 |
+| shrines, altars and statues | 26 | 25 | 1 |  | 400–1445 | 77 | 61 | 24 |
+| signs and banners | 16 | 15 | 1 |  | 396–1000 | 66 | 55 | 17 |
+| staves and wands | 21 | 20 | 1 |  | 299–600 | 36 | 51 | 10 |
+| swords | 19 | 19 |  |  | 300–597 | 27 | 51 | 8 |
+| tools and keys | 23 | 19 | 4 |  | 149–1000 | 39 | 57 | 15 |
+| coins, gems and trophies | 24 | 20 | 4 |  | 150–1248 | 36 | 61 | 19 |
 
 `holds` means: at two metres in the game's renderer it is the thing its row names, from the
 front and from behind. `weak` pieces are in the repository with what is wrong with them; what
@@ -1506,6 +1533,33 @@ materials) once the game's items wear models of their own, and to keep the paint
 **Ten pictures for their own sake** (`pictures.toml`, painted by the same queue): seven medallions
 for the stages on the map, an item, two for a loading screen, in the skin's style (section 8's
 prompts, without its Gemini references). They lie in the library's store, not in the repository.
+
+#### 7.9.8 What a 6 GB card can do, and what a 24 GB one would change (2026-12-25)
+
+**The GTX 1060 does everything in this chapter.** Its memory was a matter of taking turns (3.0 GB
+at most for the shape, the painter in 6 bits), not of doing less; what it lacks is time. At
+1:40 a piece these took a night and a morning, and that is too slow to try three pictures and
+three shapes of each thing and keep the best, which is what most of the `weak` ones want.
+
+**A 24 GB card (an RTX 3090)**, in the order of what it is sure to give:
+
+1. *Speed*, with the same programs. Not measured; the card has about eight times the arithmetic
+   and none of the 1060's slowness in 16-bit attention, so a guess is ten to twenty seconds a
+   piece, and the finish, which is the processor's, becomes the slow half.
+2. *The painter whole* and not in 6 bits (its card says 13 GB), larger pictures, and room to
+   teach it a style from our own pictures. Neither was tried.
+3. *A larger shape model.* TRELLIS.2 (Microsoft, MIT, "at least 24GB") makes the paint of every
+   side with the shape and says it handles open and thin surfaces: our two weak halves, the backs
+   and the thin things. Not tried either, and there is a catch: as it is shipped it bakes its
+   textures with nvdiffrast (and nvdiffrec), whose licence allows "research or evaluation purposes
+   only and not ... any direct or indirect monetary gain". Its shapes would have to go through our
+   own finish, or that step be written anew, before a piece of it may be in the game.
+
+**What it would not change.** A piece at two metres is 150 to 1,500 triangles and 128 to 256
+pixels: most of what a better model adds is cut away again, and what holds today holds already.
+Nothing here makes a body that moves: a character needs limbs that bend, a skeleton and our
+proportions, and no card gives those. And somebody has to look: one picture in twenty was not the
+thing its words asked for.
 
 ## 8. Pictures: icons and the skin
 

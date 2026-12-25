@@ -43,8 +43,10 @@ grade = "holds"
 
 [[piece]]
 key = "tent_small"
+shape_seed = 2
 height = 1.7
 motif = "a small traveller's tent: a simple ridge tent of thick tan canvas with patches, its front flap open and dark inside, thick wooden poles."
+grade = "holds"
 
 [[piece]]
 key = "tent_round"
@@ -159,8 +161,10 @@ grade = "holds"
 key = "chicken_coop"
 height = 1.2
 motif = "a small wooden chicken coop on short thick legs with a pointed shingled roof, a round dark door, a little plank ramp and a white hen sitting on it."
+grade = "holds"
 
 [[piece]]
 key = "cage_beast"
 height = 1.6
 motif = "a wooden beast cage on a thick plank floor: very thick square wooden bars close together, a solid wooden roof with iron corners, dark inside."
+grade = "holds"

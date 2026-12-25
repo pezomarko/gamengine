@@ -160,19 +160,25 @@ grade = "holds"
 key = "barrel_seat"
 height = 0.55
 motif = "a seat made of a short cut barrel with a round red cushion on top, iron hoops."
+grade = "holds"
 
 [[piece]]
 key = "counter_shop"
 back = "side"
 height = 1.0
 motif = "a shop counter: a wide heavy closed wooden counter with a thick top, panelled front, a brass scale and a small stack of coins on it."
+grade = "weak"
+note = "one end of it is ragged"
 
 [[piece]]
 key = "cradle"
 height = 0.70
 motif = "a wooden baby cradle on curved rockers with a solid carved hood, a blue blanket inside."
+grade = "holds"
 
 [[piece]]
 key = "loom"
 height = 1.5
 motif = "a weaver's loom: a thick wooden frame with a half-finished red and yellow striped cloth stretched solid across it, a wooden bench beam."
+grade = "weak"
+note = "a stool with a cloth on it, not a loom"

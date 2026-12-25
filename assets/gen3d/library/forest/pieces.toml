@@ -33,7 +33,8 @@ grade = "holds"
 key = "log_fallen"
 height = 0.60
 motif = "a thick fallen tree trunk lying on its side, broken jagged ends, brown bark with big patches of bright green moss and a few white mushrooms."
-grade = "holds"
+grade = "weak"
+note = "white flecks of the picture's ground on its bark"
 
 [[piece]]
 key = "log_hollow"
@@ -155,43 +156,55 @@ grade = "holds"
 key = "fern_clump"
 height = 0.60
 motif = "a dense clump of thick broad green fern leaves arching outwards from the middle."
+grade = "holds"
 
 [[piece]]
 key = "bird_nest"
 height = 0.30
 motif = "a big thick round twig nest with three large light blue spotted eggs."
+grade = "weak"
+note = "the eggs are angular"
 
 [[piece]]
 key = "beehive"
 height = 0.60
 motif = "a round golden straw beehive of thick stacked rings on a small wooden stool, a small dark door hole, two big bees on it."
+grade = "holds"
 
 [[piece]]
 key = "elven_arch"
 height = 3.2
 motif = "an elven garden gate: a tall pointed arch grown of two thick pale tree trunks that twist together at the top round a big green gem, leaves along them."
+grade = "holds"
 
 [[piece]]
 key = "elven_bench"
 height = 0.95
 motif = "an elven garden bench: a wide thick pale wooden seat and high solid back carved as one big leaf, edged with gold, curled feet."
+grade = "weak"
+note = "a scrap of the picture's ground is left under it"
 
 [[piece]]
 key = "elven_house_small"
 height = 3.4
 motif = "a tiny elven house grown inside one huge fat tree stump: a round green door, two round glowing yellow windows, a pointed roof of big overlapping leaves, a crooked chimney."
+grade = "holds"
 
 [[piece]]
 key = "elven_fountain"
 height = 1.6
 motif = "an elven fountain: a wide pale stone basin shaped like an open flower full of light blue water, a thick stone stem in its middle with a smaller flower bowl on top."
+grade = "holds"
 
 [[piece]]
 key = "elven_planter"
 height = 0.90
 motif = "a big pale stone flower pot carved with leaves, full of a round ball of green leaves with white and violet flowers."
+grade = "holds"
 
 [[piece]]
 key = "elven_pillar"
 height = 2.6
 motif = "an elven pillar: a thick white stone column with golden vines wound round it, leaf-shaped carving at its top and foot, a round glowing pale green stone on top."
+grade = "weak"
+note = "its white was cut out with the ground and the gold ran over it"
