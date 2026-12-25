@@ -972,7 +972,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
     }
     let mut f = quiet();
     let says = |f: &Facts, how| w(reach(f, how)).to_string();
-    assert_eq!(says(&f, How::Side), "Aim it at your own side.");
+    assert_eq!(says(&f, How::Side), "Aim it at your side.");
     f.style = Style::Rpg;
     assert_eq!(says(&f, How::Side), "Then click where your side stands.");
     assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
