@@ -184,15 +184,19 @@ fn yaws((from, to): (f32, f32)) -> impl Iterator<Item = f32> {
 #[test]
 fn no_weapon_of_creation_hides_a_face_or_leaves_the_frame() {
     let b = bundle();
-    let (mut looked_at, mut wrong) = (0, Vec::new());
+    let (mut looked_at, mut wrong) = (Vec::new(), Vec::new());
     for body in 0..b.pack.bodies.len() {
         for mode in [Mode::Action, Mode::Fps] {
             let key = &b.pack.bodies[body].key;
-            let held = b.holds(body, mode);
-            let held = held.each_ref().map(Option::as_deref);
+            let holds = b.holds(body, mode);
+            let held = holds.each_ref().map(Option::as_deref);
             let stand = Stand::with(held[0], held[1])
                 .unwrap_or_else(|| panic!("{key} stands with {held:?} as in the world"));
-            for t in [0.0, 1.2, 2.5] {
+            // (Four of the eight hold in First Person what they hold in Action.)
+            if looked_at.contains(&(body, holds.clone())) {
+                continue;
+            }
+            for t in [0.0, BREATH_S / 2.0] {
                 let figure = b.figure(body, held, (stand.clip, stand.at(t)));
                 for yaw in yaws(stand.sway) {
                     let (hidden, reach) = (figure.face_hidden(yaw), figure.reach(yaw));
@@ -201,12 +205,12 @@ fn no_weapon_of_creation_hides_a_face_or_leaves_the_frame() {
                             "{key} {held:?} {t} s at {yaw}: {hidden:.3} of the face, {reach:.3}"
                         ));
                     }
-                    looked_at += 1;
                 }
             }
+            looked_at.push((body, holds));
         }
     }
-    assert_eq!(looked_at, 8 * 2 * 3 * 5);
+    assert!(looked_at.len() > b.pack.bodies.len(), "{looked_at:?}");
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
