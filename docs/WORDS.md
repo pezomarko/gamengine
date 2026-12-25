@@ -703,6 +703,12 @@ The allow-list is short on purpose: `game.name` (the working title is a banned w
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat
 line) is not the game's word and is not judged.
 
+**A sentence has readers that are not people.** The gates listen for some of them: a UI script's
+`expect "..."`, a `grep` in a bot's log. Before a row is reworded: `git grep` its old words in
+`scripts/`. A gate that reads a log for a sentence takes it from the table by its key
+(`scripts/words.sh`, `words_of said.trials_for_one.text`): on 2026-12-25 the people gate was red
+for a night because a sentence it had typed for itself had been given better words.
+
 ## 7. Not built yet, in order
 
 1. **The screens ask by key.** *(The client links the crate and installs the table, W2.)*

@@ -37,6 +37,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/words.sh
+. scripts/words.sh
 ONLINE=0; DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -224,6 +226,8 @@ else
   # A list with what comes twice named once, where it came first.
   once() { tr -d '[]' | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/.*/[&]/'; }
   both=0; coins=0; drops=0
+  # (By its key: the sentence is the table's, and is reworded there.)
+  no_role="$(words_of said.trials_for_one.text)" || fail "the sentence of the role trials is not in the words table"
   for who in ana bojan; do
     raid="$(plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)"
     echo "$raid" | cut -c1-200
@@ -244,7 +248,7 @@ else
     equal "$(field "$raid" trials_passed | once)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
     # (To the log's end, not -q: a grep that leaves at its match kills the sed that still
     # writes, and pipefail calls that "not told": 7 to 16 of 300 readings of one log.)
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a "a party of people passes no role trial" > /dev/null; then
+    if [[ -n "$no_role" ]] && plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aF "$no_role" > /dev/null; then
       both=$((both + 1))
     fi
   done
