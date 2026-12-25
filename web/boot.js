@@ -390,7 +390,22 @@ const canFill = !!document.fullscreenEnabled;
 const isField = (el) => !!el && panel.contains(el) && el.matches("input:not([type=checkbox])");
 // The view as it was when a field of the game's took the keyboard.
 let whole = null;
+// A finger on the picture over a keyboard: its press takes the focus from the box, and the
+// picture would sink back from under it, so that a button beside the field (Send) never got
+// its release. The picture holds until the finger is off, and until the game has read where
+// that was (an event's place on the canvas is worked out when it is asked for).
+let pressed = false;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && document.activeElement === keys) pressed = true;
+}, true);
+for (const kind of ["pointerup", "pointercancel"]) {
+  addEventListener(kind, () => {
+    if (!pressed) return;
+    setTimeout(() => { pressed = false; fitView(); });
+  }, true);
+}
 function fitView() {
+  if (pressed) return;
   const vv = visualViewport;
   const typing = document.activeElement === keys;
   // Upright, a phone is asked to be turned; on its side the way to fullscreen stands beside
