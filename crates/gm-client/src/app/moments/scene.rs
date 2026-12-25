@@ -179,6 +179,8 @@ impl App {
         if freed {
             return self.scene_ends();
         }
+        // Why he does not walk yet: his body keeps its mark until the scene is over.
+        self.toast("scene.held", Tone::Plain, gm_words::w(W::SceneHeld));
         let w = self.screens.moments.scene.take().expect("the scene");
         self.scene_eye_back(&w);
         self.screens.moments.scene = Some(w);
@@ -322,8 +324,7 @@ impl App {
     }
 
     /// The bars, the dark, the words and the way out, instead of the lanes and the
-    /// windows. `false`: no scene is watched, and the HUD is drawn (with a line for one
-    /// whose body the scene still holds).
+    /// windows. `false`: no scene is watched, and the HUD is drawn.
     pub(in crate::app) fn scene_drawn<C: ui::Canvas>(&mut self, ui: &mut Ui<'_, C>) -> bool {
         let hands = self.hands();
         let keys = (hands.style, hands.platform);
@@ -331,9 +332,6 @@ impl App {
             return false;
         };
         if !scene.watching() {
-            if !scene.freed {
-                held_line(ui);
-            }
             return false;
         }
         draw::draw(ui, scene.now.bars, scene.now.dark, &scene.now.words);
@@ -372,28 +370,4 @@ fn scene_others(o: &Online, playing: &Playing, shown: f64) -> Vec<Vec3> {
         .filter(|e| playing.seat(e.id).is_none() && playing.shows(e.id, true, creature(e.id)))
         .map(|e| e.pos)
         .collect()
-}
-
-/// For one who has left the watching and whose body the scene still holds: why he does
-/// not walk.
-fn held_line<C: ui::Canvas>(ui: &mut Ui<'_, C>) {
-    let (wide, high) = ui.canvas.size();
-    let s = ui.scale;
-    let text = w(W::SceneHeld);
-    let long = ui.measure(ui::Style::Text, text);
-    let line = ui.line_of(ui::Style::Text);
-    let r = ui::Rect::new(
-        ((wide - long) * 0.5 - 12.0 * s).round(),
-        (high * 0.72).round(),
-        (long + 24.0 * s).round(),
-        (line + 8.0 * s).round(),
-    );
-    ui.plate(r);
-    ui.text(
-        ui::Style::Text,
-        ui::Ink::Bone,
-        r.x + 12.0 * s,
-        r.y + 4.0 * s,
-        text,
-    );
 }
