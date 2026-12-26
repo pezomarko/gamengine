@@ -227,12 +227,237 @@ fn another_place_fades_the_old_piece_and_the_same_piece_goes_on() {
         said.contains(&(now, Said::Stopped(n("valley")))),
         "{said:?}"
     );
-    assert!(said.contains(&(now + p.conductor.ahead, Said::Began(n("dungeon")))));
-    // The valley's voices are freed: what sounds is the dungeon's.
+    // (The next begins after the fade and the breath: the border's test below.)
+    assert!(said.contains(&(now + secs(&p, 5.0), Said::Began(n("dungeon")))));
+    // The valley's voices are freed.
     assert!(
         p.pool.voices_tagged(0b111) == 0,
         "the old piece's voices are freed"
     );
+}
+
+fn city() -> Order {
+    Order::Place {
+        piece: Some(n("city")),
+        round: Some(n("danger-8")),
+    }
+}
+
+/// The largest step from one sample to the next in `out` (both ears).
+fn largest_step(out: &[f32]) -> f32 {
+    out.chunks_exact(2)
+        .zip(out.chunks_exact(2).skip(1))
+        .map(|(a, b)| (b[0] - a[0]).abs().max((b[1] - a[1]).abs()))
+        .fold(0.0, f32::max)
+}
+
+/// MUSIC.md 7.6, a land's border walked: the piece that is left fades over 3 s without a
+/// step, the air is alone for 2 s, and the next place's piece begins at its first tick;
+/// the two never sound over each other. A place with no piece to leave begins at once, a
+/// place with no piece begins nothing, and a zone left forgets the wait.
+#[test]
+fn a_border_walked_fades_the_piece_then_a_breath_then_the_next_begins() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let before = run(&mut p, 10.0, 512);
+    let _ = said(&mut p);
+    let now = p.now();
+    p.apply(city());
+    let fade = run(&mut p, 3.0, 512);
+    let breath = run(&mut p, 1.9, 512);
+    let after = run(&mut p, 3.0, 512);
+    let heard = said(&mut p);
+    let begins = now + secs(&p, 5.0);
+    assert!(heard.contains(&(now, Said::Stopped(n("valley")))));
+    assert!(heard.contains(&(begins, Said::Began(n("city")))));
+    let voices: Vec<(i64, u8)> = heard
+        .iter()
+        .filter_map(|(at, s)| match s {
+            Said::Voice { stream, .. } => Some((*at, *stream)),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        voices.iter().all(|&(at, s)| s == n("city") && at >= begins),
+        "{voices:?}"
+    );
+    assert!(voices.iter().any(|&(at, _)| at == begins), "{voices:?}");
+    // No step where the piece is left: the fade only lowers what was sounding.
+    let last = &before[before.len() - 2 * 22_050 * 3..];
+    assert!(
+        largest_step(&fade) <= largest_step(last),
+        "{} {}",
+        largest_step(&fade),
+        largest_step(last)
+    );
+    let joint = [&before[before.len() - 2..], &fade[..2]].concat();
+    assert!(largest_step(&joint) <= largest_step(last));
+    // The breath is the air's alone, and then the City's piece sounds.
+    assert!(breath.iter().all(|s| *s == 0.0), "the breath is not silent");
+    assert!(after.iter().any(|s| s.abs() > 0.01));
+
+    // Back over the line within the wait: the piece never begun is not heard, and the
+    // valley's begins again from its first tick after its own wait.
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 10.0, 512);
+    p.apply(city());
+    let _ = run(&mut p, 1.0, 512);
+    let _ = said(&mut p);
+    let back = p.now();
+    p.apply(valley());
+    let _ = run(&mut p, 6.0, 512);
+    let heard = said(&mut p);
+    assert!(heard.contains(&(back + secs(&p, 5.0), Said::Began(n("valley")))));
+    assert!(
+        !heard
+            .iter()
+            .any(|(_, s)| matches!(s, Said::Voice { stream, .. } if *stream == n("city"))),
+        "{heard:?}"
+    );
+
+    // Into a zone with no piece nothing begins; out of it, the wait over, the next begins
+    // at once.
+    let none = Order::Place {
+        piece: None,
+        round: Some(n("danger-8")),
+    };
+    p.apply(none);
+    let _ = run(&mut p, 6.0, 512);
+    let heard = said(&mut p);
+    assert!(!heard.iter().any(|(_, s)| matches!(s, Said::Began(_))));
+    assert!(p.pool.voices_tagged(u32::MAX) == 0, "the air alone");
+    let now = p.now();
+    p.apply(city());
+    assert!(said(&mut p).contains(&(now + p.conductor.ahead, Said::Began(n("city")))));
+
+    // A zone left (7.7) forgets the wait: the next welcome's piece begins at once.
+    p.apply(valley());
+    p.apply(Order::Quiet);
+    let _ = said(&mut p);
+    let now = p.now();
+    p.apply(valley());
+    assert!(said(&mut p).contains(&(now + p.conductor.ahead, Said::Began(n("valley")))));
+}
+
+/// A small land of the test's own: the valley in the west with its piece, its round and a
+/// church, the City in the east with its own, and hills in the north that name no music.
+fn small_land() -> (Vec<gm_land::regions::Zone>, Vec<gm_bsp::Entity>) {
+    let zone = |key: &str, x: i32, y: i32, air: &[(&str, &str)]| gm_land::regions::Zone {
+        key: key.to_string(),
+        outline: vec![[x, y], [x + 4096, y], [x + 4096, y + 4096], [x, y + 4096]],
+        air: air
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    };
+    let zones = vec![
+        zone(
+            "monastery_valley",
+            0,
+            0,
+            &[
+                ("gm_ambience", "vale"),
+                ("gm_music", "valley"),
+                ("gm_danger", "danger-6 D2 A2 C2"),
+            ],
+        ),
+        zone(
+            "city",
+            4096,
+            0,
+            &[
+                ("gm_ambience", "murmur,wind"),
+                ("gm_music", "city"),
+                ("gm_danger", "danger-8 G2 D2 F2"),
+            ],
+        ),
+        zone("quarry_hills", 0, 4096, &[("gm_ambience", "wind")]),
+    ];
+    let places = gm_bsp::entity::parse_entities(
+        r#"{ "classname" "gm_area" "key" "church" "origin" "1024 1024 128" "size" "512 256 256" "music" "holy" }
+           { "classname" "gm_area" "key" "green" "origin" "3000 1024 128" "size" "512 512 256" }"#,
+    )
+    .expect("the places");
+    (zones, places)
+}
+
+/// MUSIC.md 11 on the land: a zone names its music as a map does (`gm_music`, `gm_danger`
+/// among its air's keys, the land's `gm_area`s with `music "holy"`), the frame tells it
+/// when the body is in another zone than the last, and the player makes the border (7.6).
+#[test]
+fn a_land_s_zone_names_its_music_as_a_map_does() {
+    let (zones, places) = small_land();
+    let read = |key: &'static str| {
+        let (zones, places) = (&zones, &places);
+        move || {
+            (
+                crate::land::zone_music(zones, key),
+                gm_bsp::music::holy_places_in(places),
+            )
+        }
+    };
+    let (mut music, mut m, q) = frame_side();
+    let heard = |m: &mut Mixer| -> Vec<(i64, Said)> {
+        std::iter::from_fn(|| m.music.conductor.log.take())
+            .filter(|(_, s)| !matches!(s, Said::Voice { .. }))
+            .collect()
+    };
+    // The welcome names the land: nothing goes by that name.
+    music.zone("first", None);
+    play(&mut m, &q, 0.5);
+    assert!(m.music.conductor.current.is_none());
+    // The body is in the valley: its piece begins at once.
+    music.land_zone("monastery_valley", read("monastery_valley"));
+    play(&mut m, &q, 2.0);
+    assert!(matches!(heard(&mut m)[..], [(_, Said::Began(s))] if s == n("valley")));
+    // Every frame says the zone again: nothing is read and nothing told.
+    music.land_zone("monastery_valley", || panic!("read again"));
+    // In the church the choir is in (8.1); the Green is no holy place.
+    music.frame(glam::Vec3::new(3000.0, 1024.0, 128.0), false, true);
+    play(&mut m, &q, 0.1);
+    assert!(heard(&mut m).is_empty());
+    music.frame(glam::Vec3::new(1024.0, 1024.0, 128.0), false, true);
+    play(&mut m, &q, 0.1);
+    assert!(matches!(heard(&mut m)[..], [(_, Said::HolyIn)]));
+    music.frame(glam::Vec3::new(3000.0, 1024.0, 128.0), false, true);
+    play(&mut m, &q, 0.1);
+    // Over the line into the City: the valley's stops, the City's begins five seconds on.
+    music.land_zone("city", read("city"));
+    play(&mut m, &q, 0.1);
+    let said = heard(&mut m);
+    let stopped = said
+        .iter()
+        .find_map(|(at, s)| (*s == Said::Stopped(n("valley"))).then_some(*at))
+        .expect("the valley's piece stops");
+    assert!(
+        said.contains(&(stopped + 5 * 22_050, Said::Began(n("city")))),
+        "{said:?}"
+    );
+    assert_eq!(
+        m.music.conductor.place,
+        (Some(n("city")), Some(n("danger-8")))
+    );
+    // Into the hills, which name no music: the City's stops and nothing begins.
+    play(&mut m, &q, 8.0);
+    let _ = heard(&mut m);
+    music.land_zone("quarry_hills", read("quarry_hills"));
+    play(&mut m, &q, 6.0);
+    assert!(matches!(heard(&mut m)[..], [(_, Said::Stopped(s))] if s == n("city")));
+    assert_eq!(m.music.conductor.place, (None, None));
+    // A zone that is none of the land's (outside every outline) has none either.
+    assert_eq!(
+        crate::land::zone_music(&zones, "first"),
+        gm_bsp::MapMusic::default()
+    );
+    // The zone left and joined again: the zone is said anew.
+    music.quiet();
+    q.send(Command::Quiet);
+    music.zone("first", None);
+    music.land_zone("quarry_hills", read("quarry_hills"));
+    music.land_zone("monastery_valley", read("monastery_valley"));
+    play(&mut m, &q, 0.5);
+    assert!(matches!(heard(&mut m)[..], [(_, Said::Began(s))] if s == n("valley")));
 }
 
 /// MUSIC.md 8.2 and 10.4: engaged, the round comes in on the piece's first bar line at least

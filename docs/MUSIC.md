@@ -340,10 +340,30 @@ A piece is one stream of kind 0; 11 says which piece a place has. The reader doe
    the piece begins again from tick 0 at once, the round with it. Engaged during the close:
    the close plays out and the piece begins again without resting.
 5. **The same piece, another place**: two places that name the same piece do not restart it.
-6. **Another place**: the old piece's reader stops at once and its voices fade to nothing
-   over **3 s** (each voice's gain by `cos` of a quarter turn over that time), then are
-   freed; the new piece begins at once (1). A place with no piece: the old one fades the
-   same way and nothing begins. Two pieces may sound over each other.
+6. **Another place** (on the land: the body walks over a zone's line, 11): the old
+   piece's reader stops at once and its voices fade to nothing over **3 s** (each voice's
+   gain by `cos` of a quarter turn over that time), then are freed; the air is alone for
+   **2 s**; then the new place's piece begins at its first tick (1), five seconds after
+   the line. A place with no piece: the old one fades the same way and nothing begins. A
+   place entered with no piece to leave (out of a zone without one): its piece begins at
+   once, or when an earlier wait is over. Back over the line within the wait: the piece
+   that never began is not heard, and the first begins again from its first tick after a
+   wait of its own. What a fight begins in the wait (a round alone) waits too. **Two pieces
+   never sound over each other.**
+
+   Decided 2026-12-26 (package MU2) by what the pieces are. The valley is in six-eight on
+   D, the City in four-four on G, both at 144 eighths a minute and both on the white keys:
+   over each other they would not be sour, but two pulses out of step and two centres,
+   and the City's opening (every piece is written to begin, 1) would be said under the
+   valley's strings. The zone's name stands in its banner for three seconds (WORLD.md
+   2.4): the piece that is left fades under the name, the air is alone for a breath, and
+   the new piece begins as the name goes. Rejected: the new piece at once over the fade
+   (this point until today: "two pieces may sound over each other", written before a
+   border was walked); the old piece played to its phrase's end (the valley's sections
+   are eight bars, twenty seconds, a half of one ten: a body is well into the next zone
+   under the wrong piece, and a stream marks no phrases); a blend by the distance from the line, as the
+   air's over 400 m (a piece is not a level: two pieces half and half is both of the
+   above for as long as a body walks along the line); a fade in (1).
 7. **A zone left** (`Sound::quiet`): the music's voices fade over one second, every reader
    stops, and the next welcome begins the next place's piece.
 8. **The own body dies**: 9.
@@ -454,7 +474,15 @@ passed, `death` when the own body died.
 it names its air, **`gm_music`** (a piece's key, or `none`), and a round with
 **`gm_danger`** (8.2); on the land they are among a zone's keys of the air (WORLD.md 2.4).
 `music "holy"` is a key of `gm_area`. The client reads them as it reads the air
-(`gm_bsp::music`): a map loaded says its own over its name. A fight is what the client already
+(`gm_bsp::music`): a map loaded says its own over its name. **On the land** (as built
+2026-12-26, package MU2) the same reader reads the zone's air (`land::zone_music`:
+`gm_music` and `gm_danger` beside `gm_ambience`) and the land's places (its `gm_area`s
+with `music "holy"`), when the own body is in another zone than the last, where the
+air's sound is taken (four metres inside the line, WORLD.md 2.4), and the player makes
+the border (7.6). On the land nothing goes by a name: a zone that names no piece has
+none. The valley's zone and its church, cloister and precinct carry their keys since
+the valley was generated; the City's zone is given `gm_music "city"` and `gm_danger
+"danger-8 G2 D2 F2"` by its generator's package. A fight is what the client already
 knows as one: an encounter it was told of engaged (`FromZone::Encounter`), the lock the HUD's
 fight holds; the own body's death and its standing again are its `own_alive`. Since
 2026-12-25 the town says `gm_music "valley"`, the dungeon `gm_music "dungeon"` and the arena
