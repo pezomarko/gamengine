@@ -1,5 +1,7 @@
 # The Gate with the lent squad, to the end: the card of a stage's result (CLIENT.md 4.8), and
 # who did what behind its button.
+# (After part 49, also with `--only`: that one puts away the card of the lent squad, which comes
+# once a character and would stand in the way of this fight.)
 
 step log in
 wait screen login
@@ -92,10 +94,21 @@ sleep 1
 @rpg hold S 1.2
 key F
 sleep 1
-@action hold X 9
-@fps sleep 9
-# (With a bow the fight has taken 54 s and more: the squad's blows are most of it.)
-@rpg sleep 18
+# (Until he has fallen. With the sword he strikes on, two blows and his guard, ten times: a
+# soldier who only stood on his guard before him had him at 18 of 160 for two minutes, his
+# squad about them. What is left of the ten when he falls is struck at the air. Until
+# 2026-12-26 it was a number of seconds, and two runs in five ended before he did.)
+@action pointer 4 4
+@action repeat 10
+@action go to "Shield-bearer" 72
+@action look at "Shield-bearer"
+@action hold Mouse1 0.12
+@action sleep 0.35
+@action hold Mouse1 0.12
+@action sleep 0.35
+@action hold X 1.6
+@action end
+wait stance "Shield-bearer" dead 90
 
 step the card
 wait screen result

@@ -37,6 +37,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 # shellcheck source=scripts/words.sh
 . scripts/words.sh
 ONLINE=0; DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
@@ -118,7 +120,7 @@ shown() { # log, text, pid, seconds
   done
   return 1
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 5 # the hub, its page, the town, its page, the dungeon
 # (A member that left the game is of its party for 75 seconds here, two minutes in
 # production: long enough for the two to meet again in the dungeon and to leave it one after
 # the other, short enough to see the hub let go of the one who stays away. Twenty until
@@ -498,7 +500,7 @@ browser() {
   command -v node >/dev/null || { fail "--browser needs node"; return; }
   [[ "${SKIP_BUILD:-}" == 1 && -f target/web/gm-client-webgpu_bg.wasm ]] || scripts/build-web.sh > target/web-build.log 2>&1 \
     || { tail -30 target/web-build.log; fail "the web build"; return; }
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "${tmp:?}/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "${tmp:?}/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"

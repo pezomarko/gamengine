@@ -35,6 +35,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 DESKTOP=0; BROWSER=0; GATE_FPS=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -226,7 +228,7 @@ stamp() { # log, text, pid
   done
   return 1
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 4 # the hub, its page, the town, its page
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
@@ -413,7 +415,7 @@ browser() {
   [[ -s target/web/assets/built/content/manifest.gmc && -s target/web/assets/built/content/ui2.gma ]] \
     && ok "the web build carries the bundle and its atlases" || fail "the web build has no bundle"
   atmost "$(stat -c %s target/web/gm-client-webgpu_bg.wasm)" "$(budget web max_webgpu_wasm_bytes)" "WebGPU wasm bytes"
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "${tmp:?}/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "${tmp:?}/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"
