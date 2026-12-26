@@ -28,6 +28,8 @@ pub(in crate::app) struct Watched {
     freed: bool,
     /// Where the way out was drawn: a press there leaves the watching.
     hint: Option<ui::Rect>,
+    /// The camera he had as the scene was called: the lead's.
+    lead_view: Option<(Vec3, f32, f32)>,
 }
 
 impl Watched {
@@ -106,6 +108,7 @@ impl App {
             left: false,
             freed: false,
             hint: None,
+            lead_view: None,
         });
     }
 
@@ -271,6 +274,12 @@ impl App {
         if !w.watching() {
             return own;
         }
+        // The lead: the dark comes down over the view he had at the call. (The zone's put
+        // reaches the prediction a moment before the shown world: the style's camera
+        // would go with it, and be seen to under a dark that is still coming.)
+        if w.t < 0.0 {
+            return *w.lead_view.get_or_insert(own);
+        }
         // Who is not in the cast is not drawn while one watches (the row says who is).
         let kinds = self.online.as_ref().map(|o| &o.kinds);
         let shown = |key: u32| {
@@ -289,14 +298,8 @@ impl App {
                 None => log::warn!("scene {}: no cue {cue:?}", w.playing.row.key),
             }
         }
-        // He looks the way his body does, whatever the mouse does.
-        if w.t >= 0.0
-            && let Some((_, _, yaw)) = w.playing.posed(w.own, w.t)
-        {
-            (self.sim.yaw, self.sim.pitch) = (yaw, 0.0);
-        } else {
-            (self.sim.yaw, self.sim.pitch) = (w.stood.1, self.sim.pitch);
-        }
+        // Nobody gives way to this eye: it is not the camera that follows the own body.
+        self.view.thinned.clear();
         let Some(view) = w.now.view else {
             return own;
         };
