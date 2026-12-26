@@ -245,12 +245,7 @@ const ICON_FILL: f32 = 28.0 / 32.0;
 /// dots. Deterministic: IEEE basics, integer texel fetches and integer averaging only.
 pub fn icon(model: &Model, side: usize) -> Vec<u8> {
     let soup = ModelSoup::new(model);
-    let mut lo = Vec3::splat(f32::MAX);
-    let mut hi = Vec3::splat(f32::MIN);
-    for p in &soup.positions {
-        lo = lo.min(*p);
-        hi = hi.max(*p);
-    }
+    let (lo, hi) = reach(&soup);
     let extent = (hi - lo).max(Vec3::splat(1e-3));
     let e = extent.to_array();
     // The longest axis, the thinnest one (looked along), and the one between.
@@ -273,8 +268,31 @@ pub fn icon(model: &Model, side: usize) -> Vec<u8> {
         toward = -toward;
     }
     let s = std::f32::consts::FRAC_1_SQRT_2;
-    let right = (longest - middle) * s;
-    let up = (longest + middle) * s;
+    icon_seen(
+        model,
+        side,
+        (longest - middle) * s,
+        (longest + middle) * s,
+        toward,
+    )
+}
+
+/// The icon of a key (CONTENT.md 14.8: its shaft along +X from the ring, its teeth down):
+/// upright, the ring over the bit, the teeth to the right; lit and filled as [`icon`]'s.
+pub fn icon_of_key(model: &Model, side: usize) -> Vec<u8> {
+    icon_seen(model, side, Vec3::NEG_Z, Vec3::NEG_X, Vec3::Y)
+}
+
+/// The corners of what a model fills.
+fn reach(soup: &ModelSoup) -> (Vec3, Vec3) {
+    let first = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    (soup.positions.iter()).fold(first, |(lo, hi), p| (lo.min(*p), hi.max(*p)))
+}
+
+/// A model's icon seen from `toward`, with `right` and `up` the picture's.
+fn icon_seen(model: &Model, side: usize, right: Vec3, up: Vec3, toward: Vec3) -> Vec<u8> {
+    let soup = ModelSoup::new(model);
+    let (lo, hi) = reach(&soup);
     let light = (-0.45 * right + 0.6 * up + 0.65 * toward).normalize();
     let centre = (lo + hi) * 0.5;
     // The picture's half-extent along the diagonal frame, with the margin.

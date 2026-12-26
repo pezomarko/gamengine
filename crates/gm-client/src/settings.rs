@@ -39,6 +39,9 @@ pub struct Settings {
     pub no_music: bool,
     /// The camera's jolt for heavy blows given and taken (FEEL.md 3.6): on, unless turned off.
     pub jolt: bool,
+    /// The Classic style: one click on an enemy has the character go on striking it (MODES.md
+    /// 5.7). Off, unless turned on: every click is a blow.
+    pub keep_striking: bool,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -116,6 +119,7 @@ impl Default for Settings {
             music: DEFAULT_MUSIC,
             no_music: false,
             jolt: true,
+            keep_striking: false,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -209,6 +213,7 @@ impl Settings {
                 "music" => s.music = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "no_music" => s.no_music = flag()?,
                 "jolt" => s.jolt = flag()?,
+                "keep_striking" => s.keep_striking = flag()?,
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -230,7 +235,7 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             music = {}\nno_music = {}\njolt = {}\nignored = {}\ntaught = {}\n",
+             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -245,6 +250,7 @@ impl Settings {
             self.music,
             self.no_music,
             self.jolt,
+            self.keep_striking,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -393,6 +399,7 @@ mod tests {
             music: 40,
             no_music: true,
             jolt: false,
+            keep_striking: true,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -435,6 +442,19 @@ mod tests {
             assert!(!Settings::load(&path).jolt, "the file");
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// MODES.md 5.7: every click is a blow for everybody who has not said otherwise, and for
+    /// a file of before the switch; what was switched on stays on.
+    #[test]
+    fn the_striking_goes_on_by_itself_only_for_who_switched_it_on() {
+        assert!(!Settings::default().keep_striking);
+        assert!(!Settings::parse("jolt = true\n").unwrap().keep_striking);
+        let on = Settings {
+            keep_striking: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
     }
 
     #[test]

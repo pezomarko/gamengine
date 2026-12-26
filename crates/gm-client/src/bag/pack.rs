@@ -159,7 +159,7 @@ impl Detail {
             let under = r.y + side - small;
             let said = ui.text(Style::Small, Ink::Dim, x, under, &self.sub);
             if !self.cap.is_empty() {
-                ui.keycap(x + said + 4.0 * s, r.y + side - 16.0 * s, self.cap);
+                ui.keycap_told(x + said + 4.0 * s, r.y + side - 16.0 * s, self.cap);
             }
             y += side + 2.0 * s;
         }
@@ -453,10 +453,15 @@ impl Pack<'_> {
                 ui.text(Style::Small, Ink::Bone, x.round(), y.round(), &said);
             }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
-            // would lie under the picture).
+            // would lie under the picture). In here the key picks what is on the cell.
             if self.hands.platform != Platform::Touch {
                 let action = Action::Item(cell as u8 + 1);
-                ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+                let cap = keys::cap(action, self.hands.style, self.hands.platform);
+                let (_, pressed) = ui.keycap_on(&Id::of("bag.quick", key), at.x, r.y, cap);
+                let on = self.quick.get(cell).and_then(Option::as_ref);
+                if let Some(on) = on.filter(|_| pressed) {
+                    events.sel = Some(on.id);
+                }
             }
         }
         // Two on top of each other; under fingers, whose buttons are higher, as high as
@@ -467,23 +472,13 @@ impl Pack<'_> {
         let cap = keys::cap(Action::OpenGear, self.hands.style, self.hands.platform);
         let cap_w = match cap.is_empty() {
             true => 0.0,
-            false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 3.0 * s,
+            false => ui.cap_width(cap) + 5.0 * s,
         };
         let wide = button_width(ui, storage).max(button_width(ui, gear) + cap_w);
         let x = r.x + r.w - wide;
         let upper = Rect::new(x, r.y + r.h - 2.0 * h - 3.0 * s, wide, h);
         events.storage = ui.button(id!("bag.storage"), upper, storage);
-        let lower = Rect::new(x, r.y + r.h - h, wide - cap_w, h);
-        events.gear = ui.button(id!("bag.gear"), lower, gear);
-        if cap_w > 0.0 {
-            let y = (lower.y + (h - 16.0 * s) * 0.5).round();
-            ui.keycap_for(
-                lower.x + lower.w + 3.0 * s,
-                y,
-                Action::OpenGear,
-                self.hands.style,
-                self.hands.platform,
-            );
-        }
+        let lower = Rect::new(x, r.y + r.h - h, wide, h);
+        events.gear = ui.button_key(&id!("bag.gear"), lower, gear, cap, None);
     }
 }

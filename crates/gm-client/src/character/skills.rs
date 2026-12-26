@@ -10,7 +10,7 @@ use gm_words::{W, find, num, say, w};
 use super::window::{MyCharacter, SheetView};
 use crate::describe;
 use crate::id;
-use crate::ui::{Canvas, Column, Ground, IconState, Ink, Rect, Style, Ui};
+use crate::ui::{Canvas, Column, Ground, IconState, Id, Ink, Rect, Style, Ui};
 
 /// One cell of the bar, as the tab lists it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -124,7 +124,10 @@ impl MyCharacter {
         let id = id!("sheet.skill");
         let (rows, _) = ui.rows(&id, list, v.cells.len(), ROW * s, &mut self.skill);
         for (i, at) in rows {
-            row(ui, at, &v.cells[i], v);
+            // (Its key picks a row here: the blow itself is the game's, not a window's.)
+            if row(ui, &Id::n(&id, i), at, &v.cells[i], v) {
+                self.skill = i;
+            }
         }
         if let Some(cell) = v.cells.get(self.skill) {
             detail(ui, area, cell, v);
@@ -133,18 +136,18 @@ impl MyCharacter {
 }
 
 /// A cell's row: the key's cap, the picture, the name over the cell's own name, and at
-/// the right when it is back or where it is earned.
-fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, cell: &SkillCell, v: &SheetView<'_>) {
+/// the right when it is back or where it is earned. Whether its key was pressed.
+fn row<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    id: &Id,
+    at: Rect,
+    cell: &SkillCell,
+    v: &SheetView<'_>,
+) -> bool {
     let s = ui.scale;
     let mid = |h: f32| at.y + ((at.h - h) * 0.5).round();
-    if !cell.cap.is_empty() {
-        let cap_w = (ui.measure(Style::Small, cell.cap) + 8.0 * s).max(16.0 * s);
-        ui.keycap(
-            at.x + 4.0 * s + ((30.0 * s - cap_w) * 0.5).round(),
-            mid(16.0 * s),
-            cell.cap,
-        );
-    }
+    let cap_x = at.x + 4.0 * s + ((30.0 * s - ui.cap_width(cell.cap)) * 0.5).round();
+    let (_, pressed) = ui.keycap_on(id, cap_x, mid(16.0 * s), cell.cap);
     let side = 24.0 * s;
     let state = match cell.locked {
         true => IconState::Locked,
@@ -177,6 +180,7 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, cell: &SkillCell, v: &SheetView<
         let rx = at.x + at.w - 6.0 * s - ui.measure(Style::Small, &right);
         ui.text(Style::Small, under, rx, mid(small), &right);
     }
+    pressed
 }
 
 /// The picked cell: its picture and name, where it comes from, what it does in the
@@ -236,7 +240,7 @@ fn detail<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cell: &SkillCell, v: &Sheet
         let at = col.take(20.0 * s);
         let label = w(W::UiSkillsItsKey);
         let lw = ui.text(Style::Text, Ink::Dim, at.x, at.y + 2.0 * s, label);
-        ui.keycap(at.x + lw + 6.0 * s, at.y + s, cell.cap);
+        ui.keycap_told(at.x + lw + 6.0 * s, at.y + s, cell.cap);
     }
     if cell.locked {
         let said = match &cell.earned_at {

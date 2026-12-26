@@ -43,6 +43,7 @@ const CLASSES: &[Class] = &[
     class("gm_area", &["origin", "key", "size"], false),
     class("gm_goal", &["origin", "key"], true),
     class("gm_altar", &["origin"], true),
+    class("gm_fixture", &["origin", "key", "kind"], true),
     class("gm_rack", &["origin"], true),
     class("gm_travel", &["origin", "to"], true),
     class("gm_sign", &["origin", "text"], true),
@@ -58,6 +59,7 @@ const UNIQUE: &[(&str, &str)] = &[
     ("gm_area", "key"),
     ("gm_camera", "name"),
     ("gm_stage", "name"),
+    ("gm_fixture", "key"),
 ];
 
 /// The widest and tallest the client's lightmap atlas may be (`gm-client`'s `world.rs`).
@@ -246,6 +248,46 @@ fn reach(bsp: &Bsp, report: &mut Report) {
     }
 }
 
+/// What a `gm_fixture` names is in the map (START.md 5, "Doors"): the fixture a chest's key
+/// is for, the encounter that guards it, the area its party stands in. Whether its `kind` is
+/// a row of the content is the content's check: the map tools read no content.
+fn fixtures(bsp: &Bsp, report: &mut Report) {
+    let of = |class: &'static str, key: &'static str| {
+        let all = bsp.entities.iter();
+        all.filter(move |e| e.classname() == class)
+            .filter_map(move |e| e.get(key))
+    };
+    for e in bsp
+        .entities
+        .iter()
+        .filter(|e| e.classname() == "gm_fixture")
+    {
+        let named = |key: &str| e.get(key).map(str::trim).filter(|v| !v.is_empty());
+        let own = named("key").unwrap_or("?");
+        if let Some(door) = named("opens")
+            && (door == own || !of("gm_fixture", "key").any(|k| k == door))
+        {
+            report.faults.push(format!(
+                "gm_fixture `{own}` opens `{door}`, which is no other fixture of the map"
+            ));
+        }
+        if let Some(fight) = named("encounter")
+            && !of("gm_creature", "encounter").any(|n| n.split('#').next() == Some(fight))
+        {
+            report.faults.push(format!(
+                "gm_fixture `{own}` is guarded by `{fight}`, which no gm_creature of the map is of"
+            ));
+        }
+        if let Some(room) = named("room")
+            && !of("gm_area", "key").any(|k| k == room)
+        {
+            report.faults.push(format!(
+                "gm_fixture `{own}` stands in `{room}`, which is no gm_area of the map"
+            ));
+        }
+    }
+}
+
 /// Check a loaded map. `scenery` is the list of model keys props may name.
 pub fn check(bsp: &Bsp, scenery: Option<&BTreeSet<String>>) -> Report {
     let mut report = Report::default();
@@ -266,6 +308,7 @@ pub fn check(bsp: &Bsp, scenery: Option<&BTreeSet<String>>) -> Report {
         ));
     }
     entities(bsp, &mut report);
+    fixtures(bsp, &mut report);
     props(bsp, scenery, &mut report);
     reach(bsp, &mut report);
     let lights = bsp
@@ -666,6 +709,60 @@ mod tests {
             es.retain(|e| !matches!(e.classname(), "gm_spawn" | "info_player_start"))
         });
         assert!(f.iter().any(|x| x.starts_with("no spawn")), "{f:?}");
+    }
+
+    /// START.md 5, "Doors": the dungeon's doors and chests name each other, their guards
+    /// and their rooms, and a name that is not in the map is a fault in words.
+    #[test]
+    fn a_fixture_names_what_is_in_the_map() {
+        let dungeon = || load("dungeon");
+        let named = |es: &mut [Entity], key: &str| -> usize {
+            let is = |e: &Entity| e.classname() == "gm_fixture" && e.get("key") == Some(key);
+            es.iter().position(is).expect("the fixture is in the map")
+        };
+        let after = |edit: &dyn Fn(&mut Vec<Entity>)| {
+            let mut bsp = dungeon();
+            edit(&mut bsp.entities);
+            check(&bsp, None).faults
+        };
+        assert_eq!(check(&dungeon(), None).faults, Vec::<String>::new());
+        assert_eq!(dungeon().fixtures().len(), 8);
+        let f = after(&|es| {
+            let chest = named(es, "chest_hall");
+            set(&mut es[chest], "opens", "door_cellar");
+        });
+        let want =
+            "gm_fixture `chest_hall` opens `door_cellar`, which is no other fixture of the map";
+        assert_eq!(f, [want]);
+        let f = after(&|es| {
+            let chest = named(es, "chest_gate");
+            set(&mut es[chest], "encounter", "gatehouse");
+            set(&mut es[chest], "room", "gatehouse");
+        });
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert!(
+            f[0].ends_with("which no gm_creature of the map is of"),
+            "{f:?}"
+        );
+        assert!(f[1].ends_with("which is no gm_area of the map"), "{f:?}");
+        let f = after(&|es| {
+            let door = named(es, "door_altar");
+            set(&mut es[door], "key", "door_hall");
+        });
+        assert!(
+            f.contains(&"gm_fixture `door_hall` is in the map twice".to_string()),
+            "{f:?}"
+        );
+        assert!(f.iter().any(|x| x.contains("opens `door_altar`")), "{f:?}");
+        let f = after(&|es| {
+            let door = named(es, "door_warden");
+            set(&mut es[door], "origin", "832 -64 -1000");
+        });
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(
+            f[0].ends_with("no body can walk there from the first spawn"),
+            "{f:?}"
+        );
     }
 
     #[test]

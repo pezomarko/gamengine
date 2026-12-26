@@ -192,7 +192,13 @@ impl Smithy {
         }
     }
 
-    fn view(&self, looks: &ItemLooks<'_>, essence: Option<&(String, bool)>, now: Instant) -> View {
+    fn view(
+        &self,
+        looks: &ItemLooks<'_>,
+        essence: Option<&(String, bool)>,
+        fee: i64,
+        now: Instant,
+    ) -> View {
         let wares = self.wares.as_deref().unwrap_or_default();
         let picked = self.picked.and_then(|i| wares.get(i));
         let shelves = SHELVES.map(|layer| {
@@ -249,8 +255,7 @@ impl Smithy {
             None => Some(w(W::UiSmithWhyPick).to_string()),
             Some(ware) => too_dear(W::UiSmithWhyCoin, ware.price, self.coin).or(wait.clone()),
         };
-        // The Essence (SKILLS.md 4): into the weapon in hand, for the fee.
-        let fee = gm_hub_proto::protocol::ESSENCE_FEE;
+        // The Essence (SKILLS.md 4): into the weapon in hand, for the content's fee.
         let essence_off = match essence {
             None => Some(w(W::UiSmithEssenceNone).to_string()),
             Some((_, true)) => Some(w(W::UiSmithEssenceHere).to_string()),
@@ -269,19 +274,20 @@ impl Smithy {
         }
     }
 
-    /// One frame. `ui` was begun for `self.name()`.
+    /// One frame. `ui` was begun for `self.name()`. `fee` is what the smith takes to move
+    /// an Essence (the pack's `essence_fee`, a row of journey.toml): shown, and asked.
     pub fn frame<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         _hub: &dyn HubApi,
         looks: ItemLooks<'_>,
-        essence: Option<(String, bool)>,
+        (essence, fee): (Option<(String, bool)>, i64),
         now: Instant,
     ) -> SmithyAction {
         if self.buying.gave_up(now) {
             self.notice.say(w(W::SaidNoAnswerText), true);
         }
-        let v = self.view(&looks, essence.as_ref(), now);
+        let v = self.view(&looks, essence.as_ref(), fee, now);
         let wares = self.wares.as_deref().unwrap_or_default();
         // (The picked one is told beside the shelves: a tip would say it twice.)
         let tip = |t: &SlotThing| {
@@ -316,9 +322,7 @@ impl Smithy {
             }
             (Some(Do::Essence), ..) => {
                 self.notice.say(w(W::UiSmithEssenceAsked), false);
-                SmithyAction::Infuse {
-                    fee: gm_hub_proto::protocol::ESSENCE_FEE,
-                }
+                SmithyAction::Infuse { fee }
             }
             _ => SmithyAction::None,
         }

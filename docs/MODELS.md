@@ -696,7 +696,9 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
 
 - **The dash and the brute's charge, the leap's take-off, the getting up from a knockdown (its fall is `fall` since 2026-12-24), the reload, the
   command stance, sitting**: the free tiers have a roll, a slide, a dive and a chair, none
-  of which is these.
+  of which is these. **Sitting to rest is solved for each body** since 2026-12-25
+  (`gm_model::rest`, LOOK.md 13.15), and what it was is the kneel before an altar
+  (`anim::KNEEL`); both are seen with `gm-tools content pose sit|kneel --out F.png`.
 - **A guard with empty hands, a bow or something aimed**: the block is a weapon's.
 - **Strafing and walking backwards**: the stride's legs are the forward loops whichever
   way the body moves (the free tiers have no strafe); under a blow they are those too.

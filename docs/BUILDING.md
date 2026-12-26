@@ -78,6 +78,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
 | `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
 | `--bench N` | render N frames with the camera sweeping, print statistics, exit. Always uncapped and without vsync unless `--present` says otherwise |
+| `--scene KEY --scene-pack FILE --film DIR` | headless and offline: a row of the scene table filmed with stand-ins ("The scenes' bench" below; `scripts/dev/scene.sh` is the way to call it) |
 | `--no-vsync` | `AutoNoVsync` (Immediate, else Mailbox) |
 | `--present MODE` | force `fifo`, `relaxed`, `mailbox` or `immediate` |
 | `--max-fps N` | CPU-side frame cap in normal play (default 250, 0 = uncapped) |
@@ -169,8 +170,9 @@ cargo run --release -p gm-client -- --map assets/maps/built/arena.bsp --connect 
 
 Controls online: mouse look, `WASD`, `Space` jump, **left click** primary, **right click**
 secondary, **Ctrl** guard (hold to block, press to parry, whichever the build has), **1–4** the
-actives (**Shift** is also active 1), **F1–F4** ask the zone
-for preset 1–4 (applied at your next respawn), `Esc` releases the cursor, `Q` quits. The
+actives (**Shift** is also active 1), **F1** the page of all the keys; in the arena alone **F5**
+and **F2–F4** ask the zone
+for preset 1 and 2–4 (applied at your next respawn), `Esc` releases the cursor, `Q` quits. The
 camera is the character's mode's (MODES.md 2): a gun build looks from its eyes, the others
 from behind the shoulder, where the shots go where the crosshair points (VOCABULARY.md 9).
 In the action mode **Space** dodges while the kit's dash is ready and the primary pressed
@@ -305,14 +307,17 @@ Zone flags: `--squads` lets companions in with their commanders (a town does not
 tutorial only); a map that posts creatures (`gm_creature`) is a wild zone, and `--wild` makes
 any map one; `--arrive-at-entry` starts every arrival at the map's spawns instead of where
 the character logged out (dungeons); `--requires trial,trial` (with `--hub`) lets in only
-characters that have passed one of those trials.
+characters that have passed one of those trials. A map with a row in `assets/content/raid.toml`
+(the dungeon) is made new when it is empty (START.md 5, "Doors"); `--raid-empty-secs 0` keeps no
+lost raider's place there: for a gate whose bots end their sessions and come again for a new
+dungeon.
 
 Hired avatars need a hub. An owner lists a character and goes offline; a leader hires from
 the tavern and enters:
 
 ```sh
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user owner@example.com \
-    --password '...' --register --character Bulwark --builds ironclad --zone dungeon --list-for-hire 100 --secs 0
+    --password '...' --register --character Bulwark --builds ironclad --zone dungeon --list-for-hire 10 --secs 0
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user you@example.com \
     --password '...' --character Marko --zone dungeon --behaviour raid --hire 3 --secs 420
 ```
@@ -363,6 +368,7 @@ three (`--cases`, and `--bodies none --cases pair` plays one alone), each for so
 
 | Who | What it asks |
 |---|---|
+| `runner` | somebody who runs from the Gate's fight to the Hall's line: the Shield-bearer turns where his room ends, nobody of the fight is past the line, and the stairs take it to the town (COMPANIONS.md 9.4, CLIENT.md 4.7) |
 | `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
 | `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody else fights beside each and has the Gate; it is not theirs, and the zone says why |
 | `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
@@ -381,6 +387,14 @@ writer is ended by SIGPIPE, and the pipe's status is the writer's. On a zone's l
 with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it further down.
 Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
 does not.
+
+**A script asks before it takes a port (2026-12-26).** Whatever listens takes its ports with
+`draw_ports NAME [N]` of `scripts/ports.sh`: the first of N in a row between 20000 and 32000
+which `ss -Hltun` does not name and the run has not drawn already. Until then every gate took
+`20000 + RANDOM % 20000` and asked nobody: 36 of 100 draws fell at 32768 and above, where the
+system lends ports to outgoing connections, and a gate ended with "Address already in use".
+`check-scripts.sh` names a script that draws one by chance; its self-test draws 200 times among
+twelve ports of which another program holds four.
 
 ## Avatar models and the town (Phase 6)
 
@@ -572,10 +586,12 @@ it (`E`, **Buy**). A bot can keep one for a test:
 ```sh
 GM_BOT_PASSWORD=keeper-password $HUB --bot-accounts keeper@bots.test    # a bot's account (HUB.md 2.1)
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user keeper@bots.test \
-    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
+    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at ladder \
     --secs 900 --behaviour stroll --maps-dir assets/maps/built
 # its log says where its stall stands ("stall stands ... x= y= z= yaw="); whatever it is
-# handed that can be worn, it lists at 1 g 20 s
+# handed that can be worn, and every stack, it lists at what the content says the thing is
+# worth (docs/ECONOMY.md 12.2: a plain sword 18 silver, a bandage 1), the cheapest first;
+# `--sell-at 120` lists everything at that one price, as the gates do
 ```
 
 In a UI script the two keys are `key I` and `key E`, and the pages are called `inventory`,
@@ -742,7 +758,7 @@ scripts/check-swarm.sh                # 200 bots on one zone over real UDP: tick
 scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, RSS, the cache cap (MODELS.md 11)
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
-scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once, and whether they ever opened the Gate's chest (COMPANIONS.md 14)
 scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
@@ -765,6 +781,7 @@ scripts/check-sound.sh                # the patches, the mixer and the cues as t
 scripts/check-look.sh                 # the content checked and the committed bundle reproduced byte for byte, props and icons as tests, the armed crowd's draw cost (--gate-fps: on the real GPU)
 scripts/check-look.sh --desktop       # also the windowed client: the inventory as a grid, the sword dragged onto its slot and worn, the tooltip, the hotbar read from --report (needs a database)
 scripts/check-look.sh --browser       # the same in the WebGPU build, and its wasm against the cap
+scripts/check-scenes.sh               # every scene filmed on the bench with one, two and five players, and the marks against the walls (SCENES.md 7; needs Pillow, no display and no database)
 scripts/check-sound.sh --browser      # also both browser builds: the audio context running after a click, cues started, the same patch bytes as native (--software: no GPU)
 ```
 
@@ -907,10 +924,14 @@ scripts/dev/stage.sh down --slot 6
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
-menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
-master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
-(after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
-rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
+menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the
+Sparring Master and his three rounds in every style, the banner of the second move and the lesson
+after it; there is no part 37 any more), `40-market.ui`
+(a stall), `45-signpost.ui` (the card of the ways out), `48-door.ui` (a door that is shut says
+why), `49-doors.ui` (in at the Dungeon's door and out by its stairs), `50-dungeon.ui` (the
+lent squad), `54-gate-won.ui` (the Gate to its result's card, then its chest, the raid's key and the door to the Hall), `60-geared.ui` (after `play.sh
+give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's altar),
+`70-arena.ui` (the character's page after it, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
 NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of
@@ -959,6 +980,15 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - A zone lets nobody back whose fight there is not over ("the fight you left here is not
   over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
   before the same zone is entered again.
+- The zone picks an arrival's place (the Threshold has nine, in three rows): the walk away
+  from it is a `go to` something of the map, never a key held so long. `go to` goes round
+  nothing: what stands on the line ends it (a dummy on the way to the rack), and a part then
+  begins with a `before` in `journey.conf`. (2026-12-26: 6 runs of 10 and 10 of 10 failed so.)
+- In third person `look at` turns the body's line onto the target and the cross stands 24
+  units to its right: an arrow goes to what the cross is on, and passes a dummy by when that
+  is close behind it. Shoot one with open ground behind.
+- A fight ends when `wait stance "NAME" dead 90` says so, and the player strikes until then:
+  a squad whose leader only stands on his guard may not end it.
 - An FPS build's hands take only what shoots, the arena asks for the rite, the dungeon's
   Gate attacks on sight: a journey meets the game's rules as a player does.
 
@@ -975,6 +1005,93 @@ hotbar identical to the bit in all ten; what differed was the world behind them 
 1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
 screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
 of four hashes.
+
+## The scenes' bench: any scene as a film, in one command (2026-12-26)
+
+A scene is a row of `assets/content/scenes.toml` (docs/SCENES.md): marks for its cast, the
+eye's stands, a timeline of beats. The bench plays any row offline, in any map, with
+stand-ins for its cast, and writes what a watcher of the cast would see: no stack, no
+database, no display. It is the real client (`gm-client --offline --headless --software`)
+with the scenes' player a zone's client runs, and the cast is seated by the functions of
+`gm_core::scene` the zone's runner uses. Its clock is stepped, never read: the same frames
+on every machine and every run, so two rows, two casts, or a before and an after can be
+compared picture by picture (`scripts/dev/stage.sh diff DIR DIR`).
+
+```sh
+cargo build --release -p gm-client -p gm-tools          # CARGO_PROFILE_RELEASE_LTO=off is enough for pictures
+scripts/dev/scene.sh rite --map town                    # 1, 2 and 5 players, alone and with three companions each: six films
+scripts/dev/scene.sh chest --map dungeon --at fixture:chest_hall --cast 1 --squads 3 --words "The Antechamber's key|2 silver"
+scripts/dev/scene.sh door --map dungeon --at fixture:door_warden --cast 5 --squads 3     # twenty in the cast, the entity's own set of marks
+scripts/dev/scene.sh rite --map dungeon --style fp --leave 1.0     # he leaves the watching a second after the call
+scripts/dev/scene.sh chest --rows my-draft.toml --map town --at area:square:90 --hands touch --size 2340x1080
+```
+
+| Option | |
+|---|---|
+| `--map NAME` | a map of `assets/maps/built` (default `town`) |
+| `--at ANCHOR` | what the scene is about: `fixture:KEY` (a `gm_fixture` of the map: its place, front, scale and the set of marks it names), `altar` (the map's altar: its stone, fronting where one stands at it; the default for a row about a post), `area:KEY[:YAW]` (the middle of a room), `X,Y,Z,YAW` |
+| `--cast N`, `--squads K` | players (1 to 5) and the companions of each (0 to 3); without `--cast`: 1, 2 and 5, each alone and with three |
+| `--set NAME` | a named set of the row's marks, in place of the one the anchor names |
+| `--style fp` | the watcher's own camera is the first person's (it shows where a shot finds no stand, and after he leaves); otherwise behind his body |
+| `--hands touch` | the way out as a phone draws it (a button), at a phone's scale |
+| `--leave SECS` | he leaves the watching so long after the call: his own camera from then on, and the film's line says `AllLeft` |
+| `--words 'A\|B'`, `--thing MODEL`, `--ink 0..5`, `--given R,G,B` | what the starter hands the scene: its `{0}` and `{1}`, the model of a `thing = "given"`, the opener's element, the colour of an `ink = "given"`. **At a fixture of the map, what is not said is what the zone hands there** (`gm-server`'s `scene_at`): a chest's key by its name, model and colour (the Warden's two are his red), a door's key and the name of the room beyond |
+| `--points 'keyhole=-4,9,42;inside=0,0,14'` | the anchor's named points in its frame, in place of its kind's own (`points` of `fixtures.toml`) |
+| `--rows FILE` | a `scenes.toml` played in place of the game's: a draft |
+| `--size WxH`, `--step SECS`, `--fps N` | 1920x1080; the sheet's frames 0.25 s apart; the film 30 a second (`--fps 0`: the sheet alone) |
+| `--out DIR`, `--bin DIR`, `--keep` | where (`target/scenes`); whose binaries (`target/release`, else `target/debug`); keep the film's frames |
+
+In `DIR/KEY-MAP[-ANCHOR]-cNsK/`: `f0000.png` ... (a frame every `--step` seconds of the SCENE's
+clock, from the call, a `lead` before the cast is put on its marks, to half a second past
+the end), `times.tsv` (each frame's time and how dark the scene itself is there),
+`sheet.jpg` (those frames on one sheet, each with its time), `film.mp4`, `bench.log`. The
+client prints one line a film, which a gate reads (`scripts/check-scenes.sh`):
+
+```
+scene: chest cast 1+3: staged 4 of 4 (players 1 of 1) on the row's marks, shot 0 stand 0, cues 3, ended Done at 4.40, 21 frames
+```
+
+(`staged`: the bodies of the cast that stand on a place of the set, seated as the zone's
+runner seats them: a place is taken when the floor is under it within a step and the
+anchor is in sight from it; a body no place is left for keeps its own, as in the game, and
+is not drawn for a watcher when that is near the anchor. `players`: how many of the players
+have a mark. `the row's marks`: the set, by its name; without `--set` and without one named
+by the anchor's entity, the first that seats the players here. `stand N`: which of the
+shot's stands the eye took, `own eyes` when none saw the scene.)
+
+What the bench is not: the zone. Who is held, what a scene gives, how it ends under danger
+are the runner's tests (`gm-server`). What it does not draw: the map's own fires and
+waters, props in hands, names. The map's doors and chests are drawn, and the one the scene is
+about moves as the row says.
+
+**The live film** is how a scene looks over a real connection:
+
+```sh
+scripts/dev/scene.sh --live rite --slot S                              # the Town's largest room, Action
+scripts/dev/scene.sh --live chest --slot S --zone dungeon --area threshold --mode fps
+scripts/dev/scene.sh --live rite --slot S --off 200,-160               # beside the middle (the Town's well stands in it)
+```
+
+It brings the slot's stage up if it is not (`stage.sh`, this checkout's `target/release`
+servers and client), makes two new characters and a party of them in a room of the zone
+(by the room's key), makes the first a game master, and has him press the GM page's button
+for the row (Body tab, `gm.scene.KEY`: the zone plays the row before his body with whoever
+of his party stands in the room: `GmOp::Scene`). The slot's display is filmed at thirty a
+second and the scene cut out of it by its bars: `film.mp4`, `sheet.jpg`, `frames/`. The
+second client, behind the first's window, leaves the watching after 0.6 s and keeps its
+own pictures (`b-0-watching` to `b-4-after`); both clients' logs say what the zone told
+them (`scene 3 (rite) begins at -0.35: 2 in the cast`, `left the watching`, `is over: Done
+at 2.84`). About 90 s a film on the reference machine under load (two characters made, two
+clients on the software GPU at 15 to 22 frames a second).
+
+A client reads no content (its zone sends it the pack), so the bench is handed the rows by
+`gm-tools scene-pack --out FILE` (the pack's scenes in the wire's coding, and the fixtures'
+kinds in `FILE.kinds`), which
+`scene.sh` runs first.
+
+Measured (2026-12-26, a quiet six-core machine, software GPU, 1920x1080): the rite's film
+(16 sheet frames and 113 film frames) in 20 s; a film's directory 18 MB (a frame about
+1 MB packed, `film.mp4` 2.4 MB, the sheet 0.35 MB). On a four-core laptop 26 s.
 
 ## The reference machine: the director's own PC (2026-12-24)
 
@@ -1259,10 +1376,11 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
 | `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
 | `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
-| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color`, `music` (`holy`: the choir while the eye is inside, MUSIC.md 8.1) | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color`, `music` (`holy`: the choir while the eye is inside, MUSIC.md 8.1) | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room: its creatures keep to it, a `gm_fixture` names it as the room its party stands in, and on a map WITHOUT fixtures its box is a wall to who may not enter yet (START.md 5, "In order"; no map of the game is such a one since the dungeon has doors). It reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
-| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
+| `gm_fixture` (2026-12-25) | `key` (its name, unique in the map), `kind` (a row of the content's fixtures), `angle`, `scale` (1), `room` (the `gm_area` its party stands in), `marks` (a named set of a scene's marks, for a place with little room); a chest: `encounter` (the fight that guards it), `opens` (the `key` of the door its key is for) | `Bsp::fixtures()`, `gm_bsp::fixtures::placed`: the zone (`zone/fixtures.rs`), the client's prediction and the bots (`gm_net::client::ClientState::set_fixtures`), the offline harness of `gm-ai`, the scenes (START.md 5, "Doors") | a door or a chest: a thing with a state and parts that move. A door's origin is the middle of its sill on the plane it shuts, `angle` the way on (its party stands behind it); a chest's the middle of its footprint, `angle` its front. A fixture's place among the map's `gm_fixture`s is its number everywhere. **No brush stands for one**: what of it is solid, and when, is its kind's. The dungeon's generator derives every one from its rooms and stairs (`DOORS`, `CHESTS` in `dungeon.rs`): four doors, each in the mouth of the stair that leaves a room, and four chests, each by the door its key is for |
+| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::doors()`) | a door: the prompt at it, and `E` goes through (CLIENT.md 4.7). A `gm_goal` `to:<zone>` is one too where no `gm_travel` leads to that zone |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
 | `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
@@ -1329,7 +1447,7 @@ Dungeon Road and its gate.
 
 | Place (`gm_area`) | Where (x, y) | What is there |
 |---|---|---|
-| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the partner `spar` (-512, -1344); the rack (288, -1328); the crouch course in the south-west corner |
+| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the Sparring Master `spar` (-512, -1344), who counts as every other does (START.md 5); the rack (288, -1328); the crouch course in the south-west corner |
 | `range` (practice) | 448..704, -1216..-704 | the lane runs from the firing line at y -1600; dummies `range` at (496, -1344), (576, -1088), (656, -832), side by side so that none hides the next |
 | `yard_ring` | -704..448, -1216..-640 | the masters `yard` (0, -896), `yard#2` (-336, -896), `yard#3` (320, -896) |
 | `square` | -512..512, -448..448 | the well, 128 spawns, `info_player_start` (-320, -256) facing 30, the altar (-432, 368) under the Bell Tower, the tavern's door at (304, -448) |
@@ -1339,8 +1457,11 @@ Dungeon Road and its gate.
 | `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before the portcullis |
 
 - **A post of a trial stands outside every practice box** (a practising body passes no
-  trial): a test in `town.rs` holds it. A master's sight is 220 units, and the way from the
-  gateway to the arch crosses it; the way along the Yard's west and north walls does not.
+  trial): a test in `town.rs` holds it for the posts named `yard`. **`spar` is the exception**:
+  he stands inside the practice ground and is a post of the trial all the same since 2026-12-25
+  (`TrialDef::creature`, START.md 5). A body practises only when it asks to at the rack, so who
+  comes to him from the dummies passes; who practises is told by him that it proves nothing.
+  The masters strike nobody first (`sight = 0`), so every way through the Yard is free.
 - **Nobody walks through a gate**: a clip closes each mouth and the travel's prompt stands
   in front. The south gate is shut.
 - **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
@@ -1443,12 +1564,13 @@ ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95
 
 Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
-twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+twice in one map; a `gm_fixture`'s key twice, or one whose `opens` is no other fixture of the
+map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
 one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
 than 32 textures (one array); a texture without pixels in the map that is no tile and no
 older name of `assets/textures/textures.toml`, or whose size in the map is not its tile's
-span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, fixture, rack, travel, sign, stage, forge, shrine, campfire
 or stall grid that a body cannot walk to from the map's first spawn on the nav grid
 (`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
 does not know what a zone will ask of a key.
@@ -1459,6 +1581,46 @@ A generated map opens in TrenchBroom like any other (game "Quake", format "Stand
 definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures/base.wad`;
 its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
 off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
+
+## The art, from a fresh clone (2026-12-25)
+
+Nobody needs this to build or play: the models, the tiles and the built bundle are
+committed. It is for whoever changes how something looks, or wants to see that the committed
+files are what the sources make. CONTENT.md 7 is the pipeline's contract, 14 the scenery's,
+15 the tiles'.
+
+Needed: Linux, Python 3.11 or newer with `venv`, `curl`, Docker (Blender 3.3.1 runs in it, an
+image of 1.4 GB named by its digest) and about 2 GB for the sources, which never go into the
+repository. There is no account to make and nothing to pay.
+
+```sh
+export GM_ART_CACHE=/somewhere/with/room       # default ~/.cache/gamengine/art
+scripts/art/fetch-sources.sh                   # all twenty sources, each checked by size and SHA-256
+cargo build -p gm-tools --locked               # the ingest check and the packed props
+
+scripts/art/build.py people --verify --jobs 2                 # the bodies, their armour, the cast
+scripts/art/build.py props --verify --skip-by-hand            # what hands hold
+scripts/art/build.py textures --verify                        # the world's tiles
+```
+
+`--verify` writes nothing into the repository and compares every file with the committed one,
+byte for byte (a tile's picture pixel for pixel); without it, what differs is written.
+**The people differ on another processor**: Blender's decimation ends in other last bits, so
+`people --verify` finds half of the 80 files or more different on a machine that is not the
+one they were made on, with nothing wrong (32, 16 and 32 of 80 were the same bytes on three
+GitHub runners, and all 47 tiles and 22 props on each: CONTENT.md 7.4). A person's committed files
+are made on the reference machine.
+`scripts/art/scenery.py` and `scripts/art/clips.py` make the scenery and the clips from the
+same cache, and write what they make: `git status` says whether anything changed.
+
+**Where the sources come from.** `scripts/art/sources.toml` has a row each. Six come from this
+repository's own mirror, the release
+[`art-sources-1`](https://github.com/pezomarko/gamengine/releases/tag/art-sources-1): CC0
+archives, unchanged, whose origins have no stable link. The rest come from their authors'
+pages. One no script can fetch, the sword's `Warrior.gltf`: `fetch-sources.sh` fetches the
+other nineteen, says where that one is and where to put it, and ends with status 1;
+`--skip-by-hand` leaves the sword out. Why a source is or is not mirrored, how one is added,
+and why a pack's licence is read again before a newer upload of it is used: CONTENT.md 7.2.
 
 ## Land (2026-12-24)
 

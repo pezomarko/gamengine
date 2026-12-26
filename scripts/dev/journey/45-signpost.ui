@@ -1,5 +1,5 @@
 # A sitting at the signpost in the Square: what the corner says there, the card `E`
-# opens, and the Arena's row, locked until the Warden or the Rite.
+# opens, and the Arena's row, locked until the Rite.
 
 step log in
 wait screen login
@@ -26,8 +26,8 @@ wait screen travel
 expect #travel.row.arena
 expect no #menu.back
 expect #travel.row.town says "You are here"
-expect #travel.row.arena says "Opens after the Warden or the Rite."
-expect "Opens after the Warden or the Rite."
+expect #travel.row.arena says "Opens after the Rite."
+expect "Opens after the Rite."
 pointer 4 4
 wait frames 3
 shot 46-signpost-card

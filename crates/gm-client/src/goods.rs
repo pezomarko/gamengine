@@ -9,6 +9,7 @@ use gm_hub_proto::protocol::{
     HubError, ItemSummary, PLACE_ARMOUR, PLACE_HEAD, PLACE_LEGS, PLACE_NONE, PLACE_OFF,
     PLACE_WEAPON,
 };
+use gm_model::manifest::Manifest;
 use gm_words::{Arg, W, find, num, say, w};
 
 use crate::bag::{ItemLooks, key};
@@ -113,6 +114,17 @@ pub fn slot_name(place: u8) -> &'static str {
     })
 }
 
+/// An ability's picture: its own where the bundle has one, else the picture of the weapon
+/// whose blow it is (a warhammer's blow is the warhammer), before the glyph of its kind.
+pub fn ability_picture<'m>(manifest: &'m Manifest, ability: &str) -> Option<&'m str> {
+    let entry = manifest.ability(ability)?;
+    entry.icon.as_deref().or_else(|| {
+        let prop = entry.prop.as_ref()?;
+        let weapon = |t: &&gm_model::manifest::TemplateEntry| t.model.as_ref() == Some(prop);
+        manifest.templates.iter().find(weapon)?.icon.as_deref()
+    })
+}
+
 /// Why a character of this control style cannot use a thing, when the hub says its hands
 /// cannot (ITEMS.md 2, GEAR.md 5.1: the First Person style takes what shoots and nothing
 /// else; the other two take anything but a gun). The hub decides; the style picks the
@@ -121,17 +133,19 @@ pub fn fit(item: &ItemSummary, style: Mode) -> Option<String> {
     if item.fits {
         return None;
     }
-    let name = item_name(item);
-    Some(match style {
+    Some(no_use(&item_name(item), style))
+}
+
+/// The sentence of it: what the hands of this control style have no use for, by its name
+/// (the inventory's, and the practice ground's rack).
+pub fn no_use(name: &str, style: Mode) -> String {
+    match style {
         Mode::Fps => say(
             W::UiInventoryWearStyle,
-            &[
-                ("style", w(W::StyleFpsName).into()),
-                ("item", (&name).into()),
-            ],
+            &[("style", w(W::StyleFpsName).into()), ("item", name.into())],
         ),
         Mode::Action | Mode::Rpg => w(W::SaidBuildGunStyleText).to_string(),
-    })
+    }
 }
 
 /// What is worn in the place a thing would take, for judging it against what one has

@@ -418,7 +418,8 @@ passed, `death` when the own body died.
    game's sounds **before** the master gain and the soft clip (SOUND.md 4), which stay the
    last things. With the box ticked no stream is read and the bank is not fetched (natively
    not read from the installation until the box is unticked). Kept as `music` and `no_music`
-   (CLIENT.md 8), on the settings page under the sound's own (2026-12-25).
+   (CLIENT.md 8), on the settings page beside the sound's own: the two volumes on one row,
+   the two boxes on the row below (2026-12-26; a row of its own until then).
 3. **At the default** a piece plays at about -26 LUFS before the master: 2 dB over the wind
    (-28.4) and the own steps (-28.3), 4 to 14 dB under a fight's cues; a sting's loudest
    moment is then -21 to -23 LUFS, about a hit.

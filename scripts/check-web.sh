@@ -21,6 +21,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 BROWSER=0; SOFTWARE=0; HUB=0
 for a in "$@"; do
   case "$a" in
@@ -104,7 +106,7 @@ cleanup() {
 }
 SERVER_PID=; HTTP_PID=; BOTS_PID=
 trap cleanup EXIT
-http=$((20000 + RANDOM % 20000))
+draw_ports http
 # The page as it was built, served from a directory of this run's own with this run's
 # config.json: the build's directory is left as it is (a run that is interrupted leaves
 # no test configuration behind in what a deployment copies).
@@ -116,7 +118,7 @@ HTTP_PID=$!
 MAX_BPS="$(budget net max_bytes_per_player_s)"
 
 run() { # build name, query flag
-  local build="$1" extra="$2" port=$((20000 + RANDOM % 20000))
+  local build="$1" extra="$2" port; draw_ports port 2
   local log="$tmp/zone-$build.log"
   target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$port --cert-out "$tmp/cert.der" \
     --web-listen 127.0.0.1:$((port + 1)) --web-info-out "$tmp/web.json" --report-secs 5 > "$log" 2>&1 &
@@ -159,6 +161,11 @@ run() { # build name, query flag
     || { echo "FAIL: the zone has no WebTransport session named browser"; status=1; }
   check_min "$(( $(f snapshots) / SECS ))" "$(budget web min_snapshots_per_s)" "$build snapshots per second"
   check_max "$(f unexplained)" "$(( SECS / 10 + 1 ))" "$build unexplained corrections (netcode budget: one per 10 s)"
+  # Neither a blow given nor one taken is a fighter that never got to the fight, and no fault
+  # of the browser's: said, with where it stood, before the two lines it turns red.
+  if [[ "$(z damage_dealt)" == 0 && "$(z damage_taken)" == 0 ]]; then
+    echo "MET NOBODY: $build's fighter ended at $(echo "$done_line" | sed -n 's/.* pos=\([-0-9,]*\).*/\1/p'), looking $(f yaw), health $(f health): where it got stuck is the page's fight script's (fight_input)"
+  fi
   check_min "$(z damage_dealt)" 1 "$build damage dealt by the browser client"
   check_min "$(z damage_taken)" 1 "$build damage taken by the browser client"
   check_max "$(( $(z udp_tx_bytes) / SECS ))" "$MAX_BPS" "$build zone -> browser UDP bytes/s"
@@ -299,7 +306,7 @@ art_twice
 # 5. The whole path through the hub (WEB.md 4, 8).
 hub_run() {
   : "${GM_TEST_DATABASE_URL:?--hub needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
-  local count=48 cache_mb=16 hp=$((20000 + RANDOM % 20000))
+  local count=48 cache_mb=16 hp; draw_ports hp 6
   [[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-hub -p gm-tools --locked -q
   local avatars="target/avatars/$count"
   if [[ ! -f "$avatars/.stamp" || target/release/gm-tools -nt "$avatars/.stamp" ]]; then

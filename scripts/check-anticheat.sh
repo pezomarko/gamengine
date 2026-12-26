@@ -17,6 +17,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 ONLINE=0; SWARM=0
 for a in "$@"; do
   case "$a" in
@@ -56,7 +58,7 @@ tmp="${KEEP:-$(mktemp -d)}"; mkdir -p "$tmp"; rm -rf "$tmp/replays"
 SERVER_PID=
 cleanup() { kill $SERVER_PID 2>/dev/null || true; [[ -n "${KEEP:-}" ]] || rm -rf "$tmp"; }
 trap cleanup EXIT
-port=$((20000 + RANDOM % 20000))
+draw_ports port
 # Honest bots alternate a plain hand and a sharp one (it leads its shots, as a good player
 # does); cheats alternate an aim lock and a flick.
 # The cheats play the shade and keep knife range (skirmisher): the aim statistics judge
