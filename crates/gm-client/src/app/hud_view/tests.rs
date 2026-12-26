@@ -1582,3 +1582,53 @@ fn a_locked_cell_says_whose_it_is_and_where_it_is_earned() {
     c.earned_at = None;
     assert_eq!(c.why_locked(), "You have not earned that yet.");
 }
+
+#[test]
+fn another_zone_forgets_all_of_the_last_one_but_the_character_s_own() {
+    use gm_net::control::{Acts, Journey, Lesson, PartMix, TakingPart, Wash};
+    let now = Instant::now();
+    let part = TakingPart {
+        key: "gate".into(),
+        part: 0,
+        need: 100,
+        mix: PartMix::from([0; 4]),
+        acts: Acts::of([0; 4], gm_core::trial::Acts::default()),
+        holding: false,
+        role: 0,
+        wash: Wash::NotAsked,
+        over: false,
+        round: None,
+    };
+    let journey = Journey {
+        passed: vec!["arrival".into(), "yard".into()],
+        bound: false,
+    };
+    let mut hud = HudState {
+        journey: Some(journey.clone()),
+        fresh: Some((1, now)),
+        fought: Some((7, now)),
+        part: Some(part),
+        way_to: Some("gate".into()),
+        struck: true,
+        taught: Some(Taught {
+            by: 7,
+            said: Lesson::NotYet,
+            at: now,
+        }),
+        shown: vec!["smith".into()],
+        closes: Some(now),
+        came: Some(4000),
+        ..HudState::default()
+    };
+    hud.order.again = Some(now);
+    assert_eq!(hud.fought_now(), Some(7));
+    let hud = hud.in_another_zone();
+    assert_eq!(hud.fought_now(), None);
+    assert!(hud.part.is_none() && hud.taught.is_none());
+    assert!(hud.order.again.is_none() && hud.closes.is_none() && hud.came.is_none());
+    assert_eq!(hud.journey, Some(journey));
+    assert_eq!(hud.fresh_cells(), 1);
+    assert_eq!(hud.way_to.as_deref(), Some("gate"));
+    assert!(hud.struck);
+    assert_eq!(hud.shown, ["smith"]);
+}
