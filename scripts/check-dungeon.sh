@@ -26,6 +26,7 @@ cd "$ROOT"
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 LEADERS="${LEADERS:-$(budget companions leaders)}"
 MAX_MIND_US="$(budget companions max_mind_us)"
+MIND_MACHINE="$(budget companions mind_machine | tr -d '"')"
 MAX_NAV_MS="$(budget companions max_nav_build_ms)"
 MAX_TICK_P99="$(budget companions max_tick_p99_us)"
 MIN_CLEAR="$(budget companions min_clear_s)"
@@ -123,7 +124,22 @@ chest_seen() { # LOG
             ready ? ready : "its guards never fell", when ? when : "NEVER OPENED: nobody got past the first room" }'
 }
 
+# mind_check US RAID: the minds' line. It is a time on the wall, so the machine's as much as the
+# game's: over the budget it is a failure on the machine the budget names and in CI, and
+# elsewhere it is said and judges nothing.
+mind_check() {
+  local cpu what
+  cpu="$(sed -n '/^model name/{s/^[^:]*: *//p;q}' /proc/cpuinfo)"
+  what="microseconds per mind per tick${2:+, $2} (${cpu:-a processor without a name})"
+  if [[ -n "${CI:-}" || "$cpu" == *"$MIND_MACHINE"* ]]; then
+    atmost "$1" "$MAX_MIND_US" "$what"
+  else
+    echo "NOTE: $what $1; $MAX_MIND_US is asked on the $MIND_MACHINE and in CI, not here"
+  fi
+}
+
 # The worst window of a zone log with $2 players: tick p99, microseconds per mind, overruns.
+# $3 = which raid it was, where a run has two.
 zone_checks() {
   local log="$1" players="$2" windows
   windows="$(plain "$log" | grep -E "zone report .* players=$players " || true)"
@@ -136,7 +152,7 @@ zone_checks() {
   own_overruns="$(echo "$windows" | sed -n 's/.* own_overruns=\([0-9]*\).*/\1/p' | awk '{s += $1; n++} END {print n ? s : "nothing"}')"
   own_max="$(echo "$windows" | sed -n 's/.* own_us_max=\([0-9.]*\).*/\1/p' | sort -g | tail -1)"
   atmost "$p99" "$MAX_TICK_P99" "zone tick p99 microseconds with $players players"
-  atmost "$per_mind" "$MAX_MIND_US" "microseconds per mind per tick"
+  mind_check "$per_mind" "${3:-}"
   # The zone's own claim: no tick needs more of the processor than a tick has (15.6 ms at
   # 64 Hz), however rarely. What the runner does is another matter: it took the processor away
   # in the middle of one tick in 78 legs (some 760,000 ticks, 39 nights to 2026-12-24) and the
@@ -269,7 +285,7 @@ equal "$(field "$after1" coin)" 4 "silver in the inventory after the first kill 
 equal "$(field "$after1" items)" "[$DROP]" "components in the inventory"
 holds "$(field "$after1" trials)" "trials on the character" antechamber gate hall warden
 if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "the Warden's fall wrote the rite"; else ok "no rite with the Warden's fall"; fi
-zone_checks "$tmp/zone-1.log" 1
+zone_checks "$tmp/zone-1.log" 1 "raid 1"
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.
 # (Hired once: they are still hired when that raid is lost and played again.)
@@ -289,6 +305,8 @@ echo "$after2"
 equal "$(field "$after2" squad | tr -d '[]' | tr ',' '\n' | sort | paste -sd,)" "Avatar000,Avatar001,Avatar002" "the squad, by name"
 equal "$(field "$after2" coin)" 3 "silver after three hires of $PRICE and a second kill (4 - 3 + 2: the Hall pays once)"
 equal "$(echo "$(field "$after2" items)" | tr ',' '\n' | wc -l)" 6 "components after two kills"
+# (Its zone too: until 2026-12-26 the first raid's alone was looked at.)
+zone_checks "$tmp/zone-2.log" 1 "raid 2"
 
 # The trial opens the keep.
 if target/release/gm-bot "${leader[@]}" --zone keep --secs 2 --behaviour hold > "$tmp/keep-after.log" 2>&1; then

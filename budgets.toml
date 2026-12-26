@@ -64,7 +64,9 @@ max_rss_bytes = 536870912   # 512 MiB with 200 players
 # COMPANIONS.md 14, PLAN.md 11.8 Phase 7 (scripts/check-dungeon.sh): the tutorial dungeon with
 # `leaders` raid leaders and their squads of three in one zone, bots on the same machine.
 leaders = 16
-max_mind_us = 25            # mean microseconds per mind per tick; measured 3.9-6.5
+max_mind_us = 25            # mean microseconds per mind per tick, the worst five seconds; measured 3.9-6.5
+mind_machine = "i5-9500T"   # and the processor it is judged on (the campaign's mini), beside CI: a raid through the
+                            # hub reads 13-20 there (2026-12-26); one game read 7.5 on GitHub's and 21-39 on an i5-6300HQ
 max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeon), 14 (arena)
 # On land (WORLD.md 7, package WN1, 2026-12-25, Ryzen 9 9950X, load 10): a map's whole flood is
 # not built; a tile of the grid (8,192 units, 65,536 cells) floods in 196-240 ms and holds 1.1-1.3

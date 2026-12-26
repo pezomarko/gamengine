@@ -630,6 +630,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for FixtureWorld<'_, W> {
     fn slide_steps_off(&self) -> bool {
         self.base.slide_steps_off()
     }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.solids
+    }
 }
 
 #[cfg(test)]
@@ -718,6 +722,11 @@ mod tests {
     fn a_shut_door_is_a_wall_until_its_motion_is_over_and_a_chest_always() {
         let mut f = hall();
         assert_eq!(f.solids().len(), 2, "the chest's box and the door's wall");
+        assert_eq!(
+            f.world(&Air).fixture_boxes(),
+            f.solids(),
+            "and its world says so"
+        );
         let (north, south) = (Vec3::new(0.0, 100.0, 24.0), Vec3::new(0.0, -100.0, 24.0));
         let through = |f: &Fixtures, hull: Hull| f.world(&Air).trace(hull, north, south);
         for hull in [Hull::Point, Hull::Player, Hull::Large] {
