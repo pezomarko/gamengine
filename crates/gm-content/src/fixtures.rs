@@ -52,6 +52,8 @@ struct KindRow {
     state: BTreeMap<String, StateRow>,
     #[serde(default)]
     press: BTreeMap<String, String>,
+    #[serde(default)]
+    points: BTreeMap<String, [f32; 3]>,
 }
 
 #[derive(Deserialize)]
@@ -215,6 +217,7 @@ fn kind(row: &KindRow) -> Result<FixtureKind, ContentError> {
         solid: row.solid.clone(),
         parts,
         states,
+        points: row.points.iter().map(|(k, v)| (k.clone(), *v)).collect(),
     })
 }
 

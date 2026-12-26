@@ -22,6 +22,8 @@
 # state.S   `turn`: how far each part has moved in state S, in degrees (a slide: units), a
 #           number a part (none: 0); `secs` and `ease` (linear, smooth, out, back): the motion
 #           into S when no scene gives one.
+# points    the places a scene aims at, in the fixture's own frame with everything shut:
+#           `keyhole` (a leaf's is its model's, where the first leaf hangs), `inside` (a chest's).
 # press.S   the scene `E` starts while it is in state S (`assets/content/scenes.toml`). No
 #           such row in the pack, or none named: what `E` does is done at once.
 #
@@ -40,6 +42,7 @@ parts = [
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
+points = { keyhole = [0.3, -9, 42] }
 
 # The Warden's two: the same leaf in black and red.
 [[kind]]
@@ -53,6 +56,7 @@ parts = [
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
+points = { keyhole = [0.3, -9, 42] }
 
 # The broad stair is 256 wide and 160 high, which no uniform scale of a leaf serves: the
 # same two leaves hang between two fixed posts, 32 wide each, that are the fixture's body
@@ -70,6 +74,7 @@ parts = [
 ]
 state.open = { turn = [90, -90], secs = 1.2, ease = "smooth" }
 press.shut = "door"
+points = { keyhole = [0.3, -9, 42] }
 
 [[kind]]
 key = "chest_plain"
@@ -78,7 +83,9 @@ body = "chest_plain"
 solid = [[[-13, -20, 0], [13, 20, 28]]]
 parts = [{ model = "chest_plain_lid", at = [-11.4, 0, 16], hinge = "y" }]
 state.open = { turn = [105], secs = 1.0, ease = "back" }
-press.ready = "chest"
+press.ready = "chest_warden"
+points = { keyhole = [12.6, 0, 12.1], inside = [0, 0, 1.6] }
+points = { keyhole = [12.6, 0, 12.1], inside = [0, 0, 1.6] }
 
 [[kind]]
 key = "chest_warden"
