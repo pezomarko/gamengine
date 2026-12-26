@@ -1253,7 +1253,8 @@ nothing of gm-land changed).** What the first walk met and did not see.
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
-  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
+  the ends of i32 panicked a debug client and was cut inside out by a release one); a tile draws the part of each triangle within its square
   where its ground dips under the body's level, as part of its solid mesh: flat at the
   level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
   else `bo_water`, lit as level ground is, drawn after the ground and tested against the

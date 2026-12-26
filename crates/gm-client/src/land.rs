@@ -3076,4 +3076,37 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Review RV1, finding 5: a land whose lake's outline is the square of two thousand
+    /// million units each way (gm-land writes it, reads it and answers for it) is opened,
+    /// its water cut to the tiles held, and nothing panics.
+    #[test]
+    fn a_land_whose_water_reaches_to_the_ends_of_i32_is_opened() {
+        let far = 2_000_000_000;
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-wide-water-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: [[0, 0], [1, 0]]
+                .map(|at| (Tile::flat(at, 1024, 128, 400).unwrap(), TileData::default()))
+                .to_vec(),
+            waters: vec![gm_land::regions::Water {
+                key: "lake".into(),
+                level: 200 * 4,
+                outline: vec![[-far, -far], [far, -far], [far, far], [-far, far]],
+            }],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 512 300\"\n}\n"
+                .into(),
+            ..Default::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        // Each tile's square is two triangles' parts at the lake's level.
+        assert!(land.opened.water_triangles >= 2, "{:?}", land.opened);
+        assert!(land.world.water_at(10.0, 10.0).is_some());
+    }
 }
