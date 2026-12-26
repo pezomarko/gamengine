@@ -591,6 +591,15 @@ mod tests {
                 "get_up",
                 "shot_kick",
                 "reload_musket",
+                "idle_focus",
+                "wand_zap",
+                "mend_lift",
+                "purify_wash",
+                "field_plant",
+                "field_raise",
+                "flick_focus",
+                "ward",
+                "ward_jolt",
                 "shield_up",
                 "bash",
                 "throw",
@@ -625,6 +634,7 @@ mod tests {
         assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
         assert_eq!(idle(hold::EMPTY, None), "idle");
         assert_eq!(idle(sword, None), "idle_blade");
+        assert_eq!(idle(set.hold_of("wand"), None), "idle_focus");
         let blow = |look| {
             set.play(anim::WINDUP, hammer, None, look, None)
                 .map(|p| p.clip)
@@ -638,7 +648,7 @@ mod tests {
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
         assert_ne!(set.hold_of("sword"), set.hold_of("greataxe"));
         assert_eq!(set.hold_of("shield"), set.hold_of("tower_shield"));
-        assert_eq!(set.hold_of("focus"), hold::OTHER);
+        assert_ne!(set.hold_of("focus"), hold::OTHER);
         // What a new character holds and throws in its first half hour (START.md 4): the
         // eight starter weapons' blows and shots, the musket of First Person, the second
         // moves (the kick of a weapon without one, the shield's bash, the thrown knife,
@@ -663,7 +673,12 @@ mod tests {
             (None, "fire_blow", "bolt_r"),
             (None, "fireball", "cast"),
             (Some("staff"), "staff", "slash"),
-            (Some("wand"), "wand", "zap"),
+            (Some("wand"), "wand", "wand_zap"),
+            (Some("wand"), "mend", "mend_lift"),
+            (Some("wand"), "purify", "purify_wash"),
+            (Some("wand"), "briar", "field_plant"),
+            (Some("wand"), "sanctuary", "field_raise"),
+            (None, "grass_blow", "flick_focus"),
             (Some("spear"), "spear", "thrust"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
@@ -701,6 +716,11 @@ mod tests {
                 .unwrap();
             assert_eq!(set.clip_of(p).unwrap().key, "shield_up");
         }
+        // The Elder's book: a guard of its own; its parry (she has none) is the procedural one.
+        let p = set
+            .play(anim::GUARD, set.hold_of("focus"), None, None, None)
+            .unwrap();
+        assert_eq!(set.clip_of(p).unwrap().key, "ward");
         let p = set
             .play(anim::STAGGER, hold::EMPTY, None, None, None)
             .unwrap();

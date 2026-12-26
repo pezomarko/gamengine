@@ -1372,7 +1372,8 @@ def house(L, W, plinth, eaves, ridge, walls, roof, upper=None, split=None, jetty
         p.append(blk((x - w / 2, y - d / 2, E - 0.5), (x + w / 2, y + d / 2, P + top - 0.15), FIELDSTONE, skip=('-z',)))
         p.append(blk((x - w / 2 - 0.08, y - d / 2 - 0.08, P + top - 0.15), (x + w / 2 + 0.08, y + d / 2 + 0.08, P + top), STONE))
         p.append(faces([[(x - w / 2 + 0.1, y - d / 2 + 0.1, P + top + 0.005), (x + w / 2 - 0.1, y - d / 2 + 0.1, P + top + 0.005),
-                         (x + w / 2 - 0.1, y + d / 2 - 0.1, P + top + 0.005), (x - w / 2 + 0.1, y + d / 2 - 0.1, P + top + 0.005)]],
+                         (x + w / 2 - 0.1, y + d / 2 - 0.1, P + top + 0.005),
+                         (x - w / 2 + 0.1, y + d / 2 - 0.1, P + top + 0.005)]],
                        WHITE, away=(0, 0, -100), tint=SOOT))
     for o in openings:
         side, kind, s, z, w, h = o[:6]
@@ -1539,7 +1540,8 @@ def byre():
     barred openings, a loft door in the east gable."""
     o = [('+y', 'door', -2.4, 0.0, 1.3, 2.1, dict(split=True)), ('+y', 'door', 2.2, 0.0, 2.2, 2.3, dict(step=None)),
          ('+y', 'window', 0.0, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
-         ('-y', 'window', -2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)), ('-y', 'window', 2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
+         ('-y', 'window', -2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
+         ('-y', 'window', 2.5, 1.3, 0.7, 0.5, dict(bars=True, sill=None)),
          ('+x', 'door', 0.0, 3.0, 1.0, 1.2, dict(step=None)), ('-x', 'window', 0.0, 1.3, 0.7, 0.5, dict(bars=True, sill=None))]
     return house(10.0, 6.0, 0.6, 3.0, 5.5, (FIELDSTONE, dict(tint=(1.04, 0.98, 0.9))), THATCH, slab=0.4, overhang=0.55,
                  verge=0.3, cap=THATCH_CAP, openings=o)
@@ -1590,12 +1592,15 @@ def mill_house():
     the race, the axle's bearing and the axle's end through the wall."""
     P, E = 1.5, 6.0
     bars = dict(bars=True, sill=None)
-    o = [('+y', 'door', -1.5, 0.0, 1.6, 2.3), ('+y', 'window', 2.4, 1.0, 0.8, 0.8, bars), ('+y', 'window', -4.2, 1.0, 0.8, 0.8, bars),
+    o = [('+y', 'door', -1.5, 0.0, 1.6, 2.3), ('+y', 'window', 2.4, 1.0, 0.8, 0.8, bars),
+         ('+y', 'window', -4.2, 1.0, 0.8, 0.8, bars),
          ('+y', 'window', -1.5, 3.9, 0.9, 1.0), ('+y', 'window', 2.8, 3.9, 0.9, 1.0),
          ('-y', 'window', -3.6, 1.2, 0.7, 0.7, bars), ('-y', 'window', 3.6, 3.9, 0.9, 1.0), ('-y', 'window', -2.4, 3.9, 0.9, 1.0),
-         ('-x', 'window', 0.0, 1.1, 0.8, 0.8, bars), ('-x', 'window', 0.0, 4.2, 0.9, 1.0), ('+x', 'window', -2.4, 1.1, 0.8, 0.8, bars),
+         ('-x', 'window', 0.0, 1.1, 0.8, 0.8, bars), ('-x', 'window', 0.0, 4.2, 0.9, 1.0),
+         ('+x', 'window', -2.4, 1.1, 0.8, 0.8, bars),
          ('+x', 'door', 0.0, 6.3, 1.2, 1.4, dict(step=None))]
-    p = house(12.0, 9.0, P, E, 10.0, (FIELDSTONE, dict(tint=(0.98, 0.95, 0.92))), THATCH, upper=(BOARDS, dict(tint=(0.8, 0.74, 0.7))),
+    p = house(12.0, 9.0, P, E, 10.0, (FIELDSTONE, dict(tint=(0.98, 0.95, 0.92))), THATCH,
+              upper=(BOARDS, dict(tint=(0.8, 0.74, 0.7))),
               split=3.0, slab=0.45, overhang=0.6, verge=0.35, cap=THATCH_CAP, openings=o)
     p += boarded(12.0, 9.0, P + 3.0, P + E)
     # A beam under the boards, where the timber storey stands on the stone one.
@@ -1633,7 +1638,8 @@ def pyramid(half, ze, zr, roof, o=0.35, t=0.18):
     c = [(-h, -h), (h, -h), (h, h), (-h, h)]
     p = [faces([[(c[i][0], c[i][1], zu + th), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu + th), (0.0, 0.0, zr)] for i in range(4)],
                sheet, away=(0, 0, ze - 10), **kw),
-         faces([[(c[i][0], c[i][1], zu), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu + th),
+         faces([[(c[i][0], c[i][1], zu), (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu),
+                 (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu + th),
                  (c[i][0], c[i][1], zu + th)] for i in range(4)], STONE, away=(0, 0, zu + th / 2)),
          faces([[(c[i][0] * half / h, c[i][1] * half / h, ze), (c[(i + 1) % 4][0] * half / h, c[(i + 1) % 4][1] * half / h, ze),
                  (c[(i + 1) % 4][0], c[(i + 1) % 4][1], zu), (c[i][0], c[i][1], zu)] for i in range(4)], WOOD_DARK,
@@ -1691,7 +1697,8 @@ def arch(x0, x1, y, spring, crown, depth, ring=0.4):
         p.append(faces([[(pts[i][0], yy + out * 0.04, pts[i][1]), (pts[i + 1][0], yy + out * 0.04, pts[i + 1][1]),
                          ((x0 + x1) / 2 + rk * math.sin(-a0 + 2 * a0 * (i + 1) / n), yy + out * 0.04,
                           zc + rk * math.cos(-a0 + 2 * a0 * (i + 1) / n)),
-                         ((x0 + x1) / 2 + rk * math.sin(-a0 + 2 * a0 * i / n), yy + out * 0.04, zc + rk * math.cos(-a0 + 2 * a0 * i / n))]
+                         ((x0 + x1) / 2 + rk * math.sin(-a0 + 2 * a0 * i / n), yy + out * 0.04,
+                          zc + rk * math.cos(-a0 + 2 * a0 * i / n))]
                         for i in range(n)], ASHLAR, away=(0, yy - out, zc), tint=(1.08, 1.05, 1.0)))
     return p
 
@@ -1746,7 +1753,8 @@ def watch_tower():
         p.append(faces([q], grey[0], away=wpt(side, hi, 0.0, 3.0, z0), **grey[1]))
         p.append(faces([[wpt(side, hi, -hi, 0.0, z1), wpt(side, hi, hi, 0.0, z1), wpt(side, ho, ho, 0.0, z1),
                          wpt(side, ho, -ho, 0.0, z1)]], STONE, away=(0, 0, z0)))
-        p.append(faces([[wpt(side, 2.5, -2.5, 0.0, z0 - 0.35), wpt(side, 2.5, 2.5, 0.0, z0 - 0.35), wpt(side, ho, ho, 0.0, z0 - 0.35),
+        p.append(faces([[wpt(side, 2.5, -2.5, 0.0, z0 - 0.35), wpt(side, 2.5, 2.5, 0.0, z0 - 0.35),
+                         wpt(side, ho, ho, 0.0, z0 - 0.35),
                          wpt(side, ho, -ho, 0.0, z0 - 0.35)]], STONE, away=(0, 0, z0 + 5)))
         for k in range(7):
             s = -2.1 + 0.7 * k
@@ -1758,8 +1766,218 @@ def watch_tower():
             a, b = wpt(side, hi, s0, 0.0, z1), wpt(side, ho, s1, 0.0, z1 + 0.35)
             p.append(blk(tuple(map(min, a, b)), tuple(map(max, a, b)), grey[0], skip=('-z',), **grey[1]))
     # The top the beacon stands on.
-    p.append(faces([[(-hi, -hi, z0), (hi, -hi, z0), (hi, hi, z0), (-hi, hi, z0)]], STONE, away=(0, 0, z0 - 5), tint=(0.8, 0.78, 0.76)))
+    p.append(faces([[(-hi, -hi, z0), (hi, -hi, z0), (hi, hi, z0), (-hi, hi, z0)]], STONE, away=(0, 0, z0 - 5),
+                   tint=(0.8, 0.78, 0.76)))
     return p
+
+
+# The Dungeon's own stone (the `dng_block` tile is the village kit's brick sheet cooled: 98 94
+# 91 at its mean), its pale ashlar and its dark trim.
+DNG = (DRESSED, dict(tint=(0.42, 0.47, 0.575)))
+DNG_PALE = (DRESSED, dict(hsv=(0.5, 0.3, 1.25), tint=(0.95, 0.96, 1.0)))
+DNG_TRIM = dict(tint=(0.42, 0.43, 0.5))
+
+
+def dungeon_front():
+    """The Dungeon's door at the Old Quarry (W10 5.6): a front of the Dungeon's dark stone 14 m
+    wide, 4 m deep and 9 m high from its sill, two piers either side of an opening 4 by 5 m
+    under a round arch whose voussoirs are dark and pale by turns with a keystone standing
+    out, pilasters, a deep cornice and a raised crown over the arch. The opening is left open
+    onto the land's dark mouth half a metre behind the face. The origin is the front's
+    middle at its foot; its face is on +Y."""
+    P, top, yf, ym = 1.0, 10.0, 2.0, 1.5
+    sheet, kw = DNG
+    R, zc = 2.0, P + 3.0
+    n = 11
+    ang = [math.pi - math.pi * i / n for i in range(n + 1)]
+    intr = [(R * math.cos(a), zc + R * math.sin(a)) for a in ang]
+    p = [faces([[(-7.0, yf, 0.0), (-2.0, yf, 0.0), (-2.0, yf, top), (-7.0, yf, top)],
+                [(2.0, yf, 0.0), (7.0, yf, 0.0), (7.0, yf, top), (2.0, yf, top)],
+                [(-2.0, yf, P + 5.0), (2.0, yf, P + 5.0), (2.0, yf, top), (-2.0, yf, top)]] +
+               [[(intr[i][0], yf, intr[i][1]), (intr[i + 1][0], yf, intr[i + 1][1]), (intr[i + 1][0], yf, P + 5.001),
+                 (intr[i][0], yf, P + 5.001)] for i in range(n)], sheet, away=(0, 0, 4), **kw),
+         faces([[(e * 7.0, -2.0, 0.0), (e * 7.0, yf, 0.0), (e * 7.0, yf, top), (e * 7.0, -2.0, top)] for e in (1, -1)] +
+               [[(-7.0, -2.0, 0.0), (7.0, -2.0, 0.0), (7.0, -2.0, top), (-7.0, -2.0, top)]], sheet, away=(0, 0, 4), **kw),
+         faces([[(-7.0, -2.0, top), (7.0, -2.0, top), (7.0, yf, top), (-7.0, yf, top)]], STONE, away=(0, 0, 0), **DNG_TRIM)]
+    # The opening's jambs and the arch's underside, back to the dark mouth: each face turned
+    # from a point inside the stone beside it.
+    for e in (1, -1):
+        p.append(faces([[(e * 2.0, ym, 0.0), (e * 2.0, yf, 0.0), (e * 2.0, yf, zc), (e * 2.0, ym, zc)]], sheet,
+                       away=(e * 4.0, 1.75, zc), **kw))
+    for i in range(n):
+        am = (ang[i] + ang[i + 1]) / 2
+        p.append(faces([[(intr[i][0], ym, intr[i][1]), (intr[i + 1][0], ym, intr[i + 1][1]), (intr[i + 1][0], yf, intr[i + 1][1]),
+                         (intr[i][0], yf, intr[i][1])]], sheet,
+                       away=(2 * R * math.cos(am), 1.75, zc + 2 * R * math.sin(am)), **kw))
+    # The plinth either side of the opening, and along the sides.
+    for x0, x1 in ((-7.15, -2.0), (2.0, 7.15)):
+        p.append(blk((x0, yf, 0.0), (x1, yf + 0.15, P + 0.5), STONE, skip=('-y', '-z'), **DNG_TRIM))
+    for e in (1, -1):
+        side = '+x' if e > 0 else '-x'
+        p.append(wblk(side, 7.0, -2.0, yf, 0.0, 0.15, 0.0, P + 0.5, STONE, **DNG_TRIM) if e > 0 else
+                 wblk(side, 7.0, -yf, 2.0, 0.0, 0.15, 0.0, P + 0.5, STONE, **DNG_TRIM))
+    # Pilasters, the cornice, the crown over the arch.
+    for x0, x1 in ((-7.0, -6.2), (-3.0, -2.0), (2.0, 3.0), (6.2, 7.0)):
+        p.append(blk((x0, yf, P + 0.5), (x1, yf + 0.15, P + 8.4), STONE, skip=('-y', '-z', '+z'), **DNG_TRIM))
+    p.append(blk((-7.3, yf, P + 8.4), (7.3, yf + 0.35, P + 8.8), STONE, skip=('-y',), **DNG_TRIM))
+    p.append(blk((-7.2, yf, P + 8.8), (7.2, yf + 0.2, top), STONE, skip=('-y', '+z'), **DNG_TRIM))
+    for e in (1, -1):
+        p.append(blk((min(e * 7.0, e * 7.3), -2.0, P + 8.4), (max(e * 7.0, e * 7.3), yf, P + 8.8), STONE,
+                     skip=('-x' if e > 0 else '+x', '+y'), **DNG_TRIM))
+    p.append(blk((-3.2, 1.0, top), (3.2, yf, top + 1.3), sheet, skip=('-z',), **kw))
+    p.append(blk((-3.4, 0.9, top + 1.3), (3.4, yf + 0.15, top + 1.55), STONE, skip=(), **DNG_TRIM))
+    p.append(blk((-2.6, yf, top + 0.3), (2.6, yf + 0.06, top + 1.0), DNG_PALE[0], skip=('-y',), **DNG_PALE[1]))
+    # The voussoirs, dark and pale by turns, standing a hand proud; the keystone further.
+    for i in range(n):
+        a0, a1 = ang[i], ang[i + 1]
+        key = i == n // 2
+        r1 = R + (1.25 if key else 0.8)
+        pr = 0.3 if key else 0.18
+        q = [(R * math.cos(a0), zc + R * math.sin(a0)), (R * math.cos(a1), zc + R * math.sin(a1)),
+             (r1 * math.cos(a1), zc + r1 * math.sin(a1)), (r1 * math.cos(a0), zc + r1 * math.sin(a0))]
+        stone = DNG_PALE if i % 2 == 0 else DNG
+        y1 = yf + pr
+        p.append(faces([[(q[0][0], y1, q[0][1]), (q[1][0], y1, q[1][1]), (q[2][0], y1, q[2][1]), (q[3][0], y1, q[3][1])],
+                        [(q[0][0], yf, q[0][1]), (q[1][0], yf, q[1][1]), (q[1][0], y1, q[1][1]), (q[0][0], y1, q[0][1])],
+                        [(q[3][0], yf, q[3][1]), (q[2][0], yf, q[2][1]), (q[2][0], y1, q[2][1]), (q[3][0], y1, q[3][1])],
+                        [(q[0][0], yf, q[0][1]), (q[3][0], yf, q[3][1]), (q[3][0], y1, q[3][1]), (q[0][0], y1, q[0][1])],
+                        [(q[1][0], yf, q[1][1]), (q[2][0], yf, q[2][1]), (q[2][0], y1, q[2][1]), (q[1][0], y1, q[1][1])]],
+                       stone[0],
+                       away=((R + r1) / 2 * math.cos((a0 + a1) / 2), yf - 1.0, zc + (R + r1) / 2 * math.sin((a0 + a1) / 2)),
+                       **stone[1]))
+    return p
+
+
+def mill_bridge():
+    """The mill bridge at the pond's head (W10 5.7): over the land's deck (19.8 by 5.2 m, its top
+    walked) and its two parapets (0.6 m thick, 1.1 m high) a bridge of dressed stone: the deck
+    paved with field stone exactly at the deck's top, the parapets under a coping, a course
+    along the deck's sides, and under it a flat segmental arch of 14 m with a ring of
+    voussoirs, springing at the water and rising to the deck's underside, its abutments going
+    down into the banks. The origin is the deck's middle 3 m under its top."""
+    Z, L, hw, pin = 3.0, 9.9, 2.61, 2.02
+    p = [faces([[(-L, -pin, Z), (L, -pin, Z), (L, pin, Z), (-L, pin, Z)]], FIELDSTONE, away=(0, 0, 0), tint=(1.1, 1.06, 1.0))]
+    for e in (1, -1):
+        y0, y1 = sorted((e * pin, e * hw))
+        p.append(blk((-L, y0, Z), (L, y1, Z + 0.95), DRESSED, skip=('-z', '+z')))
+        p.append(blk((-L - 0.05, y0 - 0.05, Z + 0.95), (L + 0.05, y1 + 0.05, Z + 1.12), STONE, skip=()))
+        yc0, yc1 = sorted((e * hw, e * (hw + 0.1)))
+        p.append(blk((-L - 0.05, yc0, Z - 0.3), (L + 0.05, yc1, Z), STONE))
+    # The arch: its underside, the faces either side filled up to the deck, the abutments.
+    c, crown, spring = 7.0, Z - 1.0, Z - 2.4
+    r = crown - spring
+    R = (c * c + r * r) / (2 * r)
+    zc, a0 = crown - R, math.asin(c / R)
+    n = 12
+    pts = [(R * math.sin(-a0 + 2 * a0 * i / n), zc + R * math.cos(-a0 + 2 * a0 * i / n)) for i in range(n + 1)]
+    p.append(faces([[(pts[i][0], -hw, pts[i][1]), (pts[i + 1][0], -hw, pts[i + 1][1]), (pts[i + 1][0], hw, pts[i + 1][1]),
+                     (pts[i][0], hw, pts[i][1])] for i in range(n)], DRESSED, away=(0, 0, Z + 30)))
+    for e in (1, -1):
+        y = e * hw
+        p.append(faces([[(pts[i][0], y, pts[i][1]), (pts[i + 1][0], y, pts[i + 1][1]), (pts[i + 1][0], y, Z), (pts[i][0], y, Z)]
+                        for i in range(n)] +
+                       [[(-L, y, 0.0), (-c, y, 0.0), (-c, y, Z), (-L, y, Z)], [(c, y, 0.0), (L, y, 0.0), (L, y, Z), (c, y, Z)]],
+                       DRESSED, away=(0, 0, 1.0)))
+        rk = R + 0.5
+        p.append(faces([[(pts[i][0], y + e * 0.05, pts[i][1]), (pts[i + 1][0], y + e * 0.05, pts[i + 1][1]),
+                         (rk * math.sin(-a0 + 2 * a0 * (i + 1) / n), y + e * 0.05,
+                          zc + rk * math.cos(-a0 + 2 * a0 * (i + 1) / n)),
+                         (rk * math.sin(-a0 + 2 * a0 * i / n), y + e * 0.05, zc + rk * math.cos(-a0 + 2 * a0 * i / n))]
+                        for i in range(n)], ASHLAR, away=(0, 0, 1.0), tint=(1.06, 1.03, 0.98)))
+    # The abutments' inner faces under the springs, and the bridge's ends.
+    for e in (1, -1):
+        p.append(faces([[(e * c, -hw, 0.0), (e * c, hw, 0.0), (e * c, hw, spring), (e * c, -hw, spring)]], DRESSED,
+                       away=(e * 9.0, 0, 0)))
+    p.append(faces([[(e * L, -hw, 0.0), (e * L, hw, 0.0), (e * L, hw, Z), (e * L, -hw, Z)] for e in (1, -1)],
+                   DRESSED, away=(0, 0, 1.0)))
+    return p
+
+
+EARTH, TURF = (PLASTER, dict(tint=(0.62, 0.48, 0.32))), (PLASTER, dict(tint=(0.4, 0.52, 0.24)))
+
+
+def range_butt():
+    """The Training Yard's butt (W10 5.3): behind the range's last target, a bank 14 m long and
+    2.5 m deep, 2.5 m high: three courses of straw bales across its face (+Y), staggered, and
+    over and behind them earth under turf, posts at its ends; all inside its box. Its foot is
+    1 m under the ground (the origin)."""
+    P = 1.0
+    p = []
+    for k in range(3):
+        z0, z1 = P + 0.5 * k, P + 0.5 * (k + 1)
+        off = 0.6 if k == 1 else 0.0
+        xs = [-7.0] + [-7.0 + off + 1.2 * i for i in range(1, 12) if -7.0 + off + 1.2 * i < 7.0] + [7.0]
+        for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
+            tone = (1.0, 0.92, 1.06, 0.95, 0.88, 1.02)[(i + 2 * k) % 6]
+            p.append(blk((x0 + 0.02, 0.7, z0 - (P if k == 0 else 0.0)), (x1 - 0.02, 1.25, z1 - 0.02), STRAW,
+                         skip=('-y',) + (('-z',) if k == 0 else ()), tint=tuple(c * tone for c in HAY)))
+    sheet, kw = EARTH
+    sec = [(-1.25, 0.0), (0.7, 0.0), (0.7, P + 1.5), (0.45, P + 2.5), (-0.45, P + 2.5)]
+    p.append(faces([[(-7.0, 0.7, P + 1.5), (7.0, 0.7, P + 1.5), (7.0, 0.45, P + 2.5), (-7.0, 0.45, P + 2.5)],
+                    [(-7.0, -0.45, P + 2.5), (7.0, -0.45, P + 2.5), (7.0, -1.25, 0.0), (-7.0, -1.25, 0.0)]], sheet,
+                   away=(0, 0, P), **kw))
+    p.append(faces([[(e * 7.0, y, z) for y, z in sec] for e in (1, -1)], sheet, away=(0, 0, P), **kw))
+    p.append(faces([[(-7.0, 0.45, P + 2.5), (7.0, 0.45, P + 2.5), (7.0, -0.45, P + 2.5), (-7.0, -0.45, P + 2.5)]], TURF[0],
+                   away=(0, 0, 0), **TURF[1]))
+    for e in (1, -1):
+        for y in (-0.85, 1.05):
+            p.append(blk((e * 7.0 - 0.09, y - 0.09, 0.0), (e * 7.0 + 0.09, y + 0.09, P + 2.65), WOOD_DARK))
+    return p
+
+
+def crate_stack():
+    """The crouch course's crates (W10 5.3): four of the village kit's crates, 1.5 m square,
+    in a block 3 by 3 m whose top is the land's crates' top (52 units over the ground: a
+    jump does not reach it, a crouched jump does), each turned its own way. Its foot is 8
+    units under the ground (the origin), as the box's is."""
+    p = []
+    for k, (x, y) in enumerate(((-0.75, -0.75), (0.75, -0.75), (0.75, 0.75), (-0.75, 0.75))):
+        p.append(kit('mv:Prop_Crate', centre=True, scale=(1.5 / 1.0836, 1.5 / 1.0836, 1.875 / 1.0596),
+                     turn=(0, 0, 90 * k), move=_b((x, y, 0.0)), tint=(1.0 - 0.05 * (k % 2), 0.97, 0.94)))
+    return p
+
+
+def street_arch():
+    """The arch over the heart's street (W10 5.3), between the Yard and the Green: two piers 4
+    by 3 m to 7 m either side of an opening 8 m wide, a head over it from 5 m whose underside
+    is a segmental arch springing at 3.5 m with a ring of pale voussoirs, imposts, plinths,
+    a coping and a raised block over the middle. The same from both sides; the origin is the
+    opening's middle; +X along the arch."""
+    P = 1.0
+    sheet, kw = DRESSED, dict(tint=(1.02, 0.99, 0.95))
+    p = []
+    for e in (1, -1):
+        x0, x1 = sorted((e * 4.0, e * 8.0))
+        quads = [[(x0, -1.5, 0.0), (x1, -1.5, 0.0), (x1, -1.5, P + 7.0), (x0, -1.5, P + 7.0)],
+                 [(x0, 1.5, 0.0), (x1, 1.5, 0.0), (x1, 1.5, P + 7.0), (x0, 1.5, P + 7.0)],
+                 [(e * 8.0, -1.5, 0.0), (e * 8.0, 1.5, 0.0), (e * 8.0, 1.5, P + 7.0), (e * 8.0, -1.5, P + 7.0)],
+                 [(e * 4.0, -1.5, 0.0), (e * 4.0, 1.5, 0.0), (e * 4.0, 1.5, P + 3.5), (e * 4.0, -1.5, P + 3.5)]]
+        p.append(faces(quads, sheet, away=(e * 6.0, 0.0, P + 3.0), **kw))
+        # The plinth and the impost, round the pier's three outer faces and its inner face.
+        for z0, z1, d in ((0.0, P + 0.6, 0.14), (P + 3.3, P + 3.55, 0.12)):
+            p.append(blk((x0 - d, -1.5 - d, z0), (x1 + d, 1.5 + d, z1), STONE))
+    # The head: its faces from the arch's crown up, the arch under it.
+    p.append(faces([[(-4.0, s * 1.5, P + 5.0), (4.0, s * 1.5, P + 5.0), (4.0, s * 1.5, P + 7.0), (-4.0, s * 1.5, P + 7.0)]
+                    for s in (1, -1)], sheet, away=(0, 0, P + 6.0), **kw))
+    p += arch(-4.0, 4.0, 0.0, P + 3.5, P + 5.0, 3.0, ring=0.6)
+    p.append(blk((-8.2, -1.7, P + 7.0), (8.2, 1.7, P + 7.3), STONE))
+    p.append(blk((-2.4, -0.7, P + 7.3), (2.4, 0.7, P + 8.1), sheet, skip=('-z',), **kw))
+    p.append(blk((-2.6, -0.85, P + 8.1), (2.6, 0.85, P + 8.3), STONE))
+    return p
+
+
+def porter_lodge():
+    """The porter's lodge inside the monastery's wall west of the gate (W10 5.9): 8 by 5 m, one
+    storey of pale plaster on field stone, eaves 3 m and ridge 5.5 m, slate; its door on +Y
+    (the court) at the end nearer the gate, a window beside it and one in each gable, a
+    small chimney. Its back is a hand from the wall's inner face."""
+    w = dict(shutters=BLUE)
+    o = [('+y', 'door', -2.2, 0.0, 1.0, 2.1), ('+y', 'window', 1.2, 0.9, 0.9, 1.0, w),
+         ('+x', 'window', 0.0, 0.9, 0.8, 0.9, w), ('-x', 'window', 0.0, 0.9, 0.8, 0.9)]
+    slate = (PANTILES, SLATE)
+    return house(8.0, 5.0, 0.6, 3.0, 5.5, (PLASTER, dict(hsv=(0.5, 0.75, 1.08))), slate,
+                 cap=(0.24, 0.15, PANTILES, dict(tint=(0.44, 0.47, 0.52), hsv=(0.5, 0.12, 0.85))), openings=o,
+                 chimneys=[(-2.9, -0.5, 0.6, 0.55, 6.2)])
 
 
 def valley_houses(model):
@@ -1775,6 +1993,14 @@ def valley_houses(model):
     model('mill_house', mill_house(), **house_kw)
     model('gatehouse', gatehouse(), **house_kw)
     model('watch_tower', watch_tower(), **house_kw)
+    model('dungeon_front', dungeon_front(), **house_kw)
+    model('mill_bridge', mill_bridge(), **house_kw)
+    # The Training Yard's butt and the crouch course's crates, at their own size.
+    model('range_butt', range_butt(), origin=(0.0, 0.0, 0.0), fill='near')
+    model('crate_stack', crate_stack(), origin=(0.0, 0.0, 0.0), fill='near')
+    # The heart's arch over the street; the porter's lodge by the monastery's gate.
+    model('street_arch', street_arch(), **house_kw)
+    model('porter_lodge', porter_lodge(), origin=(0.0, 0.0, 0.0), fill='near')
 
 
 def sources_of(m):
