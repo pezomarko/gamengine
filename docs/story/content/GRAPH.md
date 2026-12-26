@@ -485,7 +485,7 @@ Opens when: five stones and the Five Hands.
 |---|---|---|---|
 | FC-W1 The relief | nothing | PM-C5 | FC-W2 |
 | FC-W2 A hundred breaths | FC-W1 | - | FC-W3, FC-D1 |
-| FC-W3 Bread for the cross-bearers | FC-W2 | PM-B14 | none |
+| FC-W3 Bread for the Templars | FC-W2 | PM-B14 | none |
 
 **The five doors, by day**
 
@@ -640,7 +640,7 @@ ends: a trouble settled, a choice kept, a right won. Nothing else waits on them.
 | PM-K1 A debt of honour | The smith's son drills in the Yard from then on. |
 | PM-K3 A name for the boy | The boy has a new name by spring, and which one depends on the door he was sent to. |
 | PM-L2 The branded priest | A choice: he is freed and silent, or he stays and teaches. |
-| PM-L5 The archdeacon's question | A choice. Standing moves between the Latin Church and the old faith. |
+| PM-L5 The archdeacon's question | A choice. Naming her teacher costs standing with the old faith, and buys none anywhere. |
 | PM-E2 Two hundred bezants | A choice. By the third way the envoy declines in writing, and the kindreds are shown the paper. |
 | PM-E3 A tenth | A choice. Taken, her silver stays on the books beside the ledger. |
 | PM-E6 One question | One hunt shortened. |
@@ -669,7 +669,7 @@ ends: a trouble settled, a choice kept, a right won. Nothing else waits on them.
 | PO-T1 The cold day | The cold day is promised: Studen yields to this character without a fight to the end. |
 | PO-T3 Hold out your tongue | The mute tongue, for as long as it is kept secret. |
 | PO-T5 Bees in winter | The hives winter at the mill. |
-| FC-W3 Bread for the cross-bearers | A choice, kept for the character and counted for the server. |
+| FC-W3 Bread for the Templars | A choice, kept for the character and counted for the server. |
 | FC-N4 The holes | The server's count of holes filled. |
 | GV-R7 The King's Grave | For one who came late: was there, in the dream. |
 
