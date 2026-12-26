@@ -880,9 +880,13 @@ impl App {
             self.hud_kept.noted = Some(note.at);
             // (By its reason: a press refused for another one is not the same said again.)
             let id = format!("item.{}", note.word());
-            self.screens
-                .notices
-                .toast(&id, crate::notice::Tone::Bad, note.said());
+            match &mut self.screens.bag {
+                Some(bag) => bag.say(note.said(), true),
+                None => self
+                    .screens
+                    .notices
+                    .toast(&id, crate::notice::Tone::Bad, note.said()),
+            }
         }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).

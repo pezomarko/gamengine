@@ -488,10 +488,12 @@ What every page shares:
   the cells, the two ways out: **Storage** (`bag.storage`) and **Gear** with its key's cap
   (`bag.gear`: what is worn, shown or hidden beside the window);
 - four buttons for the picked thing, each off with its reason:
-  **Use** (`bag.use`): a stack that sits on the bar is used as its cell's key uses it
-  (the client presses that key for a frame, MODES.md 11.3, and asks the hub for the
-  inventory again two and a half seconds later); off for a stack that is on no cell
-  (`Drag it onto your bar first. Its key then uses one.`), for gear and for a part.
+  **Use** (`bag.use`, Enter or a double click on the stack): a stack that sits on the bar
+  is used as its cell's key uses it (the client asks the next tick for that cell,
+  `Input::use_asked`, MODES.md 11.3, and asks the hub for the inventory again two and a
+  half seconds later), and a refusal is said in the window's own line; off for a stack
+  that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
+  for a part.
   **Wear** / **Take off** (`bag.wear`; asked of the zone; one a second): off for
   supplies, for a part, and for a weapon these hands cannot use, with that sentence.
   **Sell** (`bag.sell`): to the price page; off while worn, and without a stall of one's

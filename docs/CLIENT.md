@@ -162,8 +162,8 @@ focus, the scroll positions, the carets and the widget the button went down on.
   `Enter` or `Escape` again, and with `Ctrl` held a key types nothing.
 - **Pointer.** While a screen is up the pointer is free and drawn by the system; mouse look
   is off. A click is a press and a release on the same widget, in one frame or in many; a
-  double click is two presses on the same row of a list (not one on a button and one on
-  the row that came up under it). The game takes the pointer back by itself only while
+  double click is two presses on the same row of a list or the same thing of a grid (not
+  one on a button and one on the row that came up under it). The game takes the pointer back by itself only while
   its window has the keyboard.
 - **Paste.** `Ctrl+V` and `Shift+Insert` put the clipboard's text where typing would go (a
   password manager's password is not typed by hand): the desktop only (the `arboard`
