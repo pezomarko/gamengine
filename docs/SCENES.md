@@ -460,7 +460,10 @@ without the player is the core with main, c4ddd70e; with it c6cd8812):
 | WebGPU | 2,373,611 to 2,403,528: **+29,917** (cap 3,145,728) | 784,365 to 792,794: **+8,429** (cap 1,048,576) |
 | WebGL2 | 4,350,974 to 4,378,750: **+27,776** (cap 5,242,880) | 1,349,160 to 1,358,072: **+8,912** (cap 1,572,864) |
 
-(The act's 440 lines are still in both: they go with the rite's own package.)
+With the rite on scenes the act's 674 lines went (2026-12-26; main db8e291a on the laptop,
+the rite's package 52ee5f35 on the mini, the same pinned tools): WebGPU 2,404,181 to
+2,392,654, **-11,527** (packed 793,985 to 790,241, **-3,744**); WebGL2 4,379,286 to
+4,368,354, **-10,932** (packed 1,358,001 to 1,354,365, **-3,636**).
 
 **Not built**: a `clip` by key over a stance (no row has one); a cue at a place; the
 game's own lines over a scene (a lost connection; the dungeon's closing at 60 and 10
