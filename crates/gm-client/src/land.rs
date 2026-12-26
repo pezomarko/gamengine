@@ -7,10 +7,14 @@
 //!   (WORLD.md 8: loading by the eye's place is a package of its own). A zone's land is
 //!   meshed whole.
 //! - **The ground** is a mesh a tile, at four steps: every node, every second, fourth and
-//!   eighth, each step with vertices of its own (the mean paint of the cells a coarse cell
-//!   covers, the normals of the coarse surface) and an index buffer all tiles share. A step
+//!   eighth, each step with vertices of its own (the mean flat colour of the cells about a
+//!   node, the normals of the coarse surface) and an index buffer all tiles share. A step
 //!   is chosen by how many pixels a cell of it covers. Round every step hangs a skirt as
 //!   deep as the tile's edges ever stand off a coarser neighbour's, so no crack shows sky.
+//! - **What it wears** (`wear`, CONTENT.md 16): near the eye a pixel reads the kinds of the
+//!   four cells about it from one texture of every tile's kinds and blends their tiles from
+//!   the land's texture array; rock and snow are laid over by steepness and height; past
+//!   512 m only the flat colours are drawn, by a pipeline of their own.
 //! - **The solids** are one mesh a tile: the faces `gm_land::shape` makes of each, in the
 //!   paints of its look; one that crosses a tile's edge is drawn by the first tile that
 //!   carries it.
@@ -43,6 +47,7 @@ use crate::world::WorldMesh;
 
 mod trees;
 mod water;
+mod wear;
 
 /// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
 /// landmarks (WORLD.md 8).
@@ -376,14 +381,18 @@ struct GroundVertex {
     paint: [u8; 4],
 }
 
-/// A corner of a solid's face (land.wgsl `SolidIn`): 20 bytes.
+/// A corner of a solid's face (land.wgsl `SolidIn`): 28 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 struct SolidVertex {
     /// x and y from the corner of the tile that draws it, z as it is.
     pos: [f32; 3],
     normal: [i8; 4],
+    /// The tint (`wear::TINT_ONE` to the one) and the layer of the land's tiles it wears;
+    /// or its flat colour, sRGB, and `wear::NO_LAYER`.
     paint: [u8; 4],
+    /// Where it is on its tile, in repeats.
+    uv: [f32; 2],
 }
 
 /// A tile as the shader is told of it, an instance: 32 bytes.
@@ -419,6 +428,9 @@ struct TileMesh {
     falls: usize,
     /// The scenery placed by rule that stands on it.
     grove: trees::Grove,
+    /// Its cells' kinds with a ring of its neighbours' round them, (cells + 2) a side,
+    /// row by row from the south-west (a kind of no tile held: the nearest of its own).
+    kinds: Vec<u8>,
 }
 
 /// A land's meshes, until the renderer takes them.
@@ -432,6 +444,8 @@ pub struct Mesh {
     models: Vec<String>,
     pack: Option<std::path::PathBuf>,
     bands: Option<trees::Bands>,
+    /// What the land wears (CONTENT.md 16).
+    wears: wear::Wears,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -544,7 +558,13 @@ impl Land {
         let read_ms = began.elapsed().as_secs_f32() * 1000.0;
 
         let meshing = web_time::Instant::now();
-        let palette: Vec<[u8; 3]> = land.manifest.palette.iter().map(|p| p.rgb).collect();
+        // What the land wears (CONTENT.md 16), by its name: its directory's.
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let wears =
+            wear::Wears::of_land(&name, &land.manifest.palette, crate::art::pack().as_deref());
         let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
         let paints: Vec<(String, [u8; 3])> = land
             .manifest
@@ -562,7 +582,7 @@ impl Land {
         let drawn = if drawn.is_empty() { &tiles } else { &drawn };
         let mut mesh = Mesh::build(
             drawn,
-            &palette,
+            wears,
             unseen,
             (&land.manifest.waters, &paints),
             threads,
@@ -637,6 +657,9 @@ impl Land {
     pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
         let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(far);
+        // The pack's index is read for what the land wears, from where the client reads
+        // a map's tiles.
+        crate::art::set_root(&crate::install_root().join(&opts.assets));
         let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
         land.dress(opts);
         Ok(land)
@@ -672,6 +695,7 @@ impl Land {
             )
             .into());
         }
+        crate::art::set_root(&crate::install_root().join(&opts.assets));
         let mut land = Land::read(&found, dir, None, f32::INFINITY)?;
         land.far = opts
             .land_far
@@ -926,6 +950,32 @@ impl Heights<'_> {
     }
 }
 
+/// The kinds of the tiles held, by a cell's place among all the land's cells.
+struct Kinds<'a> {
+    cells: i64,
+    tiles: HashMap<[i32; 2], &'a [u8]>,
+}
+
+impl Kinds<'_> {
+    /// The kind of cell `(i, j)` of the land, where a tile that holds it is held: none
+    /// where none is, `NO_KIND` where the tile has no kinds.
+    fn at(&self, i: i64, j: i64) -> Option<u8> {
+        let n = self.cells;
+        let (c, r) = (i.div_euclid(n), j.div_euclid(n));
+        let kinds = self.tiles.get(&[c as i32, r as i32])?;
+        Some(
+            kinds
+                .get(((j - r * n) * n + (i - c * n)) as usize)
+                .copied()
+                .unwrap_or(NO_KIND),
+        )
+    }
+}
+
+/// The kind of a cell of a tile that has none: past every palette (`wear::PAINTS`' last),
+/// so it wears `NO_PAINT`.
+const NO_KIND: u8 = 255;
+
 /// The index of a step's shared buffer: the cells' two triangles each, the cell's
 /// south-west corner first (its paint is the triangle's), then the four skirts. `hole` says
 /// which cells of the step are not drawn.
@@ -1015,7 +1065,7 @@ fn to_byte(l: f32) -> u8 {
 impl Mesh {
     fn build(
         tiles: &[(Tile, TileData)],
-        palette: &[[u8; 3]],
+        wears: wear::Wears,
         unseen: Option<usize>,
         (waters, paints): (&[gm_land::regions::Water], &[(String, [u8; 3])]),
         threads: usize,
@@ -1024,6 +1074,13 @@ impl Mesh {
         let heights = Heights {
             cells: (side / spacing) as i64,
             tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
+        };
+        let kinds = Kinds {
+            cells: (side / spacing) as i64,
+            tiles: tiles
+                .iter()
+                .map(|(t, d)| (t.at(), d.kinds.as_slice()))
+                .collect(),
         };
         // The water, cut once: its falls ask the ground of the tiles held.
         let wet = water::Wet::of(waters, paints, side, |x, y| {
@@ -1044,12 +1101,14 @@ impl Mesh {
             let jobs: Vec<_> = tiles
                 .chunks(share)
                 .map(|chunk| {
-                    let (heights, held, wet) = (&heights, &held, &wet);
+                    let (heights, kinds, held, wet, wears) =
+                        (&heights, &kinds, &held, &wet, &wears);
                     scope.spawn(move || {
                         chunk
                             .iter()
                             .map(|(tile, data)| {
-                                TileMesh::build(tile, data, heights, held, palette, unseen, wet)
+                                let around = (heights, kinds, held.as_slice());
+                                TileMesh::build(tile, data, around, wears, unseen, wet)
                             })
                             .collect::<Vec<_>>()
                     })
@@ -1067,6 +1126,7 @@ impl Mesh {
             models: Vec::new(),
             pack: None,
             bands: None,
+            wears,
         }
     }
 
@@ -1090,9 +1150,8 @@ impl TileMesh {
     fn build(
         tile: &Tile,
         data: &TileData,
-        heights: &Heights<'_>,
-        held: &[[i32; 2]],
-        palette: &[[u8; 3]],
+        (heights, kinds, held): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]]),
+        wears: &wear::Wears,
         unseen: Option<usize>,
         wet: &water::Wet,
     ) -> TileMesh {
@@ -1104,14 +1163,78 @@ impl TileMesh {
         );
         let step_quarters = tile.scale().quarters();
         let drop = skirt_drop(tile);
-        // Each cell's paint as light, and whether it is a hole.
-        let paint_of = |i: u32, j: u32| -> [u8; 3] {
-            data.kinds
-                .get((j * n + i) as usize)
-                .and_then(|&k| palette.get(k as usize))
-                .copied()
-                .unwrap_or(NO_PAINT)
+        // The cells about the tile as far as a coarse node's mean reaches, its neighbours'
+        // where they are held: each one's kind, and its flat colour (as light) at the
+        // height of its middle (open ground's colour goes by the height).
+        const RING: i64 = 1 << (STEPS - 1);
+        let span = n as i64 + 2 * RING;
+        let mut around_kind: Vec<Option<u8>> = Vec::with_capacity((span * span) as usize);
+        let mut around_colour: Vec<Option<[f32; 3]>> = Vec::with_capacity((span * span) as usize);
+        for j in -RING..n as i64 + RING {
+            for i in -RING..n as i64 + RING {
+                let inside = (0..n as i64).contains(&i) && (0..n as i64).contains(&j);
+                let kind = if inside {
+                    Some(
+                        data.kinds
+                            .get((j * n as i64 + i) as usize)
+                            .copied()
+                            .unwrap_or(NO_KIND),
+                    )
+                } else {
+                    kinds.at(node_x + i, node_y + j)
+                };
+                let colour = kind.and_then(|k| {
+                    let h = |di: i64, dj: i64| {
+                        if inside {
+                            Some(tile.height((i + di) as u32, (j + dj) as u32))
+                        } else {
+                            heights.at(node_x + i + di, node_y + j + dj)
+                        }
+                    };
+                    let z = (h(0, 0)? + h(1, 0)? + h(0, 1)? + h(1, 1)?) * 0.25;
+                    Some(wears.flat_at(k as usize, z))
+                });
+                around_kind.push(kind);
+                around_colour.push(colour);
+            }
+        }
+        let around = |i: i64, j: i64| ((j + RING) * span + (i + RING)) as usize;
+        // A node's colour at a step of `k` cells: the mean of the cells about it (two by
+        // two of the step's), so that kinds blend across their borders far off too.
+        let node_paint = |i: i64, j: i64, k: i64| -> [u8; 3] {
+            let (mut sum, mut count) = ([0f32; 3], 0);
+            for dj in -k..k {
+                for di in -k..k {
+                    if let Some(c) = around_colour[around(i + di, j + dj)] {
+                        for q in 0..3 {
+                            sum[q] += c[q];
+                        }
+                        count += 1;
+                    }
+                }
+            }
+            if count == 0 {
+                NO_PAINT
+            } else {
+                sum.map(|c| to_byte(c / count as f32))
+            }
         };
+        // The kinds a pixel reads: the tile's cells and a ring of its neighbours'.
+        let side_block = n as i64 + 2;
+        let mut kind_block = Vec::with_capacity((side_block * side_block) as usize);
+        for bj in 0..side_block {
+            for bi in 0..side_block {
+                let (i, j) = (bi - 1, bj - 1);
+                let own = || {
+                    let (i, j) = (i.clamp(0, n as i64 - 1), j.clamp(0, n as i64 - 1));
+                    data.kinds
+                        .get((j * n as i64 + i) as usize)
+                        .copied()
+                        .unwrap_or(NO_KIND)
+                };
+                kind_block.push(around_kind[around(i, j)].unwrap_or_else(own));
+            }
+        }
         let mut ground = Vec::new();
         let mut first = [0u32; STEPS];
         let mut holes: [Vec<bool>; STEPS] = Default::default();
@@ -1125,33 +1248,21 @@ impl TileMesh {
             };
             let m = n / k;
             first[step] = ground.len() as u32;
-            // The mean paint of the cells a cell of this step covers; a hole when half of
-            // them are.
-            let mut paints = Vec::with_capacity((m * m) as usize);
+            // A cell of this step is a hole when half of the cells it covers are.
             for b in 0..m {
                 for a in 0..m {
-                    let (mut sum, mut gone) = ([0f32; 3], 0);
+                    let mut gone = 0;
                     for j in b * k..(b + 1) * k {
                         for i in a * k..(a + 1) * k {
-                            let c = paint_of(i, j);
-                            for q in 0..3 {
-                                sum[q] += to_light(c[q]);
-                            }
                             gone += tile.is_hole(i, j) as u32;
                         }
                     }
-                    let paint = if k == 1 {
-                        paint_of(a, b)
-                    } else {
-                        sum.map(|c| to_byte(c / (k * k) as f32))
-                    };
-                    paints.push(paint);
                     holes[step].push(gone * 2 >= k * k);
                 }
             }
-            let paint_at = |a: u32, b: u32| paints[(b.min(m - 1) * m + a.min(m - 1)) as usize];
-            let corner = |a: u32, b: u32, paint: [u8; 3], skirt: bool| -> GroundVertex {
+            let corner = |a: u32, b: u32, skirt: bool| -> GroundVertex {
                 let (i, j) = (a * k, b * k);
+                let paint = node_paint(i as i64, j as i64, k as i64);
                 // The slope of the surface this step draws: across two of its cells, or
                 // one where the land ends.
                 let h = |di: i64, dj: i64| {
@@ -1182,7 +1293,7 @@ impl TileMesh {
             };
             for b in 0..=m {
                 for a in 0..=m {
-                    ground.push(corner(a, b, paint_at(a, b), false));
+                    ground.push(corner(a, b, false));
                 }
             }
             // The skirts' lower corners, in the order `step_indices` names them.
@@ -1194,7 +1305,7 @@ impl TileMesh {
                         2 => (t, m),
                         _ => (0, t),
                     };
-                    ground.push(corner(a, b, paint_at(a, b), true));
+                    ground.push(corner(a, b, true));
                 }
             }
         }
@@ -1227,15 +1338,15 @@ impl TileMesh {
                 continue;
             }
             solids_made += 1;
-            let paint = |index: Option<u8>| -> [u8; 3] {
+            let worn = |list: &[wear::Worn], index: Option<u8>| {
                 index
-                    .and_then(|i| palette.get(i as usize))
+                    .and_then(|i| list.get(i as usize))
                     .copied()
-                    .unwrap_or(NO_PAINT)
+                    .unwrap_or(wear::Worn::paint(NO_PAINT))
             };
             let (walls, roof) = (
-                paint(look.map(|l: Look| l.walls)),
-                paint(look.map(|l: Look| l.roof)),
+                worn(&wears.walls, look.map(|l: Look| l.walls)),
+                worn(&wears.roof, look.map(|l: Look| l.roof)),
             );
             let origin = [
                 (solid.at[0] as i64 - cx) as f32,
@@ -1244,9 +1355,38 @@ impl TileMesh {
             ];
             for face in gm_land::shape::faces(solid) {
                 let n = gm_land::shape::normal(&face);
-                let c = if face.roof { roof } else { walls };
+                let w = if face.roof { roof } else { walls };
+                let paint = w.vertex_paint();
+                // Its tile in the world's own metres (WORLD.md 8): across the face and up
+                // it (a roof: along its eaves and up its slope), from the land's origin,
+                // so a long wall repeats its tile along its length; the whole repeats
+                // below the face's least are taken off, which the tile does not see.
+                let (across, up) = face_axes(n);
+                let at = |v: &[f32; 3]| {
+                    DVec3::new(
+                        solid.at[0] as f64 + v[0] as f64,
+                        solid.at[1] as f64 + v[1] as f64,
+                        solid.at[2] as f64 + v[2] as f64,
+                    )
+                };
+                let uv: Vec<[f64; 2]> = face
+                    .corners
+                    .iter()
+                    .map(|v| {
+                        let (u, t) = (at(v).dot(across), -at(v).dot(up));
+                        let uv = if w.turn { [t, u] } else { [u, t] };
+                        uv.map(|c| c / w.repeat as f64)
+                    })
+                    .collect();
+                let least = |a: usize| {
+                    uv.iter()
+                        .map(|c| c[a])
+                        .fold(f64::INFINITY, f64::min)
+                        .floor()
+                };
+                let (least_u, least_v) = (least(0), least(1));
                 let base = solids.len() as u32;
-                for v in &face.corners {
+                for (v, uv) in face.corners.iter().zip(&uv) {
                     let pos = [origin[0] + v[0], origin[1] + v[1], origin[2] + v[2]];
                     for (a, at) in pos.iter().enumerate() {
                         bounds.0[a] = bounds.0[a].min(*at);
@@ -1260,7 +1400,8 @@ impl TileMesh {
                             (n[2] * 127.0).round() as i8,
                             0,
                         ],
-                        paint: [c[0], c[1], c[2], 0],
+                        paint,
+                        uv: [(uv[0] - least_u) as f32, (uv[1] - least_v) as f32],
                     });
                 }
                 for k in 1..face.corners.len() as u32 - 1 {
@@ -1281,7 +1422,8 @@ impl TileMesh {
                 solids.push(SolidVertex {
                     pos: *pos,
                     normal,
-                    paint: [paint[0], paint[1], paint[2], 0],
+                    paint: [paint[0], paint[1], paint[2], wear::NO_LAYER],
+                    uv: [0.0; 2],
                 });
             }
             for k in 1..corners.len() as u32 - 1 {
@@ -1369,8 +1511,23 @@ impl TileMesh {
             water_triangles,
             falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
             grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances),
+            kinds: kind_block,
         }
     }
+}
+
+/// The axes a solid's face wears its tile along, unit: across it, level (on a wall the way
+/// a viewer facing it sees to the right; on a roof along its eaves), and up it (on a wall
+/// straight up, on a roof up its slope, on a level face to the north).
+fn face_axes(n: [f32; 3]) -> (DVec3, DVec3) {
+    let n = DVec3::new(n[0] as f64, n[1] as f64, n[2] as f64);
+    let level = DVec3::new(-n.y, n.x, 0.0);
+    let across = if level.length() > 1e-4 {
+        level.normalize()
+    } else {
+        DVec3::X
+    };
+    (across, n.cross(across).normalize_or_zero())
 }
 
 /// The first tile, in the land's order (by row, then column), among those held that carry
@@ -1462,6 +1619,10 @@ pub struct Seen {
 /// A land on the GPU, and what the next frame draws of it.
 pub struct Drawn {
     ground_pipeline: wgpu::RenderPipeline,
+    /// The ground of the tiles wholly past `tiles_reach` (units; below 0 where no tile is
+    /// read, as on an adapter that is a CPU): the flat colours only.
+    ground_far_pipeline: wgpu::RenderPipeline,
+    tiles_reach: f64,
     solid_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
     block: wgpu::Buffer,
@@ -1477,9 +1638,9 @@ pub struct Drawn {
     /// How far it is drawn, and how many pixels a cell covers before the next step is taken.
     far: f32,
     pub cell_pixels: f32,
-    /// This frame's: the tiles whose ground is drawn with their step, the tiles whose
-    /// solids are.
-    ground_draws: Vec<(u32, u8)>,
+    /// This frame's: the tiles whose ground is drawn, whether past the tiles' reach, and
+    /// their step; the tiles whose solids are.
+    ground_draws: Vec<(u32, bool, u8)>,
     solid_draws: Vec<u32>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
@@ -1548,6 +1709,205 @@ fn step_at(distance: f64, spacing: f64, pixels: f64, cell_pixels: f64) -> usize 
         .unwrap_or(STEPS - 1)
 }
 
+/// A texture array of two layers of white where the land reads no tile (an adapter that
+/// is a CPU, a land that wears none): the bind group must have one.
+fn no_tiles(gpu: &Gpu) -> wgpu::Texture {
+    let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("land no tiles"),
+        size: wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 2,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    gpu.queue.write_texture(
+        tex.as_image_copy(),
+        &[255u8; 4 * 4 * 4 * 2],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(16),
+            rows_per_image: Some(4),
+        },
+        wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 2,
+        },
+    );
+    tex
+}
+
+/// The side of the noise the ground's blends and rules read (land.wgsl `noise4`).
+const NOISE_SIDE: u32 = 256;
+
+/// A value of 0 to 1 at a whole point of the plane and a channel, the same on every machine.
+fn hash01(x: u32, y: u32, c: u32) -> f32 {
+    let mut h =
+        x.wrapping_mul(0x8da6_b343) ^ y.wrapping_mul(0xd816_3841) ^ c.wrapping_mul(0xcb1a_b31f);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2c1b_3c6d);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297a_2d39);
+    h ^= h >> 15;
+    (h >> 8) as f32 / 16_777_216.0
+}
+
+/// Value noise of cells of `cell` texels at texel `(x, y)`, tiling every `NOISE_SIDE`.
+fn value_noise(x: u32, y: u32, cell: u32, c: u32) -> f32 {
+    let period = NOISE_SIDE / cell;
+    let (fx, fy) = (
+        (x % cell) as f32 / cell as f32,
+        (y % cell) as f32 / cell as f32,
+    );
+    let (ix, iy) = (x / cell, y / cell);
+    let at = |dx: u32, dy: u32| hash01((ix + dx) % period, (iy + dy) % period, c);
+    let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (u, v) = (ease(fx), ease(fy));
+    let low = at(0, 0) + (at(1, 0) - at(0, 0)) * u;
+    let high = at(0, 1) + (at(1, 1) - at(0, 1)) * u;
+    low + (high - low) * v
+}
+
+/// The noise the ground reads (land.wgsl `noise`, `noise3`), RGBA bytes, `NOISE_SIDE` a
+/// side: red a value at each texel (filtered, value noise of a cell a texel), green three
+/// octaves of value noise summed (cells of four, two and one texels, weighed 4, 2, 1).
+fn noise_bytes() -> Vec<u8> {
+    let mut out = Vec::with_capacity((NOISE_SIDE * NOISE_SIDE * 4) as usize);
+    let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    for y in 0..NOISE_SIDE {
+        for x in 0..NOISE_SIDE {
+            let octaves = (4.0 * value_noise(x, y, 4, 1)
+                + 2.0 * value_noise(x, y, 2, 2)
+                + value_noise(x, y, 1, 3))
+                / 7.0;
+            out.extend([byte(hash01(x, y, 0)), byte(octaves), 0, 255]);
+        }
+    }
+    out
+}
+
+fn noise_texture(gpu: &Gpu) -> wgpu::Texture {
+    let size = wgpu::Extent3d {
+        width: NOISE_SIDE,
+        height: NOISE_SIDE,
+        depth_or_array_layers: 1,
+    };
+    let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("land noise"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    gpu.queue.write_texture(
+        tex.as_image_copy(),
+        &noise_bytes(),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(NOISE_SIDE * 4),
+            rows_per_image: Some(NOISE_SIDE),
+        },
+        size,
+    );
+    tex
+}
+
+/// Every tile's kinds in one picture of bytes: a block of (cells + 2) a side a tile, in
+/// rows of `columns` blocks (WORLD.md 8, "The land wears its tiles").
+struct KindAtlas {
+    columns: u32,
+    block: u32,
+    width: u32,
+    height: u32,
+    bytes: Vec<u8>,
+}
+
+impl KindAtlas {
+    /// The blocks of `kinds` (one a tile, in the tiles' order) laid out within a side of
+    /// `max_side`; where they do not fit, none (the ground is then its flat colours: the
+    /// shader reads a block of nothing).
+    fn of<'a>(
+        kinds: impl ExactSizeIterator<Item = &'a [u8]>,
+        cells: u32,
+        max_side: u32,
+    ) -> KindAtlas {
+        let count = kinds.len().max(1) as u32;
+        let block = cells + 2;
+        let columns = (count as f64).sqrt().ceil() as u32;
+        let rows = count.div_ceil(columns.max(1));
+        let (width, height) = (columns * block, rows * block);
+        if width > max_side || height > max_side {
+            log::warn!(
+                "the land's kinds take {width} x {height} texels, more than this adapter's {max_side}: its ground is drawn in flat colours"
+            );
+            return KindAtlas {
+                columns: 1,
+                block: 0,
+                width: 1,
+                height: 1,
+                bytes: vec![NO_KIND],
+            };
+        }
+        let mut bytes = vec![NO_KIND; (width * height) as usize];
+        for (k, tile) in kinds.enumerate() {
+            let (c, r) = (k as u32 % columns, k as u32 / columns);
+            for (j, row) in tile.chunks_exact(block as usize).enumerate() {
+                let at = ((r * block + j as u32) * width + c * block) as usize;
+                bytes[at..at + block as usize].copy_from_slice(row);
+            }
+        }
+        KindAtlas {
+            columns,
+            block,
+            width,
+            height,
+            bytes,
+        }
+    }
+
+    /// Where tile `k`'s block begins, texels.
+    fn origin(&self, k: usize) -> [u32; 2] {
+        let k = k as u32;
+        [k % self.columns * self.block, k / self.columns * self.block]
+    }
+
+    fn texture(&self, gpu: &Gpu) -> wgpu::Texture {
+        let size = wgpu::Extent3d {
+            width: self.width,
+            height: self.height,
+            depth_or_array_layers: 1,
+        };
+        let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("land kinds"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Uint,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        gpu.queue.write_texture(
+            tex.as_image_copy(),
+            &self.bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(self.width),
+                rows_per_image: Some(self.height),
+            },
+            size,
+        );
+        tex
+    }
+}
+
 impl Drawn {
     pub fn new(
         gpu: &Gpu,
@@ -1562,18 +1922,68 @@ impl Drawn {
             label: Some("land"),
             source: wgpu::ShaderSource::Wgsl(include_str!("land.wgsl").into()),
         });
+        let fragment = wgpu::ShaderStages::FRAGMENT;
+        let uniform = |binding: u32, visibility| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
+        let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let block_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("land"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                uniform(0, both),
+                // What the land wears, its tiles, each tile's kinds and the noise its rules
+                // read (WORLD.md 8).
+                uniform(1, both),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: both,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: both,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                    count: None,
+                },
+            ],
         });
         let block = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("land"),
@@ -1581,13 +1991,85 @@ impl Drawn {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+        let cells = mesh.side / mesh.spacing;
+        // An adapter that is a CPU reads no tile: its ground is the flat colours.
+        let tiles_on = !cpu && !mesh.wears.layers.is_empty();
+        let (tiles_texture, side) = if tiles_on {
+            let (texture, plan) = crate::render::tile_array(gpu, &mesh.wears.layers, "land tiles");
+            (texture, plan.side)
+        } else {
+            (no_tiles(gpu), 4)
+        };
+        let worn = gpu.buffer(
+            "land wears",
+            wgpu::BufferUsages::UNIFORM,
+            bytemuck::bytes_of(&mesh.wears.block(tiles_on, cells, side)),
+        );
+        let tiles_view = tiles_texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let tile_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("land tiles"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_w: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            lod_min_clamp: 0.0,
+            lod_max_clamp: 32.0,
+            compare: None,
+            anisotropy_clamp: if cpu { 1 } else { crate::render::ANISOTROPY },
+            border_color: None,
+        });
+        // Each tile's kinds in one texture of bytes, a block a tile, side by side.
+        let atlas = KindAtlas::of(
+            mesh.tiles.iter().map(|t| t.kinds.as_slice()),
+            cells,
+            device.limits().max_texture_dimension_2d,
+        );
+        let kinds_texture = atlas.texture(gpu);
+        let kinds_view = kinds_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let noise_view = noise_texture(gpu).create_view(&wgpu::TextureViewDescriptor::default());
+        let kind_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("land kinds"),
+            ..Default::default()
+        });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("land"),
             layout: &block_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: block.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: block.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: worn.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&tiles_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&tile_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&kinds_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&noise_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::Sampler(&kind_sampler),
+                },
+            ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("land"),
@@ -1648,30 +2130,40 @@ impl Drawn {
             })
         };
         // A skirt is seen from either side of the crack it closes: the ground is not culled.
+        let ground_buffers = [
+            Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<GroundVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Uint16x2, 1 => Snorm16x2, 2 => Uint8x4],
+            }),
+            Some(tile_layout.clone()),
+        ];
         let ground_pipeline = pipeline(
             "land ground",
             "vs_ground",
-            "fs_land",
-            &[
-                Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GroundVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Uint16x2, 1 => Snorm16x2, 2 => Uint8x4],
-                }),
-                Some(tile_layout.clone()),
-            ],
+            "fs_ground",
+            &ground_buffers,
+            None,
+            true,
+        );
+        // The ground past the tiles' reach: the flat colours only (WORLD.md 8).
+        let ground_far_pipeline = pipeline(
+            "land ground far",
+            "vs_ground",
+            "fs_ground_far",
+            &ground_buffers,
             None,
             true,
         );
         let solid_pipeline = pipeline(
             "land solids",
             "vs_solid",
-            "fs_land",
+            "fs_solid",
             &[
                 Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<SolidVertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4],
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4, 5 => Float32x2],
                 }),
                 Some(tile_layout),
             ],
@@ -1691,7 +2183,6 @@ impl Drawn {
 
         // The trees: the models of the land's list from the pack, where any tile held
         // has a tree.
-        let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
         let trees = match &mesh.pack {
             Some(pack) if mesh.tiles.iter().any(|t| !t.grove.is_empty()) => {
                 Some(trees::Trees::new(
@@ -1707,7 +2198,6 @@ impl Drawn {
             _ => None,
         };
 
-        let cells = mesh.side / mesh.spacing;
         let steps = std::array::from_fn(|step| {
             let k = 1u32 << step;
             let m = if cells.is_multiple_of(k) {
@@ -1725,7 +2215,18 @@ impl Drawn {
                 indices.len() as u32,
             )
         });
-        let instances: Vec<TileInstance> = mesh.tiles.iter().map(|t| t.instance).collect();
+        // Each tile is told where its kinds' block lies.
+        let instances: Vec<TileInstance> = mesh
+            .tiles
+            .iter()
+            .enumerate()
+            .map(|(k, t)| {
+                let mut instance = t.instance;
+                let at = atlas.origin(k);
+                (instance.more[2], instance.more[3]) = (at[0] as f32, at[1] as f32);
+                instance
+            })
+            .collect();
         let instances = gpu.buffer(
             "land tiles",
             wgpu::BufferUsages::VERTEX,
@@ -1788,6 +2289,12 @@ impl Drawn {
             .collect();
         Drawn {
             ground_pipeline,
+            ground_far_pipeline,
+            tiles_reach: if tiles_on {
+                wear::TILES_TO as f64
+            } else {
+                -1.0
+            },
             solid_pipeline,
             sky_pipeline,
             block,
@@ -1885,7 +2392,8 @@ impl Drawn {
                 );
                 let own = tile.holed.as_ref().map(|own| own.each_ref().map(|l| l.1));
                 if let Some(count) = ground_indices(own.as_ref(), &shared, step) {
-                    self.ground_draws.push((k as u32, step as u8));
+                    let past = distance > self.tiles_reach;
+                    self.ground_draws.push((k as u32, past, step as u8));
                     seen.tiles += 1;
                     seen.by_step[step] += 1;
                     seen.triangles += count / 3;
@@ -1909,8 +2417,10 @@ impl Drawn {
                 trees.take(&tile.grove, anchor, eye, &planes);
             }
         }
-        // By step, so that a step's indices are bound once.
-        self.ground_draws.sort_by_key(|&(k, step)| (step, k));
+        // The near ground first, then by step, so that a pipeline is set once and a step's
+        // indices are bound once.
+        self.ground_draws
+            .sort_by_key(|&(k, past, step)| (past, step, k));
         seen.draws = seen.tiles + seen.solid_meshes + 1;
         if let Some(trees) = &mut self.trees {
             trees.finish(gpu);
@@ -1957,11 +2467,19 @@ impl Drawn {
     /// The ground and the solids of the frame `prepare` was told of.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         if !self.ground_draws.is_empty() {
-            pass.set_pipeline(&self.ground_pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_vertex_buffer(1, self.instances.slice(..));
             let mut bound = None;
-            for &(k, step) in &self.ground_draws {
+            let mut far = None;
+            for &(k, past, step) in &self.ground_draws {
+                if far != Some(past) {
+                    pass.set_pipeline(if past {
+                        &self.ground_far_pipeline
+                    } else {
+                        &self.ground_pipeline
+                    });
+                    far = Some(past);
+                }
                 let tile = &self.tiles[k as usize];
                 let step = step as usize;
                 let count = match &tile.holed {
@@ -2448,12 +2966,26 @@ mod tests {
         );
         // Its bounds reach past the tile it is drawn with.
         assert!(mesh.tiles[0].solid_bounds.1[0] > 1024.0);
-        // The ground's first step wears the cells' own paints, the coarser ones their mean.
+        // A corner of the ground wears the mean of the cells about it (no pack here, so
+        // each paint its own colour): the land's corner its one cell's, the next corner
+        // along half the hills' and half the road's, in light; the coarser steps likewise.
         let first = &mesh.tiles[0].ground;
         assert_eq!(&first[0].paint[..3], &[130, 136, 90]);
-        assert_eq!(&first[1].paint[..3], &[176, 156, 120]);
+        let half = [0, 1, 2]
+            .map(|c| to_byte((to_light([130, 136, 90][c]) + to_light([176, 156, 120][c])) / 2.0));
+        assert_eq!(&first[1].paint[..3], &half);
         let coarse = &first[117].paint;
         assert!(coarse[0] > 130 && coarse[0] < 176, "{coarse:?}");
+        // Each tile's kinds go to the GPU with a ring of its neighbours': the west tile's
+        // east ring is the east tile's west column, its west ring (no tile) its own.
+        let (n, block) = (8usize, 10usize);
+        let kinds = &mesh.tiles[0].kinds;
+        assert_eq!(kinds.len(), block * block);
+        for j in 1..=n {
+            assert_eq!(kinds[j * block + n + 1], 0, "the east tile's first column");
+            assert_eq!(kinds[j * block], 0, "its own first column again");
+            assert_eq!(kinds[j * block + 2], 1);
+        }
         // A corner's height is its node's, and its normal leans against the slope.
         let v = first[9 + 1];
         assert_eq!((v.node, v.rise), (1 | (1 << 8), 128 * 2 / 8));
@@ -2705,7 +3237,7 @@ mod tests {
             for v in &c {
                 assert_eq!(
                     (v.pos[2], v.normal, v.paint),
-                    (50.0, [0, 0, 127, 0], [64, 104, 132, 0])
+                    (50.0, [0, 0, 127, 0], [64, 104, 132, wear::NO_LAYER])
                 );
                 assert!(
                     (100.0..=1024.0).contains(&v.pos[0]) && (300.0..=700.0).contains(&v.pos[1])

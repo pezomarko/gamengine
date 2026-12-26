@@ -1,0 +1,304 @@
+# What the land wears (docs/CONTENT.md 16, docs/WORLD.md 8). A row says what a paint of a
+# land's palette wears: as a kind of ground (`[[ground]]`, by its key) or as the colour of a
+# solid's walls and roof (`[[solid]]`). A wear is a tile of the pack (its own name in
+# assets/textures/textures.toml), the metres one repeat covers (the tile's span when not
+# said), a tint (factors in linear light, 1 when not said), a macro (the same tile again at
+# `macro_m`, its luminance over its mean raised to `macro_k`), how soft its edge is against
+# another kind (`soft`, 0.12 when not said) and a quarter turn of the picture (`turn`); or a
+# flat `colour`. A paint no row names is drawn in its paint, flat. `gm-tools content check`
+# holds every row to the tiles and to the lands' palettes.
+#
+# The values are the valley's designer's (G2, 2026-12-26: the table and its page are kept
+# outside the repository, "What the valley wears"), taken in by K3. Where the drawing does
+# not do what the designer's table asks yet, the row says so.
+
+# ---------------------------------------------------------------------------- the ground
+
+[[ground]]
+kind = "bo_grass"
+tile = "meadow"
+metres = 8.0
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_garden"
+tile = "meadow"
+metres = 8.0
+tint = [1.04, 1.02, 0.92]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_clearing"
+tile = "meadow"
+metres = 8.0
+tint = [1.15, 1.05, 1.2]
+macro_m = 42.0
+
+# drier grass: above the open ground's line (the rule) and the monastery's outer court
+[[ground]]
+kind = "bo_rough"
+tile = "meadow"
+metres = 8.0
+tint = [1.45, 1.08, 1.6]
+macro_m = 42.0
+
+# The designer's wood edge is its weight averaged over 3 x 3 nodes (about 8 m); the drawing
+# has no such pass yet, and a softer edge stands in for it.
+[[ground]]
+kind = "bo_forest"
+tile = "forest_floor"
+metres = 8.0
+tint = [0.82, 0.92, 0.86]
+macro_m = 42.0
+soft = 0.3
+
+# rows and furrows along the contour want a frame; from above until then
+[[ground]]
+kind = "bo_field"
+tile = "field_crop"
+metres = 8.0
+soft = 0.06
+
+[[ground]]
+kind = "bo_soil"
+tile = "field_soil"
+metres = 8.0
+soft = 0.06
+
+[[ground]]
+kind = "bo_quarry"
+tile = "scree"
+metres = 8.0
+tint = [1.3, 1.3, 1.3]
+
+[[ground]]
+kind = "bo_scree"
+tile = "scree"
+metres = 8.0
+
+# A way wears earth_road in its own frame (the ruts along it) from its per-node distance,
+# which the land does not carry yet: until then the road's outer ground, from above.
+[[ground]]
+kind = "bo_road"
+tile = "dirt"
+metres = 8.0
+
+[[ground]]
+kind = "bo_verge"
+tile = "meadow"
+metres = 8.0
+tint = [1.45, 1.08, 1.6]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_yard"
+tile = "dirt"
+metres = 8.0
+
+[[ground]]
+kind = "bo_gravel"
+tile = "gravel"
+metres = 6.0
+
+[[ground]]
+kind = "bo_paving"
+tile = "paving"
+metres = 6.0
+
+[[ground]]
+kind = "bo_riverbed"
+tile = "gravel"
+metres = 6.0
+tint = [0.8, 0.8, 0.8]
+
+[[ground]]
+kind = "bo_earthbank"
+tile = "dirt"
+metres = 8.0
+tint = [0.85, 0.78, 0.62]
+
+[[ground]]
+kind = "bo_mud"
+tile = "mud"
+metres = 8.0
+
+[[ground]]
+kind = "bo_flats"
+tile = "yard_sand"
+metres = 8.0
+
+# the rule's rock (projected along the three axes, with strata)
+[[ground]]
+kind = "bo_rock"
+tile = "rock"
+metres = 8.0
+macro_m = 61.0
+
+# the rule's snow: rock tinted white until the snow tile is in the pack
+[[ground]]
+kind = "bo_snow"
+tile = "rock"
+metres = 8.0
+tint = [3.0, 3.5, 4.0]
+macro_m = 90.0
+macro_k = 0.75
+
+# The pair's own (Quarry Hills and the City; K3's first values)
+[[ground]]
+kind = "bo_hills"
+tile = "meadow"
+metres = 8.0
+tint = [1.05, 0.95, 0.85]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_downs"
+tile = "grass"
+metres = 8.0
+
+[[ground]]
+kind = "bo_pinefloor"
+tile = "forest_floor"
+metres = 8.0
+tint = [0.78, 0.9, 0.9]
+soft = 0.3
+
+[[ground]]
+kind = "bo_lane"
+tile = "cobble_worn"
+
+[[ground]]
+kind = "bo_market"
+tile = "market_tile"
+
+[[ground]]
+kind = "bo_bank"
+tile = "stone_wall"
+
+# ---------------------------------------------------------------------------- the solids
+
+[[solid]]
+colour = "bo_stone"
+walls = { tile = "stone_rough", metres = 3.0 }
+roof = { tile = "stone_rough", metres = 3.0 }
+
+# the designer's plinth of dry stone to 1.6 m over the base is not drawn yet
+[[solid]]
+colour = "bo_wall"
+walls = { tile = "plaster_warm", metres = 8.0 }
+roof = { tile = "plaster_warm", metres = 8.0 }
+
+[[solid]]
+colour = "bo_timber"
+walls = { tile = "wood_plank", metres = 2.0, turn = true }
+roof = { tile = "wood_plank", metres = 2.0 }
+
+[[solid]]
+colour = "bo_roof"
+walls = { tile = "roof_tile", metres = 6.0 }
+roof = { tile = "roof_tile", metres = 6.0 }
+
+[[solid]]
+colour = "bo_roof_dark"
+walls = { tile = "roof_tile", metres = 6.0, tint = [0.75, 0.72, 0.72] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [0.75, 0.72, 0.72] }
+
+[[solid]]
+colour = "bo_roof_light"
+walls = { tile = "roof_tile", metres = 6.0, tint = [1.15, 1.12, 1.05] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [1.15, 1.12, 1.05] }
+
+[[solid]]
+colour = "bo_slate"
+walls = { tile = "roof_slate", metres = 6.0 }
+roof = { tile = "roof_slate", metres = 6.0 }
+
+[[solid]]
+colour = "bo_thatch"
+walls = { tile = "thatch", metres = 6.0 }
+roof = { tile = "thatch", metres = 6.0 }
+
+[[solid]]
+colour = "bo_tower"
+walls = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+
+[[solid]]
+colour = "bo_bone"
+walls = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+
+[[solid]]
+colour = "bo_canvas"
+walls = { tile = "cloth_cream", metres = 2.0 }
+roof = { tile = "cloth_cream", metres = 2.0 }
+
+[[solid]]
+colour = "bo_iron"
+walls = { tile = "metal_iron", metres = 2.0 }
+roof = { tile = "metal_iron", metres = 2.0 }
+
+[[solid]]
+colour = "bo_earthbank"
+walls = { tile = "dirt", metres = 8.0, tint = [0.85, 0.78, 0.62] }
+roof = { tile = "dirt", metres = 8.0, tint = [0.85, 0.78, 0.62] }
+
+# the haystacks' volumes
+[[solid]]
+colour = "bo_field"
+walls = { tile = "thatch", metres = 6.0, tint = [1.1, 1.05, 0.85] }
+roof = { tile = "thatch", metres = 6.0, tint = [1.1, 1.05, 0.85] }
+
+# the cut blocks
+[[solid]]
+colour = "bo_quarry"
+walls = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+
+# the hollow's boulders
+[[solid]]
+colour = "bo_rock"
+walls = { tile = "rock", metres = 8.0 }
+roof = { tile = "rock", metres = 8.0 }
+
+[[solid]]
+colour = "bo_dungeon"
+walls = { tile = "dng_block", metres = 6.0 }
+roof = { tile = "dng_block", metres = 6.0 }
+
+# The pair's own (K3's first values)
+[[solid]]
+colour = "bo_curtain"
+walls = { tile = "stone_wall", metres = 6.0 }
+roof = { tile = "stone_wall", metres = 6.0 }
+
+[[solid]]
+colour = "bo_spire"
+walls = { tile = "roof_tile", metres = 6.0, tint = [1.2, 0.8, 0.7] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [1.2, 0.8, 0.7] }
+
+# ---------------------------------------------------------------------------- the rule
+
+# Open ground is meadow below 370 to 430 m and rough above, by the height with 30 m of
+# noise; the generator's rock and snow cells are open ground too, and rock and snow are
+# laid over every kind by steepness and height: rock from 34 to 42 degrees (5 degrees of
+# noise), with bands every 20 m of height; snow from 830 to 890 m (40 m of noise), off the
+# faces steeper than 46 to 56 degrees.
+[rule]
+open = ["bo_grass", "bo_rough", "bo_rock", "bo_snow"]
+low = "bo_grass"
+high = "bo_rough"
+high_from_m = 370.0
+high_over_m = 60.0
+high_noise_m = 30.0
+rock = "bo_rock"
+rock_from_deg = 34.0
+rock_over_deg = 8.0
+rock_noise_deg = 5.0
+strata_m = 20.0
+snow = "bo_snow"
+snow_from_m = 830.0
+snow_over_m = 60.0
+snow_noise_m = 40.0
+snow_off_from_deg = 46.0
+snow_off_over_deg = 10.0

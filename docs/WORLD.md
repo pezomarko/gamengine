@@ -1569,6 +1569,65 @@ times the vertices in a wood of real trees); billboards; every tree tested each 
 first (the software GPU would shade every pixel of it twice); the fog by pixel on land
 (by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
 
+**As built: the land wears its tiles (2026-12-26, package K3: `land.rs`, `land/wear.rs`,
+`land.wgsl`; the table and its rules are CONTENT.md 16; nothing of gm-land or the land's files
+changed).** The valley's designer chose the numbers by mock pictures (kept outside the
+repository: "What the valley wears", G2); the drawing follows them where it says.
+
+- **The kinds.** Each tile's kinds go to the GPU once, as a block of its cells with a ring
+  of its neighbours' round it, in one texture of bytes for the whole land. A pixel of
+  ground gathers the four cells whose middles surround it; where they are one kind it wears
+  that kind. Where they are more, each kind's weight by the pixel's place between them is
+  raised or lowered by a noise of 3 m of its own (0.55 of it), and a kind is worn as far as
+  it comes within its softness of the strongest (the designer's rule): two kinds meet over
+  an irregular edge of one to two metres, not at a cell's edge or along a ramp ruled by the
+  grid. A tile is projected from above in the world's metres (the picture's x along x, its
+  top to the north, as qbsp lays a floor), times its tint and its macro, lit as before. The
+  land's tiles are one texture array, the tiles its table names for its palette (32 at
+  the most, at the tier's side in the GPU's format, made as a map's: CONTENT.md 15.2).
+- **Open ground** is meadow below 370 to 430 m and drier above, by the height and a noise
+  of 30 m; the generator's rock and snow cells (its 40 degrees and 850 m, a staircase of
+  cells) are open ground too, and the drawing decides them again:
+- **Rock** by steepness, from the normal at the pixel, from 34 to 42 degrees with 5 degrees
+  of noise: its tile projected along the three axes and blended by the normal, so it does
+  not stretch down a face, and banded by a noise of the height every 20 m, so a valley wall
+  of 50 to 60 degrees is layered rock and not one grey sheet. **Snow** from 830 to 890 m
+  with 40 m of noise, taken off faces steeper than 46 to 56 degrees, so cliffs above the
+  line stay rock and the snow's edge follows the land, not the cells. The slow noises
+  (40, 60 and 120 m) are read at the corners and blended; the rest at the pixel, each one
+  filtered read of a texture of noise of 256 a side (a run of hashes cost 3 ms on the
+  integrated GPU).
+- **Far off.** Tiles are read to 256 m and fade into the flat colours by 512 m. A tile
+  wholly past 512 m is drawn by a pipeline of its own that reads no tile (only the noise):
+  the near ground's registers cost every pixel of the shader they are in. The flat colour
+  at a node is now the mean of the cells about it (at a coarse step, about its coarse
+  node), open ground's by the node's height, blended across the triangle; it was the cell's
+  own, flat, so a far border was a staircase. Rock with its bands and snow are laid over it
+  in their flat colours, so a mountain at 3 km is layered rock with snow. An adapter that
+  is a CPU reads no tile at all (LOOK.md 14.6, the plain way): its ground is the flat
+  colours with the same blends and rules, softer at the feet than the cells were.
+- **The solids** go through a pipeline that reads a layer where a vertex names one (a
+  vertex is 28 bytes: its place on its tile in repeats, and the tint and the layer in its
+  paint); until the solids' part every vertex names none.
+
+**Measured** (release builds, headless, 1920x1080, the integrated GPU (RADV, the Ryzen 9
+9950X's), V06 of the valley's views, 600 frames turning; before is the branch's base, 219a11ea,
+load 5 to 8; three runs each, turn about): the median frame 10.49, 10.55
+and 10.58 ms before, 12.04, 12.14 and 11.97 ms after: **+1.5 ms**. Without the scenery
+(`--no-scenery`, load 6 to 12): 0.73 ms before; 1.25 ms with the flat colours, blends and
+rules but no tile read; 2.3 to 2.4 ms with the tiles. The tiles near the eye are the rest:
+one gathered read of the kinds and two of the tiles a pixel. What to cut, by the same
+measurement: the rules 0.3 ms, the macro 0.1 ms, the anisotropy 0.1 ms; reading the tiles
+to 200 m in place of 512 m about 0.15 ms. The first build of this package, its noise by
+hashes and its blend in arrays indexed by a variable, was +7.4 ms.
+
+Rejected: a blend wider than a cell (sixteen reads a pixel where four do the cell); a
+kind's weights carried by the vertices (the three corners of a triangle touch up to eight
+cells' kinds, and the steps' index buffers are shared by every tile, so a vertex cannot
+know its triangle); a layer of weights a kind (as many textures as kinds); the far ground
+textured (it repeats and costs, and the mips make it its mean anyway); the noise by hashes
+in the shader (above).
+
 ## 9. Budgets (to be proposed with their measurements)
 
 A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
