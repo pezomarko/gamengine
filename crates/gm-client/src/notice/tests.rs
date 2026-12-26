@@ -543,6 +543,22 @@ fn a_prompt_says_the_key_the_name_and_what_it_does() {
     assert!((foot(&why.rect) - foot(&refused.rect)).abs() <= 4.0);
 }
 
+/// A line of the zone's is of the moment: held back by a card for longer than it is true, it
+/// is in the log alone. What a player is given is told after the card, however long it was up.
+#[test]
+fn a_line_of_the_zone_s_does_not_outlive_its_moment_behind_a_card() {
+    let mut n = Notices::default();
+    let under_a_card = |lane| lane != Lane::Toast;
+    n.echo("closes", Tone::Plain, "The Dungeon closes in 10 s.");
+    n.toast("coin", Tone::Good, "+2 silver");
+    n.tick(3.0, under_a_card);
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast).len(), 2);
+    n.tick(3.0, under_a_card);
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast), [("coin".to_string(), 1)]);
+}
+
 #[test]
 fn a_zone_newly_come_to_is_named_once() {
     let mut n = Notices::default();

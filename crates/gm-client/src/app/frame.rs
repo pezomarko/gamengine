@@ -901,23 +901,27 @@ impl App {
             o.hud_keys();
         }
         let facts = match &self.online {
-            Some(o) if !mapped => HudFacts::read(
-                o,
-                &FrameSeen {
-                    manifest: self.content.manifest.as_ref(),
-                    marks: &self.hud_kept.marks,
-                    squad: &self.scene.squad_view,
-                    party: &self.scene.party_view,
-                    target: self.scene.target_view,
-                    own_name: &self.opts.character,
-                    scoped: self.input.scoped,
-                    falls_short: self.scene.falls_short,
-                    fingers,
-                    hovered,
-                    waits: self.rpg.cast,
-                    pointer: cursor,
-                },
-            ),
+            // (Nothing before the zone has said where the body is: for half a second after a
+            // travel the plates said 0 health, and a way from nowhere.)
+            Some(o) if !mapped && o.client.as_ref().is_some_and(ClientState::synced) => {
+                HudFacts::read(
+                    o,
+                    &FrameSeen {
+                        manifest: self.content.manifest.as_ref(),
+                        marks: &self.hud_kept.marks,
+                        squad: &self.scene.squad_view,
+                        party: &self.scene.party_view,
+                        target: self.scene.target_view,
+                        own_name: &self.opts.character,
+                        scoped: self.input.scoped,
+                        falls_short: self.scene.falls_short,
+                        fingers,
+                        hovered,
+                        waits: self.rpg.cast,
+                        pointer: cursor,
+                    },
+                )
+            }
             _ => HudFacts::default(),
         };
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
