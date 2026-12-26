@@ -62,6 +62,8 @@ assets/content/
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
+  wear.toml                   what the land wears (16, 2026-12-26): a tile for each kind of ground
+                              and each colour of a solid, and the rule for rock and snow
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -2546,8 +2548,9 @@ crosses. Ruts blurred (out of focus) or painted by a mode filter (blocks). The l
 rock as they first came (the lattice).
 
 **Not done.** The land's blending of two tiles a triangle and its projection on steep
-slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
-`field_crop`; the valley's choice of its 32 layers.
+slopes (the land renderer's: hand-over notes in W9's report; done 2026-12-26, 16 and
+WORLD.md 8); a harvest grade of `field_crop`; the valley's choice of its 32 layers (16: the
+land's array holds the tiles its table names).
 
 ### 15.8 Snow and a stream's water (2026-12-26, G2)
 
@@ -2574,3 +2577,55 @@ laid along the flow and lighter where shallow, reads as running water and not as
 Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
 glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
 valley's own (the pack's serve, and the church beside the land wears them).
+
+## 16. What the land wears (2026-12-26, the client track, K3)
+
+A land's tiles name a paint of its palette for every cell of ground (its kind) and two for
+every solid (its walls and its roof: WORLD.md 14). Until this section each was drawn in its
+paint, flat. `assets/content/wear.toml` says what each wears; the native client draws it
+(WORLD.md 8, "The land wears its tiles"). Like the world's tiles (15) it is a look and not a
+rule of the game: no zone reads it, nothing is sent, and the land's files, its generator and
+its pins do not change with it. Its values are the valley's designer's (kept outside the
+repository: "What the valley wears", G2), with the pair's own rows beside them.
+
+- **`[[ground]]`**: `kind`, a paint's key (`bo_grass`); `tile`, a tile of the pack by its
+  own name (15.1), or `colour`, a flat sRGB colour; `metres`, what one repeat covers (by
+  default the tile's span); `tint`, three factors in linear light on the tile's colour (1);
+  `macro_m` and `macro_k`, the same tile read again at that repeat, its luminance over its
+  mean to that power, held to 0.5 to 1.5, times the colour (none; 1.25), which breaks a
+  short repeat's lattice; `soft`, how soft its edge is against another kind (0.12; a
+  field's 0.06). Its **flat colour** is the tile's average times the tint, or the colour:
+  what the ground wears far off.
+- **`[[solid]]`**: `colour`, a paint's key; `walls` and `roof`, each a wear as above, with
+  `turn`, the picture a quarter turned (a plank's boards upright on a wall).
+- **`[rule]`**: `open`, the kinds that are open ground, drawn as the ground row `low` below
+  a line and `high` above it (`high_from_m` over `high_over_m`, moved by `high_noise_m`):
+  the generator's rock and snow cells are open ground too, decided again by the drawing;
+  `rock`, the ground row the steep takes, from `rock_from_deg` over `rock_over_deg` (moved
+  by `rock_noise_deg`), banded every `strata_m` of height; `snow`, the row the high takes,
+  from `snow_from_m` over `snow_over_m` (moved by `snow_noise_m`), off faces steeper than
+  `snow_off_from_deg` over `snow_off_over_deg`. A `[[land]]` row (`name`, a land's
+  directory name) replaces the heights and slopes it names for that land.
+
+A paint the table does not name is drawn as before, in its paint, and so is a wear whose tile
+the pack lacks. **`gm-tools content check`** refuses with a sentence: a tile that is not a row
+of `assets/textures/textures.toml` (an older name too: the table names tiles by their own), a
+key that no land's palette (`assets/land/*/palette.csv`) has, a key named twice, a wear with
+both a tile and a colour or neither, a repeat or a macro outside 0.25 to 256 m, a tint or a
+macro's power outside 0 to 4, a softness outside 0.01 to 1, a flat colour with a repeat, tint,
+macro or turn, a rule that names no ground row, or whose numbers make no slope, height or
+noise. The native client takes the table in when it is built: its build script reads it with
+gm-content and writes it encoded (bitcode), and the client decodes those bytes, so it links no
+TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes more).
+
+**Not drawn yet of the designer's table** (each its package): a way in its own frame from
+its per-node distance (the road wears its outer ground, `dirt`, until then); a field's rows
+along the contour; a wood's edge from its weight over 3 by 3 cells (a softer edge stands in);
+a cottage's plinth of dry stone; the stream as a ribbon of the water tile (15.8).
+
+Rejected: the TOML read by the client at run time (the reader's bytes, above); the table in
+the bundle's manifest (a format change and a content version for a
+table only the native land reads; it moves there with the land's browser build); the wear in
+the land's files (one table serves the pair and the valley, whose palettes share their keys);
+a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
+two tiles).

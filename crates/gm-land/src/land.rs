@@ -910,11 +910,17 @@ impl Source {
                 return Err(LandError::TileGrid(at[0], at[1]));
             }
             let mut data = data.clone();
-            // The distances and reaches of the tile's own things, 0 where it gives none.
-            if !self.beyond_m.is_empty() && data.beyond_m.is_empty() {
+            // The distances and reaches of the tile's own things, 0 where it gives none (a
+            // tile may have none of its own: whether to carry them is the land's or the
+            // tile's, not whether the tile's list is empty).
+            let (away, near) = (
+                !self.beyond_m.is_empty() || !data.beyond_m.is_empty(),
+                !self.within_m.is_empty() || !data.within_m.is_empty(),
+            );
+            if away && data.beyond_m.is_empty() {
                 data.beyond_m = vec![0; data.solids.len()];
             }
-            if !self.within_m.is_empty() && data.within_m.is_empty() {
+            if near && data.within_m.is_empty() {
                 data.within_m = vec![0; data.instances.len()];
             }
             for &s in &solid_tiles[k] {
@@ -922,14 +928,14 @@ impl Source {
                 if let Some(&look) = self.looks.get(s) {
                     data.looks.push(look);
                 }
-                if !data.beyond_m.is_empty() {
+                if away {
                     data.beyond_m
                         .push(self.beyond_m.get(s).copied().unwrap_or(0));
                 }
             }
             for &i in &instance_tiles[k] {
                 data.instances.push(self.instances[i]);
-                if !data.within_m.is_empty() {
+                if near {
                     data.within_m
                         .push(self.within_m.get(i).copied().unwrap_or(0));
                 }

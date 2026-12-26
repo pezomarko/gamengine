@@ -39,6 +39,8 @@ pub struct Placed {
 pub struct Things {
     pub solids: Vec<Placed>,
     pub instances: Vec<Instance>,
+    /// Each instance's reach in metres (`TileData::within_m`): none, or one an instance.
+    pub within_m: Vec<u16>,
     /// The models the instances index.
     pub models: Vec<String>,
     /// What the builder measured, to be said (the first build's barriers).

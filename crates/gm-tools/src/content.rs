@@ -149,6 +149,9 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;
             let (models, maps) = ("assets/fixtures", "assets/maps/built");
             crate::kinds::check(&pack, Path::new(models), Path::new(maps))?;
+            // What the land wears (CONTENT.md 16) against the world's tiles and the lands'
+            // palettes beside the content.
+            check_wear(&dir)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -264,6 +267,59 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `wear.toml` in the content directory `dir` (CONTENT.md 16), held to the world's tiles
+/// (`../textures/textures.toml`: a tile by its own name) and to the paints of every land's
+/// palette (`../land/*/palette.csv`). A content directory without the table passes.
+fn check_wear(dir: &Path) -> Result<()> {
+    use gm_content::wear::{FILE, Table};
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let table = Table::parse(&text).map_err(|e| anyhow!("{e}"))?;
+    let assets = dir.parent().unwrap_or(Path::new("."));
+    let tiles = crate::tiles::Table::load(&assets.join("textures"))?;
+    let mut paints = std::collections::BTreeSet::new();
+    let lands = assets.join("land");
+    let mut palettes = 0;
+    for entry in
+        std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
+    {
+        let csv = entry?.path().join("palette.csv");
+        let Ok(text) = std::fs::read_to_string(&csv) else {
+            continue;
+        };
+        palettes += 1;
+        paints.extend(
+            text.lines()
+                .skip(1)
+                .filter_map(|l| l.split(',').next())
+                .map(|k| k.trim().to_string()),
+        );
+    }
+    let bad = table.problems(
+        |t| tiles.tile.iter().any(|row| row.name == t),
+        |k| paints.contains(k),
+    );
+    if !bad.is_empty() {
+        bail!(
+            "{}: {} problems:\n  {}",
+            path.display(),
+            bad.len(),
+            bad.join("\n  ")
+        );
+    }
+    println!(
+        "content: {FILE}: {} grounds and {} solids wear {} tiles of the pack, every key a paint of the {palettes} lands' palettes",
+        table.ground.len(),
+        table.solids.len(),
+        table.tiles().len()
+    );
+    Ok(())
 }
 
 /// `gm-tools content faces --out DIR`: every look's face and the body it is of, from the
