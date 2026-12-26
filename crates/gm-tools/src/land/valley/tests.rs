@@ -1,0 +1,1430 @@
+//! The first build's tests: the valley built once beside the pair, held to its reference and
+//! the designer's tables.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use super::super::tests::{maps_dir, pair_dir, table};
+use super::super::{Built, build_first};
+use super::ground::tag;
+
+/// The valley's inputs.
+pub fn valley_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/land/valley")
+}
+
+/// The first build, built once for all the tests that read it.
+pub fn first() -> &'static Built {
+    static FIRST: OnceLock<Built> = OnceLock::new();
+    FIRST.get_or_init(|| {
+        build_first(&pair_dir(), &valley_dir(), table(), &maps_dir()).expect("the first build")
+    })
+}
+
+/// The valley's check heights the first build does not meet, each with its height and why:
+/// four nodes of the Narrows' transect lie in Lake Country, on W8's `road.eastN` as the six
+/// zones' rules form it (the table was written from the whole country's ground, W10's order
+/// B). In the first build Lake Country is bare land, and the reference's own first build
+/// (order A) gives these heights to the quarter unit.
+const EXCEPTIONS: [(i64, i64, i32); 4] = [
+    (83328, 48768, 22815),
+    (83456, 48768, 22788),
+    (83584, 48768, 22769),
+    (83712, 48768, 22749),
+];
+
+#[test]
+fn the_valley_agrees_with_the_reference_s_check_heights() {
+    // W10 2.15: the 1,193 heights of the valley's check-heights.csv (on the whole-unit
+    // samples) within a quarter unit, but within a cell of a face, a weir or a formation's
+    // edge (W5's tolerance): all but the four of Lake Country (EXCEPTIONS) are met.
+    let b = first();
+    let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
+    let s = &b.ground.sheet;
+    let (mut same, mut off, mut listed) = (0, Vec::new(), 0);
+    let mut rows = 0;
+    for row in text.lines().skip(1) {
+        let c: Vec<&str> = row.split(',').collect();
+        let (xu, yu, want): (i64, i64, i32) = (
+            c[0].parse().unwrap(),
+            c[1].parse().unwrap(),
+            c[2].parse().unwrap(),
+        );
+        rows += 1;
+        let (i, j) = s
+            .node(xu as f64 / 32.0, yu as f64 / 32.0)
+            .expect("a check height on a node");
+        let n = s.idx(i, j);
+        let got = b.heights.q[n];
+        if (got - want).abs() <= 1 {
+            same += 1;
+        } else if EXCEPTIONS.contains(&(xu, yu, got)) {
+            listed += 1;
+        } else {
+            off.push(format!(
+                "{xu},{yu} {} ({}): {got} against {want} ({:+}), shaped by {}",
+                c[3],
+                c[4],
+                got - want,
+                tag::name(b.ground.tag[n])
+            ));
+        }
+    }
+    println!(
+        "the valley's check heights: {same} of {rows} within a quarter unit, {listed} listed \
+         (Lake Country's, bare in the first build); {} not:\n{}",
+        off.len(),
+        off.join("\n")
+    );
+    assert_eq!(rows, 1193);
+    assert_eq!(listed, EXCEPTIONS.len());
+    assert!(off.is_empty(), "{} check heights off", off.len());
+}
+
+#[test]
+fn the_pair_s_ground_is_the_same_in_the_first_build() {
+    // W10 9.10: the valley's rules write the valley's nodes and the band by it, nothing of
+    // another zone: every node of Quarry Hills and the City is the pair's own.
+    let b = first();
+    let p = super::super::tests::pair();
+    assert_eq!(b.ground.sheet, p.ground.sheet);
+    let (mv, mut other, mut band) = (b.vground.as_ref().unwrap().mv, 0, 0);
+    for n in 0..p.heights.q.len() {
+        if b.heights.q[n] != p.heights.q[n] {
+            match b.ground.zone[n] {
+                z if z == mv => {}
+                z if z < 0 => band += 1,
+                _ => other += 1,
+            }
+        }
+    }
+    println!("nodes the valley changed outside it: {band} in the band, {other} in another zone");
+    assert_eq!(other, 0);
+}
+
+/// The reference's first build, dumped by a script beside the reference (`Q.bin`, `tag.bin`:
+/// every node's quarter units and tag), in the directory `GM_VALLEY_REF` names.
+#[test]
+#[ignore = "needs the reference's dump of the first build (GM_VALLEY_REF)"]
+fn the_valley_s_nodes_are_the_reference_s() {
+    let dir = PathBuf::from(std::env::var("GM_VALLEY_REF").expect("GM_VALLEY_REF"));
+    let q: Vec<i32> = std::fs::read(dir.join("Q.bin"))
+        .unwrap()
+        .chunks(4)
+        .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    let t = std::fs::read(dir.join("tag.bin")).unwrap();
+    let b = first();
+    let vg = b.vground.as_ref().unwrap();
+    assert_eq!(q.len(), b.ground.z.len());
+    let (mut nodes, mut same, mut tags) = (0usize, 0usize, 0usize);
+    let mut worst: Vec<(i32, usize)> = Vec::new();
+    let mut kerb: Vec<f64> = Vec::new();
+    let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
+    for n in 0..q.len() {
+        let z = b.ground.zone[n];
+        let touched = z == vg.mv || (z < 0 && t[n] >= 40);
+        if !touched {
+            continue;
+        }
+        nodes += 1;
+        let got = (b.ground.z[n] * 128.0).round() as i32;
+        if got == q[n] {
+            same += 1;
+        } else if t[n] == tag::FISHPOND && got > q[n] {
+            // The fishpond's ground raised at its kerb (docs/WORLD.md 16, "Water a body walks
+            // out of"): the one difference of the valley's from the reference's.
+            kerb.push(f64::from(got - q[n]) / 128.0);
+        } else {
+            worst.push(((got - q[n]).abs(), n));
+            *by.entry(tag::name(t[n])).or_default() += 1;
+        }
+        if b.ground.tag[n] == t[n] {
+            tags += 1;
+        }
+    }
+    worst.sort();
+    worst.reverse();
+    let s = &b.ground.sheet;
+    let lines: Vec<String> = worst
+        .iter()
+        .take(12)
+        .map(|&(d, n)| {
+            let (i, j) = (n % s.w, n / s.w);
+            format!(
+                "({:.0}, {:.0}) {} against {} ({d}), ours {} theirs {}",
+                s.x(i),
+                s.y(j),
+                (b.ground.z[n] * 128.0).round(),
+                q[n],
+                tag::name(b.ground.tag[n]),
+                tag::name(t[n])
+            )
+        })
+        .collect();
+    kerb.sort_by(f64::total_cmp);
+    println!(
+        "the valley's {nodes} nodes: {same} the reference's to the quarter unit, {} raised at \
+         the fishpond's kerb (by {:.2} to {:.2} m), {} otherwise ({by:?}); {tags} of the same \
+         tag\n{}",
+        kerb.len(),
+        kerb.first().copied().unwrap_or_default(),
+        kerb.last().copied().unwrap_or_default(),
+        nodes - same - kerb.len(),
+        lines.join("\n")
+    );
+    assert_eq!(same + kerb.len(), nodes);
+    assert!(kerb.len() < 100, "{} nodes at the fishpond", kerb.len());
+    assert_eq!(tags, nodes);
+}
+
+/// A row of a designer's table whose text cells are quoted (they hold commas).
+fn quoted(row: &str) -> Vec<String> {
+    let (mut out, mut cur, mut q) = (Vec::new(), String::new(), false);
+    for ch in row.chars() {
+        match ch {
+            '"' => q = !q,
+            ',' if !q => out.push(std::mem::take(&mut cur)),
+            c => cur.push(c),
+        }
+    }
+    out.push(cur);
+    out
+}
+
+/// The fixed points whose cell holds nodes of Lake Country (the table's are the whole
+/// country's ground, W10's order B, where W8 forms the road and the stream there): the
+/// first build's ground there, which the reference's own first build gives to the bit.
+const FIXED_IN_LAKE_COUNTRY: [(&str, f64); 2] = [
+    ("the Narrows gateway's sill", 5754.56),
+    ("the stream at the Narrows' border", 5568.25),
+];
+
+#[test]
+fn the_valley_s_fixed_points_are_met() {
+    // W10 2.15: the 27 points the generator must agree with, the ground at each on the
+    // land's triangles within a unit (the levels to the quarter unit); two of them by Lake
+    // Country's line as the first build has it (FIXED_IN_LAKE_COUNTRY).
+    let b = first();
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let dir = &b.valley.as_ref().unwrap().dir;
+    let text = std::fs::read_to_string(dir.join("fixed-points.csv")).unwrap();
+    let mut off = Vec::new();
+    let mut n = 0;
+    for row in text.lines().skip(1) {
+        let c = quoted(row);
+        let (x, y, want): (f64, f64, f64) = (
+            c[3].parse().unwrap(),
+            c[4].parse().unwrap(),
+            c[6].parse().unwrap(),
+        );
+        let got = surf.quarters(x / 32.0, y / 32.0) / 4.0;
+        n += 1;
+        println!("{}: {got:.2} u against {want} u", c[0]);
+        if let Some(&(_, ours)) = FIXED_IN_LAKE_COUNTRY.iter().find(|f| f.0 == c[0]) {
+            assert!((got - ours).abs() < 0.01, "{}: {got}", c[0]);
+            continue;
+        }
+        if (got - want).abs() > 1.0 {
+            off.push(format!("{}: {got:.2} against {want}", c[0]));
+        }
+    }
+    assert_eq!(n, 27);
+    assert!(off.is_empty(), "{off:?}");
+}
+
+#[test]
+fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
+    // W10 2.3, 2.5, 2.7: 97 reaches from the pool's outlet (s 82) to s 2,830 and W8's first
+    // beyond; the mill bridge's deck at 209.70 m over a reach at 208.18, the footbridge's at
+    // 292.09 over 289.50; the tail race at the reach below the mill's weir, 206.27.
+    let vg = first().vground.as_ref().unwrap();
+    let st = &vg.stream;
+    let ours = st
+        .reaches
+        .iter()
+        .filter(|r| r.kind != super::ground::ReachKind::W8)
+        .count();
+    assert_eq!(ours, 97);
+    assert_eq!(st.reaches[0].s0, 82.0);
+    assert_eq!(st.reaches[ours - 1].s1, 2830.0);
+    let deck = |key: &str| {
+        vg.ways
+            .iter()
+            .find_map(|w| w.deck.as_ref().filter(|d| d.key == key))
+            .unwrap()
+    };
+    let (mill, foot) = (deck("mill_bridge"), deck("footbridge"));
+    println!(
+        "the mill bridge: {:.2} m over {:.2}, {:.1} m long at {:.1} along {:?}, {:.1} deg; the \
+         footbridge: {:.2} over {:.2}, {:.1} m long",
+        mill.top,
+        mill.level,
+        2.0 * mill.half_len,
+        mill.s,
+        mill.mid,
+        mill.yaw,
+        foot.top,
+        foot.level,
+        2.0 * foot.half_len
+    );
+    assert!((mill.top - 209.70).abs() < 0.005 && (mill.level - 208.18).abs() < 0.005);
+    assert!((foot.top - 292.09).abs() < 0.005 && (foot.level - 289.50).abs() < 0.005);
+    assert!((vg.race.tail - 206.27).abs() < 0.005);
+    let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
+    assert_eq!(keys.len(), 13, "{keys:?}");
+    let c = &vg.cutting;
+    println!(
+        "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
+        c.length - c.s0,
+        c.s0
+    );
+    assert_eq!(c.ax.len(), c.s.len());
+}
+
+#[test]
+fn the_valley_s_water_stands_on_its_level_s_contour() {
+    // The architect's rule (2026-12-25): a body of water's outline is its level's contour
+    // on the ground as built, so no outline stands over dry ground (the pair's lake stands
+    // over the ground along 4.1 km of its outline, WL4b): every corner of every outline of
+    // the valley's water is on the ground at its level (to the whole unit it is rounded to)
+    // or under it (where a weir's cross line cuts the water).
+    let b = first();
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let pair = super::super::tests::pair().source.waters.len();
+    let ours = &b.source.waters[pair..];
+    let (mut corners, mut over, mut most) = (0usize, 0usize, 0.0f64);
+    for w in ours {
+        let level = f64::from(w.level) / 128.0;
+        for p in &w.outline {
+            corners += 1;
+            let g = surf.metres(f64::from(p[0]) / 32.0, f64::from(p[1]) / 32.0);
+            if g > level + 0.05 {
+                over += 1;
+                most = most.max(g - level);
+            }
+        }
+    }
+    let keys: Vec<&str> = ours.iter().map(|w| w.key.as_str()).collect();
+    println!(
+        "the valley's water: {} bodies ({}), {corners} corners, {over} over the ground by more \
+         than 5 cm (the most {most:.2} m)",
+        ours.len(),
+        keys.join(" ")
+    );
+    assert_eq!(over, 0);
+    // On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, is a chain of
+    // pools: water stands where the ground's triangles dip under the level (611 nodes of
+    // the reference's, one every 4.5 m of the stream), so a reach may be in pieces; the tail
+    // race has none (the reference's levels hold two nodes of the race, both of its head).
+    let reaches = |p: &str| {
+        let mut k: Vec<&str> = keys
+            .iter()
+            .filter(|k| k.starts_with(p))
+            .map(|k| k.splitn(3, '.').take(2).last().unwrap_or(""))
+            .collect();
+        k.dedup();
+        k.len()
+    };
+    println!(
+        "reaches with water: {} of the stream's 97 and the pond; head reach in {} pieces",
+        reaches("stream."),
+        keys.iter().filter(|k| k.starts_with("head")).count()
+    );
+    for k in ["pool", "pond", "fishpond", "stream.00.1"] {
+        assert!(keys.contains(&k), "no {k}");
+    }
+}
+
+#[test]
+fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
+    // W10 5.2: the church, the cloister and the smithy at their origins, bounds on the land's
+    // 128 u grid; until a piece's map is built the land is whole there, its pad level ground
+    // at the piece's floor.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let ps = super::piece_places(v).unwrap();
+    let names: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["church", "cloister", "smithy"]);
+    assert_eq!(ps[0].offset, [102912, 115008, 9408]);
+    assert_eq!(
+        (ps[0].mins, ps[0].maxs),
+        ([-128, -704, -128], [2816, 704, 704])
+    );
+    assert_eq!(ps[1].offset, [96000, 115712, 9440]);
+    assert_eq!(ps[2].offset, [75904, 74752, 6480]);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    for p in &ps {
+        for k in 0..2 {
+            assert_eq!((p.offset[k] + p.mins[k]) % 128, 0, "{}", p.name);
+            assert_eq!((p.offset[k] + p.maxs[k]) % 128, 0, "{}", p.name);
+        }
+        let built = b.source.pieces.iter().any(|q| q.name == p.name);
+        let (x0, x1) = (p.offset[0] + p.mins[0], p.offset[0] + p.maxs[0]);
+        let (y0, y1) = (p.offset[1] + p.mins[1], p.offset[1] + p.maxs[1]);
+        let mut x = x0;
+        while x <= x1 {
+            let mut y = y0;
+            while y <= y1 {
+                let g = surf.quarters(f64::from(x) / 32.0, f64::from(y) / 32.0) / 4.0;
+                assert!(
+                    (g - f64::from(p.offset[2])).abs() < 0.5,
+                    "{}'s pad at ({x}, {y}) u is at {g} u, its floor {}",
+                    p.name,
+                    p.offset[2]
+                );
+                y += 128;
+            }
+            x += 128;
+        }
+        println!(
+            "{}: its pad level at {} u; its map built: {built}",
+            p.name, p.offset[2]
+        );
+    }
+}
+
+#[test]
+fn every_place_of_the_valley_is_named_in_the_words_table() {
+    // docs/WORDS.md: a place is named by its key: every area's key and every sign's text
+    // (`place.<key>.name`) of the first build is a row of assets/words/en.toml.
+    let b = first();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/words/en.toml");
+    let words: toml::Table = std::fs::read_to_string(path).unwrap().parse().unwrap();
+    let place = |k: &str| words["place"].get(k).and_then(|r| r.get("name")).is_some();
+    let mut missing = Vec::new();
+    let (mut areas, mut signs) = (0, 0);
+    for e in &b.places {
+        match e.classname() {
+            "gm_area" => {
+                areas += 1;
+                let k = e.get("key").unwrap();
+                if !place(k) {
+                    missing.push(format!("area {k}"));
+                }
+            }
+            "gm_sign" => {
+                signs += 1;
+                let t = e.get("text").unwrap();
+                let k = t
+                    .strip_prefix("place.")
+                    .and_then(|r| r.strip_suffix(".name"))
+                    .unwrap_or(t);
+                if !place(k) {
+                    missing.push(format!("sign {t}"));
+                }
+            }
+            _ => {}
+        }
+    }
+    println!("{areas} areas and {signs} signs named");
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[test]
+fn the_valley_s_trees_are_the_reference_s_by_rule() {
+    // W13 4.1 (trees13.mjs, `trees.csv`): every rule's count by model at the table's
+    // understorey (a 25 m grid, half the clumps: 40 a hectare); then the decided 150 a
+    // hectare (a 17.7 m grid, every clump: the architect's of 2026-12-25), the count against
+    // the cap of 65,536 a zone.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, fp)| fp)
+        .collect();
+    let pieces = super::piece_places(v).unwrap();
+    let at = |cell: f64, chance: f64| {
+        super::trees::trees(
+            &b.inputs,
+            v,
+            &b.ground,
+            &b.heights,
+            vg,
+            &water,
+            &fps,
+            &pieces,
+            (cell, chance),
+        )
+        .unwrap()
+    };
+    let table = at(25.0, 0.5);
+    if let Ok(out) = std::env::var("GM_VALLEY_TREES") {
+        let rows: Vec<String> = table
+            .trees
+            .iter()
+            .map(|t| {
+                format!(
+                    "{},{:.2},{:.2},{}",
+                    t.rule, t.at[0], t.at[1], table.models[t.model].key
+                )
+            })
+            .collect();
+        std::fs::write(out, rows.join("\n")).unwrap();
+    }
+    let got = super::trees::counts(&table);
+    let text = std::fs::read_to_string(v.dir.join("trees.csv")).unwrap();
+    let mut off = Vec::new();
+    let mut want_all = 0;
+    for row in text.lines().skip(1) {
+        let c = quoted(row);
+        let want: usize = c[2].parse().unwrap();
+        want_all += want;
+        let have = got.get(&(c[0].clone(), c[1].clone())).copied().unwrap_or(0);
+        if have != want {
+            off.push(format!("{} {}: {have} against {want}", c[0], c[1]));
+        }
+    }
+    println!(
+        "at 40 a hectare: {} trees against the table's {want_all}; off: {off:?}",
+        table.trees.len()
+    );
+    // Two trees stand in the first build that the table refuses: an oak at (2,656.6, 4,094.3
+    // m) under the northern mountains, whose cell's north-east node lies on the south edge of
+    // a tile of half units (column 10, row 16) and is rounded to them: the reference's cell
+    // (quarter units everywhere) is 35.04 degrees steep, the land's as built 34.97, either
+    // side of the rule's 35; and a bush of the understorey at (2,264.0, 4,043.0 m), 1.2 m off a
+    // trunk by the trees' true places, which the reference measures from its trees' places
+    // rounded to the centimetre and their yaws to a tenth of a degree.
+    let by_half_units = [
+        "woods wood.06 oak_b: 461 against 460",
+        "understorey bush: 1334 against 1333",
+    ];
+    off.retain(|o| !by_half_units.contains(&o.as_str()));
+    assert!(
+        b.heights.half.contains(&[10, 16]),
+        "tile 10, 16 is of half units"
+    );
+    let decided = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
+    let under = decided
+        .trees
+        .iter()
+        .filter(|t| t.rule == "understorey")
+        .count();
+    let ha: f64 = ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
+        .iter()
+        .map(|w| super::super::contour::area(&b.inputs.pts(w).unwrap()).abs() / 10_000.0)
+        .sum();
+    let tall = decided
+        .trees
+        .iter()
+        .map(|t| decided.models[t.model].height_m * t.scale)
+        .fold(0.0f64, f64::max);
+    let wide = decided
+        .trees
+        .iter()
+        .map(|t| decided.models[t.model].crown_m * t.scale)
+        .fold(0.0f64, f64::max);
+    println!(
+        "at 150 a hectare: {} trees, {under} of the understorey ({:.0} a hectare of the woods' \
+         {ha:.1} ha), the tallest {tall:.1} m, the widest crown {wide:.1} m",
+        decided.trees.len(),
+        under as f64 / ha
+    );
+    assert!(off.is_empty(), "{off:?}");
+    assert!(decided.trees.len() < 65_536);
+}
+
+#[test]
+fn a_wood_closes_at_eye_height() {
+    // The designer's test (W13 4.3, canopy13.mjs): 300 level lines of sight a wood at 1.44 m
+    // from points inside it, stopped by the trunks (taller than the eye) and the bushes (a
+    // disc of 0.8 of their crown), or by the ground; at the decided 150 a hectare about a
+    // tenth stays clear at 60 m (W13: 6 to 11 %), where 40 a hectare left 16 to 19 %.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, fp)| fp)
+        .collect();
+    let pieces = super::piece_places(v).unwrap();
+    let t = super::trees::trees(
+        &b.inputs,
+        v,
+        &b.ground,
+        &b.heights,
+        vg,
+        &water,
+        &fps,
+        &pieces,
+        (super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE),
+    )
+    .unwrap();
+    let s = &b.ground.sheet;
+    let gz = |x: f64, y: f64| {
+        let i = ((x - s.x0) / s.step).round() as usize;
+        let j = ((y - s.y0) / s.step).round() as usize;
+        f64::from(b.heights.q[s.idx(i, j)]) / 128.0
+    };
+    let mut blockers: std::collections::HashMap<(i64, i64), Vec<super::things::Footprint>> =
+        Default::default();
+    for tr in &t.trees {
+        let m = &t.models[tr.model];
+        let fp = match m.key.as_str() {
+            "fern" => continue,
+            "bush" | "bush_flowers" => {
+                let r = m.crown_m / 2.0 * tr.scale * 0.8;
+                super::things::Footprint {
+                    c: tr.at,
+                    hl: r,
+                    hw: r,
+                    cos: 1.0,
+                    sin: 0.0,
+                }
+            }
+            _ => match super::trees::trunk_box(m, tr) {
+                Some((fp, top)) if top / 32.0 >= 1.44 => fp,
+                _ => continue,
+            },
+        };
+        blockers
+            .entry((
+                (fp.c[0] / 8.0).floor() as i64,
+                (fp.c[1] / 8.0).floor() as i64,
+            ))
+            .or_default()
+            .push(fp);
+    }
+    let mut worst: f64 = 0.0;
+    for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
+        let pts = b.inputs.pts(w).unwrap();
+        let bb = super::lines::bbox(&pts);
+        let mut d = Vec::new();
+        let mut k = 0;
+        while d.len() < 300 && k < 20_000 {
+            let [a, bv, c, _] = super::super::surface::draw(0x5743, k, 7);
+            k += 1;
+            let (x, y) = (bb[0] + a * (bb[1] - bb[0]), bb[2] + bv * (bb[3] - bb[2]));
+            if !super::super::geom::in_poly(&pts, x, y) {
+                continue;
+            }
+            let ang = std::f64::consts::TAU * c;
+            let (dx, dy) = (ang.cos(), ang.sin());
+            let eye = gz(x, y) + 1.44;
+            let mut free = 150.0;
+            let mut r = 1.0;
+            while r <= 150.0 {
+                let (px, py) = (x + dx * r, y + dy * r);
+                if gz(px, py) > eye + 0.3 {
+                    free = r;
+                    break;
+                }
+                let (bx, by) = ((px / 8.0).floor() as i64, (py / 8.0).floor() as i64);
+                let hit = (-1..=1).any(|a2| {
+                    (-1..=1).any(|b2| {
+                        blockers.get(&(bx + a2, by + b2)).is_some_and(|l| {
+                            l.iter().any(|o| {
+                                let u = (px - o.c[0]) * o.cos + (py - o.c[1]) * o.sin;
+                                let v = -(px - o.c[0]) * o.sin + (py - o.c[1]) * o.cos;
+                                u.abs() <= o.hl && v.abs() <= o.hw
+                            })
+                        })
+                    })
+                });
+                if hit {
+                    free = r;
+                    break;
+                }
+                r += 0.5;
+            }
+            d.push(free);
+        }
+        d.sort_by(f64::total_cmp);
+        let clear = |m: f64| d.iter().filter(|v| **v >= m).count() as f64 / d.len() as f64;
+        println!(
+            "{w}: {} lines, median {} m, clear at 40, 60, 100 m: {:.2}, {:.2}, {:.2}",
+            d.len(),
+            d[d.len() / 2],
+            clear(40.0),
+            clear(60.0),
+            clear(100.0)
+        );
+        worst = worst.max(clear(60.0));
+    }
+    assert!(
+        worst <= 0.12,
+        "a wood is seen through at 60 m: {worst:.2} of its lines clear"
+    );
+}
+
+#[test]
+fn the_valley_s_west_pass_wall_stands_in_place_of_the_test_edge_s() {
+    // W10 1.2 and 4.5: in the first build the valley's West Pass wall and gateway replace the
+    // test edge's 26 West Pass rows (22 stretches on border.qh_mv from s 1,084 to 1,437 m and
+    // the shut gate's two posts and two leaves); the beck's, the moor road gate's and the
+    // north-east corner's stay.
+    let near_pass = |b: &Built, kind: &str| {
+        b.things
+            .solids
+            .iter()
+            .filter(|p| p.kind == kind)
+            .filter(|p| {
+                let s = super::things::Stand::of(&p.solid);
+                super::super::geom::dist(s.fp.c, [1576.5, 3000.1]) < 250.0
+            })
+            .count()
+    };
+    let (pair, first) = (super::super::tests::pair(), first());
+    assert!(near_pass(pair, "field wall") > 0 && near_pass(pair, "edge gate") == 4);
+    assert_eq!(
+        (
+            near_pass(first, "field wall"),
+            near_pass(first, "edge gate")
+        ),
+        (0, 0)
+    );
+    assert!(near_pass(first, "pass wall") > 0);
+    let count = |b: &Built, kind: &str| b.things.solids.iter().filter(|p| p.kind == kind).count();
+    // The valley's own two field walls (the south-west tip's 20 stretches, the south-east
+    // slot's 9) are field walls too.
+    assert_eq!(
+        count(pair, "field wall") + 29 - count(first, "field wall"),
+        22
+    );
+    assert_eq!(count(pair, "edge gate") - count(first, "edge gate"), 4);
+}
+
+#[test]
+fn every_spawn_of_the_valley_stands_clear_of_every_solid() {
+    // W10 6.6: a rest place's spawn that falls on a solid moves out along its ray to the first
+    // clear place; on the land as built the props' colliders count (the benches by the
+    // campfires): no spawn's body meets a solid.
+    let b = first();
+    let solids: Vec<gm_land::Solid> = b.things.solids.iter().map(|p| p.solid.clone()).collect();
+    let mut caught = Vec::new();
+    let mut n = 0;
+    for e in b.places.iter().filter(|e| e.classname() == "gm_spawn") {
+        let o = e.origin().unwrap();
+        let o = [f64::from(o.x), f64::from(o.y), f64::from(o.z)];
+        n += 1;
+        if solids.iter().any(|s| super::body_meets(s, o)) {
+            caught.push(o);
+        }
+    }
+    println!("{n} spawns, {} in a solid", caught.len());
+    assert!(caught.is_empty(), "{caught:?}");
+}
+
+/// The first build as a check reads it, made once.
+fn first_view() -> &'static super::super::check::View {
+    static VIEW: OnceLock<super::super::check::View> = OnceLock::new();
+    VIEW.get_or_init(|| {
+        let (files, _) = first().source.files().expect("the first build's files");
+        super::super::check::View::of_files(&files).unwrap()
+    })
+}
+
+/// The first build's world with its solids changed by `f` (a solid it gives none for is
+/// taken away).
+fn first_world_with(f: impl Fn(&gm_land::Solid) -> Option<gm_land::Solid>) -> gm_land::LandWorld {
+    let view = first_view();
+    gm_land::LandWorld::from_parts(gm_land::Parts {
+        tiles: view
+            .tiles
+            .iter()
+            .map(|(t, d, _)| {
+                let mut d = d.clone();
+                let mut solids = Vec::new();
+                let mut looks = Vec::new();
+                for (k, s) in d.solids.iter().enumerate() {
+                    if let Some(n) = f(s) {
+                        solids.push(n);
+                        if let Some(l) = d.looks.get(k) {
+                            looks.push(*l);
+                        }
+                    }
+                }
+                d.solids = solids;
+                d.looks = looks;
+                (t.clone(), d)
+            })
+            .collect(),
+        pieces: view.pieces.clone(),
+        zones: view.manifest.zones.clone(),
+        waters: view.manifest.waters.clone(),
+        places: view.places.clone(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn the_first_build_passes_its_own_checks() {
+    // The hardened check on the first build (docs/WORLD.md 16): every tile, no seam, every
+    // hole under a piece (the North Gate's and the valley's three), no way out of the three
+    // zones for a body that walks, crouches, drops off a ledge, or runs, jumps and crouches at
+    // a barrier (the Narrows shut among them) or walks into its joints, none into another
+    // zone but through the North Gate or the open West Pass; every place a body stands; the
+    // roads' grades; the first build's counts.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let gates = super::open_gateways(v).unwrap();
+    assert_eq!(gates.len(), 1, "the West Pass open, the Narrows shut");
+    let t0 = std::time::Instant::now();
+    let report = super::super::check::check_gated(
+        first_view(),
+        &b.inputs,
+        &super::super::check::FIRST,
+        &gates,
+    );
+    for l in &report.lines {
+        println!("land check: {l}");
+    }
+    println!("land check: {:.1} s", t0.elapsed().as_secs_f64());
+    assert!(report.faults.is_empty(), "{:#?}", report.faults);
+}
+
+/// The middle of a solid's footprint, metres.
+fn middle_m(s: &gm_land::Solid) -> [f64; 2] {
+    super::things::Stand::of(s).fp.c
+}
+
+#[test]
+fn a_gateway_left_open_or_a_low_stretch_is_found() {
+    // Planted faults of the first build's own kinds: the Narrows' shut block taken away (the
+    // flood walks out into Lake Country, a zone the first build does not have), and a
+    // stretch of the West Pass wall 130 m from its open gateway lowered to 40 units over the
+    // ground (a jump takes a body over it into the valley, away from the gate).
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let gates = super::open_gateways(v).unwrap();
+    let block = b
+        .things
+        .solids
+        .iter()
+        .find(|p| {
+            p.kind == "watch post"
+                && super::super::geom::dist(middle_m(&p.solid), [2608.5, 1527.1]) < 1.0
+        })
+        .map(|p| p.solid.clone())
+        .expect("the Narrows' shut block");
+    let world = first_world_with(|s| (s != &block).then(|| s.clone()));
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    drop(flood);
+    println!("the Narrows open: {:?}", r.faults);
+    assert!(
+        r.faults.iter().any(|f| f.contains("the way out")),
+        "the Narrows open is not found"
+    );
+    // A stretch of the West Pass wall far from its gateway, lowered.
+    let far = b
+        .things
+        .solids
+        .iter()
+        .filter(|p| p.kind == "pass wall")
+        .map(|p| {
+            (
+                super::super::geom::dist(middle_m(&p.solid), [1576.5, 3000.1]),
+                p,
+            )
+        })
+        .filter(|(d, _)| *d > 120.0 && *d < 140.0)
+        .map(|(_, p)| p.solid.clone())
+        .next()
+        .expect("a West Pass stretch 130 m from its gateway");
+    let at = middle_m(&far);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let ground = surf.quarters(at[0], at[1]) / 4.0;
+    let mut low = far.clone();
+    low.top = ((ground + 40.0 - f64::from(low.at[2])) * 4.0) as i32;
+    let world = first_world_with(|s| Some(if s == &far { low.clone() } else { s.clone() }));
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    let mut rb = super::super::check::Report::default();
+    super::super::check::barriers_gated(
+        first_view(),
+        &world,
+        &flood,
+        |f| {
+            super::super::geom::dist([(f.a[0] + f.b[0]) / 64.0, (f.a[1] + f.b[1]) / 64.0], at)
+                < 30.0
+        },
+        &gates,
+        &mut rb,
+    );
+    for l in &rb.lines {
+        println!("the low stretch at ({:.0}, {:.0} m): {l}", at[0], at[1]);
+    }
+    assert!(
+        rb.faults.iter().any(|f| f.contains("barriers:")),
+        "the low stretch is not found"
+    );
+}
+
+#[test]
+fn every_place_of_the_first_build_is_reached_on_foot_from_the_first_spawns() {
+    // W10 9.4 in the first build: from the valley's first spawns (the arrival, `first "1"`),
+    // walking, crouching and dropping off ledges, every spawn (the rest places' among them),
+    // post, sign and goal of the three zones stands on ground a body reaches.
+    let b = first();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let first_spawn = b
+        .places
+        .iter()
+        .find(|e| e.classname() == "gm_spawn" && e.get("first") == Some("1"))
+        .and_then(|e| e.origin())
+        .expect("the valley's first spawn");
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach_from(
+        view,
+        &world,
+        &b.inputs,
+        [first_spawn.x, first_spawn.y],
+        &mut r,
+    )
+    .unwrap();
+    super::super::check::places(&view.places, &world, &flood, &mut r);
+    for l in &r.lines {
+        println!("from the first spawn: {l}");
+    }
+    assert!(r.faults.is_empty(), "{:#?}", r.faults);
+}
+
+#[test]
+fn the_walk_of_the_loop_through_the_valley() {
+    // W10 9.11 (`walk-loop-valley.csv`, W8's loop through the valley: road.qhE from the West
+    // Pass gateway to the Green, the heart's street, road.eastN down to the Narrows), with
+    // gm-core's own movement on the land read back from its files, at 64 and 20 ticks a
+    // second, the body steered 4 m ahead on the loop: every tick in nothing, never falling,
+    // never stopping. The Narrows is shut in the first build: the walk ends 8 m before its
+    // gateway's block.
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    use gm_core::trace::{CollisionWorld, Contents, Hull};
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let text = std::fs::read_to_string(valley_dir().join("walk-loop-valley.csv")).unwrap();
+    let mut route: Vec<glam::Vec2> = text
+        .lines()
+        .skip(1)
+        .map(|l| {
+            let c: Vec<f32> = l.split(',').take(3).map(|v| v.parse().unwrap()).collect();
+            glam::Vec2::new(c[1], c[2])
+        })
+        .collect();
+    let block = glam::Vec2::new(2608.5 * 32.0, 1527.1 * 32.0);
+    while route.last().is_some_and(|p| p.distance(block) < 8.0 * 32.0) {
+        route.pop();
+    }
+    let mut s = vec![0.0f32];
+    for k in 1..route.len() {
+        s.push(s[k - 1] + route[k].distance(route[k - 1]));
+    }
+    let total = *s.last().unwrap();
+    let on = |sv: f32| {
+        let k = s.partition_point(|&v| v < sv).clamp(1, route.len() - 1);
+        let t = ((sv - s[k - 1]) / (s[k] - s[k - 1])).clamp(0.0, 1.0);
+        route[k - 1].lerp(route[k], t)
+    };
+    for hz in [64.0f32, 20.0] {
+        let dt = 1.0 / hz;
+        let start = route[0];
+        let ground = world.ground_at(start.x, start.y).unwrap().height;
+        let mut st = PlayerState::new(glam::Vec3::new(start.x, start.y, ground + 30.0));
+        let (mut k, mut progress, mut time) = (1usize, 0.0f32, 0.0f32);
+        let (mut off, mut air, mut drop, mut top) = (0.0f32, 0.0f32, 0.0f32, st.origin.z);
+        let mut trail: Vec<f32> = Vec::new();
+        while progress < total - 16.0 && time < 900.0 {
+            let p = st.origin.truncate();
+            let mut best = (f32::MAX, progress);
+            let from = k;
+            for j in from..(from + 40).min(route.len()) {
+                let (a, c) = (route[j - 1], route[j]);
+                let d = c - a;
+                let t = ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+                let q = a + d * t;
+                if p.distance(q) < best.0 {
+                    best = (p.distance(q), s[j - 1] + t * d.length());
+                    k = j;
+                }
+            }
+            off = off.max(best.0);
+            progress = progress.max(best.1);
+            let aim = on(progress + 128.0) - p;
+            let input = MoveInput {
+                yaw: aim.y.atan2(aim.x).to_degrees(),
+                forward: 1.0,
+                ..Default::default()
+            };
+            player_move(&world, &MoveVars::QUAKE, &mut st, &input, dt);
+            time += dt;
+            assert_eq!(
+                world.point_contents(Hull::Player, st.origin),
+                Contents::Empty,
+                "{hz} Hz, {time:.2} s, {progress:.0} of {total:.0} u: in something {st:?}"
+            );
+            if st.on_ground {
+                drop = drop.max(top - st.origin.z);
+                air = 0.0;
+                top = st.origin.z;
+            } else {
+                air += dt;
+                top = top.max(st.origin.z);
+                assert!(air < 1.0, "{hz} Hz: falling at {time:.2} s, {st:?}");
+            }
+            trail.push(progress);
+        }
+        let half = (0.5 / dt) as usize;
+        let slowest = (half * 2..trail.len())
+            .map(|j| (trail[j] - trail[j - half]) / 0.5)
+            .fold(f32::MAX, f32::min);
+        println!(
+            "the loop at {hz} ticks a second: {:.0} m in {time:.1} s, {:.0} u/s along it; slowest \
+             half second {slowest:.0} u/s; farthest from its line {:.1} m; the largest drop \
+             between two times on the ground {drop:.1} u",
+            total / 32.0,
+            total / time,
+            off / 32.0
+        );
+        assert!(
+            progress >= total - 16.0,
+            "{hz} Hz: did not arrive: {progress} of {total}"
+        );
+        assert!(slowest > 250.0, "{hz} Hz: a stop: {slowest} u/s");
+        assert!(
+            off < 4.0 * 32.0,
+            "{hz} Hz: off the loop by {} m",
+            off / 32.0
+        );
+    }
+}
+
+#[test]
+fn the_first_build_is_its_pin() {
+    // The land is not committed; its pin is (docs/WORLD.md 16): the same inputs give these
+    // bytes, the land's hash and every file's. The pin is of the land with the pieces whose
+    // maps are built (all three since #252): a piece's map that changes moves it.
+    let (files, hash) = first().source.files().unwrap();
+    let pinned = std::fs::read_to_string(valley_dir().join("pin.txt")).unwrap();
+    let diff = super::super::pin::differences(&pinned, &files, hash, 12);
+    assert!(
+        diff.is_empty(),
+        "the first build is not its pin:\n{}",
+        diff.join("\n")
+    );
+}
+
+#[test]
+fn the_first_build_s_bytes_by_zone() {
+    // WORLD.md 11: the land's bytes a zone, packed and raw: the tiles that touch each zone
+    // (a node every 16 m in it), a tile that touches two counted with each.
+    let b = first();
+    let (files, _) = b.source.files().unwrap();
+    let s = &b.ground.sheet;
+    let per = s.per_tile();
+    let names: Vec<&str> = b.source.zones.iter().map(|z| z.key.as_str()).collect();
+    let index: Vec<i8> = ["qh", "city", "mv"]
+        .iter()
+        .map(|z| b.inputs.zone_index(z).unwrap() as i8)
+        .collect();
+    let mut by = [(0usize, 0u64, 0u64); 3];
+    let mut bare = (0usize, 0u64);
+    for (tile, data) in &b.source.tiles {
+        let at = tile.at();
+        let (i0, j0) = super::super::heights::tile_nodes(s, at);
+        let mut touch = [false; 3];
+        for jb in (0..=per).step_by(4) {
+            for ia in (0..=per).step_by(4) {
+                let z = b.ground.zone[s.idx(i0 + ia, j0 + jb)];
+                for (k, zi) in index.iter().enumerate() {
+                    touch[k] |= z == *zi;
+                }
+            }
+        }
+        let path = gm_land::land::tile_file(at);
+        let packed = files
+            .iter()
+            .find(|(p, _)| *p == path)
+            .map_or(0, |(_, bytes)| bytes.len() as u64);
+        let raw = super::super::check::raw_bytes(tile, data);
+        if !touch.iter().any(|t| *t) {
+            bare.0 += 1;
+            bare.1 += packed;
+        }
+        for k in 0..3 {
+            if touch[k] {
+                by[k].0 += 1;
+                by[k].1 += packed;
+                by[k].2 += raw;
+            }
+        }
+    }
+    for (k, (n, packed, raw)) in by.iter().enumerate() {
+        println!("{}: {n} tiles, {packed} bytes packed, {raw} raw", names[k]);
+    }
+    println!("bare land: {} tiles, {} bytes packed", bare.0, bare.1);
+    // W10 2.16 counts 135 tiles that touch the valley by every node; a node every 16 m
+    // (the pair's rule, WORLD.md 15) finds 134.
+    assert_eq!(by[2].0, 134);
+}
+
+#[test]
+fn every_wood_has_its_far_canopy_shell() {
+    // W13 5.2's shells, from the woods' placed trees (not the understorey, not the bushes):
+    // the cells of 8 m within reach of their crowns, the outline's edges, the trees' mean
+    // height, against the designer's table; every shell's block in its tile's file, of the
+    // shells' paint, its every covered cell's corners topped over the ground.
+    let b = first();
+    let want = [
+        ("wood.04", 1950, 3465, 1196, 13.5),
+        ("wood.05", 2138, 4004, 1168, 14.0),
+        ("wood.06", 2150, 4042, 1188, 13.9),
+        ("wood.07", 2902, 5200, 1818, 13.5),
+        ("wood.08", 2040, 3673, 986, 13.7),
+    ];
+    let (mut blocks, mut corners, mut under) = (0, 0, 0);
+    let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
+    let paint = b
+        .source
+        .palette
+        .iter()
+        .position(|p| p.key == super::trees::SHELL_PAINT)
+        .unwrap() as u8;
+    for (tile, data) in &b.source.tiles {
+        let [cx, cy] = tile.corner();
+        for sh in &data.shells {
+            blocks += 1;
+            assert_eq!(sh.paint, paint);
+            for k in 0..64 {
+                if sh.cells & (1 << k) == 0 {
+                    continue;
+                }
+                let (a, c) = (k % 8, k / 8);
+                for (da, dc) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let v = sh.top[(c + dc) * 9 + a + da];
+                    corners += 1;
+                    let x = (cx + i64::from(sh.block[0]) * 2048 + (a + da) as i64 * 256) as f64;
+                    let y = (cy + i64::from(sh.block[1]) * 2048 + (c + dc) as i64 * 256) as f64;
+                    if f64::from(v) <= surf.quarters(x / 32.0, y / 32.0) {
+                        under += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("{blocks} blocks, {corners} corners of covered cells, {under} not over the ground");
+    assert_eq!(under, 0);
+    // The counts, as the build says them (the notes).
+    let note = b
+        .things
+        .notes
+        .iter()
+        .find(|n| n.starts_with("the woods' far canopy shells"))
+        .unwrap();
+    println!("{note}");
+    for (w, trees, cells, edges, mean) in want {
+        let part = note
+            .split("; ")
+            .find(|p| p.starts_with(w) || p.contains(&format!(" {w} ")))
+            .unwrap();
+        let n: Vec<f64> = part
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .filter_map(|t| t.parse().ok())
+            .collect();
+        let (gt, gc, ge, gm) = (
+            n[n.len() - 4],
+            n[n.len() - 3],
+            n[n.len() - 2],
+            n[n.len() - 1],
+        );
+        // Within 0.2% of the designer's counts (two trees of the 21,433 differ, 1.2 m of
+        // rounding in the reference's stored places), the mean height to the decimetre.
+        assert!((gt - f64::from(trees)).abs() <= 2.0, "{w}: {gt} trees");
+        assert!((gc - f64::from(cells)).abs() <= 10.0, "{w}: {gc} cells");
+        assert!((ge - f64::from(edges)).abs() <= 10.0, "{w}: {ge} edges");
+        assert!((gm - mean).abs() < 0.051, "{w}: {gm} m");
+    }
+}
+
+#[test]
+fn every_water_s_bed_is_walked_out_of() {
+    // The architect's answer 4 of 2026-12-25 (after TW3): the order's water is waded, every
+    // bank a body can get into walked up but where a table says a wall. From every reached
+    // triangle of a water's bed of the first build (the pair's river among them), gm-core's
+    // own movement walks a body out at 64 and 20 ticks a second, no jump; the fishpond along
+    // a way of open steps (its kerb a step over its shelf), not only at its corners; the
+    // banks' triangles that are no floor only the pool's cliff (the table's) and the
+    // bridges' abutments (the mill bridge at the pond's head, the City's South Bridge).
+    let b = first();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
+    let mut r = super::super::check::Report::default();
+    let by = super::super::check::waters(&world, &flood, &mut r);
+    for l in &r.lines {
+        println!("{l}");
+    }
+    assert!(r.faults.is_empty(), "{:#?}", r.faults);
+    for w in ["fishpond", "pond", "pool", "race.head", "river", "stream"] {
+        let e = &by[w];
+        assert!(e.wet > 0, "{w}: no bed reached");
+        assert_eq!(e.out, [e.wet, e.wet], "{w}");
+    }
+    assert_eq!(by["fishpond"].straight, 0, "the fishpond's kerb");
+    let steep: Vec<(&str, usize)> = by
+        .iter()
+        .map(|(k, e)| (k.as_str(), e.steep_banks))
+        .collect();
+    assert_eq!(
+        steep,
+        [
+            ("fishpond", 0),
+            ("pond", 1),
+            ("pool", 49),
+            ("race.head", 0),
+            ("river", 13),
+            ("stream", 0)
+        ]
+    );
+}
+
+#[test]
+fn a_kerb_too_high_to_step_out_over_is_found() {
+    // A planted fault of the water check's kind: the fishpond's kerb raised 1 m (to 1.3 m
+    // over its level ground, corners and all). A body still gets in (the flood's body that
+    // jumps); none walks out.
+    let b = first();
+    let rect = [3066.0, 3114.0, 3345.0, 3365.0];
+    let kerb = |s: &gm_land::Solid| {
+        let (lo, hi) = s.bounds_quarters();
+        let (lo, hi) = (lo.map(|v| v as f64 / 128.0), hi.map(|v| v as f64 / 128.0));
+        lo[0] >= rect[0] - 1.0
+            && hi[0] <= rect[1] + 1.0
+            && lo[1] >= rect[2] - 1.0
+            && hi[1] <= rect[3] + 1.0
+            && (hi[2] - 273.8).abs() < 0.05
+    };
+    let n = first_view()
+        .tiles
+        .iter()
+        .flat_map(|(_, d, _)| &d.solids)
+        .filter(|s| kerb(s))
+        .count();
+    assert!(n >= 4, "the fishpond's kerb: {n} solids");
+    let world = first_world_with(|s| {
+        let mut s = s.clone();
+        if kerb(&s) {
+            s.top += 128;
+        }
+        Some(s)
+    });
+    let mut r = super::super::check::Report::default();
+    let flood = super::super::check::reach(first_view(), &world, &b.inputs, &mut r).unwrap();
+    let by = super::super::check::waters(&world, &flood, &mut r);
+    let e = &by["fishpond"];
+    println!(
+        "the kerb raised: the fishpond's {} bed triangles, out {} and {}; first {:?}",
+        e.wet,
+        e.out[0],
+        e.out[1],
+        e.stuck.first()
+    );
+    assert!(
+        r.faults
+            .iter()
+            .any(|f| f.contains("waters:") && f.contains("fishpond")),
+        "the high kerb is not found: {:#?}",
+        r.faults
+    );
+    assert!(by["fishpond"].out[0] < by["fishpond"].wet);
+}
+
+#[test]
+fn a_body_walks_across_the_pair_s_river_and_up_its_far_bank() {
+    // TW3's walk into the river (its case `river-west-bank`: from the street at (-700,
+    // -24300) south into the river, then on south), with gm-core's own movement, W held and
+    // no jump, at 64 and 20 ticks a second: the body drops 2.3 m onto the bed (the quay 1.5 m
+    // over the designed surface, the water 0.9 m deep), crosses the 20 m bed and walks up
+    // the south bank onto the quay.
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    let world = super::super::check::world(first_view()).unwrap();
+    for hz in [64.0f32, 20.0] {
+        let mut st = PlayerState::new(glam::Vec3::new(-700.0, -24300.0, 600.0));
+        let (mut t, mut low) = (0.0f32, f32::MAX);
+        while t < 9.0 {
+            let input = MoveInput {
+                yaw: 270.0,
+                forward: 1.0,
+                ..Default::default()
+            };
+            player_move(&world, &MoveVars::QUAKE, &mut st, &input, 1.0 / hz);
+            t += 1.0 / hz;
+            low = low.min(st.origin.z);
+        }
+        let ground = world.ground_at(st.origin.x, st.origin.y).unwrap().height;
+        println!(
+            "{hz} ticks a second: the bed at {:.2} m, after 9 s at ({:.1}, {:.1} m) on the ground at \
+             {:.2} m",
+            (low - 24.0) / 32.0,
+            st.origin.x / 32.0,
+            st.origin.y / 32.0,
+            ground / 32.0
+        );
+        assert!((low - 24.0 - 355.25).abs() < 1.0, "{hz}: not on the bed");
+        assert!(
+            st.origin.y < -26300.0 && st.on_ground,
+            "{hz}: not over the far bank"
+        );
+        assert!(ground > 420.0, "{hz}: not up on the quay");
+    }
+}
+
+/// A point's distance from a way's line and its signed distance (left of the way positive).
+fn way_distance(pts: &[[f64; 2]], p: [f64; 2]) -> (f64, f64) {
+    let mut best = (f64::MAX, 0.0);
+    for w in pts.windows(2) {
+        let (a, c) = (w[0], w[1]);
+        let d = [c[0] - a[0], c[1] - a[1]];
+        let l2 = d[0] * d[0] + d[1] * d[1];
+        if l2 == 0.0 {
+            continue;
+        }
+        let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0);
+        let e = (p[0] - a[0] - d[0] * t).hypot(p[1] - a[1] - d[1] * t);
+        if e < best.0 {
+            let cross = d[0] * (p[1] - a[1]) - d[1] * (p[0] - a[0]);
+            best = (e, if cross >= 0.0 { e } else { -e });
+        }
+    }
+    best
+}
+
+#[test]
+#[ignore = "a measurement for docs/WORLD.md 16 (the ways' edges), not a check: --nocapture"]
+fn the_ways_by_cells_and_by_a_distance_a_node() {
+    // Each of the valley's ways as the first build's cells paint it (a kind a cell, by its
+    // south-west node), by its cells' middles, and by a signed distance a node interpolated
+    // across the triangles: how much of its line lies over its own paint, and the area painted
+    // wrong (the way's where none runs, or none where it does), every 0.25 m within 6 m of
+    // its edge.
+    let b = first();
+    let view = first_view();
+    let vg = b.vground.as_ref().unwrap();
+    let s = &b.ground.sheet;
+    let roads: Vec<u8> = view
+        .manifest
+        .palette
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.key == "bo_road" || p.key == "bo_gravel")
+        .map(|(k, _)| k as u8)
+        .collect();
+    let tiles: std::collections::HashMap<[i32; 2], &gm_land::file::TileData> =
+        view.tiles.iter().map(|(t, d, _)| (t.at(), d)).collect();
+    let painted = |x: f64, y: f64| {
+        let (tx, ty) = ((x / 256.0).floor() as i32, (y / 256.0).floor() as i32);
+        let i = ((x - f64::from(tx) * 256.0) / 4.0).floor() as usize;
+        let j = ((y - f64::from(ty) * 256.0) / 4.0).floor() as usize;
+        tiles
+            .get(&[tx, ty])
+            .and_then(|d| d.kinds.get(j * 64 + i))
+            .is_some_and(|k| roads.contains(k))
+    };
+    println!(
+        "way: width m, length m; line over its paint %, longest stretch off it m; cells, their \
+         area / the way's, farthest past the edge m; wrong m² a 100 m: by cells, by middles, \
+         by a distance a node"
+    );
+    for (k, w) in vg.ways.iter().enumerate() {
+        let len: f64 = w
+            .pts
+            .windows(2)
+            .map(|p| super::super::geom::dist(p[0], p[1]))
+            .sum();
+        if len < 20.0 {
+            continue;
+        }
+        let (mut on, mut all, mut run, mut longest) = (0usize, 0usize, 0.0f64, 0.0f64);
+        for p in w.pts.windows(2) {
+            let l = super::super::geom::dist(p[0], p[1]);
+            let n = (l / 0.25).ceil().max(1.0) as usize;
+            for q in 0..n {
+                let t = q as f64 / n as f64;
+                all += 1;
+                if painted(
+                    p[0][0] + (p[1][0] - p[0][0]) * t,
+                    p[0][1] + (p[1][1] - p[0][1]) * t,
+                ) {
+                    on += 1;
+                    run = 0.0;
+                } else {
+                    run += l / n as f64;
+                    longest = longest.max(run);
+                }
+            }
+        }
+        let (mut cells, mut far) = (0usize, 0.0f64);
+        for n in 0..b.ground.z.len() {
+            if usize::from(vg.road_of[n]) == k + 1 && f64::from(vg.road_at[n]) <= w.half {
+                cells += 1;
+                let (i, j) = (n % s.w, n / s.w);
+                for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    far = far.max(way_distance(&w.pts, [s.x(i + di), s.y(j + dj)]).0 - w.half);
+                }
+            }
+        }
+        let bb = super::super::geom::bounds(&w.pts);
+        let m = w.half + 6.0;
+        let node = |i: i64, j: i64| way_distance(&w.pts, [i as f64 * 4.0, j as f64 * 4.0]).1;
+        let mut wrong = [0.0f64; 3];
+        for cj in ((bb[2] - m) / 4.0).floor() as i64..=((bb[3] + m) / 4.0).floor() as i64 {
+            for ci in ((bb[0] - m) / 4.0).floor() as i64..=((bb[1] + m) / 4.0).floor() as i64 {
+                let middle = [ci as f64 * 4.0 + 2.0, cj as f64 * 4.0 + 2.0];
+                let dm = way_distance(&w.pts, middle).0;
+                if dm > m + 3.0 {
+                    continue;
+                }
+                let d = [
+                    node(ci, cj),
+                    node(ci + 1, cj),
+                    node(ci, cj + 1),
+                    node(ci + 1, cj + 1),
+                ];
+                for q in 0..256 {
+                    let (u, v) = (
+                        (q % 16) as f64 / 16.0 + 1.0 / 32.0,
+                        (q / 16) as f64 / 16.0 + 1.0 / 32.0,
+                    );
+                    let (x, y) = (ci as f64 * 4.0 + u * 4.0, cj as f64 * 4.0 + v * 4.0);
+                    let dt = way_distance(&w.pts, [x, y]).0;
+                    if dt > m {
+                        continue;
+                    }
+                    let truth = dt <= w.half;
+                    let di = if u >= v {
+                        d[0] + (d[1] - d[0]) * u + (d[3] - d[1]) * v
+                    } else {
+                        d[0] + (d[3] - d[2]) * u + (d[2] - d[0]) * v
+                    };
+                    for (slot, got) in [painted(x, y), dm <= w.half, di.abs() <= w.half]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if got != truth {
+                            wrong[slot] += 0.0625;
+                        }
+                    }
+                }
+            }
+        }
+        println!(
+            "{}: {:.1}, {:.0}; {:.0}, {:.1}; {cells}, {:.2}, {:.1}; {:.0}, {:.0}, {:.0}",
+            w.id,
+            2.0 * w.half,
+            len,
+            100.0 * on as f64 / all.max(1) as f64,
+            longest,
+            cells as f64 * 16.0 / (len * 2.0 * w.half),
+            far,
+            wrong[0] * 100.0 / len,
+            wrong[1] * 100.0 / len,
+            wrong[2] * 100.0 / len
+        );
+    }
+}

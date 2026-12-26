@@ -1,0 +1,35 @@
+name,r,g,b,group,what wears it in the valley,tile when dressed,tile exists,cells or solids
+bo_grass,112,140,72,"ground (W5)","the open land below 400 m, the Green, the graves, the terraces' banks","meadow","yes (W9)",262122 cells
+bo_forest,76,82,50,"ground (W4)","the five woods' floors","forest_floor","yes (W9)",82472 cells
+bo_rock,138,134,128,"ground (W5)","ground steeper than 40 deg (the masses inside the outline), the Spring's shelf and cliff, Ridge Wood's shelf; the hollow's boulders","rock","yes (W9)",39592 cells
+bo_field,196,176,104,"ground (W4)","two terraces in three, under crop; the haystacks","field_crop","yes (W9)",11094 cells
+bo_garden,120,140,80,"ground","the orchard's ground, the cottages' gardens","meadow (field_soil for beds)","yes (W9)",8781 cells
+bo_soil,118,94,66,"ground (new)","every third terrace, ploughed","field_soil","yes (W9)",5442 cells
+bo_rough,134,132,94,"ground (new)","the open land above 400 m; the monastery's outer court (W4: rough grass)","meadow (drier: a darker grade of it)","yes (W9)",4117 cells
+bo_quarry,186,180,168,"ground","the Old Quarry's floor, benches and faces, the door's cutting; the cut blocks","stone_rough","yes (W9)",3727 cells
+bo_road,176,156,120,"ground (W5)","the ways' formations","earth_road","yes (W9)",2133 cells
+bo_yard,150,138,112,"ground (W5)","the Training Yard, the smith's plot, the mill's yard","dirt","yes",1190 cells
+bo_gravel,164,156,138,"ground (new)","the precinct's ways, the market's ground, the herb garden's walks","gravel","yes (W9)",1095 cells
+bo_verge,156,148,108,"ground (W5)","the ways' shoulders","earth_road (its edge: dirt over grass)","yes (W9)",954 cells
+bo_paving,168,160,146,"ground (W5)","the church's and the cloister's pads round their pieces","paving","yes",835 cells
+bo_riverbed,96,90,72,"ground (W5)","under every water","gravel","yes (W9)",725 cells
+bo_scree,160,154,140,"ground","the spoil heaps, the Captain's hollow, the pool's rim","scree","yes (W9)",674 cells
+bo_earthbank,132,116,88,"ground (new)","the banks of the stream, the race, the pond and the fishpond; the range's butt, the herb garden's beds","mud","yes (W9)",657 cells
+bo_mud,96,84,64,"ground (new)","the farms' yards","mud","yes (W9)",260 cells
+bo_clearing,124,132,78,"ground (new)","the camps' clearings","meadow","yes (W9)",142 cells
+bo_flats,196,180,140,"ground (W4)","the three sparring rings (sand)","yard_sand","yes",48 cells
+bo_stone,140,140,144,"built (W5)","every wall, pier and kerb, the shrines' pillars, the mill bridge","stone_rough","yes (W9)",1032 solids
+bo_bone,200,196,186,"built (W4)","the gravestones","stone_rough (pale)","yes (W9)",24 solids
+bo_timber,120,92,64,"built (W5)","the posts, leaves, the wheel, the crane, the footbridge, the barns' walls","wood_dark","yes",19 solids
+bo_wall,200,186,160,"built (W5)","the cottages', farmhouses', lodge's, guest hall's and infirmary's walls","plaster_warm over stone_wall","yes",16 solids
+bo_slate,80,88,104,"built (W5)","the monastery's and the shrines' roofs","roof_slate","yes",10 solids
+bo_canvas,196,186,158,"built (new)","the camps' tents","cloth_cream","yes",10 solids
+bo_tower,236,228,210,"built","the bell tower (pale: W4 5.4)","stone_wall (pale)","yes",9 solids
+bo_thatch,176,150,96,"built (new)","the barns', byres', mill's and shelter's roofs","thatch","yes (W9)",7 solids
+bo_roof,168,84,60,"built (W5)","the cottages' and farmhouses' roofs","roof_tile","yes",5 solids
+bo_iron,64,62,66,"built (new)","the beacon braziers, the water gap's grille","metal_iron","yes",3 solids
+bo_roof_dark,132,66,50,"built","the cottages' roofs","roof_tile (darker)","yes",3 solids
+bo_dungeon,92,88,100,"built (new)","the Dungeon's door's front (the Dungeon's own stone, to be measured from dng_block)","dng_block","yes",3 solids
+bo_roof_light,190,120,92,"built","the cottages' roofs","roof_tile (lighter)","yes",2 solids
+bo_dark,24,24,30,"built (W5)","the Dungeon's dark mouth","flat colour always","-",1 solids
+bo_water,64,104,132,"water (W5)","the stream's reaches, the pool, the pond, the race, the fishpond","water surface (not built)","-","the water bodies"

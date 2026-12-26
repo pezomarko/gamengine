@@ -1,0 +1,38 @@
+id,name,eye_x_u,eye_y_u,eye_z_u,start_z_u,yaw_deg,distance_m,must_show,loop_m
+V01,"Arrival: through the Gateway, the Yard, the arch and the Green on one line",77760,68448,6494,6472,90,,"the Yard behind its low wall, three dummies ahead left, the long rack ahead right and the range beyond it; the gap in the north wall and the three sand rings with their masters; the arch at 138 m; the well and the Green's roofs; the Dungeon Road running on north to the Old Quarry, its crane on the rim; a third of the frame to the right, on the slope 80 to 100 m above, the monastery and its tower 1.7 km off",5373
+V02,"The Yard from its north-east corner",79361,70881,6494,6472,239.2,98,"the dummies, the long rack between its two stands, the range's three targets and its butt, the Gateway's two posts in the south wall",
+V03,"The Green from under the arch",77760,72674,6516,6494,90,,"the well in the middle with its roof, the signpost beside it, the smithy's open front on the left, the market's stall grid on the right, the houses round",5241
+V04,"The smithy from the Green",77120,75364,6526,6504,201.5,35,"the shed's open front, the smith before it, the hearth's fire on the back wall, the chimney; road.qhE passing south of it",
+V05,"The market from the Green's north-west",76800,75940,6526,6504,324.4,125,"the eight stall tiles south of the bridge path, keepers facing the Green; the path running east between the market's ground and the houses",
+V06,"The heart as a group from the West Pass road",68402,80775,6903,6881,326.6,350,"the Green's roofs, the arch, the Yard's wall; the valley floor beyond, the stream's line of trees, the eastern slope",4845
+V07,"The monastery's bell tower from the Green's north edge",77760,76132,6526,6504,53.4,1498,"the tower pale on the wooded slope, 42 m, the church's long roof beside it, the precinct wall; the two paths running at it",
+V08,"The monastery's gate from the abbey path",92019,103437,8712,8690,70.6,103,"the gate between its two towers in the long wall, the forecourt, the shrine's path behind",
+V09,"The church's west front from the court",99921,113702,9304,9282,23.6,102,"the west front with its door, the gable over the nave, the aisles' lean-to roofs, the tower beyond the crossing",
+V10,"The altar from the west door, down the nave",102976,115008,9454,9432,0,,"the nave between its arcades of eleven bays, the light of the windows, the crossing, the choir, the dais and the altar with its candles at the far end, 80 m off",
+V11,"The cloister's garth from its south-west corner",95440,115216,9486,9464,45,,"the garth's grass and its well, the arcades on four sides, the ranges' roofs, the church's tower over the east range",
+V12,"The herb garden from its gate",97728,109920,9024,9002,0,,"the eight raised beds along the slope inside the low wall, the fishpond below to the right",
+V13,"The bell tower close by: the bell in the belfry",104640,113664,9321,9299,29.7,60,"the shaft, the belfry's two openings a face and the bell on its beam, the spire",
+V14,"The mill and its wheel from the bridge path",94220,84995,6709,6687,295,27,"the mill on the race's bank, its wheel in the race, the pond and the weir, the bridge",
+V15,"The bridge from the east bank downstream",94055,81708,6605,6583,63.9,138,"the stone bridge over the stream at the pond's head, its parapets, the mill beyond on the west bank",
+V16,"Upper Farm from the upper path",115863,85849,7650,7628,31,139,"the farmhouse on its yard, the byre, the barn on the slope, the haystacks; the orchard's rows to the right",
+V17,"Lower Farm from the lower path",102790,72616,6660,6638,276.2,118,"the farmhouse, the byre and the barn round the yard; the stream's trees behind",
+V18,"The terraces up the slope from the upper path",116822,86356,7723,7701,87.9,367,"the terraces' walls stepping up the slope in level lines, the east path crossing them, the monastery's wall at the top",
+V19,"The orchard's rows from the lower path",102713,73253,6660,6638,27.3,442,"the orchard's rows of small trees, the farms on either side, Orchard Wood dark beyond",
+V20,"The old quarry from its campfire",75480,100521,7745,7723,108.2,325,"the pit's benches and faces, the spoil heaps at its mouth, the crane on the north rim, the cut blocks, the Dungeon's door low in its cutting",
+V21,"The Dungeon's door from the quarry floor",72240,110176,8111,8089,90,7,"the dark mouth in the stone front, the raised portcullis, the two braziers and two torches, the cutting's sides",
+V22,"The watch post at the West Pass from the road inside the valley",56477,94320,7631,7609,161.2,196,"the tower with its beacon, the wall across the pass, the gateway on the road (open in the first build), the steep ground at the wall's ends",4281
+V23,"The West Pass from beside the post: the way out",50640,96012,7784,7762,182.9,6,"the open gateway, the road running on over the pass into Quarry Hills",4089
+V24,"The watch post at the Narrows from the road",82516,53824,5955,5933,284.9,158,"the tower, the wall across the Narrows, the gateway on the road (shut in the first build), the water gap's grille",5865
+V25,"The Narrows from beside the post: the gorge, the falls, the way out",83491,49058,5819,5797,264.5,6,"the gateway, the road and the stream running down the gorge to Lake Country; the weir's falls",6021
+V26,"The shrine on the abbey path",86463,94584,7617,7595,16.6,92,"the shrine's pillar and roof beside the path, its bowl and candle; the monastery up the slope",
+V27,"The campfire on the quarry road",75975,99673,7710,7688,120.3,31,"the campfire beside the road with its seats, the signpost (Old Quarry, The Green); the crane ahead",
+V28,"The campfire by the Narrows road",80795,60295,6157,6135,304,30,"the campfire and its seats beside the road down to the Narrows",5649
+V29,"The spring and the boss's ground from the stream",114441,120532,9849,9827,62.5,265,"the Captain's hollow under the face, its boulders, the fall into the pool behind; the stream leaving south",
+V30,"The north wood's edge at walking pace",115346,122494,10052,10030,145.4,127,"the north wood's edge, its edge band of small trees, the trunks behind",
+V31,"Inside the east wood: trunks, understorey, light",125600,81760,8257,8235,300,,"Orchard Wood's trunks 11 m apart, the canopy closed, the camp's clearing ahead",
+V32,"The valley from the ridge over the east wood (raised)",130560,83200,9050,9028,183,,"the whole valley floor: the heart, the stream, the mill, the farms, the orchard, the terraces; the monastery on its slope; the two passes",
+V33,"The City's Bell Tower from where the Narrows open into Lake Country",83839,38257,4098,4076,204.5,2880,"the City's Bell Tower 3 km off over Lake Country, the lake below",
+V34,"The City's Bell Tower from the West Pass road (W6 2.5)",49809,95970,7747,7725,242.6,3379,"the Bell Tower's top on the horizon 3.4 km off, over Quarry Hills (9.8 says how much of it shows)",
+V35,"The fall and the pool from the hollow",118368,128064,10560,10538,64,47,"the water falling 30 m from the shelf's lip into the pool, the cliff, the boulders",
+V36,"The footbridge and the east gate",113409,114851,9383,9361,173.4,199,"the timber footbridge over the stream, the east gate in the precinct wall, the church's choir and tower over the wall",
+V37,"The precinct from the cart track",89131,106424,8796,8774,2,125,"the precinct wall along the slope, the gate's towers, the church's roof and tower, the cloister's ranges",

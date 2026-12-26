@@ -1660,12 +1660,35 @@ cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png 
 # W5's own checks on what was written, and what gm-core's mover can do on it: seams, holes
 # under a piece, no way out for a body that walks, crouches, drops off a ledge, or runs, jumps
 # and crouches at a barrier (shots at every side, 64 and 20 ticks a second), spawns a body
-# stands at, grades, counts; about 5 s on 8 threads
+# stands at, a body walked out of every reached triangle of a water's bed, grades, counts;
+# about 6 s on 8 threads
 cargo run --release -p gm-tools -- land check target/land/pair
 # the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
 cargo run --release -p gm-tools -- land build pair --check
 cargo run --release -p gm-tools -- land build pair --pin
 ```
+
+**The first build (2026-12-25, WORLD.md 16).** The country's first land is the pair and
+Monastery Valley beside it, joined at the open West Pass, the Narrows shut: built from the
+valley's inputs in `assets/land/valley/` and the pair's beside them, the valley's three pieces
+placed once their maps are built. Its pin is `assets/land/valley/pin.txt`; `land build pair`
+and its pin are the pair's as before.
+
+```sh
+# the first build: 1,482 tiles, 41,006 solids, 47,587 trees, 1,491 files, about 4 s
+cargo run --release -p gm-tools -- land build first --out target/land/first
+# the same checks; the check knows the first build by its zones and reads the valley's
+# inputs beside the pair's (the open West Pass a crossing between two zones, as the North
+# Gate is); about 8 s
+cargo run --release -p gm-tools -- land check target/land/first
+# the valley as a plan at 2 m a pixel (the tiles from column 5 to 16, row 4 to 16)
+cargo run --release -p gm-tools -- land picture target/land/first --out valley.png --tiles 5,16,4,16
+cargo run --release -p gm-tools -- land build first --check
+cargo run --release -p gm-tools -- land build first --pin
+```
+
+The first build's pin moves when a piece's map moves (a rebuilt `church.bsp` is new bytes of
+the land): the package that changes a piece's map takes the first build's pin again.
 
 **Seeing it, and walking it (2026-12-24, WORLD.md 8).** The native client draws a land's
 directory in place of a map, offline:
@@ -1702,7 +1725,18 @@ The generator's tests (`cargo test -p gm-tools land`) build the pair once and ho
 the reference's check heights, the designer's tables, its own checks (on the pair and on a
 pair with a planted fault of each kind, the tester's TW2 among them: an opened wall joint, a
 holed road, a moved piece, spawns in solids), the barriers' and the grilles' rules, W5's walk
-and its pin (WORLD.md 15). In a test's build the whole check takes about 40 s.
+and its pin (WORLD.md 15). In a test's build the whole check takes about 40 s. They build
+the first build once too (`cargo test -p gm-tools land::valley`) and hold it to the valley's
+reference (its 1,193 check heights and 27 fixed points; every node of the valley and its
+band against a dump of the reference's own first build, when `GM_VALLEY_REF` names one: an
+ignored test), the designer's trees by rule, the woods' eye-height test, the water on its
+levels' contours, the West Pass's seam, its own checks (a minute in a test's build) and three
+planted faults of its own (the Narrows' block taken away, a West Pass stretch lowered, the
+fishpond's kerb raised 1 m), every water's bed walked out of, the tester's walk across the
+pair's river and up its far bank, the loop through the valley walked at 64 and 20 ticks a
+second, and its pin (WORLD.md 16). An ignored test measures the valley's ways as the cells
+paint them and as a distance a node would (`cargo test -p gm-tools --release
+land::valley::tests::the_ways_by_cells -- --ignored --nocapture`, WORLD.md 16).
 
 The land's navigation grid is built from its tiles when a mind first asks (WORLD.md 7);
 `land nav` shows what it costs and proves it on a land's directory: what a tile costs in a
