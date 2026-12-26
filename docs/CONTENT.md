@@ -2779,4 +2779,6 @@ is, and held by `gm-tools content check` to the lands' palettes and to the pack'
 (a model of tier `detail`). `on` is the switch: false while the land strews the same models
 (the generator's commit takes them out of its rules; then it turns true). Rocks, haystacks,
 vine rows and reeds at a bank stay placed by the land. Rejected: the table in the bundle's
-manifest (as for the wear table, the native land alone reads it).
+manifest (as for the wear table, the native land alone reads it). 2026-12-26, G9: `on` is
+true, the valley's three rules of ground cover having left the land (WORLD.md 8, "The switch
+turned"); the table is not in the bundle, which did not change.

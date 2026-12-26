@@ -10,11 +10,11 @@
 #
 # The values are the designer's (G5, 2026-12-26: "Ground cover grown round the eye: what
 # grows where", kept outside the repository). The models' scales are the land's strewn
-# rules' of that day. `on` stays false while the land still strews the same models
-# (the generator's commit takes them out of its rules); a client run with `--grown-cover`
-# grows them anyway and leaves the land's own instances of these models undrawn.
+# rules' of that day. `on` was false while the land still strewed the same models; since
+# 2026-12-26 (G9) no land's rule strews them (the valley's cover_meadows, cover_woods and
+# cover_verges went), and it is true.
 
-on = false
+on = true
 cell_m = 1.0
 steep_deg = 35.0
 feet_m = 8.0
