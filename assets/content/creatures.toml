@@ -107,6 +107,80 @@ npc = true
 role = "smith"
 wears = { chest = "cuirass", legs = "trousers" }
 
+# The starting valley's people (study W6 3, 2026-12-26): each stands at a post of the valley's
+# land and is spoken to; no fight, no wares, nothing dropped. Named by trade (`person.<role>`
+# of en.toml), each drawn as a look of the cast (no new body can be built here, CONTENT.md 7.3):
+# what reads at twenty paces is the look, what it holds and where it stands. The primary and
+# secondary are the smith's, never used (`sight` 0, `npc`); `holds` is what is drawn instead.
+
+[[creature]]
+key = "miller"
+name = "Miller"
+model = "weaponsmith"   # a working man, shirt sleeves and two belts, empty-handed, at the mill's door
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "miller"
+
+[[creature]]
+key = "farmer"
+name = "Farmer"
+model = "keeper"        # a woman in warm colours, an apron and a shawl, a scythe in her hand, in the farm's yard
+holds = "scythe"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "farmer"
+
+[[creature]]
+key = "porter"
+name = "Porter"
+model = "quartermaster" # a tidy man in a slate-blue jerkin, empty-handed, inside the monastery's gate
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "porter"
+
+[[creature]]
+key = "watchman"
+name = "Watchman"
+model = "ironclad"      # the open helm and bright shoulder plates, a spear: one at each watch post's gate
+holds = "spear"
+frame = "colossus"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "greatsword"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "watchman"
+
 # The ladder's first step (SKILLS.md 5): the yard. A sparring master swings slowly, telegraphed
 # and parryable. He is a teacher (trials.toml `yard`): `sight` 0, so that he strikes nobody
 # first; no blow fells him, and he goes down by the number of them, not by his health; his own
