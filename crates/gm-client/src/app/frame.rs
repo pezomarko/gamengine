@@ -667,6 +667,9 @@ impl App {
     /// props and the official avatars that arrived, the view model, the bodies with the
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
+        // Online the land is held about the body once the zone has placed it.
+        #[cfg(not(target_arch = "wasm32"))]
+        let placed = self.online.is_none() || self.in_zone();
         // The air is the room's the eye is in (LOOK.md 14.7).
         if let Some(a) = &mut self.active {
             a.renderer.air_at(camera, frame_dt);
@@ -749,11 +752,16 @@ impl App {
         // (One light a frame, the own body's place: the local walk's, or in a zone where
         // the prediction has it.)
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(land) = &self.land {
+        if let Some(land) = &mut self.land {
             let own = match self.online.as_ref().filter(|o| o.client.is_some()) {
                 Some(o) => o.curr_origin,
                 None => self.sim.origin(),
             };
+            // The land about the body comes and goes (WORLD.md 8, the land held by the eye).
+            if let Some(drawn) = a.renderer.land.as_mut().filter(|_| placed) {
+                let mut shown = crate::land::OnGpu { drawn, gpu: &a.gpu };
+                land.tend(&mut shown, own, frame_dt);
+            }
             a.avatars.land_light = Some(land.body_light_at(own));
         }
         if self.view.viewport == Viewport::Third {
