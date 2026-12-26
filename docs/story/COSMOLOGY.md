@@ -2,7 +2,7 @@
 
 How the world is made, who keeps it, what an oath is and what the curse did. STORY.md 4 is
 this chapter in seven lines; this is the same thing with its reasons. Everything here is the
-story's own design on top of what the Slavs of the time believed. What is attested belief,
+story's own design on top of what the Croats of the time believed. What is attested belief,
 what is scholars' reconstruction and what is ours is sorted in the research dossier
 (`research/03-myth-and-folk.md`); where that file corrects this one, this one changes.
 
@@ -12,12 +12,15 @@ Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each chan
 dated line or a Rejected entry.
 The Knot's three strands were set to his sixth instruction on 2026-12-26 (section 4, and
 the curse's first work in section 6; section 8 has what they were).
+His seventh, the same day (`ENEMY.md`): the Fallen and the two churches in section 2, the
+pope's hand in section 6, the letters in section 7, and two entries of section 8 overturned.
 
 **Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24). God, the Creator, made
 everything that is: men and the Giants, every people of HOSTS.md, and the seven powers of
 section 2 as well. He buried the vile in the Mudflood, and most of every other kind went
 under with them. The old faith tells the same making and does not say the name; its seven
 powers hold the world, they did not make it, and none of them is older than he is.
+`ENEMY.md` has who fell, and whom he holds.
 
 ## 1. The Tree
 
@@ -65,13 +68,25 @@ host; the hosts of STORY.md 8 are peoples, and each of them stands in some power
 Mudflood kept, and what has lived in the Giants' bone since. It stands in nobody's favour.
 HOSTS.md, The Buried.)
 
-**The Cross.** Since the baptism the people have a second faith, with a bell, a book and
-saints who took the old seats: Elijah thunders, Blaise keeps the herds, George rides in
-green, Mary keeps the wells. Monks say the old seven are saints misnamed, or demons. The old
-faith's last priests say the saints are the seven in borrowed clothes. The story does not
-settle it (STORY.md 3, law 7); it settles only that God made them, whichever they are. In
-play both work: a shrine washes a harm off whoever kneels at it, and it may be a saint's
-spring or the Spinner's well, by who is asked.
+**The Fallen.** God made the angels as well. The first of them fell, and an army fell with
+him (Josip, 2026-12-26; `ENEMY.md`). They are not among the seven, and none of the six
+elements is theirs. Theirs is dark magic and blood magic: every art that works on the dead,
+on a name or on blood. The Pit is their army (HOSTS.md 6), and it stands in no power's
+favour. Their lord is unknown. Nobody has seen him; he is called Satan, or the first fallen
+angel; and he holds the pope.
+
+**The Cross.** Since the baptism the people have a second faith, with a book and saints who
+took the old seats: Elijah thunders, Blaise keeps the herds, George rides in green, Mary
+keeps the wells. It has two churches, and they are not on one side (Josip, 2026-12-26;
+`ENEMY.md`). The Glagolites pray in the people's tongue, from books in the people's
+letters: theirs is the people's church, and the good one. The Latin church is the pope's,
+and the pope is the enemy of the Croats. The Glagolites say the old seven are saints
+misnamed. The pope's bishops say they are demons, and that the people's letters are a
+heretic's. The old faith's last priests say the saints are the seven in borrowed clothes.
+Between the people's church and the old faith the story does not settle it (STORY.md 3,
+law 7); it settles only that God made them, whichever they are. In play both work: a shrine
+washes a harm off whoever kneels at it, and it may be a saint's spring or the Spinner's
+well, by who is asked.
 
 ## 3. The Oath
 
@@ -85,9 +100,9 @@ What it gives: the oath lives in the weapon it was sworn on. That is the **Essen
 
 What breaking it costs, in the oath's own old words: the breaker turns **yellow as gold**,
 he is **cut by his own weapon**, and, as the people add, **the earth will not take him**.
-(The first two are the oldest Slavic oath ever written down: the Rus swore it to the
-Greeks in the tenth century, by Perun and by Veles. No source has Croats swearing it; the
-story lends it to the old faith's half of the oath and says so. The Cross's half is the
+(The first two are from the oldest oath of this kind ever written down: the Rus swore it to
+the Greeks in the tenth century, by Perun and by Veles. No source has Croats swearing it;
+the story lends it to the old faith's half of the oath and says so. The Cross's half is the
 people's own: the covenant sworn on Saint Peter after the baptism, never to carry war into
 a foreign land, with the saint's help promised against whoever attacks them.)
 
@@ -151,19 +166,20 @@ which land). A stone is what the game calls an altar.
 ## 6. The Curse
 
 Zvonimir is the traitor of this story, and its enemy (Josip, 2026-12-24). He took his crown
-from a foreign hand and swore fealty for the kingdom. He had married Jelena, the sister of
-the foreign king in the north, and through her that king's house has its claim to the crown.
-And he swore the people's kingdom away to it: that is the bargain. His own men swore it
-with him and took the gold. The homeland was one strand of the Knot, his to hold for the
-people, and he sold it.
+from the pope's hand, by a legate, and swore fealty to the pope for the kingdom. The pope
+is the enemy of the Croats, and what holds the pope is in `ENEMY.md` (Josip, 2026-12-26).
+He had married Jelena, the sister of the foreign king in the north, and through her that
+king's house has its claim to the crown. And he swore the people's kingdom away to it: that
+is the bargain. His own men swore it with him and took the gold. The homeland was one
+strand of the Knot, his to hold for the people, and he sold it.
 
-In 1089 he called the people to the Five Churches, and to a war over the sea. Their first
-covenant forbade it, and they owed nothing to a king who had sworn them away. They killed
-him, with their hands, and they say so without shame. The oath's old words had it already:
-the breaker is cut by his own weapon, and a king's weapon is his people. Those who did it
-are no villains of this story, and none of them hides his face. The books say only that he
-died; the people say they killed him, and the world is as the people say. (STORY.md 2 sorts
-what is attested, what is legend and what is the story's own.)
+In 1089 he called the people to the Five Churches, and to the pope's war over the sea.
+Their first covenant forbade it, and they owed nothing to a king who had sworn them away.
+They killed him, with their hands, and they say so without shame. The oath's old words had
+it already: the breaker is cut by his own weapon, and a king's weapon is his people. Those
+who did it are no villains of this story, and none of them hides his face. The books say
+only that he died; the people say they killed him, and the world is as the people say.
+(STORY.md 2 sorts what is attested, what is legend and what is the story's own.)
 
 The legend gives his dying words: that the faithless Croats shall never again have a lord
 of their own tongue, and shall always be subject to a foreign one. The faithless were his
@@ -194,15 +210,16 @@ keeping, and writing it down is a way of keeping it.
 | Script | Whose | What it holds |
 |---|---|---|
 | **Strokes and notches** | the old faith's | Marks cut on wood and stone before there were letters: for counting and for asking. Short, strong, and nobody is sure they read them right. |
-| **The Latin letters** | the old empire's, now the Church's and the charters' | Law, the liturgy of the bishops, the king's grants. What is written in them is binding on kings. |
-| **The people's letters** | the Glagolites' | Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. |
+| **The Latin letters** | the old empire's, now the pope's church's and the charters' | Law, the liturgy of the bishops, the king's grants. What is written in them is binding on kings: the traitor's bargain was written in them. |
+| **The people's letters** | the Glagolites' | The real Croatian letter (Josip, 2026-12-26). Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. |
 
 - The Elder's spellbook is a breviary in the people's letters.
 - A ward is an inscription. A curse is one too.
 - **The Unsaying** is the art of the Black School: scraping letters off, saying an oath
   backwards, taking a name out of the book of the living. It is how the Faithless were made
   (a pupil of the school spoke the bargain: HOSTS.md 3), and how a master of the school
-  becomes a thing that cannot die.
+  becomes a thing that cannot die. It is dark magic, and the school has it from the Fallen
+  (`ENEMY.md` 3).
 
 ## 8. Rejected
 
@@ -211,16 +228,21 @@ keeping, and writing it down is a way of keeping it.
   rejected it on 2026-12-24: Zvonimir "was a traitor of croatians, he was the enemy in this
   story", "because he introduced hungary to craoatia". What the curse did stands; who is to
   blame for it has changed sides.
-- **One dark lord behind everything.** The models never had one either: their worlds are
-  several powers each wanting the same land. It is also what PLAN.md 0 asks for. The
-  Traitor King is the story's enemy and the Faithless are his, but no other host answers
-  to him: his curse let them in, and each came for itself.
+- **No dark lord.** Until 2026-12-26 this entry rejected one: the models' worlds are
+  several powers each wanting the same land, and PLAN.md 0 asks for that. Josip set one
+  (`ENEMY.md`): unknown, the first fallen angel, the pope's puppet master. What stands of
+  the old entry: he holds the pope and the Pit, and no other host answers to him or to the
+  Traitor King. The curse let them in, and each came for itself.
 - **Powers that made the world, or anything older than its Maker.** Josip, 2026-12-24: God,
   the Creator, made everything that is. The seven keep the world, and are made things.
-- **The old gods as the enemy**, or the Church as the enemy. Either would make half of what
-  the people were into a villain. Zvonimir's treason does not change it: the guilt is his,
-  for swearing away what was the people's, and neither the legate who crowned him nor the
-  foreign king he swore to is a monster for it.
+- **The old gods as the enemy.** It would make half of what the people were into a
+  villain. The seven are made things that kept their places, and are not the Fallen
+  (`ENEMY.md` 6).
+- **No church as the enemy.** Until 2026-12-26 this entry rejected that too, for the same
+  reason. Josip set it (`ENEMY.md`): the Latin church is the pope's, and the pope is the
+  enemy of the Croats; the Glagolites' church is the people's, and the good one. Zvonimir's
+  guilt is still his own. The legate who crowned him and the foreign king he swore to are
+  still people and not monsters: what they serve is the enemy.
 - **An invented pantheon.** The real names are better and they are the people's own.
 - **A cure for death that is only a rule.** The game needs everyone to get up again; the
   story makes that the worst thing that happened to the land.

@@ -11,6 +11,8 @@ Brought in step with the content (`content/INDEX.md` 5) on 2026-12-25: each chan
 dated line or a Rejected entry.
 2026-12-26: the Knot's strands are God, family and homeland, by Josip's sixth instruction
 (COSMOLOGY.md 4). Sections 5 and 6 say what is paid back, and what is kept, in those words.
+His seventh, the same day (`ENEMY.md`): the hands above the traitor in section 2, and the
+Templars in place of the cross-bearers in section 6.
 
 ## 1. What a book is
 
@@ -37,13 +39,13 @@ Friends show their faces (START.md 9).
 | **Petar Svačić** | The king. Chosen by the kindreds, not born to it; a soldier; he knows how it ends and goes on. | Pomer |
 | **The *satnik* of the Yard** | Captain of the Yard: the game's Sparring Master. He taught the king. His name is the content's to give (`content/PEOPLE.md`). | The Yard |
 | **Držiha**, the Writer | A Glagolite who cuts the people's letters. The name is the one on the kingdom's most famous stone. | The Bell Tower |
-| **Dobrovit**, the Builder | Abbot of the Vale's monastery; he rebuilds what burns. The same stone names him. | Queen's Vale |
+| **Dobrovit**, the Builder | Abbot of the Vale's monastery, a house of the people's rite; he rebuilds what burns, and the Templars burnt it this winter. The same stone names him. | Queen's Vale |
 | **Tvrdan**\* | King of the Stonefolk. He holds Klukas's stone as a pledge. | Quarry Hills |
 | **The Vila of the Brow** | The Green Court's lady. She keeps Kosenc's stone and tests whoever asks for it. | Perun's Brow |
 | **The Wolf Shepherd** | A lame old man who feeds the wolves and tells them whom to eat. | Any forest |
 | **The Hermit** | A monk in a cave above the gorge. He has seen the Lame One and will not say what he was offered. | The Ponor |
 | **The emperor's envoy** | A courteous Greek who says Mirine is his master's and pays well for what is dug out of it. | Mirine |
-| **The foreign king's envoy** | A bishop from the north, waiting in Pomer for the king to die. He is polite about it. | Pomer |
+| **The foreign king's envoy** | A Latin bishop from the north, waiting in Pomer for the king to die. He is polite about it. | Pomer |
 | **The corsair prince** | Lord of Vala. He owes nobody an oath, and reminds the sworn of it. | The Unsworn Shore |
 
 And against them:
@@ -56,7 +58,14 @@ And against them:
 | **Nemir**\*, the Voice | He set no hand to the bargain: he spoke it. A pupil of the Black School, and its next master. | The Five Churches |
 | **The Thirteenth** | Master of the Black School: the pupil who did not come out, twelve times over. | The School |
 | **The Khagan** | Asleep under the Ring since the Seven beat him. The Horde is trying to wake him. | Perun's Brow |
-| **The Lame One** | Arch-devil of the Pit. He bargains, and he has the crown. | The Pit's Mouth |
+| **The Lame One** | Arch-devil of the Pit, and the one of the Fallen who shows himself. He bargains, and he has the crown. | The Pit's Mouth |
+| **The Templars** | The pope's knights, and sworn enemies. They sacked Pomer four times on their way to the Holy Land, the last time this winter. | A column lost in the fog at the Five Churches; the house the traitor gave the pope |
+| **The bishop of Pomer** | The pope's man inside the walls. His church is the one house the Templars passed by. He is not fought in this book. | Pomer |
+| **The pope** | The enemy of the Croats: he crowned the traitor, and he sends the Templars. Not met in this book. | Rome, beyond the sea-lane west |
+| **The First Fallen** | The dark lord, the pope's puppet master. Unknown: nobody has seen him, and nobody in this book does. | Nowhere a road goes |
+
+The last four are Josip's of 2026-12-26 (`ENEMY.md`). The traitor is still the enemy the
+book fights; they are the hands above him.
 
 ### The Five Hands
 
@@ -135,10 +144,13 @@ by thread, by people who keep their word.
 The King's Road opens on the calendar, not on a kill. The foreign king's host crosses the
 river in the north, and Petar rides to meet it at the wooded mountain, as he did.
 
-- **The cross-bearers.** In the winter before Gvozd a foreign army bound for the Holy
-  Sepulchre crosses the land, starving and lost in fog: the very war Zvonimir called the
-  people to, come in the flesh, seven years late. It is nobody's friend and nobody's enemy,
-  and what the people do with it is remembered.
+- **The Templars.** The winter before Gvozd is the winter of the fourth sack (`ENEMY.md`).
+  The pope's Templars, bound for the Holy Sepulchre, came through the land and sacked
+  Pomer: the very war Zvonimir called the people to, come in the flesh, seven years late.
+  The host has gone on. One column of it lost the road and is starving in the fog at the
+  Five Churches. They are sworn enemies, and what the people do with that column is
+  remembered. The foreign king waited for the Templars to pass before he crossed the
+  river.
 - **The crown.** The Lame One has it. The Pit's Mouth is the book's hardest descent, and
   what is brought up is Zvonimir's crown, the one he took from a foreign hand. The king
   wears it to Gvozd.
@@ -171,7 +183,7 @@ turn of the year is the game's first night: `content/QUESTS.md` 11.)
 | Way | Book | What is there |
 |---|---|---|
 | The King's Road | **The Pact** | Gvozd and the north after the king: the foreign crown, the twelve kindreds' terms with it, 1097 to 1102. |
-| The sea-lane west | **The Islands** | The Glagolites' islands, the griffin cliffs, the lagoon city and its winged lions. |
+| The sea-lane west | **The Islands** | The Glagolites' islands, the griffin cliffs, the lagoon city and its winged lions, and the road to the pope's Rome. |
 | The Imperial Road | **The Palace** | The towns of the eastern emperor and the palace of the old one, whose cellars nobody has reached the end of. |
 | The south sea | **The Pirate Coast** | The unbaptised river, the Saracen sea, the city that buys everybody off. |
 | The High Pass | **The Old Homeland** | The Frankish marches, the steppe the Horde came from, and the white land the Seven left. |
@@ -191,3 +203,8 @@ turn of the year is the game's first night: `content/QUESTS.md` 11.)
   subject is people who keep their word.
 - **A different ending for a server that does everything.** The date holds. What differs is
   who rides, and what Pomer is afterwards.
+- **The cross-bearers as nobody's friend and nobody's enemy.** Section 6 had the army of
+  1096 so until 2026-12-26. It is the Templars' fourth passage, and they are sworn enemies
+  (`ENEMY.md` 6).
+- **The pope or the First Fallen as a fight in this book.** One is in Rome and the other
+  is unknown (`ENEMY.md` 6).
