@@ -9,6 +9,7 @@
 //! and the hollow fill, which also write the band of nodes outside every zone by the valley
 //! (W10 1.4); so the pair's nodes are the pair's, to the bit, in the first build.
 
+pub mod dressing;
 pub mod ground;
 pub mod kinds;
 pub mod lines;

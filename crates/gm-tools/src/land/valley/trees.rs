@@ -51,7 +51,7 @@ pub struct Trees {
 }
 
 /// The camps' clearings (`[scatter] woods` keep_out): centre and radius, metres.
-const CLEARINGS: [[f64; 3]; 2] = [[3960.0, 2520.0, 18.0], [1950.0, 2062.0, 24.0]];
+pub const CLEARINGS: [[f64; 3]; 2] = [[3960.0, 2520.0, 18.0], [1950.0, 2062.0, 24.0]];
 /// The understorey at 150 a hectare (the architect's decision of 2026-12-25, W13 4.3's
 /// variant): a clump of five every 17.7 m, every clump kept (the table's 25 m and half of
 /// them make 40 a hectare).
@@ -176,7 +176,7 @@ impl Keep<'_> {
 }
 
 /// Mark the cells within `grow` metres of a turned box (sampled every 2 m, as the reference).
-fn mark(sheet: &super::super::ground::Sheet, fp: &Footprint, grow: f64, m: &mut [bool]) {
+pub fn mark(sheet: &super::super::ground::Sheet, fp: &Footprint, grow: f64, m: &mut [bool]) {
     let (hl, hw) = (fp.hl + grow, fp.hw + grow);
     let rad = hl.hypot(hw);
     let mut y = fp.c[1] - rad;

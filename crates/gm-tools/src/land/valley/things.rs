@@ -270,6 +270,20 @@ pub struct Made {
     pub kind: &'static str,
     /// Whether it closes the valley (a closing barrier).
     pub closing: bool,
+    /// The rows it is made of, each as `dressing.csv`'s `replaces` names a solid: "thing:
+    /// part at cx cy" (a walls box and its roof are one solid of two rows).
+    pub names: Vec<String>,
+}
+
+/// A row of `boxes.csv` by name, as `dressing.csv` names the solids a thing replaces.
+fn name_of(r: &Row) -> Result<String> {
+    Ok(format!(
+        "{}: {} at {} {}",
+        r.get("thing")?,
+        r.get("part")?,
+        r.get("cx")?.trim(),
+        r.get("cy")?.trim()
+    ))
 }
 
 /// What a row of the table is, for the counts.
@@ -332,7 +346,7 @@ fn closing(thing: &str, part: &str) -> bool {
 }
 
 /// A point of a table's `from_u` or `to_u`: two whole numbers, units.
-fn upoint(r: &Row, k: &str) -> Result<[f64; 2]> {
+pub fn upoint(r: &Row, k: &str) -> Result<[f64; 2]> {
     let v: Vec<f64> = r
         .get(k)?
         .split_whitespace()
@@ -426,6 +440,7 @@ pub fn solids(v: &Valley, adjust: Adjust) -> Result<Vec<(Made, Footprint)>> {
                         roof: colour.clone(),
                         kind,
                         closing: close,
+                        names: vec![name_of(c)?],
                     },
                     Footprint::of_row(c)?,
                 ));
@@ -451,6 +466,10 @@ pub fn solids(v: &Valley, adjust: Adjust) -> Result<Vec<(Made, Footprint)>> {
                     .all(|c| n.num(c).ok() == r.num(c).ok())
                 && n.num("z0").ok() == r.num("z1").ok()
         });
+        let mut names = vec![name_of(r)?];
+        if let Some(n) = roof {
+            names.push(name_of(n)?);
+        }
         let (s, roof_colour) = match (solid, roof) {
             ("box", Some(n)) if n.get("solid")? == "gable along len" => {
                 k += 1;
@@ -492,6 +511,7 @@ pub fn solids(v: &Valley, adjust: Adjust) -> Result<Vec<(Made, Footprint)>> {
                 roof: roof_colour,
                 kind,
                 closing: close,
+                names,
             },
             fp,
         ));
